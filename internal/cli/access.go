@@ -14,7 +14,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
-var roleNames = []string{"admin", "operator", "viewer", "updater"}
+var roleNames = []string{"admin", "operator", "viewer", "updater", "metrics"}
 
 func (c *CLI) userNames(ws []string) []Option {
 	if len(ws) > 0 {

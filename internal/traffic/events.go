@@ -56,6 +56,8 @@ type Log struct {
 	// the oldest without looking at each.
 	before map[Conn]owner
 
+	// OnAdd gets every new event. It must return quickly.
+	OnAdd func(api.Event)
 	// App gives the name for the number of an app on a packet.
 	App func(number uint32) string
 }
@@ -121,6 +123,9 @@ func (l *Log) keep(e api.Event) {
 
 // Add writes an event. Its number is set here.
 func (l *Log) Add(e api.Event) {
+	if l.OnAdd != nil {
+		l.OnAdd(e)
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	e.Id = l.last + 1
@@ -161,6 +166,12 @@ func (l *Log) Own(c Conn, policy, in, out, app string) {
 		l.before, l.owners = l.owners, map[Conn]owner{}
 	}
 	l.owners[c] = owner{policy, in, out, app}
+}
+
+// Owner tells which policy decided about a connection, its interfaces and its app.
+func (l *Log) Owner(c Conn) (policy, in, out, app string) {
+	o, _ := l.owner(c)
+	return o.policy, o.in, o.out, o.app
 }
 
 func (l *Log) owner(c Conn) (owner, bool) {

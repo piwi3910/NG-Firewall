@@ -131,9 +131,9 @@ func TestOIDC(t *testing.T) {
 		rights model.Rights
 		reason string
 	}{
-		"a user by address":          {claims: verified("pascal@example.com"), user: "pascal", rights: model.Read | model.Operate | model.Objects},
+		"a user by address":          {claims: verified("pascal@example.com"), user: "pascal", rights: model.RightsOf(model.Ptr(api.RoleOperator))},
 		"a stranger":                 {claims: verified("eve@example.com"), reason: "not-allowed"},
-		"a group of the service":     {claims: verified("ann@example.com", "groups", []string{"it"}), user: "ann@example.com", rights: model.Read},
+		"a group of the service":     {claims: verified("ann@example.com", "groups", []string{"it"}), user: "ann@example.com", rights: model.RightsOf(model.Ptr(api.RoleViewer))},
 		"another group":              {claims: verified("ann@example.com", "groups", []string{"sales"}), reason: "not-allowed"},
 		"everyone":                   {claims: verified("ann@example.com"), change: family, user: "ann@example.com"},
 		"everyone of a domain":       {claims: verified("ann@example.com"), change: domain, user: "ann@example.com"},
@@ -141,7 +141,7 @@ func TestOIDC(t *testing.T) {
 		"a domain that looks alike":  {claims: verified("ann@evil-example.com"), change: domain, reason: "not-allowed"},
 		"an unverified address":      {claims: map[string]any{"email": "pascal@example.com", "email_verified": false}, reason: "no-email"},
 		"an address without a word":  {claims: map[string]any{"email": "pascal@example.com"}, reason: "no-email"},
-		"a trusted service":          {claims: map[string]any{"email": "pascal@example.com"}, change: func(p *api.Provider) { p.TrustEmail = model.Ptr(true) }, user: "pascal", rights: model.Read | model.Operate | model.Objects},
+		"a trusted service":          {claims: map[string]any{"email": "pascal@example.com"}, change: func(p *api.Provider) { p.TrustEmail = model.Ptr(true) }, user: "pascal", rights: model.RightsOf(model.Ptr(api.RoleOperator))},
 		"a token for someone else":   {claims: verified("pascal@example.com", "aud", "other"), reason: "failed"},
 		"a token of another sign-in": {claims: verified("pascal@example.com", "nonce", "other"), reason: "failed"},
 		"an old token":               {claims: verified("pascal@example.com", "exp", 1000), reason: "failed"},
