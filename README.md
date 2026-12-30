@@ -363,6 +363,8 @@ Everything else follows the work:
 - **SD-WAN** measures and chooses lines, and has the tunnels to other sites, on
   the member that does the work. `show sdwan` on the other one shows no lines.
   With SD-WAN, one member does all the work.
+  Accelerated connections to other sites end at a failover, and new ones are
+  accelerated again as soon as the firewalls have found each other.
 - **Mobile connections** need a modem and a SIM card in each member. Only the
   member that does the work goes online with its own. With a mobile connection,
   one member does all the work.

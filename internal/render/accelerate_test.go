@@ -28,6 +28,11 @@ func TestAcceleration(t *testing.T) {
 	if len(s.Peers) != 7 || !s.Compress || s.Peers[0].Mark == 0 {
 		t.Errorf("got %+v", s)
 	}
+	for _, u := range r.Units {
+		if u.Name == render.AccelerateUnit && !u.Leader {
+			t.Error("both members of a cluster accelerate")
+		}
+	}
 	r.Steering.Accelerated = []string{"hq", "ghent"}
 	rules := r.Ruleset([]string{"eth0"})
 	has(t, rules, `iifname "sdw0-fast" accept`, "ct mark and 0x808000 == 0 ", "ip daddr @a4_partners return",

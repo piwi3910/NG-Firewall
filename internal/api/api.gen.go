@@ -1904,6 +1904,9 @@ type AccelerationStatus struct {
 	Enabled     bool                `json:"enabled"`
 	Received    AccelerationTraffic `json:"received"`
 
+	// Reserve The other member of the cluster has the lines and accelerates
+	Reserve *bool `json:"reserve,omitempty"`
+
 	// Running False means connections pass without acceleration
 	Running bool                `json:"running"`
 	Sent    AccelerationTraffic `json:"sent"`

@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, hashlib, http.client, ipaddress, json, os, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, http.client, json, os, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -142,7 +142,7 @@ def has_flowtable():
 
 
 # ---- the network ----
-NS = ["fw", "wan", "lan", "guest", "road", "branch", "office", "m1", "m2", "switch", "net", "pc1", "pc2", "hub"]
+NS = ["fw", "wan", "lan", "guest", "road", "branch", "office", "m1", "m2", "switch", "net", "pc1", "pc2", "hub", "far", "far-in"]
 
 
 def setup():
@@ -722,49 +722,108 @@ def like_networkd(m, iface):
            + (f" oif {r['OutgoingInterface']}" if "OutgoingInterface" in r else "") + (f" suppress_prefixlength {r['SuppressPrefixLength']}" if "SuppressPrefixLength" in r else ""), m)
 
 
+def echo(ns, port):
+    spawn([sys.executable, "-c", "import socketserver\nclass H(socketserver.BaseRequestHandler):\n def handle(self):\n  while d:=self.request.recv(99): self.request.sendall(d)\n"
+           f"class S(socketserver.ThreadingTCPServer):\n allow_reuse_address=True; daemon_threads=True\nS(('0.0.0.0',{port}),H).serve_forever()"], ns, "echo")
+    wait(lambda: sh(f"ss -Hltn sport = :{port}", ns).stdout, f"port {port} at {ns}")
+
+
 def cluster_sdwan(talk, power, both, everything):
     """The member that does the work also chooses the lines and has the tunnels to other sites."""
     before = api("GET", "/config/running", run="run-m2")
-    key = {n: sh("wg genkey").stdout.strip() for n in ("m", "net")}
+    key = {n: sh("wg genkey").stdout.strip() for n in ("here", "there")}
     public = {n: sh(f"echo {k} | wg pubkey").stdout.strip() for n, k in key.items()}
-    address = lambda n: str(ipaddress.IPv6Address(bytes.fromhex("fd6e676600000101") + hashlib.sha256(public[n].encode()).digest()[:8]))
+    sites = [{"name": "here", "publicKey": public["here"], "networks": ["192.168.60.0/24"], "direct": True, "lines": [{"number": "1", "address": "192.0.2.2"}]},
+             {"name": "there", "publicKey": public["there"], "networks": ["10.9.0.0/24"], "direct": True, "lines": [{"number": "1", "address": "192.0.2.7"}]}]
     def f(c):
         c["zones"].append({"name": "sites", "interfaces": []})
         c["policies"].insert(0, {"name": "to-sites", "from": "inside", "to": "sites", "action": "allow"})
+        c["policies"].insert(0, {"name": "from-sites", "from": "sites", "to": "inside", "action": "allow"})
         c["services"].append({"name": "second-way", "protocol": "tcp", "ports": ["7001"]})
-        c["sdwan"] = {"name": "here", "privateKey": key["m"], "zone": "sites", "defaultLines": ["net", "switch"],
+        c["sdwan"] = {"name": "here", "privateKey": key["here"], "zone": "sites", "defaultLines": ["net", "switch"], "sites": sites, "acceleration": {"enabled": True},
                       "lines": [{"name": "net", "interface": "x0", "gateway": "192.0.2.1", "targets": ["192.0.2.1"], "number": 1},
-                                {"name": "switch", "interface": "x0", "gateway": "192.0.2.9", "targets": ["192.0.2.9"]}],
-                      "sites": [{"name": "here", "publicKey": public["m"], "networks": ["192.168.60.0/24"], "direct": True, "lines": [{"number": "1", "address": "192.0.2.2"}]},
-                                {"name": "there", "publicKey": public["net"], "networks": ["10.9.0.0/24"], "direct": True, "lines": [{"number": "1", "address": "192.0.2.1"}]}]}
+                                {"name": "switch", "interface": "x0", "gateway": "192.0.2.9", "targets": ["192.0.2.9"]}]}
         c["policyRoutes"] = [{"name": "steered", "from": "inside", "services": ["second-way"], "lines": ["switch"]}]
-    sh("ip link add wgs type wireguard", "net"); sh(f"ip addr add {address('net')}/128 dev wgs", "net"); sh("ip addr add 10.9.0.1/32 dev lo", "net")
-    sh(f"echo {key['net']} >{tmp}/wgs.key; ip netns exec net wg set wgs listen-port 51900 private-key {tmp}/wgs.key peer {public['m']} endpoint 192.0.2.2:51900 allowed-ips {address('m')}/128,192.168.60.0/24")
-    sh("ip link set wgs up", "net"); sh(f"ip route add {address('m')}/128 dev wgs", "net"); sh("ip route add 192.168.60.0/24 dev wgs", "net")
+    # The other site is a single firewall. A line sends everything to its
+    # gateway, so that one passes it on.
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv4.conf.all.send_redirects=0 net.ipv4.conf.eth0.send_redirects=0", "net")
+    sh("ip link add far-x0 netns switch type veth peer name x0 netns far"); sh("ip link set far-x0 master br-x0 up", "switch")
+    sh("ip link add x1 netns far type veth peer name eth0 netns far-in")
+    for ns, dev, addr in (("far", "x0", "192.0.2.7/24"), ("far", "x1", "10.9.0.1/24"), ("far-in", "eth0", "10.9.0.10/24")):
+        sh(f"ip addr add {addr} dev {dev}", ns); sh(f"ip link set {dev} up", ns)
+    sh("ip route add default via 10.9.0.1", "far-in"); sh("ip route add default via 192.0.2.1", "far")
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.ip_early_demux=0 net.ipv4.tcp_fastopen=3 net.ipv4.tcp_autocorking=0", "far")
+    sh("sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >$f; done'", "far")
+    listen("far-in", 80, "listen-far")
+    echo("far-in", 7000)
+    far = spawn([args.ngfwd, "-state", f"{tmp}/state-far", "-run", f"{tmp}/run-far", "-root", f"{tmp}/root-far", "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1"], "far", "ngfwd-far")
+    wait(lambda: ready("run-far"), "the other site", 60)
+    def there(c):
+        c["interfaces"] = [{"name": "x0", "type": "ethernet", "mode": "static", "addresses": ["192.0.2.7/24"]}, {"name": "x1", "type": "ethernet", "mode": "static", "addresses": ["10.9.0.1/24"]}]
+        c["zones"] = [{"name": "outside", "interfaces": ["x0"]}, {"name": "inside", "interfaces": ["x1"], "access": ["https"]}, {"name": "sites", "interfaces": []}]
+        c["routes"] = [{"destination": "0.0.0.0/0", "gateway": "192.0.2.1"}]
+        c["dhcp"] = []; c["sourceNat"] = []
+        c["policies"] = [{"name": "from-sites", "from": "sites", "to": "inside", "action": "allow"}, {"name": "to-sites", "from": "inside", "to": "sites", "action": "allow"}]
+        c["sdwan"] = {"name": "there", "privateKey": key["there"], "zone": "sites", "defaultLines": ["net"], "sites": sites, "acceleration": {"enabled": True},
+                      "lines": [{"name": "net", "interface": "x0", "gateway": "192.0.2.1", "targets": ["192.0.2.1"], "number": 1}]}
+    commit(there, "run-far")
     commit(f, "run-m2")
-    for m in ("m1", "m2"):
+    for m in ("m1", "m2", "far"):
         wait(lambda: not sh("ip link show sdw0-1-1", m, check=False).returncode, "the tunnel between sites")
         sh("ip link set sdw0-1-1 up", m)
         like_networkd(m, "x0"); like_networkd(m, "sdw0-1-1")
+    # In a cluster, the failover service sets addresses and routes. Here nobody does.
+    for i in ("x0", "sdw0-1-1"):
+        sections = open(f"{tmp}/root-far/etc/systemd/network/10-ngfw-{i}.network").read().split("[")
+        for l in "".join(sections).splitlines():
+            if l.startswith("Address="):
+                sh(f"ip addr replace {l[8:]} dev {i} nodad", "far")
+        for r in (dict(l.split("=", 1) for l in x.splitlines() if "=" in l) for x in sections if x.startswith("Route]")):
+            sh(f"ip {'-6' if ':' in r['Destination'] else '-4'} route replace {r['Destination']} dev {i} table {r.get('Table', 'main')}" + (f" via {r['Gateway']}" if "Gateway" in r else ""), "far")
     state = lambda m: api("GET", "/status/sdwan", run="run-" + m)
     up = lambda m: [l["measure"]["state"] for l in state(m)["lines"]] == ["up", "up"] and [t["measure"]["state"] for t in state(m)["tunnels"]] == ["up"]
-    works = lambda: seen_as("net", "10.9.0.1", 80) and seen_as("pc1", "10.9.0.1", 80) == "192.168.60.10" and reaches("pc1", "198.51.100.7", 7001)
+    works = lambda: seen_as("far-in", "192.168.60.10", 80) == "10.9.0.10" and seen_as("pc1", "10.9.0.10", 80) == "192.168.60.10" and reaches("pc1", "198.51.100.7", 7001)
     # What a member without work sends itself has to go through the other one.
     online = lambda m: reaches(m, "198.51.100.7", 80)
-    wait(lambda: up("m2"), "the lines and the tunnel", 30)
+    wait(lambda: up("m2") and state("far")["tunnels"][0]["measure"]["state"] == "up", "the lines and the tunnel", 30)
     wait(works, "traffic to the other site", 20)
     assert state("m1")["lines"] == [] and not sh("ip route show table 19999", "m1", check=False).stdout, "the reserve chooses lines"
     assert online("m2") and online("m1"), "a member cannot reach the internet"
+    # Only the member that does the work accelerates.
+    proxies = {}
+    def accelerate(m):
+        os.makedirs(f"{tmp}/root-{m}/run/ngfw-accelerate", exist_ok=True)
+        proxies[m] = spawn([f"{bins}/ngfw-accelerate", "-config", f"{tmp}/root-{m}/etc/ngfw/generated/accelerate.json", "-socket", f"{tmp}/root-{m}/run/ngfw-accelerate/control.sock"], m, f"accelerate-{m}")
+    fast_way = lambda m: api("GET", "/status/acceleration", run="run-" + m)
+    def accelerated(m):
+        wait(lambda: all(s["ready"] for x in (m, "far") for s in fast_way(x)["sites"]) and "sdw0" in sh("nft list chain inet ngfw accelerated_sites", m).stdout, "the proxies to find each other", 30)
+        before = fast_way(m)["total"]
+        assert works()
+        wait(lambda: fast_way(m)["total"] > before, "a connection to be accelerated")
+    accelerate("far"); accelerate("m2")
+    accelerated("m2")
+    assert fast_way("m1")["reserve"] and not fast_way("m1")["running"] and not fast_way("m2").get("reserve"), fast_way("m1")
+    lost = Talk("pc1", "10.9.0.10", 7000)
     way = Talk("pc1", "198.51.100.7", 7001)
     time.sleep(1)
     power("m2", False)
     gap = way.check()
     assert gap < 7, gap
+    accelerate("m1")  # the service manager does this on a real one
     wait(lambda: up("m1") and works(), "the lines and the tunnel on the first member", 60)
+    accelerated("m1")
+    began = time.time()
+    try:
+        lost.check()
+        raise RuntimeError("an accelerated connection cannot have moved")
+    except (AssertionError, BrokenPipeError) as e:
+        print(f"     an accelerated connection ended {time.time() - began:.1f} s after its next word: {e}", flush=True)
     assert online("m1")
     power("m2", True)
     wait(both([*everything, "sdw0-1-1"], []), "the first member to keep the work", 30)
     wait(lambda: state("m2")["lines"] == [] and not sh("ip route show table 19999", "m2", check=False).stdout, "the second member to leave the lines alone", 30)
+    proxies["m2"].terminate()
+    assert fast_way("m2")["reserve"] and not fast_way("m1").get("reserve")
     wait(lambda: online("m2"), "the reserve to reach the internet", 15)
     way.check()
     # The rest of the test starts with the second member at work.
@@ -772,6 +831,9 @@ def cluster_sdwan(talk, power, both, everything):
     wait(both([], [*everything, "sdw0-1-1"]), "the first member to hand over", 20)
     way.check(); talk.check()
     api("PUT", "/cluster/members/m1/standby", {"standby": False}, run="run-m1")
+    wait(works, "traffic to the other site after handing over", 40)
+    for p in (*proxies.values(), far):
+        p.terminate(); p.wait()
     def g(c):
         for k in ("zones", "services", "policies"):
             c[k] = before[k]
@@ -780,7 +842,6 @@ def cluster_sdwan(talk, power, both, everything):
     for m in ("m1", "m2"):
         wait(lambda: sh("ip link show sdw0-1-1", m, check=False).returncode, "the end of the tunnel between sites")
         sh("ip rule flush protocol 78", m)
-    sh("ip link del wgs", "net"); sh("ip addr del 10.9.0.1/32 dev lo", "net")
 
 
 def cluster_features(talk, power, both, everything, ps):
@@ -893,7 +954,7 @@ def t_cluster():
         if gw:
             sh(f"ip route add default via {gw}", peer)
     for m in ("m1", "m2"):
-        sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1", m)
+        sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.ip_early_demux=0 net.ipv4.tcp_fastopen=3 net.ipv4.tcp_autocorking=0", m)
         # Packets from the other member come through the cable, as in packaging/files/sysctl.conf.
         sh("sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >$f; done'", m)
     for port in (80, 8080):
@@ -902,8 +963,7 @@ def t_cluster():
     # The switch itself is a second way to the internet. Port 7001 is only there.
     sh("ip addr add 192.0.2.9/24 dev br-x0", "switch"); sh("ip addr add 198.51.100.7/32 dev lo", "switch"); sh("ip link set lo up", "switch")
     for ns, port in [("net", 7000), ("switch", 7001), ("net", 7002)]:
-        spawn([sys.executable, "-c", "import socketserver\nclass H(socketserver.BaseRequestHandler):\n def handle(self):\n  while d:=self.request.recv(99): self.request.sendall(d)\n"
-               f"class S(socketserver.ThreadingTCPServer):\n allow_reuse_address=True; daemon_threads=True\nS(('0.0.0.0',{port}),H).serve_forever()"], ns, "echo")
+        echo(ns, port)
     ps = [*start_member("m1"), *start_member("m2")]
     status = lambda m: api("GET", "/status/cluster", run="run-" + m)
     work = lambda m: next(x["active"] for x in status(m)["members"] if x["name"] == m)
@@ -2839,7 +2899,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
