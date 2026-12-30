@@ -227,6 +227,12 @@ The engine, Suricata 8, is a module. Modules run in containers on K3s, a small
 Kubernetes, and only while the configuration needs them. Kubernetes writes no
 firewall rules, routes or addresses. The firewall starts and forwards without it.
 
+When idle, K3s takes about 550 MB of memory and 4 % of one processor, measured on
+an amd64 virtual machine installed from the ISO. Of the memory, 260 MB always stays
+in use. The rest is mostly its program file, which Linux drops when something else
+needs the room. Intrusion prevention adds 450 to 700 MB. On a board with 2 GB of
+memory or less, leave modules and containers off: nothing of this runs then.
+
 Your own programs can run there too. Each is a device with its own address on a
 bridge, and the zone of the bridge decides what it may do:
 
