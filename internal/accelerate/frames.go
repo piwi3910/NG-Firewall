@@ -30,7 +30,7 @@ const (
 	blockSize = 128 << 10 // before compression
 
 	tooSmall = 256 // is not worth compressing
-	maxSkip  = 64  // blocks to leave alone before trying to compress again
+	maxSkip  = 4   // blocks to leave alone before trying to compress again
 	// chunk is how much the kernel moves by itself before we count it.
 	chunk = 4 << 20
 	// firstData is how long to wait for a client's first data, which then
