@@ -113,6 +113,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	e.Start(ctx)
+	s.FastPath = !sys.NoFastPath
+	go background(ctx, e, s, sys.Services, o.state)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue

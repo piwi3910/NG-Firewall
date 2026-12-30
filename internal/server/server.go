@@ -9,10 +9,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -28,6 +32,9 @@ type Server struct {
 	version string
 	// OnSetup runs after the first password was set.
 	OnSetup func()
+	// FastPath says whether the rules use the kernel flow table.
+	FastPath bool
+	network  network
 }
 
 // New creates a server that keeps users in usersPath and serves web.
@@ -36,7 +43,14 @@ func New(e *engine.Engine, usersPath, version string, web fs.FS) (*Server, error
 	if err != nil {
 		return nil, err
 	}
-	return &Server{engine: e, auth: a, web: web, version: version, OnSetup: func() {}}, nil
+	s := &Server{engine: e, auth: a, web: web, version: version, OnSetup: func() {}}
+	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
+	s.network.alerts = alert.New()
+	s.network.devices = diag.NewDevices()
+	a.onBlocked = func(addr string) {
+		s.network.alerts.Event("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+	}
+	return s, nil
 }
 
 // SetupCode returns the code for the first sign-in, or nothing when done.

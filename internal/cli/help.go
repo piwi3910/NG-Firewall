@@ -31,6 +31,10 @@ var operational = []command{
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
+		leaf("devices", "Traffic of each inside device now"),
+		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
+		leaf("alerts", "Recent events"),
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -40,6 +44,18 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "test", help: "Try something out", next: []command{
+		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
+		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
+			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
+		}},
+	}},
+	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
+		if len(ws) == 0 {
+			return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
+		}
+		return settingOptions(captureSettings)(c, ws[1:])
+	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	leaf("password", "Set the administrator password"),
 	leaf("help", "How to use this command line"),

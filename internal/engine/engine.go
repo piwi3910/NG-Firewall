@@ -282,6 +282,13 @@ func (e *Engine) Draft() api.Draft {
 	return e.view()
 }
 
+// DraftConfig returns the draft with its secrets, for use inside the service.
+func (e *Engine) DraftConfig() model.Config {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return model.Clone(e.draft.Config)
+}
+
 // SetDraft replaces the draft if it still has the given revision.
 func (e *Engine) SetDraft(revision int, c model.Config) (api.Draft, error) {
 	e.mu.Lock()

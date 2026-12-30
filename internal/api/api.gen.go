@@ -8,6 +8,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -39,6 +40,75 @@ func (e AddressType) Valid() bool {
 	case AddressTypeGroup:
 		return true
 	case AddressTypeStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertTargetEvents.
+const (
+	AlertTargetEventsCommit  AlertTargetEvents = "commit"
+	AlertTargetEventsFault   AlertTargetEvents = "fault"
+	AlertTargetEventsLink    AlertTargetEvents = "link"
+	AlertTargetEventsService AlertTargetEvents = "service"
+	AlertTargetEventsSignIn  AlertTargetEvents = "sign-in"
+	AlertTargetEventsStorage AlertTargetEvents = "storage"
+)
+
+// Valid indicates whether the value is a known member of the AlertTargetEvents enum.
+func (e AlertTargetEvents) Valid() bool {
+	switch e {
+	case AlertTargetEventsCommit:
+		return true
+	case AlertTargetEventsFault:
+		return true
+	case AlertTargetEventsLink:
+		return true
+	case AlertTargetEventsService:
+		return true
+	case AlertTargetEventsSignIn:
+		return true
+	case AlertTargetEventsStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertTargetSecurity.
+const (
+	AlertTargetSecurityNone     AlertTargetSecurity = "none"
+	AlertTargetSecurityStarttls AlertTargetSecurity = "starttls"
+	AlertTargetSecurityTls      AlertTargetSecurity = "tls"
+)
+
+// Valid indicates whether the value is a known member of the AlertTargetSecurity enum.
+func (e AlertTargetSecurity) Valid() bool {
+	switch e {
+	case AlertTargetSecurityNone:
+		return true
+	case AlertTargetSecurityStarttls:
+		return true
+	case AlertTargetSecurityTls:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertTargetType.
+const (
+	Email   AlertTargetType = "email"
+	Webhook AlertTargetType = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the AlertTargetType enum.
+func (e AlertTargetType) Valid() bool {
+	switch e {
+	case Email:
+		return true
+	case Webhook:
 		return true
 	default:
 		return false
@@ -87,6 +157,45 @@ func (e DestinationNatProtocol) Valid() bool {
 	}
 }
 
+// Defines values for DynamicDnsProvider.
+const (
+	Cloudflare DynamicDnsProvider = "cloudflare"
+	Dyndns2    DynamicDnsProvider = "dyndns2"
+	Url        DynamicDnsProvider = "url"
+)
+
+// Valid indicates whether the value is a known member of the DynamicDnsProvider enum.
+func (e DynamicDnsProvider) Valid() bool {
+	switch e {
+	case Cloudflare:
+		return true
+	case Dyndns2:
+		return true
+	case Url:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InterfaceBondMode.
+const (
+	ActiveBackup InterfaceBondMode = "active-backup"
+	Lacp         InterfaceBondMode = "lacp"
+)
+
+// Valid indicates whether the value is a known member of the InterfaceBondMode enum.
+func (e InterfaceBondMode) Valid() bool {
+	switch e {
+	case ActiveBackup:
+		return true
+	case Lacp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InterfaceMode.
 const (
 	InterfaceModeDhcp   InterfaceMode = "dhcp"
@@ -110,6 +219,7 @@ func (e InterfaceMode) Valid() bool {
 
 // Defines values for InterfaceType.
 const (
+	Bond     InterfaceType = "bond"
 	Bridge   InterfaceType = "bridge"
 	Ethernet InterfaceType = "ethernet"
 	Pppoe    InterfaceType = "pppoe"
@@ -119,6 +229,8 @@ const (
 // Valid indicates whether the value is a known member of the InterfaceType enum.
 func (e InterfaceType) Valid() bool {
 	switch e {
+	case Bond:
+		return true
 	case Bridge:
 		return true
 	case Ethernet:
@@ -147,6 +259,27 @@ func (e PolicyAction) Valid() bool {
 	case Deny:
 		return true
 	case Reject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyTestProtocol.
+const (
+	PolicyTestProtocolIcmp PolicyTestProtocol = "icmp"
+	PolicyTestProtocolTcp  PolicyTestProtocol = "tcp"
+	PolicyTestProtocolUdp  PolicyTestProtocol = "udp"
+)
+
+// Valid indicates whether the value is a known member of the PolicyTestProtocol enum.
+func (e PolicyTestProtocol) Valid() bool {
+	switch e {
+	case PolicyTestProtocolIcmp:
+		return true
+	case PolicyTestProtocolTcp:
+		return true
+	case PolicyTestProtocolUdp:
 		return true
 	default:
 		return false
@@ -204,6 +337,48 @@ func (e ZoneAccess) Valid() bool {
 	}
 }
 
+// Defines values for CapturePacketsParamsFormat.
+const (
+	Pcap CapturePacketsParamsFormat = "pcap"
+	Text CapturePacketsParamsFormat = "text"
+)
+
+// Valid indicates whether the value is a known member of the CapturePacketsParamsFormat enum.
+func (e CapturePacketsParamsFormat) Valid() bool {
+	switch e {
+	case Pcap:
+		return true
+	case Text:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CapturePacketsParamsProtocol.
+const (
+	CapturePacketsParamsProtocolArp  CapturePacketsParamsProtocol = "arp"
+	CapturePacketsParamsProtocolIcmp CapturePacketsParamsProtocol = "icmp"
+	CapturePacketsParamsProtocolTcp  CapturePacketsParamsProtocol = "tcp"
+	CapturePacketsParamsProtocolUdp  CapturePacketsParamsProtocol = "udp"
+)
+
+// Valid indicates whether the value is a known member of the CapturePacketsParamsProtocol enum.
+func (e CapturePacketsParamsProtocol) Valid() bool {
+	switch e {
+	case CapturePacketsParamsProtocolArp:
+		return true
+	case CapturePacketsParamsProtocolIcmp:
+		return true
+	case CapturePacketsParamsProtocolTcp:
+		return true
+	case CapturePacketsParamsProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Address A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
 // a change of its contents takes effect everywhere it is used. The contents of dns, feed and
 // dynamic objects change while the firewall runs, without a commit.
@@ -235,6 +410,65 @@ type Address struct {
 // a list, dynamic is filled through the API while the firewall runs
 type AddressType string
 
+// AlertEvent defines model for AlertEvent.
+type AlertEvent struct {
+	// Error Why the message could not be sent yet
+	Error   *string `json:"error,omitempty"`
+	Event   string  `json:"event"`
+	Message string  `json:"message"`
+
+	// Resolved The event reports that a problem is over
+	Resolved *bool     `json:"resolved,omitempty"`
+	Time     time.Time `json:"time"`
+}
+
+// AlertTarget defines model for AlertTarget.
+type AlertTarget struct {
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Events What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
+	// a configuration that could not be applied, service is a service that stopped, commit is a new
+	// configuration, sign-in is repeated failed sign-ins, storage is a disk that fills up
+	Events *[]AlertTargetEvents `json:"events,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Password Password for the mail server. Reads return ******** and sending that back keeps the stored password
+	Password *string `json:"password,omitempty"`
+
+	// Recipients E-mail addresses to send to
+	Recipients *[]string `json:"recipients,omitempty"`
+
+	// Security Encryption towards the mail server. Usual ports are 587 for starttls and 465 for tls
+	Security *AlertTargetSecurity `json:"security,omitempty"`
+
+	// Sender E-mail address to send from
+	Sender *string `json:"sender,omitempty"`
+
+	// Server Mail server with optional port, such as smtp.gmail.com:587
+	Server *string `json:"server,omitempty"`
+
+	// Type How to send the message
+	Type AlertTargetType `json:"type"`
+
+	// Url Address of the webhook. It is stored as a secret because it often holds a key
+	Url *string `json:"url,omitempty"`
+
+	// Username User name for the mail server
+	Username *string `json:"username,omitempty"`
+}
+
+// AlertTargetEvents defines model for AlertTarget.Events.
+type AlertTargetEvents string
+
+// AlertTargetSecurity Encryption towards the mail server. Usual ports are 587 for starttls and 465 for tls
+type AlertTargetSecurity string
+
+// AlertTargetType How to send the message
+type AlertTargetType string
+
 // Change defines model for Change.
 type Change struct {
 	After  *string    `json:"after,omitempty"`
@@ -264,17 +498,32 @@ type Config struct {
 	// Addresses Named hosts and networks
 	Addresses []Address `json:"addresses"`
 
+	// Alerts Where to send a message when something needs attention
+	Alerts *[]AlertTarget `json:"alerts,omitempty"`
+
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
 	DestinationNat []DestinationNat `json:"destinationNat"`
 
 	// Dhcp DHCP server, per interface. The firewall answers DHCP there without further settings
 	Dhcp []DhcpServer `json:"dhcp"`
 
+	// DhcpRelay Pass DHCP requests of an interface on to a server elsewhere
+	DhcpRelay *[]DhcpRelay `json:"dhcpRelay,omitempty"`
+
 	// Dns DNS service of the firewall
 	Dns Dns `json:"dns"`
 
+	// DynamicDns Names on the internet that follow the address of this firewall
+	DynamicDns *[]DynamicDns `json:"dynamicDns,omitempty"`
+
+	// IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
+	IgmpProxy *IgmpProxy `json:"igmpProxy,omitempty"`
+
 	// Interfaces Network ports
 	Interfaces []Interface `json:"interfaces"`
+
+	// Mdns Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast
+	Mdns *Mdns `json:"mdns,omitempty"`
 
 	// Ntp Time service. Zones with ntp access can use this firewall as their time server
 	Ntp Ntp `json:"ntp"`
@@ -288,6 +537,9 @@ type Config struct {
 	// Services Named protocols and ports
 	Services []Service `json:"services"`
 
+	// Shaping Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
+	Shaping *[]Shaping `json:"shaping,omitempty"`
+
 	// SourceNat Replace the sender's address, such as to share one internet address
 	SourceNat []SourceNat `json:"sourceNat"`
 
@@ -296,6 +548,39 @@ type Config struct {
 
 	// Zones Groups of interfaces with the same level of trust
 	Zones []Zone `json:"zones"`
+}
+
+// Connection defines model for Connection.
+type Connection struct {
+	// Destination Address the sender asked for
+	Destination     string `json:"destination"`
+	DestinationPort *int   `json:"destinationPort,omitempty"`
+	ExpiresSeconds  *int   `json:"expiresSeconds,omitempty"`
+
+	// FastPath Handled by the kernel flow table
+	FastPath      bool   `json:"fastPath"`
+	Protocol      string `json:"protocol"`
+	ReceivedBytes int64  `json:"receivedBytes"`
+	SentBytes     int64  `json:"sentBytes"`
+	Source        string `json:"source"`
+	SourcePort    *int   `json:"sourcePort,omitempty"`
+
+	// State State of a TCP connection, such as ESTABLISHED
+	State *string `json:"state,omitempty"`
+
+	// TranslatedDestination Set when port forwarding replaced the destination
+	TranslatedDestination *string `json:"translatedDestination,omitempty"`
+
+	// TranslatedSource Set when source NAT replaced the sender
+	TranslatedSource *string `json:"translatedSource,omitempty"`
+}
+
+// ConnectionList defines model for ConnectionList.
+type ConnectionList struct {
+	Connections []Connection `json:"connections"`
+
+	// Total Connections that match
+	Total int `json:"total"`
 }
 
 // Credentials defines model for Credentials.
@@ -337,6 +622,42 @@ type DestinationNat struct {
 // DestinationNatProtocol Protocol
 type DestinationNatProtocol string
 
+// Device defines model for Device.
+type Device struct {
+	Address     string  `json:"address"`
+	Connections int     `json:"connections"`
+	Interface   string  `json:"interface"`
+	Mac         *string `json:"mac,omitempty"`
+	Name        *string `json:"name,omitempty"`
+
+	// ReceiveBitsPerSecond Towards the device
+	ReceiveBitsPerSecond int64 `json:"receiveBitsPerSecond"`
+
+	// SendBitsPerSecond From the device
+	SendBitsPerSecond int64 `json:"sendBitsPerSecond"`
+}
+
+// DhcpOption defines model for DhcpOption.
+type DhcpOption struct {
+	// Always Send it also to devices that do not ask for it
+	Always *bool `json:"always,omitempty"`
+
+	// Code Option number, such as 66 for a TFTP server or 42 for time servers
+	Code string `json:"code"`
+
+	// Value Text, a number, addresses separated by commas, or bytes such as 01:04:00
+	Value string `json:"value"`
+}
+
+// DhcpRelay defines model for DhcpRelay.
+type DhcpRelay struct {
+	// Interface Interface with the devices
+	Interface string `json:"interface"`
+
+	// Servers IPv4 addresses of the DHCP servers
+	Servers *[]string `json:"servers,omitempty"`
+}
+
 // DhcpServer defines model for DhcpServer.
 type DhcpServer struct {
 	// DnsServers DNS servers to hand out. Empty means this firewall
@@ -351,6 +672,9 @@ type DhcpServer struct {
 	// LeaseMinutes How long a device keeps its address
 	LeaseMinutes *int `json:"leaseMinutes,omitempty"`
 
+	// Options Further DHCP options to hand out
+	Options *[]DhcpOption `json:"options,omitempty"`
+
 	// Reservations Devices that always get the same address
 	Reservations *[]Reservation `json:"reservations,omitempty"`
 
@@ -362,6 +686,13 @@ type DhcpServer struct {
 type Dns struct {
 	// Domain Local domain name
 	Domain *string `json:"domain,omitempty"`
+
+	// Domains Domains to ask other servers for, such as one inside a VPN
+	Domains *[]ForwardDomain `json:"domains,omitempty"`
+
+	// EncryptedForwarders Servers to ask over DNS over TLS. When there is one, everything goes to these and the plain
+	// forwarders are only used to find the time servers, because encryption needs the right time
+	EncryptedForwarders *[]EncryptedForwarder `json:"encryptedForwarders,omitempty"`
 
 	// Forwarders Servers that answer names this firewall does not know
 	Forwarders []string `json:"forwarders"`
@@ -396,10 +727,81 @@ type DraftUpdate struct {
 	Revision int    `json:"revision"`
 }
 
+// DynamicDns defines model for DynamicDns.
+type DynamicDns struct {
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Hostname Name to keep up to date, such as home.example.com
+	Hostname string `json:"hostname"`
+
+	// Interface Interface whose address to publish
+	Interface string `json:"interface"`
+
+	// Ipv6 Also publish the IPv6 address
+	Ipv6 *bool `json:"ipv6,omitempty"`
+
+	// Password Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+	Password *string `json:"password,omitempty"`
+
+	// Provider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
+	Provider DynamicDnsProvider `json:"provider"`
+
+	// Server Host name of the DynDNS service, such as dynupdate.no-ip.com
+	Server *string `json:"server,omitempty"`
+
+	// Url Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in
+	Url *string `json:"url,omitempty"`
+
+	// Username User name for the service
+	Username *string `json:"username,omitempty"`
+}
+
+// DynamicDnsProvider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
+type DynamicDnsProvider string
+
+// DynamicDnsStatus defines model for DynamicDnsStatus.
+type DynamicDnsStatus struct {
+	// Addresses What was published last
+	Addresses []string `json:"addresses"`
+
+	// Error Why the last update failed. It is tried again
+	Error    *string    `json:"error,omitempty"`
+	Hostname string     `json:"hostname"`
+	Updated  *time.Time `json:"updated,omitempty"`
+}
+
+// EncryptedForwarder defines model for EncryptedForwarder.
+type EncryptedForwarder struct {
+	// Addresses IP addresses of the server
+	Addresses *[]string `json:"addresses,omitempty"`
+
+	// Name Name in the certificate of the server, such as dns.quad9.net
+	Name string `json:"name"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Message  string     `json:"message"`
 	Problems *[]Problem `json:"problems,omitempty"`
+}
+
+// ForwardDomain defines model for ForwardDomain.
+type ForwardDomain struct {
+	// Name Domain with everything below it, such as corp.example
+	Name string `json:"name"`
+
+	// Servers IP addresses of the DNS servers that know it
+	Servers *[]string `json:"servers,omitempty"`
+}
+
+// IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
+type IgmpProxy struct {
+	// Downstream Interfaces with television receivers
+	Downstream *[]string `json:"downstream,omitempty"`
+
+	// Upstream Interface where the television comes in
+	Upstream *string `json:"upstream,omitempty"`
 }
 
 // Interface defines model for Interface.
@@ -407,10 +809,13 @@ type Interface struct {
 	// Addresses Address with prefix length, such as 192.168.1.1/24
 	Addresses *[]string `json:"addresses,omitempty"`
 
+	// BondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
+	BondMode *InterfaceBondMode `json:"bondMode,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Members Interfaces joined by this bridge
+	// Members Interfaces joined by this bridge or bond
 	Members *[]string `json:"members,omitempty"`
 
 	// Mode How the interface gets its address. Use none for bridge members and PPPoE
@@ -428,6 +833,15 @@ type Interface struct {
 	// Password PPPoE password. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
+	// PrefixFrom Take an IPv6 network from the prefix that this interface got, and announce it to the devices here
+	PrefixFrom *string `json:"prefixFrom,omitempty"`
+
+	// PrefixId Which /64 of the prefix to use here. Empty picks the VLAN number, or a free one
+	PrefixId *int `json:"prefixId,omitempty"`
+
+	// RequestPrefix Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For PPPoE and DHCP
+	RequestPrefix *int `json:"requestPrefix,omitempty"`
+
 	// Type A physical port, or an interface built on top of others
 	Type InterfaceType `json:"type"`
 
@@ -437,6 +851,9 @@ type Interface struct {
 	// VlanId VLAN number
 	VlanId *int `json:"vlanId,omitempty"`
 }
+
+// InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
+type InterfaceBondMode string
 
 // InterfaceMode How the interface gets its address. Use none for bridge members and PPPoE
 type InterfaceMode string
@@ -468,6 +885,12 @@ type Lease struct {
 // LoadRequest defines model for LoadRequest.
 type LoadRequest struct {
 	Version int `json:"version"`
+}
+
+// Mdns Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast
+type Mdns struct {
+	// Interfaces Interfaces whose devices find each other. A policy must still allow the connections
+	Interfaces *[]string `json:"interfaces,omitempty"`
 }
 
 // Name Letters, digits, dash and underscore, starting with a letter
@@ -560,6 +983,49 @@ type PolicyStatus struct {
 	Name    string `json:"name"`
 }
 
+// PolicyTest defines model for PolicyTest.
+type PolicyTest struct {
+	// Destination Address the sender asks for
+	Destination string `json:"destination"`
+
+	// Draft Use the draft instead of the running configuration
+	Draft *bool `json:"draft,omitempty"`
+
+	// Interface Where the traffic comes in. Empty follows the route to the source
+	Interface *string `json:"interface,omitempty"`
+
+	// Port Destination port
+	Port     *int               `json:"port,omitempty"`
+	Protocol PolicyTestProtocol `json:"protocol"`
+
+	// Source Address of the sender
+	Source string `json:"source"`
+}
+
+// PolicyTestProtocol defines model for PolicyTest.Protocol.
+type PolicyTestProtocol string
+
+// PolicyTestResult defines model for PolicyTestResult.
+type PolicyTestResult struct {
+	// Action What happens - allow, deny or reject
+	Action string `json:"action"`
+
+	// From Zone of the sender
+	From *string `json:"from,omitempty"`
+
+	// Policy The policy that decides. Empty when none matches
+	Policy *string `json:"policy,omitempty"`
+
+	// Reason One sentence for people
+	Reason string `json:"reason"`
+
+	// Steps What happens to the traffic, in order
+	Steps []string `json:"steps"`
+
+	// To Zone of the destination
+	To *string `json:"to,omitempty"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	Message string `json:"message"`
@@ -631,6 +1097,24 @@ type SetupRequest struct {
 // SetupState defines model for SetupState.
 type SetupState struct {
 	Required bool `json:"required"`
+}
+
+// Shaping defines model for Shaping.
+type Shaping struct {
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// DownloadMbit Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+	DownloadMbit int `json:"downloadMbit"`
+
+	// Interface Interface of the internet connection
+	Interface string `json:"interface"`
+
+	// Overhead Bytes the line adds to each packet. The default of 44 is safe for all common lines
+	Overhead *int `json:"overhead,omitempty"`
+
+	// UploadMbit Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+	UploadMbit int `json:"uploadMbit"`
 }
 
 // SourceNat defines model for SourceNat.
@@ -725,6 +1209,48 @@ type Zone struct {
 // ZoneAccess defines model for Zone.Access.
 type ZoneAccess string
 
+// GetConnectionsParams defines parameters for GetConnections.
+type GetConnectionsParams struct {
+	// Address Only connections with this address or network on either side
+	Address *string `form:"address,omitempty" json:"address,omitempty"`
+
+	// Port Only connections to this port
+	Port *int `form:"port,omitempty" json:"port,omitempty"`
+
+	// Protocol Such as tcp, udp or icmp
+	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
+	Limit    *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// TestAlertJSONBody defines body for TestAlert for application/json ContentType.
+type TestAlertJSONBody struct {
+	// Name Name of the alert
+	Name string `json:"name"`
+}
+
+// CapturePacketsParams defines parameters for CapturePackets.
+type CapturePacketsParams struct {
+	Interface string `form:"interface" json:"interface"`
+
+	// Format A file for Wireshark, or one line per packet
+	Format *CapturePacketsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Address Only packets from or to this address or network
+	Address *string `form:"address,omitempty" json:"address,omitempty"`
+
+	// Port Only packets from or to this port
+	Port     *int                          `form:"port,omitempty" json:"port,omitempty"`
+	Protocol *CapturePacketsParamsProtocol `form:"protocol,omitempty" json:"protocol,omitempty"`
+	Seconds  *int                          `form:"seconds,omitempty" json:"seconds,omitempty"`
+	Packets  *int                          `form:"packets,omitempty" json:"packets,omitempty"`
+}
+
+// CapturePacketsParamsFormat defines parameters for CapturePackets.
+type CapturePacketsParamsFormat string
+
+// CapturePacketsParamsProtocol defines parameters for CapturePackets.
+type CapturePacketsParamsProtocol string
+
 // CommitDraftJSONRequestBody defines body for CommitDraft for application/json ContentType.
 type CommitDraftJSONRequestBody = CommitRequest
 
@@ -748,6 +1274,12 @@ type CreateSessionJSONRequestBody = Credentials
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
+
+// TestAlertJSONRequestBody defines body for TestAlert for application/json ContentType.
+type TestAlertJSONRequestBody TestAlertJSONBody
+
+// TestPolicyJSONRequestBody defines body for TestPolicy for application/json ContentType.
+type TestPolicyJSONRequestBody = PolicyTest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1025,6 +1557,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAlerts Recent events, newest first
+	//
+	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
+	GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClearConnections End all tracked connections
 	//
 	// A commit decides about new connections. Connections that were already allowed continue
@@ -1032,6 +1569,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /status/connections (the `ClearConnections` operationId).
 	ClearConnections(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnections Tracked connections, the ones with the most traffic first
+	//
+	// Corresponds with GET /status/connections (the `GetConnections` operationId).
+	GetConnections(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDevices Traffic of each inside device now
+	//
+	// Measuring starts with the first request and stops half a minute after the last, so the first
+	// answer has no speeds yet. Traffic between two inside networks counts for both devices.
+	//
+	// Corresponds with GET /status/devices (the `GetDevices` operationId).
+	GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDynamicDns Last update of each dynamic DNS name
+	//
+	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
+	GetDynamicDns(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInterfaceStatus Network ports present on the machine
 	//
@@ -1047,6 +1602,51 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestAlertWithBody Send a test message
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+	TestAlertWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestAlert Send a test message
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+	TestAlert(ctx context.Context, body TestAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CapturePackets Record packets on an interface
+	//
+	// The answer streams while packets arrive. It ends after the given time or number of packets, or
+	// when the client goes away. Recording on a VLAN, bridge, bond or PPPoE interface turns the fast path off
+	// meanwhile, because packets on the fast path are not visible there.
+	//
+	// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
+	CapturePackets(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestPolicyWithBody Which rule would this traffic hit?
+	//
+	// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+	TestPolicyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestPolicy Which rule would this traffic hit?
+	//
+	// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+	TestPolicy(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // CommitDraftWithBody Make the draft the running configuration
@@ -1531,6 +2131,21 @@ func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
+// GetAlerts Recent events, newest first
+//
+// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
+func (c *Client) GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAlertsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ClearConnections End all tracked connections
 //
 // A commit decides about new connections. Connections that were already allowed continue
@@ -1539,6 +2154,54 @@ func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (
 // Corresponds with DELETE /status/connections (the `ClearConnections` operationId).
 func (c *Client) ClearConnections(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewClearConnectionsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnections Tracked connections, the ones with the most traffic first
+//
+// Corresponds with GET /status/connections (the `GetConnections` operationId).
+func (c *Client) GetConnections(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDevices Traffic of each inside device now
+//
+// Measuring starts with the first request and stops half a minute after the last, so the first
+// answer has no speeds yet. Traffic between two inside networks counts for both devices.
+//
+// Corresponds with GET /status/devices (the `GetDevices` operationId).
+func (c *Client) GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDevicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDynamicDns Last update of each dynamic DNS name
+//
+// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
+func (c *Client) GetDynamicDns(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDynamicDnsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -1584,6 +2247,101 @@ func (c *Client) GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (
 // Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPolicyStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestAlertWithBody Send a test message
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+func (c *Client) TestAlertWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestAlertRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestAlert Send a test message
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+func (c *Client) TestAlert(ctx context.Context, body TestAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestAlertRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CapturePackets Record packets on an interface
+//
+// The answer streams while packets arrive. It ends after the given time or number of packets, or
+// when the client goes away. Recording on a VLAN, bridge, bond or PPPoE interface turns the fast path off
+// meanwhile, because packets on the fast path are not visible there.
+//
+// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
+func (c *Client) CapturePackets(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCapturePacketsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestPolicyWithBody Which rule would this traffic hit?
+//
+// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+func (c *Client) TestPolicyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPolicyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestPolicy Which rule would this traffic hit?
+//
+// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+func (c *Client) TestPolicy(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPolicyRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2259,6 +3017,33 @@ func NewGetStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAlertsRequest constructs an http.Request for the GetAlerts method
+func NewGetAlertsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/alerts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewClearConnectionsRequest constructs an http.Request for the ClearConnections method
 func NewClearConnectionsRequest(server string) (*http.Request, error) {
 	var err error
@@ -2279,6 +3064,150 @@ func NewClearConnectionsRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetConnectionsRequest constructs an http.Request for the GetConnections method
+func NewGetConnectionsRequest(server string, params *GetConnectionsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/connections"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Address != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", *params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Port != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "port", *params.Port, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Protocol != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "protocol", *params.Protocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDevicesRequest constructs an http.Request for the GetDevices method
+func NewGetDevicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/devices"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDynamicDnsRequest constructs an http.Request for the GetDynamicDns method
+func NewGetDynamicDnsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dynamic-dns"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2363,6 +3292,208 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewTestAlertRequest calls the generic TestAlert builder with application/json body
+func NewTestAlertRequest(server string, body TestAlertJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestAlertRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewTestAlertRequestWithBody constructs an http.Request for the TestAlert method, with any body, and a specified content type
+func NewTestAlertRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/alert-test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCapturePacketsRequest constructs an http.Request for the CapturePackets method
+func NewCapturePacketsRequest(server string, params *CapturePacketsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/capture"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "interface", params.Interface, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Format != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "format", *params.Format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Address != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", *params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Port != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "port", *params.Port, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Protocol != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "protocol", *params.Protocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Seconds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "seconds", *params.Seconds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Packets != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "packets", *params.Packets, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTestPolicyRequest calls the generic TestPolicy builder with application/json body
+func NewTestPolicyRequest(server string, body TestPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestPolicyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewTestPolicyRequestWithBody constructs an http.Request for the TestPolicy method, with any body, and a specified content type
+func NewTestPolicyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/policy-test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -2637,6 +3768,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error)
 
+	// GetAlertsWithResponse Recent events, newest first
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
+	GetAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAlertsResponse, error)
+
 	// ClearConnectionsWithResponse End all tracked connections
 	//
 	// A commit decides about new connections. Connections that were already allowed continue
@@ -2646,6 +3784,30 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/connections (the `ClearConnections` operationId).
 	ClearConnectionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ClearConnectionsResponse, error)
+
+	// GetConnectionsWithResponse Tracked connections, the ones with the most traffic first
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/connections (the `GetConnections` operationId).
+	GetConnectionsWithResponse(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*GetConnectionsResponse, error)
+
+	// GetDevicesWithResponse Traffic of each inside device now
+	//
+	// Measuring starts with the first request and stops half a minute after the last, so the first
+	// answer has no speeds yet. Traffic between two inside networks counts for both devices.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/devices (the `GetDevices` operationId).
+	GetDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDevicesResponse, error)
+
+	// GetDynamicDnsWithResponse Last update of each dynamic DNS name
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
+	GetDynamicDnsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsResponse, error)
 
 	// GetInterfaceStatusWithResponse Network ports present on the machine
 	//
@@ -2667,6 +3829,53 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
+
+	// TestAlertWithBodyWithResponse Send a test message
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+	TestAlertWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestAlertResponse, error)
+
+	// TestAlertWithResponse Send a test message
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+	TestAlertWithResponse(ctx context.Context, body TestAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*TestAlertResponse, error)
+
+	// CapturePacketsWithResponse Record packets on an interface
+	//
+	// The answer streams while packets arrive. It ends after the given time or number of packets, or
+	// when the client goes away. Recording on a VLAN, bridge, bond or PPPoE interface turns the fast path off
+	// meanwhile, because packets on the fast path are not visible there.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
+	CapturePacketsWithResponse(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*CapturePacketsResponse, error)
+
+	// TestPolicyWithBodyWithResponse Which rule would this traffic hit?
+	//
+	// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+	TestPolicyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPolicyResponse, error)
+
+	// TestPolicyWithResponse Which rule would this traffic hit?
+	//
+	// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+	TestPolicyWithResponse(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPolicyResponse, error)
 }
 
 type CommitDraftResponse struct {
@@ -3608,6 +4817,54 @@ func (r GetStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetAlertsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]AlertEvent
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAlertsResponse) GetJSON200() *[]AlertEvent {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAlertsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAlertsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAlertsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAlertsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAlertsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ClearConnectionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3643,6 +4900,150 @@ func (r ClearConnectionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ClearConnectionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectionList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectionsResponse) GetJSON200() *ConnectionList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetConnectionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDevicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Device
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDevicesResponse) GetJSON200() *[]Device {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDevicesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDevicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDevicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDevicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDevicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDynamicDnsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DynamicDnsStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDynamicDnsResponse) GetJSON200() *[]DynamicDnsStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDynamicDnsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDynamicDnsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDynamicDnsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDynamicDnsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDynamicDnsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3787,6 +5188,136 @@ func (r GetPolicyStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPolicyStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TestAlertResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TestAlertResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TestAlertResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestAlertResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestAlertResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestAlertResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CapturePacketsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CapturePacketsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CapturePacketsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CapturePacketsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CapturePacketsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CapturePacketsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TestPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PolicyTestResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestPolicyResponse) GetJSON200() *PolicyTestResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TestPolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TestPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestPolicyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4187,6 +5718,19 @@ func (c *ClientWithResponses) GetStatusWithResponse(ctx context.Context, reqEdit
 	return ParseGetStatusResponse(rsp)
 }
 
+// GetAlertsWithResponse Recent events, newest first
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
+func (c *ClientWithResponses) GetAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAlertsResponse, error) {
+	rsp, err := c.GetAlerts(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAlertsResponse(rsp)
+}
+
 // ClearConnectionsWithResponse End all tracked connections
 //
 // A commit decides about new connections. Connections that were already allowed continue
@@ -4201,6 +5745,48 @@ func (c *ClientWithResponses) ClearConnectionsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseClearConnectionsResponse(rsp)
+}
+
+// GetConnectionsWithResponse Tracked connections, the ones with the most traffic first
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/connections (the `GetConnections` operationId).
+func (c *ClientWithResponses) GetConnectionsWithResponse(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*GetConnectionsResponse, error) {
+	rsp, err := c.GetConnections(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectionsResponse(rsp)
+}
+
+// GetDevicesWithResponse Traffic of each inside device now
+//
+// Measuring starts with the first request and stops half a minute after the last, so the first
+// answer has no speeds yet. Traffic between two inside networks counts for both devices.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/devices (the `GetDevices` operationId).
+func (c *ClientWithResponses) GetDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDevicesResponse, error) {
+	rsp, err := c.GetDevices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDevicesResponse(rsp)
+}
+
+// GetDynamicDnsWithResponse Last update of each dynamic DNS name
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
+func (c *ClientWithResponses) GetDynamicDnsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsResponse, error) {
+	rsp, err := c.GetDynamicDns(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDynamicDnsResponse(rsp)
 }
 
 // GetInterfaceStatusWithResponse Network ports present on the machine
@@ -4240,6 +5826,83 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseGetPolicyStatusResponse(rsp)
+}
+
+// TestAlertWithBodyWithResponse Send a test message
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+func (c *ClientWithResponses) TestAlertWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestAlertResponse, error) {
+	rsp, err := c.TestAlertWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestAlertResponse(rsp)
+}
+
+// TestAlertWithResponse Send a test message
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
+func (c *ClientWithResponses) TestAlertWithResponse(ctx context.Context, body TestAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*TestAlertResponse, error) {
+	rsp, err := c.TestAlert(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestAlertResponse(rsp)
+}
+
+// CapturePacketsWithResponse Record packets on an interface
+//
+// The answer streams while packets arrive. It ends after the given time or number of packets, or
+// when the client goes away. Recording on a VLAN, bridge, bond or PPPoE interface turns the fast path off
+// meanwhile, because packets on the fast path are not visible there.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
+func (c *ClientWithResponses) CapturePacketsWithResponse(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*CapturePacketsResponse, error) {
+	rsp, err := c.CapturePackets(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCapturePacketsResponse(rsp)
+}
+
+// TestPolicyWithBodyWithResponse Which rule would this traffic hit?
+//
+// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+func (c *ClientWithResponses) TestPolicyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPolicyResponse, error) {
+	rsp, err := c.TestPolicyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPolicyResponse(rsp)
+}
+
+// TestPolicyWithResponse Which rule would this traffic hit?
+//
+// Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
+func (c *ClientWithResponses) TestPolicyWithResponse(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPolicyResponse, error) {
+	rsp, err := c.TestPolicy(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPolicyResponse(rsp)
 }
 
 // ParseCommitDraftResponse parses an HTTP response from a CommitDraftWithResponse call
@@ -4896,6 +6559,39 @@ func ParseGetStatusResponse(rsp *http.Response) (*GetStatusResponse, error) {
 	return response, nil
 }
 
+// ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
+func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAlertsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AlertEvent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseClearConnectionsResponse parses an HTTP response from a ClearConnectionsWithResponse call
 func ParseClearConnectionsResponse(rsp *http.Response) (*ClearConnectionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -4912,6 +6608,105 @@ func ParseClearConnectionsResponse(rsp *http.Response) (*ClearConnectionsRespons
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectionsResponse parses an HTTP response from a GetConnectionsWithResponse call
+func ParseGetConnectionsResponse(rsp *http.Response) (*GetConnectionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDevicesResponse parses an HTTP response from a GetDevicesWithResponse call
+func ParseGetDevicesResponse(rsp *http.Response) (*GetDevicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDevicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Device
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDynamicDnsResponse parses an HTTP response from a GetDynamicDnsWithResponse call
+func ParseGetDynamicDnsResponse(rsp *http.Response) (*GetDynamicDnsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDynamicDnsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DynamicDnsStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -5024,6 +6819,94 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseTestAlertResponse parses an HTTP response from a TestAlertWithResponse call
+func ParseTestAlertResponse(rsp *http.Response) (*TestAlertResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestAlertResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCapturePacketsResponse parses an HTTP response from a CapturePacketsWithResponse call
+func ParseCapturePacketsResponse(rsp *http.Response) (*CapturePacketsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CapturePacketsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestPolicyResponse parses an HTTP response from a TestPolicyWithResponse call
+func ParseTestPolicyResponse(rsp *http.Response) (*TestPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PolicyTestResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// CommitDraft Make the draft the running configuration
@@ -5086,9 +6969,21 @@ type ServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
+	// GetAlerts Recent events, newest first
+	// (GET /status/alerts)
+	GetAlerts(w http.ResponseWriter, r *http.Request)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(w http.ResponseWriter, r *http.Request)
+	// GetConnections Tracked connections, the ones with the most traffic first
+	// (GET /status/connections)
+	GetConnections(w http.ResponseWriter, r *http.Request, params GetConnectionsParams)
+	// GetDevices Traffic of each inside device now
+	// (GET /status/devices)
+	GetDevices(w http.ResponseWriter, r *http.Request)
+	// GetDynamicDns Last update of each dynamic DNS name
+	// (GET /status/dynamic-dns)
+	GetDynamicDns(w http.ResponseWriter, r *http.Request)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
@@ -5098,6 +6993,15 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// TestAlert Send a test message
+	// (POST /tools/alert-test)
+	TestAlert(w http.ResponseWriter, r *http.Request)
+	// CapturePackets Record packets on an interface
+	// (GET /tools/capture)
+	CapturePackets(w http.ResponseWriter, r *http.Request, params CapturePacketsParams)
+	// TestPolicy Which rule would this traffic hit?
+	// (POST /tools/policy-test)
+	TestPolicy(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -5425,11 +7329,125 @@ func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetAlerts operation middleware
+func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAlerts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ClearConnections operation middleware
 func (siw *ServerInterfaceWrapper) ClearConnections(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ClearConnections(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnections operation middleware
+func (siw *ServerInterfaceWrapper) GetConnections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetConnectionsParams
+
+	// ------------- Optional query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "port" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "port", r.URL.Query(), &params.Port, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "port"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "port", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "protocol" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "protocol", r.URL.Query(), &params.Protocol, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "protocol"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protocol", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnections(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDevices operation middleware
+func (siw *ServerInterfaceWrapper) GetDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDynamicDns operation middleware
+func (siw *ServerInterfaceWrapper) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDynamicDns(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5472,6 +7490,145 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPolicyStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestAlert operation middleware
+func (siw *ServerInterfaceWrapper) TestAlert(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestAlert(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CapturePackets operation middleware
+func (siw *ServerInterfaceWrapper) CapturePackets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CapturePacketsParams
+
+	// ------------- Required query parameter "interface" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "interface", r.URL.Query(), &params.Interface, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "interface"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interface", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "port" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "port", r.URL.Query(), &params.Port, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "port"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "port", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "protocol" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "protocol", r.URL.Query(), &params.Protocol, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "protocol"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protocol", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "seconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "seconds", r.URL.Query(), &params.Seconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "seconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seconds", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "packets" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "packets", r.URL.Query(), &params.Packets, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "packets"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packets", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CapturePackets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestPolicy operation middleware
+func (siw *ServerInterfaceWrapper) TestPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestPolicy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5625,6 +7782,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{name}/entries", wrapper.ReplaceObject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/alerts", wrapper.GetAlerts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 
 	return m
 }
@@ -6381,6 +8545,44 @@ func (response GetStatusdefaultJSONResponse) VisitGetStatusResponse(w http.Respo
 	return err
 }
 
+type GetAlertsRequestObject struct {
+}
+
+type GetAlertsResponseObject interface {
+	VisitGetAlertsResponse(w http.ResponseWriter) error
+}
+
+type GetAlerts200JSONResponse []AlertEvent
+
+func (response GetAlerts200JSONResponse) VisitGetAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAlertsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAlertsdefaultJSONResponse) VisitGetAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ClearConnectionsRequestObject struct {
 }
 
@@ -6402,6 +8604,121 @@ type ClearConnectionsdefaultJSONResponse struct {
 }
 
 func (response ClearConnectionsdefaultJSONResponse) VisitClearConnectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectionsRequestObject struct {
+	Params GetConnectionsParams
+}
+
+type GetConnectionsResponseObject interface {
+	VisitGetConnectionsResponse(w http.ResponseWriter) error
+}
+
+type GetConnections200JSONResponse ConnectionList
+
+func (response GetConnections200JSONResponse) VisitGetConnectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetConnectionsdefaultJSONResponse) VisitGetConnectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDevicesRequestObject struct {
+}
+
+type GetDevicesResponseObject interface {
+	VisitGetDevicesResponse(w http.ResponseWriter) error
+}
+
+type GetDevices200JSONResponse []Device
+
+func (response GetDevices200JSONResponse) VisitGetDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDevicesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDevicesdefaultJSONResponse) VisitGetDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDynamicDnsRequestObject struct {
+}
+
+type GetDynamicDnsResponseObject interface {
+	VisitGetDynamicDnsResponse(w http.ResponseWriter) error
+}
+
+type GetDynamicDns200JSONResponse []DynamicDnsStatus
+
+func (response GetDynamicDns200JSONResponse) VisitGetDynamicDnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDynamicDnsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDynamicDnsdefaultJSONResponse) VisitGetDynamicDnsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6527,6 +8844,134 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type TestAlertRequestObject struct {
+	Body *TestAlertJSONRequestBody
+}
+
+type TestAlertResponseObject interface {
+	VisitTestAlertResponse(w http.ResponseWriter) error
+}
+
+type TestAlert204Response struct {
+}
+
+func (response TestAlert204Response) VisitTestAlertResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type TestAlertdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TestAlertdefaultJSONResponse) VisitTestAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CapturePacketsRequestObject struct {
+	Params CapturePacketsParams
+}
+
+type CapturePacketsResponseObject interface {
+	VisitCapturePacketsResponse(w http.ResponseWriter) error
+}
+
+type CapturePackets200ApplicationvndTcpdumpPcapResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response CapturePackets200ApplicationvndTcpdumpPcapResponse) VisitCapturePacketsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.tcpdump.pcap")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type CapturePackets200TextResponse string
+
+func (response CapturePackets200TextResponse) VisitCapturePacketsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(200)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type CapturePacketsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CapturePacketsdefaultJSONResponse) VisitCapturePacketsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestPolicyRequestObject struct {
+	Body *TestPolicyJSONRequestBody
+}
+
+type TestPolicyResponseObject interface {
+	VisitTestPolicyResponse(w http.ResponseWriter) error
+}
+
+type TestPolicy200JSONResponse PolicyTestResult
+
+func (response TestPolicy200JSONResponse) VisitTestPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestPolicydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TestPolicydefaultJSONResponse) VisitTestPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// CommitDraft Make the draft the running configuration
@@ -6589,9 +9034,21 @@ type StrictServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
+	// GetAlerts Recent events, newest first
+	// (GET /status/alerts)
+	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(ctx context.Context, request ClearConnectionsRequestObject) (ClearConnectionsResponseObject, error)
+	// GetConnections Tracked connections, the ones with the most traffic first
+	// (GET /status/connections)
+	GetConnections(ctx context.Context, request GetConnectionsRequestObject) (GetConnectionsResponseObject, error)
+	// GetDevices Traffic of each inside device now
+	// (GET /status/devices)
+	GetDevices(ctx context.Context, request GetDevicesRequestObject) (GetDevicesResponseObject, error)
+	// GetDynamicDns Last update of each dynamic DNS name
+	// (GET /status/dynamic-dns)
+	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
@@ -6601,6 +9058,15 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// TestAlert Send a test message
+	// (POST /tools/alert-test)
+	TestAlert(ctx context.Context, request TestAlertRequestObject) (TestAlertResponseObject, error)
+	// CapturePackets Record packets on an interface
+	// (GET /tools/capture)
+	CapturePackets(ctx context.Context, request CapturePacketsRequestObject) (CapturePacketsResponseObject, error)
+	// TestPolicy Which rule would this traffic hit?
+	// (POST /tools/policy-test)
+	TestPolicy(ctx context.Context, request TestPolicyRequestObject) (TestPolicyResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -7187,6 +9653,30 @@ func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetAlerts operation middleware
+func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
+	var request GetAlertsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAlerts(ctx, request.(GetAlertsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAlerts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAlertsResponseObject); ok {
+		if err := validResponse.VisitGetAlertsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ClearConnections operation middleware
 func (sh *strictHandler) ClearConnections(w http.ResponseWriter, r *http.Request) {
 	var request ClearConnectionsRequestObject
@@ -7204,6 +9694,80 @@ func (sh *strictHandler) ClearConnections(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ClearConnectionsResponseObject); ok {
 		if err := validResponse.VisitClearConnectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConnections operation middleware
+func (sh *strictHandler) GetConnections(w http.ResponseWriter, r *http.Request, params GetConnectionsParams) {
+	var request GetConnectionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetConnections(ctx, request.(GetConnectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConnections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConnectionsResponseObject); ok {
+		if err := validResponse.VisitGetConnectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDevices operation middleware
+func (sh *strictHandler) GetDevices(w http.ResponseWriter, r *http.Request) {
+	var request GetDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDevices(ctx, request.(GetDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDevicesResponseObject); ok {
+		if err := validResponse.VisitGetDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDynamicDns operation middleware
+func (sh *strictHandler) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
+	var request GetDynamicDnsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDynamicDns(ctx, request.(GetDynamicDnsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDynamicDns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDynamicDnsResponseObject); ok {
+		if err := validResponse.VisitGetDynamicDnsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7276,6 +9840,94 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPolicyStatusResponseObject); ok {
 		if err := validResponse.VisitGetPolicyStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestAlert operation middleware
+func (sh *strictHandler) TestAlert(w http.ResponseWriter, r *http.Request) {
+	var request TestAlertRequestObject
+
+	var body TestAlertJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestAlert(ctx, request.(TestAlertRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestAlert")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestAlertResponseObject); ok {
+		if err := validResponse.VisitTestAlertResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CapturePackets operation middleware
+func (sh *strictHandler) CapturePackets(w http.ResponseWriter, r *http.Request, params CapturePacketsParams) {
+	var request CapturePacketsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CapturePackets(ctx, request.(CapturePacketsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CapturePackets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CapturePacketsResponseObject); ok {
+		if err := validResponse.VisitCapturePacketsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestPolicy operation middleware
+func (sh *strictHandler) TestPolicy(w http.ResponseWriter, r *http.Request) {
+	var request TestPolicyRequestObject
+
+	var body TestPolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestPolicy(ctx, request.(TestPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestPolicyResponseObject); ok {
+		if err := validResponse.VisitTestPolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

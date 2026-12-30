@@ -34,6 +34,14 @@ func List(l *[]string) []string {
 
 func Bool(b *bool) bool { return b != nil && *b }
 
+// All reads an optional list.
+func All[T any](l *[]T) []T {
+	if l == nil {
+		return nil
+	}
+	return *l
+}
+
 func Int(i *int) int {
 	if i == nil {
 		return 0

@@ -188,6 +188,10 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		}
 		r, err := c.Client.ClearConnections(ctx)
 		return read(r, err, nil)
+	case "test":
+		return c.test(ctx, ws[1:])
+	case "capture":
+		return c.capture(ctx, ws[1:])
 	case "confirm":
 		return c.confirm(ctx)
 	case "password":
@@ -353,6 +357,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Address, l.Mac, or(l.Hostname, "-"), stamp(l.Expires))
 			}
 		})
+	case "connections":
+		return c.showConnections(ctx, ws[1:])
+	case "devices":
+		return c.showDevices(ctx)
+	case "dynamic-dns":
+		return c.showDynamicDNS(ctx)
+	case "alerts":
+		return c.showAlerts(ctx)
 	case "history":
 		h, err := c.history(ctx)
 		if err != nil {

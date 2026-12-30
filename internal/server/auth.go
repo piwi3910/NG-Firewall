@@ -63,6 +63,7 @@ type auth struct {
 	failed    map[string]failures
 	setupCode string // empty once an administrator exists
 	hashing   sync.Mutex
+	onBlocked func(addr string) // called when an address has to wait
 }
 
 func newAuth(path string) (*auth, error) {
@@ -104,6 +105,9 @@ func (a *auth) failure(addr string) {
 	defer a.mu.Unlock()
 	f := a.failed[addr]
 	a.failed[addr] = failures{f.count + 1, time.Now().Add(failureWindow)}
+	if f.count+1 == maxFailures && a.onBlocked != nil {
+		a.onBlocked(addr)
+	}
 }
 
 func (a *auth) setPassword(name, password string) error {
