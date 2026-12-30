@@ -192,6 +192,11 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.test(ctx, ws[1:])
 	case "capture":
 		return c.capture(ctx, ws[1:])
+	case "renew":
+		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
+			return errors.New("use: renew certificate <name>")
+		}
+		return c.renew(ctx, ws[2])
 	case "confirm":
 		return c.confirm(ctx)
 	case "password":
@@ -363,6 +368,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "certificates":
+		return c.certificates(ctx)
+	case "published-services":
+		return c.published(ctx)
 	case "users":
 		return c.showUsers(ctx)
 	case "devices":

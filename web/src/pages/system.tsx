@@ -3,10 +3,24 @@ import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-export type Part = { key: "system" | "dns" | "ntp" | "mdns" | "igmpProxy"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy"; title: string; about?: string; fields: Field[] };
 
 const sections: Part[] = [
-  { key: "system", title: "Firewall", fields: [{ key: "hostname", label: "Host name" }] },
+  {
+    key: "system",
+    title: "Firewall",
+    fields: [
+      { key: "hostname", label: "Host name" },
+      {
+        key: "certificate",
+        label: "Certificate of the web interface",
+        type: "choice",
+        none: "Made by the firewall itself",
+        options: (c) => (c.certificates ?? []).map((x) => ({ value: x.name })),
+        help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
+      },
+    ],
+  },
   {
     key: "dns",
     title: "DNS",
@@ -61,7 +75,7 @@ export function Section({ part, config }: { part: Part; config: Config }) {
         className="space-y-5 p-5"
         onSubmit={async (e) => {
           e.preventDefault();
-          const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== "" || k === "hostname"));
+          const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
           const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0);
           await edit.mutateAsync((c) => Object.assign(c, { [part.key]: unused ? undefined : kept })).then(() => setItem(null), () => {});
         }}

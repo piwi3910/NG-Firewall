@@ -8,7 +8,8 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, IPv6 prefix
 delegation, traffic shaping, static routes, DHCP, encrypted and dynamic DNS, device
 discovery between networks, IPTV, monitors, alerts, troubleshooting tools, time, users
-and sign-in. Intrusion prevention, VPN and routing protocols come later. Do not rely on
+and sign-in, and services published through a reverse proxy with automatic
+certificates. Intrusion prevention, VPN and routing protocols come later. Do not rely on
 it to protect a network yet.
 
 ## Try it

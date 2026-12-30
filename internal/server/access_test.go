@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/passwd"
@@ -226,7 +227,7 @@ func TestUsersOfEarlierVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(e, p, "test", nil)
+	s, err := New(e, certs.New(dir, nil, func() {}), p, "test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
