@@ -211,9 +211,10 @@ def t_basic():
     "inside reaches the outside, the outside does not reach in"
     commit(configure)
     plain.update(api("GET", "/config/running"))
+    # The first commit brings the links up, which takes a moment.
+    wait(lambda: pings("lan", "203.0.113.1"), "the first connection", 10)
     seen = seen_as("lan", "203.0.113.1", 80)
     assert seen == "203.0.113.2", f"no source NAT, the sender is {seen!r}"
-    assert pings("lan", "203.0.113.1")
     assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
     assert not reaches("wan", "192.168.1.10") and not reaches("wan", "2001:db8:2::10")
 
