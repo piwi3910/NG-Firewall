@@ -9,6 +9,9 @@ type view struct {
 	Failed  []int  `json:"failed"`  // for each share, how many ports it needs have no connection
 	Standby bool   `json:"standby"` // an administrator took its work away
 	Settled bool   `json:"settled"` // has been in touch long enough to take work back
+	// Cut says that it was alone with all of its ports disconnected, so what it
+	// holds went on without it.
+	Cut bool `json:"cut"`
 }
 
 func (v view) cost(share int) int {
@@ -42,6 +45,8 @@ func decide(self int, me view, other *view, failback bool) []bool {
 		switch {
 		case mine != theirs:
 			better = mine < theirs
+		case me.Holds[s] && other.Holds[s] && me.Cut != other.Cut:
+			better = !me.Cut
 		case me.Holds[s] == other.Holds[s]:
 			better = s == self
 		case failback && owner.Settled:

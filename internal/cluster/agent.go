@@ -92,6 +92,7 @@ type Agent struct {
 	linked   string // the cable with linkName
 	stranger string // run of a firewall that is no longer a member
 	removed  bool   // the other member says that we were removed
+	cut      bool   // see view
 	conntrak *tracker
 
 	other struct {
@@ -282,10 +283,23 @@ func (a *Agent) view() view {
 			}
 		}
 	}
+	if a.alive() {
+		both := false
+		for s, h := range a.other.view.Holds {
+			both = both || h && s < len(a.holds) && a.holds[s]
+		}
+		a.cut = a.cut && both
+	} else if len(a.plan.Members) > 1 {
+		ports := []string{a.plan.Link}
+		for _, m := range a.plan.Members {
+			ports = append(ports, m.Ports...)
+		}
+		a.cut = a.cut || !slices.ContainsFunc(ports, up)
+	}
 	_, err := os.Stat(filepath.Join(a.Run, standbyFile))
 	return view{
 		Holds: a.holds, Failed: failed(a.plan, func(p string) bool { return !slices.Contains(a.failed, p) }),
-		Standby: err == nil, Settled: a.alive() && time.Since(a.other.since) > a.settle,
+		Standby: err == nil, Cut: a.cut, Settled: a.alive() && time.Since(a.other.since) > a.settle && a.conntrak.knows(),
 	}
 }
 

@@ -795,8 +795,8 @@ def t_cluster():
         return lambda: work("m1") == a and work("m2") == b and [has(m, "192.168.61.1") for m in ("m1", "m2")] == ["x2" in a, "x2" in b]
     synced = lambda: all(len(status(m)["members"]) == 2 and all(x["online"] and x["inSync"] for x in status(m)["members"]) for m in ("m1", "m2"))
     def power(m, on):
-        for port in ("x0", "x1", "x2", "c0"):
-            sh(f"ip link set {m}-{port} {'up' if on else 'down'}", "switch")
+        # All at once, as a power failure does.
+        sh("printf '%s\\n' " + " ".join(f"'link set {m}-{port} {'up' if on else 'down'}'" for port in ("x0", "x1", "x2", "c0")) + " | ip netns exec switch ip -batch -")
     everything = ["x0", "x1", "x2"]
     try:
         def base(c):

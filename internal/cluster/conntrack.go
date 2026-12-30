@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -25,6 +26,21 @@ type tracker struct {
 	cmd     *exec.Cmd
 	done    chan struct{}
 	started time.Time
+	// apart is since when this member may lack connections of the other one, and
+	// asked when the running conntrackd got them, in Unix nanoseconds or zero.
+	apart time.Time
+	asked *atomic.Int64
+}
+
+// knows reports whether the connections of the other member should be here. When
+// they cannot be shared, that does not hold up work for long.
+func (t *tracker) knows() bool {
+	if t.cmd != nil {
+		if n := t.asked.Load(); n != 0 && time.Since(time.Unix(0, n)) > time.Second {
+			return true
+		}
+	}
+	return time.Since(t.apart) > 30*time.Second
 }
 
 func (t *tracker) file() string { return filepath.Join(t.dir, "conntrackd.conf") }
@@ -95,7 +111,7 @@ func (t *tracker) run(ctx context.Context, p render.ClusterPlan, self int) {
 		select {
 		case <-t.done:
 			slog.Warn("the service that shares connections ended and is started again")
-			t.cmd = nil
+			t.cmd, t.apart = nil, time.Now()
 		default:
 			if want == t.config {
 				return
@@ -120,15 +136,25 @@ func (t *tracker) run(ctx context.Context, p render.ClusterPlan, self int) {
 		slog.Error("cannot share connections", "error", err)
 		return
 	}
-	done := make(chan struct{})
-	t.cmd, t.done = cmd, done
+	done, asked := make(chan struct{}), &atomic.Int64{}
+	t.cmd, t.done, t.asked = cmd, done, asked
 	go func() {
 		_ = cmd.Wait()
 		close(done)
 	}()
 	go func() {
-		time.Sleep(time.Second)
-		t.ask("-n")
+		// It answers once it is ready, which takes longer on a busy machine.
+		for range 30 {
+			select {
+			case <-done:
+				return
+			case <-time.After(time.Second):
+			}
+			if t.ask("-n") {
+				asked.Store(time.Now().UnixNano())
+				return
+			}
+		}
 	}()
 }
 
@@ -143,7 +169,7 @@ func (t *tracker) stop() {
 		_ = t.cmd.Process.Kill()
 		<-t.done
 	}
-	t.cmd, t.started = nil, time.Time{}
+	t.cmd, t.started, t.apart = nil, time.Time{}, time.Now()
 }
 
 // hush ends conntrackd at once, before this member gives up addresses. The
@@ -155,7 +181,7 @@ func (t *tracker) hush() {
 	}
 	_ = t.cmd.Process.Kill()
 	<-t.done
-	t.cmd, t.started = nil, time.Time{}
+	t.cmd, t.started, t.apart = nil, time.Time{}, time.Now()
 	_ = os.Remove(filepath.Join(t.dir, "conntrackd.ctl"))
 }
 
@@ -180,16 +206,18 @@ func forget(p render.ClusterPlan, now placement) {
 	}
 }
 
-// ask gives conntrackd a command.
-func (t *tracker) ask(what string) {
+// ask gives conntrackd a command and reports whether it took it.
+func (t *tracker) ask(what string) bool {
 	if _, err := os.Stat(filepath.Join(t.dir, "conntrackd.ctl")); err != nil {
-		return
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if out, err := exec.CommandContext(ctx, "conntrackd", "-C", t.file(), what).CombinedOutput(); err != nil {
 		slog.Warn("connections are not shared", "command", what, "error", err, "output", strings.TrimSpace(string(out)))
+		return false
 	}
+	return true
 }
 
 // takeOver puts the connections of the other member in the kernel.

@@ -38,6 +38,7 @@ func v(holds string, failed0, failed1 int) view {
 func TestDecide(t *testing.T) {
 	standby := func(x view) view { x.Standby = true; return x }
 	settled := func(x view) view { x.Settled = true; return x }
+	cut := func(x view) view { x.Cut = true; return x }
 	for i, c := range []struct {
 		what     string
 		a, b     view
@@ -50,6 +51,10 @@ func TestDecide(t *testing.T) {
 		{"a comes back and is not settled", v("--", 0, 0), v("xx", 0, 0), true, "--xx"},
 		{"a comes back and takes its share", settled(v("--", 0, 0)), settled(v("xx", 0, 0)), true, "x--x"},
 		{"both worked alone", v("xx", 0, 0), v("xx", 0, 0), false, "x--x"},
+		{"a was cut off", cut(v("xx", 0, 0)), v("xx", 0, 0), false, "--xx"},
+		{"b was cut off", v("xx", 0, 0), cut(v("xx", 0, 0)), false, "xx--"},
+		{"both were cut off", cut(v("xx", 0, 0)), cut(v("xx", 0, 0)), false, "x--x"},
+		{"a was cut off and takes its share back", cut(settled(v("xx", 0, 0))), settled(v("xx", 0, 0)), true, "x--x"},
 		{"a lost a cable for everything", v("x-", 1, 1), v("-x", 0, 0), false, "--xx"},
 		{"a lost a cable for its share only", v("x-", 1, 0), v("-x", 0, 0), false, "--xx"},
 		{"a lost a cable that only b needs", v("x-", 0, 1), v("-x", 0, 0), false, "x--x"},
