@@ -152,6 +152,10 @@ func TestNormalRequests(t *testing.T) {
 			t.Errorf("%s: body arrived as %s, not %s", name, got, want)
 		}
 	}
+	// An answer can arrive a moment before its request gives the memory back.
+	for end := time.Now().Add(5 * time.Second); p.held.Load() != 0 && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+	}
 	if n := p.held.Load(); n != 0 {
 		t.Errorf("%d bytes are still held", n)
 	}
