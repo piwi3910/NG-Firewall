@@ -18,6 +18,9 @@ const AdminUser = "admin"
 
 var userRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
 
+// UserName reports whether s can name a user, a group or a token.
+func UserName(s string) bool { return userRE.MatchString(s) }
+
 // Rights is what someone may do on the firewall.
 type Rights int
 
@@ -116,17 +119,11 @@ func CopyCredentials(to *Config, from Config) {
 	}
 }
 
-// NeedsAdmin reports whether nobody can sign in as an administrator yet.
+// NeedsAdmin reports whether no administrator has a password on this firewall.
+// Outside services do not count, because they can be down.
 func NeedsAdmin(c Config) bool {
-	outside := slices.ContainsFunc(Providers(c), func(p api.Provider) bool { return !Bool(p.Disabled) })
-	for _, u := range c.Users {
-		if UserRights(c, u.Name, GroupsOf(c, u.Name))&Manage != 0 && (Str(u.Password) != "" || (outside && Str(u.Email) != "")) {
-			return false
-		}
-	}
-	return !outside || !slices.ContainsFunc(c.Groups, func(g api.Group) bool {
-		used := len(List(g.External)) > 0 || slices.ContainsFunc(Providers(c), func(p api.Provider) bool { return Str(p.DefaultGroup) == g.Name })
-		return RightsOf(g.Role)&Manage != 0 && used
+	return !slices.ContainsFunc(c.Users, func(u api.User) bool {
+		return Str(u.Password) != "" && UserRights(c, u.Name, GroupsOf(c, u.Name))&Manage != 0
 	})
 }
 
@@ -211,10 +208,11 @@ func (v *checker) access() {
 		p := func(f string) []string { return at("groups", g.Name, f) }
 		refs(v, users, "user", List(g.Members), p("members"))
 		v.role(g.Role, p("role"))
-		admins = admins || (RightsOf(g.Role)&Manage != 0 && len(Providers(c)) > 0)
 	}
 	if len(c.Users) > 0 && !admins {
 		v.add(at("users"), "No user is an administrator. Give one the role admin")
+	} else if len(Providers(c)) > 0 && NeedsAdmin(c) {
+		v.add(at("users"), "Keep an administrator with a password on this firewall, for when outside sign-in services are down")
 	}
 	v.devices(users)
 	v.signIn(groups)

@@ -993,7 +993,7 @@ components:
           type: array
           x-cli-name: device
           x-cli-key: name
-          description: Devices and the users they belong to
+          description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
         signIn: { $ref: '#/components/schemas/SignIn' }
     Role:
@@ -1254,7 +1254,7 @@ components:
           type: array
           x-cli-name: user
           x-ref: [users, groups]
-          description: Users and groups whose devices the traffic comes from. Empty means any
+          description: Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches
           items: { type: string }
         destinations:
           type: array

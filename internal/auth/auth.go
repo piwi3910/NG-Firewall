@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -197,14 +196,10 @@ func (a *Auth) SetPassword(name, password string) error {
 // Check verifies a password and, for users who have one, the code of the
 // second factor. The VPN and other services can use it as well.
 func (a *Auth) Check(addr, name, password, code string) error {
-	if err := a.blocked(addr); err != nil {
+	if err := a.CheckPassword(addr, name, password); err != nil {
 		return err
 	}
 	u, _ := model.User(a.engine.View(), name)
-	if !passwd.Check(model.Str(u.Password), password) {
-		a.failure(addr)
-		return ErrWrong
-	}
 	if model.Bool(u.Disabled) {
 		return ErrDisabled
 	}
@@ -215,6 +210,19 @@ func (a *Auth) Check(addr, name, password, code string) error {
 		return ErrCodeNeeded
 	}
 	if !a.checkCode(u, code) {
+		a.failure(addr)
+		return ErrWrong
+	}
+	return nil
+}
+
+// CheckPassword verifies only the password.
+func (a *Auth) CheckPassword(addr, name, password string) error {
+	if err := a.blocked(addr); err != nil {
+		return err
+	}
+	u, _ := model.User(a.engine.View(), name)
+	if !passwd.Check(model.Str(u.Password), password) {
 		a.failure(addr)
 		return ErrWrong
 	}
@@ -557,8 +565,4 @@ func HTTPStatus(err error) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-func warn(provider string, err error) {
-	slog.Warn("sign-in through an outside service failed", "service", provider, "error", err)
 }

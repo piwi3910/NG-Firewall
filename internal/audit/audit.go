@@ -29,6 +29,9 @@ type Log struct {
 // New returns the record kept at path.
 func New(path string) *Log { return &Log{path: path} }
 
+// Path is where the newest entries are.
+func (l *Log) Path() string { return l.path }
+
 func (l *Log) file(n int) string {
 	if n == 0 {
 		return l.path

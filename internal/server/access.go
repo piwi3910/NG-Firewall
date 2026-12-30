@@ -1,0 +1,494 @@
+package server
+
+import (
+	"context"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/piwi3910/NG-Firewall/internal/store"
+)
+
+const (
+	cookieName = "ngfw_session"
+	flowCookie = "ngfw_signin"
+	rootUser   = "root"
+)
+
+const everything = model.Read | model.Operate | model.Objects | model.Manage
+
+// caller says who sent a request.
+type caller struct {
+	auth.Caller
+	signedIn bool
+	session  string // the session token, not set for API tokens
+	addr     string
+	request  *http.Request
+	detail   string // for the audit record
+}
+
+type callerKey struct{}
+
+func from(ctx context.Context) *caller {
+	if c, ok := ctx.Value(callerKey{}).(*caller); ok {
+		return c
+	}
+	return &caller{}
+}
+
+func tokenOf(r *http.Request) string {
+	if t, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+		return t
+	}
+	if c, err := r.Cookie(cookieName); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+// open lists the operations that work without signing in.
+var open = []string{"GetSetup", "CompleteSetup", "CreateSession", "GetSignInOptions", "StartSignIn", "FinishSignIn", "FinishSamlSignIn", "GetSamlMetadata"}
+
+// needs lists the operations with other rules than: reading needs Read, and
+// everything else needs Operate. Zero is for everyone who signed in.
+var needs = map[string]model.Rights{
+	"GetSession": 0, "DeleteSession": 0, "ChangePassword": 0,
+	"GetUsers": 0, "CreateToken": 0, "DeleteToken": 0,
+	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
+	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
+	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
+}
+
+// Operations that a user without the required second factor can still use.
+var enrolling = []string{"GetSession", "DeleteSession", "BeginTwoFactor", "EnableTwoFactor"}
+
+// Operations that change credentials. A token must not make another one.
+var personal = []string{"ChangePassword", "CreateToken", "DeleteToken", "BeginTwoFactor", "EnableTwoFactor", "DisableTwoFactor", "SetUserPassword", "ResetTwoFactor"}
+
+func allowed(op string, c *caller) error {
+	if slices.Contains(open, op) {
+		return nil
+	}
+	if !c.signedIn {
+		return fail(http.StatusUnauthorized, "Sign in first")
+	}
+	if c.NeedsTwoFactor && !slices.Contains(enrolling, op) {
+		return fail(http.StatusForbidden, "Set up your second factor first")
+	}
+	if c.Token != "" && slices.Contains(personal, op) {
+		return fail(http.StatusForbidden, "This does not work with an API token. Sign in instead")
+	}
+	need, special := needs[op]
+	if !special {
+		need = model.Operate
+		if c.request.Method == http.MethodGet {
+			need = model.Read
+		}
+	}
+	if need != 0 && c.Rights&need == 0 {
+		return fail(http.StatusForbidden, "Your role does not allow this")
+	}
+	return nil
+}
+
+// identify finds out who sent a request. Requests on the local socket come
+// from root, because only root can open it.
+func (s *Server) identify(local bool, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := &caller{}
+		if local {
+			c.signedIn = true
+			c.Caller = auth.Caller{Name: rootUser, Rights: everything}
+		} else {
+			c.addr, _, _ = net.SplitHostPort(r.RemoteAddr)
+			if t := tokenOf(r); t != "" {
+				if c.Caller, c.signedIn = s.auth.Lookup(t); c.signedIn && c.Token == "" {
+					c.session = t
+				}
+			}
+		}
+		r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
+		c.request = r
+		next.ServeHTTP(w, r)
+	})
+}
+
+// guard refuses what the caller may not do, and writes everything that changes
+// something to the audit record.
+func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		c := from(ctx)
+		err := allowed(op, c)
+		var out any
+		if err == nil {
+			out, err = f(ctx, w, r, request)
+		}
+		if (r.Method != http.MethodGet || op == "FinishSignIn") && c.Name != "" {
+			s.record(c, schema.Summary(op), err)
+		}
+		return out, err
+	}
+}
+
+func (s *Server) record(c *caller, action string, err error) {
+	e := api.AuditEntry{User: c.Name, Action: action, Ok: err == nil}
+	detail := c.detail
+	if err != nil {
+		detail = strings.TrimPrefix(detail+": "+err.Error(), ": ")
+	}
+	for to, v := range map[**string]string{&e.Address: c.addr, &e.Token: c.Token, &e.Detail: detail} {
+		if v != "" {
+			*to = &v
+		}
+	}
+	s.audit.Add(e)
+}
+
+// describe writes changes in one line.
+func describe(changes []api.Change) string {
+	var out []string
+	for i, x := range changes {
+		if i == 20 {
+			out = append(out, fmt.Sprintf("and %d more", len(changes)-i))
+			break
+		}
+		s := string(x.Kind) + " " + strings.Join(x.Path, " ")
+		if x.Before != nil {
+			s += " from " + *x.Before
+		}
+		if x.After != nil {
+			s += " to " + *x.After
+		}
+		if len(s) > 300 {
+			s = strings.ToValidUTF8(s[:300], "") + "..."
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, "; ")
+}
+
+// watch notes what a caller changes, and leaves users and sign-in to
+// administrators.
+func watch(ctx context.Context) engine.Guard {
+	c := from(ctx)
+	return func(old, next model.Config) error {
+		changes := model.Diff(old, next)
+		c.detail = describe(changes)
+		if c.Rights&model.Manage == 0 && model.AccessChanged(changes) {
+			return fail(http.StatusForbidden, "Only an administrator can change users, groups and sign-in")
+		}
+		return nil
+	}
+}
+
+// takeOver moves the users of earlier versions into the configuration.
+func takeOver(e *engine.Engine, path string) error {
+	var old map[string]struct {
+		Hash []byte `json:"hash"`
+	}
+	if err := store.ReadJSON(path, &old); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("reading users: %w", err)
+	}
+	if u, ok := old[model.AdminUser]; ok && model.NeedsAdmin(e.View()) {
+		h := string(u.Hash)
+		if err := e.EditUsers(func(users *[]api.User) error {
+			*users = slices.DeleteFunc(*users, func(u api.User) bool { return u.Name == model.AdminUser })
+			*users = append(*users, api.User{Name: model.AdminUser, Role: model.Ptr(api.Admin), Password: &h})
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return os.Remove(path)
+}
+
+func (s *Server) GetSetup(context.Context, api.GetSetupRequestObject) (api.GetSetupResponseObject, error) {
+	return api.GetSetup200JSONResponse{Required: s.auth.SetupCode() != ""}, nil
+}
+
+func (s *Server) CompleteSetup(ctx context.Context, r api.CompleteSetupRequestObject) (api.CompleteSetupResponseObject, error) {
+	c := from(ctx)
+	c.Name = model.AdminUser
+	if err := s.auth.Setup(c.addr, r.Body.Code, r.Body.Password); err != nil {
+		return nil, err
+	}
+	s.OnSetup()
+	return api.CompleteSetup204Response{}, nil
+}
+
+func sessionCookie(token string, expires time.Time) *http.Cookie {
+	return &http.Cookie{Name: cookieName, Value: token, Path: "/api", Expires: expires, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode}
+}
+
+func describeSession(c auth.Caller) api.Session {
+	out := api.Session{Username: c.Name, Role: model.RoleFor(c.Rights)}
+	if c.Account {
+		out.Account = model.Ptr(true)
+	}
+	if c.NeedsTwoFactor {
+		out.NeedsTwoFactor = model.Ptr(true)
+	}
+	if !c.Expires.IsZero() {
+		out.Expires = &c.Expires
+	}
+	return out
+}
+
+func (s *Server) CreateSession(ctx context.Context, r api.CreateSessionRequestObject) (api.CreateSessionResponseObject, error) {
+	c := from(ctx)
+	// An unknown name can be a password typed in the wrong place.
+	c.Name = "unknown"
+	if _, ok := model.User(s.engine.View(), r.Body.Username); ok {
+		c.Name = r.Body.Username
+	}
+	if err := s.auth.Check(c.addr, r.Body.Username, r.Body.Password, model.Str(r.Body.Code)); err != nil {
+		return nil, err
+	}
+	token, expires := s.auth.Open(c.addr, r.Body.Username)
+	who, _ := s.auth.Lookup(token)
+	out := describeSession(who)
+	out.Token = &token
+	return api.CreateSession200JSONResponse{Body: out, Headers: api.CreateSession200ResponseHeaders{SetCookie: sessionCookie(token, expires).String()}}, nil
+}
+
+func (s *Server) GetSession(ctx context.Context, _ api.GetSessionRequestObject) (api.GetSessionResponseObject, error) {
+	return api.GetSession200JSONResponse(describeSession(from(ctx).Caller)), nil
+}
+
+func (s *Server) DeleteSession(ctx context.Context, _ api.DeleteSessionRequestObject) (api.DeleteSessionResponseObject, error) {
+	s.auth.Close(from(ctx).session)
+	return api.DeleteSession204Response{}, nil
+}
+
+func (s *Server) ChangePassword(ctx context.Context, r api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {
+	c := from(ctx)
+	if c.Name == rootUser {
+		// Root on the console can always get back in as admin.
+		if err := s.auth.SetAdmin(r.Body.New); err != nil {
+			return nil, err
+		}
+		s.OnSetup()
+		return api.ChangePassword204Response{}, nil
+	}
+	if err := s.auth.CheckPassword(c.addr, c.Name, r.Body.Current); err != nil {
+		return nil, err
+	}
+	if err := s.auth.SetPassword(c.Name, r.Body.New); err != nil {
+		return nil, err
+	}
+	s.auth.Renew(c.session)
+	s.auth.Sweep()
+	return api.ChangePassword204Response{}, nil
+}
+
+// ---- outside services ----
+
+func (s *Server) GetSignInOptions(context.Context, api.GetSignInOptionsRequestObject) (api.GetSignInOptionsResponseObject, error) {
+	return api.GetSignInOptions200JSONResponse(s.auth.Options()), nil
+}
+
+// redirect sends the browser on, with cookies.
+type redirect struct {
+	to      string
+	cookies []*http.Cookie
+}
+
+func (r redirect) write(w http.ResponseWriter) error {
+	for _, c := range r.cookies {
+		http.SetCookie(w, c)
+	}
+	w.Header().Set("Location", r.to)
+	w.WriteHeader(http.StatusFound)
+	return nil
+}
+
+func (r redirect) VisitStartSignInResponse(w http.ResponseWriter) error      { return r.write(w) }
+func (r redirect) VisitFinishSignInResponse(w http.ResponseWriter) error     { return r.write(w) }
+func (r redirect) VisitFinishSamlSignInResponse(w http.ResponseWriter) error { return r.write(w) }
+
+// refusal sends the browser back to the sign-in page. Only a code goes along,
+// so that a made-up link cannot put its own words there.
+func (s *Server) refusal(ctx context.Context, provider, user string, err error) redirect {
+	c := from(ctx)
+	if user == "" {
+		user = "unknown"
+	}
+	slog.Warn("sign-in through an outside service failed", "service", provider, "error", err)
+	failed := *c
+	failed.Name, failed.detail = user, provider
+	s.record(&failed, "Sign in", err)
+	c.Name = "" // recorded already
+	code := "failed"
+	var r *auth.Refused
+	if errors.As(err, &r) {
+		code = r.Code
+	}
+	return redirect{to: "/?error=" + url.QueryEscape(code)}
+}
+
+func (s *Server) StartSignIn(ctx context.Context, r api.StartSignInRequestObject) (api.StartSignInResponseObject, error) {
+	to, cookie, isSAML, err := s.auth.Start(ctx, r.Provider)
+	if err != nil {
+		return s.refusal(ctx, r.Provider, "", err), nil
+	}
+	c := &http.Cookie{Name: flowCookie, Value: cookie, Path: "/api/v1/sign-in", MaxAge: 600, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
+	if isSAML {
+		c.SameSite = http.SameSiteNoneMode // the service answers with a form from its own site
+	}
+	return redirect{to, []*http.Cookie{c}}, nil
+}
+
+func (s *Server) finish(ctx context.Context, provider string, f func(c *caller, cookie string) (string, string, time.Time, error)) redirect {
+	c := from(ctx)
+	cookie := ""
+	if k, err := c.request.Cookie(flowCookie); err == nil {
+		cookie = k.Value
+	}
+	user, token, expires, err := f(c, cookie)
+	if err != nil {
+		return s.refusal(ctx, provider, user, err)
+	}
+	c.Name, c.Token, c.detail = user, "", provider
+	gone := &http.Cookie{Name: flowCookie, Path: "/api/v1/sign-in", MaxAge: -1, HttpOnly: true, Secure: true}
+	return redirect{"/", []*http.Cookie{sessionCookie(token, expires), gone}}
+}
+
+func (s *Server) FinishSignIn(ctx context.Context, r api.FinishSignInRequestObject) (api.FinishSignInResponseObject, error) {
+	return s.finish(ctx, r.Provider, func(c *caller, cookie string) (string, string, time.Time, error) {
+		return s.auth.FinishOIDC(ctx, r.Provider, c.addr, cookie, c.request.URL.Query())
+	}), nil
+}
+
+func (s *Server) FinishSamlSignIn(ctx context.Context, r api.FinishSamlSignInRequestObject) (api.FinishSamlSignInResponseObject, error) {
+	return s.finish(ctx, r.Provider, func(c *caller, cookie string) (string, string, time.Time, error) {
+		return s.auth.FinishSAML(c.request, r.Provider, c.addr, cookie)
+	}), nil
+}
+
+type samlMetadata []byte
+
+func (m samlMetadata) VisitGetSamlMetadataResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/samlmetadata+xml")
+	_, err := w.Write(m)
+	return err
+}
+
+func (s *Server) GetSamlMetadata(_ context.Context, r api.GetSamlMetadataRequestObject) (api.GetSamlMetadataResponseObject, error) {
+	m, err := s.auth.SamlMetadata(r.Provider)
+	if err != nil {
+		return nil, err
+	}
+	b, err := xml.MarshalIndent(m, "", "  ")
+	return samlMetadata(b), err
+}
+
+// ---- users ----
+
+func (s *Server) GetUsers(ctx context.Context, _ api.GetUsersRequestObject) (api.GetUsersResponseObject, error) {
+	c := from(ctx)
+	all := s.auth.Status()
+	if c.Rights&model.Manage == 0 {
+		all = slices.DeleteFunc(all, func(u api.UserStatus) bool { return u.Name != c.Name })
+	}
+	return api.GetUsers200JSONResponse(all), nil
+}
+
+func (s *Server) SetUserPassword(ctx context.Context, r api.SetUserPasswordRequestObject) (api.SetUserPasswordResponseObject, error) {
+	from(ctx).detail = r.Name
+	if err := s.auth.SetPassword(r.Name, r.Body.Password); err != nil {
+		return nil, err
+	}
+	s.auth.Sweep()
+	s.OnSetup()
+	return api.SetUserPassword204Response{}, nil
+}
+
+func (s *Server) ResetTwoFactor(ctx context.Context, r api.ResetTwoFactorRequestObject) (api.ResetTwoFactorResponseObject, error) {
+	from(ctx).detail = r.Name
+	return api.ResetTwoFactor204Response{}, s.auth.ResetTwoFactor(r.Name)
+}
+
+// own lets users change their own tokens, and administrators all.
+func own(c *caller, user string) error {
+	if c.Name != user && c.Rights&model.Manage == 0 {
+		return fail(http.StatusForbidden, "Only an administrator can do this for someone else")
+	}
+	return nil
+}
+
+func (s *Server) CreateToken(ctx context.Context, r api.CreateTokenRequestObject) (api.CreateTokenResponseObject, error) {
+	c := from(ctx)
+	c.detail = r.Name + " " + r.Body.Name
+	if err := own(c, r.Name); err != nil {
+		return nil, err
+	}
+	if !model.UserName(r.Body.Name) {
+		return nil, fail(http.StatusUnprocessableEntity, "Name the token with letters, digits, dots and dashes")
+	}
+	if r.Body.Role != nil && model.RightsOf(r.Body.Role) == 0 {
+		return nil, fail(http.StatusUnprocessableEntity, "%q is not a role", *r.Body.Role)
+	}
+	if d := model.Int(r.Body.Days); d < 0 || d > 3650 {
+		return nil, fail(http.StatusUnprocessableEntity, "A token works for 1 to 3650 days")
+	}
+	token, expires, err := s.auth.NewToken(r.Name, r.Body.Name, r.Body.Role, model.Int(r.Body.Days))
+	return api.CreateToken200JSONResponse{Name: r.Body.Name, Token: token, Expires: expires}, err
+}
+
+func (s *Server) DeleteToken(ctx context.Context, r api.DeleteTokenRequestObject) (api.DeleteTokenResponseObject, error) {
+	c := from(ctx)
+	c.detail = r.Name + " " + r.Token
+	if err := own(c, r.Name); err != nil {
+		return nil, err
+	}
+	return api.DeleteToken204Response{}, s.auth.DeleteToken(r.Name, r.Token)
+}
+
+func (s *Server) BeginTwoFactor(ctx context.Context, _ api.BeginTwoFactorRequestObject) (api.BeginTwoFactorResponseObject, error) {
+	c := from(ctx)
+	secret, err := s.auth.BeginTwoFactor(c.Name)
+	if err != nil {
+		return nil, err
+	}
+	host := s.engine.View().System.Hostname
+	u := url.URL{Scheme: "otpauth", Host: "totp", Path: "/" + host + ":" + c.Name, RawQuery: "secret=" + secret + "&issuer=" + url.PathEscape("NG Firewall "+host)}
+	return api.BeginTwoFactor200JSONResponse{Secret: secret, Url: u.String()}, nil
+}
+
+func (s *Server) EnableTwoFactor(ctx context.Context, r api.EnableTwoFactorRequestObject) (api.EnableTwoFactorResponseObject, error) {
+	c := from(ctx)
+	codes, err := s.auth.EnableTwoFactor(c.addr, c.Name, r.Body.Code)
+	return api.EnableTwoFactor200JSONResponse{Codes: codes}, err
+}
+
+func (s *Server) DisableTwoFactor(ctx context.Context, r api.DisableTwoFactorRequestObject) (api.DisableTwoFactorResponseObject, error) {
+	c := from(ctx)
+	return api.DisableTwoFactor204Response{}, s.auth.DisableTwoFactor(c.addr, c.Name, r.Body.Code)
+}
+
+func (s *Server) GetAudit(_ context.Context, r api.GetAuditRequestObject) (api.GetAuditResponseObject, error) {
+	limit := 200
+	if r.Params.Limit != nil {
+		limit = min(max(*r.Params.Limit, 1), 1000)
+	}
+	var before time.Time
+	if r.Params.Before != nil {
+		before = *r.Params.Before
+	}
+	return api.GetAudit200JSONResponse(s.audit.Read(limit, before, model.Str(r.Params.User))), nil
+}

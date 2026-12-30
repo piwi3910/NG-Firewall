@@ -345,7 +345,7 @@ type Config struct {
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
 	DestinationNat []DestinationNat `json:"destinationNat"`
 
-	// Devices Devices and the users they belong to
+	// Devices Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
 	Devices []Device `json:"devices"`
 
 	// Dhcp DHCP server, per interface. The firewall answers DHCP there without further settings
@@ -716,7 +716,7 @@ type Policy struct {
 	// To Zone where the traffic leaves
 	To string `json:"to"`
 
-	// Users Users and groups whose devices the traffic comes from. Empty means any
+	// Users Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches
 	Users *[]string `json:"users,omitempty"`
 }
 

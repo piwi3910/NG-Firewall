@@ -857,7 +857,7 @@ export interface components {
             users: components["schemas"]["User"][];
             /** @description Users with the same role or the same policies */
             groups: components["schemas"]["Group"][];
-            /** @description Devices and the users they belong to */
+            /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
         };
@@ -1088,7 +1088,7 @@ export interface components {
             to: string;
             /** @description Address objects the traffic comes from. Empty means any */
             sources?: string[];
-            /** @description Users and groups whose devices the traffic comes from. Empty means any */
+            /** @description Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches */
             users?: string[];
             /** @description Address objects the traffic goes to. Empty means any */
             destinations?: string[];
