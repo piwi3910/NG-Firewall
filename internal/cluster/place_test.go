@@ -203,3 +203,37 @@ func TestWaysOfPolicyRoutesAndTunnels(t *testing.T) {
 		t.Errorf("%+v", ps)
 	}
 }
+
+func TestSdwanBelongsToOneMember(t *testing.T) {
+	mine, theirs := model.NewWireguardKey(), model.WireguardPublic(model.NewWireguardKey())
+	c := clustered()
+	c.Sdwan = &api.Sdwan{Name: model.Ptr("here"), PrivateKey: &mine, Zone: model.Ptr("guest"), DefaultLines: &[]string{"fiber"},
+		Lines: &[]api.SdwanLine{{Name: "fiber", Interface: "a0", Gateway: model.Ptr("203.0.113.1"), Number: model.Ptr(1)}},
+		Sites: &[]api.SdwanSite{
+			{Name: "here", PublicKey: model.Ptr(model.WireguardPublic(mine)), Direct: model.Ptr(true), Lines: &[]api.SdwanSiteLine{{Number: "1"}}},
+			{Name: "there", PublicKey: &theirs, Direct: model.Ptr(true), Networks: &[]string{"10.9.0.0/24"}, Lines: &[]api.SdwanSiteLine{{Number: "1", Address: model.Ptr("198.51.100.1")}}},
+		}}
+	if ps := model.Validate(c); len(ps) != 1 || !strings.Contains(ps[0].Message, "With SD-WAN, one member does all the work") {
+		t.Fatal(ps)
+	}
+	(*c.Cluster.Members)[1].Interfaces, (*c.Cluster.Members)[1].Addresses = nil, nil
+	p := plan(t, c)
+	line := p.Ifaces[0].Via
+	has(t, place(p, 0, []bool{true, true}, -1), "addr replace "+model.Overlay(c)[0].Address.String()+"/128 dev sdw0-1-1", "dev sdw0-1-1 proto", "not metric 100000")
+	has(t, place(p, 1, []bool{false, false}, 0), "not addr replace", "not dev sdw0-1-1", fmt.Sprintf("0.0.0.0/0 metric 100000 via inet6 fe80::77:1 dev ngc%d", line))
+}
+
+func TestPolicyRouteOverMobile(t *testing.T) {
+	c := clustered()
+	(*c.Cluster.Members)[1].Interfaces, (*c.Cluster.Members)[1].Addresses = nil, nil
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "wwan0", Type: api.InterfaceTypeMobile, Mode: api.InterfaceModeNone, Mobile: &api.MobileSettings{Apn: model.Ptr("internet")}})
+	c.Zones[0].Interfaces = append(c.Zones[0].Interfaces, "wwan0")
+	c.PolicyRoutes = &[]api.PolicyRoute{{Name: "backup", From: "inside", Interface: model.Ptr("wwan0")}}
+	table := ""
+	for n := range render.PathTables(c) {
+		table = fmt.Sprint(" table ", n, " ")
+	}
+	p := plan(t, c)
+	has(t, place(p, 1, []bool{false, false}, 0), "0.0.0.0/0"+table+"via inet6 fe80::77:1 dev ngc5", "not ::/0"+table)
+	has(t, place(p, 0, []bool{true, true}, -1), "not"+table) // comes with the connection
+}

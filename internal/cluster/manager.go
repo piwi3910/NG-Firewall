@@ -224,7 +224,7 @@ func (m *Manager) Placed(c model.Config, r *render.Rendered) {
 	r.Units = slices.DeleteFunc(r.Units, func(u render.Unit) bool {
 		return u.Interface != "" && !m.serves(c, u.Interface) || u.Leader && !leads
 	})
-	for _, i := range c.Interfaces {
+	for _, i := range model.WithOverlay(c).Interfaces {
 		if !m.serves(c, i.Name) {
 			r.Without(i.Name)
 		}
@@ -592,11 +592,12 @@ func (m *Manager) Create(ctx context.Context, user, name, link string) error {
 	if err != nil {
 		return err
 	}
+	secret := newSecret() // once, because the change is made in the draft too
 	_, err = m.engine.Change(ctx, user, "Made the cluster", 0, func(c *model.Config) error {
 		if model.Clustered(*c) {
 			return errors.New("this firewall is in a cluster already")
 		}
-		c.Cluster = &api.Cluster{Link: &link, Secret: model.Ptr(newSecret()), Members: &[]api.ClusterMember{{Name: name, Key: &id.Fingerprint}}}
+		c.Cluster = &api.Cluster{Link: &link, Secret: &secret, Members: &[]api.ClusterMember{{Name: name, Key: &id.Fingerprint}}}
 		return nil
 	})
 	return err

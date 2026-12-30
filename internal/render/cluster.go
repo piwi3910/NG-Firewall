@@ -104,6 +104,7 @@ func cluster(r *Rendered, c model.Config, contents objects.Contents) {
 // ClusterPlanFile is the content of ClusterFile. c must be the configuration of
 // the cluster, not what one member makes of it.
 func ClusterPlanFile(c model.Config, contents objects.Contents) File {
+	c = model.WithOverlay(c)
 	x := model.Cluster(c)
 	p := ClusterPlan{Link: model.Str(x.Link), Secret: model.Str(x.Secret), Failback: model.ClusterFailback(c), Heartbeat: []string{}, Routes: []ClusterRoute{}}
 	for _, m := range model.List(x.Members) {
@@ -128,7 +129,7 @@ func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 		if i.Type == api.InterfaceTypeBridge && len(model.List(i.Members)) > 1 {
 			p.Bridges = append(p.Bridges, i.Name)
 		}
-		e := ClusterInterface{Name: i.Name, Owner: owner, Via: n + 1, Outside: i.Mode == api.InterfaceModeDhcp || i.Type == api.InterfaceTypePppoe}
+		e := ClusterInterface{Name: i.Name, Owner: owner, Via: n + 1, Outside: i.Mode == api.InterfaceModeDhcp || model.DialsUp(i.Type)}
 		if v := vrfOf[i.Name]; v != "" {
 			e.Table = model.VrfTable(v)
 		}
@@ -169,6 +170,13 @@ func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 		}
 	}
 	p.Routes = append(p.Routes, wayPlan(c)...)
+	// The member that serves the lines finds the best one itself. The other one
+	// only has to get to that member.
+	if l := model.DefaultLines(c); len(l) > 0 {
+		for _, d := range []string{"0.0.0.0/0", "::/0"} {
+			p.Routes = append(p.Routes, ClusterRoute{Destination: d, Interface: l[0].Interface, Metric: model.Ptr(100_000), Across: true})
+		}
+	}
 	b, err := json.MarshalIndent(p, "", " ")
 	if err != nil {
 		panic(err)
@@ -209,10 +217,11 @@ func clusterInput(c model.Config) []string {
 }
 
 // trustLink lets packets from the other member skip the check of their sender.
-// That member made this check when they arrived.
+// That member made this check when they arrived. Answers to what this member
+// sends itself come over the link without a VLAN.
 func (n *nft) trustLink() {
 	if len(n.via) > 0 {
-		n.line(`    iifname "%s*" accept`, model.ClusterDevice)
+		n.line(`    iifname { "%s*", "%s" } accept`, model.ClusterDevice, model.Str(model.Cluster(n.c).Link))
 	}
 }
 
@@ -232,6 +241,9 @@ func (n *nft) fromLink() {
 	// the outer address, so the first half of the way is not announced to it.
 	n.line(`    oifname "%s*" ct state new ct event set 0x0`, model.ClusterDevice)
 	n.line("    iifname . oifname { %s } accept", strings.Join(ok, ", "))
+	// What the other member sends itself may leave over any line.
+	n.line(`    iifname "%s*" ip saddr %s accept`, model.ClusterDevice, model.ClusterNet4)
+	n.line(`    iifname "%s*" ip6 saddr %s accept`, model.ClusterDevice, model.ClusterNet6)
 }
 
 // notAcross keeps what crosses the link out of the fast path. That cannot send
