@@ -256,7 +256,7 @@ def main():
             assert code == 0, unit + ": " + out
         code, out = con.run("nft list flowtables | grep -c devices")
         assert code == 0, "no fast path: " + out
-        code, out = con.run("findmnt -no FSTYPE / /var/lib/ngfw; findmnt -no FSTYPE /var/lib/ngfw")
+        code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")
         assert "btrfs" in out and "ext4" in out, out
 
         # DHCP and DNS from the inside.
