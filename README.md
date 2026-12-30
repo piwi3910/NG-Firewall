@@ -19,7 +19,7 @@ ISO for both processors. Write it to a USB stick or start a virtual machine with
 it. **It erases the disk you choose.** Installing needs no internet.
 
 1. The machine needs UEFI or BIOS (amd64), two network ports, 2 GB of memory and
-   an 8 GB disk. Installing updates needs a 16 GB disk.
+   a 16 GB disk.
 2. The first port faces the internet and uses DHCP. The second serves
    192.168.1.0/24. With one port, that port is the inside.
 3. After the restart the screen shows the address of the web interface and a
@@ -40,8 +40,9 @@ on emulated machines, not on the boards themselves.** Please report how yours do
 | `bananapi-r2-pro` | Banana Pi R2 Pro | 5 |
 | `bananapi-m64` | Banana Pi M64 | 1 |
 
-1. Write the image to a card of 8 GB or more, with Raspberry Pi Imager or balenaEtcher.
-   The system uses the whole card after the first start.
+1. Write the image to a card of 16 GB or more, with Raspberry Pi Imager or balenaEtcher.
+   The first start divides the rest of the card and restarts once. A card of 8 GB works
+   as well, but has no room for the second system that updates need.
 2. Without a screen on the board, open `ngfw-setup.txt` on the card first and write a
    password for the web interface and for root in it. They are set at the next start
    and removed from the file. This also helps when you forget one. Until you
@@ -56,7 +57,8 @@ The boot loader itself is not updated together with the firewall.
 
 `iso/board/build.sh` makes the images. `iso/board/boards.sh` says how to add a board.
 
-Sign in on the console as root and type `ngfw` for the command line:
+Sign in on the console or with SSH (`ssh admin@192.168.1.1`) as `admin`, or another user
+of the firewall, for the command line:
 
 ```
 fw> configure
@@ -187,7 +189,17 @@ fw# set policy bedtime from inside to outside user ann action reject
 
 `two-factor` sets up an authenticator app, `password` changes your password and
 `token add` makes a token for a program, which sends it as `Authorization: Bearer` or in `NGFW_TOKEN`. `show audit` lists who signed in and changed what.
-On the console, root can always set a new password for `admin`.
+On the console, root can always set a new password for `admin`: type `ngfw`, then
+`password`.
+
+Users of the firewall whose role lets them read or change it also sign in on the
+console and with SSH, in zones with `ssh` access. They get the command line and
+nothing else: no shell, no files, no `scp` and no forwarding. Use the password, or a
+key added with `set user ann ssh-key`. The code of a second factor is asked after
+that. Only root gets a shell, on the console with its password and with SSH only with
+a key in `/root/.ssh/authorized_keys`. Names with other characters than letters,
+digits, dash and underscore, and names that Linux itself uses, only work in the web
+interface. So do users who exist only at an outside service.
 
 One administrator with a password on the firewall always stays. Others can sign
 in through a service you add under Sign-in:
@@ -741,8 +753,9 @@ fw> show updates
 fw> update start 0.2.0                # restart into it
 ```
 
-The new version is installed in a copy of the system, so the running one is not
-touched and traffic goes on. After the restart, the new version is on trial. It
+The disk has two partitions for the system, A and B. One runs, and the new version
+is installed in a copy on the other, so the running one is not touched and traffic
+goes on. After the restart, the new version is on trial. It
 stays once everything that worked before works again: the control service, the web
 interface, the configuration, interfaces with their addresses, services and
 modules. Otherwise the firewall restarts again after at most 10 minutes, and the
@@ -765,6 +778,28 @@ and builds from `main` are signed with the repository secret `UPDATE_KEY`, made 
 `ngfw-update key`. A firewall accepts the key of the build it was installed from, so
 losing that key means installing from an ISO again. Other builds use a key that
 nobody keeps.
+
+## Hardening
+
+The installer puts only what the firewall uses on the disk, and takes away tools that
+Debian adds, such as cron and its own network setup. In addition:
+
+- `/usr` and `/boot` are read-only. Programs and the kernel only change with an update,
+  in the system that does not run. Directories with logs, settings and data cannot hold
+  programs that start.
+- The kernel is locked: it loads only modules signed by Debian, and not even root can
+  change it while it runs. Protocols and file systems that nobody uses here do not load.
+- No program gives its user more rights, except two small ones that services need.
+- Services run with as few rights as they can, in limits of systemd and AppArmor.
+- SSH takes only modern encryption and passes nothing on, and users of the firewall get
+  its command line instead of a shell.
+- Entries of the boot menu cannot be changed at the console. If the firewall does not
+  start at all, start the ISO and choose "Rescue an installed system". Whoever can do
+  that at the machine can change it, because the disk is not encrypted.
+
+`packaging/files/harden` does this at the installation and again in every update. To
+change a program by hand all the same, use `mount -o remount,rw,bind /usr`. The next
+update does not keep such changes if a package brings the file again.
 
 ## Development
 

@@ -29,7 +29,7 @@ mkdir -p "$work"
 MB=$((1024 * 1024))
 BOOT_START=$((16 * MB)) BOOT_SIZE=$((496 * MB))
 CONF_START=$((512 * MB)) CONF_SIZE=$((1024 * MB))
-ROOT_START=$((1536 * MB)) ROOT_SIZE=$((5120 * MB))
+ROOT_START=$((1536 * MB)) ROOT_SIZE=$((4096 * MB)) # the partition B gets the same size
 loops=()
 cleanup() {
 	umount -R "$root" 2>/dev/null || true
@@ -56,15 +56,10 @@ system() {
 	local boot=${loops[0]} conf=${loops[1]} sys=${loops[2]}
 	mkfs.vfat -F 32 -n NGFW "$boot" >/dev/null
 	mkfs.ext4 -q -L ngfw-config "$conf"
-	mkfs.btrfs -q -L ngfw-system "$sys"
+	mkfs.ext4 -q -L ngfw-a "$sys"
 
-	# The same subvolume as Debian's installer makes.
 	mkdir -p "$root"
-	local options=noatime,compress=zstd
 	mount "$sys" "$root"
-	btrfs -q subvolume create "$root/@rootfs"
-	umount "$root"
-	mount -o "$options,subvol=@rootfs" "$sys" "$root"
 
 	mmdebstrap --mode=root --variant=important --components=main,non-free-firmware \
 		--include=linux-image-arm64,grub-efi-arm64,initramfs-tools,btrfs-progs,dosfstools,fdisk,zstd,openssh-server,ca-certificates,python3-minimal,fake-hwclock,firmware-realtek \
@@ -78,7 +73,7 @@ system() {
 	for d in dev dev/pts proc sys; do mount --bind "/$d" "$root/$d"; done
 	uuid() { blkid -s UUID -o value "$1"; }
 	cat >"$root/etc/fstab" <<-FSTAB
-		UUID=$(uuid "$sys") / btrfs $options,subvol=@rootfs 0 0
+		UUID=$(uuid "$sys") / ext4 noatime,errors=remount-ro 0 1
 		UUID=$(uuid "$conf") /var/lib/ngfw ext4 noatime 0 2
 		UUID=$(uuid "$boot") /boot/efi vfat umask=0077,nofail 0 2
 	FSTAB
@@ -113,10 +108,12 @@ system() {
 	in_system passwd -l root
 	cp $here/files/ngfw-setup.txt "$root/boot/efi/"
 	in_system /usr/lib/ngfw/take-over --yes
-	# Snapshots, and a boot menu that undoes an update that does not work.
+	in_system /usr/lib/ngfw/harden
+	# A boot menu that undoes an update that does not work. The partitions for the
+	# other system and for data are made on the card, by files/board.
 	in_system /usr/lib/ngfw/ngfw-update setup -grub=false
 	in_system grub-install --target=arm64-efi --efi-directory=/boot/efi --boot-directory=/var/lib/ngfw/boot \
-		--removable --no-nvram --modules="part_msdos part_gpt fat ext2 btrfs search_fs_uuid"
+		--removable --no-nvram --modules="part_msdos part_gpt fat ext2 search_fs_uuid"
 	# For the boards, after the system is unmounted.
 	rm -rf "$work/trees" "$work/kernel-config"
 	cp -r "$root"/usr/lib/linux-image-*/ "$work/trees"

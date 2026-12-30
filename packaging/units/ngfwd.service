@@ -20,6 +20,14 @@ CacheDirectory=ngfw
 CacheDirectoryMode=0700
 ProtectHome=yes
 PrivateTmp=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=~CAP_SYS_RAWIO CAP_MAC_ADMIN CAP_MAC_OVERRIDE CAP_SYS_PACCT CAP_SYS_TTY_CONFIG
 
 [Install]
 WantedBy=multi-user.target

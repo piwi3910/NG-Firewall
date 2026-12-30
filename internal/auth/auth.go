@@ -234,6 +234,22 @@ func (a *Auth) Check(addr, name, password, code string) (Login, error) {
 	return l, a.second(addr, u, code)
 }
 
+// CheckSecond is the rest of Check for a user whose password or key was seen
+// before.
+func (a *Auth) CheckSecond(addr, name, code string) error {
+	if err := a.blocked(addr); err != nil {
+		return err
+	}
+	u, ok := model.User(a.engine.View(), name)
+	if !ok {
+		return ErrWrong
+	}
+	return a.second(addr, u, code)
+}
+
+// View is the configuration that sign-in goes by.
+func (a *Auth) View() model.Config { return a.engine.View() }
+
 // second refuses a disabled user, and checks the code of one with a second
 // factor.
 func (a *Auth) second(addr string, u api.User, code string) error {

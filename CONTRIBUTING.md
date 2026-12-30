@@ -125,7 +125,12 @@ network and disks. Maintainer scripts must work there: check for
 `/run/systemd/system` before talking to systemd. After an undone update an older
 version runs again, so everything outside `/var/lib/ngfw` goes back too. Data of the
 user that must not go back, such as recordings, gets an entry in `shared` in
-`internal/update/disk.go`.
+`internal/update/disk.go`. A service with a database, or with many files that change, needs
+an entry in `own` there, because an update copies the rest of the system while it runs.
+
+`/usr` and `/boot` are read-only on a running firewall, so a service writes only below
+`/etc/ngfw`, `/var`, and `/run`. Programs with the setuid bit lose it, and new packages
+that only serve a person at the keyboard are not welcome: see `packaging/files/harden`.
 
 ## 4. State: `api/openapi.yaml` and `internal/server/<feature>.go`
 

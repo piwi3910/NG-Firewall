@@ -14,17 +14,28 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
+	"path/filepath"
 	"strings"
+	"syscall"
 
 	"golang.org/x/term"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/cli"
+	"github.com/piwi3910/NG-Firewall/internal/console"
 )
 
 var version = "development"
 
 func main() {
+	if strings.TrimPrefix(filepath.Base(os.Args[0]), "-") == filepath.Base(console.Shell) {
+		if err := shell(os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	remote := flag.String("connect", "", "address of a firewall to manage over the network")
 	user := flag.String("user", "admin", "user name, with -connect. Set NGFW_TOKEN to use an API token instead")
 	firewall := flag.String("firewall", "", "name of a firewall that this one manages, to work on that one")
@@ -93,15 +104,23 @@ func connect(ctx context.Context, remote, user, socket, firewall string, insecur
 	if err != nil {
 		return nil, err
 	}
-	who := api.Credentials{Username: user, Password: password}
+	token, err := signIn(ctx, c, api.Credentials{Username: user, Password: password})
+	if err != nil {
+		return nil, err
+	}
+	return with(token)
+}
+
+// signIn asks for the code of the second factor if the user has one.
+func signIn(ctx context.Context, c *api.Client, who api.Credentials) (token string, err error) {
 	for {
 		r, err := c.CreateSession(ctx, who)
 		if err != nil {
 			var ce *tls.CertificateVerificationError
 			if errors.As(err, &ce) {
-				return nil, fmt.Errorf("%w\nThe firewall starts with a certificate it made itself. Use -insecure if you trust the network in between", err)
+				return "", fmt.Errorf("%w\nThe firewall starts with a certificate it made itself. Use -insecure if you trust the network in between", err)
 			}
-			return nil, err
+			return "", err
 		}
 		var s struct {
 			api.Session
@@ -112,15 +131,15 @@ func connect(ctx context.Context, remote, user, socket, firewall string, insecur
 		if err == nil && s.Reason != nil && *s.Reason == api.ErrorReasonCodeNeeded && who.Code == nil {
 			code, err := askPassword("Code from your authenticator app: ")
 			if err != nil {
-				return nil, err
+				return "", err
 			}
 			who.Code = &code
 			continue
 		}
 		if err != nil || s.Token == nil {
-			return nil, fmt.Errorf("sign-in failed: %s", s.Message)
+			return "", fmt.Errorf("sign-in failed: %s", s.Message)
 		}
-		return with(*s.Token)
+		return *s.Token, nil
 	}
 }
 
@@ -130,9 +149,57 @@ func run(remote, user, socket, firewall string, insecure bool, args []string) er
 	if err != nil {
 		return err
 	}
-	c := &cli.CLI{Client: client, Out: os.Stdout, ReadPassword: askPassword}
-	if len(args) > 0 {
-		_, err := c.Run(ctx, strings.Join(args, " "))
+	host := firewall
+	if host == "" {
+		host = remote
+	}
+	return talk(ctx, &cli.CLI{Client: client, Out: os.Stdout, ReadPassword: askPassword}, host, strings.Join(args, " "))
+}
+
+// shell is what a user of the firewall gets on the console and with SSH instead
+// of a shell of Linux. sshd and login start it as that user, after they checked
+// the password or key.
+func shell(args []string) error {
+	// There is nothing to go back to, and nobody needs a trace of the program.
+	signal.Ignore(syscall.SIGTSTP, syscall.SIGQUIT)
+	command := ""
+	switch {
+	case len(args) == 2 && args[0] == "-c":
+		command = args[1]
+	case len(args) > 0:
+		return errors.New("this account has only the command line of the firewall")
+	}
+	ctx := context.Background()
+	hc := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "unix", "/run/ngfw/"+console.Socket)
+	}}}
+	from, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
+	token := ""
+	client, err := api.NewClient("http://ngfw/api/v1", api.WithHTTPClient(hc), api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {
+		r.Header.Set(console.AddressHeader, from)
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		return nil
+	}))
+	if err != nil {
+		return err
+	}
+	// The firewall knows from the kernel who asks.
+	if token, err = signIn(ctx, client, api.Credentials{}); err != nil {
+		return err
+	}
+	defer func() {
+		if r, err := client.DeleteSession(ctx); err == nil {
+			_ = r.Body.Close()
+		}
+	}()
+	return talk(ctx, &cli.CLI{Client: client, Out: os.Stdout, ReadPassword: askPassword, OnFirewall: true}, "", command)
+}
+
+func talk(ctx context.Context, c *cli.CLI, host, command string) error {
+	if command != "" {
+		_, err := c.Run(ctx, command)
 		return err
 	}
 	fd := int(os.Stdin.Fd())
@@ -153,10 +220,6 @@ func run(remote, user, socket, firewall string, insecure bool, args []string) er
 			}
 		}
 		return sc.Err()
-	}
-	host := firewall
-	if host == "" {
-		host = remote
 	}
 	if host == "" {
 		host, _ = os.Hostname()

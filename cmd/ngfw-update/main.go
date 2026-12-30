@@ -23,6 +23,8 @@ const usage = `Usage: ngfw-update COMMAND
 
 In a system:
   setup [-grub=false]    prepare a new installation for updates
+  disk SECOND DATA       format and use these partitions for the other system
+                         and for data. SECOND is - if there is none
   entry                  tell the boot loader about the kernel of this system
   install [-start]       install the update that was uploaded or downloaded
   start SYSTEM           restart into another system, on trial
@@ -56,6 +58,11 @@ func run(ctx context.Context, command string, args []string) error {
 		grub := fs.Bool("grub", true, "install the boot loader")
 		_ = fs.Parse(args)
 		return update.Setup(*grub)
+	case "disk":
+		if len(args) != 2 {
+			return errors.New(usage)
+		}
+		return update.Disk(strings.TrimPrefix(args[0], "-"), args[1])
 	case "entry":
 		return update.Entry()
 	case "finish":

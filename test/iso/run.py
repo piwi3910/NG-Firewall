@@ -95,21 +95,22 @@ class Console:
         while self.s.recv(65536):
             pass
 
-    def login(self):
+    def login(self, user="root", password=None):
         # The login screen is drawn again when its text changes, which loses
         # what was typed before.
         for _ in range(6):
             time.sleep(3)
             start = len(log())
-            self.s.sendall(b"root\n")
+            self.s.sendall(user.encode() + b"\n")
             try:
                 wait("the password prompt", lambda: "assword:" in log()[start:], 15)
                 break
             except RuntimeError:
                 pass
-        self.s.sendall(PASSWORD.encode() + b"\n")
+        self.s.sendall((password or PASSWORD).encode() + b"\n")
         time.sleep(3)
-        self.run("true", 20)
+        if user == "root":
+            self.run("true", 20)
 
     def run(self, cmd, seconds=90):
         self.n += 1
@@ -233,7 +234,10 @@ def modules(con, token):
 
     # Switch it on again, broken. That must not keep anybody from changing the
     # configuration. The checks after the restart use this too.
-    con.run("chmod -x /usr/lib/ngfw/platform/k3s")
+    code, out = con.run("chmod -x /usr/lib/ngfw/platform/k3s")
+    assert code != 0, "programs can be changed"
+    code, out = con.run("mount -o remount,rw,bind /usr && chmod -x /usr/lib/ngfw/platform/k3s; mount -o remount,ro,bind /usr")
+    assert code == 0, out
     change(token, on_again)
     change(token, lambda c: c["zones"].append({"name": "after-fault"}))
     wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
@@ -266,6 +270,115 @@ def backup(con, token):
     change(token, off)
     code, out = con.run("pgrep 'upsd|usbhid-ups|ModemManager'")
     assert code != 0, "still runs: " + out
+
+
+def hardened(con):
+    """Nothing is there, open or allowed that a firewall does not need."""
+    def check(cmd, wrong):
+        code, out = con.run(cmd)
+        assert code == 0, wrong + ": " + out
+        return out
+    check("! find / -xdev -type f -perm /6000 | grep -v -e /dbus-daemon-launch-helper -e /unix_chkpwd", "programs that give their user more rights")
+    check("! touch /usr/x 2>/dev/null && ! touch /boot/x 2>/dev/null && ! touch /usr/bin/x 2>/dev/null", "programs and the kernel can be changed")
+    check("for d in /var/log /var/lib/ngfw /var/lib/ngfw-bastion /var/lib/ngfw-updates; do findmnt -no OPTIONS --mountpoint $d | grep noexec | grep nosuid | grep nodev || exit 1; done", "data can be run")
+    check("grep -F '[integrity]' /sys/kernel/security/lockdown", "the running kernel can be changed")
+    check("test $(sysctl -n kernel.kptr_restrict kernel.unprivileged_bpf_disabled kernel.yama.ptrace_scope kernel.kexec_load_disabled kernel.unprivileged_userns_clone | tr -d '\\n') = 21210", "settings of the kernel")
+    check("! dpkg -l cron ifupdown dhcpcd-base tasksel vim-tiny vim-common os-prober installation-report 2>/dev/null | grep ^ii", "packages that nothing needs")
+    check("! modprobe -q dccp && ! modprobe -q sctp && ! modprobe -q tipc", "protocols that nothing needs")
+    check("sshd -t && sshd -T | grep -x 'allowtcpforwarding no' && sshd -T | grep -x 'permitrootlogin prohibit-password\\|permitrootlogin without-password'", "settings of SSH")
+    check("aa-status --enabled", "AppArmor is off")
+    check("test $(grep -c 'superusers=\"\"' /var/lib/ngfw/boot/grub/grub.cfg) = 1", "the boot menu can be changed")
+    # Whatever listens for others is known.
+    out = check("ss -Hltnp | grep -v -e '127.0.0' -e '\\[::1\\]'", "nothing listens")
+    print(out, flush=True)
+    who = set(re.findall(r'users:\(\("([^"]+)"', out))
+    assert who <= {"ngfwd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled"}, who
+    print(con.run("df -h / /var/log /var/lib/ngfw; dpkg-query -W | wc -l; dpkg-query -W -f '${Installed-Size} ${Package}\\n' | sort -rn | head -25 | paste -sd' '; systemd-analyze security --no-pager | grep -e ngfw -e ssh -e snmp | cut -c1-60")[1], flush=True)
+
+
+def shells(con, token):
+    """Users of the firewall get its command line on the console and with SSH.
+    Only root gets a shell."""
+    key = W("key")
+    for f in (key, key + ".pub"):
+        if os.path.exists(f):
+            os.remove(f)
+    sh("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+
+    def ssh(who, *cmd, password=None, extra=(), program="ssh", **kw):
+        with_password = ["-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1"] if password else ["-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"]
+        r = subprocess.run((["sshpass", "-p", password] if password else []) + [program, "-F", "none", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", *with_password, *extra,
+                           who + "@192.168.1.1", *cmd], capture_output=True, text=True, timeout=60 * SLOW, **kw)
+        return r.returncode, r.stdout + r.stderr
+
+    code, out = ssh("admin", "show status", password=ADMIN)
+    assert code == 0 and "Software" in out, out
+    code, out = ssh("admin", password="wrong-password")
+    assert code == 255 and "denied" in out, out
+    code, out = ssh("root", "id", password=PASSWORD)
+    assert code == 255 and "uid=" not in out, "root gets in with a password: " + out
+    code, out = ssh("admin", "show status")
+    assert code == 255, "a key that nobody added works: " + out
+    pub = open(key + ".pub").read().strip()
+    change(token, lambda c: next(u for u in c["users"] if u["name"] == "admin").update(sshKeys=[{"name": "test", "key": pub}]))
+    code, out = ssh("admin", "show status")
+    assert code == 0 and "Software" in out, out
+    # The command line of a terminal, and commands from a file.
+    code, out = ssh("admin", extra=["-tt"], input="show status\rexit\r")
+    assert code == 0 and "Software" in out, out
+    code, out = ssh("admin", input="configure\nset zone from-ssh\ncommit\n")
+    assert code == 0 and "from-ssh" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]], out
+    assert any(e["user"] == "admin" and e.get("address") == "192.168.1.2" and e["ok"] for e in api("GET", "/audit", token=token)), "the record does not say who did it"
+    # No way out of it.
+    for cmd in ("id", "bash -c id", "/bin/sh -c id", "show status; id", "show status\nid", "$(id)", "!id", "configure\nload /etc/passwd"):
+        code, out = ssh("admin", cmd)
+        assert "uid=" not in out and "root:" not in out, f"{cmd}: {out}"
+    code, out = ssh("admin", extra=["-tt"], input="id\r!sh\r\x1a\x1cid\rexit\r")
+    assert "uid=" not in out, out
+    code, out = ssh("admin", extra=["-s"], input="", program="ssh")
+    assert "uid=" not in out, out
+    code, out = ssh("admin", extra=["-W", "127.0.0.1:443"], input="")
+    assert code != 0, "SSH passes connections on"
+    r = subprocess.run(["sftp", "-F", "none", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-b", "-", "admin@192.168.1.1"],
+                       input="get /etc/passwd /dev/null\n", capture_output=True, text=True, timeout=60 * SLOW)
+    assert r.returncode != 0, "files can be copied"
+    # Root gets a shell, with a key.
+    assert ssh("root", "id")[0] == 255
+    con.run(f"mkdir -p -m700 /root/.ssh; echo '{pub}' >/root/.ssh/authorized_keys")
+    code, out = ssh("root", "id")
+    assert code == 0 and "uid=0" in out, out
+    con.run("rm /root/.ssh/authorized_keys")
+    # The numbers of users exist only while they may do something.
+    code, out = con.run("getent passwd admin && systemctl is-active user@50000.service")
+    assert "/usr/lib/ngfw/ngfw-shell" in out and code != 0, out
+    # Somebody without rights is nobody on this machine.
+    change(token, lambda c: c["users"].append({"name": "bob", "password": "a-long-password-1"}))
+    assert con.run("getent passwd bob")[0] != 0, "a user without a role can sign in"
+    change(token, lambda c: c["users"].append({"name": "eve", "role": "viewer", "password": "a-long-password-2"}))
+    code, out = ssh("eve", "show interfaces", password="a-long-password-2")
+    assert code == 0 and "INTERFACE" in out, out
+    code, out = ssh("eve", input="configure\nset zone from-eve\ncommit\n", password="a-long-password-2")
+    assert "role" in out and "from-eve" not in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]], out
+
+    # The console of the machine.
+    con.s.sendall(b"exit\n")
+    time.sleep(2)
+    con.login("admin", ADMIN)
+    start = len(log())
+    con.s.sendall(b"show status\r")
+    wait("the command line on the console", lambda: "Software" in log()[start:], 30)
+    con.s.sendall(b"id\r")
+    time.sleep(2)
+    assert "uid=" not in log()[start:], log()[start:]
+    con.s.sendall(b"exit\r")
+    time.sleep(2)
+    con.login()
+
+    def off(c):
+        c["users"] = [u for u in c["users"] if u["name"] not in ("bob", "eve")]
+        next(u for u in c["users"] if u["name"] == "admin")["sshKeys"] = []
+    change(token, off)
+    assert con.run("getent passwd eve")[0] != 0
 
 
 def install_update(name, token):
@@ -329,6 +442,8 @@ def updates(con, token):
     code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS /; findmnt -no OPTIONS /var/log; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
     print(out, flush=True)
     assert "c.good" in out and "subvol=/@log" in out
+    code, out = con.run("findmnt -no SOURCE /var/lib/ngfw-platform; cat /var/lib/ngfw/boot/disk.json")
+    assert "@platform-b" in out, out
     if SLOW > 1:
         return token
     # The watchdog of the trial must have stopped.
@@ -429,7 +544,10 @@ def main():
         code, out = con.run("nft list flowtables | grep -c devices")
         assert code == 0, "no fast path: " + out
         code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")
-        assert "btrfs" in out and "ext4" in out, out
+        assert out.split() == ["ext4", "ext4"], out
+
+        hardened(con)
+        shells(con, token)
 
         # Features with a program of their own, in the limits of their units.
         draft = api("GET", "/config/draft", token=token)
@@ -533,6 +651,10 @@ def main():
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
         if args.updates:
             updates(con, token)
+            con.login()
+            hardened(con)
+        code, out = con.run("journalctl -q -k --grep 'apparmor=.DENIED' --no-pager -o cat | grep -v unconfined | cut -c1-300 | sort | uniq -c | tail -20 | tee /tmp/denied; test ! -s /tmp/denied")
+        assert code == 0, "AppArmor keeps services from working: " + out
         print("PASS", flush=True)
     except Exception:
         if Console.last and vm.poll() is None:

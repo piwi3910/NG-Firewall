@@ -70,6 +70,9 @@ func (c *CLI) showRecordings(ctx context.Context) error {
 }
 
 func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
+	if err := c.files(); err != nil {
+		return err
+	}
 	if len(ws) != 2 {
 		return errors.New("use: save-recording <recording> <file>")
 	}

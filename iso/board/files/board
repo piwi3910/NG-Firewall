@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -I
 """What a small ARM board needs besides the firewall itself.
 
-board start         before the firewall: use the whole card, make the SSH keys,
-                    set the root password from the card
+board start         before the firewall: use the whole card, which needs a restart
+                    once, make the SSH keys, set the root password from the card
 board admin         after it: set the administrator's password from the card
 board device-trees  put the device trees of the running kernel on the card,
                     where the boot loader looks for them
@@ -48,18 +48,34 @@ def setting(name, use):
             return
 
 
-def grow():
-    """The image is smaller than the card. The system is its last partition."""
+def complete_disk():
+    """The image ends after the system. The rest of the card gets a partition for
+    the other system, which updates go into, and one for data."""
+    if "subvol=@log" in open("/etc/fstab").read():
+        return
     part = os.path.realpath(run("findmnt", "-nvo", "SOURCE", "/", capture_output=True, text=True).stdout.strip())
     sys_part = "/sys/class/block/" + os.path.basename(part)
-    number = open(sys_part + "/partition").read().strip()
     disk = os.path.basename(os.path.dirname(os.path.realpath(sys_part)))
-    size = lambda p: int(open(p).read())
-    end = size(sys_part + "/start") + size(sys_part + "/size")
-    if size(f"/sys/class/block/{disk}/size") - end > 65536:  # 32 MiB
-        run("sfdisk", "--no-reread", "--force", "-N", number, "/dev/" + disk, input=b", +\n")
-        run("partx", "--update", "--nr", number, "/dev/" + disk)
-    run("btrfs", "filesystem", "resize", "max", "/")
+    size = lambda p: int(open(p).read())  # in sectors of 512 bytes
+    number = lambda n: part[:-1] + str(n)
+    MB = 2048
+    if not os.path.exists(number(5)):
+        system = size(sys_part + "/size")
+        at = size(sys_part + "/start") + system
+        end = min(size(f"/sys/class/block/{disk}/size"), 1 << 32) // MB * MB
+        table = run("sfdisk", "--dump", "/dev/" + disk, capture_output=True, text=True).stdout
+        table += f"start={at}, size={end - at}, type=5\n"
+        if end - at > system + 3000 * MB:
+            table += f"start={at + MB}, size={system}, type=83\n"
+            at += MB + system
+        table += f"start={at + MB}, size={end - at - MB}, type=83\n"
+        run("sfdisk", "--no-reread", "--force", "/dev/" + disk, input=table.encode())
+        run("partx", "--update", "/dev/" + disk)
+        run("udevadm", "settle")
+    two = os.path.exists(number(6))
+    run("/usr/lib/ngfw/ngfw-update", "disk", number(5) if two else "-", number(6 if two else 5))
+    run("systemctl", "reboot")
+    sys.exit(0)
 
 
 def root_password(value):
@@ -93,7 +109,7 @@ def device_trees():
 
 
 def start():
-    for step in (grow, lambda: run("ssh-keygen", "-A"), lambda: setting("root-password", root_password)):
+    for step in (complete_disk, lambda: run("ssh-keygen", "-A"), lambda: setting("root-password", root_password)):
         try:
             step()
         except Exception as e:

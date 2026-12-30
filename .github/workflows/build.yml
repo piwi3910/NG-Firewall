@@ -23,7 +23,7 @@ jobs:
       - run: make web test
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
+      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
       - run: shellcheck -x iso/board/build.sh
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
@@ -138,7 +138,7 @@ jobs:
         if: matrix.arch == 'amd64' || github.event_name != 'pull_request'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils
+          sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils openssh-client sshpass
           sudo python3 test/iso/run.py build/*.iso --updates build --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
       - name: Console of the virtual machine
         if: failure() || cancelled()

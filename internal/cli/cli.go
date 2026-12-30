@@ -28,6 +28,9 @@ type CLI struct {
 	Client       *api.Client
 	Out          io.Writer
 	ReadPassword func(prompt string) (string, error)
+	// OnFirewall is for a user who has no shell there: files of the firewall
+	// itself are out of reach.
+	OnFirewall   bool
 	configuring  bool
 	draft        *api.Draft
 	conversation string // with the assistant, where the last one is not meant
@@ -220,6 +223,14 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		fmt.Fprint(c.Out, helpText)
 	case "exit":
 		return errExit
+	}
+	return nil
+}
+
+// files says whether commands may read and write files.
+func (c *CLI) files() error {
+	if c.OnFirewall {
+		return errors.New("files are not available here. Use ngfw -connect on your own computer, or the web interface")
 	}
 	return nil
 }
@@ -722,6 +733,9 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 	case "load":
 		if len(rest) != 1 {
 			return errors.New("use: load <file>")
+		}
+		if err := c.files(); err != nil {
+			return err
 		}
 		b, err := os.ReadFile(rest[0])
 		if err != nil {

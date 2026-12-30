@@ -131,12 +131,14 @@ def whole_system():
     assert not st.get("fault"), st
     con = Console()
     con.login()
-    size = int(con.check("findmnt -bno SIZE /"))
-    assert size > 6.9e9, f"the system does not use the whole card: {size}"
+    size = int(con.check("findmnt -bno SIZE /var/log"))
+    assert size > 6e9, f"the data does not get the rest of the card: {size}"
+    s = api("GET", "/status/updates", token=token)
+    assert s["supported"] and [x["name"] for x in s["systems"]] == ["a"], s
     con.check("test -s /etc/ssh/ssh_host_ed25519_key && test $(wc -c </etc/machine-id) = 33")
     setup = con.check("cat /boot/efi/ngfw-setup.txt")
     assert "board-test" not in setup and "admin-password: set" in setup and "root-password: set" in setup, setup
-    assert "btrfs" in con.check("findmnt -no FSTYPE /") and "ext4" in con.check("findmnt -no FSTYPE /var/lib/ngfw")
+    assert "ext4" in con.check("findmnt -no FSTYPE /") and "ext4" in con.check("findmnt -no FSTYPE /var/lib/ngfw")
     con.check("ngfw show configuration | grep inside")
     con.check("systemctl is-active ngfw-rules ngfwd ssh systemd-networkd fake-hwclock-save.timer || true; systemctl is-active ngfwd ssh")
     failed = con.run("systemctl --failed --no-legend --plain")[1]
@@ -148,7 +150,7 @@ def whole_system():
 
     # The boot loader must be able to note a trial on this kind of disk, or an
     # update could not be undone. A system that does not exist counts as failed.
-    con.check("grub-editenv /var/lib/ngfw/boot/grub/grubenv set trial=@none")
+    con.check("grub-editenv /var/lib/ngfw/boot/grub/grubenv set trial=none")
     con.s.sendall(b"systemctl reboot\n")
     time.sleep(15)
     os.truncate(W("serial.log"), 0)
@@ -163,7 +165,7 @@ def whole_system():
 for f in os.listdir(args.work):
     os.remove(W(f))
 subprocess.run(["cp", "--sparse=always", args.image, W("card.img")], check=True)
-os.truncate(W("card.img"), 8 << 30)
+os.truncate(W("card.img"), 16 << 30)
 vm = None
 try:
     raspberry_pi() if args.raspberry_pi else whole_system()

@@ -10,22 +10,76 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
-// shared are directories that all systems use together. Going back to an
-// earlier system must not take away logs or data of the user.
-var shared = []struct{ subvolume, dir string }{
-	{"@log", "/var/log"},
-	{"@volumes", "/var/lib/ngfw-volumes"},
-	{"@bastion", "/var/lib/ngfw-bastion"},
-	{"@updates", Dir},
+// The disk has two partitions for the system, A and B. One of them runs, and an
+// update goes into the other. What both use together is on two more partitions:
+// the configuration with the boot loader, and data in Btrfs subvolumes.
+
+// volume is a directory on the data partition.
+type volume struct {
+	subvolume, dir string
+	mode           os.FileMode // when the directory does not exist yet
+	options        string
 }
 
-// root is where the running system comes from.
+// shared are directories that both systems use. Going back to the earlier
+// system must not take away logs or data of the user.
+var shared = []volume{
+	{"@log", "/var/log", 0o755, "nosuid,nodev,noexec"},
+	{"@volumes", "/var/lib/ngfw-volumes", 0o700, "nosuid,nodev"},
+	{"@bastion", "/var/lib/ngfw-bastion", 0o700, "nosuid,nodev,noexec"},
+	{"@updates", Dir, 0o700, "nosuid,nodev,noexec"},
+}
+
+// own are directories that each system has for itself, because another version
+// may not understand them. They change all the time, so an update starts with a
+// snapshot instead of copying files that are in use. The name of the system is
+// added to that of the subvolume.
+var own = []volume{
+	{"@platform-", "/var/lib/ngfw-platform", 0o700, "nodev"},
+	{"@dns-", "/var/lib/ngfw-dns", 0o755, "nosuid,nodev,noexec"},
+}
+
+// The names of the systems, which are also those of their partitions.
+const (
+	slotA = "a"
+	slotB = "b"
+)
+
+func other(system string) string {
+	if system == slotA {
+		return slotB
+	}
+	return slotA
+}
+
+// partition is found by its number in the partition table, which stays when its
+// file system is made again.
+type partition struct {
+	Part string `json:"partition"`  // PARTUUID
+	FS   string `json:"fileSystem"` // UUID, the same after every update
+}
+
+func (p partition) device() (string, error) { return run("findfs", "PARTUUID="+p.Part) }
+
+// layout is where everything is. It is next to the files of the boot loader.
+type layout struct {
+	Systems map[string]partition `json:"systems"`
+	Data    partition            `json:"data"`
+}
+
+func layoutFile() string { return filepath.Join(filepath.Dir(grubDir), "disk.json") }
+
+func (l layout) save() error { return store.WriteJSON(layoutFile(), l) }
+
+// root is the running system.
 type root struct {
+	layout
+	system string // a or b
 	device string // such as /dev/sda3
-	id     string // UUID of the file system
-	system string // the subvolume
 }
 
 func run(name string, args ...string) (string, error) {
@@ -38,36 +92,178 @@ func run(name string, args ...string) (string, error) {
 	return strings.TrimSpace(out.String()), nil
 }
 
+// probe reads what a partition is from the partition itself. The database of
+// udev does not know yet what changed a moment ago.
+func probe(device string) (partition, error) {
+	part, err := run("blkid", "-p", "-s", "PART_ENTRY_UUID", "-o", "value", device)
+	if err != nil {
+		return partition{}, err
+	}
+	fs, err := run("blkid", "-p", "-s", "UUID", "-o", "value", device)
+	if err == nil && (part == "" || fs == "") {
+		err = fmt.Errorf("%s is not a partition with a file system", device)
+	}
+	return partition{part, fs}, err
+}
+
+func deviceOf(dir string) (string, error) {
+	out, err := run("findmnt", "-nrvo", "SOURCE", "--mountpoint", dir)
+	if err != nil {
+		return "", fmt.Errorf("%s is not a partition of its own", dir)
+	}
+	return out, nil
+}
+
+var errLayout = errors.New("the disk has no partitions A and B for the system")
+
 func findRoot() (root, error) {
-	out, err := run("findmnt", "-nro", "FSTYPE,UUID,SOURCE", "/")
+	var l layout
+	if err := store.ReadJSON(layoutFile(), &l); err != nil {
+		return root{}, errLayout
+	}
+	device, err := deviceOf("/")
 	if err != nil {
 		return root{}, err
 	}
-	f := strings.Fields(out)
-	if len(f) != 3 || f[0] != "btrfs" {
-		return root{}, errors.New("the system is not on a Btrfs file system")
+	p, err := probe(device)
+	if err != nil {
+		return root{}, err
 	}
-	device, sub, ok := strings.Cut(strings.TrimSuffix(f[2], "]"), "[/")
-	if !ok || sub == "" || strings.Contains(sub, "/") {
-		return root{}, errors.New("the system is not in a Btrfs subvolume")
+	for name, x := range l.Systems {
+		if x == p {
+			return root{l, name, device}, nil
+		}
 	}
-	return root{device, f[1], sub}, nil
+	return root{}, errLayout
 }
 
-// mountDisk makes all subvolumes visible in a directory.
-func (r root) mountDisk() (dir string, unmount func(), err error) {
+// mountTemporarily mounts a file system where nobody else looks.
+func mountTemporarily(device, kind string, readOnly bool) (dir string, unmount func() error, err error) {
 	if dir, err = os.MkdirTemp("/run", "ngfw-disk."); err != nil {
 		return "", nil, err
 	}
-	if _, err := run("mount", "-t", "btrfs", "-o", "subvolid=5", r.device, dir); err != nil {
-		_ = os.Remove(dir)
+	options := "rw"
+	if readOnly {
+		options = "ro"
+	}
+	if _, err := run("mount", "-t", kind, "-o", options, device, dir); err != nil {
+		return "", nil, errors.Join(err, os.Remove(dir))
+	}
+	return dir, func() error {
+		if err := unix.Unmount(dir, 0); err != nil {
+			return fmt.Errorf("unmounting %s: %w", dir, err)
+		}
+		return os.Remove(dir)
+	}, nil
+}
+
+// mountData makes all subvolumes visible in a directory.
+func (l layout) mountData() (dir string, unmount func() error, err error) {
+	device, err := l.Data.device()
+	if err != nil {
 		return "", nil, err
 	}
-	return dir, func() {
-		if unix.Unmount(dir, 0) == nil {
-			_ = os.Remove(dir)
+	return mountTemporarily(device, "btrfs", false)
+}
+
+// makeCopy fills the partition of a system with a copy of the running one.
+func (r root) makeCopy(system string) (err error) {
+	target := r.Systems[system]
+	device, err := target.device()
+	if err != nil {
+		return err
+	}
+	if device == r.device {
+		return errors.New("the running system cannot replace itself")
+	}
+	if _, err := run("mkfs.ext4", "-q", "-F", "-L", "ngfw-"+system, "-U", target.FS, device); err != nil {
+		return err
+	}
+	to, unmountTo, err := mountTemporarily(device, "ext4", false)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, unmountTo()) }()
+	// Another view of the running system, without what is mounted in it.
+	from, unmountFrom, err := bindTemporarily("/")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, unmountFrom()) }()
+	return copyTree(from, to)
+}
+
+func bindTemporarily(source string) (dir string, unmount func() error, err error) {
+	if dir, err = os.MkdirTemp("/run", "ngfw-disk."); err != nil {
+		return "", nil, err
+	}
+	if err := unix.Mount(source, dir, "", unix.MS_BIND, ""); err != nil {
+		return "", nil, errors.Join(err, os.Remove(dir))
+	}
+	return dir, func() error {
+		if err := unix.Unmount(dir, 0); err != nil {
+			return fmt.Errorf("unmounting %s: %w", dir, err)
 		}
+		return os.Remove(dir)
 	}, nil
+}
+
+// copyTree copies files that may change meanwhile. That is all right for the
+// few that do, such as a lease: each file is replaced as a whole or can be made
+// again.
+func copyTree(from, to string) error {
+	keep := []string{"--numeric-owner", "--acls", "--xattrs", "--xattrs-include=*"}
+	read := exec.Command("tar", append(keep, "--one-file-system", "--sparse", "--warning=no-file-ignored", "-C", from, "-cf", "-", ".")...)
+	write := exec.Command("tar", append(keep, "--same-permissions", "--same-owner", "-C", to, "-xf", "-")...)
+	var badRead, badWrite tail
+	read.Stderr, write.Stderr = &badRead, &badWrite
+	r, w, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	read.Stdout, write.Stdin = w, r
+	errWrite, errRead := write.Start(), read.Start()
+	_, _ = r.Close(), w.Close()
+	if errRead == nil {
+		errRead = read.Wait()
+	}
+	if errWrite == nil {
+		errWrite = write.Wait()
+	}
+	// 1 means that a file changed or went away while it was read.
+	var exit *exec.ExitError
+	if errors.As(errRead, &exit) && exit.ExitCode() == 1 {
+		errRead = nil
+	}
+	if errWrite != nil {
+		return fmt.Errorf("copying the system: %w: %s", errWrite, badWrite.last())
+	}
+	if errRead != nil {
+		return fmt.Errorf("reading the system: %w: %s", errRead, badRead.last())
+	}
+	return nil
+}
+
+// copyOwn gives another system a snapshot of the directories in own.
+func (r root) copyOwn(disk, system string) error {
+	for _, v := range own {
+		to := filepath.Join(disk, v.subvolume+system)
+		if err := deleteSubvolume(to); err != nil {
+			return err
+		}
+		if _, err := run("btrfs", "subvolume", "snapshot", filepath.Join(disk, v.subvolume+r.system), to); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func deleteSubvolume(path string) error {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	_, err := run("btrfs", "subvolume", "delete", "--commit-after", path)
+	return err
 }
 
 func versionOf(dir string) (string, error) {

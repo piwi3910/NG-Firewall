@@ -1,0 +1,12 @@
+[Unit]
+Description=Kernel, which only an update changes
+After=systemd-remount-fs.service
+
+[Mount]
+What=/boot
+Where=/boot
+Type=none
+Options=bind,ro
+
+[Install]
+WantedBy=local-fs.target

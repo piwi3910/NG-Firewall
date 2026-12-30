@@ -15,26 +15,33 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
+// Where the installer mounts the partitions that this program prepares.
+const (
+	freshB    = "/mnt/b"
+	freshData = "/mnt/data"
+)
+
 // Setup prepares a new installation for updates. It runs once, in the new
-// system, which has / on Btrfs and /var/lib/ngfw on ext4. Without grub, the
-// caller installs the boot loader with the boot directory /var/lib/ngfw/boot.
+// system. That has / and /var/lib/ngfw on ext4 partitions, and the partitions
+// for the other system and for data on freshB and freshData. If those are
+// missing, Disk adds them later. Without grub, the caller installs the boot
+// loader with the boot directory /var/lib/ngfw/boot.
 func Setup(grub bool) error {
-	r, err := findRoot()
+	for _, dir := range []string{"/", configDir} {
+		if fs, err := run("findmnt", "-nro", "FSTYPE", "--mountpoint", dir); err != nil || fs != "ext4" {
+			return fmt.Errorf("%s must be an ext4 partition of its own", dir)
+		}
+	}
+	device, err := deviceOf("/")
 	if err != nil {
 		return err
 	}
-	if fs, err := run("findmnt", "-nro", "FSTYPE", configDir); err != nil || fs != "ext4" {
-		return fmt.Errorf("%s must be an ext4 partition of its own", configDir)
-	}
-	disk, unmount, err := r.mountDisk()
+	p, err := probe(device)
 	if err != nil {
 		return err
 	}
-	defer unmount()
-	if err := share(r, disk); err != nil {
-		return err
-	}
-	if err := takeOverGrub(r, grub); err != nil {
+	l := layout{Systems: map[string]partition{slotA: p}}
+	if err := takeOverGrub(device, grub); err != nil {
 		return err
 	}
 	if err := Entry(); err != nil {
@@ -44,46 +51,130 @@ func Setup(grub bool) error {
 	if err != nil {
 		return err
 	}
-	s := State{Systems: []System{{Name: r.system, Version: version, Installed: time.Now(), Started: true}}}
-	// Dir is not mounted yet.
-	if err := store.WriteJSON(filepath.Join(disk, "@updates", stateFile), s); err != nil {
+	s := State{Systems: []System{{Name: slotA, Version: version, Installed: time.Now(), Started: true}}}
+	if err := errors.Join(os.MkdirAll(Dir, 0o700), s.save(), l.save(), grubEnv{envGood: slotA}.save(), writeMenu(root{l, slotA, device}, s.Systems)); err != nil {
 		return err
 	}
-	if err := errors.Join(grubEnv{envGood: r.system}.save(), writeMenu(r, s.Systems)); err != nil {
+	b, err := os.ReadFile("/etc/fstab")
+	if err != nil {
 		return err
 	}
-	unix.Sync()
-	return nil
+	if err := store.Write("/etc/fstab", []byte(restrict(string(b))), 0o644); err != nil {
+		return err
+	}
+	data, err := deviceOf(freshData)
+	if err != nil {
+		return nil //nolint:nilerr // Disk adds it later
+	}
+	second, err := deviceOf(freshB)
+	if err != nil {
+		return err
+	}
+	for _, dir := range []string{freshB, freshData} {
+		if err := errors.Join(unix.Unmount(dir, 0), os.Remove(dir)); err != nil {
+			return fmt.Errorf("%s: %w", dir, err)
+		}
+	}
+	return l.complete(second, data)
 }
 
-// share moves the directories that all systems use to subvolumes of their own.
-func share(r root, disk string) error {
+// restrict changes fstab of the installer: nothing on the partition of the
+// configuration is a program, and the new partitions are not for everybody.
+func restrict(fstab string) string {
+	var b strings.Builder
+	for line := range strings.Lines(fstab) {
+		f := strings.Fields(line)
+		switch {
+		case strings.HasPrefix(line, "# "+freshB+" was on"), strings.HasPrefix(line, "# "+freshData+" was on"):
+			continue
+		case len(f) < 4 || strings.HasPrefix(line, "#"):
+		case f[1] == freshB || f[1] == freshData:
+			continue
+		case f[1] == configDir && !strings.Contains(f[3], "noexec"):
+			f[3] += ",nosuid,nodev,noexec"
+			line = strings.Join(f, " ") + "\n"
+		}
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
+// Disk formats partitions for the other system and for data, and starts using
+// them at the next start. On a small disk there is no other system, so second is
+// empty. It can be repeated until it worked once.
+func Disk(second, data string) error {
+	if DiskReady() {
+		return errors.New("the disk is complete already")
+	}
+	var l layout
+	if err := store.ReadJSON(layoutFile(), &l); err != nil {
+		return err
+	}
+	if second != "" {
+		if _, err := run("mkfs.ext4", "-q", "-F", "-L", "ngfw-"+slotB, second); err != nil {
+			return err
+		}
+	}
+	if _, err := run("mkfs.btrfs", "-q", "-f", "-L", "ngfw-data", data); err != nil {
+		return err
+	}
+	return l.complete(second, data)
+}
+
+// DiskReady says whether the data partition is in use.
+func DiskReady() bool {
+	b, _ := os.ReadFile("/etc/fstab")
+	return strings.Contains(string(b), "subvol="+shared[0].subvolume)
+}
+
+func (l layout) complete(second, data string) (err error) {
+	if second != "" {
+		if l.Systems[slotB], err = probe(second); err != nil {
+			return err
+		}
+	}
+	if l.Data, err = probe(data); err != nil {
+		return err
+	}
+	if err := l.save(); err != nil {
+		return err
+	}
+	disk, unmount, err := mountTemporarily(data, "btrfs", false)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, unmount(), settle(configDir)) }()
 	b, err := os.ReadFile("/etc/fstab")
 	if err != nil {
 		return err
 	}
 	fstab := strings.TrimRight(string(b), "\n") + "\n"
-	for _, s := range shared {
-		if strings.Contains(fstab, "subvol="+s.subvolume) {
-			continue
-		}
-		to := filepath.Join(disk, s.subvolume)
+	volumes := slices.Clone(shared)
+	for _, v := range own {
+		v.subvolume += slotA
+		volumes = append(volumes, v)
+	}
+	for _, v := range volumes {
+		to := filepath.Join(disk, v.subvolume)
 		if _, err := run("btrfs", "subvolume", "create", to); err != nil {
 			return err
 		}
-		if err := os.MkdirAll(s.dir, 0o700); err != nil {
-			return err
+		if _, err := os.Stat(v.dir); errors.Is(err, os.ErrNotExist) {
+			if err := errors.Join(os.Mkdir(v.dir, v.mode), os.Chmod(v.dir, v.mode)); err != nil { //nolint:gosec // some are for everybody
+				return err
+			}
 		}
 		// Also takes over the owner and mode of the directory itself.
-		if _, err := run("cp", "-aT", s.dir, to); err != nil {
+		if _, err := run("cp", "-aT", v.dir, to); err != nil {
 			return err
 		}
-		fstab += fmt.Sprintf("UUID=%s %s btrfs defaults,subvol=%s 0 0\n", r.id, s.dir, s.subvolume)
+		fstab += fmt.Sprintf("UUID=%s %s btrfs subvol=%s,%s 0 0\n", l.Data.FS, v.dir, v.subvolume, v.options)
 	}
-	return store.Write("/etc/fstab", []byte(moveRoot(fstab, r.system)), 0o644)
+	unix.Sync()
+	return store.Write("/etc/fstab", []byte(fstab), 0o644)
 }
 
-func takeOverGrub(r root, install bool) error {
+func takeOverGrub(device string, install bool) error {
 	if err := os.MkdirAll(grubDir, 0o700); err != nil {
 		return err
 	}
@@ -127,7 +218,7 @@ printf 'grub-pc grub-pc/install_devices multiselect\ngrub-pc grub-pc/install_dev
 		// starts without such an entry.
 		args = append(args, "--efi-directory=/boot/efi", "--bootloader-id=debian", "--force-extra-removable", "--no-nvram")
 	} else {
-		disk, err := run("lsblk", "-nro", "PKNAME", r.device)
+		disk, err := run("lsblk", "-nro", "PKNAME", device)
 		if err != nil {
 			return err
 		}

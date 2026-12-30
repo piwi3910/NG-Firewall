@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"crypto/ed25519"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -110,31 +111,69 @@ func TestUpdateFile(t *testing.T) {
 }
 
 func TestGrubEnvironment(t *testing.T) {
-	b, err := grubEnv{envGood: "@rootfs", envTrial: "@2.0-1", envTried: ""}.bytes()
+	b, err := grubEnv{envGood: "a", envTrial: "b", envTried: ""}.bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b) != 1024 || !bytes.HasPrefix(b, []byte("# GRUB Environment Block\ngood=@rootfs\ntrial=@2.0-1\n####")) {
+	if len(b) != 1024 || !bytes.HasPrefix(b, []byte("# GRUB Environment Block\ngood=a\ntrial=b\n####")) {
 		t.Errorf("%d bytes: %q", len(b), b)
 	}
 	// As GRUB writes it.
-	e := parseEnv([]byte("# GRUB Environment Block\ngood=@rootfs\ntrial=@2.0-1\ntried=1\n" + strings.Repeat("#", 900)))
-	if len(e) != 3 || e[envTried] != "1" || e[envTrial] != "@2.0-1" {
+	e := parseEnv([]byte("# GRUB Environment Block\ngood=a\ntrial=b\ntried=1\n" + strings.Repeat("#", 900)))
+	if len(e) != 3 || e[envTried] != "1" || e[envTrial] != "b" {
 		t.Errorf("read %v", e)
 	}
 }
 
+var testLayout = layout{Systems: map[string]partition{"a": {"p-a", "ab-cd"}, "b": {"p-b", "ef-01"}}, Data: partition{"p-d", "da-7a"}}
+
 func TestMoveRoot(t *testing.T) {
-	const fstab = "# / was on /dev/vda3\nUUID=ab-cd /               btrfs   defaults,subvol=@rootfs 0       0\nUUID=ab-cd /var/log btrfs defaults,subvol=@log 0 0\n"
-	got := moveRoot(fstab, "@2.0-1")
-	if !strings.Contains(got, "defaults,subvol=@2.0-1 0") || !strings.Contains(got, "subvol=@log") || !strings.HasPrefix(got, "# / was") {
+	const fstab = "# / was on /dev/vda3\nUUID=ab-cd /               ext4   errors=remount-ro 0       1\nUUID=da-7a /var/log btrfs subvol=@log,nodev 0 0\nUUID=da-7a /var/lib/ngfw-platform btrfs subvol=@platform-a,nodev 0 0\n"
+	got := moveRoot(fstab, "a", "b", testLayout)
+	if !strings.Contains(got, "UUID=ef-01 / ") || !strings.Contains(got, "subvol=@log,") || !strings.Contains(got, "subvol=@platform-b,") || !strings.HasPrefix(got, "# / was") {
 		t.Error(got)
 	}
-	if rootID(got) != "ab-cd" {
+	if rootID(got) != "ef-01" {
 		t.Error("the file system is not found")
 	}
-	if got := moveRoot("UUID=x / btrfs defaults 0 0\n", "@a"); got != "UUID=x / btrfs defaults,subvol=@a 0 0\n" {
+	if back := moveRoot(got, "b", "a", testLayout); back != fstab {
+		t.Error(back)
+	}
+}
+
+func TestInstallerFstab(t *testing.T) {
+	got := restrict("# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\n# /mnt/b was on /dev/vda4 during installation\nUUID=2 /mnt/b ext4 defaults 0 2\n# /mnt/data was on /dev/vda6 during installation\nUUID=3 /mnt/data btrfs defaults 0 0\nUUID=4 /var/lib/ngfw ext4 defaults 0 2\n")
+	want := "# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\nUUID=4 /var/lib/ngfw ext4 defaults,nosuid,nodev,noexec 0 2\n"
+	if got != want || restrict(got) != want {
 		t.Error(got)
+	}
+}
+
+func TestMenu(t *testing.T) {
+	got := menu(testLayout, "a", "", []System{{Name: "b", Version: "2", Failed: true}, {Name: "a", Version: "1"}})
+	a, b := strings.Index(got, "menuentry 'NG Firewall 1' --unrestricted --id 'a' {\n\tstart_system 'a' 'ab-cd'\n"), strings.Index(got, "menuentry 'NG Firewall 2 (did not work)' --unrestricted --id 'b' {\n\tstart_system 'b' 'ef-01'\n")
+	if a < 0 || b < a || !strings.Contains(got, "\ngood=a\n") || !strings.Contains(got, "set superusers=\"\"\nexport superusers\n") {
+		t.Error(got)
+	}
+}
+
+func TestCopyTree(t *testing.T) {
+	from, to := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(from, "etc/deep"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.WriteFile(filepath.Join(from, "etc/deep/file"), []byte("x"), 0o640), os.Symlink("deep/file", filepath.Join(from, "etc/link"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyTree(from, to); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(filepath.Join(to, "etc/link"))
+	if err != nil || fi.Mode() != 0o640 || fi.Size() != 1 {
+		t.Errorf("%v %v", fi, err)
+	}
+	if err := copyTree(filepath.Join(from, "missing"), to); err == nil {
+		t.Error("a system that is not there was copied")
 	}
 }
 

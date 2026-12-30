@@ -54,6 +54,9 @@ func PublicKey(s string) ssh.PublicKey {
 	return k
 }
 
+// KeyLine writes a public key as it is in an authorized_keys file.
+func KeyLine(k ssh.PublicKey) string { return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k))) }
+
 func (v *checker) publicKey(s string, path []string) {
 	if strings.Contains(s, "PRIVATE KEY") {
 		v.add(path, "This is a private key, which nobody else should see. Enter the public key, from the file that ends in .pub")
