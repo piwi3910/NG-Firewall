@@ -458,7 +458,7 @@ def t_evpn():
         assert {r["hops"][0]["interface"] for r in api("GET", "/status/routes?table=red&protocol=bgp")["routes"]} == {"red-sites"}
         assert "default" in sh("ip route show vrf red", "peer").stdout, "the way to the internet is not announced"
         # A site learns of the others through this firewall, with their own address.
-        assert '"ip":"10.0.12.2"' in show("line2", "bgp l2vpn evpn route type multicast json").replace(" ", ""), "routes are not passed on, or with a wrong next hop"
+        assert '"nexthops":[{"ip":"10.0.12.2"' in "".join(show("line2", "bgp l2vpn evpn route type multicast json").split()), "routes are not passed on, or with a wrong next hop"
         # Large packets must fit, also over the routed one.
         listen("line2", 81, "listen-shop")
         assert sh("sh -c 'head -c 3000000 /dev/zero | nc -N -w 5 10.50.0.3 81'", "lan", check=False).returncode == 0, "large packets do not fit"
