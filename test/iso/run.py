@@ -108,10 +108,11 @@ class Console:
     def run(self, cmd, seconds=90):
         self.n += 1
         mark = f"END{self.n}"
-        self.s.sendall(f"{cmd}; echo {mark[:3]}''{mark[3:]}=$?\n".encode())
+        # Written with '' so that the typed command does not match, only its output.
+        self.s.sendall(f"echo BEGIN''{self.n}=; {cmd}; echo {mark[:3]}''{mark[3:]}=$?\n".encode())
         m = wait(cmd, lambda: re.search(mark + r"=(\d+)", log()), seconds)
         out = log()[:m.start()]
-        return int(m[1]), out[out.rfind(cmd) + len(cmd):]
+        return int(m[1]), out[out.rfind(f"BEGIN{self.n}=") + len(f"BEGIN{self.n}="):]
 
 
 def change(token, f):
