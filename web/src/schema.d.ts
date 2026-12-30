@@ -568,6 +568,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bastion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The SSH bastion, who uses it now and the server keys it remembers */
+        get: operations["getBastionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End an SSH session
+         * @description Takes a few seconds.
+         */
+        delete: operations["endSshSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/host-keys/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget the remembered key of an SSH server
+         * @description For administrators, after a server was installed again. The bastion then remembers the key
+         *     that the server shows at the next connection.
+         */
+        delete: operations["forgetSshHostKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded SSH sessions, newest first
+         * @description For administrators. The newest 500.
+         */
+        get: operations["getSshRecordings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/recordings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an SSH recording
+         * @description For administrators. The file is an asciicast, which asciinema and other players show.
+         */
+        get: operations["getSshRecording"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/connections": {
         parameters: {
             query?: never;
@@ -846,6 +944,53 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        BastionStatus: {
+            enabled: boolean;
+            /** @description The service answers */
+            running: boolean;
+            /** @description Key of the bastion. Put it in ~/.ssh/authorized_keys on servers without a password here */
+            publicKey?: string;
+            /** @description What users see when they connect to the bastion for the first time */
+            fingerprint?: string;
+            sessions: components["schemas"]["SshSession"][];
+            /** @description Keys of servers that were seen at the first connection */
+            hostKeys: components["schemas"]["SshHostKey"][];
+        };
+        SshSession: {
+            id: string;
+            user: string;
+            /** @description Where the user is */
+            address: string;
+            server: string;
+            /** @enum {string} */
+            kind: "shell" | "command" | "files" | "tunnel";
+            command?: string;
+            /** Format: date-time */
+            started: string;
+            recorded: boolean;
+        };
+        SshHostKey: {
+            server: string;
+            address: string;
+            key: string;
+            fingerprint: string;
+        };
+        SshRecording: {
+            id: string;
+            user: string;
+            address: string;
+            server: string;
+            /** @description Empty for a shell */
+            command?: string;
+            /** Format: date-time */
+            started: string;
+            seconds: number;
+            /**
+             * Format: int64
+             * @description In bytes
+             */
+            size: number;
+        };
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
         Config: {
@@ -883,10 +1028,13 @@ export interface components {
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
+            bastion?: components["schemas"]["Bastion"];
+            /** @description Servers that users reach through the SSH bastion */
+            sshServers?: components["schemas"]["SshServer"][];
         };
         /**
-         * @description What a user may do. admin does everything, operator does everything except users and sign-in,
-         *     viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+         * @description What a user may do. admin does everything, operator does everything except users, sign-in and
+         *     the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
          *     the firewall
          * @enum {string}
          */
@@ -918,6 +1066,64 @@ export interface components {
             recoveryCodes?: string;
             /** @description API tokens. Make them with the token command or in the web interface */
             tokens?: components["schemas"]["Token"][];
+            /** @description Public keys that sign this user in to the SSH bastion. With a second factor, the code is asked too */
+            sshKeys?: components["schemas"]["SshKey"][];
+        };
+        SshKey: {
+            /** @description Name of the key, such as laptop */
+            name: string;
+            /**
+             * @description Public key on one line, such as "ssh-ed25519 AAAA..."
+             * @default
+             */
+            key: string;
+        };
+        /**
+         * @description One place to sign in with SSH and go on to the servers inside. Users sign in with their own
+         *     password, second factor or key, and never see the password or key of a server
+         */
+        Bastion: {
+            /** @description Run the bastion */
+            enabled?: boolean;
+            /** @description Zones that may connect to the bastion. No policy is needed */
+            from?: string[];
+            /** @description Address objects that may connect. Empty means any */
+            sources?: string[];
+            /** @description Port of the bastion. Empty means 2222 */
+            port?: number;
+            /** @description End a session without traffic after this time. Empty means never */
+            idleMinutes?: number;
+            /** @description How long recordings are kept. Empty means 90 */
+            recordingDays?: number;
+        };
+        SshServer: {
+            name: components["schemas"]["Name"];
+            /** @description Free text. Users see it when they choose a server */
+            description?: string;
+            /** @description Refuse connections to this server */
+            disabled?: boolean;
+            /**
+             * @description Host name or IP address
+             * @default
+             */
+            address: string;
+            /** @description SSH port of the server. Empty means 22 */
+            port?: number;
+            /** @description Users and groups that may use this server. Empty means nobody */
+            users?: string[];
+            /** @description Account on the server. Empty means the same name as the user */
+            login?: string;
+            /**
+             * Format: password
+             * @description Password of that account. Empty means the key of the bastion
+             */
+            password?: string;
+            /** @description Public key of the server. Empty means the one it shows at the first connection, which is then remembered */
+            hostKey?: string;
+            /** @description Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not */
+            record?: boolean;
+            /** @description Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there */
+            tunnel?: boolean;
         };
         Token: {
             /** @description Name of the token */
@@ -2251,6 +2457,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBastionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the bastion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BastionStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endSshSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session will end */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetSshHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSshRecordings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recordings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshRecording"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSshRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recording */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-asciicast": string;
                 };
             };
             default: components["responses"]["Error"];

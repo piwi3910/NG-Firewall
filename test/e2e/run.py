@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end test of the firewall in network namespaces.
 
-Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack and nc. It builds an
+Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, ssh, sshd and
+sshpass. It builds an
 internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
@@ -388,6 +389,105 @@ def t_users():
     commit(gone)
 
 
+def t_bastion():
+    "users sign in to the SSH bastion and reach only their servers, which are recorded"
+    d = f"{tmp}/ssh"
+    os.makedirs(d); os.makedirs("/run/sshd", exist_ok=True)
+    os.chmod(d, 0o755)
+    for k in ("host", "other", "ann", "bob"):
+        sh(f"ssh-keygen -q -t ed25519 -N '' -f {d}/{k}")
+    pub = lambda k: open(f"{d}/{k}.pub").read().strip()
+    def server(key):
+        return spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2200", "-h", f"{d}/{key}", "-o", f"AuthorizedKeysFile={d}/authorized",
+                      "-o", "UsePAM=yes", "-o", "StrictModes=no", "-o", "PidFile=none", "-o", "PermitRootLogin=yes", "-o", "Subsystem=sftp internal-sftp"], "lan", "sshd")
+    host = server("host")
+    def f(c):
+        c["users"] += [{"name": "ann", "password": "correct horse battery", "sshKeys": [{"name": "laptop", "key": pub("ann")}]},
+                       {"name": "bob", "sshKeys": [{"name": "laptop", "key": pub("bob")}]}]
+        c["groups"].append({"name": "admins", "members": ["ann"]})
+        c["bastion"] = {"enabled": True, "from": ["guest"]}
+        c["sshServers"] = [{"name": "nas", "address": "192.168.1.10", "port": 2200, "login": "root", "users": ["admins"], "record": True, "description": "Storage"},
+                           {"name": "jump", "address": "192.168.1.10", "port": 2200, "users": ["ann"], "tunnel": True},
+                           {"name": "gone", "address": "192.168.1.10", "port": 2299, "users": ["bob"]}]
+    commit(f)
+    status = lambda: api("GET", "/status/bastion")
+    open(f"{d}/authorized", "w").write(status()["publicKey"] + "\n" + pub("ann") + "\n")
+    binary = os.path.join(os.path.dirname(args.ngfwd), "ngfw-bastion")
+    os.makedirs(f"{tmp}/recordings")
+    os.makedirs(f"{tmp}/root/var/lib", exist_ok=True)
+    os.symlink(f"{tmp}/recordings", f"{tmp}/root/var/lib/ngfw-bastion")
+    service = spawn([binary, "-listen", ":2222", "-socket", f"{tmp}/run/bastion.sock", "-recordings", f"{tmp}/recordings"], "fw", "bastion")
+    wait(lambda: reaches("guest", "192.168.20.1", 2222, timeout=1), "the bastion", 30)
+    assert not reaches("wan", "203.0.113.2", 2222, timeout=1), "open to a zone that is not named"
+    opts = f"-F none -o StrictHostKeyChecking=no -o UserKnownHostsFile={d}/known -o IdentitiesOnly=yes"
+    def ssh(who, cmd="", key=None, extra="", password=None, stdin=None):
+        way = f"-o BatchMode=yes -i {d}/{key}" if key else "-o PubkeyAuthentication=no"
+        before = f"sshpass -p '{password}' " if password else ""
+        r = subprocess.run(f"ip netns exec guest {before}ssh {opts} {way} -p 2222 {extra} {who}@192.168.20.1 {cmd}", shell=True, capture_output=True, text=True, timeout=60, input=stdin)
+        return r.returncode, r.stdout, r.stderr
+    try:
+        r = ssh("ann+nas", "'echo hi; echo bad >&2; exit 7'", "ann")
+        assert r[:2] == (7, "hi\n") and "bad" in r[2], r
+        r = ssh("ann+nas", "whoami", password="correct horse battery")
+        assert r[:2] == (0, "root\n"), r
+        assert ssh("ann+nas", "whoami", password="wrong")[0] != 0 and ssh("ann+nas", "whoami", "bob")[0] == 255
+        r = ssh("bob+nas", "whoami", "bob")
+        assert r[0] == 255 and "no server" in r[2], r
+        r = ssh("bob+gone", "whoami", "bob")
+        assert r[0] == 255 and "does not answer" in r[2], r
+        # The list of servers, on a terminal.
+        r = ssh("ann", "", "ann", "-tt", stdin="nas\recho $((40+2)) $TERM; exit\r")
+        assert "Storage" in r[1] and "42" in r[1] and "gone" not in r[1], r
+        # Files, in both ways and with old and new scp.
+        open(f"{d}/file", "wb").write(os.urandom(3_000_000))
+        for old in ("", "-O"):
+            sh(f"scp {old} {opts} -i {d}/ann -P 2222 {d}/file ann+nas@192.168.20.1:{d}/copy", "guest")
+            sh(f"scp {old} {opts} -i {d}/ann -P 2222 ann+nas@192.168.20.1:{d}/copy {d}/back", "guest")
+            sh(f"cmp {d}/file {d}/back")
+            os.remove(f"{d}/copy")
+        # Passing through, with the user's own key on the server.
+        jump = lambda name, port: sh(f"ssh {opts} -i {d}/ann -o ProxyCommand='ssh {opts} -i {d}/ann -p 2222 -W %h:%p ann@192.168.20.1' -p {port} root@{name} echo through", "guest", check=False)
+        r = jump("jump", 22)
+        assert r.stdout == "through\n", r.stderr
+        assert jump("nas", 22).returncode == 255 and jump("192.168.1.10", 80).returncode == 255, "a tunnel that was not allowed"
+        # Recordings.
+        rec = api("GET", "/status/bastion/recordings")
+        assert len(rec) >= 4 and {r["user"] for r in rec} == {"ann"} and all(r["server"] == "nas" for r in rec), rec
+        screen = next(r for r in rec if not r.get("command"))
+        text = open(f"{tmp}/recordings/{screen['id']}.cast").read()
+        assert "42" in text and json.loads(text.splitlines()[0])["version"] == 2, text
+        assert max(r["size"] for r in rec) < 5_000_000, rec
+        # Ending a session, and losing access.
+        def held():
+            n = len(status()["sessions"])
+            p = subprocess.Popen(f"ip netns exec guest ssh {opts} -i {d}/ann -tt -p 2222 ann+nas@192.168.20.1 sleep 300", shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            procs.append(p)
+            wait(lambda: len(status()["sessions"]) == n + 1, "the session", 20)
+            return p
+        p = held()
+        api("DELETE", f"/status/bastion/sessions/{status()['sessions'][0]['id']}")
+        assert "administrator ended" in p.communicate(timeout=20)[0]
+        wait(lambda: not status()["sessions"], "the end of the session")
+        p = held()
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=[]))
+        assert "no longer" in p.communicate(timeout=20)[0]
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=["ann"]))
+        # A server with another key than before.
+        host.terminate(); host.wait()
+        host = server("other")
+        wait(lambda: reaches("fw", "192.168.1.10", 2200), "the other server")
+        r = ssh("ann+nas", "whoami", "ann")
+        assert r[0] == 255 and "another key" in r[2], r
+        api("DELETE", "/status/bastion/host-keys/nas")
+        assert ssh("ann+nas", "whoami", "ann")[1] == "root\n"
+        done = [a["action"] for a in api("GET", "/audit")]
+        assert "Sign in to the SSH bastion" in done and "Open an SSH session" in done and "End an SSH session" in done, done
+    finally:
+        service.terminate(); host.terminate()
+        commit(lambda c: (c.pop("bastion"), c.pop("sshServers")))
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/bastion.env") and not reaches("guest", "192.168.20.1", 2222, timeout=1)
+
+
 def t_invalid():
     "an invalid draft is refused and traffic goes on"
     d = edit(lambda c: c["policies"].append({"name": "x", "from": "nowhere", "to": "outside", "action": "allow"}))
@@ -543,7 +643,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "bastion", "sshd", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

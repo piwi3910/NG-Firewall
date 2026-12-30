@@ -2,5 +2,5 @@ FROM debian:trixie
 RUN apt-get update -q && apt-get install -y -q --no-install-recommends \
 	linux-image-amd64 virtme-ng qemu-system-x86 virtiofsd busybox-static zstd util-linux udev kmod \
 	python3 python3-requests nftables iproute2 iputils-ping procps dnsmasq-base iperf3 conntrack isc-dhcp-client bind9-dnsutils \
-	ppp pppoe netcat-openbsd ca-certificates suricata suricata-update \
+	ppp pppoe netcat-openbsd openssh-client openssh-server sshpass ca-certificates suricata suricata-update \
  && suricata-update --no-test --no-reload >/dev/null

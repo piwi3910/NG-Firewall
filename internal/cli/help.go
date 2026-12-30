@@ -34,6 +34,8 @@ var operational = []command{
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
+		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
+		leaf("recordings", "Recorded SSH sessions"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "How many entries, 30 if left out"}}
 		}},
@@ -45,7 +47,10 @@ var operational = []command{
 	{word: "object", help: "Change a dynamic object now, without a commit", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
-	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "clear", help: "Reset something", next: clearCommands},
+	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
+		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
+	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
 	{word: "two-factor", help: "Second factor for signing in", next: []command{

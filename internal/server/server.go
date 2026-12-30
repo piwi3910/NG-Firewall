@@ -17,6 +17,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -34,6 +35,8 @@ type Server struct {
 	version string
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
+	// Bastion lets users reach servers with SSH.
+	Bastion *broker.Broker
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }
@@ -57,6 +60,9 @@ func New(e *engine.Engine, usersPath, version string, web fs.FS) (*Server, error
 
 // Auth checks passwords for other services, such as the VPN.
 func (s *Server) Auth() *auth.Auth { return s.auth }
+
+// Audit is the record of who did what.
+func (s *Server) Audit() *audit.Log { return s.audit }
 
 type statusError struct {
 	code int
@@ -92,7 +98,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, engine.ErrConflict), errors.Is(err, engine.ErrPending), errors.Is(err, engine.ErrNotPending),
 		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic):
 		code = http.StatusConflict
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound):
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound), errors.Is(err, broker.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge

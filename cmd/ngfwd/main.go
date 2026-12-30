@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -77,7 +78,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	mon := monitor.New(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon)
+	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
+	e, err := engine.Open(o.state, sys, first, mon, ssh)
 	if err != nil {
 		return err
 	}
@@ -93,7 +95,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	s.Monitors = mon
+	s.Monitors, s.Bastion = mon, ssh
+	ssh.Use(e.View, s.Auth(), s.Audit())
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -120,6 +123,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	notify("READY=1")
 	e.Start(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
+	go ssh.Tidy(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue

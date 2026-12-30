@@ -1,0 +1,163 @@
+// Package bastion lets users sign in with SSH and go on to the servers they
+// may use. It runs apart from the control service and without rights on the
+// machine, because it talks to strangers. The control service decides
+// everything, see the package broker.
+package bastion
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+// Settings is the answer to /settings.
+type Settings struct {
+	HostKey []byte `json:"hostKey"` // private key in PEM
+}
+
+// Login asks /login to sign a user in.
+type Login struct {
+	Address  string `json:"address"`
+	User     string `json:"user"`
+	Password string `json:"password,omitempty"`
+	Code     string `json:"code,omitempty"`
+	// Key is a public key, used instead of a password.
+	Key []byte `json:"key,omitempty"`
+	// Proven says that the user has the private key. Without it the answer
+	// only says whether the key would do.
+	Proven bool `json:"proven,omitempty"`
+}
+
+// Welcome is the answer to Login. Only a ticket means that the user is in.
+type Welcome struct {
+	Ticket string `json:"ticket,omitempty"`
+	User   string `json:"user,omitempty"`
+	// Groups are those that an outside sign-in service gave the user.
+	Groups     []string `json:"groups,omitempty"`
+	CodeNeeded bool     `json:"codeNeeded,omitempty"`
+	// Refused says why the user cannot sign in, when the user may know.
+	Refused string `json:"refused,omitempty"`
+}
+
+// Visitor names a signed-in user to /servers.
+type Visitor struct {
+	Ticket string `json:"ticket"`
+}
+
+// Choice is a server that a user can choose. /servers answers with a list.
+type Choice struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+}
+
+// Connect asks /connect to let a user go on to a server.
+type Connect struct {
+	Ticket  string             `json:"ticket"`
+	Server  string             `json:"server"`
+	Port    int                `json:"port,omitempty"` // for a tunnel, whose server can be an address
+	Kind    api.SshSessionKind `json:"kind"`
+	Command string             `json:"command,omitempty"`
+}
+
+// Target is the answer to Connect.
+type Target struct {
+	Server   string `json:"server"`
+	Address  string `json:"address"` // with port
+	Login    string `json:"login,omitempty"`
+	Password string `json:"password,omitempty"`
+	Key      []byte `json:"key,omitempty"`     // private key in PEM, when there is no password
+	KeyType  string `json:"keyType,omitempty"` // of the key the server is known by
+	Record   bool   `json:"record,omitempty"`
+}
+
+// HostKey asks /host-key whether a server is the right one.
+type HostKey struct {
+	Ticket string `json:"ticket"`
+	Server string `json:"server"`
+	Key    []byte `json:"key"`
+}
+
+// Report tells /report who is there.
+type Report struct {
+	Tickets  []string  `json:"tickets"`
+	Sessions []Session `json:"sessions"`
+}
+
+// Session is an open session.
+type Session struct {
+	api.SshSession
+	Groups []string `json:"groups,omitempty"` // see Welcome
+}
+
+// Orders is the answer to Report.
+type Orders struct {
+	IdleMinutes int `json:"idleMinutes"`
+	// End lists sessions to end, with the reason to tell the user.
+	End map[string]string `json:"end,omitempty"`
+}
+
+// Clean makes a command safe to show on a terminal, and short.
+func Clean(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	if r := []rune(s); len(r) > 300 {
+		s = string(r[:300]) + "..."
+	}
+	return s
+}
+
+// Refusal is an answer of the control service that the user may read.
+type Refusal struct {
+	Message string `json:"message"`
+}
+
+func (r *Refusal) Error() string { return r.Message }
+
+var errNoAnswer = errors.New("the firewall does not answer. Try again in a minute")
+
+// client asks the control service.
+type client struct{ http http.Client }
+
+func newClient(socket string) *client {
+	return &client{http.Client{
+		Timeout: 40 * time.Second, // LDAP and RADIUS can be slow
+		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "unix", socket)
+		}},
+	}}
+}
+
+func (c *client) ask(path string, question, answer any) error {
+	b, err := json.Marshal(question)
+	if err != nil {
+		return err
+	}
+	r, err := c.http.Post("http://ngfw"+path, "application/json", bytes.NewReader(b))
+	if err != nil {
+		return errors.Join(errNoAnswer, err)
+	}
+	defer r.Body.Close()
+	if r.StatusCode == http.StatusForbidden {
+		var no Refusal
+		if err := json.NewDecoder(r.Body).Decode(&no); err != nil {
+			return err
+		}
+		return &no
+	}
+	if r.StatusCode != http.StatusOK {
+		return errNoAnswer
+	}
+	return json.NewDecoder(r.Body).Decode(answer)
+}
