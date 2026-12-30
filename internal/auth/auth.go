@@ -41,7 +41,7 @@ var (
 	// ErrCodeNeeded is returned when only the second factor is missing.
 	ErrCodeNeeded = errors.New("enter the code from your authenticator app")
 	// ErrDisabled is returned to a disabled user who knows the password.
-	ErrDisabled = errors.New("this user is turned off")
+	ErrDisabled = errors.New("this user is turned off or has expired")
 	// ErrNotAllowed is returned to a user of an outside service who has the
 	// right password, but no place on this firewall.
 	ErrNotAllowed = errors.New("this account may not sign in here. Ask an administrator of the firewall")
@@ -192,7 +192,7 @@ func (a *Auth) SetAdmin(password string) error {
 			i = len(*users) - 1
 		}
 		u := &(*users)[i]
-		u.Password, u.Role, u.Disabled, u.TwoFactor, u.RecoveryCodes = &h, model.Ptr(api.RoleAdmin), nil, nil, nil
+		u.Password, u.Role, u.Disabled, u.Expires, u.TwoFactor, u.RecoveryCodes = &h, model.Ptr(api.RoleAdmin), nil, nil, nil, nil
 		return nil
 	})
 }
@@ -253,7 +253,7 @@ func (a *Auth) View() model.Config { return a.engine.View() }
 // second refuses a disabled user, and checks the code of one with a second
 // factor.
 func (a *Auth) second(addr string, u api.User, code string) error {
-	if model.Bool(u.Disabled) {
+	if model.Off(u) {
 		return ErrDisabled
 	}
 	if model.Str(u.TwoFactor) == "" {
@@ -355,7 +355,7 @@ func (a *Auth) open(s session, addr string) (string, time.Time) {
 func (s session) caller(c model.Config) (Caller, bool) {
 	u, known := model.User(c, s.user)
 	out := Caller{Name: s.user, Provider: s.provider, Expires: s.expires, Account: known}
-	if !time.Now().Before(s.expires) || model.Bool(u.Disabled) {
+	if !time.Now().Before(s.expires) || model.Off(u) {
 		return out, false
 	}
 	// Somebody else may have got the name since.
@@ -391,7 +391,7 @@ func (a *Auth) Lookup(token string) (Caller, bool) {
 
 func (a *Auth) lookupToken(c model.Config, digest string) (Caller, bool) {
 	for _, u := range c.Users {
-		if u.Tokens == nil || model.Bool(u.Disabled) {
+		if u.Tokens == nil || model.Off(u) {
 			continue
 		}
 		for _, t := range *u.Tokens {

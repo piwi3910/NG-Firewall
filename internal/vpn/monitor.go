@@ -102,7 +102,7 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 				st.Error = model.Ptr(err.Error())
 			}
 			for _, p := range model.Peers(i) {
-				if !model.MayConnect(c, p.Disabled, p.User) {
+				if !model.MayConnect(c, p.Disabled, p.Expires, p.User) {
 					continue
 				}
 				l := live[p.PublicKey]
@@ -263,7 +263,7 @@ func ipsecPeers(c model.Config, i api.Interface, sas []sa) []api.VpnPeerStatus {
 		return append(out, st)
 	}
 	for _, cl := range model.Clients(i) {
-		if !model.MayConnect(c, cl.Disabled, cl.User) {
+		if !model.MayConnect(c, cl.Disabled, cl.Expires, cl.User) {
 			continue
 		}
 		found := false
@@ -294,7 +294,7 @@ func (m *Monitor) Follow(ctx context.Context, c model.Config) {
 		var live map[string]wgPeer
 		for _, p := range model.Peers(i) {
 			host, port, err := model.Endpoint(model.Str(p.Endpoint))
-			if err != nil || !model.MayConnect(c, p.Disabled, p.User) {
+			if err != nil || !model.MayConnect(c, p.Disabled, p.Expires, p.User) {
 				continue
 			}
 			if _, err := netip.ParseAddr(host); err == nil {

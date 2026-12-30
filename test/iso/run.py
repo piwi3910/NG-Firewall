@@ -326,7 +326,7 @@ def shells(con, token):
     # The command line of a terminal, and commands from a file.
     code, out = ssh("admin", extra=["-tt"], input="show status\rexit\r")
     assert code == 0 and "Software" in out, out
-    code, out = ssh("admin", input="configure\nset zone from-ssh\ncommit\n")
+    code, out = ssh("admin", input="configure\nset zone from-ssh\ncommit permanent\n")
     assert code == 0 and "from-ssh" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]], out
     assert any(e["user"] == "admin" and e.get("address") == "192.168.1.2" and e["ok"] for e in api("GET", "/audit", token=token)), "the record does not say who did it"
     # No way out of it.
@@ -357,7 +357,7 @@ def shells(con, token):
     change(token, lambda c: c["users"].append({"name": "eve", "role": "viewer", "password": "a-long-password-2"}))
     code, out = ssh("eve", "show interfaces", password="a-long-password-2")
     assert code == 0 and "INTERFACE" in out, out
-    code, out = ssh("eve", input="configure\nset zone from-eve\ncommit\n", password="a-long-password-2")
+    code, out = ssh("eve", input="configure\nset zone from-eve\ncommit permanent\n", password="a-long-password-2")
     assert "role" in out and "from-eve" not in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]], out
 
     # The console of the machine.
@@ -516,7 +516,7 @@ def main():
         code, out = con.run("ngfw show configuration")
         assert code == 0 and "from-api" in out, out
         # And the reverse.
-        code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit\\n' | ngfw")
+        code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit permanent\\n' | ngfw")
         assert code == 0, out
         assert "from-cli" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]]
 

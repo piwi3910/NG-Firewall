@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -192,6 +196,44 @@ func TestNoFilesOnTheFirewall(t *testing.T) {
 	for _, line := range []string{"bash", "!sh", "/bin/sh", "/usr/lib/openssh/sftp-server"} {
 		if _, err := c.Run(t.Context(), line); err == nil {
 			t.Errorf("%s did something", line)
+		}
+	}
+}
+
+func TestCommitGoesBack(t *testing.T) {
+	for line, want := range map[string]int{
+		"commit":                             5,
+		`commit comment "new rule"`:          5,
+		"commit confirmed":                   5,
+		`commit confirmed 20 comment "long"`: 20,
+		"commit permanent":                   0,
+		`com perm comment "script"`:          0,
+	} {
+		got := -1
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var v any = api.Draft{Revision: 7, Config: engine.FirstConfig([]string{"eth0", "eth1"})}
+			if r.URL.Path == "/config/commit" {
+				var q api.CommitRequest
+				if err := json.NewDecoder(r.Body).Decode(&q); err != nil || q.ConfirmMinutes == nil || q.Revision != 7 {
+					t.Errorf("%s sent %+v, %v", line, q, err)
+				} else {
+					got = *q.ConfirmMinutes
+				}
+				v = api.Version{Version: 2}
+			}
+			_ = json.NewEncoder(w).Encode(v)
+		}))
+		client, err := api.NewClient(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &CLI{Client: client, Out: io.Discard, configuring: true}
+		if _, err := c.Run(t.Context(), line); err != nil {
+			t.Errorf("%s: %v", line, err)
+		}
+		srv.Close()
+		if got != want {
+			t.Errorf("%s waits %d minutes, want %d", line, got, want)
 		}
 	}
 }

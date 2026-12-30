@@ -36,7 +36,9 @@ func TestRecords(t *testing.T) {
 	admin, viewer, updater := model.Ptr(api.RoleAdmin), model.Ptr(api.RoleViewer), model.Ptr(api.RoleUpdater)
 	off := user("off", admin)
 	off.Disabled = model.Ptr(true)
-	c := model.Config{Users: []api.User{user("admin", admin), user("root", admin), user("a@b.c", admin), user("vpn", nil), user("cluster", updater), off}}
+	past := user("past", admin)
+	past.Expires = model.Ptr("2020-01-01T00:00:00Z")
+	c := model.Config{Users: []api.User{user("admin", admin), user("root", admin), user("a@b.c", admin), user("vpn", nil), user("cluster", updater), off, past}}
 	if err := m.follow(c); err != nil {
 		t.Fatal(err)
 	}

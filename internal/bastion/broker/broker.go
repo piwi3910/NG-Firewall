@@ -313,7 +313,7 @@ func may(c model.Config, s api.SshServer, user string, groups []string) bool {
 	if model.Bool(s.Disabled) {
 		return false
 	}
-	if u, ok := model.User(c, user); ok && model.Bool(u.Disabled) {
+	if u, ok := model.User(c, user); ok && model.Off(u) {
 		return false
 	}
 	return identity.Matches(c, model.List(s.Users), user, groups)

@@ -158,7 +158,7 @@ func (m *Manager) follow(c model.Config) error {
 
 // may says whether a user can do anything with the command line.
 func may(c model.Config, u api.User) bool {
-	return !model.Bool(u.Disabled) && model.UserRights(c, u.Name, model.GroupsOf(c, u.Name))&(model.Read|model.Operate|model.Manage) != 0
+	return !model.Off(u) && model.UserRights(c, u.Name, model.GroupsOf(c, u.Name))&(model.Read|model.Operate|model.Manage) != 0
 }
 
 // system says whether Linux has a user with this name for itself, such as
@@ -199,10 +199,18 @@ func (m *Manager) password(q Question) error {
 	return nil
 }
 
+// known asks the running configuration too, because the time of a user can end
+// before the records follow.
 func (m *Manager) known(name string) bool {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.users[name]
+	ok := m.users[name]
+	m.mu.Unlock()
+	if !ok {
+		return false
+	}
+	c := m.auth.View()
+	u, found := model.User(c, name)
+	return found && may(c, u)
 }
 
 // Login is for the command line of a user that Linux let in. What an outside
