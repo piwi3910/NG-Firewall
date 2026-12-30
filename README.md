@@ -6,8 +6,8 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS and
-time. Intrusion prevention, VPN and routing protocols come later. Do not rely on
-it to protect a network yet.
+time, then intrusion prevention and containers. VPN and routing protocols come
+later. Do not rely on it to protect a network yet.
 
 ## Try it
 
@@ -40,6 +40,9 @@ fw# confirm
 | API specification, the source of the server, client and command line syntax | `api/openapi.yaml` |
 | Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
+| Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
+| Signatures of intrusion prevention | `internal/ips` |
+| Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |
 | Debian package and ISO | `packaging`, `iso` |
@@ -54,6 +57,38 @@ copied or edited file, put it there and run `systemctl restart ngfwd`, or type
 `load <file>` in configuration mode to look at the difference first. A file with
 a mistake is set aside and the last good configuration stays in force. Passwords
 in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
+
+## Intrusion prevention, modules and containers
+
+Each policy that allows traffic can also look for attacks in it. `detect` raises
+an alert, `block` also stops the connection:
+
+```
+fw# set ips enabled
+fw# set policy guest-web ips block
+fw# commit
+fw> show ips
+fw> show log follow
+```
+
+`set ips on-failure deny` stops the traffic of blocking policies while the engine
+starts or is down. Without it, that traffic passes without inspection.
+
+The engine, Suricata 8, is a module. Modules run in containers on K3s, a small
+Kubernetes, and only while the configuration needs them. Kubernetes writes no
+firewall rules, routes or addresses. The firewall starts and forwards without it.
+
+Your own programs can run there too. Each is a device with its own address on a
+bridge, and the zone of the bridge decides what it may do:
+
+```
+fw# set interface apps type bridge mode static address 192.168.50.1/24
+fw# set zone apps interface apps
+fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
+```
+
+Each module is a Debian package with its image inside, so it can be updated or
+taken back on its own. The packages come from `packaging/build-modules.sh`.
 
 ## Development
 

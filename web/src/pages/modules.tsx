@@ -67,7 +67,7 @@ export function Containers() {
             return s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>;
           },
         },
-        { head: "Image", cell: (i) => <span className="font-mono text-xs break-all">{String(i.image)}</span> },
+        { head: "Image", cell: (i) => <span className="inline-block min-w-44 font-mono text-xs break-all">{String(i.image)}</span> },
         { head: "Address", cell: (i) => (i.address ? <Tag mono>{String(i.address)}</Tag> : null) },
         { head: "On", cell: text("interface") },
         { head: "Memory", cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
