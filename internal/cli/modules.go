@@ -72,9 +72,18 @@ func (c *CLI) showContainers(ctx context.Context) error {
 	c.table(func(w io.Writer) {
 		fmt.Fprintln(w, "CONTAINER\tADDRESS\tIMAGE\tMEMORY\tPROCESSOR\tSTATE")
 		for _, m := range s {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", m.Name, or(m.Address, "-"), m.Image, used(m.MemoryBytes, m.CpuPercent), state(m.State, m.Message))
+			image, _, _ := strings.Cut(m.Image, "@")
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", m.Name, or(m.Address, "-"), image, used(m.MemoryBytes, m.CpuPercent), state(m.State, m.Message))
 		}
 	})
+	for _, m := range s {
+		if m.Web != nil {
+			fmt.Fprintf(c.Out, "Open %s at %s\n", m.Name, *m.Web)
+		}
+		if m.Newer != nil {
+			fmt.Fprintf(c.Out, "The catalogue has %s %s. In configuration mode: app update %s\n", m.Name, *m.Newer, m.Name)
+		}
+	}
 	return nil
 }
 

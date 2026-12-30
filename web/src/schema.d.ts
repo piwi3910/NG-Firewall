@@ -1469,6 +1469,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/container-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data that containers keep on this firewall
+         * @description The data of a container stays when the container is deleted.
+         */
+        get: operations["getContainerData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/container-data/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the data of a container that is gone
+         * @description This cannot be undone. The container must be missing in the running configuration and in the draft.
+         */
+        delete: operations["deleteContainerData"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/container-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ready-made apps that can run as containers */
+        get: operations["getContainerApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/container-apps/{app}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an app to the draft
+         * @description Adds the containers of the app, and what else was asked for, to the draft. The app is
+         *     downloaded and starts once the draft is committed.
+         */
+        post: operations["installContainerApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installed-apps/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take an app out of the draft
+         * @description Removes its containers, and the policies, services and address object that installing it
+         *     made, unless something else uses them. Its data stays until it is deleted.
+         */
+        delete: operations["removeInstalledApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installed-apps/{name}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring an app in the draft to the version of the catalogue */
+        post: operations["updateInstalledApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/threat-feeds": {
         parameters: {
             query?: never;
@@ -2465,6 +2581,78 @@ export interface components {
             memoryBytes?: number;
             /** Format: double */
             cpuPercent?: number;
+            /** @description App of the catalogue that it belongs to */
+            app?: string;
+            /** @description Where to open the app */
+            web?: string;
+            /** @description Newer version in the catalogue */
+            newer?: string;
+        };
+        ContainerData: {
+            /** @description Name of the container */
+            name: string;
+            /** Format: int64 */
+            bytes: number;
+            /** @description The container is in the running configuration or in the draft */
+            inUse: boolean;
+        };
+        ContainerApp: {
+            name: string;
+            title: string;
+            category: string;
+            about: string;
+            website: string;
+            license: string;
+            /** @description Who makes the image */
+            source: string;
+            /** @description What has to be accepted before it is installed */
+            terms: components["schemas"]["AppTerms"][];
+            /** @description What to know or do once it runs */
+            after: string;
+            version: string;
+            /** @description Most memory it may use */
+            memoryMb: number;
+            /** @description Ports that its users and devices need, such as tcp/443 */
+            ports: string[];
+            settings: components["schemas"]["AppSetting"][];
+            /** @description Why it cannot run on this firewall */
+            problem?: string;
+            /** @description What could go wrong on this firewall */
+            warning?: string;
+        };
+        AppTerms: {
+            title: string;
+            url: string;
+        };
+        AppSetting: {
+            name: string;
+            title: string;
+            help?: string;
+            placeholder?: string;
+            required: boolean;
+            secret: boolean;
+        };
+        InstallRequest: {
+            /** @description Name of the container. Empty means the name of the app */
+            name?: string;
+            /** @description Bridge that connects it. Empty makes a new network for apps, or uses the one made before */
+            interface?: string;
+            /** @description Address of the app. Empty means a free one */
+            address?: string;
+            /** @description Zones whose devices may open it. A policy is added for each */
+            from?: string[];
+            settings?: components["schemas"]["ContainerSetting"][];
+            /** @description The person accepts the terms that the app lists */
+            acceptTerms?: boolean;
+        };
+        InstalledApp: {
+            draft: components["schemas"]["Draft"];
+            name: string;
+            address: string;
+            /** @description Where to open it */
+            web?: string;
+            /** @description What to know or do next */
+            notes: string[];
         };
         IpsStatus: {
             engines: components["schemas"]["IpsEngine"][];
@@ -4635,11 +4823,15 @@ export interface components {
             description?: string;
             /** @description Stop this container. Its data is kept */
             disabled?: boolean;
+            /** @description App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app */
+            app?: string;
             /**
              * @description Image to run, such as docker.io/library/nginx:1.29
              * @default
              */
             image: string;
+            /** @description Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall */
+            user?: number;
             /**
              * @description Bridge that connects the container. A bridge without members keeps containers apart from other devices
              * @default
@@ -4656,6 +4848,8 @@ export interface components {
             volumes?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
+            /** @description Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database */
+            waitFor?: string;
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -6939,6 +7133,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContainerStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContainerData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerData"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteContainerData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContainerApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerApp"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installContainerApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft with the app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalledApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeInstalledApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of its main container */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft without the app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateInstalledApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of its main container */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft with the newer version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
                 };
             };
             default: components["responses"]["Error"];

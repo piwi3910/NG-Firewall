@@ -574,5 +574,4 @@ def stop():
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
 
 
-tests = (t_sites, t_line_down, t_quality, t_share, t_mobile_line, t_through_hub)
-tests = (t_sites, t_acceleration, t_acceleration_speed, t_acceleration_moves, t_line_down, t_quality, t_share, t_through_hub)
+tests = (t_sites, t_acceleration, t_acceleration_speed, t_acceleration_moves, t_line_down, t_quality, t_share, t_mobile_line, t_through_hub)
