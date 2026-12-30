@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download, RotateCcw } from "lucide-react";
 import { Link } from "react-router";
-import { client, take, useAction, useDraft, useRights } from "../api";
+import { client, home, take, useAction, useDraft, useRights } from "../api";
 import type { Field } from "../form";
+import { scope } from "../scope";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
@@ -41,11 +42,12 @@ export function Decryption() {
   const s = live.data;
   const used = config.policies.some((p) => p.decrypt && !p.disabled);
   const on = config.decryption?.enabled;
+  const shared = scope.kind === "shared";
   const count = (n?: number) => (s?.running ? (n ?? 0).toLocaleString() : "—");
   return (
     <>
       <PageHead title="Decryption" about="Opens encrypted connections of the policies you choose, so intrusion prevention can look for attacks in them. Everything else stays private.">
-        <Button disabled={!operate || !s?.learned.length || forget.isPending} onClick={() => forget.mutate()}>
+        <Button disabled={!operate || shared || !s?.learned.length || forget.isPending} onClick={() => forget.mutate()}>
           <RotateCcw size={16} /> Try refusals again
         </Button>
       </PageHead>
@@ -55,6 +57,9 @@ export function Decryption() {
         {!on && used && <Notice tone="warn">Policies ask for decryption, but it is switched off. Their traffic is inspected as it is.</Notice>}
         {on && used && !config.ips?.enabled && <Notice tone="warn">Intrusion prevention is switched off, so nothing is decrypted.</Notice>}
       </div>
+      {/* A shared configuration decrypts nothing itself, and each firewall has a certificate of its own. */}
+      {!shared && (
+        <>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Panel title="Now">
           <Table head={["State", "Open", "Decrypted", "Passed", "Stopped"]} empty="">
@@ -78,9 +83,13 @@ export function Decryption() {
               <>
                 <p>
                   Every device whose traffic is decrypted must trust this certificate. Open{" "}
-                  <Link to="/certificate" className="text-link">
-                    {location.origin}/certificate
-                  </Link>{" "}
+                  {scope.kind === "firewall" ? (
+                    <>/certificate at the address of this firewall</>
+                  ) : (
+                    <Link to="/certificate" className="text-link">
+                      {location.origin}/certificate
+                    </Link>
+                  )}{" "}
                   on the device. That page needs no sign-in, but the device must be in a zone that may use this web interface.
                 </p>
                 <Authority {...s.authority} />
@@ -103,6 +112,8 @@ export function Decryption() {
           ))}
         </Table>
       </Panel>
+        </>
+      )}
       <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
         <Section part={{ key: "decryption", title: "Settings", fields: settings }} config={config} />
         <Section part={{ key: "decryption", title: "Never decrypt", fields: exceptions }} config={config} look="plain" />
@@ -188,7 +199,7 @@ const systems: { name: string; file: "crt" | "pem" | "mobileconfig"; steps: stri
 
 /** Helps people on the network to trust the firewall. Needs no sign-in. */
 export function InstallCertificate() {
-  const authority = useQuery({ queryKey: ["authority"], queryFn: () => take(client.GET("/decryption/authority")), retry: 1 });
+  const authority = useQuery({ queryKey: ["authority"], queryFn: () => take(home.GET("/decryption/authority")), retry: 1 });
   // An iPad says that it is a Mac, but only one of them can be touched.
   const touchMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   const mine = systems.find((s) => (touchMac ? s.name.startsWith("iPhone") : s.is.test(navigator.userAgent)));

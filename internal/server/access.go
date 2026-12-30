@@ -70,6 +70,7 @@ var needs = map[string]model.Rights{
 	"GetUsers": 0, "CreateToken": 0, "DeleteToken": 0,
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
+	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
 	"CapturePackets": model.Manage, "TestPolicy": model.Read,

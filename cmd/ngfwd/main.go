@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
@@ -88,16 +89,18 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
+	cen := central.New(o.state, version)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
 	names := &classify.Names{}
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names, cen)
 	if err != nil {
 		return err
 	}
+	cen.Attach(e)
 	if o.rulesOnly {
 		return e.Rules(ctx)
 	}
@@ -110,6 +113,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Central = cen
+	cen.API = s.CentralHandler()
 	ssh.Use(e.View, s.Auth(), s.Audit())
 	decisions, err := traffic.Open(o.log)
 	if err != nil {
@@ -161,6 +166,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	// started first. ngfw-rules has loaded the rules long before.
 	store.Notify("READY=1")
 	e.Start(ctx)
+	go cen.Run(ctx)
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)

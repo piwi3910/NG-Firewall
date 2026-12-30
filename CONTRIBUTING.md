@@ -20,6 +20,7 @@ The command line and the configuration file follow from the schema:
 | `x-cli-ordered` | The order of the entries matters |
 | `x-ref` | The lists whose names are allowed, for completion |
 | `x-cli-values` | Other words to offer besides those names |
+| `x-cli-omit` | Next to a `$ref`: properties to leave out here, such as `zones` or `routing.routerId` |
 | `format: password` | A secret. It is masked in the API, encrypted in the file and kept when a client sends the mask back. No other code is needed |
 
 Refer to addresses through address objects, so dynamic objects work everywhere.
@@ -74,6 +75,9 @@ until the app is known.
 A feature that needs to know about every configuration, for example to request
 certificates, passes a `Follower` to `engine.Open`.
 
+A change that has to work at once, without a commit by a person, goes through
+`engine.Change`. It leaves other edits in the draft alone.
+
 Something an administrator may want to know goes through `events.Publish`, which
 feeds alerts and the event list. A feature that watches something should offer it
 as a kind of monitor, and what it can do as a kind of action, if that fits.
@@ -96,6 +100,13 @@ never part of the configuration. Add a `show` command in `internal/cli`.
 
 Lists use `CollectionPage`, see `collections.tsx`. Add the page to `main.tsx`.
 Write labels for someone who is not a network engineer.
+
+The same pages also edit the configurations that a central server shares. Give a
+menu entry `share: true` if its section makes sense on several firewalls and the
+page needs no state of one of them. Read and write through `useDraft`, `useEdit`
+and `client` from `api.ts`, never with addresses of your own, and the page also
+works on managed firewalls. Properties of `Config` that belong to one machine go in
+`x-cli-omit` of `SharedConfig`.
 
 The look is the Azrty Design System, in the Operate colour, dark unless the user
 chooses light. Pages get it from the shared parts and never import `src/azrty`:

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { type Config, client, samePath, take, useAction, useDraft, useEdit } from "../api";
+import { type Config, base, client, samePath, take, useAction, useDraft, useEdit } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { bytes, Button, Cell, duration, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -159,7 +159,7 @@ function Recordings() {
             <Cell className="whitespace-nowrap">{r.seconds < 60 ? `${r.seconds} s` : duration(r.seconds)}</Cell>
             <Cell className="whitespace-nowrap">{bytes(r.size)}</Cell>
             <Cell className="w-0 py-1">
-              <a className="az-iconbtn" aria-label={`Download the recording of ${r.user} on ${r.server}`} title="Download" href={`/api/v1/status/bastion/recordings/${r.id}`} download={`${r.server}-${r.id}.cast`}>
+              <a className="az-iconbtn" aria-label={`Download the recording of ${r.user} on ${r.server}`} title="Download" href={`${base}/status/bastion/recordings/${r.id}`} download={`${r.server}-${r.id}.cast`}>
                 <Download size={16} />
               </a>
             </Cell>

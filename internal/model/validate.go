@@ -101,6 +101,7 @@ var features = []func(v *checker){
 	(*checker).vrfServices,
 	(*checker).policyRoutes,
 	(*checker).routing,
+	(*checker).central,
 }
 
 // Validate lists everything that prevents c from being committed.
@@ -365,7 +366,7 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 				switch a {
 				case api.ZoneAccessHttps, api.ZoneAccessSsh:
 					manageable = manageable || len(z.Interfaces) > 0
-				case api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp:
+				case api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp, api.ZoneAccessCentral:
 				default:
 					v.add(at("zones", z.Name, "access"), "%q is not a service of the firewall", a)
 				}
