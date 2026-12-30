@@ -368,6 +368,8 @@ def t_threats():
     def f(c):
         c["addresses"] += [{"name": "evil", "type": "dynamic"}, {"name": "friend", "type": "static", "values": ["198.51.100.7"]}]
         c["threatBlocking"] = {"enabled": True, "zones": ["outside"], "lists": ["evil"], "exceptions": ["friend"]}
+        # Earlier tests leave a policy that rejects one of these addresses.
+        c["policies"].insert(0, {"name": "anywhere", "from": "inside", "to": "outside", "action": "allow"})
         next(z for z in c["zones"] if z["name"] == "outside")["access"] = ["ping"]
     commit(f)
     from_evil = lambda ip="198.51.100.8": pings("wan", f"-I {ip} 203.0.113.2")
@@ -398,7 +400,7 @@ def t_threats():
         assert not from_evil() and from_evil("198.51.100.7")
     finally:
         p.terminate(); server.terminate()
-        commit(lambda c: (c.pop("threatBlocking"), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
+        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
                           next(z for z in c["zones"] if z["name"] == "outside").update(access=[])))
     assert from_evil() is False and reaches("lan", "198.51.100.8")
 
