@@ -224,39 +224,6 @@ func (v *checker) dhcpv6(d api.DhcpServer, i api.Interface) {
 	}
 }
 
-// dslite checks an interface that carries IPv4 over the IPv6 of a provider.
-func (v *checker) dslite(i api.Interface) {
-	p := func(f string) []string { return at("interfaces", i.Name, "tunnel", f) }
-	t := TunnelOf(i)
-	remote := Str(t.Remote)
-	a, err := netip.ParseAddr(remote)
-	if err == nil && (!a.Is6() || a.Is4In6() || a.Zone() != "") || err != nil && !HostName(remote) {
-		v.add(p("remote"), "Enter the name or IPv6 address of the AFTR of your provider, such as aftr.example.net")
-	}
-	if s := Str(t.Local); s != "" {
-		if a, err := netip.ParseAddr(s); err != nil || !a.Is6() || a.Is4In6() || a.Zone() != "" {
-			v.add(p("local"), "%q is not an IPv6 address", s)
-		}
-	}
-	if t.Id != nil || t.PeerId != nil || t.SessionId != nil || t.PeerSessionId != nil || t.Port != nil || t.Ttl != nil {
-		v.add(at("interfaces", i.Name, "tunnel"), "A dslite interface has only a far end and an address of this firewall")
-	}
-	if i.Mode != api.InterfaceModeNone {
-		v.add(at("interfaces", i.Name, "mode"), "Set the mode to none. The address inside this tunnel is always the same")
-	}
-	if VrfOf(v.c)[i.Name] != "" {
-		v.add(at("interfaces", i.Name), "A dslite interface works only in the main routing table")
-	}
-	if len(List(Cluster(v.c).Members)) > 1 {
-		v.add(at("interfaces", i.Name, "type"), "A dslite interface does not work in a cluster yet. Remove it, or the second member")
-	}
-	for _, o := range v.c.Interfaces {
-		if o.Type == api.InterfaceTypeDslite && o.Name < i.Name {
-			v.add(at("interfaces", i.Name, "type"), "%s is a dslite interface already. There can be one", o.Name)
-		}
-	}
-}
-
 // ByFamily splits addresses into IPv4 and IPv6.
 func ByFamily(l []string) (v4, v6 []string) {
 	for _, s := range l {

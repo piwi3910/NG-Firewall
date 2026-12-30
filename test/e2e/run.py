@@ -2168,6 +2168,159 @@ def t_dslite():
     wait(lambda: "four0" not in sh("ip -br link", "fw").stdout, "the end of the tunnel", 15)
 
 
+def undo():
+    commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+
+
+def t_6rd():
+    "IPv6 goes over a provider that has only IPv4 and gives a prefix with it (6rd)"
+    def f(c):
+        c["interfaces"].append({"name": "six0", "type": "6rd", "mode": "none", "tunnel": {"remote": "203.0.113.1"}, "providerRule": {"ipv6Prefix": "2001:db8:6d00::/40", "ipv4Prefix": "203.0.113.0/24"}})
+        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("six0")
+        next(i for i in c["interfaces"] if i["name"] == "lan0")["prefixFrom"] = "six0"
+    for x in ("ip tunnel add relay mode sit local 203.0.113.1 ttl 64", "ip tunnel 6rd dev relay 6rd-prefix 2001:db8:6d00::/40 6rd-relay_prefix 203.0.113.0/24", "ip link set relay up",
+              "ip -6 route add 2001:db8:6d00::/40 dev relay", "ip addr add 2001:db8:f6::1/128 dev lo"):
+        sh(x, "wan")
+    sh("ip addr add 2001:db8:6d02::10/64 dev trunk", "lan")
+    try:
+        commit(f)
+        wait(lambda: "2001:db8:6d02::1/64" in sh("ip addr show lan0", "fw").stdout, "the part of the prefix", 20)
+        seen = lambda: sh("nc -s 2001:db8:6d02::10 -w 2 2001:db8:f6::1 80", "lan", check=False).stdout.strip()
+        wait(lambda: seen() == "2001:db8:6d02::10", "traffic")
+        assert sh("sh -c 'head -c 300000 /dev/zero | nc -N -s 2001:db8:6d02::10 -w 3 2001:db8:f6::1 80'", "lan", check=False).returncode == 0, "large packets do not fit"
+        assert not reaches("wan", "2001:db8:6d02::10"), "open from outside"
+    finally:
+        undo()
+        for ns, x in (("lan", "ip addr del 2001:db8:6d02::10/64 dev trunk"), ("wan", "ip link del relay"), ("wan", "ip addr del 2001:db8:f6::1/128 dev lo")):
+            sh(x, ns, check=False)
+    wait(lambda: "six0" not in sh("ip -br link", "fw").stdout and "2001:db8:6d02" not in sh("ip addr show lan0", "fw").stdout, "the end of the tunnel", 15)
+
+
+PORTS = """
+import socketserver
+class H(socketserver.BaseRequestHandler):
+    def handle(self): self.request.sendall(("%s %d" % (self.client_address[0].replace("::ffff:", ""), self.client_address[1])).encode())
+class S(socketserver.ThreadingTCPServer): address_family = 10; allow_reuse_address = True; daemon_threads = True
+S(("::", 8099), H).serve_forever()
+"""
+CUSTOMER = "2001:db8:1:0:0:c000:205:0"
+
+
+def shared_address(kind, remote, ready=lambda: None):
+    """Checks a MAP interface. The rule gives the firewall 192.0.2.5 with the ports of customer 0."""
+    def f(c):
+        c["interfaces"].append({"name": "four0", "type": kind, "mode": "none", "tunnel": {"remote": remote},
+                                "providerRule": {"ipv6Prefix": "2001:db8:1::/48", "ipv4Prefix": "192.0.2.5/32", "eaLength": 8}})
+        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("four0")
+    server = spawn([sys.executable, "-c", PORTS], "wan", "ports")
+    try:
+        commit(f)
+        wait(lambda: "192.0.2.5" in sh("ip addr show four0", "fw", check=False).stdout, "the interface", 20)
+        ready()
+        sh("ip route del default via 203.0.113.1", "fw")
+        seen = lambda: seen_as("lan", "198.51.100.7", 8099).split()
+        wait(seen, "traffic")
+        for _ in range(12):
+            a, port = seen()
+            assert a == "192.0.2.5" and int(port) >= 1024 and int(port) >> 2 & 0xff == 0, f"{a} port {port} belongs to another customer"
+        assert pings("lan", "198.51.100.7"), "ping"
+        assert sh("sh -c 'head -c 300000 /dev/zero | nc -N -w 3 198.51.100.7 80'", "lan", check=False).returncode == 0, "large packets do not fit"
+        assert not reaches("wan", "192.0.2.5", 443), "open from outside"
+    finally:
+        sh("ip route replace default via 203.0.113.1", "fw", check=False)
+        undo()
+        server.terminate(); server.wait()
+    wait(lambda: "four0" not in sh("ip -br link", "fw").stdout and "c000:205" not in sh("ip -6 addr", "fw").stdout, "the end of the interface", 15)
+    wait(lambda: "ngfw_carrier" not in sh("nft list tables", "fw").stdout, "the end of its rules", 5)
+
+
+def t_map_e():
+    "IPv4 goes over IPv6 with an address that several customers share (MAP-E)"
+    for x in (f"ip -6 tunnel add relay mode ipip6 local 2001:db8:1::1 remote {CUSTOMER} encaplimit none", "ip link set relay up", "ip route add 192.0.2.5/32 dev relay"):
+        sh(x, "wan")
+    try:
+        shared_address("map-e", "2001:db8:1::1")
+    finally:
+        sh("ip link del relay", "wan", check=False)
+
+
+def t_map_t():
+    "IPv4 is translated for a provider with only IPv6, with a shared address (MAP-T)"
+    running = []
+    def tayga(ns, conf):
+        running.append(spawn(["tayga", "--nodetach", "-d", "--config", conf], ns, f"tayga-{ns}"))
+    # The provider translates back with the same program.
+    open(f"{tmp}/relay.conf", "w").write(f"tun-device relay\nipv4-addr 192.0.0.9\nipv6-addr fd00:9::1\nprefix 2001:db8:6b::/64\nmap 192.0.2.5 {CUSTOMER}\n")
+    for x in ("ip tuntap add dev relay mode tun", "ip link set relay up", "ip route add 192.0.2.5/32 dev relay", "ip -6 route add 2001:db8:6b::/64 dev relay", f"ip -6 route add {CUSTOMER}/128 via 2001:db8:1::2"):
+        sh(x, "wan")
+    sh("sysctl -qw net.ipv6.conf.all.forwarding=1", "wan")
+    sh("ip -6 route add 2001:db8:6b::/64 via 2001:db8:1::1", "fw")
+    try:
+        tayga("wan", f"{tmp}/relay.conf")
+        shared_address("map-t", "2001:db8:6b::/64", lambda: tayga("fw", f"{tmp}/run/map-t.conf"))
+    finally:
+        for p in running:
+            p.terminate(); p.wait()
+        sh("sysctl -qw net.ipv6.conf.all.forwarding=0", "wan")
+        sh("ip -6 route del 2001:db8:6b::/64", "fw", check=False)
+        sh(f"ip -6 route del {CUSTOMER}/128", "wan", check=False)
+        sh("ip link del relay", "wan", check=False)
+
+
+def t_dhcpv6_relay():
+    "a DHCPv6 server in another network gives a device its address"
+    def f(c):
+        next(i for i in c["interfaces"] if i["name"] == "guest20")["addresses"].append("2001:db8:20::1/64")
+        c["dhcp"] = [d for d in c["dhcp"] if d["interface"] != "guest20"]
+        c["dhcpRelay"] = [{"interface": "guest20", "servers": ["2001:db8:2::10"]}]
+    sh("ip addr add 2001:db8:20::1/64 dev guest20", "fw")
+    running = []
+    try:
+        commit(f)
+        running.append(dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"))
+        running.append(dnsmasq("lan", "port=0\nbind-interfaces\ninterface=trunk\ndhcp-range=2001:db8:20::77,2001:db8:20::77,64,5m\ndhcp-leasefile=/var/lib/ngfw/other6", "dhcp-server"))
+        time.sleep(1)
+        r = subprocess.run(["ip", "netns", "exec", "guest", "timeout", "20", "dhclient", "-6", "-1", "-v", "-sf", "/bin/true", "-lf", f"{tmp}/relay6.leases", "-pf", f"{tmp}/relay6.pid", "v20"], capture_output=True, text=True)
+        sh(f"kill $(cat {tmp}/relay6.pid)", check=False)
+        got = open(f"{tmp}/relay6.leases").read()
+        assert "iaaddr 2001:db8:20::77" in got, got + r.stderr[-600:]
+    finally:
+        for p in running:
+            p.terminate(); p.wait()
+        undo()
+        sh("ip addr del 2001:db8:20::1/64 dev guest20", "fw", check=False)
+
+
+def t_television6():
+    "IPv6 multicast reaches a receiver that asks for it, when a policy allows it"
+    def f(c):
+        c["igmpProxy"] = {"upstream": "wan0", "downstream": ["lan0"], "ipv6": True}
+        c["addresses"].append({"name": "television6", "type": "static", "values": ["ff3e::8000:0/112"]})
+        c["policies"].append({"name": "television6", "from": "outside", "to": "inside", "destinations": ["television6"], "action": "allow"})
+    send = ("import socket,time\ns=socket.socket(socket.AF_INET6,socket.SOCK_DGRAM)\ns.setsockopt(41,18,8);s.setsockopt(41,17,socket.if_nametoindex('eth0'));s.bind(('2001:db8:1::1',0))\n"
+            "while 1:\n for g in ('ff3e::8000:5','ff3e::9000:5'): s.sendto(b'tv',(g,5000))\n time.sleep(.1)")
+    tv = spawn([sys.executable, "-c", send], "wan", "tv")
+    def watch(group, source=None):
+        code = ("import socket,struct,sys\ns=socket.socket(socket.AF_INET6,socket.SOCK_DGRAM);s.bind(('::',5000));s.settimeout(5);i=socket.if_nametoindex('trunk')\n"
+                "a=lambda x: struct.pack('@HHI',10,0,0)+socket.inet_pton(10,x)+bytes(104)\n"
+                "s.setsockopt(41,46,struct.pack('@II',i,0)+a(sys.argv[1])+a(sys.argv[2])) if sys.argv[2:] else s.setsockopt(41,42,struct.pack('@II',i,0)+a(sys.argv[1]))\n"
+                "print(s.recv(9).decode())")
+        return subprocess.run(["ip", "netns", "exec", "lan", sys.executable, "-c", code, group] + ([source] if source else []), capture_output=True, text=True).stdout.strip()
+    # The kernel also keeps a route to nowhere for a sender that nobody wants.
+    routes = lambda: "".join(l for l in sh("ip -6 mroute", "fw").stdout.splitlines(True) if "lan0" in l)
+    try:
+        commit(f)
+        time.sleep(2)
+        assert watch("ff3e::8000:5") == "tv", routes() or "no multicast route"
+        wait(lambda: "ff3e::8000:5" not in routes(), "the end after the receiver left", 20)
+        assert watch("ff3e::8000:5", "2001:db8:1::1") == "tv", "from one sender"
+        assert watch("ff3e::8000:5", "2001:db8:1::9") == "", "from another sender"
+        assert watch("ff3e::9000:5") == "", "a group that no policy allows"
+    finally:
+        tv.terminate(); tv.wait()
+        undo()
+
+
 def t_dhcpv6():
     "a device gets the IPv6 address that is set for it"
     mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
@@ -2907,7 +3060,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "tayga", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

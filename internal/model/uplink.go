@@ -87,6 +87,9 @@ func PrefixIDs(c Config) map[string]int {
 // Networks is how many /64 networks fit in the prefix that name asks for.
 func Networks(c Config, name string) int {
 	i, _ := FindInterface(c, name)
+	if n, ok := SixRdLength(i); ok {
+		return 1 << min(64-n, 16)
+	}
 	if n := Int(i.RequestPrefix); n >= 48 && n <= 64 {
 		return 1 << (64 - n)
 	}
@@ -120,7 +123,7 @@ func (v *checker) prefixes() {
 		case !ok:
 			v.add(p("prefixFrom"), "There is no interface named %q", from)
 			continue
-		case up.RequestPrefix == nil:
+		case up.RequestPrefix == nil && up.Type != api.InterfaceTypeN6rd:
 			v.add(p("prefixFrom"), "%s does not ask for a prefix. Set the prefix length to request there", from)
 			continue
 		case i.Mode != api.InterfaceModeStatic:
@@ -128,7 +131,7 @@ func (v *checker) prefixes() {
 		}
 		id := ids[i.Name]
 		if id < 0 || id >= Networks(v.c, from) {
-			v.add(p("prefixId"), "A /%d prefix has only %d network(s), numbered from 0", *up.RequestPrefix, Networks(v.c, from))
+			v.add(p("prefixId"), "The prefix of %s has only %d network(s), numbered from 0", from, Networks(v.c, from))
 		}
 		if other := taken[from][id]; other != "" {
 			v.add(p("prefixId"), "%s already uses network %d", other, id)

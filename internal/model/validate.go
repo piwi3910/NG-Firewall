@@ -252,7 +252,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		}
 		v.tunnel(i)
 		switch i.Type {
-		case api.InterfaceTypeEthernet, api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeSit, api.InterfaceTypeDslite, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp:
+		case api.InterfaceTypeEthernet, api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeSit, api.InterfaceTypeN6rd, api.InterfaceTypeDslite, api.InterfaceTypeMapE, api.InterfaceTypeMapT, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp:
 		case api.InterfaceTypeVlan:
 			if id := Int(i.VlanId); id < 1 || id > 4094 {
 				v.add(p("vlanId"), "The VLAN number must be between 1 and 4094")

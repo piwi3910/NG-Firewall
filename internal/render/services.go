@@ -181,7 +181,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=xfrm\n\n[Xfrm]\nInterfaceId=%d\nIndependent=yes\n", header, i.Name, model.TunnelID(i.Name))
 			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
 		}
-		if i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeDslite {
+		if i.Type == api.InterfaceTypeTailscale || model.ByCarrier(i.Type) {
 			// Without a file, networkd could apply one that is not ours.
 			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name + "\n\n[Link]\nUnmanaged=yes\n", Mode: 0o644}
 			continue
@@ -232,6 +232,13 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("VRF=%s", v)
 		}
 		from := model.Str(i.PrefixFrom)
+		if up, _ := model.FindInterface(c, from); up.Type == api.InterfaceTypeN6rd {
+			from = "" // internal/carrier gives it the address
+		}
+		managed := relays6(c, i.Name)
+		if managed {
+			p("IPv6SendRA=yes")
+		}
 		if from != "" {
 			p("DHCPPrefixDelegation=yes")
 		}
@@ -255,6 +262,15 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		if from != "" {
 			// dnsmasq announces the network to the devices.
 			p("\n[DHCPPrefixDelegation]\nUplinkInterface=%s\nSubnetId=0x%x\nToken=static:::1\nAnnounce=no", from, prefixes[i.Name])
+		}
+		if managed {
+			// Tells devices to ask for an address. dnsmasq does so only for its own.
+			p("\n[IPv6SendRA]\nManaged=yes\nOtherInformation=yes\nEmitDNS=no\nEmitDomains=no")
+			for _, a := range model.List(i.Addresses) {
+				if n, err := netip.ParsePrefix(a); err == nil && n.Addr().Is6() {
+					p("\n[IPv6Prefix]\nPrefix=%s\nAddressAutoconfiguration=no", n.Masked())
+				}
+			}
 		}
 		for _, rt := range routes[i.Name] {
 			if clustered {

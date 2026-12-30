@@ -189,13 +189,16 @@ var (
 
 func (v *checker) tunnel(i api.Interface) {
 	p := func(f string) []string { return at("interfaces", i.Name, "tunnel", f) }
-	if i.Type == api.InterfaceTypeDslite {
-		v.dslite(i)
+	if ByCarrier(i.Type) {
+		v.carrier(i)
 		return
+	}
+	if i.ProviderRule != nil && *i.ProviderRule != (api.ProviderRule{}) {
+		v.add(at("interfaces", i.Name, "providerRule"), "Only 6rd, map-e and map-t interfaces have a rule of the provider")
 	}
 	if !IsTunnel(i.Type) {
 		if i.Tunnel != nil && *i.Tunnel != (api.Tunnel{}) {
-			v.add(at("interfaces", i.Name, "tunnel"), "Only gre, ipip, sit, dslite, vxlan, geneve and l2tp interfaces have tunnel settings")
+			v.add(at("interfaces", i.Name, "tunnel"), "An interface of the type %s has no tunnel settings", i.Type)
 		}
 		return
 	}

@@ -781,7 +781,10 @@ const (
 	InterfaceTypeIpip        InterfaceType = "ipip"
 	InterfaceTypeIpsec       InterfaceType = "ipsec"
 	InterfaceTypeL2tp        InterfaceType = "l2tp"
+	InterfaceTypeMapE        InterfaceType = "map-e"
+	InterfaceTypeMapT        InterfaceType = "map-t"
 	InterfaceTypeMobile      InterfaceType = "mobile"
+	InterfaceTypeN6rd        InterfaceType = "6rd"
 	InterfaceTypePppoe       InterfaceType = "pppoe"
 	InterfaceTypeSit         InterfaceType = "sit"
 	InterfaceTypeTailscale   InterfaceType = "tailscale"
@@ -813,7 +816,13 @@ func (e InterfaceType) Valid() bool {
 		return true
 	case InterfaceTypeL2tp:
 		return true
+	case InterfaceTypeMapE:
+		return true
+	case InterfaceTypeMapT:
+		return true
 	case InterfaceTypeMobile:
+		return true
+	case InterfaceTypeN6rd:
 		return true
 	case InterfaceTypePppoe:
 		return true
@@ -3056,7 +3065,7 @@ type DhcpRelay struct {
 	// Interface Interface with the devices
 	Interface string `json:"interface"`
 
-	// Servers IPv4 addresses of the DHCP servers
+	// Servers Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server
 	Servers *[]string `json:"servers,omitempty"`
 }
 
@@ -3502,6 +3511,9 @@ type IgmpProxy struct {
 	// Downstream Interfaces with television receivers
 	Downstream *[]string `json:"downstream,omitempty"`
 
+	// Ipv6 Also pass on IPv6 multicast (MLD)
+	Ipv6 *bool `json:"ipv6,omitempty"`
+
 	// Upstream Interface where the television comes in
 	Upstream *string `json:"upstream,omitempty"`
 }
@@ -3571,16 +3583,19 @@ type Interface struct {
 	// PrefixId Which /64 of the prefix to use here. Empty picks the VLAN number, or a free one
 	PrefixId *int `json:"prefixId,omitempty"`
 
+	// ProviderRule Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together
+	ProviderRule *ProviderRule `json:"providerRule,omitempty"`
+
 	// RequestPrefix Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection
 	RequestPrefix *int `json:"requestPrefix,omitempty"`
 
 	// Tailscale Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
 	Tailscale *TailscaleSettings `json:"tailscale,omitempty"`
 
-	// Tunnel Far end and numbers of a gre, ipip, sit, dslite, vxlan, geneve or l2tp interface
+	// Tunnel Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
 	Tunnel *Tunnel `json:"tunnel,omitempty"`
 
-	// Type A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), dslite carries IPv4 over IPv6 to a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
+	// Type A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 	Type InterfaceType `json:"type"`
 
 	// Username User name from the provider for PPPoE or mobile
@@ -3599,7 +3614,7 @@ type InterfaceBondMode string
 // InterfaceMode How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
 type InterfaceMode string
 
-// InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), dslite carries IPv4 over IPv6 to a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
+// InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 type InterfaceType string
 
 // InterfaceStatus defines model for InterfaceStatus.
@@ -4471,6 +4486,24 @@ type Provider struct {
 
 // ProviderType OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
 type ProviderType string
+
+// ProviderRule Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together
+type ProviderRule struct {
+	// DraftAddress Build the IPv6 address as in the draft of the standard, which some providers in Japan use
+	DraftAddress *bool `json:"draftAddress,omitempty"`
+
+	// EaLength Length of the embedded address bits. For map-e and map-t
+	EaLength *int `json:"eaLength,omitempty"`
+
+	// Ipv4Prefix IPv4 network of the rule. For 6rd the part that all customers have in common, or empty
+	Ipv4Prefix *string `json:"ipv4Prefix,omitempty"`
+
+	// Ipv6Prefix IPv6 network of the rule, such as 2001:db8::/32
+	Ipv6Prefix *string `json:"ipv6Prefix,omitempty"`
+
+	// PsidOffset Offset of the port numbers. 6 unless the provider says otherwise
+	PsidOffset *int `json:"psidOffset,omitempty"`
+}
 
 // PublishedServer defines model for PublishedServer.
 type PublishedServer struct {
@@ -5509,7 +5542,7 @@ type TokenStatus struct {
 	Role *Role `json:"role,omitempty"`
 }
 
-// Tunnel Far end and numbers of a gre, ipip, sit, dslite, vxlan, geneve or l2tp interface
+// Tunnel Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
 type Tunnel struct {
 	// Id Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp
 	Id *int `json:"id,omitempty"`
@@ -5526,7 +5559,7 @@ type Tunnel struct {
 	// Port UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set
 	Port *int `json:"port,omitempty"`
 
-	// Remote Address of the far end. For dslite the name or IPv6 address of the AFTR, which the provider tells
+	// Remote Address of the far end. For dslite, map-e and 6rd the name or address of the provider's gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule)
 	Remote *string `json:"remote,omitempty"`
 
 	// SessionId L2TP session number. Empty means the same as id

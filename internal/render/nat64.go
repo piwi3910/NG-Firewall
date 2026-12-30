@@ -135,6 +135,18 @@ func (n *nft) translated(zones map[string]api.Zone) {
 	n.line("    meta nfproto ipv4 oifname %q drop", model.Nat64Interface)
 }
 
+// mapT lets the IPv6 side of a map-t interface through. Policies decide about
+// the IPv4 side, and nothing else comes out of the translator.
+func (n *nft) mapT() {
+	for _, i := range n.c.Interfaces {
+		if i.Type == api.InterfaceTypeMapT {
+			n.line("    meta nfproto ipv6 iifname %q accept", i.Name)
+			n.line("    meta nfproto ipv6 oifname %q ip6 saddr %s accept", i.Name, model.Str(model.TunnelOf(i).Remote))
+			n.line("    meta nfproto ipv6 oifname %q drop", i.Name)
+		}
+	}
+}
+
 // translatedNat gives translated traffic an address of the firewall, unless a
 // rule of the user already chose one.
 func (n *nft) translatedNat(zones map[string]api.Zone) {

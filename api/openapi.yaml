@@ -3203,9 +3203,9 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, bond, mobile, gre, ipip, sit, dslite, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
+          enum: [ethernet, vlan, bridge, pppoe, bond, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
           default: ethernet
-          description: 'A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), dslite carries IPv4 over IPv6 to a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
+          description: 'A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
         parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
         vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
         members:
@@ -3232,6 +3232,7 @@ components:
         mobile: { $ref: '#/components/schemas/MobileSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
         tunnel: { $ref: '#/components/schemas/Tunnel' }
+        providerRule: { $ref: '#/components/schemas/ProviderRule' }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
         bondMode:
           type: string
@@ -3263,9 +3264,9 @@ components:
         cloudflared: { $ref: '#/components/schemas/CloudflaredSettings' }
     Tunnel:
       type: object
-      description: Far end and numbers of a gre, ipip, sit, dslite, vxlan, geneve or l2tp interface
+      description: Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
       properties:
-        remote: { type: string, description: 'Address of the far end. For dslite the name or IPv6 address of the AFTR, which the provider tells' }
+        remote: { type: string, description: 'Address of the far end. For dslite, map-e and 6rd the name or address of the provider''s gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule)' }
         local: { type: string, description: Address of this firewall to use. Empty follows the route to the far end }
         id: { type: integer, minimum: 0, maximum: 4294967295, description: 'Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp' }
         peerId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-id, description: L2TP tunnel number at the far end. Empty means the same as id }
@@ -3273,6 +3274,16 @@ components:
         peerSessionId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-session-id, description: L2TP session number at the far end. Empty means the same as peer-id }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set' }
         ttl: { type: integer, minimum: 1, maximum: 255, description: Hops a tunnel packet may take. 64 unless set }
+    ProviderRule:
+      x-cli-name: provider-rule
+      type: object
+      description: Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together
+      properties:
+        ipv6Prefix: { type: string, x-cli-name: ipv6-prefix, description: 'IPv6 network of the rule, such as 2001:db8::/32' }
+        ipv4Prefix: { type: string, x-cli-name: ipv4-prefix, description: 'IPv4 network of the rule. For 6rd the part that all customers have in common, or empty' }
+        eaLength: { type: integer, minimum: 0, maximum: 48, x-cli-name: ea-length, description: Length of the embedded address bits. For map-e and map-t }
+        psidOffset: { type: integer, minimum: 0, maximum: 15, x-cli-name: psid-offset, description: Offset of the port numbers. 6 unless the provider says otherwise }
+        draftAddress: { type: boolean, x-cli-name: draft-address, description: 'Build the IPv6 address as in the draft of the standard, which some providers in Japan use' }
     CloudflaredSettings:
       type: object
       description: 'Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface'
@@ -4028,7 +4039,7 @@ components:
         servers:
           type: array
           x-cli-name: server
-          description: IPv4 addresses of the DHCP servers
+          description: Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server
           items: { type: string }
     Reservation:
       type: object
@@ -4282,6 +4293,7 @@ components:
           x-ref: [interfaces]
           description: Interfaces with television receivers
           items: { type: string }
+        ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertTarget:
       type: object
       required: [name, type]

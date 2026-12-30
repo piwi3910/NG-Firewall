@@ -125,11 +125,30 @@ fw# set interface four type dslite mode none tunnel remote aftr.example.net
   translator is a normal program and slower than the fast path, does not follow
   policy routes or SD-WAN, and reaches only the internet, not IPv4 devices inside.
   With DNS filtering, all devices of such a network count as one.
-- **Providers with only one of the two**: `dslite` carries IPv4 over IPv6, `sit`
-  (6in4) IPv6 over IPv4. There can be one `dslite` interface, not in a VRF or a
-  cluster.
-- **Not there yet**: 6rd, MAP-E and MAP-T, DHCPv6 relay, television over IPv6,
-  and IPv6 for mobile connections, VPN users, containers and Cloudflare Tunnel.
+- **Providers with only one of the two**: `dslite`, `map-e` and `map-t` carry IPv4
+  over IPv6, `6rd` and `sit` (6in4) IPv6 over IPv4. The numbers for `map-e`,
+  `map-t` and `6rd` come from the provider and are typed in. The firewall does
+  not read them from the DHCP answers of the provider:
+
+  ```
+  fw# set interface four type map-e mode none tunnel remote 2001:db8:ffff::1
+  fw# set interface four provider-rule ipv6-prefix 2001:db8::/40 ipv4-prefix 192.0.2.0/24 ea-length 16
+  fw# set interface six type 6rd mode none tunnel remote 192.0.2.1
+  fw# set interface six provider-rule ipv6-prefix 2001:db8::/32
+  fw# set interface lan prefix-from six
+  ```
+
+  With an address that customers share, connections use only your ports, and a
+  port forward works only on one of those. There can be one interface for IPv4
+  and one for 6rd, not in a VRF or a cluster. All traffic of `map-e` goes
+  through the gateway of the provider, also to other customers. For `map-t` the
+  provider must give a prefix, not only an address.
+- **DHCPv6 in another network**: `dhcp-relay` takes IPv6 addresses of servers too.
+  Prefixes for routers behind it are not passed on.
+- **Television over IPv6**: `set igmp-proxy ipv6 true` passes on what receivers
+  ask for.
+- **Not there yet**: IPv6 for mobile connections, VPN users, containers and
+  Cloudflare Tunnel.
 
 ## Mobile backup, power and devices
 

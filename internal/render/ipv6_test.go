@@ -119,6 +119,33 @@ zone outside interface six`)
 	loads(t, r.Ruleset(nil))
 }
 
+func TestCarriers(t *testing.T) {
+	r := result(t, `
+interface eth1 prefix-from six
+interface six type 6rd mode none tunnel remote 203.0.113.1
+interface six provider-rule ipv6-prefix 2001:db8::/32 ipv4-prefix 203.0.113.0/24
+interface four type map-t mode none tunnel remote 2001:db8:ffff::/64
+interface four provider-rule ipv6-prefix 2001:db8::/40 ipv4-prefix 192.0.2.0/24 ea-length 16
+zone outside interface six
+zone outside interface four`)
+	rules := r.Ruleset(nil)
+	has(t, rules, "ipv4 meta l4proto 41 accept", `ipv6 iifname "four" accept`, `ipv6 oifname "four" ip6 saddr 2001:db8:ffff::/64 accept`)
+	has(t, r.Files[render.DnsmasqFile].Content, "constructor:eth1")
+	lacks(t, net(r, "eth1"), "DHCPPrefixDelegation")
+	loads(t, rules)
+}
+
+func TestRelayAndTelevision(t *testing.T) {
+	r := result(t, `
+dhcp-relay eth2 server 10.0.0.9 server 2001:db8:9::9
+igmp-proxy upstream eth0 downstream eth1 ipv6 true`)
+	rules := r.Ruleset(nil)
+	has(t, rules, "ip6 saddr { 2001:db8:9::/64 } udp dport 547 accept", "mld2-listener-report")
+	has(t, r.Files[render.DnsmasqFile].Content, "dhcp-relay=2001:db8:12::1,2001:db8:9::9", "dhcp-relay=10.0.12.1,10.0.0.9")
+	has(t, net(r, "eth2"), "IPv6SendRA=yes", "Managed=yes", "Prefix=2001:db8:12::/64\nAddressAutoconfiguration=no")
+	loads(t, rules)
+}
+
 func TestIPv6Problems(t *testing.T) {
 	for commands, want := range map[string]string{
 		"nat64 enabled true": "nat64 zone",
@@ -133,6 +160,11 @@ func TestIPv6Problems(t *testing.T) {
 		"address a type interface interface eth1 host-part 2001:db8::1":  "addresses a hostPart",
 		"interface eth0 mode none":                                       "interfaces eth0 requestPrefix",
 		"dhcp eth1 reservation nas mac 00:11:22:33:44:55 host-part ::10": "dhcp eth1 reservations nas hostPart",
+		"interface a type map-e mode none tunnel remote 2001:db8::1\ninterface a provider-rule ipv6-prefix 2001:db8::/32 ipv4-prefix 192.0.2.0/24 ea-length 4":  "interfaces a providerRule eaLength",
+		"interface a type map-t mode none tunnel remote 2001:db8::1\ninterface a provider-rule ipv6-prefix 2001:db8::/32 ipv4-prefix 192.0.2.0/24 ea-length 16": "interfaces a tunnel remote",
+		"interface a type 6rd mode none tunnel remote 192.0.2.1\ninterface a provider-rule ipv6-prefix 2001:db8::/40":                                           "interfaces a providerRule ipv6Prefix",
+		"interface eth0 provider-rule ea-length 3": "interfaces eth0 providerRule",
+		"dhcp-relay eth3 server 2001:db8::9":       "dhcpRelay eth3",
 	} {
 		found := false
 		var all []string

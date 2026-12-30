@@ -96,10 +96,14 @@ func tunnelMtu(i api.Interface) int {
 func tunnelInput(c model.Config) []string {
 	var out []string
 	for _, i := range c.Interfaces {
-		if i.Type == api.InterfaceTypeDslite {
+		switch i.Type {
+		case api.InterfaceTypeDslite, api.InterfaceTypeMapE:
 			// The tunnel itself takes packets only from its far end.
 			out = append(out, "meta nfproto ipv6 meta l4proto 4 accept")
-			continue
+		case api.InterfaceTypeN6rd:
+			// Other customers send straight to us. The tunnel checks that their
+			// two addresses belong together.
+			out = append(out, "meta nfproto ipv4 meta l4proto 41 accept")
 		}
 		if !model.IsTunnel(i.Type) {
 			continue

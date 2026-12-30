@@ -146,6 +146,7 @@ const parts: Part[] = [
     fields: [
       { key: "upstream", label: "Comes in on", type: "choice", none: "Off", options: names("interfaces") },
       { key: "downstream", label: "Receivers are on", type: "list", only: true, options: names("interfaces") },
+      { key: "ipv6", label: "Also over IPv6", type: "check" },
     ],
   },
 ];

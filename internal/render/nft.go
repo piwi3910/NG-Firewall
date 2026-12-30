@@ -385,6 +385,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
 	n.hubLoop()
 	n.translated(zones)
+	n.mapT()
 	limited := len(model.ActiveLimits(n.c)) > 0
 	if limited {
 		n.line("    jump limit_up")

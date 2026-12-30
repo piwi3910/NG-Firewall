@@ -3247,11 +3247,11 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), dslite carries IPv4 over IPv6 to a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
+             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "sit" | "dslite" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
@@ -3277,6 +3277,7 @@ export interface components {
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
             lldp?: boolean;
             tunnel?: components["schemas"]["Tunnel"];
+            providerRule?: components["schemas"]["ProviderRule"];
             /** @description Largest packet size */
             mtu?: number;
             /**
@@ -3298,9 +3299,9 @@ export interface components {
             tailscale?: components["schemas"]["TailscaleSettings"];
             cloudflared?: components["schemas"]["CloudflaredSettings"];
         };
-        /** @description Far end and numbers of a gre, ipip, sit, dslite, vxlan, geneve or l2tp interface */
+        /** @description Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface */
         Tunnel: {
-            /** @description Address of the far end. For dslite the name or IPv6 address of the AFTR, which the provider tells */
+            /** @description Address of the far end. For dslite, map-e and 6rd the name or address of the provider's gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule) */
             remote?: string;
             /** @description Address of this firewall to use. Empty follows the route to the far end */
             local?: string;
@@ -3316,6 +3317,19 @@ export interface components {
             port?: number;
             /** @description Hops a tunnel packet may take. 64 unless set */
             ttl?: number;
+        };
+        /** @description Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together */
+        ProviderRule: {
+            /** @description IPv6 network of the rule, such as 2001:db8::/32 */
+            ipv6Prefix?: string;
+            /** @description IPv4 network of the rule. For 6rd the part that all customers have in common, or empty */
+            ipv4Prefix?: string;
+            /** @description Length of the embedded address bits. For map-e and map-t */
+            eaLength?: number;
+            /** @description Offset of the port numbers. 6 unless the provider says otherwise */
+            psidOffset?: number;
+            /** @description Build the IPv6 address as in the draft of the standard, which some providers in Japan use */
+            draftAddress?: boolean;
         };
         /** @description Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface */
         CloudflaredSettings: {
@@ -4089,7 +4103,7 @@ export interface components {
         DhcpRelay: {
             /** @description Interface with the devices */
             interface: string;
-            /** @description IPv4 addresses of the DHCP servers */
+            /** @description Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server */
             servers?: string[];
         };
         Reservation: {
@@ -4352,6 +4366,8 @@ export interface components {
             upstream?: string;
             /** @description Interfaces with television receivers */
             downstream?: string[];
+            /** @description Also pass on IPv6 multicast (MLD) */
+            ipv6?: boolean;
         };
         AlertTarget: {
             name: components["schemas"]["Name"];
