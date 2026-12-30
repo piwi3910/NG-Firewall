@@ -357,6 +357,38 @@ def t_spoof():
         sh("ip addr del 192.168.1.77/32 dev lo", "wan")
 
 
+def t_users():
+    "a policy for a user follows the user's devices, and an unknown device never matches"
+    mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+    def f(c):
+        c["users"] += [{"name": "kid"}, {"name": "dad"}]
+        c["groups"].append({"name": "children", "members": ["kid"]})
+        c["devices"].append({"name": "tablet", "user": "kid", "macs": ["02:00:00:00:00:99"]})
+        c["policies"].insert(0, {"name": "bedtime", "from": "inside", "to": "outside", "users": ["children"], "action": "reject", "addSourceTo": "caught"})
+        c["addresses"].append({"name": "caught", "type": "dynamic"})
+        c["policies"].insert(0, {"name": "dad-only", "from": "inside", "to": "guest", "users": ["dad"], "services": ["http"], "action": "allow"})
+    commit(f)
+    caught = lambda: next(o for o in api("GET", "/objects") if o["name"] == "caught").get("count", 0)
+    assert reaches("lan", "203.0.113.1"), "matched without a known user"
+    assert not reaches("lan", "192.168.20.10"), "allowed without a known user"
+    assert caught() == 0, "remembered a source that is not a user"
+    def dev(c): c["devices"][0]["macs"] = [mac]
+    commit(dev)
+    assert not reaches("lan", "203.0.113.1") and not reaches("lan", "2001:db8:1::1"), "not matched by hardware address"
+    wait(lambda: caught() > 0, "the source of a matched user to be remembered", 30)
+    assert any(d.get("user") == "kid" and d.get("device") == "tablet" for d in api("GET", "/status/devices"))
+    def moved(c): c["devices"][0].update(user="dad", macs=[], addresses=["192.168.1.10"])
+    commit(moved)
+    assert reaches("lan", "203.0.113.1") and reaches("lan", "192.168.20.10"), "not matched by IP address"
+    def off(c):
+        next(u for u in c["users"] if u["name"] == "dad")["disabled"] = True
+    commit(off)
+    assert not reaches("lan", "192.168.20.10"), "a disabled user still matches"
+    def gone(c):
+        c["policies"] = [p for p in c["policies"] if not p.get("users")]
+    commit(gone)
+
+
 def t_invalid():
     "an invalid draft is refused and traffic goes on"
     d = edit(lambda c: c["policies"].append({"name": "x", "from": "nowhere", "to": "outside", "action": "allow"}))

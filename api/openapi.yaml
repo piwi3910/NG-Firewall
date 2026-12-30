@@ -88,6 +88,205 @@ paths:
       responses:
         '204': { description: Signed out }
         default: { $ref: '#/components/responses/Error' }
+  /sign-in:
+    get:
+      operationId: getSignInOptions
+      tags: [access]
+      security: []
+      summary: Outside services that can be used to sign in
+      responses:
+        '200':
+          description: Services, for buttons on the sign-in page
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SignInOption' }
+        default: { $ref: '#/components/responses/Error' }
+  /sign-in/{provider}:
+    get:
+      operationId: startSignIn
+      tags: [access]
+      security: []
+      summary: Send the browser to an outside service to sign in
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+      responses:
+        '302': { description: On to the outside service }
+        default: { $ref: '#/components/responses/Error' }
+  /sign-in/{provider}/callback:
+    get:
+      operationId: finishSignIn
+      tags: [access]
+      security: []
+      summary: Where an OpenID Connect service sends the browser back to
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+      responses:
+        '302': { description: On to the web interface. A failure is in the query parameter `error` }
+        default: { $ref: '#/components/responses/Error' }
+  /sign-in/{provider}/acs:
+    post:
+      operationId: finishSamlSignIn
+      tags: [access]
+      security: []
+      summary: Where a SAML service sends the browser back to
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+      responses:
+        '302': { description: On to the web interface. A failure is in the query parameter `error` }
+        default: { $ref: '#/components/responses/Error' }
+  /sign-in/{provider}/metadata:
+    get:
+      operationId: getSamlMetadata
+      tags: [access]
+      security: []
+      summary: Description of this firewall for a SAML service
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: SAML metadata
+          content:
+            application/samlmetadata+xml:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+  /users:
+    get:
+      operationId: getUsers
+      tags: [access]
+      summary: Users with their effective role, tokens and sign-ins
+      description: Administrators see everyone, others only themselves.
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UserStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /users/{name}/password:
+    post:
+      operationId: setUserPassword
+      tags: [access]
+      summary: Set the password of another user
+      description: For administrators. Works at once, without a commit, and signs the user out.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '204': { description: Password set }
+        default: { $ref: '#/components/responses/Error' }
+  /users/{name}/two-factor:
+    delete:
+      operationId: resetTwoFactor
+      tags: [access]
+      summary: Turn off the second factor of another user
+      description: For administrators, when a user lost the device. Works at once, without a commit.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Turned off }
+        default: { $ref: '#/components/responses/Error' }
+  /users/{name}/tokens:
+    post:
+      operationId: createToken
+      tags: [access]
+      summary: Make an API token
+      description: |
+        For yourself, or as an administrator for any user. The token is shown only in this answer.
+        Send it as `Authorization: Bearer <token>`. Works at once, without a commit.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRequest' }
+      responses:
+        '200':
+          description: The new token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewToken' }
+        default: { $ref: '#/components/responses/Error' }
+  /users/{name}/tokens/{token}:
+    delete:
+      operationId: deleteToken
+      tags: [access]
+      summary: Withdraw an API token
+      description: Works at once, without a commit.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Withdrawn }
+        default: { $ref: '#/components/responses/Error' }
+  /two-factor:
+    post:
+      operationId: beginTwoFactor
+      tags: [access]
+      summary: Start to set up your second factor
+      description: Nothing changes until the first code is sent with PUT.
+      responses:
+        '200':
+          description: What to load into an authenticator app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TwoFactorSetup' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: enableTwoFactor
+      tags: [access]
+      summary: Turn on your second factor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Code' }
+      responses:
+        '200':
+          description: Turned on
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryCodes' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: disableTwoFactor
+      tags: [access]
+      summary: Turn off your second factor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Code' }
+      responses:
+        '204': { description: Turned off }
+        default: { $ref: '#/components/responses/Error' }
+  /audit:
+    get:
+      operationId: getAudit
+      tags: [access]
+      summary: Who did what, newest first
+      description: For administrators. Covers sign-ins and every request that changes something.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+        - { name: before, in: query, description: Only entries older than this, schema: { type: string, format: date-time } }
+        - { name: user, in: query, description: Only entries of this user, schema: { type: string } }
+      responses:
+        '200':
+          description: Entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditEntry' }
+        default: { $ref: '#/components/responses/Error' }
   /password:
     post:
       operationId: changePassword
@@ -422,6 +621,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CertificateStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/devices:
+    get:
+      operationId: getDevices
+      tags: [status]
+      summary: Devices seen on the connected networks and whose they are
+      responses:
+        '200':
+          description: Devices
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DeviceStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/connections:
     delete:
       operationId: clearConnections
@@ -449,6 +662,10 @@ components:
       required: [message]
       properties:
         message: { type: string }
+        reason:
+          type: string
+          enum: [code-needed]
+          description: 'For programs. code-needed: sign in again with a code of the second factor'
         problems:
           type: array
           items: { $ref: '#/components/schemas/Problem' }
@@ -478,6 +695,7 @@ components:
       properties:
         username: { type: string }
         password: { type: string }
+        code: { type: string, description: 'Code of the second factor, or a recovery code' }
     PasswordChange:
       type: object
       required: [current, new]
@@ -489,10 +707,114 @@ components:
       required: [username]
       properties:
         username: { type: string }
+        role:
+          $ref: '#/components/schemas/Role'
+        account:
+          type: boolean
+          description: The user is in the configuration, so password, second factor and tokens can be set
+        needsTwoFactor:
+          type: boolean
+          description: Nothing else works until the second factor is set up
         token:
           type: string
           description: Only returned when signing in
         expires: { type: string, format: date-time }
+    SignInOption:
+      type: object
+      required: [name, label]
+      properties:
+        name: { type: string }
+        label: { type: string, description: Text for the button }
+    NewPassword:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string }
+    Code:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+    TwoFactorSetup:
+      type: object
+      required: [secret, url]
+      properties:
+        secret: { type: string, description: To type into an authenticator app }
+        url: { type: string, description: The same for a QR code }
+    RecoveryCodes:
+      type: object
+      required: [codes]
+      properties:
+        codes:
+          type: array
+          description: Each works once instead of a code. They are not shown again
+          items: { type: string }
+    TokenRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        role:
+          $ref: '#/components/schemas/Role'
+        days: { type: integer, minimum: 1, maximum: 3650, description: How long it works. Empty means until it is withdrawn }
+    NewToken:
+      type: object
+      required: [name, token]
+      properties:
+        name: { type: string }
+        token: { type: string }
+        expires: { type: string, format: date-time }
+    TokenStatus:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        role:
+          $ref: '#/components/schemas/Role'
+        expires: { type: string, format: date-time }
+        lastUsed: { type: string, format: date-time, description: Since the last restart }
+    UserStatus:
+      type: object
+      required: [name, groups, twoFactor, sessions, tokens]
+      properties:
+        name: { type: string }
+        role:
+          $ref: '#/components/schemas/Role'
+        groups:
+          type: array
+          items: { type: string }
+        password: { type: boolean, description: Has a password on this firewall }
+        twoFactor: { type: boolean, description: Signs in with a second factor }
+        source: { type: string, description: The outside service of a user who is not in the configuration }
+        sessions: { type: integer }
+        lastSignIn: { type: string, format: date-time, description: Since the last restart }
+        tokens:
+          type: array
+          items: { $ref: '#/components/schemas/TokenStatus' }
+    AuditEntry:
+      type: object
+      required: [time, user, action, ok]
+      properties:
+        time: { type: string, format: date-time }
+        user: { type: string }
+        token: { type: string, description: Name of the API token that was used }
+        address: { type: string, description: Where the request came from. Empty means the console }
+        action: { type: string }
+        detail: { type: string }
+        ok: { type: boolean }
+    DeviceStatus:
+      type: object
+      required: [addresses]
+      properties:
+        mac: { type: string }
+        addresses:
+          type: array
+          items: { type: string }
+        interface: { type: string }
+        hostname: { type: string, description: Name the device gave to the DHCP server }
+        device: { type: string, description: Name in the configuration }
+        user: { type: string, description: Whose traffic this is in policies }
+        source: { type: string, description: 'How the user is known, such as device, sign-in or vpn' }
     Draft:
       type: object
       required: [revision, config, changes, problems]
@@ -696,7 +1018,7 @@ components:
       pattern: '^[A-Za-z][A-Za-z0-9_-]{0,30}$'
     Config:
       type: object
-      required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp]
+      required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]
       properties:
         system: { $ref: '#/components/schemas/System' }
         interfaces:
@@ -796,6 +1118,162 @@ components:
           x-cli-key: name
           description: Inside servers offered to other zones through the reverse proxy and load balancer
           items: { $ref: '#/components/schemas/PublishedService' }
+        users:
+          type: array
+          x-cli-name: user
+          x-cli-key: name
+          description: People and programs that manage the firewall, use its VPN or appear in policies
+          items: { $ref: '#/components/schemas/User' }
+        groups:
+          type: array
+          x-cli-name: group
+          x-cli-key: name
+          description: Users with the same role or the same policies
+          items: { $ref: '#/components/schemas/Group' }
+        devices:
+          type: array
+          x-cli-name: device
+          x-cli-key: name
+          description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
+          items: { $ref: '#/components/schemas/Device' }
+        signIn: { $ref: '#/components/schemas/SignIn' }
+    Role:
+      type: string
+      enum: [admin, operator, viewer, updater]
+      description: |
+        What a user may do. admin does everything, operator does everything except users and sign-in,
+        viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+        the firewall
+    User:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: 'Name to sign in with. Letters, digits, dot, dash, underscore and @' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Refuse this user everywhere }
+        role: { $ref: '#/components/schemas/Role' }
+        email: { type: string, description: Address this user has at an outside sign-in service }
+        password:
+          type: string
+          format: password
+          description: Password on this firewall. Kept as a hash. Empty means that only outside services can sign this user in
+        twoFactor:
+          type: string
+          format: password
+          x-cli-name: two-factor
+          description: Secret of the authenticator app. Set it up with the two-factor command or in the web interface
+        recoveryCodes:
+          type: string
+          format: password
+          x-cli-name: recovery-codes
+          description: Hashes of the unused recovery codes
+        tokens:
+          type: array
+          x-cli-name: token
+          x-cli-key: name
+          description: API tokens. Make them with the token command or in the web interface
+          items: { $ref: '#/components/schemas/Token' }
+    Token:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name of the token }
+        hash: { type: string, format: password, description: Hash of the token }
+        role: { $ref: '#/components/schemas/Role' }
+        expires: { type: string, description: 'Last moment it works, such as 2027-12-31T00:00:00Z' }
+    Group:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: 'Letters, digits, dot, dash, underscore and @' }
+        description: { type: string, description: Free text }
+        members:
+          type: array
+          x-cli-name: member
+          x-ref: [users]
+          description: Users in this group
+          items: { type: string }
+        external:
+          type: array
+          description: Names of groups at an outside sign-in service. Their members are in this group too
+          items: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+    Device:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        user: { type: string, x-ref: [users], description: User the device belongs to }
+        macs:
+          type: array
+          x-cli-name: mac
+          description: Hardware addresses, for devices on a network of this firewall
+          items: { type: string }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: IP addresses, for devices behind another router
+          items: { type: string }
+    SignIn:
+      type: object
+      x-cli-name: sign-in
+      description: How users sign in
+      properties:
+        requireTwoFactor:
+          type: boolean
+          x-cli-name: require-two-factor
+          description: Users with a password on this firewall need a second factor
+        identifyDevices:
+          type: boolean
+          x-cli-name: identify-devices
+          description: While a user is signed in to the web interface, policies treat that device as theirs
+        sessionHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          x-cli-name: session-hours
+          description: How long a sign-in lasts. Empty means 12
+        url: { type: string, description: 'Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there' }
+        providers:
+          type: array
+          x-cli-name: provider
+          x-cli-key: name
+          description: Outside sign-in services
+          items: { $ref: '#/components/schemas/Provider' }
+    Provider:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        label: { type: string, description: Text on the sign-in button. Empty means the name }
+        disabled: { type: boolean, description: Do not offer this service }
+        type:
+          type: string
+          enum: [oidc, saml, ldap, radius]
+          default: oidc
+          description: OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+        issuer: { type: string, description: 'OpenID Connect - address of the service, such as https://accounts.google.com' }
+        clientId: { type: string, x-cli-name: client-id, description: OpenID Connect - identifier the service gave this firewall }
+        clientSecret: { type: string, format: password, x-cli-name: client-secret, description: OpenID Connect - secret the service gave this firewall }
+        metadataUrl: { type: string, x-cli-name: metadata-url, description: SAML - address of the description of the service }
+        entityId: { type: string, x-cli-name: entity-id, description: SAML - entity ID of the service. Not needed with a metadata address }
+        ssoUrl: { type: string, x-cli-name: sso-url, description: SAML - sign-in address of the service. Not needed with a metadata address }
+        certificate: { type: string, description: SAML - certificate of the service on one line. Not needed with a metadata address. LDAP - certificate of the authority that signed the one of the server, if it is your own }
+        server: { type: string, description: 'LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812' }
+        baseDn: { type: string, x-cli-name: base-dn, description: 'LDAP - where to look for users and groups, such as dc=example,dc=com' }
+        bindUser: { type: string, x-cli-name: bind-user, description: LDAP - account that may look for users. Empty means without an account }
+        bindPassword: { type: string, format: password, x-cli-name: bind-password, description: LDAP - password of that account }
+        userAttribute: { type: string, x-cli-name: user-attribute, description: LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others }
+        secret: { type: string, format: password, description: RADIUS - secret shared with the server }
+        groupsClaim: { type: string, x-cli-name: groups-claim, description: Claim or attribute that lists the groups of a user. Empty means groups }
+        trustEmail: { type: boolean, x-cli-name: trust-email, description: OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address }
+        domains:
+          type: array
+          x-cli-name: domain
+          description: Accept only users of these mail domains
+          items: { type: string }
+        defaultGroup: { type: string, x-ref: [groups], x-cli-name: default-group, description: Everyone this service accepts joins this group. Empty means only users and groups named in this configuration can sign in }
     System:
       type: object
       description: Settings of the firewall itself
@@ -921,6 +1399,12 @@ components:
           x-cli-name: source
           x-ref: [addresses]
           description: Address objects the traffic comes from. Empty means any
+          items: { type: string }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches
           items: { type: string }
         destinations:
           type: array

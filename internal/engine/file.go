@@ -57,6 +57,9 @@ func (e *Engine) readFile() (model.Config, error) {
 	if c, err = e.fromTree(t); err != nil {
 		return c, err
 	}
+	if _, err := hashPasswords(&c); err != nil {
+		return c, err
+	}
 	if p := model.Validate(c); len(p) > 0 {
 		return c, Problems(p)
 	}
@@ -110,6 +113,10 @@ func (e *Engine) followFile() error {
 		return err
 	}
 	e.running = next
+	// Passwords that were typed into the file must not stay readable there.
+	if err := e.writeFile(c); err != nil {
+		return err
+	}
 	slog.Info("loaded the changed configuration file", "version", next.Version)
 	if untouched {
 		return e.saveDraft(c)

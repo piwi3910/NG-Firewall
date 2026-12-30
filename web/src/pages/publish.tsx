@@ -1,6 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { type Config, client, take, useAction, useDraft } from "../api";
+import { type Config, client, take, useAction, useDraft, useRights } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
 import { bytes, IconButton, Notice, Tag, when } from "../ui";
@@ -188,6 +188,7 @@ function Dns() {
 export function Certificates() {
   const draft = useDraft();
   const live = useQuery({ queryKey: ["certificates"], queryFn: () => take(client.GET("/certificates")), refetchInterval: 5000 });
+  const { operate } = useRights();
   const renew = useAction((name: string) => take(client.POST("/certificates/{name}/renew", { params: { path: { name } } })));
   return (
     <div className="space-y-10">
@@ -233,7 +234,7 @@ export function Certificates() {
             {
               head: "Renew",
               cell: (i) =>
-                live.data?.some((x) => x.name === i.name) ? (
+                operate && live.data?.some((x) => x.name === i.name) ? (
                   <IconButton label={`Request ${i.name} again now`} disabled={renew.isPending} onClick={() => renew.mutate(String(i.name))}>
                     <RefreshCw size={16} />
                   </IconButton>

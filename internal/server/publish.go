@@ -22,7 +22,8 @@ func (s *Server) GetCertificates(context.Context, api.GetCertificatesRequestObje
 	return api.GetCertificates200JSONResponse(s.certs.Status(c)), nil
 }
 
-func (s *Server) RenewCertificate(_ context.Context, r api.RenewCertificateRequestObject) (api.RenewCertificateResponseObject, error) {
+func (s *Server) RenewCertificate(ctx context.Context, r api.RenewCertificateRequestObject) (api.RenewCertificateResponseObject, error) {
+	from(ctx).detail = r.Name
 	if err := s.certs.Renew(r.Name); err != nil {
 		return nil, err
 	}
