@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end test of the firewall in network namespaces.
 
-Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack and nc. It builds an
+Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, haproxy and openssl. It builds an
 internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
@@ -15,6 +15,7 @@ ap.add_argument("--require-all", action="store_true")
 ap.add_argument("--only", default="", help="names of tests to run, such as objects,feed. The first always runs")
 ap.add_argument("--speed", action="store_true", help="measure speed instead of testing. Everything shares this machine, so only the differences mean something")
 ap.add_argument("--rules", default="/var/lib/suricata/rules/suricata.rules", help="signatures for the inspected path, with --speed")
+ap.add_argument("--pebble", default="build/pebble", help="a test certificate authority, which make e2e builds")
 args = ap.parse_args()
 tmp = tempfile.mkdtemp(prefix="ngfw-e2e-")
 os.chmod(tmp, 0o755)
@@ -38,14 +39,17 @@ def spawn(cmd, ns, name):
 
 
 class Unix(http.client.HTTPConnection):
+    run = "run"
+
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.settimeout(60)
-        self.sock.connect(f"{tmp}/run/api.sock")
+        self.sock.connect(f"{tmp}/{self.run}/api.sock")
 
 
-def api(method, path, body=None, want=(200, 204)):
+def api(method, path, body=None, want=(200, 204), run="run"):
     c = Unix("ngfw")
+    c.run = run
     c.request(method, "/api/v1" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
     r = c.getresponse()
     data = r.read()
@@ -83,7 +87,7 @@ def test(f):
         print("PASS", f.__doc__, flush=True)
     except Exception as e:
         failed.append(f.__doc__)
-        print("FAIL", f.__doc__, "-", type(e).__name__, e, flush=True)
+        print("FAIL", f.__doc__, "-", type(e).__name__, "line", e.__traceback__.tb_next.tb_lineno, e, flush=True)
 
 
 def skip(what, why):
@@ -127,7 +131,7 @@ def has_flowtable():
 
 
 # ---- the network ----
-NS = ["fw", "wan", "lan", "guest"]
+NS = ["fw", "wan", "lan", "guest", "branch", "office"]
 
 
 def setup():
@@ -163,6 +167,13 @@ def setup():
     sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1", "fw")
     for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
         listen(ns, port, f"listen-{ns}-{port}")
+
+
+def start_branch():
+    p = spawn([args.ngfwd, "-state", f"{tmp}/state2", "-run", f"{tmp}/run2", "-root", f"{tmp}/root2", "-listen", ":443",
+               "-services=false", "-fast-path=false", "-ports", "bwan,blan"], "branch", "ngfwd-branch")
+    wait(lambda: ready("run2"), "the branch", 60)
+    return p
 
 
 def start(fast):
@@ -388,6 +399,66 @@ def t_users():
     commit(gone)
 
 
+def t_central():
+    "a server manages another firewall, which keeps working without it"
+    global fwd
+    sh("ip link add bwan netns branch type veth peer name tobranch netns wan")
+    sh("ip link add blan netns branch type veth peer name eth0 netns office")
+    for ns, dev, addr in [("wan", "tobranch", "192.0.2.1/24"), ("branch", "bwan", "192.0.2.2/24"), ("branch", "blan", "192.168.50.1/24"), ("office", "eth0", "192.168.50.10/24")]:
+        sh(f"ip addr add {addr} dev {dev}", ns)
+        sh(f"ip link set {dev} up", ns)
+    sh("ip route add default via 192.0.2.1", "branch")
+    sh("ip route add default via 192.168.50.1", "office")
+    for ns in ("wan", "branch"):
+        sh("sysctl -qw net.ipv4.ip_forward=1", ns)
+    branch = start_branch()
+    try:
+        assert reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the branch does not work by itself"
+
+        def serve(c):
+            c["central"] = {"role": "server", "addresses": ["203.0.113.2"], "shared": [{"name": "all", "all": True, "config": {
+                "policies": [{"name": "no-web", "from": "inside", "to": "outside", "services": ["http"], "action": "reject"}]}}]}
+        commit(serve)
+        code = api("POST", "/central/invitations", {"name": "branch"})["code"]
+        api("POST", "/central/join", {"code": code}, want=(422,), run="run2")  # the zone does not let it in yet
+        commit(lambda c: c["zones"][0].update(access=(c["zones"][0].get("access") or []) + ["central"]))
+        wait(lambda: reaches("branch", "203.0.113.2", 8444), "the server")
+        assert not reaches("branch", "203.0.113.2", 443), "central access opened the web interface too"
+        api("POST", "/central/join", {"code": code}, run="run2")
+
+        def branch_state():
+            return api("GET", "/status/central")["firewalls"][0]
+        wait(lambda: branch_state()["inSync"], "the shared policy", 30)
+        assert not reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the shared policy is not in force"
+        assert reaches("lan", "198.51.100.7"), "it is in force on the server too"
+        there = api("GET", "/central/firewalls/branch/api/config/running")
+        assert there["central"]["name"] == "branch" and there["policies"][0]["name"] == "no-web", there["policies"]
+
+        # Nothing depends on the server.
+        fwd.kill()
+        fwd.wait()
+        branch.kill()
+        branch.wait()
+        sh("nft flush ruleset", "branch")
+        branch = start_branch()
+        assert not reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the branch needs the server"
+        d = api("GET", "/config/draft", run="run2")
+        d["config"]["policies"].pop(0)
+        api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]}, want=(409,), run="run2")
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        wait(lambda: branch_state()["connected"], "the branch to come back", 60)
+        commit(lambda c: c["central"]["shared"][0]["config"]["policies"][0].update(services=["ping"]))
+        wait(lambda: reaches("office", "198.51.100.7") and not pings("office", "198.51.100.7"), "the new policy", 30)
+    finally:
+        branch.terminate()
+
+        def undo(c):
+            c.pop("central", None)
+            c["zones"][0]["access"] = [a for a in c["zones"][0].get("access") or [] if a != "central"]
+        commit(undo)
+
+
 def t_invalid():
     "an invalid draft is refused and traffic goes on"
     d = edit(lambda c: c["policies"].append({"name": "x", "from": "nowhere", "to": "outside", "action": "allow"}))
@@ -480,6 +551,141 @@ def t_pppoe():
         open("/etc/ppp/chap-secrets", "w").write(s)
 
 
+def fetch(ns, url, host, connect, headers={}):
+    """Gets url from connect. Returns status, headers and body, or the error."""
+    code = """if 1:
+        import http.client, json, socket, ssl, sys
+        url, host, connect, headers, roots = json.loads(sys.argv[1])
+        scheme, rest = url.split("://"); port, path = rest.split("/", 1)
+        s = socket.create_connection((connect, int(port)), 5); s.settimeout(5)
+        try:
+            if scheme == "https":
+                s = ssl.create_default_context(cafile=roots).wrap_socket(s, server_hostname=host)
+            c = http.client.HTTPConnection(host); c.sock = s
+            c.request("GET", "/" + path, headers=headers); r = c.getresponse()
+            print(json.dumps([r.status, dict(r.getheaders()), r.read().decode()]))
+        except (OSError, http.client.HTTPException) as e:
+            print(json.dumps([0, {}, repr(e)]))"""
+    r = subprocess.run(["ip", "netns", "exec", ns, sys.executable, "-c", code, json.dumps([url, host, connect, headers, f"{tmp}/roots.pem"])], capture_output=True, text=True, timeout=20)
+    return json.loads(r.stdout) if r.stdout else [0, {}, r.stderr[-200:]]
+
+
+def web_server(ns, port, name):
+    code = (
+        "import http.server, json\n"
+        "class H(http.server.BaseHTTPRequestHandler):\n"
+        " def do_GET(self):\n"
+        f"  b = json.dumps({{'server': '{name}', 'path': self.path, 'headers': dict(self.headers)}}).encode()\n"
+        "  self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)\n"
+        f"http.server.ThreadingHTTPServer(('', {port}), H).serve_forever()\n"
+    )
+    return spawn([sys.executable, "-c", code], ns, f"web-{name}")
+
+
+def start_pebble():
+    """Runs a certificate authority on the outside that ngfwd trusts."""
+    sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=pebble -addext subjectAltName=IP:203.0.113.1 -keyout {tmp}/pebble.key -out {tmp}/pebble.pem")
+    json.dump({"pebble": {"listenAddress": "203.0.113.1:14000", "managementListenAddress": "203.0.113.1:15000", "certificate": f"{tmp}/pebble.pem", "privateKey": f"{tmp}/pebble.key",
+                          "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": False}}, open(f"{tmp}/pebble.json", "w"))
+    os.environ.update(SSL_CERT_FILE=f"{tmp}/pebble.pem", PEBBLE_VA_NOSLEEP="1", PEBBLE_AUTHZREUSE="0")
+    os.makedirs("/etc/netns/wan", exist_ok=True)
+    open("/etc/netns/wan/hosts", "w").write("203.0.113.2 www.example.test app.example.test\n")
+
+
+def start_proxy():
+    """Runs the proxy the way its unit does, with the generated file."""
+    d = f"{tmp}/proxy"
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
+    os.makedirs("/run/ngfw-proxy", exist_ok=True)
+    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates")
+    open(f"{d}/haproxy.cfg", "w").write(cfg)
+    ports = [w.split(":::")[1].split()[0] for w in cfg.splitlines() if "bind :::" in w]
+    p = spawn(["haproxy", "-W", "-f", f"{d}/haproxy.cfg"], "fw", "haproxy")
+    wait(lambda: all(f":{n} " in sh("ss -ltn", "fw").stdout for n in ports), "the proxy")
+    return p, ports
+
+
+def t_published():
+    "certificates arrive and published services answer only whom they should"
+    global fwd
+    spawn([args.pebble, "-config", f"{tmp}/pebble.json", "-strict"], "wan", "pebble")
+    wait(lambda: reaches("wan", "203.0.113.1", 15000), "pebble")
+    sh(f"{sys.executable} -c \"import ssl,urllib.request as u; open('{tmp}/roots.pem','wb').write(u.urlopen('https://203.0.113.1:15000/roots/0',context=ssl._create_unverified_context()).read())\"", "wan")
+    one, two = web_server("lan", 8081, "one"), web_server("lan", 8082, "two")
+    state = lambda n: next(x for x in api("GET", "/certificates") if x["name"] == n)
+
+    # Without a published service the firewall itself answers the authority.
+    def certificate(c):
+        c["acme"] = {"directory": "https://203.0.113.1:14000/dir", "acceptTerms": True}
+        c["certificates"] = [{"name": "www", "domains": ["www.example.test"], "challenge": "http", "zone": "outside"}]
+    commit(certificate)
+    wait(lambda: state("www")["state"] == "valid" and "Pebble" in state("www").get("issuer", ""), "the first certificate", 30)
+
+    def publish(c):
+        c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]
+        c["certificates"].append({"name": "app", "domains": ["app.example.test"], "challenge": "http", "zone": "outside"})
+        servers = [{"name": "one", "address": "192.168.1.10", "port": 8081}, {"name": "two", "address": "192.168.1.10", "port": 8082}]
+        base = {"mode": "https", "port": 443, "servers": servers}
+        c["publishedServices"] = [
+            {**base, "name": "www", "from": ["outside", "inside"], "certificate": "www", "hostNames": ["www.example.test"], "redirectHttp": True, "healthSeconds": 1, "healthPath": "/health", "balance": "round-robin"},
+            {**base, "name": "app", "from": ["outside"], "certificate": "app", "hostNames": ["app.example.test"], "sources": ["guests"]},
+            {**base, "name": "private", "from": ["inside"], "mode": "http", "port": 8088, "servers": servers[:1]},
+            {**base, "name": "raw", "from": ["outside"], "mode": "tcp", "port": 2525, "sources": ["guests"], "servers": [{"name": "pool", "address": "pool", "port": 80}]},
+        ]
+    api_draft = edit(publish)
+    assert not api_draft["problems"], api_draft["problems"]
+    api("POST", "/config/commit", {"revision": api_draft["revision"]})
+    proxy, ports = start_proxy()
+    try:
+        # Now port 80 belongs to the proxy, which passes the authority on.
+        api("POST", "/certificates/app/renew", want=(202,))
+        wait(lambda: state("app")["state"] == "valid", "a certificate through the proxy", 30)
+        proxy.terminate(); proxy.wait()
+        api("POST", "/objects/pool/entries", {"add": ["192.168.1.10"]})
+        proxy, ports = start_proxy()
+
+        status, _, body = fetch("wan", "https://443/x?y=1", "www.example.test", "203.0.113.2", {"X-Forwarded-For": "6.6.6.6"})
+        assert status == 200, (status, body)
+        got = json.loads(body)
+        h = {k.lower(): v for k, v in got["headers"].items()}
+        assert got["path"] == "/x?y=1" and h["host"] == "www.example.test" and h["x-forwarded-for"] == "203.0.113.1" and h["x-forwarded-proto"] == "https", got
+        status, headers, _ = fetch("wan", "http://80/a?b", "www.example.test", "203.0.113.2")
+        assert status == 301 and {k.lower(): v for k, v in headers.items()}["location"] == "https://www.example.test/a?b", (status, headers)
+        assert fetch("wan", "https://443/", "other.example.test", "203.0.113.2")[0] == 0, "an unknown name was served"
+
+        # Inside, the same name works, and the web interface stays where it was.
+        assert fetch("lan", "https://443/", "www.example.test", "203.0.113.2")[0] == 200
+        assert "self-signed" in fetch("lan", "https://443/", "www.example.test", "192.168.1.1")[2], "the web interface is gone"
+
+        # Zones and address objects decide.
+        assert fetch("lan", "http://8088/", "any", "192.168.1.1")[0] == 200
+        assert not reaches("wan", "203.0.113.2", 8088) and not reaches("guest", "192.168.20.1", 8088)
+        assert not any(reaches("wan", "203.0.113.2", p, timeout=1) for p in ports), "a private port is open"
+        assert fetch("wan", "https://443/", "app.example.test", "203.0.113.2")[0] == 403
+        assert not reaches("wan", "203.0.113.2", 2525, timeout=1)
+        api("POST", "/objects/guests/entries", {"add": ["203.0.113.1"]})
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert fetch("wan", "https://443/", "app.example.test", "203.0.113.2")[0] == 200
+        assert seen_as("wan", "203.0.113.2", 2525) == "192.168.1.1", "tcp is not passed on"
+
+        # A server that fails is left out.
+        seen = lambda: {json.loads(fetch("wan", "https://443/", "www.example.test", "203.0.113.2")[2])["server"] for _ in range(4)}
+        assert seen() == {"one", "two"}
+        two.terminate()
+        servers = lambda: {x["name"]: x["state"] for p in api("GET", "/status/published") if p["name"] == "www" for x in p["servers"]}
+        wait(lambda: servers() == {"one": "up", "two": "down"}, "the health check")
+        assert seen() == {"one"}
+        st = next(p for p in api("GET", "/status/published") if p["name"] == "www")
+        assert st["up"] and st["totalConnections"] > 5 and st["bytesOut"] > 0, st
+    finally:
+        proxy.terminate(); proxy.wait(); one.terminate()
+
+    commit(lambda c: (c.pop("publishedServices"), c.pop("certificates")))
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
+    assert not reaches("wan", "203.0.113.2", 80, timeout=1)
+
+
 def measure(what, streams=(1, 8), seconds=5):
     row = [what]
     for n in streams:
@@ -511,9 +717,9 @@ def speed():
     measure(f"Inspected by Suricata, {sum(1 for l in open(args.rules) if l.startswith(('alert', 'drop')))} signatures")
 
 
-def ready():
+def ready(run="run"):
     try:
-        api("GET", "/status")
+        api("GET", "/status", run=run)
         return True
     except Exception:
         return False
@@ -522,6 +728,8 @@ def ready():
 try:
     fast = has_flowtable()
     setup()
+    if os.path.exists(args.pebble):
+        start_pebble()
     fwd = start(fast)
     wait(ready, "ngfwd", 60)
     if args.speed:
@@ -533,8 +741,9 @@ try:
         if only and t is not t_basic and name[2:] not in only:
             continue
         lacks = "flow table" if t in (t_fast, t_pppoe) and not fast else "PPPoE" if t is t_pppoe and not os.path.exists("/dev/ppp") else ""
-        if lacks:
-            skip(t.__doc__, f"this kernel has no {lacks}")
+        why = "there is no " + args.pebble if t is t_published and not os.path.exists(args.pebble) else lacks and f"this kernel has no {lacks}"
+        if why:
+            skip(t.__doc__, why)
         else:
             test(t)
 finally:
@@ -543,11 +752,12 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "ngfwd-branch", "pebble", "haproxy", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
     shutil.rmtree(tmp, ignore_errors=True)
+    shutil.rmtree("/etc/netns/wan", ignore_errors=True)
 print(f"{len(passed)} passed, {len(failed)} failed, {len(skipped)} skipped")
 sys.exit(1 if failed else 0)

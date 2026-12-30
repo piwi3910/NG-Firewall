@@ -127,3 +127,26 @@ func TestWebhook(t *testing.T) {
 		t.Errorf("the error must not show the address: %v", err)
 	}
 }
+
+func TestChangingAMonitorThatIsDownReturnsTheRoute(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var routes atomic.Int32
+		m := New(false)
+		m.test = func(context.Context, api.Monitor) error { return errors.New("no answer") }
+		m.Running(config())
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go m.Run(ctx, nil, func() { routes.Add(1) })
+		time.Sleep(35 * time.Second)
+		if !m.Down("isp") || routes.Load() != 1 {
+			t.Fatal("not down")
+		}
+		c := config()
+		(*c.Monitors)[0].Target = "192.0.2.2"
+		m.Running(c)
+		synctest.Wait()
+		if m.Down("isp") || routes.Load() != 2 {
+			t.Fatalf("the route was not made again, %d calls", routes.Load())
+		}
+	})
+}

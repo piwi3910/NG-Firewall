@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
@@ -165,7 +166,7 @@ func (m *Manager) parts() (*server, *client) {
 type Managed struct{ Path []string }
 
 func (e *Managed) Error() string {
-	return strings.Join(e.Path, " ") + " comes from the central server. Change it there, or leave the server first"
+	return conf.PathWords(e.Path) + " comes from the central server. Change it there, or leave the server first"
 }
 
 // Guard refuses changes of what the server insists on. It is an engine.Guard.

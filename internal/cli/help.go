@@ -32,6 +32,8 @@ var operational = []command{
 		leaf("monitors", "Results of the monitors"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		leaf("published-services", "Health and traffic of published services and their servers"),
+		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
@@ -47,6 +49,9 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
+		return []Option{{"<name>", "Certificate in the running configuration"}}
+	}}}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
 	{word: "two-factor", help: "Second factor for signing in", next: []command{

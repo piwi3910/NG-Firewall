@@ -71,7 +71,7 @@ export function ScopeBanner() {
         )}
       </p>
       <Button onClick={() => enter({ kind: "own" }, "/central")}>
-        <ArrowLeft size={16} /> Back to this firewall
+        <ArrowLeft size={16} /> Back to the central server
       </Button>
     </div>
   );

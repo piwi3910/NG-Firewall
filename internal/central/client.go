@@ -578,6 +578,8 @@ func (m *Manager) Join(ctx context.Context, user, text string) error {
 		return errors.New("this firewall is a server or has joined one already. Leave that first")
 	}
 	var x code
+	// The server shows the whole command.
+	text = strings.TrimPrefix(strings.TrimSpace(text), "central join ")
 	b, err := base64.RawURLEncoding.DecodeString(strings.Join(strings.Fields(text), ""))
 	if err != nil || json.Unmarshal(b, &x) != nil || x.Key == "" || len(x.Addresses) == 0 {
 		return errors.New("this is not a code from a central server. Copy all of it")

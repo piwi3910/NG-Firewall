@@ -81,6 +81,11 @@ func (v *checker) central() {
 			if c.Port != nil && slices.Contains([]int{22, 53, 80, 443}, *c.Port) {
 				v.add(at("central", "port"), "Port %d is for another service of the firewall", *c.Port)
 			}
+			for _, s := range Items(v.c.PublishedServices) {
+				if s.Port == CentralServerPort(v.c) {
+					v.add(at("central", "port"), "The published service %s has the same port", s.Name)
+				}
+			}
 		case api.CentralRoleClient:
 			if len(List(c.Addresses)) == 0 || Str(c.Name) == "" || !fingerprintRE.MatchString(Str(c.ServerKey)) {
 				v.add(at("central", "role"), "Join a server with a code from it. That fills in the address, name and key")

@@ -578,6 +578,54 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Lease' }
         default: { $ref: '#/components/responses/Error' }
+  /status/published:
+    get:
+      operationId: getPublishedStatus
+      tags: [status]
+      summary: Health and traffic of the published services in force
+      responses:
+        '200':
+          description: Published services
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PublishedStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /certificates:
+    get:
+      operationId: getCertificates
+      tags: [status]
+      summary: State of the certificates in force
+      responses:
+        '200':
+          description: Certificates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CertificateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /certificates/{name}/renew:
+    post:
+      operationId: renewCertificate
+      tags: [status]
+      summary: Request a certificate again now
+      description: |
+        Certificates renew by themselves. Use this after solving what made a request fail.
+        The answer comes at once, the request goes on in the background.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '202':
+          description: The request started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CertificateStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/devices:
     get:
       operationId: getDevices
@@ -994,6 +1042,48 @@ components:
         mac: { type: string }
         hostname: { type: string }
         expires: { type: string, format: date-time }
+    CertificateStatus:
+      type: object
+      required: [name, domains, state]
+      properties:
+        name: { type: string }
+        domains:
+          type: array
+          items: { type: string }
+        state:
+          type: string
+          enum: [valid, requesting, waiting, failed]
+          description: |
+            waiting means that no request was made yet, failed that the last one did not work.
+            Until the first certificate arrives, one made by the firewall itself is in use
+        issuer: { type: string, description: Who signed the certificate in use }
+        selfSigned: { type: boolean, description: The certificate in use was made by the firewall itself }
+        expires: { type: string, format: date-time }
+        next: { type: string, format: date-time, description: When it is requested again }
+        error: { type: string, description: Why the last request failed }
+    PublishedStatus:
+      type: object
+      required: [name, up, connections, totalConnections, bytesIn, bytesOut, servers]
+      properties:
+        name: { type: string }
+        up: { type: boolean, description: At least one server can answer }
+        connections: { type: integer, format: int64, description: Now. Requests for https and http services }
+        totalConnections: { type: integer, format: int64, description: Since the last change of a published service or certificate. Requests for https and http services }
+        bytesIn: { type: integer, format: int64 }
+        bytesOut: { type: integer, format: int64 }
+        servers:
+          type: array
+          items: { $ref: '#/components/schemas/PublishedServerStatus' }
+    PublishedServerStatus:
+      type: object
+      required: [name, address, state, connections, totalConnections]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        state: { type: string, enum: [up, down, unchecked, disabled] }
+        check: { type: string, description: Result of the last health check }
+        connections: { type: integer, format: int64 }
+        totalConnections: { type: integer, format: int64 }
 
     # ---- Configuration ----
     Name:
@@ -1083,6 +1173,25 @@ components:
           items: { $ref: '#/components/schemas/DhcpServer' }
         dns: { $ref: '#/components/schemas/Dns' }
         ntp: { $ref: '#/components/schemas/Ntp' }
+        acme: { $ref: '#/components/schemas/Acme' }
+        dnsAccounts:
+          type: array
+          x-cli-name: dns-account
+          x-cli-key: name
+          description: Access to the DNS provider of your domains
+          items: { $ref: '#/components/schemas/DnsAccount' }
+        certificates:
+          type: array
+          x-cli-name: certificate
+          x-cli-key: name
+          description: Certificates the firewall requests and renews
+          items: { $ref: '#/components/schemas/Certificate' }
+        publishedServices:
+          type: array
+          x-cli-name: published-service
+          x-cli-key: name
+          description: Inside servers offered to other zones through the reverse proxy and load balancer
+          items: { $ref: '#/components/schemas/PublishedService' }
         users:
           type: array
           x-cli-name: user
@@ -1392,6 +1501,7 @@ components:
       required: [hostname]
       properties:
         hostname: { type: string, description: Name of this firewall }
+        certificate: { type: string, x-ref: [certificates], description: Certificate of the web interface. Empty uses one the firewall made itself }
     Interface:
       type: object
       required: [name, type, mode]
@@ -1715,3 +1825,117 @@ components:
           x-cli-name: server
           description: Time servers this firewall follows
           items: { type: string }
+    Acme:
+      type: object
+      description: Account at the authority that issues certificates
+      properties:
+        email: { type: string, description: Address for messages about your certificates }
+        acceptTerms: { type: boolean, x-cli-name: accept-terms, description: 'You accept the terms of the authority, for Let''s Encrypt see https://letsencrypt.org/repository/' }
+        directory: { type: string, description: ACME address of the authority. Empty means Let's Encrypt }
+    DnsAccount:
+      type: object
+      required: [name, provider]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        provider:
+          type: string
+          enum: [cloudflare, digitalocean, duckdns, gandi, hetzner, rfc2136]
+          default: cloudflare
+          description: DNS provider, or rfc2136 for a DNS server of your own that takes updates
+        token:
+          type: string
+          format: password
+          description: API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+        server: { type: string, description: 'Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53' }
+        keyName: { type: string, x-cli-name: key-name, description: Rfc2136 - name of the TSIG key }
+        keyAlgorithm:
+          type: string
+          x-cli-name: key-algorithm
+          enum: [hmac-sha256, hmac-sha512]
+          description: Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
+    Certificate:
+      type: object
+      required: [name, domains, challenge]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        domains:
+          type: array
+          x-cli-name: domain
+          description: Names in the certificate, such as www.example.com or *.example.com
+          items: { type: string }
+        challenge:
+          type: string
+          enum: [http, dns]
+          default: http
+          description: |
+            How you prove that the names are yours. For http, the authority connects to port 80 of this
+            firewall. For dns, the firewall adds a DNS record; a name with * needs this
+        zone: { type: string, x-ref: [zones], description: 'Http - zone where the authority comes in, usually the internet' }
+        dnsAccount: { type: string, x-cli-name: dns-account, x-ref: [dnsAccounts], description: Dns - account to add the record with }
+    PublishedService:
+      type: object
+      required: [name, from, mode, port, servers]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this service }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones that may use this service. No policy is needed
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects that may use it. Empty means any
+          items: { type: string }
+        address: { type: string, description: Address of the firewall it is offered on. Empty means any }
+        port: { type: integer, minimum: 1, maximum: 65535, default: 443, description: Port it is offered on }
+        mode:
+          type: string
+          enum: [https, http, tls, tls-passthrough, tcp]
+          default: https
+          description: |
+            https and http look at each request and can share a port by host name. tls removes the
+            encryption from any other protocol. tls-passthrough chooses by host name and leaves the
+            encryption alone. tcp forwards everything
+        certificate: { type: string, x-ref: [certificates], description: Certificate to show, for https and tls }
+        hostNames:
+          type: array
+          x-cli-name: host-name
+          description: Names it answers to, such as www.example.com or *.example.com. Empty means any
+          items: { type: string }
+        path: { type: string, description: 'Only requests below this path, such as /shop, for https and http' }
+        redirectHttp: { type: boolean, x-cli-name: redirect-http, description: Also listen on port 80 and send visitors to https }
+        servers:
+          type: array
+          x-cli-name: server
+          x-cli-key: name
+          description: Inside servers that share the work
+          items: { $ref: '#/components/schemas/PublishedServer' }
+        serverTls:
+          type: string
+          x-cli-name: server-tls
+          enum: [none, verify, no-verify]
+          description: Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+        balance:
+          type: string
+          enum: [round-robin, least-connections, source]
+          description: How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+        sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
+        healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
+        healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+        log: { type: boolean, description: Write a log entry for each request or connection }
+    PublishedServer:
+      type: object
+      required: [name, address, port]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        address: { type: string, x-ref: [addresses], default: '', description: Address or host name of the server. An address object adds a server for each of its addresses }
+        port: { type: integer, minimum: 1, maximum: 65535, default: 80, description: Port of the server }
+        weight: { type: integer, minimum: 1, maximum: 256, description: Share of the work compared with the others. Empty means 1 }
+        backup: { type: boolean, description: Only use it when all others are down }
+        disabled: { type: boolean, description: Send it no traffic }
