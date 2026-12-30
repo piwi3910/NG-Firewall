@@ -107,7 +107,8 @@ Look at the page in both themes and at 390 pixels wide.
 
 - Unit tests for checks and generated files, next to the code.
 - A test with real traffic in `test/e2e/run.py`: what must pass, and what must
-  not. Add the function to the list at the end, and new packages to
+  not. Functions named `t_...` run in the order of the file. Each must work
+  after `t_basic` alone and undo what it changed. New packages go in
   `test/e2e/Dockerfile`.
 
 `make test` must pass. `test/e2e/vm.sh --only basic,<name>` runs traffic tests in
