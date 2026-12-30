@@ -722,7 +722,7 @@ def like_networkd(m, iface):
            + (f" oif {r['OutgoingInterface']}" if "OutgoingInterface" in r else "") + (f" suppress_prefixlength {r['SuppressPrefixLength']}" if "SuppressPrefixLength" in r else ""), m)
 
 
-def cluster_sdwan(power, both, everything):
+def cluster_sdwan(talk, power, both, everything):
     """The member that does the work also chooses the lines and has the tunnels to other sites."""
     before = api("GET", "/config/running", run="run-m2")
     key = {n: sh("wg genkey").stdout.strip() for n in ("m", "net")}
@@ -770,6 +770,7 @@ def cluster_sdwan(power, both, everything):
     # The rest of the test starts with the second member at work.
     api("PUT", "/cluster/members/m1/standby", {"standby": True}, run="run-m1")
     wait(both([], [*everything, "sdw0-1-1"]), "the first member to hand over", 20)
+    way.check(); talk.check()
     api("PUT", "/cluster/members/m1/standby", {"standby": False}, run="run-m1")
     def g(c):
         for k in ("zones", "services", "policies"):
@@ -948,6 +949,8 @@ def t_cluster():
         talk.check()
         time.sleep(1)
 
+        for m in ("m1", "m2"):
+            assert open(f"{tmp}/failover-{m}.log").read().count("the other member is there") == 1, "the members lost each other during a change"
         sh("ip link set m1-c0 down", "switch")
         time.sleep(2.5)
         assert both(everything, [])(), "a broken cable makes both work"
@@ -970,7 +973,7 @@ def t_cluster():
         assert both([], everything)() and api("GET", "/config/running", run="run-m1")["system"]["hostname"] == "changed-apart"
         talk.check()
 
-        cluster_sdwan(power, both, everything)
+        cluster_sdwan(talk, power, both, everything)
         cluster_features(talk, power, both, everything, ps)
 
         # Each member has a network now. The first one has the internet.

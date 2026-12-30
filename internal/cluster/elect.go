@@ -9,14 +9,17 @@ type view struct {
 	Failed  []int  `json:"failed"`  // for each share, how many ports it needs have no connection
 	Standby bool   `json:"standby"` // an administrator took its work away
 	Settled bool   `json:"settled"` // has been in touch long enough to take work back
+	Knows   bool   `json:"knows"`   // has the connections of the other member
 	// Cut says that it was alone with all of its ports disconnected, so what it
 	// holds went on without it.
 	Cut bool `json:"cut"`
 }
 
-func (v view) cost(share int) int {
+// cost is what speaks against v for a share. A member on standby keeps its work
+// until the other one has the connections, because nothing is broken.
+func (v view) cost(share int, other view) int {
 	c := v.Failed[share]
-	if v.Standby {
+	if v.Standby && (other.Knows || !v.Holds[share]) {
 		c += 1000
 	}
 	return c
@@ -35,7 +38,7 @@ func decide(self int, me view, other *view, failback bool) []bool {
 			out[s] = true
 			continue
 		}
-		mine, theirs := me.cost(s), other.cost(s)
+		mine, theirs := me.cost(s, *other), other.cost(s, me)
 		// The owner of a share is the member with the same number.
 		owner := me
 		if s != self {
