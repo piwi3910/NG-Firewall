@@ -23,6 +23,9 @@ var userRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
 // UserName reports whether s can name a user, a group or a token.
 func UserName(s string) bool { return userRE.MatchString(s) }
 
+// ObjectName reports whether s can name an object, a zone or a firewall.
+func ObjectName(s string) bool { return nameRE.MatchString(s) }
+
 // Rights is what someone may do on the firewall.
 type Rights int
 
@@ -31,16 +34,18 @@ const (
 	Operate                    // change and commit the configuration
 	Objects                    // change dynamic objects
 	Manage                     // change users and sign-in, and read the audit record
+	Metrics                    // read the measurements
 )
 
 var roles = []struct {
 	role   api.Role
 	rights Rights
 }{ // highest first
-	{api.RoleAdmin, Read | Operate | Objects | Manage},
-	{api.RoleOperator, Read | Operate | Objects},
-	{api.RoleViewer, Read},
+	{api.RoleAdmin, Read | Operate | Objects | Manage | Metrics},
+	{api.RoleOperator, Read | Operate | Objects | Metrics},
+	{api.RoleViewer, Read | Metrics},
 	{api.RoleUpdater, Objects},
+	{api.RoleMetrics, Metrics},
 }
 
 // RightsOf returns what a role allows.
@@ -106,7 +111,7 @@ func UserRights(c Config, user string, groups []string) Rights {
 // AccessChanged reports whether changes touch who may do what.
 func AccessChanged(changes []api.Change) bool {
 	return slices.ContainsFunc(changes, func(c api.Change) bool {
-		return len(c.Path) > 0 && slices.Contains([]string{"users", "groups", "signIn", "bastion", "sshServers"}, c.Path[0])
+		return len(c.Path) > 0 && (accessPart(c.Path[0]) || centralAccess(c.Path))
 	})
 }
 

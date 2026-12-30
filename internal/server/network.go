@@ -175,7 +175,7 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 // TestPolicy answers which rule decides about some traffic.
 func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) (api.TestPolicyResponseObject, error) {
 	b := r.Body
-	q := diag.Question{Protocol: string(b.Protocol), Interface: model.Str(b.Interface)}
+	q := diag.Question{Protocol: string(b.Protocol), Interface: model.Str(b.Interface), App: model.Str(b.App)}
 	for _, x := range []struct {
 		s  string
 		to *netip.Addr

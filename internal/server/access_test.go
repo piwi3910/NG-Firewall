@@ -146,16 +146,17 @@ func TestCredentialsStayAfterRollback(t *testing.T) {
 
 func TestTwoFactor(t *testing.T) {
 	_, net, _, admin := ready(t)
+	now := time.Now() // once, because a new code starts every 30 seconds
 	secret := net.do("POST", "/two-factor", admin, "", 200)["secret"].(string)
 	net.do("PUT", "/two-factor", admin, `{"code":"000000"}`, 401)
-	codes := net.do("PUT", "/two-factor", admin, `{"code":"`+passwd.Code(secret, time.Now())+`"}`, 200)["codes"].([]any)
+	codes := net.do("PUT", "/two-factor", admin, `{"code":"`+passwd.Code(secret, now)+`"}`, 200)["codes"].([]any)
 	r := net.do("POST", "/session", "", `{"username":"admin","password":"`+pw+`"}`, 401)
 	if r["reason"] != "code-needed" {
 		t.Errorf("answer %v", r)
 	}
 	// The code that turned it on is used up. The next one works once.
-	net.signIn("admin", pw, `,"code":"`+passwd.Code(secret, time.Now())+`"`, 401)
-	next := `,"code":"` + passwd.Code(secret, time.Now().Add(30*time.Second)) + `"`
+	net.signIn("admin", pw, `,"code":"`+passwd.Code(secret, now)+`"`, 401)
+	next := `,"code":"` + passwd.Code(secret, now.Add(30*time.Second)) + `"`
 	net.signIn("admin", pw, next, 200)
 	net.signIn("admin", pw, next, 401)
 	recovery := fmt.Sprintf(`,"code":%q`, codes[0])
@@ -187,6 +188,12 @@ func TestTokens(t *testing.T) {
 	net.do("PUT", "/objects/pods/entries", tok, `{"entries":["10.1.0.0/16"]}`, 200)
 	net.do("GET", "/config/running", tok, "", 403)
 	net.do("POST", "/users/admin/tokens", tok, `{"name":"more"}`, 403)
+	scrape := net.do("POST", "/users/admin/tokens", admin, `{"name":"prometheus","role":"metrics"}`, 200)["token"].(string)
+	net.do("GET", "/metrics", scrape, "", 200)
+	net.do("GET", "/status", scrape, "", 403)
+	net.do("GET", "/config/running", scrape, "", 403)
+	net.do("GET", "/metrics", tok, "", 403)
+	net.do("GET", "/metrics", "", "", 401)
 	net.do("DELETE", "/users/admin/tokens/k8s", admin, "", 204)
 	net.do("PUT", "/objects/pods/entries", tok, `{"entries":[]}`, 401)
 }

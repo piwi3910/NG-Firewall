@@ -5,6 +5,7 @@ import { client, take, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Cell, Panel, Table, Tag, when } from "../ui";
+import { appChoices, useApps } from "./apps";
 import { LiveRoutes } from "./live";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
@@ -166,7 +167,7 @@ export const Zones = () => (
         label: "May use on the firewall",
         type: "list",
         only: true,
-        options: choices("https", "ssh", "ping", "dns", "ntp"),
+        options: choices("https", "ssh", "ping", "dns", "ntp", "central"),
         help: "https is this web interface. DHCP works wherever a DHCP server is set up",
       },
     ]}
@@ -174,6 +175,7 @@ export const Zones = () => (
 );
 
 export function Policies() {
+  const apps = useApps();
   const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000 });
   const tone = { allow: "good", deny: "bad", reject: "bad" } as const;
   return (
@@ -199,12 +201,14 @@ export function Policies() {
         { head: "User", cell: (i) => <Words of={i.users} any="any" /> },
         { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
         { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
+        { head: "App", cell: (i) => <Words of={i.apps} any="any" /> },
         {
           head: "Action",
           cell: (i, c) => (
-            <span className="flex gap-1">
+            <span className="flex flex-wrap gap-1">
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
               {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
+              {i.decrypt ? <Tag tone={c.decryption?.enabled && c.ips?.enabled ? "good" : "warn"}>{c.decryption?.enabled && c.ips?.enabled ? "decrypt" : "decryption off"}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
           ),
@@ -233,6 +237,15 @@ export function Policies() {
         { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
         { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
         {
+          key: "apps",
+          label: "Apps",
+          type: "list",
+          only: true,
+          options: (c) => appChoices(apps.data, c),
+          show: (i) => i.to !== "firewall",
+          help: "On any port. Empty means any app. The app shows in the first data of a connection, which waits until the policies have decided",
+        },
+        {
           key: "action",
           label: "Action",
           type: "choice",
@@ -253,6 +266,13 @@ export function Policies() {
           ],
           show: (i) => i.action === "allow" && i.to !== "firewall",
           help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
+        },
+        {
+          key: "decrypt",
+          label: "Look into encrypted connections",
+          type: "check",
+          show: (i) => i.action === "allow" && i.to !== "firewall" && !!i.ips,
+          help: "Needs decryption to be on, and devices that trust the certificate of this firewall. Others show warnings, or their connections fail once and are then left alone",
         },
         {
           key: "addSourceTo",

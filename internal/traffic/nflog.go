@@ -27,6 +27,7 @@ const (
 	cfgTimeout   = 4
 	commandBind  = 1
 	copyPacket   = 2
+	attrMark     = 2
 	attrInDev    = 4
 	attrOutDev   = 5
 	attrPayload  = 9
@@ -161,7 +162,7 @@ func (l *Log) policies(ctx context.Context, group uint16) error {
 func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	var prefix string
 	var payload []byte
-	var in, out string
+	var in, out, app string
 	for len(attrs) >= 4 {
 		size := int(binary.NativeEndian.Uint16(attrs))
 		if size < 4 || size > len(attrs) {
@@ -171,6 +172,10 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 		switch binary.NativeEndian.Uint16(attrs[2:]) & 0x3fff {
 		case attrPrefix:
 			prefix = strings.TrimRight(string(v), "\x00")
+		case attrMark:
+			if len(v) == 4 {
+				app = l.app(binary.BigEndian.Uint32(v))
+			}
 		case attrPayload:
 			payload = v
 		case attrInDev:
@@ -188,14 +193,24 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	policy := w[1]
 	if policy == "-" {
 		policy = ""
-	} else {
-		l.Own(c, policy, in, out)
 	}
-	if w[0] != "L" {
+	if policy != "" || w[0] == "A" {
+		l.Own(c, policy, in, out, app)
+	}
+	switch w[0] {
+	case "I":
+		return
+	case "d": // at the decrypting proxy, and not listed
+		l.decide(c)
 		return
 	}
 	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)
 	e.Policy, e.In, e.Out = optional(policy), optional(in), optional(out)
+	e.App = optional(app)
+	if w[0] == "D" || w[0] == "A" { // A: the proxy also tells the policy
+		l.decide(c, e)
+		return
+	}
 	l.Add(e)
 }
 
@@ -215,6 +230,14 @@ func device(v []byte, names map[uint32]string) string {
 }
 
 var protocols = map[byte]string{1: "icmp", 6: "tcp", 17: "udp", 58: "icmpv6", 47: "gre", 50: "esp", 132: "sctp"}
+
+// Protocol names a protocol the way the log does.
+func Protocol(n byte) string {
+	if s := protocols[n]; s != "" {
+		return s
+	}
+	return fmt.Sprint(n)
+}
 
 // parse reads the connection from the start of an IP packet.
 func parse(b []byte) (Conn, bool) {
@@ -241,9 +264,7 @@ func parse(b []byte) (Conn, bool) {
 	default:
 		return Conn{}, false
 	}
-	if c.Protocol = protocols[proto]; c.Protocol == "" {
-		c.Protocol = fmt.Sprint(proto)
-	}
+	c.Protocol = Protocol(proto)
 	if (proto == 6 || proto == 17 || proto == 132) && len(rest) >= 4 {
 		c.SrcPort, c.DstPort = int(binary.BigEndian.Uint16(rest)), int(binary.BigEndian.Uint16(rest[2:]))
 	}

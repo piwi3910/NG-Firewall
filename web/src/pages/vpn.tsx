@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Copy, Download, ExternalLink, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { components } from "../schema";
-import { type Config, type Problem, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
+import { type Config, type Problem, base, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, type Field, Input, type Item } from "../form";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
@@ -211,7 +211,7 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
 }
 
 const Certificate = () => (
-  <a className="az-btn az-btn--secondary" href="/api/v1/vpn/ca" download="ng-firewall-vpn.pem">
+  <a className="az-btn az-btn--secondary" href={`${base}/vpn/ca`} download="ng-firewall-vpn.pem">
     <Download size={16} /> Certificate
   </a>
 );

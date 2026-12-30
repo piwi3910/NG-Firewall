@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -23,6 +24,7 @@ type nft struct {
 	c        model.Config
 	contents objects.Contents
 	used     map[string]bool // objects that need sets
+	apps     *apps.Catalog   // see catalog
 	vrfOf    map[string]string
 	paths    []path
 }
@@ -180,6 +182,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 	n.input(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
+	n.decrypt(zones)
 	n.line("}")
 	return n.String()
 }
@@ -249,6 +252,9 @@ func (n *nft) antiSpoof() {
 	}
 	if len(open) > 0 {
 		n.line("    iifname %s accept", quoted(open))
+	}
+	if model.Decrypts(n.c) {
+		n.line("    %saccept", clearLeg)
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	if ways := n.waysBack(); len(ways) == 0 {
@@ -322,6 +328,9 @@ func (n *nft) input(zones map[string]api.Zone) {
 				for _, r := range accessRules[a] {
 					n.line("    %s", r)
 				}
+				if a == api.ZoneAccessCentral && model.IsServer(n.c) {
+					n.line("    tcp dport %d accept", model.CentralServerPort(n.c))
+				}
 			}
 			n.line("  }")
 		}
@@ -355,7 +364,11 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
 	modes := model.IpsModes(n.c)
+	identify := model.IdentifiesApps(n.c)
 	offload := "ct state established "
+	if identify {
+		offload += appSettled
+	}
 	if len(modes) > 0 {
 		offload += notInspected
 	}
@@ -368,11 +381,18 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		n.line("    %sct mark and %#x == 0 flow add @fast", offload, pathMask)
 		n.line("    %smeta mark and %#x != 0 flow add @fast", offload, pathMask)
 	}
+	if identify {
+		n.identifyFirst()
+	}
 	for _, m := range modes {
 		n.line("    ct state { established, related } %sgoto inspect_%s", inspectedBy(m), m)
 	}
+	if identify {
+		n.identified(modes)
+	}
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect } drop")
+	var decide []string
 	if len(pairs) > 0 {
 		m := map[string][]string{}
 		for _, k := range pairs {
@@ -388,19 +408,32 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		}
 		for _, in := range []string{"iifname", "meta sdifname"} {
 			if len(m[in]) > 0 {
-				n.line("    %s . oifname vmap { %s }", in, strings.Join(m[in], ", "))
+				decide = append(decide, fmt.Sprintf("%s . oifname vmap { %s }", in, strings.Join(m[in], ", ")))
 			}
 		}
 	}
-	n.line(`    limit rate 10/second burst 20 packets %s`, logTo(true, "", api.EventActionDeny))
+	decide = append(decide, "limit rate 10/second burst 20 packets "+logTo(true, "", api.EventActionDeny))
+	n.line("    %s", strings.Join(decide, "\n    "))
 	n.line("  }")
+	if identify {
+		n.identify(decide)
+		n.inspectWaiting(zones, modes)
+	}
 	n.inspect(modes)
 	n.policies(pairs)
 }
 
 // policies writes the chains of the policies between the zones of pairs.
 func (n *nft) policies(pairs []pair) {
+	unsure := map[string]bool{} // policies after one that denies apps
 	for _, k := range pairs {
+		denied := false
+		for _, p := range n.c.Policies {
+			if !model.Bool(p.Disabled) && p.From == k.from && p.To == k.to {
+				unsure[p.Name] = denied
+				denied = denied || len(model.List(p.Apps)) > 0 && p.Action != api.PolicyActionAllow
+			}
+		}
 		n.line("  chain from_%s_to_%s {", k.from, k.to)
 		for _, p := range n.c.Policies {
 			if !model.Bool(p.Disabled) && p.From == k.from && p.To == k.to {
@@ -423,7 +456,13 @@ func (n *nft) policies(pairs []pair) {
 			n.line("  }")
 			verdict = "goto matched_" + p.Name
 		}
+		if model.PolicyDecrypts(n.c, p) {
+			verdict = n.withoutQUIC(p, verdict)
+		}
 		verdict = fmt.Sprintf("counter name policy_%s ", p.Name) + verdict
+		if n.appGate(p, unsure[p.Name], verdict) {
+			verdict = "goto app_" + p.Name
+		}
 		n.line("  chain %s {", n.userGate(p))
 		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict), "\n    "))
 		n.line("  }")
@@ -439,15 +478,19 @@ var verdicts = map[api.PolicyAction]string{
 // verdict writes what happens to a connection that p matches. All ways to match
 // a policy end here.
 func (n *nft) verdict(p api.Policy) string {
-	v := ""
+	v, end := "", verdicts[p.Action]
+	allowed := uint32(0)
+	if p.To != model.Firewall && model.IdentifiesApps(n.c) {
+		end, allowed = n.decided(p), appAllowed
+	}
 	mode := model.PolicyIps(n.c, p)
-	if model.Bool(p.Log) || mode != "" {
-		v = logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
+	if model.Bool(p.Log) || mode != "" || model.FollowsConnections(n.c) {
+		v += logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
 	}
 	if mode != "" {
-		return v + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x goto inspect_%s", ^uint32(markMask), marks[mode], mode)
+		return v + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x goto inspect_%s", ^uint32(markMask), marks[mode]|allowed, mode)
 	}
-	return v + verdicts[p.Action]
+	return v + end
 }
 
 // match writes a rule for every combination of source, destination and service.

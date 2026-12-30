@@ -48,8 +48,12 @@ def log():
     return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", b)
 
 
+# Without hardware support for virtual machines, programs run many times slower.
+SLOW = 1 if os.access("/dev/kvm", os.W_OK) else 6
+
+
 def wait(what, f, seconds):
-    end = time.time() + seconds
+    end = time.time() + seconds * SLOW
     while time.time() < end:
         try:
             if r := f():
@@ -63,7 +67,7 @@ def wait(what, f, seconds):
 def api(method, path, body=None, token=None):
     ctx = ssl._create_unverified_context()
     # A commit with several tunnels takes long on an emulated processor.
-    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if os.access("/dev/kvm", os.W_OK) else 180, context=ctx)
+    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if SLOW == 1 else 180, context=ctx)
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = "Bearer " + token
@@ -144,10 +148,13 @@ def modules(con, token):
         c["zones"].append({"name": "apps", "interfaces": ["ctr0"]})
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
+        c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:1", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
+    code, out = con.run("systemctl is-active ngfw-apps && cat /proc/net/netfilter/nfnetlink_queue")
+    assert code == 0 and " 300 " in out, "the apps are not recognized: " + out
     sh("ip", "route", "replace", "192.168.50.0/24", "via", "192.168.1.1")
     sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")
     start = time.time()
@@ -167,23 +174,40 @@ def modules(con, token):
     assert code != 0, "traffic inside bridges goes through the rules: " + out
     code, out = con.run("ip -o link show master ctr0; ss -Hltn | grep -v -e 127.0.0 -e '\\[::1' -e 198.18.0.1")
     print("connected and listening:", out, flush=True)
+    code, out = con.run("grep -l large-packets.so /proc/[0-9]*/maps")
+    assert code == 0 or "/maps" in out, "the engine gets packets in pieces: " + out
     time.sleep(60)
     for m in state().values():
         print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
     # What stays in memory whatever happens, and files that can leave it.
     print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*ngfw-platform.service/memory.stat')")[1], flush=True)
 
+    def decrypt(c):
+        c["policies"][0]["decrypt"] = True
+        c["decryption"] = {"enabled": True}
+    change(token, decrypt)
+    try:
+        wait("decryption", lambda: api("GET", "/status/decryption", token=token)["running"], 60)
+    except RuntimeError:
+        con.run("systemctl status ngfw-decrypt --no-pager; journalctl -u ngfw-decrypt -n 20 --no-pager -o cat")
+        raise
+    code, out = con.run("systemctl is-active ngfw-decrypt && ip rule | grep 'lookup 5310' && ip -6 rule | grep 'lookup 5310'")
+    assert code == 0, out
+    assert api("GET", "/decryption/authority")["name"].startswith("NG Firewall"), "the certificate needs a sign-in"
+    assert pings("192.168.50.10"), "decryption stops other traffic"
+
     con.run("systemctl stop ngfw-platform")
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
     con.run("systemctl start ngfw-platform")
 
     def off(c):
-        c["containers"] = c["ips"] = None
-        c["policies"][0]["ips"] = None
+        c["containers"] = c["ips"] = c["decryption"] = None
+        c["policies"][0].update(ips=None, decrypt=None)
+        c["system"]["identifyApps"] = None
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.
-    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
     assert took < 5, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
@@ -341,7 +365,7 @@ def main():
                         "ip rule | grep 'fwmark.*blackhole'", "ip rule | grep -c 'fwmark.*lookup' | grep -vx 0", "systemctl is-active frr",
                         "vtysh -c 'show bgp summary json' | grep -c '10.40.0.[23]\"' | grep -x 2", "vtysh -c 'show ip ospf interface site1' | grep -i 'is up'",
                         "ip route show 10.20.0.0/16 | grep vpn0", "ip route show 10.30.0.0/16 | grep site0", "ip route show 10.9.0.0/24 | grep users0"):
-                deadline = time.time() + 60
+                deadline = time.time() + 60 * SLOW
                 while (got := con.run(cmd))[0] != 0:
                     if time.time() > deadline:
                         raise RuntimeError(f"tunnels: {cmd}: {got[1]}\n" + con.run("ip -br link; ip route; journalctl -b --no-pager -n 40 -u ngfwd -u ngfw-ipsec -u systemd-networkd")[1])

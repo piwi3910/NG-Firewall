@@ -9,8 +9,8 @@ shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, I
 prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols,
 DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
-a reverse proxy with automatic certificates, intrusion prevention and containers. Do
-not rely on it to protect a network yet.
+a reverse proxy with automatic certificates, policies by app, intrusion prevention and
+containers. Do not rely on it to protect a network yet.
 
 ## Try it
 
@@ -96,6 +96,52 @@ Somebody from outside can sign in when the configuration has a user for them
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
 
+## Central management
+
+One firewall can manage others, at home, in other locations or in a cloud. Make
+it a server and let the zone they come from in:
+
+```
+fw# set central role server address central.example.com
+fw# set zone outside access central
+fw# commit
+fw> central invite dubai
+```
+
+Type the command it prints on the other firewall, or paste it under Central
+management. That firewall then keeps a connection to the server on TCP port 8444,
+so it can be behind any router. Only this service is open there, not the web
+interface. Both sides remember the key of the other.
+
+- **Work on any of them** from the web interface of the server, with the choice
+  above the menu, or with `ngfw -firewall dubai`. On the firewall, `set central
+  server-role viewer` limits what people at the server may do.
+- **Share configuration.** What is in `central shared <name> config` goes to the
+  firewalls you name, or to all. It is written like the rest of the
+  configuration. Interfaces, zones, VRFs, users and settings of one machine cannot be
+  shared. Policies refer to zones by name, so use the same names everywhere. An
+  empty or false setting says nothing, and leaves the one of the firewall.
+- **Who wins** when a firewall has its own entry with the same name: the server,
+  and then the entry cannot be changed on the firewall. With `on-conflict local`
+  the firewall wins, and the shared one only fills gaps.
+- `central preview` shows what the draft would change on each firewall, and which
+  one would refuse it.
+
+```
+fw# set central shared baseline all config policy no-telnet from inside to outside service telnet action reject
+fw# run show central
+```
+
+The server signs what it shares. Each firewall checks it, commits it as a version
+of its own and keeps it only if it can still reach the server afterwards.
+Otherwise the previous version returns within two minutes. When the server is
+down, everything stays in force, also after a restart, and each firewall can be
+changed locally except for what the server insists on. `central leave` ends that
+without the server.
+
+The identity of a firewall and of a server is in `/var/lib/ngfw/central.key`.
+Keep a copy of the one of the server: without it every firewall has to join again.
+
 ## SSH bastion
 
 One place to sign in with SSH and go on to the servers inside. People use their
@@ -152,6 +198,8 @@ can use them.
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
+| Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |
@@ -207,6 +255,37 @@ fw# commit
   a peer with that network, add static routes into the tunnel for what is there,
   or set `any-source` on it. Other senders count as forged.
 
+## Apps
+
+A policy can name apps, on any port, and whole categories of them:
+
+```
+fw# set policy no-streaming from guests to outside app [ video tiktok ] action reject
+fw# set app erp domain erp.example.com
+fw# set policy work from inside to outside app [ erp teams ] action allow
+fw# commit
+fw> show apps video
+```
+
+The app shows in the first data of a connection: the server name that TLS, QUIC
+and HTTP ask for, or how protocols such as SSH, BitTorrent or WireGuard start.
+Until then the connection waits. The packet that tells the app is held until the
+policies have decided, so it never leaves when the app is forbidden. After that
+the connection takes the fast path like any other.
+
+- `web` stands for websites that no app in the list matches, `unknown` for
+  connections that nothing recognizes, such as encrypted BitTorrent.
+- `set system identify-apps` finds the app of every connection for the log.
+- When the classifier, `ngfw-apps`, does not run, connections count as `unknown`:
+  policies that need an app do not match, the others go on.
+- A browser that encrypts the server name (ECH) shows only the name of its
+  provider, such as Cloudflare. Apps that make calls directly between two people
+  count as `stun`.
+
+The list is in `internal/apps`. The domains come from
+[domain-list-community](https://github.com/v2fly/domain-list-community) (MIT). To
+bring them up to date, run `internal/apps/update.sh`.
+
 ## Intrusion prevention, modules and containers
 
 Each policy that allows traffic can also look for attacks in it. `detect` raises
@@ -219,6 +298,15 @@ fw# commit
 fw> show ips
 fw> show log follow
 ```
+
+The engine looks at a connection until one side has sent 1 MB. After that the
+connection takes the fast path, so large transfers run at full speed. An attack
+that comes later in the same connection is not found.
+
+Until then the engine itself sets the speed. With all 54,000 free signatures it
+inspected 4.6 Gbit/s on one connection and 9.7 on eight, measured in a virtual
+machine with 4 processors that also made the traffic. That is on amd64, where the
+engine uses Hyperscan. Without it the same machine reached 0.7 and 1.7 Gbit/s.
 
 `set ips on-failure deny` stops the traffic of blocking policies while the engine
 starts or is down. Without it, that traffic passes without inspection.
@@ -245,12 +333,80 @@ fw# set container web image docker.io/library/nginx:1.29 interface apps address 
 Each module is a Debian package with its image inside, so it can be updated or
 taken back on its own. The packages come from `packaging/build-modules.sh`.
 
+### Encrypted connections
+
+Most traffic is encrypted, so inspection sees little of it. A policy can open its
+connections first:
+
+```
+fw# set decryption enabled
+fw# set policy inside-to-internet ips block
+fw# set policy inside-to-internet decrypt
+fw# commit
+fw> show decryption
+```
+
+Every device whose traffic is decrypted has to trust the certificate that the
+firewall makes. `https://<firewall>/certificate` explains that for each kind of
+device and needs no sign-in. The key never leaves the firewall and is not part of
+the configuration, so a new installation has a new certificate.
+
+- `set decryption except-host example.com` and `except-address <object>` leave
+  sites and devices alone. So are services known to refuse decryption and sites
+  with an extended validation certificate, unless `decrypt-all` is set.
+- An app that refuses the certificate fails once, and is then left alone for a day.
+  `set decryption on-failure deny` stops such connections instead.
+- A site whose own certificate is not in order gives the same warning as before.
+- QUIC is refused on policies that decrypt, so browsers use TCP.
+- A policy can name apps and decrypt, for example only social media. Where the app
+  decides, connections to the encrypted ports go through the proxy, which reads the
+  app from their first data and follows the policy for it.
+- The log names the server and says whether a connection was decrypted, and why not.
+
+Port forwards are never decrypted, and zones with interfaces in a VRF cannot be yet.
+Policy routes apply to decrypted connections too. Servers see the address of the firewall for
+decrypted connections, and source NAT rules with a `from` zone do not apply to them. A
+connection to an exception is recognised by the name that the client asks for,
+which a malicious program can make up.
+
+## Telemetry
+
+The firewall can tell your monitoring tools what it does. Each of these is off
+until you set it:
+
+```
+fw# set telemetry log-server siem host logs.example.com protocol tls
+fw# set telemetry flow-collector ntop host 192.168.1.20 port 2055
+fw# set telemetry open-telemetry enabled url https://collector.example.com:4318
+fw# set telemetry snmp enabled zone inside user librenms password a-long-password
+fw# commit
+fw> show telemetry
+```
+
+- **Log servers** get syslog (RFC 5424) with fields such as
+  `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is
+  known. The kinds are `policy`
+  for policies that log, `ips`, `system`, `audit` and `connection`, an entry with
+  the traffic of each connection when it ends. The last is only sent when asked for.
+- **Flow collectors** get IPFIX over UDP, with the interfaces, the bytes on the
+  fast path and the addresses before and after NAT. A connection that goes on is
+  reported every minute.
+- **OpenTelemetry** gets measurements and, with `log`, log entries as OTLP over
+  HTTP in JSON.
+- **SNMP** is read-only. Version 3 users need SHA-256 and AES-128. A `community`
+  turns on version 2c, which does not encrypt.
+- **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API token of
+  the role `metrics`: `token add <user> prometheus metrics`.
+
+A destination that is away never slows the firewall down. Entries wait in memory,
+up to a limit, and `show telemetry` counts what was lost.
+
 ## Development
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack,
+dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
 dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```

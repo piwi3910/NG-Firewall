@@ -8,7 +8,7 @@ firewall gets three more networks:
   reda, redb   two hosts in the VRF red, with addresses used elsewhere too
 """
 import copy, ctypes, glob, os, subprocess, time
-from __main__ import api, commit, edit, has_flowtable, listen, offloaded, pings, plain, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
+from __main__ import api, bins, commit, edit, has_flowtable, listen, offloaded, pings, plain, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
 
 NS = ["peer", "line2", "far", "reda", "redb"]
 state = {"networkd": None, "frr": None, "files": {}}
@@ -242,6 +242,48 @@ def t_policy_routes():
     assert reaches("lan", "10.0.12.2"), "other inside networks must stay reachable"
     if has_flowtable():
         offloaded("lan", "198.51.100.7", server="line2")
+
+    # The decrypting proxy makes its own connection, which goes the same way.
+    # The engine is not running, and traffic passes then.
+    for ns in ("wan", "line2"):
+        listen(ns, 8443, f"secure-{ns}")
+    def decrypted(on):
+        def f(c):
+            c["ips"] = c["decryption"] = {"enabled": True} if on else None
+            for p in c["policies"]:
+                if p["from"] == "inside" and p["to"] in ("outside", "second"):
+                    p.update(ips="detect" if on else None, decrypt=on or None)
+        apply(f)
+    os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+    decrypted(True)
+    proxy = spawn([f"{bins}/ngfw-decrypt", "-config", f"{tmp}/root/etc/ngfw/generated/decrypt.json",
+                   "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt")
+    try:
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        through = lambda to: sh(f"nc -w 6 {to} 8443", "lan", check=False).stdout.replace("::ffff:", "").strip()
+        assert through("198.51.100.7") == "198.18.0.2", "the proxy ignores the policy route"
+        assert through("198.51.100.8") == "203.0.113.2", "the proxy ignores the exception"
+        assert api("GET", "/status/decryption")["passed"] == 2, "not through the proxy"
+        sh("ip link set eth0 down", "line2")
+        time.sleep(1)
+        assert through("198.51.100.7") == "", "the proxy sent strict traffic another way"
+    finally:
+        sh("ip link set eth0 up", "line2")
+        proxy.terminate(); proxy.wait()
+        decrypted(False)
+    wait(lambda: line() == "198.18.0.2", "the second line again", 20)
+    # The same while the app is looked for, which uses other bits of the marks.
+    apply(lambda c: c["system"].update(identifyApps=True))
+    p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+    wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 2, "the classifier")
+    try:
+        assert line() == "198.18.0.2" and line("198.51.100.8") == "203.0.113.2", "looking for the app changes the way"
+        assert sh("nc -s 192.0.2.50 -w 2 198.18.0.2 8080", "line2", check=False).stdout.endswith("192.0.2.50"), "looking for the app changes the way of answers"
+        if has_flowtable():
+            offloaded("lan", "198.51.100.7", server="line2")
+    finally:
+        apply(lambda c: c["system"].pop("identifyApps"))
+        p.terminate()
     sh("ip link set eth0 down", "line2")
     try:
         time.sleep(1)

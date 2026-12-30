@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { client, take, useDraft, useRights } from "../api";
+import { base, client, take, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
 import { Button, bits, bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { appChoices, useApps } from "./apps";
 import { names } from "./collections";
 
 const where = (address: string, port?: number) => (port === undefined ? address : address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`);
@@ -100,16 +101,19 @@ function WhichPolicy() {
             destination: String(item.destination).trim(),
             protocol: item.protocol as "tcp" | "udp" | "icmp",
             port: item.protocol === "icmp" ? undefined : (item.port as number | undefined),
+            app: String(item.app ?? "") || undefined,
             draft: item.draft as boolean | undefined,
           },
         }),
       ),
   });
+  const apps = appChoices(useApps().data, draft.data?.config).filter((a) => !a.category);
   const fields: Field[] = [
     { key: "source", label: "From address", placeholder: "192.168.1.10" },
     { key: "destination", label: "To address", placeholder: "203.0.113.80" },
     { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp") },
     { key: "port", label: "To port", type: "number", show: (i) => i.protocol !== "icmp" },
+    { key: "app", label: "App", type: "choice", none: "Not known", options: () => apps, help: "Leaves out policies that name apps while not known" },
     { key: "draft", label: "Try it with the draft, before a commit", type: "check" },
   ];
   if (!draft.data) return null;
@@ -165,7 +169,7 @@ const shownLines = 500;
 async function record(query: Item, signal: AbortSignal, each: (part: Uint8Array<ArrayBuffer>) => void) {
   const words = Object.entries(query).flatMap(([k, v]) => (v === undefined || v === "" ? [] : [[k, String(v).trim()]]));
   try {
-    const answer = await fetch(`/api/v1/tools/capture?${new URLSearchParams(words)}`, { signal });
+    const answer = await fetch(`${base}/tools/capture?${new URLSearchParams(words)}`, { signal });
     if (!answer.ok || !answer.body) throw new Error((await answer.json().catch(() => null))?.message ?? `The firewall answered ${answer.status}`);
     const reader = answer.body.getReader();
     for (;;) {

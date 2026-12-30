@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 )
 
 // flow is one line of the connection table of the kernel.
@@ -64,6 +65,10 @@ func parseFlow(line string) (flow, bool) {
 		second := seen[k] > 0
 		seen[k]++
 		switch k {
+		case "zone":
+			if v == strconv.Itoa(decrypt.Zone) {
+				return f, false // the inside of a connection that is listed already
+			}
 		case "src", "dst":
 			a, err := netip.ParseAddr(v)
 			if err != nil {

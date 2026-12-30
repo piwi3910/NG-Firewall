@@ -216,6 +216,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "central":
+		return c.central(ctx, ws[1:])
 	case "help":
 		fmt.Fprint(c.Out, helpText)
 	case "exit":
@@ -312,6 +314,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
 			}
 		})
+	case "telemetry":
+		return c.telemetry(ctx)
 	case "monitors":
 		var s []api.MonitorStatus
 		r, err := c.Client.GetMonitorStatus(ctx)
@@ -420,6 +424,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.log(ctx, ws[1:])
 	case "ips":
 		return c.showIps(ctx)
+	case "decryption":
+		return c.showDecryption(ctx)
+	case "apps":
+		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
 	case "modules":
 		return c.showModules(ctx)
 	case "containers":
@@ -462,6 +470,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showRecordings(ctx)
 	case "audit":
 		return c.showAudit(ctx, arg(ws, 1))
+	case "central":
+		return c.showCentral(ctx)
 	case "history":
 		h, err := c.history(ctx)
 		if err != nil {

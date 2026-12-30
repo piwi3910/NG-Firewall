@@ -1,0 +1,118 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/central"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+func centralBox(t *testing.T) (*Server, client, string) {
+	t.Helper()
+	dir := t.TempDir()
+	m := central.New(dir, "test")
+	e, err := engine.Open(dir, nothing{}, func() model.Config { return engine.FirstConfig([]string{"a0", "b0"}) }, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Attach(e)
+	s, err := New(e, certs.New(dir, nil, func() {}), filepath.Join(dir, "users.json"), "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Central = m
+	m.API = s.CentralHandler()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { m.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	c := client{t, s.Handler(false)}
+	c.do("POST", "/setup", "", `{"code":"`+s.SetupCode()+`","password":"`+pw+`"}`, 204)
+	return s, c, c.signIn("admin", pw, "", 200)
+}
+
+func TestWorkingOnAManagedFirewall(t *testing.T) {
+	server, hub, admin := centralBox(t)
+	branch, there, local := centralBox(t)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	hub.change(admin, 200, add("users", map[string]any{"name": "op", "role": "operator", "password": pw}, map[string]any{"name": "eye", "role": "viewer", "password": pw}))
+	hub.change(admin, 200, func(c map[string]any) {
+		c["central"] = map[string]any{"role": "server", "port": port, "addresses": []string{fmt.Sprintf("127.0.0.1:%d", port)},
+			"shared": []any{map[string]any{"name": "all", "all": true, "config": map[string]any{}}}}
+	})
+	hub.commit(admin, 200)
+	op, eye := hub.signIn("op", pw, "", 200), hub.signIn("eye", pw, "", 200)
+	hub.do("POST", "/central/invitations", op, `{"name":"b"}`, 403)
+	code := hub.do("POST", "/central/invitations", admin, `{"name":"b"}`, 200)["code"].(string)
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		if c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err == nil {
+			c.Close()
+			break
+		} else if time.Now().After(end) {
+			t.Fatal(err)
+		}
+	}
+	there.do("POST", "/central/join", local, `{"code":"central join `+code+`"}`, 204)
+	const api = "/central/firewalls/b/api"
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if _, err := server.Central.Transport("b"); err == nil {
+			break
+		}
+	}
+
+	if s := hub.do("GET", api+"/session", admin, "", 200); s["username"] != "admin (central)" || s["role"] != "admin" {
+		t.Errorf("session: %v", s)
+	}
+	hub.do("GET", api+"/status/central", eye, "", 200)
+	hub.do("DELETE", api+"/config/draft", eye, "", 403)
+	hub.do("DELETE", api+"/config/draft", op, "", 200)
+	hub.do("GET", api+"/audit", op, "", 403)
+	hub.do("GET", api+"/audit", admin, "", 200)
+	hub.do("GET", api+"/config/running", "", "", 401)
+	hub.do("GET", "/central/firewalls/other/api/status", admin, "", 404)
+
+	// The firewall decides how far this goes.
+	there.change(local, 200, func(c map[string]any) { c["central"].(map[string]any)["serverRole"] = "viewer" })
+	there.commit(local, 200)
+	if branch.Central.Rights() != model.Read|model.Metrics {
+		t.Error("the limit is not in force")
+	}
+
+	// An operator fills shared configurations, but not with access rights.
+	config := func(f func(map[string]any)) func(map[string]any) {
+		return func(c map[string]any) {
+			f(c["central"].(map[string]any)["shared"].([]any)[0].(map[string]any))
+		}
+	}
+	hub.change(op, 200, config(func(s map[string]any) { s["config"].(map[string]any)["dns"] = map[string]any{"domain": "x.example"} }))
+	hub.change(op, 403, config(func(s map[string]any) {
+		s["config"].(map[string]any)["groups"] = []any{map[string]any{"name": "g", "role": "admin"}}
+	}))
+	hub.change(op, 403, config(func(s map[string]any) { s["all"] = false }))
+	hub.change(op, 403, func(c map[string]any) { delete(c["central"].(map[string]any), "firewalls") })
+
+	// Nobody can pose as the server on the normal port.
+	r := client{t, headerAdder{there.h}}
+	r.do("GET", "/config/running", "", "", 401)
+}
+
+type headerAdder struct{ http.Handler }
+
+func (h headerAdder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	r.Header.Set(userHeader, "admin")
+	r.Header.Set(rightsHeader, "15")
+	h.Handler.ServeHTTP(w, r)
+}
