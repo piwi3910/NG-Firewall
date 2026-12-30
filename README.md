@@ -328,6 +328,15 @@ fw> show ips
 fw> show log follow
 ```
 
+The engine looks at a connection until one side has sent 1 MB. After that the
+connection takes the fast path, so large transfers run at full speed. An attack
+that comes later in the same connection is not found.
+
+Until then the engine itself sets the speed. With all 54,000 free signatures it
+inspected 4.6 Gbit/s on one connection and 9.7 on eight, measured in a virtual
+machine with 4 processors that also made the traffic. That is on amd64, where the
+engine uses Hyperscan. Without it the same machine reached 0.7 and 1.7 Gbit/s.
+
 `set ips on-failure deny` stops the traffic of blocking policies while the engine
 starts or is down. Without it, that traffic passes without inspection.
 

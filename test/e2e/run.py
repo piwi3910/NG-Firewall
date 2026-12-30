@@ -908,6 +908,10 @@ def offloaded(client, target, server="wan"):
     assert code == 0, "iperf3 failed"
 
 
+# As in the image of the module.
+suricata = ["env", f"LD_PRELOAD={bins}/large-packets.so", "suricata"]
+
+
 def t_ips():
     "policies find attacks or stop them, name themselves in the log, and act as chosen without the engine"
     run, rules = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips"
@@ -940,7 +944,7 @@ def t_ips():
         open(f"{tmp}/ips-{mode}.yaml", "w").write(conf)
         first = 100 if mode == "block" else 200
         n = min(os.cpu_count(), 32)
-        engines[mode] = spawn(["suricata", "-c", f"{tmp}/ips-{mode}.yaml", "-q", f"{first}:{first + n - 1}" if n > 1 else str(first), "--runmode", "workers"], "fw", f"suricata-{mode}")
+        engines[mode] = spawn(suricata + ["-c", f"{tmp}/ips-{mode}.yaml", "-q", f"{first}:{first + n - 1}" if n > 1 else str(first), "--runmode", "workers"], "fw", f"suricata-{mode}")
     state = lambda: {e["mode"]: e for e in api("GET", "/status/ips")["engines"]}
     wait(lambda: os.path.exists(rules + "/block.rules"), "the signatures", 30)
     engine("block"); engine("detect")
@@ -950,6 +954,26 @@ def t_ips():
     assert get(seven, "/") and get(eight, "/")
     assert not get(seven, "/attack"), "the attack got through"
     assert get(eight, "/attack") and get(seven, "/minor")
+    # A request in pieces, and one deep inside a packet that is larger than the
+    # line carries, as the kernel makes them.
+    def send(*pieces):
+        code = f"""
+import socket, time
+s = socket.create_connection(("{seven}", 8088), 3); s.settimeout(3)
+got = b""
+try:
+    for p in {pieces!r}: s.sendall(p.encode()); time.sleep(0.3)
+    while got.count(b"ok") < 2: got += s.recv(9999) or 1 / 0
+except (OSError, ZeroDivisionError): pass
+print(got.count(b"ok"))
+"""
+        return int(sh(f"{sys.executable} -c {shlex.quote(code)}", "lan").stdout)
+    request = lambda path, more="": f"GET {path} HTTP/1.1\r\nHost: x\r\n{more}\r\n"
+    padding = "X-Padding: " + "x" * 8000 + "\r\n"
+    whole = send("GET /fi", "ne HTTP/1.1\r\nHost: x\r\n\r\n"), send(request("/", padding) + request("/fine"))
+    assert whole == (1, 2), f"harmless requests were stopped: {whole}"
+    assert send("GET /att", "ack HTTP/1.1\r\nHost: x\r\n\r\n") == 0, "an attack in two parts got through"
+    assert send(request("/", padding) + request("/attack")) == 0, "an attack inside a large packet got through"
     found = lambda: {(e["policy"], e["action"], e["signature"], e.get("in"), e.get("out")) for e in log(kind="ips") if "policy" in e}
     want = {("stop", "block", "TEST attack", "lan0", "wan0"), ("look", "alert", "TEST attack", "lan0", "wan0"), ("stop", "alert", "TEST minor", "lan0", "wan0")}
     try:
@@ -1008,8 +1032,7 @@ def t_ips():
     last = log()[0]["id"]
     assert get(eight, "/") and get(eight, "/attack")
     assert not get(seven, "/attack"), "with apps, the attack got through"
-    parts = f"import socket,time\ns=socket.create_connection(('{seven}',8088),3); s.settimeout(3)\ntry:\n for p in ('GET /att','ack HTTP/1.1\\r\\nHost: x\\r\\n\\r\\n'): s.sendall(p.encode()); time.sleep(0.3)\n print(s.recv(99))\nexcept OSError: print('dead')"
-    assert sh(f"{sys.executable} -c {shlex.quote(parts)}", "lan").stdout.strip() == "dead", "an attack in two parts got through"
+    assert send("GET /att", "ack HTTP/1.1\r\nHost: x\r\n\r\n") == 0, "with apps, an attack in two parts got through"
     wait(lambda: {(e.get("policy"), e["action"], e.get("app")) for e in log(kind="ips", after=last)} == {("stop", "block", "web"), ("look", "alert", "web")}, "alerts with their app")
     def no_apps(c):
         del c["system"]["identifyApps"], named(c["policies"], "stop")["apps"]
@@ -1895,14 +1918,14 @@ def speed():
     n = min(os.cpu_count(), 32)
     all_of_it = as_installed.replace("  bypass: yes\n", "  bypass: no\n")
     assert all_of_it != as_installed
-    for what, conf, more in (
-            (f"As installed, {count} signatures", as_installed, []),
-            ("Everything inspected", all_of_it, []),
-            ("Everything inspected, without Hyperscan", all_of_it.replace("mpm-algo: auto", "mpm-algo: ac"), []),
-            ("Everything inspected, no signatures", all_of_it, ["-S", "/dev/null"]),
-            ("As installed, no signatures", as_installed, ["-S", "/dev/null"])):
+    for what, conf, program in (
+            (f"As installed, {count} signatures", as_installed, suricata),
+            ("Everything inspected", all_of_it, suricata),
+            ("Everything inspected, large packets cut", all_of_it, ["suricata"]),
+            ("Everything inspected, without Hyperscan", all_of_it.replace("mpm-algo: auto", "mpm-algo: ac"), suricata),
+            ("Everything inspected, no signatures", all_of_it, suricata + ["-S", "/dev/null"])):
         open(f"{tmp}/speed.yaml", "w").write(conf)
-        p = spawn(["suricata", "-c", f"{tmp}/speed.yaml", "-q", f"100:{99 + n}" if n > 1 else "100", "--runmode", "workers"] + more, "fw", "suricata-block")
+        p = spawn(program + ["-c", f"{tmp}/speed.yaml", "-q", f"100:{99 + n}" if n > 1 else "100", "--runmode", "workers"], "fw", "suricata-block")
         wait(lambda: any(e["mode"] == "block" and e["running"] for e in api("GET", "/status/ips")["engines"]) and len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) >= n, "Suricata", 180)
         time.sleep(1)
         api("DELETE", "/status/connections")
