@@ -63,9 +63,13 @@ fw> configure
 fw# set zone guest interface eth2
 fw# set policy guest-web from guest to outside service web action allow
 fw# show | compare
-fw# commit confirmed 5
+fw# commit
 fw# confirm
 ```
+
+`commit` goes back to the previous version after 5 minutes, unless you type `confirm`.
+So a change that cuts off your own connection undoes itself. `commit confirmed 20`
+waits 20 minutes. Scripts use `commit permanent`, which keeps the change without asking.
 
 ## Routing
 
