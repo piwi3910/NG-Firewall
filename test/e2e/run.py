@@ -275,18 +275,19 @@ def t_scanner():
             {"name": "drop-scanners", "from": "guest", "to": "firewall", "sources": ["scanners"], "action": "deny"},
             {"name": "drop-scanners-out", "from": "guest", "to": "outside", "sources": ["scanners"], "action": "deny"},
             {"name": "trap", "from": "guest", "to": "firewall", "services": ["telnet"], "action": "deny", "addSourceTo": "scanners", "addSourceMinutes": 5},
-            {"name": "lan-dns", "from": "inside", "to": "firewall", "services": ["dns"], "action": "reject"}]
-    dns = lambda ns, a: sh(f"dig +time=1 +tries=1 @{a} nas", ns, check=False).returncode == 0
+            {"name": "guest-admin", "from": "guest", "to": "firewall", "services": ["web"], "action": "allow"},
+            {"name": "lan-admin", "from": "inside", "to": "firewall", "services": ["web"], "action": "reject"}]
+    admin = lambda ns, a: reaches(ns, a, 443, timeout=1)
     commit(f)
-    assert dns("guest", "192.168.20.1") and reaches("guest", "203.0.113.1") and not dns("lan", "192.168.1.1")
+    assert admin("guest", "192.168.20.1") and reaches("guest", "203.0.113.1") and not admin("lan", "192.168.1.1")
     reaches("guest", "192.168.20.1", 23, timeout=1)
-    wait(lambda: not dns("guest", "192.168.20.1"), "the scanner to be blocked", 30)
+    wait(lambda: not admin("guest", "192.168.20.1"), "the scanner to be blocked", 30)
     assert not reaches("guest", "203.0.113.1") and reaches("lan", "203.0.113.1")
     st = {o["name"]: o for o in api("GET", "/objects")}
     assert st["scanners"]["count"] == 1, st["scanners"]
     api("PUT", "/objects/scanners/entries", {"entries": []})
-    wait(lambda: dns("guest", "192.168.20.1"), "the block to end", 30)
-    commit(lambda c: c.update(policies=[p for p in c["policies"] if p["name"] not in ("drop-scanners", "drop-scanners-out", "trap", "lan-dns")]))
+    wait(lambda: admin("guest", "192.168.20.1"), "the block to end", 30)
+    commit(lambda c: c.update(policies=[p for p in c["policies"] if p["name"] not in ("drop-scanners", "drop-scanners-out", "trap", "guest-admin", "lan-admin")]))
 
 
 def t_feed():
