@@ -865,7 +865,7 @@ class U(socketserver.BaseRequestHandler):
     def handle(self): print("got", len(self.request[0])); self.request[1].sendto(b"ok", self.client_address)
 socketserver.ThreadingTCPServer.allow_reuse_address = True
 import threading
-threading.Thread(target=socketserver.ThreadingUDPServer(("0.0.0.0", 7071), U).serve_forever).start()
+threading.Thread(target=socketserver.ThreadingUDPServer(("198.51.100.8", 7071), U).serve_forever).start()
 socketserver.ThreadingTCPServer(("0.0.0.0", 7070), T).serve_forever()
 """], "wan", "echo")
     got = lambda: open(f"{tmp}/echo.log").read().count("got")
