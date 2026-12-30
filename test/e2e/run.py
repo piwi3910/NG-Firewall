@@ -688,6 +688,9 @@ def t_cloudflared():
     try:
         wait(lambda: "Not connected" in status()["error"], "its state", 60)
         assert not reaches(ns, "203.0.113.1", 7844) and not reaches(ns, "192.168.1.10"), "it gets out without a policy"
+        if not reaches("fw", "10.255.77.1", 53):  # only another test starts dnsmasq
+            listen("fw", 53, "dns")
+            wait(lambda: reaches("fw", "10.255.77.1", 53), "a DNS server")
         assert reaches(ns, "10.255.77.1", 53), "no DNS"
         assert not reaches(ns, "10.255.77.1", 443), "the firewall itself"
         commit(lambda c: c["policies"].extend([
