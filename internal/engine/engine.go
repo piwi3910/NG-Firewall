@@ -28,6 +28,9 @@ import (
 // keepVersions is how many committed versions stay available.
 const keepVersions = 200
 
+// learnEvery must stay well below the time the kernel keeps a learned source.
+const learnEvery = 2 * time.Second
+
 // System is what the engine needs from the machine.
 type System interface {
 	Check(ctx context.Context, r render.Rendered) error
@@ -35,6 +38,17 @@ type System interface {
 	Rules(ctx context.Context, r render.Rendered) error
 	ApplyFiles(ctx context.Context, r render.Rendered) error
 	UpdateSets(ctx context.Context, script string) error
+	// Elements returns the addresses in a set of the loaded rules.
+	Elements(ctx context.Context, set string) ([]string, error)
+}
+
+// Follower is told about configurations. It must not call the engine.
+type Follower interface {
+	// Prepare runs before c is checked. It may only add what a check needs,
+	// because c may still be refused. An error stops the commit.
+	Prepare(c model.Config) error
+	// Running runs whenever c comes into force, also after going back.
+	Running(c model.Config)
 }
 
 // Problems is returned when a draft cannot be committed.
@@ -90,6 +104,7 @@ type Engine struct {
 	sys     System
 	objects *objects.Manager
 	key     *seal.Key
+	follow  []Follower
 
 	mu      sync.Mutex
 	state   state
@@ -101,8 +116,8 @@ type Engine struct {
 
 // Open loads the stored configuration, creating the first version from first
 // on a new firewall.
-func Open(dir string, sys System, first func() model.Config) (*Engine, error) {
-	e := &Engine{dir: dir, sys: sys}
+func Open(dir string, sys System, first func() model.Config, follow ...Follower) (*Engine, error) {
+	e := &Engine{dir: dir, sys: sys, follow: follow}
 	if err := os.MkdirAll(filepath.Join(dir, "versions"), 0o700); err != nil {
 		return nil, err
 	}
@@ -185,6 +200,24 @@ func (e *Engine) render(c model.Config) render.Rendered {
 	return render.Render(c, e.objects.Resolve(c.Addresses))
 }
 
+// check prepares and judges a configuration without changing what is in force.
+func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) error {
+	for _, f := range e.follow {
+		if err := f.Prepare(c); err != nil {
+			return err
+		}
+	}
+	return e.sys.Check(ctx, r)
+}
+
+// define tells everything that follows the running configuration about c.
+func (e *Engine) define(c model.Config) {
+	e.objects.Define(c.Addresses)
+	for _, f := range e.follow {
+		f.Running(c)
+	}
+}
+
 // Rules loads only the firewall rules of the running configuration.
 func (e *Engine) Rules(ctx context.Context) error {
 	e.mu.Lock()
@@ -197,10 +230,44 @@ func (e *Engine) Rules(ctx context.Context) error {
 // status, so the firewall stays manageable.
 func (e *Engine) Start(ctx context.Context) {
 	e.mu.Lock()
-	e.objects.Define(e.running.Config.Addresses)
+	for _, f := range e.follow {
+		if err := f.Prepare(e.running.Config); err != nil {
+			slog.Error("preparing the running configuration failed", "error", err)
+		}
+	}
+	e.define(e.running.Config)
 	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
 	e.mu.Unlock()
 	go e.objects.Run(ctx)
+	go e.learn(ctx)
+}
+
+// learn moves the sources that policies picked up into their objects.
+func (e *Engine) learn(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(learnEvery):
+		}
+		c, _ := e.Running()
+		for _, p := range render.LearningPolicies(c) {
+			ttl := time.Hour
+			if p.AddSourceMinutes != nil {
+				ttl = time.Duration(*p.AddSourceMinutes) * time.Minute
+			}
+			var found []string
+			var errs []error
+			for _, v4 := range []bool{true, false} {
+				l, err := e.sys.Elements(ctx, render.LearnSet(v4, p.Name))
+				found, errs = append(found, l...), append(errs, err)
+			}
+			errs = append(errs, e.objects.Learn(*p.AddSourceTo, found, ttl))
+			if err := errors.Join(errs...); err != nil && ctx.Err() == nil {
+				slog.Warn("cannot remember sources", "policy", p.Name, "error", err)
+			}
+		}
+	}
 }
 
 func (e *Engine) setFault(err error) {
@@ -361,7 +428,7 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	// A client that goes away must not stop a commit halfway.
 	ctx = context.WithoutCancel(ctx)
 	r := e.render(next.Config)
-	if err := e.sys.Check(ctx, r); err != nil {
+	if err := e.check(ctx, next.Config, r); err != nil {
 		return none, fmt.Errorf("the system refused the configuration, nothing was changed: %w", err)
 	}
 	if err := e.writeVersion(next); err != nil {
@@ -386,12 +453,12 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running = next
-	e.objects.Define(next.Config.Addresses)
+	e.define(next.Config)
 	if err := e.sys.Apply(ctx, r); err != nil {
 		slog.Error("commit failed, returning to the previous version", "error", err)
 		e.state = state{Current: oldRunning.Version, Last: next.Version}
 		e.running = oldRunning
-		e.objects.Define(oldRunning.Config.Addresses)
+		e.define(oldRunning.Config)
 		e.setFault(e.sys.Apply(ctx, e.render(oldRunning.Config)))
 		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.writeFile(oldRunning.Config), e.saveState())
 	}
@@ -429,7 +496,7 @@ func (e *Engine) goBack(ctx context.Context) error {
 	e.state.Current, e.state.Pending = prev.Version, nil
 	e.running = prev
 	serr := e.saveState()
-	e.objects.Define(prev.Config.Addresses)
+	e.define(prev.Config)
 	e.setFault(e.sys.Apply(ctx, e.render(prev.Config)))
 	return serr
 }

@@ -34,7 +34,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, dnsmasq-base, chrony, ppp, conntrack, iproute2, udev, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, dnsmasq-base, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, systemd (>= 257), dbus, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line

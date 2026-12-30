@@ -1,19 +1,17 @@
 name: Build
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main, claude/project-thread-zlhih2] # every other branch is built through its pull request
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
 env:
   VERSION: 0.1.0~build${{ github.run_number }}
 
 jobs:
   check:
+    concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +28,7 @@ jobs:
 
   # Real traffic on the kernel and tools of Debian 13, in a virtual machine.
   traffic:
+    concurrency: { group: "traffic-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -50,6 +49,8 @@ jobs:
 
   iso:
     needs: check
+    # An installation test that started is finished, because it takes long.
+    concurrency: { group: "iso-${{ matrix.arch }}-${{ github.ref }}" }
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +81,10 @@ jobs:
             build/*.deb
           compression-level: 0
           retention-days: 14
+      # Without hardware support for virtual machines the arm64 test takes over
+      # half an hour, so pull requests skip it.
       - name: Install it on a virtual machine and test it
+        if: matrix.arch == 'amd64' || github.event_name != 'pull_request'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils

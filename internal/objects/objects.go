@@ -217,6 +217,26 @@ func (m *Manager) Update(name string, add, remove []string, ttl time.Duration) e
 	return m.edit(name, add, remove, ttl, false)
 }
 
+// Learn adds addresses to a dynamic object for ttl. Addresses that are already
+// there with most of that time left stay as they are, because this is called
+// again and again while traffic goes on.
+func (m *Manager) Learn(name string, addrs []string, ttl time.Duration) error {
+	m.mu.Lock()
+	fresh := map[string]bool{}
+	if l := m.objects[name]; l != nil {
+		limit := time.Now().Add(ttl * 9 / 10)
+		for _, e := range l.dynamic {
+			fresh[e.Value] = e.Expires == nil || e.Expires.After(limit)
+		}
+	}
+	m.mu.Unlock()
+	addrs = slices.DeleteFunc(slices.Clone(addrs), func(a string) bool { return fresh[a] })
+	if len(addrs) == 0 {
+		return nil
+	}
+	return m.edit(name, addrs, nil, ttl, false)
+}
+
 // Replace sets all entries of a dynamic object.
 func (m *Manager) Replace(name string, entries []string, ttl time.Duration) error {
 	return m.edit(name, entries, nil, ttl, true)

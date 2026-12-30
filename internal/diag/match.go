@@ -129,8 +129,42 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		break
 	}
 
+	// policy finds the first policy from here to a zone that matches.
+	policy := func(to string) bool {
+		for _, p := range c.Policies {
+			if model.Bool(p.Disabled) || p.From != from || p.To != to {
+				continue
+			}
+			var why []string
+			if !within(p.Sources, q.Source) {
+				why = append(why, "source")
+			}
+			if !within(p.Destinations, dst) {
+				why = append(why, "destination")
+			}
+			if !serves(c, model.List(p.Services), q.Protocol, port) {
+				why = append(why, "service")
+			}
+			if len(why) > 0 {
+				step("Policy %s does not match: %s", p.Name, strings.Join(why, ", "))
+				continue
+			}
+			step("Policy %s matches", p.Name)
+			res.Policy = &p.Name
+			if p.Action == "allow" {
+				sourceNat(c, within, step, from, to, q.Source)
+			}
+			_, _ = decide(string(p.Action), "Policy %s decides: %s", p.Name, p.Action)
+			return true
+		}
+		return false
+	}
+
 	if hop.Local {
 		step("Is for the firewall itself")
+		if policy(model.Firewall) {
+			return res, nil
+		}
 		var access []api.ZoneAccess
 		for _, z := range c.Zones {
 			if z.Name == from && z.Access != nil {
@@ -156,30 +190,8 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 	res.To = &to
 	step("Leaves on %s, zone %s", hop.Interface, to)
 
-	for _, p := range c.Policies {
-		if model.Bool(p.Disabled) || p.From != from || p.To != to {
-			continue
-		}
-		var why []string
-		if !within(p.Sources, q.Source) {
-			why = append(why, "source")
-		}
-		if !within(p.Destinations, dst) {
-			why = append(why, "destination")
-		}
-		if !serves(c, model.List(p.Services), q.Protocol, port) {
-			why = append(why, "service")
-		}
-		if len(why) > 0 {
-			step("Policy %s does not match: %s", p.Name, strings.Join(why, ", "))
-			continue
-		}
-		step("Policy %s matches", p.Name)
-		res.Policy = &p.Name
-		if p.Action == "allow" {
-			sourceNat(c, within, step, from, to, q.Source)
-		}
-		return decide(string(p.Action), "Policy %s decides: %s", p.Name, p.Action)
+	if policy(to) {
+		return res, nil
 	}
 	return decide("deny", "No policy from %s to %s matches, so it is denied", from, to)
 }

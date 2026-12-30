@@ -84,7 +84,7 @@ forward-zone:
 		}
 	}
 	r.Files[unboundFile] = File{Content: b.String(), Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-unbound.service", Files: []string{unboundFile}})
+	r.Units = append(r.Units, Unit{Name: "ngfw-unbound.service", Files: []string{unboundFile}, Check: []string{"unbound-checkconf"}})
 }
 
 func hasOption(d api.DhcpServer, code string) bool {

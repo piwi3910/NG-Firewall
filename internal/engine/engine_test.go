@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -26,9 +27,10 @@ func (f *fakeSystem) Apply(_ context.Context, r render.Rendered) error {
 	}
 	return nil
 }
-func (f *fakeSystem) Rules(context.Context, render.Rendered) error      { return nil }
-func (f *fakeSystem) ApplyFiles(context.Context, render.Rendered) error { return nil }
-func (f *fakeSystem) UpdateSets(context.Context, string) error          { return nil }
+func (f *fakeSystem) Rules(context.Context, render.Rendered) error       { return nil }
+func (f *fakeSystem) ApplyFiles(context.Context, render.Rendered) error  { return nil }
+func (f *fakeSystem) UpdateSets(context.Context, string) error           { return nil }
+func (f *fakeSystem) Elements(context.Context, string) ([]string, error) { return nil, nil }
 
 func (f *fakeSystem) last() string { return f.applied[len(f.applied)-1] }
 
@@ -203,5 +205,47 @@ func TestPasswordsStayHidden(t *testing.T) {
 	}
 	if got := *e.draft.Config.Interfaces[2].Password; got != "secret" {
 		t.Errorf("password lost, now %q", got)
+	}
+}
+
+type follower struct {
+	prepared, running []string
+	err               error
+}
+
+func (f *follower) Prepare(c model.Config) error {
+	f.prepared = append(f.prepared, c.System.Hostname)
+	return f.err
+}
+func (f *follower) Running(c model.Config) { f.running = append(f.running, c.System.Hostname) }
+
+func TestFollowersSeeWhatIsInForce(t *testing.T) {
+	sys, f := &fakeSystem{failApply: "broken"}, &follower{}
+	e, err := Open(t.TempDir(), sys, first, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(t.Context())
+	d := rename(t, e, "broken")
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); err == nil {
+		t.Fatal("the commit should have failed")
+	}
+	d = rename(t, e, "edge")
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Cancel(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"ngfw", "broken", "ngfw", "edge", "ngfw"}; !slices.Equal(f.running, want) {
+		t.Errorf("running: %v, want %v", f.running, want)
+	}
+	if want := []string{"ngfw", "broken", "edge"}; !slices.Equal(f.prepared, want) {
+		t.Errorf("prepared: %v, want %v", f.prepared, want)
+	}
+	f.err = errors.New("no")
+	d = rename(t, e, "other")
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); !errors.Is(err, f.err) {
+		t.Errorf("got %v", err)
 	}
 }

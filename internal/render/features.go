@@ -19,3 +19,10 @@ var inputRules = []func(c model.Config) []string{
 	relayRules,
 	multicastRules,
 }
+
+// dstnatRules give nftables rules that send traffic to a service on the
+// firewall itself. They run after the port forwards.
+var dstnatRules = []func(c model.Config) []string{}
+
+// objectUsers list the address objects that these rules refer to.
+var objectUsers = []func(c model.Config) []string{}

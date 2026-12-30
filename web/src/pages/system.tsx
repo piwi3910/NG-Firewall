@@ -34,7 +34,7 @@ function Section({ part, config }: { part: (typeof sections)[number]; config: Co
   return (
     <Panel title={part.title}>
       <form
-        className="space-y-4 p-4"
+        className="space-y-5 p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== "" || k === "hostname"));
@@ -76,7 +76,7 @@ function Password() {
   return (
     <Panel title="Your password">
       <form
-        className="space-y-4 p-4"
+        className="space-y-5 p-5"
         onSubmit={(e) => {
           e.preventDefault();
           change.mutate(undefined, { onSuccess: () => (setItem({}), setDone(true)) });
