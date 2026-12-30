@@ -4,7 +4,7 @@ import { type Field, Input, type Item } from "../form";
 import { scope } from "../scope";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "updates"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "decryption" | "updates"; title: string; about?: string; fields: Field[] };
 
 const sections: Part[] = [
   {

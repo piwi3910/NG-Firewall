@@ -22,6 +22,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
@@ -61,8 +62,10 @@ type Server struct {
 	// Updates brings new versions of the software.
 	Updates *update.Manager
 	// Ips feeds the intrusion prevention engines.
-	Ips       *ips.Manager
-	telemetry *telemetry.Manager
+	Ips *ips.Manager
+	// Decryption knows the authority and the proxy that decrypts.
+	Decryption *decrypt.Manager
+	telemetry  *telemetry.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.

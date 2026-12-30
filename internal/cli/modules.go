@@ -115,6 +115,33 @@ func (c *CLI) showIps(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showDecryption(ctx context.Context) error {
+	var s api.DecryptionStatus
+	r, err := c.Client.GetDecryptionStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	if s.Running {
+		fmt.Fprintf(c.Out, "Running. %d connections open. Since the start %d decrypted, %d passed without, %d stopped\n", s.Connections, s.Decrypted, s.Passed, s.Stopped)
+	} else {
+		fmt.Fprintln(c.Out, "Not running")
+	}
+	if a := s.Authority; a != nil {
+		fmt.Fprintf(c.Out, "\nDevices must trust this certificate, from https://<this firewall>/certificate\n  %s, until %s\n  SHA-256 %s\n", a.Name, stamp(a.Expires), a.Fingerprint)
+	}
+	if len(s.Learned) == 0 {
+		return nil
+	}
+	fmt.Fprintln(c.Out)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "LEFT ALONE\tDEVICE\tUNTIL\tREASON")
+		for _, l := range s.Learned {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Host, or(l.Source, "all"), stamp(l.Until), l.Reason)
+		}
+	})
+	return nil
+}
+
 func end(address *string, port *int) string {
 	a := or(address, "?")
 	if port == nil {
@@ -142,6 +169,15 @@ func line(e api.Event) string {
 	}
 	if e.In != nil || e.Out != nil {
 		s += fmt.Sprintf(" %s>%s", or(e.In, "-"), or(e.Out, "-"))
+	}
+	if e.ServerName != nil {
+		s += " server=" + *e.ServerName
+	}
+	if e.Decryption != nil {
+		s += " decryption=" + string(*e.Decryption)
+	}
+	if e.DecryptionReason != nil {
+		s += fmt.Sprintf(" (%s)", *e.DecryptionReason)
 	}
 	if e.Signature != nil {
 		severity := ""

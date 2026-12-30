@@ -1045,6 +1045,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions on this firewall and newer ones */
+        get: operations["getUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload an update
+         * @description The firewall checks the signature and keeps the file. Install it with another request
+         */
+        put: operations["uploadUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look for a newer version now */
+        post: operations["checkUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install an update next to the running version
+         * @description Traffic goes on meanwhile. The new version is only used after a restart
+         */
+        post: operations["installUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the firewall into another installed version
+         * @description If that version does not work, the firewall restarts again and this one returns
+         */
+        post: operations["startSystem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -1184,15 +1278,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/status/updates": {
+    "/status/decryption": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Versions on this firewall and newer ones */
-        get: operations["getUpdates"];
+        /** What is decrypted, and what refused it */
+        get: operations["getDecryptionStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1201,7 +1295,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/updates/file": {
+    "/status/decryption/learned": {
         parameters: {
             query?: never;
             header?: never;
@@ -1209,11 +1303,28 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        post?: never;
+        /** Forget what refused to be decrypted, and try again */
+        delete: operations["forgetRefusals"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decryption/authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Upload an update
-         * @description The firewall checks the signature and keeps the file. Install it with another request
+         * The certificate that devices have to trust
+         * @description Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
          */
-        put: operations["uploadUpdate"];
+        get: operations["getDecryptionAuthority"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1221,57 +1332,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/updates/check": {
+    "/decryption/authority/{format}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The certificate as a file for a device */
+        get: operations["downloadDecryptionAuthority"];
         put?: never;
-        /** Look for a newer version now */
-        post: operations["checkUpdates"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/updates/install": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Install an update next to the running version
-         * @description Traffic goes on meanwhile. The new version is only used after a restart
-         */
-        post: operations["installUpdate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/updates/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restart the firewall into another installed version
-         * @description If that version does not work, the firewall restarts again and this one returns
-         */
-        post: operations["startSystem"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1796,10 +1867,60 @@ export interface components {
             signatureId?: string;
             severity?: components["schemas"]["IpsSeverity"];
             category?: string;
+            /** @description Name of the server the client asked for */
+            serverName?: string;
+            decryption?: components["schemas"]["DecryptionResult"];
+            /** @description Why the connection was not decrypted */
+            decryptionReason?: string;
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
             text?: string;
+        };
+        /**
+         * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+         * @enum {string}
+         */
+        DecryptionResult: "decrypted" | "passed" | "stopped";
+        DecryptionStatus: {
+            /** @description False while no policy in the running configuration decrypts */
+            running: boolean;
+            /** @description Open connections */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Connections decrypted since the start
+             */
+            decrypted: number;
+            /**
+             * Format: int64
+             * @description Connections passed on without being decrypted
+             */
+            passed: number;
+            /**
+             * Format: int64
+             * @description Connections stopped because they could not be decrypted
+             */
+            stopped: number;
+            /** @description What refused to be decrypted, and is left alone for a day */
+            learned: components["schemas"]["DecryptionRefusal"][];
+            authority?: components["schemas"]["DecryptionAuthority"];
+        };
+        DecryptionRefusal: {
+            /** @description Address of the device. Missing when it applies to every device */
+            source?: string;
+            /** @description Name or address of the server */
+            host: string;
+            reason: string;
+            /** Format: date-time */
+            until: string;
+        };
+        DecryptionAuthority: {
+            name: string;
+            /** @description SHA-256 fingerprint of the certificate */
+            fingerprint: string;
+            /** Format: date-time */
+            expires: string;
         };
         /** @enum {string} */
         IpsSeverity: "critical" | "major" | "minor" | "informational";
@@ -2070,6 +2191,7 @@ export interface components {
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
+            decryption?: components["schemas"]["Decryption"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -2707,6 +2829,8 @@ export interface components {
             /** @description Write a log entry for each new connection */
             log?: boolean;
             ips?: components["schemas"]["IpsMode"];
+            /** @description Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall */
+            decrypt?: boolean;
         };
         SourceNat: {
             name: components["schemas"]["Name"];
@@ -3301,6 +3425,25 @@ export interface components {
             sources?: components["schemas"]["IpsSource"][];
             /** @description Signatures to treat differently */
             exceptions?: components["schemas"]["IpsException"][];
+        };
+        /** @description Opens encrypted connections for inspection. Policies choose which traffic */
+        Decryption: {
+            /** @description Decrypt the traffic of policies that ask for it. When off, it is inspected as it is */
+            enabled?: boolean;
+            /** @description Sites that are never decrypted. example.com includes every name below it */
+            exceptHosts?: string[];
+            /** @description Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall */
+            exceptAddresses?: string[];
+            /** @description Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have */
+            decryptAll?: boolean;
+            /**
+             * @description What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+            /** @description Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443 */
+            ports?: string[];
         };
         IpsSource: {
             name: components["schemas"]["Name"];
@@ -5077,6 +5220,130 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description What was uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateFile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The uploaded file or the newer version found online
+                     * @enum {string}
+                     */
+                    source: "uploaded" | "online";
+                    /** @description Restart into the new version when it is installed */
+                    restart?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the system */
+                    system: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getEvents: {
         parameters: {
             query?: {
@@ -5252,7 +5519,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    getUpdates: {
+    getDecryptionStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -5267,38 +5534,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdateStatus"];
+                    "application/json": components["schemas"]["DecryptionStatus"];
                 };
             };
             default: components["responses"]["Error"];
         };
     };
-    uploadUpdate: {
+    forgetRefusals: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/octet-stream": string;
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description What was uploaded */
-            200: {
+            /** @description Done */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["UpdateFile"];
-                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
     };
-    checkUpdates: {
+    getDecryptionAuthority: {
         parameters: {
             query?: never;
             header?: never;
@@ -5313,65 +5574,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdateStatus"];
+                    "application/json": components["schemas"]["DecryptionAuthority"];
                 };
             };
             default: components["responses"]["Error"];
         };
     };
-    installUpdate: {
+    downloadDecryptionAuthority: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad */
+                format: "crt" | "pem" | "mobileconfig";
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /**
-                     * @description The uploaded file or the newer version found online
-                     * @enum {string}
-                     */
-                    source: "uploaded" | "online";
-                    /** @description Restart into the new version when it is installed */
-                    restart?: boolean;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Started */
-            202: {
+            /** @description The file */
+            200: {
                 headers: {
+                    "Content-Disposition"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    startSystem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description Name of the system */
-                    system: string;
+                content: {
+                    "application/x-x509-ca-cert": string;
+                    "application/x-pem-file": string;
+                    "application/x-apple-aspen-config": string;
                 };
-            };
-        };
-        responses: {
-            /** @description Started */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             default: components["responses"]["Error"];
         };

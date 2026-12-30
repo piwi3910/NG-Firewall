@@ -20,6 +20,7 @@ const table = `ipv4     2 tcp      6 431999 ESTABLISHED src=192.168.1.10 dst=203
 ipv4     2 tcp      6 src=192.168.1.11 dst=203.0.113.1 sport=50001 dport=443 packets=5 bytes=500 src=203.0.113.1 dst=198.51.100.2 sport=443 dport=50001 packets=5 bytes=600 [OFFLOAD] mark=0 use=2
 ipv4     2 icmp     1 29 src=192.168.1.10 dst=203.0.113.1 type=8 code=0 id=5 packets=1 bytes=84 [UNREPLIED] src=203.0.113.1 dst=192.168.1.10 type=0 code=0 id=5 packets=0 bytes=0 mark=0 use=1
 ipv6     10 udp      17 20 src=2001:db8:2::10 dst=2001:db8:1::1 sport=1000 dport=53 packets=1 bytes=70 src=2001:db8:1::1 dst=2001:db8:2::10 sport=53 dport=1000 packets=1 bytes=100 mark=0 use=1
+ipv4     2 tcp      6 100 ESTABLISHED src=192.168.1.11 dst=203.0.113.1 sport=50001 dport=443 zone=1 packets=5 bytes=500 src=203.0.113.1 dst=192.168.1.11 sport=443 dport=50001 zone=1 packets=5 bytes=600 [ASSURED] mark=0 use=2
 garbage
 `
 

@@ -50,6 +50,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("modules", "Optional features and what they use"),
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {

@@ -205,9 +205,10 @@ export function Policies() {
         {
           head: "Action",
           cell: (i, c) => (
-            <span className="flex gap-1">
+            <span className="flex flex-wrap gap-1">
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
               {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
+              {i.decrypt ? <Tag tone={c.decryption?.enabled && c.ips?.enabled ? "good" : "warn"}>{c.decryption?.enabled && c.ips?.enabled ? "decrypt" : "decryption off"}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
           ),
@@ -265,6 +266,13 @@ export function Policies() {
           ],
           show: (i) => i.action === "allow" && i.to !== "firewall",
           help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
+        },
+        {
+          key: "decrypt",
+          label: "Look into encrypted connections",
+          type: "check",
+          show: (i) => i.action === "allow" && i.to !== "firewall" && !!i.ips,
+          help: "Needs decryption to be on, and devices that trust the certificate of this firewall. Others show warnings, or their connections fail once and are then left alone",
         },
         {
           key: "addSourceTo",
