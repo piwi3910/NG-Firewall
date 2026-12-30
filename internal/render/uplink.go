@@ -30,6 +30,7 @@ func prefixRequest(i api.Interface) string {
 // pppoeNetwork lets networkd ask for an IPv6 prefix on a PPPoE connection.
 // pppd keeps the IPv4 address and both default routes.
 func pppoeNetwork(r *Rendered, c model.Config, _ objects.Contents) {
+	ways := wayRoutes(c)
 	for _, i := range c.Interfaces {
 		if i.Type != api.InterfaceTypePppoe || i.RequestPrefix == nil {
 			continue
@@ -39,7 +40,7 @@ func pppoeNetwork(r *Rendered, c model.Config, _ objects.Contents) {
 			"\n[Link]\nRequiredForOnline=no\n" +
 			"\n[Network]\nKeepConfiguration=yes\nLinkLocalAddressing=ipv6\nLLDP=no\nDHCP=ipv6\nIPv6AcceptRA=yes\n" +
 			"\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no\n" + prefixRequest(i) +
-			"\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no\nUseGateway=no\n"}
+			"\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no\nUseGateway=no\n" + ways[i.Name]}
 	}
 }
 

@@ -486,6 +486,41 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/PolicyStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/routes:
+    get:
+      operationId: getRoutes
+      tags: [status]
+      summary: Routes in force
+      parameters:
+        - name: table
+          in: query
+          description: Only this routing table. Main, the name of a VRF, or the way out of a policy route
+          schema: { type: string }
+        - name: protocol
+          in: query
+          description: Only routes from this source, such as bgp
+          schema: { type: string }
+      responses:
+        '200':
+          description: Routes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RouteTable' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/routing:
+    get:
+      operationId: getRoutingNeighbors
+      tags: [status]
+      summary: Routers this firewall exchanges routes with
+      responses:
+        '200':
+          description: Neighbors of all routing protocols and BFD
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RoutingNeighbor' }
+        default: { $ref: '#/components/responses/Error' }
   /status/monitors:
     get:
       operationId: getMonitorStatus
@@ -1280,6 +1315,51 @@ components:
           type: integer
           format: int64
           description: New connections that matched
+    RouteTable:
+      type: object
+      required: [total, routes]
+      properties:
+        total: { type: integer, description: Number of routes that match }
+        routes:
+          type: array
+          description: The first 1000 routes
+          items: { $ref: '#/components/schemas/RouteStatus' }
+    RouteStatus:
+      type: object
+      required: [table, destination, protocol, hops]
+      properties:
+        table: { type: string, description: 'Main, the name of a VRF, or the way out of a policy route' }
+        destination: { type: string }
+        protocol: { type: string, description: 'Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source' }
+        metric: { type: integer }
+        hops:
+          type: array
+          description: Ways to the destination. More than one share the traffic
+          items: { $ref: '#/components/schemas/RouteHop' }
+    RouteHop:
+      type: object
+      required: [active]
+      properties:
+        gateway: { type: string }
+        interface: { type: string }
+        active: { type: boolean, description: The link of the interface is connected }
+    RoutingNeighbor:
+      type: object
+      required: [protocol, neighbor, state, up]
+      properties:
+        protocol: { type: string, enum: [bgp, ospf, ospfv3, isis, rip, ripng, bfd] }
+        vrf: { type: string, description: Empty for the main routing table }
+        neighbor: { type: string, description: Address or router ID }
+        address: { type: string, description: 'Address, where it differs from the router ID' }
+        interface: { type: string }
+        description: { type: string }
+        as: { type: integer, description: Autonomous system of a BGP neighbor }
+        state: { type: string }
+        up: { type: boolean, description: Routes can be exchanged }
+        uptimeSeconds: { type: integer, format: int64 }
+        received: { type: integer, description: Networks received }
+        sent: { type: integer, description: Networks sent }
+        error: { type: string, description: Why a BGP session ended last }
     Lease:
       type: object
       required: [address, mac, expires]
@@ -1677,6 +1757,20 @@ components:
           x-cli-key: destination
           description: Static routes
           items: { $ref: '#/components/schemas/Route' }
+        policyRoutes:
+          type: array
+          x-cli-name: route-policy
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Send chosen traffic another way than the routing table says. The first match decides
+          items: { $ref: '#/components/schemas/PolicyRoute' }
+        vrfs:
+          type: array
+          x-cli-name: vrf
+          x-cli-key: name
+          description: Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
+          items: { $ref: '#/components/schemas/Vrf' }
+        routing: { $ref: '#/components/schemas/Routing' }
         monitors:
           type: array
           x-cli-name: monitor
@@ -1996,9 +2090,9 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, bond, wireguard, ipsec, tailscale, cloudflared]
+          enum: [ethernet, vlan, bridge, pppoe, bond, gre, ipip, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
           default: ethernet
-          description: A physical port, an interface built on top of others, or a VPN tunnel
+          description: 'A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels'
         parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
         vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
         members:
@@ -2022,6 +2116,7 @@ components:
           x-cli-name: address
           description: Address with prefix length, such as 192.168.1.1/24
           items: { type: string }
+        tunnel: { $ref: '#/components/schemas/Tunnel' }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
         bondMode:
           type: string
@@ -2051,6 +2146,18 @@ components:
         ipsec: { $ref: '#/components/schemas/IpsecSettings' }
         tailscale: { $ref: '#/components/schemas/TailscaleSettings' }
         cloudflared: { $ref: '#/components/schemas/CloudflaredSettings' }
+    Tunnel:
+      type: object
+      description: Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
+      properties:
+        remote: { type: string, description: Address of the far end }
+        local: { type: string, description: Address of this firewall to use. Empty follows the route to the far end }
+        id: { type: integer, minimum: 0, maximum: 4294967295, description: 'Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp' }
+        peerId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-id, description: L2TP tunnel number at the far end. Empty means the same as id }
+        sessionId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: session-id, description: L2TP session number. Empty means the same as id }
+        peerSessionId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-session-id, description: L2TP session number at the far end. Empty means the same as peer-id }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set' }
+        ttl: { type: integer, minimum: 1, maximum: 255, description: Hops a tunnel packet may take. 64 unless set }
     CloudflaredSettings:
       type: object
       description: 'Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface'
@@ -2314,11 +2421,218 @@ components:
       required: [destination, gateway]
       properties:
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
-        interface: { type: string, x-ref: [interfaces], description: Send the traffic into this interface instead of to a gateway. For VPN tunnels }
+        interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre and ipip tunnels' }
         gateway: { type: string, default: '', description: Next router }
         metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
         monitor: { type: string, x-ref: [monitors], description: Monitor that tells whether this gateway works }
         backupGateway: { type: string, x-cli-name: backup-gateway, description: Next router while the monitor is down }
+    PolicyRoute:
+      type: object
+      required: [name, from]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this policy route }
+        from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects the traffic comes from. Empty means any
+          items: { type: string }
+        destinations:
+          type: array
+          x-cli-name: destination
+          x-ref: [addresses]
+          description: Address objects the traffic goes to. Empty means everything that only the default route reaches, so other inside networks stay reachable
+          items: { type: string }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Service objects. Empty means any
+          items: { type: string }
+        gateway: { type: string, description: Next router. Leave it empty for an interface that knows its own }
+        interface: { type: string, x-ref: [interfaces], description: 'Interface to leave through, for tunnels, PPPoE and DHCP' }
+        normal: { type: boolean, description: Follow the routing table after all. Placed before other policy routes this makes an exception }
+        strict: { type: boolean, description: Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile }
+    Vrf:
+      type: object
+      required: [name, interfaces]
+      properties:
+        name: { type: string, description: 'Up to 15 letters, digits, dashes and underscores, starting with a letter' }
+        description: { type: string, description: Free text }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-ref: [interfaces]
+          description: Interfaces that use this routing table
+          items: { type: string }
+        routes:
+          type: array
+          x-cli-name: route
+          x-cli-key: destination
+          description: Static routes in this table
+          items: { $ref: '#/components/schemas/Route' }
+        routing: { $ref: '#/components/schemas/Routing' }
+    Routing:
+      type: object
+      description: Routing protocols
+      properties:
+        routerId: { type: string, x-cli-name: router-id, description: 'Identifies this router, written as an IPv4 address. Empty picks an address of the firewall' }
+        bgp: { $ref: '#/components/schemas/Bgp' }
+        ospf: { $ref: '#/components/schemas/Ospf' }
+        isis: { $ref: '#/components/schemas/Isis' }
+        rip: { $ref: '#/components/schemas/Rip' }
+        bfd: { $ref: '#/components/schemas/Bfd' }
+    Bfd:
+      type: object
+      description: Fast detection of dead neighbors, for those with bfd turned on
+      properties:
+        intervalMs: { type: integer, minimum: 50, maximum: 60000, x-cli-name: interval-ms, description: Time between packets in milliseconds. 300 unless set }
+        multiplier: { type: integer, minimum: 2, maximum: 255, description: Lost packets until a neighbor counts as dead. 3 unless set }
+    Bgp:
+      type: object
+      description: BGP, on as soon as the autonomous system is set
+      properties:
+        as: { type: integer, minimum: 1, maximum: 4294967295, description: Autonomous system number of this firewall }
+        networks:
+          type: array
+          x-cli-name: network
+          description: Networks to announce when the routing table has them
+          items: { type: string }
+        redistribute:
+          type: array
+          description: Other routes to announce. A default route is never among them
+          items: { type: string, enum: [connected, static, ospf, isis, rip] }
+        maxPaths: { type: integer, minimum: 1, maximum: 64, x-cli-name: max-paths, description: Equally good ways to use at the same time. 1 unless set }
+        neighbors:
+          type: array
+          x-cli-name: neighbor
+          x-cli-key: address
+          description: Routers to exchange routes with
+          items: { $ref: '#/components/schemas/BgpNeighbor' }
+    BgpNeighbor:
+      type: object
+      required: [address, as]
+      properties:
+        address: { type: string, description: Address of the neighbor }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Keep the session down }
+        as: { type: integer, minimum: 1, maximum: 4294967295, description: Autonomous system number of the neighbor }
+        password: { type: string, format: password, description: Shared password for TCP MD5. Reads return ******** and sending that back keeps the stored password }
+        source: { type: string, x-ref: [interfaces], description: Interface or address of this firewall to connect from }
+        multihop: { type: integer, minimum: 1, maximum: 255, description: 'Hops the neighbor may be away, for a neighbor that is not on a connected network' }
+        holdSeconds: { type: integer, minimum: 3, maximum: 65535, x-cli-name: hold-seconds, description: Silence after which the session ends. 180 unless set }
+        bfd: { type: boolean, description: Detect a dead neighbor within a second }
+        nextHopSelf: { type: boolean, x-cli-name: next-hop-self, description: Announce this firewall as the next hop }
+        routeReflectorClient: { type: boolean, x-cli-name: route-reflector-client, description: Pass on routes between neighbors of the own autonomous system }
+        defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route to this neighbor }
+        accept:
+          type: array
+          x-ref: [addresses]
+          description: Address objects. Only networks inside them are accepted. Empty accepts all
+          items: { type: string }
+        announce:
+          type: array
+          x-ref: [addresses]
+          description: Address objects. Only networks inside them are announced. Empty announces all
+          items: { type: string }
+    Ospf:
+      type: object
+      description: OSPF, on as soon as it has an interface
+      properties:
+        ipv6: { type: boolean, description: Also route IPv6 on these interfaces, with OSPFv3 }
+        redistribute:
+          type: array
+          description: Other routes to announce. A default route is never among them
+          items: { type: string, enum: [connected, static, bgp, isis, rip] }
+        defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route while this firewall has one }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-cli-key: interface
+          x-ref: [interfaces]
+          description: Interfaces that take part
+          items: { $ref: '#/components/schemas/OspfInterface' }
+        areas:
+          type: array
+          x-cli-name: area
+          x-cli-key: area
+          description: Areas that are not normal ones
+          items: { $ref: '#/components/schemas/OspfArea' }
+    OspfInterface:
+      type: object
+      required: [interface]
+      properties:
+        interface: { type: string, description: Interface }
+        area: { type: string, description: 'Area, as a number or an address. 0 unless set' }
+        passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
+        cost: { type: integer, minimum: 1, maximum: 65535, description: Lower is preferred. Follows the speed of the link unless set }
+        priority: { type: integer, minimum: 0, maximum: 255, description: Highest becomes the designated router. 0 never does }
+        pointToPoint: { type: boolean, x-cli-name: point-to-point, description: Only one neighbor can be on this link }
+        password: { type: string, format: password, description: 'Shared password for MD5, up to 16 characters. Not for IPv6' }
+        helloSeconds: { type: integer, minimum: 1, maximum: 65535, x-cli-name: hello-seconds, description: Time between greetings. A neighbor is dead after four. 10 unless set }
+        bfd: { type: boolean, description: Detect a dead neighbor within a second }
+    OspfArea:
+      type: object
+      required: [area, type]
+      properties:
+        area: { type: string, description: 'Area, as a number or an address' }
+        type: { type: string, enum: [stub, totally-stub, nssa], default: stub, description: 'Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own' }
+    Isis:
+      type: object
+      description: IS-IS for IPv4 and IPv6, on as soon as it has an area and an interface
+      properties:
+        area: { type: string, description: 'Area address, such as 49.0001' }
+        systemId: { type: string, x-cli-name: system-id, description: 'Identifies this router, such as 1921.6800.1001. Empty derives it from the router ID' }
+        level: { type: string, enum: [level-1, level-2, level-1-2], description: Level-2 unless set }
+        redistribute:
+          type: array
+          description: Other routes to announce. A default route is never among them
+          items: { type: string, enum: [connected, static, bgp, ospf, rip] }
+        defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route while this firewall has one }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-cli-key: interface
+          x-ref: [interfaces]
+          description: Interfaces that take part
+          items: { $ref: '#/components/schemas/IsisInterface' }
+    IsisInterface:
+      type: object
+      required: [interface]
+      properties:
+        interface: { type: string, description: Interface }
+        passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
+        metric: { type: integer, minimum: 1, maximum: 16777215, description: Lower is preferred. 10 unless set }
+        pointToPoint: { type: boolean, x-cli-name: point-to-point, description: Only one neighbor can be on this link }
+        password: { type: string, format: password, description: Shared password that neighbors on this link must know, sent as MD5 }
+        bfd: { type: boolean, description: Detect a dead neighbor within a second }
+    Rip:
+      type: object
+      description: RIP version 2, on as soon as it has an interface
+      properties:
+        ipv6: { type: boolean, description: 'Also route IPv6 on these interfaces, with RIPng' }
+        redistribute:
+          type: array
+          description: Other routes to announce. A default route is never among them
+          items: { type: string, enum: [connected, static, bgp, ospf, isis] }
+        defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-cli-key: interface
+          x-ref: [interfaces]
+          description: Interfaces that take part
+          items: { $ref: '#/components/schemas/RipInterface' }
+    RipInterface:
+      type: object
+      required: [interface]
+      properties:
+        interface: { type: string, description: Interface }
+        passive: { type: boolean, description: Listen without announcing }
+        password: { type: string, format: password, description: 'Shared password for MD5, up to 16 characters. Not for IPv6' }
     Monitor:
       type: object
       required: [name, type, target]

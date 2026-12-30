@@ -286,6 +286,14 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		}
 	}
 	if network {
+		if len(recreate) > 0 {
+			// The kernel keeps an L2TP tunnel when its interface is deleted.
+			if out, err := run(ctx, "", "ip", "l2tp", "show", "session"); err == nil {
+				for _, id := range l2tpTunnels(out, recreate) {
+					try("ip", "l2tp", "del", "tunnel", "tunnel_id", id)
+				}
+			}
+		}
 		for _, n := range Present(recreate) {
 			try("networkctl", "delete", n)
 		}
@@ -317,6 +325,22 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		}
 	}
 	return errors.Join(append(errs, steerHost(r))...)
+}
+
+// l2tpTunnels finds the numbers of the tunnels that carry the interfaces in
+// the output of "ip l2tp show session".
+func l2tpTunnels(out string, interfaces []string) []string {
+	var ids []string
+	id := ""
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 5 && f[0] == "Session" && f[2] == "in" {
+			id = f[4]
+		} else if name, ok := strings.CutPrefix(strings.TrimSpace(l), "interface name: "); ok && slices.Contains(interfaces, name) && id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // stops returns the systemctl commands that end the units of old that are not

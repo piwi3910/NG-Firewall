@@ -6,6 +6,7 @@ import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Cell, Panel, Table, Tag, when } from "../ui";
 import { appChoices, useApps } from "./apps";
+import { LiveRoutes } from "./live";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
   c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
@@ -27,14 +28,19 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 export function Interfaces() {
   const live = useInterfaces();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", bond: "Joined ports", wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel" };
+  const typeNames: Record<string, string> = {
+    ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", bond: "Joined ports",
+    gre: "GRE tunnel", ipip: "IPIP tunnel", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
+    wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
+  };
+  const tunnels = ["gre", "ipip", "vxlan", "geneve", "l2tp"];
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
       name="interfaces"
       noun="interface"
       title="Interfaces"
-      about="Physical ports, and the VLANs, bridges and PPPoE connections built on them."
+      about="Physical ports, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
       fresh={() => ({ name: "", type: "vlan", mode: "static" })}
       columns={[
@@ -54,6 +60,7 @@ export function Interfaces() {
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
               {is("bridge", "bond")(i) && <Words of={i.members} any="no members" />}
+              {tunnels.includes(String(i.type)) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
             </>
           ),
         },
@@ -100,6 +107,14 @@ export function Interfaces() {
         },
         { key: "username", label: "User name", show: is("pppoe") },
         { key: "password", label: "Password", type: "password", show: is("pppoe") },
+        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: is(...tunnels), help: "Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
+        { key: "tunnel.peerId", label: "Tunnel number of the far end", type: "number", show: is("l2tp"), placeholder: "The same" },
+        { key: "tunnel.sessionId", label: "Session number", type: "number", show: is("l2tp"), placeholder: "The tunnel number" },
+        { key: "tunnel.peerSessionId", label: "Session number of the far end", type: "number", show: is("l2tp"), placeholder: "The tunnel number of the far end" },
+        { key: "tunnel.port", label: "UDP port", type: "number", show: is("vxlan", "geneve", "l2tp"), placeholder: "Usual", help: "L2TP uses no UDP unless a port is set" },
+        { key: "tunnel.ttl", label: "Hops allowed on the way", type: "number", show: is("gre", "ipip", "vxlan", "geneve"), placeholder: "64" },
         {
           key: "mode",
           label: "Address",
@@ -425,12 +440,14 @@ export const Routes = () => (
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the internet" },
       { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
-      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => i.type === "wireguard" || i.type === "ipsec").map((i) => ({ value: i.name })) },
+      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip"].includes(i.type ?? "")).map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}
-  />
+  >
+    <LiveRoutes />
+  </CollectionPage>
 );
 
 export function Dhcp() {

@@ -50,7 +50,9 @@ Write a function that only looks at its input, and add it to `features` in
   not wait for it, and goes on when it does not start. Put unit files in `packaging/units` and
   restrict what they may do.
 
-Rules that let traffic reach the firewall itself go in `inputRules`. Traffic
+Rules that let traffic reach the firewall itself go in `inputRules`. In the
+input and forward chains an interface in a VRF shows as `meta sdifname`, not
+`iifname`, so write the match with `from()` in `internal/render/vrf.go`. Traffic
 through the firewall is only ever allowed by a policy between zones. Do not add
 a second nftables table that decides about traffic, and do not let another
 program write to the table `inet ngfw`.
@@ -59,7 +61,7 @@ Connection and packet marks are shared, so always set them with a mask:
 
 | Bits | Used by |
 | --- | --- |
-| `0xff000000` | Policy routing, with rule priorities 500 to 999 |
+| `0xff000000` | Policy routing, with rule priorities 500 to 999 and 32770 |
 | `0x00070000` | Inspection |
 | `0x00300000` | Whether the app of a connection is known |
 | `0x00003fff` | The app of a packet on its way through the forward chain |

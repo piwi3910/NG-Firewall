@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 cat >"$work/inside" <<INSIDE
 #!/bin/bash
 mount -t tmpfs tmpfs /run; mkdir -p /run/netns
-for m in nf_flow_table nf_flow_table_inet nft_flow_offload ppp_generic pppoe veth 8021q nf_conntrack nft_ct nft_fib_inet nft_reject_inet nft_masq nft_queue nfnetlink_queue nft_log nfnetlink_log sch_cake ifb act_mirred cls_matchall bonding wireguard xfrm_interface esp4 esp6 tun; do modprobe \$m || echo "no module \$m"; done
+for m in nf_flow_table nf_flow_table_inet nft_flow_offload ppp_generic pppoe veth 8021q nf_conntrack nft_ct nft_fib_inet nft_reject_inet nft_masq nft_queue nfnetlink_queue nft_log nfnetlink_log sch_cake ifb act_mirred cls_matchall bonding wireguard xfrm_interface esp4 esp6 tun vrf; do modprobe \$m || echo "no module \$m"; done
 [ -e /dev/ppp ] || mknod /dev/ppp c 108 0
 # The test adds a PPPoE account. It must not reach the machine around.
 cp -a /etc/ppp /tmp/ppp && mount --bind /tmp/ppp /etc/ppp

@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -105,18 +106,24 @@ func (n *nft) identify(decide []string) {
 // Which policy will decide is not known yet, so this looks at the zones.
 func (n *nft) inspectWaiting(zones map[string]api.Zone, modes []api.IpsMode) {
 	for i, m := range modes {
-		var ways []string
+		ways := map[string][]string{} // by how rules name where a packet comes in
+		add := func(from, to string) {
+			in, w := "iifname", fmt.Sprintf("%q . %q", from, to)
+			if n.vrfOf[from] != "" {
+				in = "meta sdifname"
+			}
+			if !slices.Contains(ways[in], w) {
+				ways[in] = append(ways[in], w)
+			}
+		}
 		for _, p := range n.c.Policies {
 			if model.Bool(p.Disabled) || p.To == model.Firewall || model.PolicyIps(n.c, p) != m {
 				continue
 			}
 			for _, a := range zones[p.From].Interfaces {
 				for _, b := range zones[p.To].Interfaces {
-					for _, w := range []string{fmt.Sprintf("%q . %q", a, b), fmt.Sprintf("%q . %q", b, a)} {
-						if !slices.Contains(ways, w) {
-							ways = append(ways, w)
-						}
-					}
+					add(a, b)
+					add(b, a)
 				}
 			}
 		}
@@ -126,7 +133,9 @@ func (n *nft) inspectWaiting(zones map[string]api.Zone, modes []api.IpsMode) {
 		n.line("  chain waiting_%s {", m)
 		n.line("    type filter hook forward priority filter + %d; policy accept;", i+2)
 		// Without the engine this goes on. The policy decides about the rest.
-		n.line("    ct mark and 0x%08x == 0x%08x iifname . oifname { %s } queue flags bypass to %s", appMask, appWaiting, strings.Join(ways, ", "), queueRange(m, "-"))
+		for _, in := range slices.Sorted(maps.Keys(ways)) {
+			n.line("    ct mark and 0x%08x == 0x%08x %s . oifname { %s } queue flags bypass to %s", appMask, appWaiting, in, strings.Join(ways[in], ", "), queueRange(m, "-"))
+		}
 		n.line("  }")
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
@@ -32,6 +33,8 @@ var operational = []command{
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
 		leaf("objects", "Current contents of the address objects"),
+		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
+		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
 		leaf("traffic", "Traffic of each inside device now"),
@@ -135,6 +138,18 @@ var configuration = []command{
 
 func init() {
 	configuration[slices.IndexFunc(configuration, func(c command) bool { return c.word == "run" })].next = operational[:1]
+}
+
+// tableArg offers the names of routing tables.
+func (c *CLI) tableArg(ws []string) []Option {
+	if len(ws) > 0 {
+		return nil
+	}
+	out := []Option{{"main", "The main routing table"}}
+	for _, v := range model.List(c.draft.Config.Vrfs) {
+		out = append(out, Option{v.Name, "VRF"})
+	}
+	return out
 }
 
 func numberArg(*CLI, []string) []Option { return []Option{{"<number>", "From show history"}} }
