@@ -3,7 +3,6 @@ package traffic
 import (
 	"encoding/binary"
 	"testing"
-	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
@@ -94,12 +93,28 @@ func TestLogWaitsForDecryption(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 
+	// An alert can come while the proxy still has to tell, also of a
+	// connection that is not listed.
+	l, _ = Open(t.TempDir())
+	l.packet(append(attribute(attrPrefix, []byte("d open allow\x00")), attribute(attrPayload, packet())...), map[uint32]string{})
+	alert, c, _ := l.alert([]byte(`{"event_type":"alert","src_ip":"192.0.2.1","src_port":80,"dest_ip":"10.0.0.2","dest_port":1000,"proto":"TCP","alert":{"action":"blocked","signature_id":7}}`))
+	if !l.explain(&alert, c) {
+		t.Fatal("no policy found")
+	}
+	l.finish(alert, c)
+	if got := l.Find(Query{Limit: 10}); len(got) != 0 {
+		t.Fatalf("an alert did not wait: %+v", got)
+	}
+	l.Decrypted(report)
+	if got := l.Find(Query{Limit: 10}); len(got) != 1 || got[0].Kind != api.EventKindIps || got[0].Decryption == nil || *got[0].Policy != "open" {
+		t.Fatalf("got %+v", got)
+	}
+
 	// The proxy can be faster than the kernel. A connection it stopped was not allowed.
 	l, _ = Open(t.TempDir())
 	report.Result, report.Reason = api.DecryptionResultStopped, "why"
 	l.Decrypted(report)
 	l.packet(first, map[uint32]string{})
-	time.Sleep(2 * ownerDelay)
 	if got := l.Find(Query{Limit: 10}); len(got) != 1 || *got[0].Action != api.EventActionDeny || *got[0].DecryptionReason != "why" {
 		t.Fatalf("got %+v", got)
 	}

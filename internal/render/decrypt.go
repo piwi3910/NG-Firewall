@@ -174,7 +174,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 // what it did, so a policy that logs waits for that.
 func (n *nft) redirect(p api.Policy) string {
 	mode := model.PolicyIps(n.c, p)
-	kind := "I"
+	kind := "d"
 	if model.Bool(p.Log) {
 		kind = "D"
 	}

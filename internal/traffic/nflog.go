@@ -191,7 +191,11 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	} else {
 		l.Own(c, policy, in, out)
 	}
-	if w[0] == "I" {
+	switch w[0] {
+	case "I":
+		return
+	case "d": // at the decrypting proxy, and not listed
+		l.decide(c)
 		return
 	}
 	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)

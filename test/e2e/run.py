@@ -1025,12 +1025,12 @@ def t_decrypt():
     finally:
         for p in mine: p.terminate()
         for p in mine: p.wait()
+        def undo(c):
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "open")]
+            c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("eight", "me")]
+            c["ips"] = c["decryption"] = None
+        commit(undo)
     assert "5310" not in sh("ip rule", "fw").stdout, "the proxy left its routes"
-    def undo(c):
-        c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "open")]
-        c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("eight", "me")]
-        c["ips"] = c["decryption"] = None
-    commit(undo)
 
 
 def t_fast():

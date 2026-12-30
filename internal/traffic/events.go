@@ -37,6 +37,9 @@ type Conn struct {
 	SrcPort, DstPort int
 }
 
+// back is how the packets of an answer look.
+func (c Conn) back() Conn { return Conn{c.Protocol, c.Dest, c.Source, c.DstPort, c.SrcPort} }
+
 type owner struct {
 	policy, in, out string
 	decrypted       *decrypt.Report
@@ -57,13 +60,15 @@ type Log struct {
 	// the oldest without looking at each.
 	before map[Conn]owner
 	// undecided has the events of connections that are at the decrypting proxy.
-	undecided map[Conn]*api.Event
+	undecided map[Conn]*waiting
+	// early has what the proxy said about connections not seen yet.
+	early map[Conn]*decrypt.Report
 }
 
 // Open reads the latest events from dir and continues there. The log also works
 // after an error, but only in memory.
 func Open(dir string) (*Log, error) {
-	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*api.Event{}}
+	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*waiting{}, early: map[Conn]*decrypt.Report{}}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return l, err
 	}
@@ -158,9 +163,8 @@ func (l *Log) Own(c Conn, policy, in, out string) {
 func (l *Log) owner(c Conn) (owner, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	back := Conn{c.Protocol, c.Dest, c.Source, c.DstPort, c.SrcPort}
 	for _, m := range []map[Conn]owner{l.owners, l.before} {
-		for _, k := range []Conn{c, back} {
+		for _, k := range []Conn{c, c.back()} {
 			if o, ok := m[k]; ok {
 				return o, true
 			}

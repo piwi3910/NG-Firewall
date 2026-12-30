@@ -9,68 +9,94 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 )
 
-// undecidedFor is how long an event waits for the decrypting proxy, which
-// first has to reach the server. Then it is written without the result.
+// undecidedFor is how long the events of a connection wait for the decrypting
+// proxy, which first has to reach the server. Then they are written without the
+// result. A result waits as long for the policy: the kernel collects reports
+// for a moment before it sends them, so the proxy can be faster.
 const undecidedFor = 30 * time.Second
 
-// decide keeps the event of a connection until the proxy tells what it did.
-func (l *Log) decide(c Conn, e api.Event) {
+// waiting has the events of a connection that is at the proxy.
+type waiting struct{ events []api.Event }
+
+// decide keeps the events of a connection until the proxy tells what it did.
+func (l *Log) decide(c Conn, es ...api.Event) {
+	w := &waiting{es}
 	l.mu.Lock()
-	for _, m := range []map[Conn]owner{l.owners, l.before} {
-		if o := m[c]; o.decrypted != nil {
-			l.mu.Unlock()
-			decrypted(&e, o.decrypted)
-			l.Add(e)
-			return
-		}
-	}
-	l.undecided[c] = &e
+	r := l.early[c]
+	delete(l.early, c)
+	before := l.undecided[c] // of an older connection with the same ports
+	l.undecided[c] = w
 	l.mu.Unlock()
+	if before != nil {
+		l.write(before.events, nil, "")
+	}
+	if r != nil {
+		l.Decrypted(*r)
+		return
+	}
 	time.AfterFunc(undecidedFor, func() {
 		l.mu.Lock()
-		late := l.undecided[c] == &e
+		late := l.undecided[c] == w
 		if late {
 			delete(l.undecided, c)
 		}
 		l.mu.Unlock()
 		if late {
-			l.Add(e)
+			l.write(w.events, nil, "")
 		}
 	})
+}
+
+// joins lets an alert wait together with the other events of its connection.
+func (l *Log) joins(c Conn, e api.Event) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, k := range []Conn{c, c.back()} {
+		if w := l.undecided[k]; w != nil {
+			w.events = append(w.events, e)
+			return true
+		}
+	}
+	return false
 }
 
 // Decrypted takes what the proxy did with a connection.
 func (l *Log) Decrypted(r decrypt.Report) {
 	c := Conn{"tcp", r.Source, r.Dest, r.SourcePort, r.DestPort}
-	if !l.settle(c, r) {
-		// The kernel collects reports for a moment before it sends them, so
-		// this can come before the policy of the connection.
-		time.AfterFunc(ownerDelay, func() { l.settle(c, r) })
-	}
-}
-
-func (l *Log) settle(c Conn, r decrypt.Report) bool {
 	via := throughInterface(r.Via)
 	l.mu.Lock()
+	w := l.undecided[c]
+	if w == nil {
+		l.early[c] = &r
+		l.mu.Unlock()
+		time.AfterFunc(undecidedFor, func() {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			if l.early[c] == &r {
+				delete(l.early, c)
+			}
+		})
+		return
+	}
+	delete(l.undecided, c)
 	o, ok := l.owners[c]
 	if !ok {
-		o, ok = l.before[c]
-	}
-	if !ok {
-		l.mu.Unlock()
-		return false
+		o = l.before[c]
 	}
 	o.decrypted, o.out = &r, via
 	l.owners[c] = o
-	e := l.undecided[c]
-	delete(l.undecided, c)
 	l.mu.Unlock()
-	if e != nil {
-		e.Out = optional(via)
-		decrypted(e, &r)
-		l.Add(*e)
+	l.write(w.events, &r, via)
+}
+
+func (l *Log) write(es []api.Event, r *decrypt.Report, via string) {
+	for _, e := range es {
+		if r != nil {
+			e.Out = optional(via)
+			decrypted(&e, r)
+		}
+		l.Add(e)
 	}
-	return true
 }
 
 func decrypted(e *api.Event, r *decrypt.Report) {
