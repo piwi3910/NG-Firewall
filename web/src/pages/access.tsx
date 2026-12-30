@@ -11,6 +11,7 @@ export const roles = [
   { value: "operator", label: "Operator: everything except users, sign-in and the SSH bastion" },
   { value: "viewer", label: "Viewer: look only" },
   { value: "updater", label: "Updater: change dynamic objects only" },
+  { value: "metrics", label: "Metrics: read the measurements only" },
 ];
 
 const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dots, dashes, underscores and @" };

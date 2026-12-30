@@ -1015,6 +1015,33 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Event' }
         default: { $ref: '#/components/responses/Error' }
+  /metrics:
+    get:
+      operationId: getMetrics
+      tags: [status]
+      summary: Measurements in the text format of Prometheus
+      description: Works with an API token. The role metrics allows this and nothing else.
+      responses:
+        '200':
+          description: Measurements
+          content:
+            text/plain:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+  /status/telemetry:
+    get:
+      operationId: getTelemetryStatus
+      tags: [status]
+      summary: Whether log servers, flow collectors and OpenTelemetry receive what is sent
+      responses:
+        '200':
+          description: Destinations in use
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TelemetryStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /apps:
     get:
       operationId: getApps
@@ -1521,6 +1548,17 @@ components:
         mac: { type: string }
         hostname: { type: string }
         expires: { type: string, format: date-time }
+    TelemetryStatus:
+      type: object
+      required: [name, type, state, sent, lost]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [log-server, flow-collector, open-telemetry] }
+        state: { type: string, enum: [waiting, working, fault], description: Waiting until there is something to send }
+        sent: { type: integer, format: int64, description: 'Log entries, flow records or measurements sent since the start of the firewall or the last change of this destination' }
+        lost: { type: integer, format: int64, description: Not sent because the destination was away for too long or refused them }
+        lastSent: { type: string, format: date-time }
+        error: { type: string, description: Why sending fails now }
     AppCatalog:
       type: object
       required: [apps, categories]
@@ -2085,6 +2123,7 @@ components:
           description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
         signIn: { $ref: '#/components/schemas/SignIn' }
+        telemetry: { $ref: '#/components/schemas/Telemetry' }
         bastion: { $ref: '#/components/schemas/Bastion' }
         sshServers:
           type: array
@@ -2241,11 +2280,11 @@ components:
         error: { type: string, description: Why the firewall could not be asked }
     Role:
       type: string
-      enum: [admin, operator, viewer, updater]
+      enum: [admin, operator, viewer, updater, metrics]
       description: |
         What a user may do. admin does everything, operator does everything except users, sign-in and
-        the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-        the firewall
+        the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+        the measurements. Without a role a user cannot manage the firewall
     User:
       type: object
       required: [name]
@@ -3478,3 +3517,97 @@ components:
         weight: { type: integer, minimum: 1, maximum: 256, description: Share of the work compared with the others. Empty means 1 }
         backup: { type: boolean, description: Only use it when all others are down }
         disabled: { type: boolean, description: Send it no traffic }
+    Telemetry:
+      type: object
+      description: Send logs, measurements and flow records to monitoring tools, and answer SNMP
+      properties:
+        logServers:
+          type: array
+          x-cli-name: log-server
+          x-cli-key: name
+          description: Syslog servers that get log entries
+          items: { $ref: '#/components/schemas/LogServer' }
+        flowCollectors:
+          type: array
+          x-cli-name: flow-collector
+          x-cli-key: name
+          description: Programs that analyse traffic from IPFIX flow records
+          items: { $ref: '#/components/schemas/FlowCollector' }
+        openTelemetry: { $ref: '#/components/schemas/OpenTelemetry' }
+        snmp: { $ref: '#/components/schemas/Snmp' }
+    LogKind:
+      type: string
+      enum: [policy, ips, system, audit, connection]
+    LogServer:
+      type: object
+      required: [name, host, protocol]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Send nothing }
+        host: { type: string, default: '', description: Host name or address of the server }
+        protocol: { type: string, enum: [tls, tcp, udp], default: tls, description: Only tls hides the log from others on the way }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Empty means 6514 for tls, 601 for tcp and 514 for udp' }
+        certificate: { type: string, description: 'Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities' }
+        kinds:
+          type: array
+          x-cli-name: kind
+          description: 'What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
+          items: { $ref: '#/components/schemas/LogKind' }
+    FlowCollector:
+      type: object
+      required: [name, host]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Send nothing }
+        host: { type: string, default: '', description: Host name or address of the collector }
+        port: { type: integer, minimum: 1, maximum: 65535, description: UDP port. Empty means 4739 }
+    OpenTelemetry:
+      type: object
+      description: Send measurements and logs to an OpenTelemetry collector or a cloud service
+      properties:
+        enabled: { type: boolean, description: Send }
+        url: { type: string, description: 'Address for OTLP over HTTP without /v1/metrics, such as https://collector.example.com:4318' }
+        authorization: { type: string, format: password, description: 'Value of the Authorization header, such as Bearer and a key' }
+        certificate: { type: string, description: 'Certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities' }
+        intervalSeconds: { type: integer, x-cli-name: interval, minimum: 10, maximum: 3600, description: Time between measurements in seconds. Empty means 60 }
+        noMetrics: { type: boolean, x-cli-name: no-metrics, description: Do not send measurements }
+        logs:
+          type: array
+          x-cli-name: log
+          description: Kinds of log entries to send. Empty means none
+          items: { $ref: '#/components/schemas/LogKind' }
+    Snmp:
+      type: object
+      description: Answer monitoring programs over SNMP. They can only read
+      properties:
+        enabled: { type: boolean, description: Answer SNMP }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones that may ask
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects that may ask. Empty means everyone in these zones
+          items: { type: string }
+        users:
+          type: array
+          x-cli-name: user
+          x-cli-key: name
+          description: Users of SNMP version 3, which encrypts
+          items: { $ref: '#/components/schemas/SnmpUser' }
+        community: { type: string, format: password, description: 'Password for SNMP version 2c. It travels unencrypted, so use version 3 users where you can. Empty turns version 2c off' }
+        location: { type: string, description: Where this firewall is }
+        contact: { type: string, description: Who looks after it }
+    SnmpUser:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        password: { type: string, format: password, description: 'Password for authentication with SHA-256, at least 8 characters' }
+        encryptionPassword: { type: string, format: password, x-cli-name: encryption-password, description: Password for encryption with AES-128. Empty means the same password }

@@ -24,6 +24,9 @@ const (
 type Log struct {
 	path string
 	mu   sync.Mutex
+
+	// OnAdd gets every new entry. It must return quickly.
+	OnAdd func(api.AuditEntry)
 }
 
 // New returns the record kept at path.
@@ -52,6 +55,9 @@ func (l *Log) Add(e api.AuditEntry) {
 		}
 	}
 	slog.Info("audit", args...)
+	if l.OnAdd != nil {
+		l.OnAdd(e)
+	}
 	b, err := json.Marshal(e)
 	if err != nil {
 		slog.Error("cannot write the audit record", "error", err)
