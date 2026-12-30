@@ -5,6 +5,7 @@ package model
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
@@ -83,27 +84,38 @@ func Normalize(c *Config) {
 
 // MaskSecrets hides stored secrets.
 func MaskSecrets(c Config) Config {
-	c = Clone(c)
-	for i := range c.Interfaces {
-		if Str(c.Interfaces[i].Password) != "" {
-			c.Interfaces[i].Password = Ptr(SecretMask)
-		}
-	}
-	return c
+	return withSecrets(c, func([]string, string) string { return SecretMask })
 }
 
-// RestoreSecrets puts the secrets of old back where c only has the mask.
+// RestoreSecrets puts the secrets of old back where c only has the mask. A
+// mask without a stored secret becomes empty.
 func RestoreSecrets(c *Config, old Config) {
-	for i := range c.Interfaces {
-		n := &c.Interfaces[i]
-		if Str(n.Password) != SecretMask {
-			continue
+	stored := map[string]string{}
+	withSecrets(old, func(path []string, v string) string {
+		stored[strings.Join(path, "\x00")] = v
+		return v
+	})
+	*c = withSecrets(*c, func(path []string, v string) string {
+		if v == SecretMask {
+			return stored[strings.Join(path, "\x00")]
 		}
-		n.Password = nil
-		if j := slices.IndexFunc(old.Interfaces, func(o api.Interface) bool { return o.Name == n.Name }); j >= 0 {
-			n.Password = old.Interfaces[j].Password
-		}
+		return v
+	})
+}
+
+// withSecrets returns a copy of c with every secret changed by f.
+func withSecrets(c Config, f func(path []string, v string) string) Config {
+	m := toMap(c)
+	_ = schema.Secrets(m, func(path []string, v string) (string, error) { return f(path, v), nil })
+	b, err := json.Marshal(m)
+	if err != nil {
+		panic(err)
 	}
+	var out Config
+	if err := json.Unmarshal(b, &out); err != nil {
+		panic(err)
+	}
+	return out
 }
 
 // Diff lists what changed from a to b.
