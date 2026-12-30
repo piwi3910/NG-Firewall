@@ -9,7 +9,7 @@ Each has a host inside: hq-in, west-in and south-in. In the internet,
 198.51.100.7 answers, and 198.51.100.9 is what the lines are measured with.
 """
 import glob, http.client, json, os, shutil, socket, statistics, subprocess, sys, time, traceback
-from __main__ import args, has_flowtable, listen, named, pings, reaches, seen_as, sh, spawn, tmp, wait
+from __main__ import args, bins, has_flowtable, listen, named, pings, reaches, seen_as, sh, spawn, tmp, wait
 
 NET = "inet"
 LAN = {"hq": "10.1.0", "west": "10.2.0", "south": "10.3.0"}
@@ -340,6 +340,56 @@ def t_through_hub():
     assert seen_as("west-in", "198.51.100.7", 80) == "198.18.3.2"
 
 
+@explained
+def t_mobile_line():
+    "a 4G modem works as a line and as a backup, and traffic that must use another line never takes it"
+    if not (os.path.exists(f"{bins}/fakemodem") and shutil.which("dbus-daemon")):
+        raise RuntimeError("build fakemodem and install dbus-daemon first")
+    west = fw["west"]
+    before = west.api("GET", "/config/draft")["config"]
+    line = lambda to="198.51.100.7": seen_as("west-in", to, 80)
+    sh(f"ip link add wwan0 netns west type veth peer name west-cell netns {NET}")
+    sh("ip addr add 100.64.9.1/24 dev west-cell", NET); sh("ip link set west-cell up", NET)
+    modem = spawn([f"{bins}/fakemodem"], "west", "fakemodem-west")
+    def f(c):
+        c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"pin": "1234"}})
+        named(c["zones"], "outside")["interfaces"].append("wwan0")
+        c["addresses"].append({"name": "only-cell", "type": "static", "values": ["198.51.100.8"]})
+        c["policyRoutes"] = [{"name": "cell", "from": "inside", "destinations": ["only-cell"], "lines": ["cell"], "strict": True}]
+        c["sdwan"]["lines"].append({"name": "cell", "interface": "wwan0", "number": 3, "targets": ["198.51.100.9"]})
+        c["sdwan"]["defaultLines"] = ["fiber", "lte", "cell"]
+    west.commit(f)
+    wait(lambda: west.line("cell")["state"] == "up", "the mobile line", 60)
+    wait(lambda: line("198.51.100.8") == "100.64.9.2", "the policy route over the mobile line", 15)
+    assert line() == "198.18.3.2", line()
+    # A new data connection takes the address and all routes away for a moment.
+    modem.terminate(); modem.wait()
+    wait(lambda: west.line("cell")["state"] == "down", "the mobile line to fail", 30)
+    modem = spawn([f"{bins}/fakemodem"], "west", "fakemodem-west")
+    wait(lambda: west.line("cell")["state"] == "up" and line("198.51.100.8") == "100.64.9.2", "the mobile line again", 60)
+    cut("west-fiber"); cut("west-lte")
+    wait(lambda: line() == "100.64.9.2", "the mobile line to take over", 30)
+    cut("west-fiber", False); cut("west-lte", False)
+    wait(lambda: line() == "198.18.3.2", "the first line again", 30)
+    # Without SD-WAN it takes over while a monitor is down. Nothing listens there.
+    def g(c):
+        del c["sdwan"]
+        c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
+        c["policies"] = [p for p in c["policies"] if "sites" not in (p["from"], p["to"])]
+        c["monitors"] = [{"name": "main", "type": "tcp", "target": "198.51.100.9", "port": 8199, "interface": "fiber", "intervalSeconds": 2, "failures": 2}]
+        named(c["interfaces"], "wwan0")["mobile"]["monitor"] = "main"
+        c["policyRoutes"] = [{"name": "never-cell", "from": "inside", "destinations": ["only-cell"], "gateway": "198.18.3.1", "strict": True}]
+    west.commit(g)
+    wait(lambda: line() == "100.64.9.2", "the takeover", 60)
+    assert line("198.51.100.8") == "198.18.3.2", "strict traffic left over the mobile connection"
+    assert reaches("west-in", "10.2.0.1", 443), "the firewall itself is out of reach"
+    west.commit(lambda c: (c.clear(), c.update(before)))
+    wait(lambda: line() == "198.18.3.2", "the main line", 30)
+    wait(lambda: all(t["measure"]["state"] == "up" for t in west.status()["tunnels"]), "the tunnels again", 60)
+    modem.terminate(); modem.wait()
+    sh("ip link del wwan0", "west")
+
+
 def stop():
     for f in fw.values():
         if f.networkd and f.networkd.poll() is None:
@@ -348,4 +398,4 @@ def stop():
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
 
 
-tests = (t_sites, t_line_down, t_quality, t_share, t_through_hub)
+tests = (t_sites, t_line_down, t_quality, t_share, t_mobile_line, t_through_hub)
