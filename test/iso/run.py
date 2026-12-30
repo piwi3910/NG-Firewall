@@ -169,6 +169,8 @@ def modules(con, token):
     time.sleep(60)
     for m in state().values():
         print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
+    # What stays in memory whatever happens, and files that can leave it.
+    print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*ngfw-platform.service/memory.stat')")[1], flush=True)
 
     con.run("systemctl stop ngfw-platform")
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
@@ -177,9 +179,12 @@ def modules(con, token):
     def off(c):
         c["containers"] = c["ips"] = None
         c["policies"][0]["ips"] = None
-    print(f"switching off took {change(token, off):.1f} seconds", flush=True)
-    code, out = con.run("pgrep -af 'k3s|containerd|/pause|suricata'")
-    assert code != 0, "still running after switching it off: " + out
+    took = change(token, off)
+    start = time.time()
+    # The commit does not wait for Kubernetes to end.
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
+    print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
+    assert took < 5, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
