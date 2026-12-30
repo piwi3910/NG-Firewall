@@ -1,0 +1,129 @@
+package monitor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+func config() model.Config {
+	return model.Config{
+		Monitors: &[]api.Monitor{{Name: "isp", Type: api.MonitorTypePing, Target: "192.0.2.1", OnDown: &[]string{"tell"}, OnUp: &[]string{"tell"}}},
+		Actions:  &[]api.Action{{Name: "tell", Type: api.ActionTypeAlert, Text: model.Ptr("Call the provider")}},
+		Routes:   []api.Route{{Destination: "0.0.0.0/0", Gateway: "192.0.2.1", Monitor: model.Ptr("isp")}},
+	}
+}
+
+func TestStateChangesAfterSeveralResultsInARow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var got []events.Event
+		events.Subscribe(func(e events.Event) { got = append(got, e) })
+		var broken atomic.Bool
+		var routes atomic.Int32
+		m := New(false)
+		m.test = func(context.Context, api.Monitor) error {
+			if broken.Load() {
+				return errors.New("no answer")
+			}
+			return nil
+		}
+		m.Running(config())
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go m.Run(ctx, nil, func() { routes.Add(1) })
+		time.Sleep(15 * time.Second)
+		if s := m.Status(); !s[0].Up || !s[0].Tested {
+			t.Fatalf("got %+v", s)
+		}
+		broken.Store(true)
+		time.Sleep(20 * time.Second)
+		if m.Down("isp") {
+			t.Fatal("down after two failures")
+		}
+		time.Sleep(10 * time.Second)
+		if !m.Down("isp") || routes.Load() != 1 {
+			t.Fatal("not down after three failures")
+		}
+		// A commit that changes something else keeps the state.
+		c := config()
+		c.System.Hostname = "edge"
+		m.Running(c)
+		if !m.Down("isp") {
+			t.Fatal("a commit lost the state")
+		}
+		broken.Store(false)
+		time.Sleep(30 * time.Second)
+		if m.Down("isp") || routes.Load() != 2 {
+			t.Fatal("not up again")
+		}
+		var kinds []string
+		for _, e := range got {
+			kinds = append(kinds, e.Kind)
+		}
+		if !slices.Equal(kinds, []string{"monitor-down", "monitor-up"}) || !strings.HasSuffix(got[0].Text, "Call the provider") {
+			t.Errorf("got %+v", got)
+		}
+		cancel()
+		synctest.Wait()
+	})
+}
+
+func TestDue(t *testing.T) {
+	at := func(s string) time.Time {
+		v, err := time.Parse("2006-01-02 15:04", s) // a Wednesday
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	nightly := api.Schedule{Time: model.Ptr("04:30"), Days: &[]api.ScheduleDays{api.ScheduleDaysWednesday}}
+	often := api.Schedule{EveryMinutes: model.Ptr(90)}
+	for _, c := range []struct {
+		s    api.Schedule
+		t    string
+		want bool
+	}{
+		{nightly, "2026-12-30 04:30", true},
+		{nightly, "2026-12-30 04:31", false},
+		{nightly, "2026-12-31 04:30", false},
+		{often, "2026-12-30 00:00", true},
+		{often, "2026-12-30 03:00", true},
+		{often, "2026-12-30 02:00", false},
+		{api.Schedule{EveryMinutes: model.Ptr(1), Disabled: model.Ptr(true)}, "2026-12-30 00:00", false},
+	} {
+		if got := due(c.s, at(c.t)); got != c.want {
+			t.Errorf("%+v at %s: got %v", c.s, c.t, got)
+		}
+	}
+}
+
+func TestWebhook(t *testing.T) {
+	var got map[string]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+	}))
+	m := New(false)
+	a := api.Action{Name: "chat", Type: api.ActionTypeWebhook, Url: model.Ptr(srv.URL + "/s3cret")}
+	if err := m.do(t.Context(), a, "edge", "monitor-down", "isp", "Monitor isp is down"); err != nil {
+		t.Fatal(err)
+	}
+	if got["text"] != "edge: Monitor isp is down" || got["kind"] != "monitor-down" {
+		t.Errorf("got %v", got)
+	}
+	srv.Close()
+	if err := m.do(t.Context(), a, "edge", "monitor-down", "isp", ""); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("the error must not show the address: %v", err)
+	}
+}
