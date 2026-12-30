@@ -75,19 +75,29 @@ def api(method, path, body=None, token=None):
 
 
 class Console:
+    last = None
+
     def __init__(self):
+        Console.last = self
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(W("serial"))
         self.n = 0
 
     def login(self):
-        self.s.sendall(b"\n")
-        wait("the login prompt", lambda: "login:" in log(), 60)
-        start = len(log())
-        self.s.sendall(b"root\n")
-        wait("the password prompt", lambda: "assword:" in log()[start:], 60)
+        # The login screen is drawn again when its text changes, which loses
+        # what was typed before.
+        for _ in range(6):
+            time.sleep(3)
+            start = len(log())
+            self.s.sendall(b"root\n")
+            try:
+                wait("the password prompt", lambda: "assword:" in log()[start:], 15)
+                break
+            except RuntimeError:
+                pass
         self.s.sendall(PASSWORD.encode() + b"\n")
         time.sleep(3)
+        self.run("true", 20)
 
     def run(self, cmd, seconds=90):
         self.n += 1
@@ -136,6 +146,8 @@ def main():
         api("POST", "/setup", {"code": code, "password": ADMIN})
         token = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
         st = api("GET", "/status", token=token)
+        con = Console()
+        con.login()
         assert not st.get("fault"), st
         ifs = wait("an address from the provider", lambda: [i for i in api("GET", "/status/interfaces", token=token) if any(a.startswith("10.0.2.") for a in i["addresses"])], 60)
         print("outside:", ifs[0]["name"], ifs[0]["addresses"], flush=True)
@@ -145,8 +157,6 @@ def main():
         draft["config"]["zones"].append({"name": "from-api", "interfaces": []})
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
-        con = Console()
-        con.login()
         code, out = con.run("ngfw show configuration")
         assert code == 0 and "from-api" in out, out
         # And the reverse.
@@ -178,6 +188,14 @@ def main():
         code, out = con.run("systemctl is-active ngfw-rules")
         assert code == 0, out
         print("PASS", flush=True)
+    except Exception:
+        if Console.last and vm.poll() is None:
+            try:
+                for c in ("systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u ngfwd -n 30 --no-pager"):
+                    print("----", c, Console.last.run(c, 30)[1], flush=True)
+            except Exception as e:
+                print("no details:", e)
+        raise
     finally:
         if vm.poll() is None:
             vm.terminate()

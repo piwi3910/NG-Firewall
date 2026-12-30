@@ -802,6 +802,8 @@ export interface components {
             prefixFrom?: string;
             /** @description Which /64 of the prefix to use here. Empty picks the VLAN number, or a free one */
             prefixId?: number;
+            /** @description Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way */
+            anySource?: boolean;
         };
         Zone: {
             name: components["schemas"]["Name"];

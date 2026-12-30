@@ -122,6 +122,7 @@ export function Interfaces() {
         },
         { key: "prefixId", label: "IPv6 network number", type: "number", placeholder: "Automatic", show: (i) => Boolean(i.prefixFrom) && i.mode === "static" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
+        { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
       ]}
     />
   );

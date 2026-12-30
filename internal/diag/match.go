@@ -89,6 +89,10 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 			return decide("allow", "The firewall itself sends this. Policies are for traffic through the firewall")
 		}
 		in = h.Interface
+	} else if i, _ := model.FindInterface(c, in); !model.Bool(i.AnySource) {
+		if h, err := route(q.Source); err != nil || h.Interface != in {
+			step("No best route to the sender leads out of %s. Unless another route does, the packet is dropped as forged. The setting any source of the interface allows it", in)
+		}
 	}
 	from := zoneOf(in)
 	if from == "" {

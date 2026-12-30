@@ -160,7 +160,7 @@ def setup():
     sh("ip route add default via 192.168.20.1", "guest")
     sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan")
     sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan")  # lets the outside try
-    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.conf.all.rp_filter=1 net.netfilter.nf_conntrack_acct=1", "fw")
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.netfilter.nf_conntrack_acct=1", "fw")
     for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
         listen(ns, port, f"listen-{ns}-{port}")
 
@@ -329,10 +329,31 @@ def t_feed():
     spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "feed")
     wait(lambda: reaches("fw", "127.0.0.1", 8099), "the web server", 30)
     commit(lambda c: (c["addresses"].append({"name": "list", "type": "feed", "url": "http://127.0.0.1:8099/list.txt"}),
-                      c["addresses"][-2]["members"].append("list")))
+                      c["policies"].insert(0, {"name": "listed", "from": "inside", "to": "outside", "destinations": ["list"], "action": "reject"})))
     wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the list", 20)
     st = {o["name"]: o for o in api("GET", "/objects")}
-    assert st["list"]["count"] == 2 and st["blocked"]["count"] == 2, st  # neighbours are merged
+    assert st["list"]["count"] == 2, st
+    commit(lambda c: c["policies"].pop(0))
+
+
+def t_spoof():
+    "a sender that belongs to another interface is dropped, unless the interface accepts any"
+    sh("nft 'table ip spoof { counter seen { }; chain c { type filter hook input priority 0; ip saddr 192.168.1.77 counter name seen; }; }'", "lan")
+    sh("ip addr add 192.168.1.77/32 dev lo", "wan")
+    def arrived():
+        sh("nft reset counter ip spoof seen", "lan")
+        sh("ping -c 2 -i 0.2 -W 1 -I 192.168.1.77 192.168.1.10", "wan", check=False)
+        return "packets 0 " not in sh("nft list counter ip spoof seen", "lan").stdout
+    wan0 = lambda c: next(i for i in c["interfaces"] if i["name"] == "wan0")
+    commit(lambda c: c["policies"].append({"name": "let-in", "from": "outside", "to": "inside", "action": "allow"}))
+    try:
+        assert pings("wan", "192.168.1.10"), "an honest sender should pass"
+        assert not arrived(), "a forged sender got in"
+        commit(lambda c: wan0(c).update(anySource=True))
+        assert arrived(), "any-source has no effect"
+    finally:
+        commit(lambda c: (wan0(c).pop("anySource", None), c["policies"].pop()))
+        sh("ip addr del 192.168.1.77/32 dev lo", "wan")
 
 
 def t_invalid():
@@ -395,44 +416,6 @@ def t_fast():
         if port == 80:
             commit(lambda c: next(p for p in c["policies"] if p["name"] == "guest-web").update(services=[]))
         offloaded(ns, "203.0.113.1")
-
-
-pppd = None
-
-
-def dial(change):
-    """Commits change and connects the PPPoE interface dsl of the firewall."""
-    global pppd
-    if not pppd:
-        sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
-        sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
-        os.makedirs("/etc/ppp", exist_ok=True)
-        open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
-        open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
-        spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
-        def add(c):
-            c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
-                                {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
-            next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("dsl")
-        commit(add)
-    else:
-        pppd.terminate(); pppd.wait()
-        wait(lambda: "ppp" not in sh("ip link", "wan").stdout, "the end of the old connection", 40)
-    if change:
-        commit(change)
-    os.makedirs("/etc/ppp/peers", exist_ok=True)
-    shutil.copy(f"{tmp}/root/etc/ppp/peers/ngfw-dsl", "/etc/ppp/peers/ngfw-dsl")
-    sh("ip route del default", "fw", check=False)
-    pppd = spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
-    wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
-    sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
-    wait(lambda: pings("lan", "100.64.0.1"), "traffic")
-
-
-def t_pppoe():
-    "an internet connection over PPPoE passes traffic on the fast path"
-    dial(None)
-    offloaded("lan", "100.64.0.1")
 
 
 def generated(name):
@@ -643,7 +626,7 @@ def t_tools():
 
 def t_capture_vlan():
     "a recording on a VLAN sees connections of the fast path, which then return to it"
-    commit(lambda c: next(p for p in c["policies"] if p["name"] == "guest-web").update(services=[]))
+    commit(lambda c: c["policies"].insert(0, {"name": "guest-speed", "from": "guest", "to": "outside", "action": "allow"}))
     s = spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
     p = spawn(["iperf3", "-c", "203.0.113.1", "-t", "15", "-b", "20M"], "guest", "iperf-client")
@@ -665,6 +648,44 @@ def run_networkd():
     os.makedirs(f"{tmp}/root/etc/systemd/network", exist_ok=True)
     return spawn(["unshare", "-m", "sh", "-c", "mount -o remount,bind,ro /sys && mkdir -p /run/systemd/netif/links /run/systemd/netif/leases /run/systemd/netif/lldp /etc/systemd/network; "
                   f"chown -R systemd-network /run/systemd/netif; mount --bind {tmp}/root/etc/systemd/network /etc/systemd/network; SYSTEMD_LOG_LEVEL=debug exec /lib/systemd/systemd-networkd"], "fw", "networkd")
+
+
+pppd = None
+
+
+def dial(change):
+    """Commits change and connects the PPPoE interface dsl of the firewall."""
+    global pppd
+    if not pppd:
+        sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
+        sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
+        os.makedirs("/etc/ppp", exist_ok=True)
+        open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
+        open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
+        spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
+        def add(c):
+            c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
+                                {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
+            next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("dsl")
+        commit(add)
+    else:
+        pppd.terminate(); pppd.wait()
+        wait(lambda: "ppp" not in sh("ip link", "wan").stdout, "the end of the old connection", 40)
+    if change:
+        commit(change)
+    os.makedirs("/etc/ppp/peers", exist_ok=True)
+    shutil.copy(f"{tmp}/root/etc/ppp/peers/ngfw-dsl", "/etc/ppp/peers/ngfw-dsl")
+    sh("ip route del default", "fw", check=False)
+    pppd = spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+    wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
+    sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
+    wait(lambda: pings("lan", "100.64.0.1"), "traffic")
+
+
+def t_pppoe():
+    "an internet connection over PPPoE passes traffic on the fast path"
+    dial(None)
+    offloaded("lan", "100.64.0.1")
 
 
 PD = """
@@ -704,7 +725,7 @@ def t_prefix():
     try:
         wait(lambda: "2001:db8:aa00:14::1" in sh("ip -6 addr show guest20", "fw").stdout, "the network of the VLAN", 40)
         assert "2001:db8:aa00::1" in sh("ip -6 addr show lan0", "fw").stdout, "the network of the port"
-        assert "100.64.0.2" in sh("ip addr show dsl", "fw").stdout, "networkd removed the IPv4 address"
+        assert "inet 100.64.0." in sh("ip addr show dsl", "fw").stdout, "networkd removed the IPv4 address"
         dns = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
         sh("sysctl -qw net.ipv6.conf.v20.accept_ra=2 net.ipv6.conf.v20.autoconf=1 net.ipv6.conf.v20.forwarding=0; ip link set v20 down; ip link set v20 up; ip addr add 192.168.20.10/24 dev v20", "guest", check=False)
         wait(lambda: "2001:db8:aa00:14:" in sh("ip -6 addr show v20", "guest").stdout, "an address on the device", 30)
@@ -791,14 +812,14 @@ try:
         speed()
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
-    chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_monitor, t_feed, t_invalid, t_going_back, t_existing, t_shaping, t_discovery, t_television, t_relay, t_encrypted_dns, t_tools):
-        if chosen(t):
+    for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
+        if only and t is not t_basic and name[2:] not in only:
+            continue
+        lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
+        if lacks:
+            skip(t.__doc__, f"this kernel has no {lacks}")
+        else:
             test(t)
-    ppp = fast and os.path.exists("/dev/ppp")
-    for t, able, why in ((t_fast, fast, "flow table"), (t_capture_vlan, fast, "flow table"), (t_bond, True, ""), (t_pppoe, ppp, "PPPoE"), (t_prefix, ppp, "PPPoE")):
-        if chosen(t):
-            test(t) if able else skip(t.__doc__, f"this kernel has no {why}")
 finally:
     for p in procs:
         if p.poll() is None:

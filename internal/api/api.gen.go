@@ -939,6 +939,9 @@ type Interface struct {
 	// Addresses Address with prefix length, such as 192.168.1.1/24
 	Addresses *[]string `json:"addresses,omitempty"`
 
+	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
+	AnySource *bool `json:"anySource,omitempty"`
+
 	// BondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 	BondMode *InterfaceBondMode `json:"bondMode,omitempty"`
 
