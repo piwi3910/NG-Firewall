@@ -13,22 +13,29 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 )
 
-// Where the generated files go. Every file under NetworkDir and PeerDir whose
-// name starts with FilePrefix belongs to us and is removed when not generated.
+// Where the generated files go. Files that are no longer generated are removed:
+// everything in GeneratedDir, and in NetworkDir and PeerDir what has our prefix.
 const (
-	NetworkDir  = "/etc/systemd/network"
-	PeerDir     = "/etc/ppp/peers"
-	FilePrefix  = "10-ngfw-"
-	PeerPrefix  = "ngfw-"
-	DnsmasqFile = "/etc/ngfw/generated/dnsmasq.conf"
-	ChronyFile  = "/etc/chrony/ngfw.conf"
-	LeaseFile   = "/var/lib/ngfw/dhcp.leases"
+	NetworkDir   = "/etc/systemd/network"
+	PeerDir      = "/etc/ppp/peers"
+	FilePrefix   = "10-ngfw-"
+	PeerPrefix   = "ngfw-"
+	GeneratedDir = "/etc/ngfw/generated"
+	DnsmasqFile  = GeneratedDir + "/dnsmasq.conf"
+	ChronyFile   = "/etc/chrony/ngfw.conf"
+	LeaseFile    = "/var/lib/ngfw/dhcp.leases"
 )
 
 // File is a generated file.
 type File struct {
 	Content string
 	Mode    fs.FileMode
+}
+
+// Unit is a systemd unit and the generated files it reads.
+type Unit struct {
+	Name  string
+	Files []string
 }
 
 // Rendered is everything needed to put a configuration in force.
@@ -39,8 +46,10 @@ type Rendered struct {
 	PPPoE   []string // PPPoE interface names
 	// PPPoEPorts are the physical ports that carry PPPoE, also through a VLAN.
 	PPPoEPorts map[string]bool
-	Virtual    []string // VLANs and bridges we create
-	Hostname   string
+	// Units run while the configuration needs them, and restart when one of
+	// their files changes. A unit that is no longer listed is stopped.
+	Units    []Unit
+	Hostname string
 }
 
 // Render produces the files and rules for c.
@@ -62,17 +71,22 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 	networkd(&r, c, contents)
 	for _, i := range c.Interfaces {
 		if i.Type == api.Pppoe {
-			r.PPPoE = append(r.PPPoE, i.Name)
 			port := model.Str(i.Parent)
 			if p, ok := parents[port]; ok {
 				port = p
 			}
 			r.PPPoEPorts[port] = true
-			r.Files[PeerDir+"/"+PeerPrefix+i.Name] = File{Content: pppoe(i, c), Mode: 0o600}
+			peer := PeerDir + "/" + PeerPrefix + i.Name
+			r.Files[peer] = File{Content: pppoe(i, c), Mode: 0o600}
+			r.Units = append(r.Units, Unit{"ngfw-pppoe@" + i.Name + ".service", []string{peer}})
 		}
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
 	r.Files[ChronyFile] = File{Content: chrony(c), Mode: 0o644}
+	r.Units = append(r.Units, Unit{"ngfw-dnsmasq.service", []string{DnsmasqFile}}, Unit{"chrony.service", []string{ChronyFile}})
+	for _, f := range features {
+		f(&r, c, contents)
+	}
 	return r
 }
 
@@ -96,7 +110,6 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 		base := NetworkDir + "/" + FilePrefix + i.Name
 		if i.Type == api.Vlan || i.Type == api.Bridge {
-			r.Virtual = append(r.Virtual, i.Name)
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=%s\n", header, i.Name, i.Type)
 			if i.Type == api.Vlan {
 				dev += fmt.Sprintf("\n[VLAN]\nId=%d\n", model.Int(i.VlanId))

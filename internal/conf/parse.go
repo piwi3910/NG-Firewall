@@ -211,36 +211,3 @@ func (p *parser) block(n *schema.Node, at Tree, nested bool) error {
 		}
 	}
 }
-
-// Secrets changes every secret in t with f.
-func Secrets(t Tree, f func(where, value string) (string, error)) error {
-	return secrets(schema.Root, t, nil, f)
-}
-
-func secrets(n *schema.Node, at Tree, path []string, f func(where, value string) (string, error)) error {
-	for _, c := range n.Children {
-		switch v := at[c.JSON].(type) {
-		case Tree:
-			if err := secrets(c, v, append(path, c.Name), f); err != nil {
-				return err
-			}
-		case []any:
-			for _, e := range v {
-				if m, ok := e.(Tree); ok {
-					if err := secrets(c, m, append(path, c.Name, fmt.Sprint(m[c.Key])), f); err != nil {
-						return err
-					}
-				}
-			}
-		case string:
-			if c.Secret && v != "" {
-				s, err := f(strings.Join(append(path, c.Name), " "), v)
-				if err != nil {
-					return err
-				}
-				at[c.JSON] = s
-			}
-		}
-	}
-	return nil
-}
