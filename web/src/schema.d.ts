@@ -510,6 +510,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/sdwan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quality of the internet lines and tunnels, and which are in use */
+        get: operations["getSdwanStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/monitors": {
         parameters: {
             query?: never;
@@ -1696,6 +1713,7 @@ export interface components {
             /** @description Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses */
             vrfs?: components["schemas"]["Vrf"][];
             routing?: components["schemas"]["Routing"];
+            sdwan?: components["schemas"]["Sdwan"];
             /** @description Tests of hosts and services that switch routes and run actions */
             monitors?: components["schemas"]["Monitor"][];
             /** @description What monitors and schedules can do */
@@ -2305,10 +2323,153 @@ export interface components {
             gateway?: string;
             /** @description Interface to leave through, for tunnels, PPPoE and DHCP */
             interface?: string;
+            /** @description SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider */
+            lines?: string[];
+            /** @description Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it */
+            site?: string;
+            /**
+             * @description How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+             * @enum {string}
+             */
+            prefer?: "order" | "latency" | "jitter" | "loss" | "share";
+            /** @description What a line must offer. A line that does not is only used when no other does */
+            quality?: string;
             /** @description Follow the routing table after all. Placed before other policy routes this makes an exception */
             normal?: boolean;
             /** @description Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile */
             strict?: boolean;
+        };
+        /** @description Several internet lines used as one, and tunnels between sites that follow the best of them */
+        Sdwan: {
+            /** @description Internet lines of this firewall that are measured all the time */
+            lines?: components["schemas"]["SdwanLine"][];
+            /** @description What a kind of traffic needs from a line, for policy routes */
+            qualities?: components["schemas"]["SdwanQuality"][];
+            /** @description Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone */
+            defaultLines?: string[];
+            /** @description Name of this firewall in the list of sites. Empty means it has no tunnels to other sites */
+            name?: string;
+            /**
+             * Format: password
+             * @description Key of this site. Made by the firewall when empty
+             */
+            privateKey?: string;
+            /** @description Zone of the tunnels to other sites. Policies decide what may pass */
+            zone?: string;
+            /** @description What traffic between sites needs. Policy routes can ask for something else */
+            siteQuality?: string;
+            /** @description All sites, this one too. The list is the same on every firewall */
+            sites?: components["schemas"]["SdwanSite"][];
+            /** @description First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 */
+            port?: number;
+            /** @description Time between two measurements in milliseconds. Empty means 500 */
+            intervalMs?: number;
+            /** @description Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5 */
+            failures?: number;
+        };
+        SdwanLine: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Interface of the line
+             * @default
+             */
+            interface: string;
+            /** @description Next router. Leave it empty for PPPoE and DHCP */
+            gateway?: string;
+            /** @description Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured */
+            targets?: string[];
+            /** @description Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest */
+            number?: number;
+            /** @description Share of the connections this line gets where they are divided. Empty means 1 */
+            weight?: number;
+        };
+        SdwanQuality: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Longest time there and back in milliseconds */
+            latencyMs?: number;
+            /** @description Largest variation of that time in milliseconds */
+            jitterMs?: number;
+            /** @description Largest share of lost packets in percent */
+            lossPercent?: number;
+        };
+        SdwanSite: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Public key of the site. The command show sdwan there prints it */
+            publicKey?: string;
+            /** @description Networks at the site that the others can reach, such as 10.1.0.0/16 */
+            networks?: string[];
+            /** @description Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own */
+            hub?: number;
+            /** @description Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub */
+            direct?: boolean;
+            /** @description Internet lines of the site */
+            lines?: components["schemas"]["SdwanSiteLine"][];
+        };
+        SdwanSiteLine: {
+            /** @description Number of the line, from 1 to 4 */
+            number: string;
+            /** @description Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address */
+            address?: string;
+        };
+        SdwanStatus: {
+            /** @description Key that other sites need for this one */
+            publicKey?: string;
+            lines: components["schemas"]["SdwanLineStatus"][];
+            tunnels: components["schemas"]["SdwanTunnelStatus"][];
+            choices: components["schemas"]["SdwanChoice"][];
+            /** @description Why the last change of lines could not be put in force */
+            error?: string;
+        };
+        SdwanMeasure: {
+            /** @enum {string} */
+            state: "up" | "down" | "waiting" | "unmeasured";
+            /** Format: date-time */
+            since?: string;
+            /**
+             * Format: double
+             * @description Time there and back
+             */
+            latencyMs?: number;
+            /**
+             * Format: double
+             * @description Variation of that time
+             */
+            jitterMs?: number;
+            /**
+             * Format: double
+             * @description Lost packets of the last 60
+             */
+            lossPercent?: number;
+        };
+        SdwanLineStatus: {
+            name: string;
+            interface: string;
+            measure: components["schemas"]["SdwanMeasure"];
+        };
+        SdwanTunnelStatus: {
+            site: string;
+            /** @description Line of this firewall */
+            line: string;
+            /** @description Number of the line of the other site */
+            remoteLine: number;
+            interface: string;
+            measure: components["schemas"]["SdwanMeasure"];
+        };
+        SdwanChoice: {
+            /** @description Policy route that chose. Empty for all other traffic */
+            policyRoute?: string;
+            /** @description Site or internet */
+            to: string;
+            /** @description Lines in use. Empty means the traffic follows the routing table */
+            ways: string[];
+            /** @description False when no line offers the quality that is asked for */
+            goodEnough: boolean;
         };
         Vrf: {
             /** @description Up to 15 letters, digits, dashes and underscores, starting with a letter */
@@ -3788,6 +3949,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoutingNeighbor"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSdwanStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SD-WAN */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SdwanStatus"];
                 };
             };
             default: components["responses"]["Error"];

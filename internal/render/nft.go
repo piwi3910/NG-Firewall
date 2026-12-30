@@ -25,6 +25,7 @@ type nft struct {
 	used     map[string]bool // objects that need sets
 	vrfOf    map[string]string
 	paths    []path
+	steer    Steering
 }
 
 func (n *nft) line(format string, args ...any) {
@@ -142,7 +143,11 @@ func FastPathPorts(c model.Config) []string {
 // Ruleset writes the complete nftables ruleset. fastPath lists the ports to
 // put in the flow table; they must exist when the ruleset is loaded.
 func Ruleset(c model.Config, contents objects.Contents, fastPath []string) string {
-	n := &nft{c: c, contents: contents, used: usedObjects(c), vrfOf: model.VrfOf(c), paths: paths(c)}
+	return ruleset(c, contents, Steering{}, fastPath)
+}
+
+func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath []string) string {
+	n := &nft{c: c, contents: contents, used: usedObjects(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -354,6 +359,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("  chain forward {")
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
+	n.hubLoop()
 	modes := model.IpsModes(n.c)
 	offload := "ct state established "
 	if len(modes) > 0 {
@@ -366,7 +372,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		// The kernel finds the way of both directions with the mark of this
 		// packet, so a marked connection waits for a packet with the mark.
 		n.line("    %sct mark and %#x == 0 flow add @fast", offload, pathMask)
-		n.line("    %smeta mark and %#x != 0 flow add @fast", offload, pathMask)
+		n.line("    %s%smeta mark and %#x != 0 flow add @fast", offload, n.slowPath(), pathMask)
 	}
 	for _, m := range modes {
 		n.line("    ct state { established, related } %sgoto inspect_%s", inspectedBy(m), m)

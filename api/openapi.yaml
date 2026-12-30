@@ -521,6 +521,18 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/RoutingNeighbor' }
         default: { $ref: '#/components/responses/Error' }
+  /status/sdwan:
+    get:
+      operationId: getSdwanStatus
+      tags: [status]
+      summary: Quality of the internet lines and tunnels, and which are in use
+      responses:
+        '200':
+          description: SD-WAN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SdwanStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/monitors:
     get:
       operationId: getMonitorStatus
@@ -1733,6 +1745,7 @@ components:
           description: Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
           items: { $ref: '#/components/schemas/Vrf' }
         routing: { $ref: '#/components/schemas/Routing' }
+        sdwan: { $ref: '#/components/schemas/Sdwan' }
         monitors:
           type: array
           x-cli-name: monitor
@@ -2403,8 +2416,153 @@ components:
           items: { type: string }
         gateway: { type: string, description: Next router. Leave it empty for an interface that knows its own }
         interface: { type: string, x-ref: [interfaces], description: 'Interface to leave through, for tunnels, PPPoE and DHCP' }
+        lines:
+          type: array
+          x-cli-name: line
+          x-ref: [sdwan.lines]
+          description: 'SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider'
+          items: { type: string }
+        site: { type: string, x-ref: [sdwan.sites], description: 'Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it' }
+        prefer: { type: string, enum: [order, latency, jitter, loss, share], description: 'How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines' }
+        quality: { type: string, x-ref: [sdwan.qualities], description: What a line must offer. A line that does not is only used when no other does }
         normal: { type: boolean, description: Follow the routing table after all. Placed before other policy routes this makes an exception }
         strict: { type: boolean, description: Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile }
+    Sdwan:
+      type: object
+      description: Several internet lines used as one, and tunnels between sites that follow the best of them
+      properties:
+        lines:
+          type: array
+          x-cli-name: line
+          x-cli-key: name
+          description: Internet lines of this firewall that are measured all the time
+          items: { $ref: '#/components/schemas/SdwanLine' }
+        qualities:
+          type: array
+          x-cli-name: quality
+          x-cli-key: name
+          description: What a kind of traffic needs from a line, for policy routes
+          items: { $ref: '#/components/schemas/SdwanQuality' }
+        defaultLines:
+          type: array
+          x-cli-name: default-line
+          x-ref: [sdwan.lines]
+          description: Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
+          items: { type: string }
+        name: { type: string, x-ref: [sdwan.sites], description: Name of this firewall in the list of sites. Empty means it has no tunnels to other sites }
+        privateKey: { type: string, format: password, x-cli-name: private-key, description: Key of this site. Made by the firewall when empty }
+        zone: { type: string, x-ref: [zones], description: Zone of the tunnels to other sites. Policies decide what may pass }
+        siteQuality: { type: string, x-cli-name: site-quality, x-ref: [sdwan.qualities], description: What traffic between sites needs. Policy routes can ask for something else }
+        sites:
+          type: array
+          x-cli-name: site
+          x-cli-key: name
+          description: All sites, this one too. The list is the same on every firewall
+          items: { $ref: '#/components/schemas/SdwanSite' }
+        port: { type: integer, minimum: 1024, maximum: 65400, description: First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 }
+        intervalMs: { type: integer, minimum: 100, maximum: 60000, x-cli-name: interval-ms, description: Time between two measurements in milliseconds. Empty means 500 }
+        failures: { type: integer, minimum: 2, maximum: 100, description: 'Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5' }
+    SdwanLine:
+      type: object
+      required: [name, interface]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        interface: { type: string, default: '', x-ref: [interfaces], description: Interface of the line }
+        gateway: { type: string, description: Next router. Leave it empty for PPPoE and DHCP }
+        targets:
+          type: array
+          x-cli-name: target
+          description: 'Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured'
+          items: { type: string }
+        number: { type: integer, minimum: 1, maximum: 4, description: 'Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest' }
+        weight: { type: integer, minimum: 1, maximum: 100, description: Share of the connections this line gets where they are divided. Empty means 1 }
+    SdwanQuality:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        latencyMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: latency-ms, description: Longest time there and back in milliseconds }
+        jitterMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: jitter-ms, description: Largest variation of that time in milliseconds }
+        lossPercent: { type: integer, minimum: 1, maximum: 100, x-cli-name: loss-percent, description: Largest share of lost packets in percent }
+    SdwanSite:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        publicKey: { type: string, x-cli-name: public-key, description: Public key of the site. The command show sdwan there prints it }
+        networks:
+          type: array
+          x-cli-name: network
+          description: 'Networks at the site that the others can reach, such as 10.1.0.0/16'
+          items: { type: string }
+        hub: { type: integer, minimum: 1, maximum: 4, description: 'Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own' }
+        direct: { type: boolean, description: Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub }
+        lines:
+          type: array
+          x-cli-name: line
+          x-cli-key: number
+          description: Internet lines of the site
+          items: { $ref: '#/components/schemas/SdwanSiteLine' }
+    SdwanSiteLine:
+      type: object
+      required: [number]
+      properties:
+        number: { type: string, description: 'Number of the line, from 1 to 4' }
+        address: { type: string, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
+    SdwanStatus:
+      type: object
+      required: [lines, tunnels, choices]
+      properties:
+        publicKey: { type: string, description: Key that other sites need for this one }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/SdwanLineStatus' }
+        tunnels:
+          type: array
+          items: { $ref: '#/components/schemas/SdwanTunnelStatus' }
+        choices:
+          type: array
+          items: { $ref: '#/components/schemas/SdwanChoice' }
+        error: { type: string, description: Why the last change of lines could not be put in force }
+    SdwanMeasure:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [up, down, waiting, unmeasured] }
+        since: { type: string, format: date-time }
+        latencyMs: { type: number, format: double, description: Time there and back }
+        jitterMs: { type: number, format: double, description: Variation of that time }
+        lossPercent: { type: number, format: double, description: Lost packets of the last 60 }
+    SdwanLineStatus:
+      type: object
+      required: [name, interface, measure]
+      properties:
+        name: { type: string }
+        interface: { type: string }
+        measure: { $ref: '#/components/schemas/SdwanMeasure' }
+    SdwanTunnelStatus:
+      type: object
+      required: [site, line, remoteLine, interface, measure]
+      properties:
+        site: { type: string }
+        line: { type: string, description: Line of this firewall }
+        remoteLine: { type: integer, description: Number of the line of the other site }
+        interface: { type: string }
+        measure: { $ref: '#/components/schemas/SdwanMeasure' }
+    SdwanChoice:
+      type: object
+      required: [to, ways, goodEnough]
+      properties:
+        policyRoute: { type: string, description: Policy route that chose. Empty for all other traffic }
+        to: { type: string, description: Site or internet }
+        ways:
+          type: array
+          description: Lines in use. Empty means the traffic follows the routing table
+          items: { type: string }
+        goodEnough: { type: boolean, description: False when no line offers the quality that is asked for }
     Vrf:
       type: object
       required: [name, interfaces]

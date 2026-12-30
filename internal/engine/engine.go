@@ -207,7 +207,17 @@ func (e *Engine) saveDraft(c model.Config) error {
 func (e *Engine) render(c model.Config) render.Rendered {
 	r := render.Render(e.routed(c), e.resolve(c))
 	e.addVPNCertificate(c, &r)
+	for _, f := range e.follow {
+		if s, ok := f.(Steerer); ok {
+			*r.Steering = s.Steering(c)
+		}
+	}
 	return r
+}
+
+// Steerer is a Follower that chooses between the lines of SD-WAN.
+type Steerer interface {
+	Steering(c model.Config) render.Steering
 }
 
 // DownJudge is a Follower that knows which monitors are down.

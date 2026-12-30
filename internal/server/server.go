@@ -29,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
@@ -47,6 +48,8 @@ type Server struct {
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
+	// Sdwan measures the internet lines and chooses between them.
+	Sdwan *sdwan.Manager
 	// Bastion lets users reach servers with SSH.
 	Bastion *broker.Broker
 	// Traffic is the log of decisions and alerts.

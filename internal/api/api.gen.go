@@ -790,6 +790,33 @@ func (e PolicyAction) Valid() bool {
 	}
 }
 
+// Defines values for PolicyRoutePrefer.
+const (
+	PolicyRoutePreferJitter  PolicyRoutePrefer = "jitter"
+	PolicyRoutePreferLatency PolicyRoutePrefer = "latency"
+	PolicyRoutePreferLoss    PolicyRoutePrefer = "loss"
+	PolicyRoutePreferOrder   PolicyRoutePrefer = "order"
+	PolicyRoutePreferShare   PolicyRoutePrefer = "share"
+)
+
+// Valid indicates whether the value is a known member of the PolicyRoutePrefer enum.
+func (e PolicyRoutePrefer) Valid() bool {
+	switch e {
+	case PolicyRoutePreferJitter:
+		return true
+	case PolicyRoutePreferLatency:
+		return true
+	case PolicyRoutePreferLoss:
+		return true
+	case PolicyRoutePreferOrder:
+		return true
+	case PolicyRoutePreferShare:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyTestProtocol.
 const (
 	PolicyTestProtocolIcmp PolicyTestProtocol = "icmp"
@@ -1039,6 +1066,30 @@ func (e ScheduleDays) Valid() bool {
 	case ScheduleDaysTuesday:
 		return true
 	case ScheduleDaysWednesday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SdwanMeasureState.
+const (
+	SdwanMeasureStateDown       SdwanMeasureState = "down"
+	SdwanMeasureStateUnmeasured SdwanMeasureState = "unmeasured"
+	SdwanMeasureStateUp         SdwanMeasureState = "up"
+	SdwanMeasureStateWaiting    SdwanMeasureState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the SdwanMeasureState enum.
+func (e SdwanMeasureState) Valid() bool {
+	switch e {
+	case SdwanMeasureStateDown:
+		return true
+	case SdwanMeasureStateUnmeasured:
+		return true
+	case SdwanMeasureStateUp:
+		return true
+	case SdwanMeasureStateWaiting:
 		return true
 	default:
 		return false
@@ -1596,6 +1647,9 @@ type Config struct {
 
 	// Schedules Actions at set times
 	Schedules *[]Schedule `json:"schedules,omitempty"`
+
+	// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
+	Sdwan *Sdwan `json:"sdwan,omitempty"`
 
 	// Services Named protocols and ports
 	Services []Service `json:"services"`
@@ -2647,14 +2701,26 @@ type PolicyRoute struct {
 	// Interface Interface to leave through, for tunnels, PPPoE and DHCP
 	Interface *string `json:"interface,omitempty"`
 
+	// Lines SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider
+	Lines *[]string `json:"lines,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
 	// Normal Follow the routing table after all. Placed before other policy routes this makes an exception
 	Normal *bool `json:"normal,omitempty"`
 
+	// Prefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+	Prefer *PolicyRoutePrefer `json:"prefer,omitempty"`
+
+	// Quality What a line must offer. A line that does not is only used when no other does
+	Quality *string `json:"quality,omitempty"`
+
 	// Services Service objects. Empty means any
 	Services *[]string `json:"services,omitempty"`
+
+	// Site Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it
+	Site *string `json:"site,omitempty"`
 
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
@@ -2662,6 +2728,9 @@ type PolicyRoute struct {
 	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
 	Strict *bool `json:"strict,omitempty"`
 }
+
+// PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+type PolicyRoutePrefer string
 
 // PolicyStatus defines model for PolicyStatus.
 type PolicyStatus struct {
@@ -3104,6 +3173,182 @@ type Schedule struct {
 
 // ScheduleDays defines model for Schedule.Days.
 type ScheduleDays string
+
+// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
+type Sdwan struct {
+	// DefaultLines Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
+	DefaultLines *[]string `json:"defaultLines,omitempty"`
+
+	// Failures Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5
+	Failures *int `json:"failures,omitempty"`
+
+	// IntervalMs Time between two measurements in milliseconds. Empty means 500
+	IntervalMs *int `json:"intervalMs,omitempty"`
+
+	// Lines Internet lines of this firewall that are measured all the time
+	Lines *[]SdwanLine `json:"lines,omitempty"`
+
+	// Name Name of this firewall in the list of sites. Empty means it has no tunnels to other sites
+	Name *string `json:"name,omitempty"`
+
+	// Port First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900
+	Port *int `json:"port,omitempty"`
+
+	// PrivateKey Key of this site. Made by the firewall when empty
+	PrivateKey *string `json:"privateKey,omitempty"`
+
+	// Qualities What a kind of traffic needs from a line, for policy routes
+	Qualities *[]SdwanQuality `json:"qualities,omitempty"`
+
+	// SiteQuality What traffic between sites needs. Policy routes can ask for something else
+	SiteQuality *string `json:"siteQuality,omitempty"`
+
+	// Sites All sites, this one too. The list is the same on every firewall
+	Sites *[]SdwanSite `json:"sites,omitempty"`
+
+	// Zone Zone of the tunnels to other sites. Policies decide what may pass
+	Zone *string `json:"zone,omitempty"`
+}
+
+// SdwanChoice defines model for SdwanChoice.
+type SdwanChoice struct {
+	// GoodEnough False when no line offers the quality that is asked for
+	GoodEnough bool `json:"goodEnough"`
+
+	// PolicyRoute Policy route that chose. Empty for all other traffic
+	PolicyRoute *string `json:"policyRoute,omitempty"`
+
+	// To Site or internet
+	To string `json:"to"`
+
+	// Ways Lines in use. Empty means the traffic follows the routing table
+	Ways []string `json:"ways"`
+}
+
+// SdwanLine defines model for SdwanLine.
+type SdwanLine struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Gateway Next router. Leave it empty for PPPoE and DHCP
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Interface of the line
+	Interface string `json:"interface"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Number Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest
+	Number *int `json:"number,omitempty"`
+
+	// Targets Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured
+	Targets *[]string `json:"targets,omitempty"`
+
+	// Weight Share of the connections this line gets where they are divided. Empty means 1
+	Weight *int `json:"weight,omitempty"`
+}
+
+// SdwanLineStatus defines model for SdwanLineStatus.
+type SdwanLineStatus struct {
+	Interface string       `json:"interface"`
+	Measure   SdwanMeasure `json:"measure"`
+	Name      string       `json:"name"`
+}
+
+// SdwanMeasure defines model for SdwanMeasure.
+type SdwanMeasure struct {
+	// JitterMs Variation of that time
+	JitterMs *float64 `json:"jitterMs,omitempty"`
+
+	// LatencyMs Time there and back
+	LatencyMs *float64 `json:"latencyMs,omitempty"`
+
+	// LossPercent Lost packets of the last 60
+	LossPercent *float64          `json:"lossPercent,omitempty"`
+	Since       *time.Time        `json:"since,omitempty"`
+	State       SdwanMeasureState `json:"state"`
+}
+
+// SdwanMeasureState defines model for SdwanMeasure.State.
+type SdwanMeasureState string
+
+// SdwanQuality defines model for SdwanQuality.
+type SdwanQuality struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// JitterMs Largest variation of that time in milliseconds
+	JitterMs *int `json:"jitterMs,omitempty"`
+
+	// LatencyMs Longest time there and back in milliseconds
+	LatencyMs *int `json:"latencyMs,omitempty"`
+
+	// LossPercent Largest share of lost packets in percent
+	LossPercent *int `json:"lossPercent,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
+
+// SdwanSite defines model for SdwanSite.
+type SdwanSite struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Direct Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub
+	Direct *bool `json:"direct,omitempty"`
+
+	// Hub Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own
+	Hub *int `json:"hub,omitempty"`
+
+	// Lines Internet lines of the site
+	Lines *[]SdwanSiteLine `json:"lines,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Networks Networks at the site that the others can reach, such as 10.1.0.0/16
+	Networks *[]string `json:"networks,omitempty"`
+
+	// PublicKey Public key of the site. The command show sdwan there prints it
+	PublicKey *string `json:"publicKey,omitempty"`
+}
+
+// SdwanSiteLine defines model for SdwanSiteLine.
+type SdwanSiteLine struct {
+	// Address Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address
+	Address *string `json:"address,omitempty"`
+
+	// Number Number of the line, from 1 to 4
+	Number string `json:"number"`
+}
+
+// SdwanStatus defines model for SdwanStatus.
+type SdwanStatus struct {
+	Choices []SdwanChoice `json:"choices"`
+
+	// Error Why the last change of lines could not be put in force
+	Error *string           `json:"error,omitempty"`
+	Lines []SdwanLineStatus `json:"lines"`
+
+	// PublicKey Key that other sites need for this one
+	PublicKey *string             `json:"publicKey,omitempty"`
+	Tunnels   []SdwanTunnelStatus `json:"tunnels"`
+}
+
+// SdwanTunnelStatus defines model for SdwanTunnelStatus.
+type SdwanTunnelStatus struct {
+	Interface string `json:"interface"`
+
+	// Line Line of this firewall
+	Line    string       `json:"line"`
+	Measure SdwanMeasure `json:"measure"`
+
+	// RemoteLine Number of the line of the other site
+	RemoteLine int    `json:"remoteLine"`
+	Site       string `json:"site"`
+}
 
 // Service defines model for Service.
 type Service struct {
@@ -4231,6 +4476,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	//
+	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+	GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetTraffic Traffic of each inside device now
 	//
 	// Measuring starts with the first request and stops half a minute after the last, so the first
@@ -5350,6 +5600,21 @@ func (c *Client) GetRoutes(ctx context.Context, params *GetRoutesParams, reqEdit
 // Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 func (c *Client) GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRoutingNeighborsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+//
+// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+func (c *Client) GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSdwanStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7506,6 +7771,33 @@ func NewGetRoutingNeighborsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetSdwanStatusRequest constructs an http.Request for the GetSdwanStatus method
+func NewGetSdwanStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/sdwan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTrafficRequest constructs an http.Request for the GetTraffic method
 func NewGetTrafficRequest(server string) (*http.Request, error) {
 	var err error
@@ -8635,6 +8927,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRoutingNeighborsResponse, error)
+
+	// GetSdwanStatusWithResponse Quality of the internet lines and tunnels, and which are in use
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+	GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error)
 
 	// GetTrafficWithResponse Traffic of each inside device now
 	//
@@ -11148,6 +11447,54 @@ func (r GetRoutingNeighborsResponse) ContentType() string {
 	return ""
 }
 
+type GetSdwanStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SdwanStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSdwanStatusResponse) GetJSON200() *SdwanStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSdwanStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSdwanStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSdwanStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSdwanStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSdwanStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTrafficResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -12618,6 +12965,19 @@ func (c *ClientWithResponses) GetRoutingNeighborsWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseGetRoutingNeighborsResponse(rsp)
+}
+
+// GetSdwanStatusWithResponse Quality of the internet lines and tunnels, and which are in use
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+func (c *ClientWithResponses) GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error) {
+	rsp, err := c.GetSdwanStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSdwanStatusResponse(rsp)
 }
 
 // GetTrafficWithResponse Traffic of each inside device now
@@ -14549,6 +14909,39 @@ func ParseGetRoutingNeighborsResponse(rsp *http.Response) (*GetRoutingNeighborsR
 	return response, nil
 }
 
+// ParseGetSdwanStatusResponse parses an HTTP response from a GetSdwanStatusWithResponse call
+func ParseGetSdwanStatusResponse(rsp *http.Response) (*GetSdwanStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSdwanStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SdwanStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTrafficResponse parses an HTTP response from a GetTrafficWithResponse call
 func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -15162,6 +15555,9 @@ type ServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(w http.ResponseWriter, r *http.Request)
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	// (GET /status/sdwan)
+	GetSdwanStatus(w http.ResponseWriter, r *http.Request)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
@@ -16243,6 +16639,20 @@ func (siw *ServerInterfaceWrapper) GetRoutingNeighbors(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetSdwanStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetSdwanStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSdwanStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTraffic operation middleware
 func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Request) {
 
@@ -16774,6 +17184,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -18682,6 +19093,44 @@ func (response GetRoutingNeighborsdefaultJSONResponse) VisitGetRoutingNeighborsR
 	return err
 }
 
+type GetSdwanStatusRequestObject struct {
+}
+
+type GetSdwanStatusResponseObject interface {
+	VisitGetSdwanStatusResponse(w http.ResponseWriter) error
+}
+
+type GetSdwanStatus200JSONResponse SdwanStatus
+
+func (response GetSdwanStatus200JSONResponse) VisitGetSdwanStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSdwanStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSdwanStatusdefaultJSONResponse) VisitGetSdwanStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTrafficRequestObject struct {
 }
 
@@ -19411,6 +19860,9 @@ type StrictServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(ctx context.Context, request GetRoutingNeighborsRequestObject) (GetRoutingNeighborsResponseObject, error)
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	// (GET /status/sdwan)
+	GetSdwanStatus(ctx context.Context, request GetSdwanStatusRequestObject) (GetSdwanStatusResponseObject, error)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
@@ -20779,6 +21231,30 @@ func (sh *strictHandler) GetRoutingNeighbors(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRoutingNeighborsResponseObject); ok {
 		if err := validResponse.VisitGetRoutingNeighborsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSdwanStatus operation middleware
+func (sh *strictHandler) GetSdwanStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetSdwanStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSdwanStatus(ctx, request.(GetSdwanStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSdwanStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSdwanStatusResponseObject); ok {
+		if err := validResponse.VisitGetSdwanStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -312,6 +312,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
 			}
 		})
+	case "sdwan":
+		return c.showSdwan(ctx)
 	case "monitors":
 		var s []api.MonitorStatus
 		r, err := c.Client.GetMonitorStatus(ctx)

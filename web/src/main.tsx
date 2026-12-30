@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, Workflow, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -20,6 +20,7 @@ import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { Certificates, PublishedServices } from "./pages/publish";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
+import { Sdwan } from "./pages/sdwan";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
@@ -42,6 +43,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
   { to: "/policy-routes", label: "Policy routes", icon: Split, page: <PolicyRoutes /> },
   { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols /> },
+  { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan /> },
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },

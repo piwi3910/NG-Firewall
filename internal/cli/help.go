@@ -31,6 +31,7 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("objects", "Current contents of the address objects"),
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
@@ -207,8 +208,18 @@ func (c *CLI) entryNames(n *schema.Node, at conf.Tree) []Option {
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
-		if coll := schema.Root.ByJSON(r); coll != nil {
-			out = append(out, c.entryNames(coll, c.tree())...)
+		// Such as "zones", or "sdwan.lines" for a list inside another part.
+		coll, at := schema.Root, c.tree()
+		for i, part := range strings.Split(r, ".") {
+			if i > 0 {
+				at, _ = at[coll.JSON].(conf.Tree)
+			}
+			if coll = coll.ByJSON(part); coll == nil {
+				break
+			}
+		}
+		if coll != nil {
+			out = append(out, c.entryNames(coll, at)...)
 		}
 	}
 	for _, v := range n.Values {

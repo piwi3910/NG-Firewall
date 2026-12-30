@@ -41,6 +41,7 @@ type path struct {
 	all    bool       // also replaces more specific routes
 	strict bool
 	vrf    string
+	tunnel bool // to another site of the SD-WAN
 }
 
 func (p path) key() string {
@@ -65,14 +66,16 @@ func pathOf(c model.Config, r api.PolicyRoute) path {
 // paths lists the ways out in use. The number of a path depends on where it
 // leads and hardly on other paths, because connections keep the number.
 func paths(c model.Config) []path {
-	var out []path
+	var found, out []path
 	have := map[string]bool{}
 	vrfOf := model.VrfOf(c)
 	for _, r := range model.List(c.PolicyRoutes) {
-		if model.Bool(r.Disabled) || model.Bool(r.Normal) {
+		if model.Bool(r.Disabled) || model.Bool(r.Normal) || model.Steered(r) {
 			continue
 		}
-		p := pathOf(c, r)
+		found = append(found, pathOf(c, r))
+	}
+	for _, p := range append(found, sdwanPaths(c)...) {
 		if p.iface == "" || have[p.key()] {
 			continue
 		}
@@ -193,6 +196,14 @@ func (n *nft) waysBack() []wayBack {
 	return out
 }
 
+func (n *nft) chain(c chain) {
+	n.line("  chain %s {", c.name)
+	for _, r := range c.rules {
+		n.line("    %s", r)
+	}
+	n.line("  }")
+}
+
 // policyRoutes writes the chains that choose the way out of new connections
 // and put its number on every packet.
 func (n *nft) policyRoutes(zones map[string]api.Zone) {
@@ -203,6 +214,11 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 	for _, p := range n.paths {
 		byKey[p.key()] = p
 	}
+	steering := n.steering(n.steer)
+	moved := steering[len(steering)-1]
+	for _, ch := range steering[:len(steering)-1] {
+		n.chain(ch)
+	}
 	const only4, only6 = "meta nfproto ipv4 ", "meta nfproto ipv6 "
 	n.line("  chain route_new {")
 	for _, r := range model.List(n.c.PolicyRoutes) {
@@ -212,7 +228,9 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 		}
 		verdict := "return"
 		family := ""
-		if !model.Bool(r.Normal) {
+		if model.Steered(r) {
+			verdict = "goto " + steerChain(r.Name)
+		} else if !model.Bool(r.Normal) {
 			p, ok := byKey[pathOf(n.c, r).key()]
 			if !ok {
 				continue
@@ -238,14 +256,15 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 		}
 	}
 	n.line("  }")
-	restore := func(directions ...string) {
+	n.chain(moved)
+	restore := func(when string, directions ...string) {
 		for _, p := range n.paths {
 			for _, d := range directions {
 				ct := p.mark()
 				if d == "reply" {
 					ct |= returnFlag
 				}
-				n.line("    ct direction %s ct mark and %#x == %#x meta mark set meta mark and %#x or %#x", d, uint32(wayMask), ct, otherMarks, ct)
+				n.line("    %sct direction %s ct mark and %#x == %#x meta mark set meta mark and %#x or %#x", when, d, uint32(wayMask), ct, otherMarks, ct)
 			}
 		}
 	}
@@ -257,10 +276,14 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 	// Traffic for the firewall itself has arrived. In a VRF its addresses are
 	// known only together with the interface.
 	n.line("    ct state new ct direction original fib daddr type unicast fib daddr . iif type != local jump route_new")
-	restore("original", "reply")
+	n.followTunnels()
+	n.line("    jump %s", movedChain)
+	restore("", "original", "reply")
 	n.line("  }")
 	n.line("  chain route_output {")
 	n.line("    type route hook output priority mangle; policy accept;")
-	restore("reply")
+	n.line("    jump %s", movedChain)
+	// The packets of a tunnel between sites are marked already.
+	restore(fmt.Sprintf("meta mark and %#x == 0 ", uint32(pathMask)), "reply")
 	n.line("  }")
 }

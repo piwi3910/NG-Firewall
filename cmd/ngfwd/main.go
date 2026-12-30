@@ -29,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
@@ -86,11 +87,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
+	wan := sdwan.New(sys.Services || sys.Tunnels)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh)
 	if err != nil {
 		return err
 	}
@@ -113,7 +115,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		slog.Error("the traffic log is only kept in memory", "error", err)
 	}
 	defer decisions.Flush()
-	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
+	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, wan, mods, signatures, decisions, ssh
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -164,6 +166,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		go followTunnels(ctx, e, s.VPN)
 	}
 	go certificates.Run(ctx)
+	go wan.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
@@ -192,7 +195,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 		}
 		c, _ := e.Running()
 		e.Identities().Set("vpn", m.Users(ctx, c))
-		m.Follow(ctx, c)
+		m.Follow(ctx, model.WithOverlay(c))
 		if time.Since(renewed) > 24*time.Hour && slices.ContainsFunc(c.Interfaces, model.ForUsers) {
 			e.Reapply(ctx)
 			renewed = time.Now()

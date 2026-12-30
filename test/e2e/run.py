@@ -1556,13 +1556,25 @@ try:
                 test(t)
         finally:
             routing.stop()
+    import sdwan
+    more = [t for t in sdwan.tests if not only or t.__name__[2:] in only]
+    if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "wireguard"], capture_output=True).returncode:
+        for t in more:
+            skip(t.__doc__, "this kernel has no WireGuard")
+    elif more:
+        try:
+            sdwan.start()
+            for t in more:
+                test(t)
+        finally:
+            sdwan.stop()
 finally:
     for p in procs:
         if p.poll() is None:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfwd-west", "ngfwd-hq", "networkd-west", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
