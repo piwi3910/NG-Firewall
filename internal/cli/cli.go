@@ -356,6 +356,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Address, l.Mac, or(l.Hostname, "-"), stamp(l.Expires))
 			}
 		})
+	case "vpn":
+		return c.showVPN(ctx)
+	case "vpn-certificate":
+		return c.showVPNCertificate(ctx)
 	case "certificates":
 		return c.certificates(ctx)
 	case "published-services":
@@ -501,6 +505,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.print(c.cached, rest)
 	case "commit":
 		return c.commit(ctx, rest)
+	case "vpn-client":
+		return c.vpnClient(ctx, rest)
 	case "rollback":
 		n, err := strconv.Atoi(arg(rest, 0))
 		if err != nil {
