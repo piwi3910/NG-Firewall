@@ -230,7 +230,7 @@ func has(e api.Event, s string) bool {
 	}
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
 		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
-		model.Str(e.ServerName), result(e), port(e.DestinationPort), port(e.SourcePort)} {
+		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), port(e.DestinationPort), port(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}

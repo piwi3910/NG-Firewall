@@ -426,6 +426,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "decryption":
 		return c.showDecryption(ctx)
+	case "web-firewall":
+		return c.showWebFirewall(ctx)
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
 	case "modules":

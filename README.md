@@ -9,7 +9,7 @@ shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, I
 prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols,
 DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
-a reverse proxy with automatic certificates, policies by app, intrusion prevention and
+a reverse proxy with automatic certificates and a web application firewall, policies by app, intrusion prevention and
 containers. Do not rely on it to protect a network yet.
 
 ## Try it
@@ -369,6 +369,47 @@ decrypted connections, and source NAT rules with a `from` zone do not apply to t
 connection to an exception is recognised by the name that the client asks for,
 which a malicious program can make up.
 
+## Web application firewall
+
+Services published through the reverse proxy can be protected against attacks in the
+requests themselves, such as SQL injection, scripts, reading files and known holes like
+Log4Shell. It needs no policy and no module, and works for `https` and `http` services:
+
+```
+fw# set published-service shop protection mode detect
+fw# commit
+fw> show log web
+fw> show web-firewall
+```
+
+Start with `detect`, which only writes to the log what it would stop. Add an exception
+for each normal request that shows up, then change to `block`:
+
+```
+fw# set published-service shop protection exception editor field content path /admin
+fw# set published-service shop protection mode block
+```
+
+- The page Web firewall lists what was found, with a button that fills in the exception.
+  An exception can name a `rule`, a `field` and a `path`. The more it names, the smaller it is.
+- `protection app nextcloud` and `app wordpress` leave alone what is normal for them.
+- `protection level 2` to `4` finds more, and also stops more normal requests.
+- A visitor whose request is stopped sees a reference. Search the log for it.
+- The log has the name of a parameter, cookie or header, never its value, because that can be a
+  password. The same finding from the same address is logged once in ten seconds.
+- While the inspection starts or is down, requests pass. `set web-firewall on-failure deny`
+  refuses them instead.
+
+It reads the first megabyte of a body. A longer form or document is refused (rule 10001), and of
+a longer upload only the beginning is inspected. Pictures, video and `application/octet-stream` are not read,
+and neither are the answers of your servers or what goes through a WebSocket. It makes known attacks harder. It
+does not replace updates of the application.
+
+The inspection is [OWASP Coraza](https://coraza.io) with the
+[OWASP Core Rule Set](https://coreruleset.org), both under the Apache License 2.0. New rules
+come with updates of the firewall. While no service uses it, nothing of it runs. In our tests it took about
+45 MB of memory, 4 MB more for each further service, and 1 millisecond of a processor for a normal request.
+
 ## Telemetry
 
 The firewall can tell your monitoring tools what it does. Each of these is off
@@ -386,7 +427,7 @@ fw> show telemetry
 - **Log servers** get syslog (RFC 5424) with fields such as
   `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is
   known. The kinds are `policy`
-  for policies that log, `ips`, `system`, `audit` and `connection`, an entry with
+  for policies that log, `ips`, `web`, `system`, `audit` and `connection`, an entry with
   the traffic of each connection when it ends. The last is only sent when asked for.
 - **Flow collectors** get IPFIX over UDP, with the interfaces, the bytes on the
   fast path and the addresses before and after NAT. A connection that goes on is

@@ -1102,6 +1102,18 @@ paths:
       responses:
         '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
+  /status/web-firewall:
+    get:
+      operationId: getWebFirewallStatus
+      tags: [status]
+      summary: What the web application firewall inspected and stopped
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebFirewallStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/decryption:
     get:
       operationId: getDecryptionStatus
@@ -1688,8 +1700,8 @@ components:
           items: { type: string }
     EventKind:
       type: string
-      enum: [policy, ips, system]
-      description: 'Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall'
+      enum: [policy, ips, web, system]
+      description: 'Decision of a policy, an alert of intrusion prevention, a suspicious request to a published service, or something else that happened on the firewall'
     Event:
       type: object
       required: [id, time, kind]
@@ -1720,6 +1732,41 @@ components:
         decryptionReason: { type: string, description: Why the connection was not decrypted }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
+        service: { type: string, description: Published service that the request was for }
+        request: { type: string, description: 'Method and path of the request, without what comes after the question mark' }
+        reference: { type: string, description: 'Shown to the visitor whose request was stopped, to find it here' }
+        findings:
+          type: array
+          description: Everything suspicious in the request, the worst first. The first is also the signature
+          items: { $ref: '#/components/schemas/WebFinding' }
+    WebFinding:
+      type: object
+      required: [rule, message, severity]
+      properties:
+        rule: { type: integer, description: Number of the rule }
+        message: { type: string }
+        severity: { $ref: '#/components/schemas/IpsSeverity' }
+        category: { type: string, description: 'Kind of attack, such as SQL injection' }
+        place: { type: string, enum: [parameter, cookie, header, path, body, request], description: Where in the request }
+        field: { type: string, description: 'Name of the parameter, cookie or header. Its value is never kept, because it can be a password' }
+    WebFirewallStatus:
+      type: object
+      required: [running, services]
+      properties:
+        running: { type: boolean, description: False while no published service in the running configuration uses it }
+        rules: { type: string, description: Version of the OWASP Core Rule Set }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/WebFirewallServiceStatus' }
+    WebFirewallServiceStatus:
+      type: object
+      required: [name, mode, inspected, suspicious, blocked]
+      properties:
+        name: { type: string }
+        mode: { $ref: '#/components/schemas/WebFirewallMode' }
+        inspected: { type: integer, format: int64, description: Requests since the inspection started }
+        suspicious: { type: integer, format: int64, description: Requests that looked like an attack }
+        blocked: { type: integer, format: int64, description: Requests that were stopped }
     DecryptionResult:
       type: string
       enum: [decrypted, passed, stopped]
@@ -2063,6 +2110,7 @@ components:
           x-cli-key: name
           description: Inside servers offered to other zones through the reverse proxy and load balancer
           items: { $ref: '#/components/schemas/PublishedService' }
+        webFirewall: { $ref: '#/components/schemas/WebFirewall' }
         users:
           type: array
           x-cli-name: user
@@ -3494,6 +3542,56 @@ components:
         healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
         log: { type: boolean, description: Write a log entry for each request or connection }
+        protection: { $ref: '#/components/schemas/WebFirewallProtection' }
+    WebFirewall:
+      type: object
+      description: Looks for attacks in requests to published services. Each service chooses its own protection
+      properties:
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: 'What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow'
+    WebFirewallMode:
+      type: string
+      enum: [detect, block]
+      description: Detect only writes to the log what it would stop, block stops it
+    WebFirewallApp:
+      type: string
+      enum: [nextcloud, wordpress]
+      description: An application whose normal requests look like attacks, and that has ready-made exceptions
+    WebFirewallProtection:
+      type: object
+      description: 'Look for attacks in the requests, such as SQL injection, for https and http'
+      properties:
+        mode:
+          $ref: '#/components/schemas/WebFirewallMode'
+        level:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: 'How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1'
+        apps:
+          type: array
+          x-cli-name: app
+          description: Applications that run there, for their ready-made exceptions
+          items: { $ref: '#/components/schemas/WebFirewallApp' }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-cli-key: name
+          description: Normal requests that were taken for an attack
+          items: { $ref: '#/components/schemas/WebFirewallRuleException' }
+    WebFirewallRuleException:
+      type: object
+      description: What to leave alone. Each setting makes the exception smaller, and at least one is needed
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        rule: { type: integer, description: 'Number of the rule, from the log. Empty means every rule' }
+        field: { type: string, description: 'Only this parameter, cookie or header. Empty means the whole request' }
+        path: { type: string, description: 'Only requests below this path, such as /admin. Empty means all' }
     PublishedServer:
       type: object
       required: [name, address, port]
@@ -3524,7 +3622,7 @@ components:
         snmp: { $ref: '#/components/schemas/Snmp' }
     LogKind:
       type: string
-      enum: [policy, ips, system, audit, connection]
+      enum: [policy, ips, web, system, audit, connection]
     LogServer:
       type: object
       required: [name, host, protocol]

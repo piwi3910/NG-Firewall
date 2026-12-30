@@ -34,6 +34,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
 
 const maxBody = 16 << 20
@@ -62,7 +63,9 @@ type Server struct {
 	Ips *ips.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
-	telemetry  *telemetry.Manager
+	// WebFirewall knows what happens to requests for published services.
+	WebFirewall *webfirewall.Manager
+	telemetry   *telemetry.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.

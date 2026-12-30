@@ -5,6 +5,7 @@ import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
 import { bytes, IconButton, Notice, Tag, when } from "../ui";
 import { Section } from "./system";
+import { applications, exceptionFields } from "./webfirewall";
 
 const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
 const descriptionField: Field = { key: "description", label: "Description" };
@@ -20,6 +21,9 @@ const nameColumn: Column = {
 const named = (list?: { name: string }[]) => (list ?? []).map((x) => ({ value: x.name }));
 const is = (key: string, ...values: string[]) => (i: Item) => values.includes(String(i[key]));
 
+const web = is("mode", "https", "http");
+const chosen = (i: Item, key: string) => web(i) && Boolean(i["protection.mode"] || i[key]);
+
 const modes: Record<string, string> = {
   https: "HTTPS: the firewall handles encryption",
   http: "HTTP: without encryption",
@@ -30,7 +34,6 @@ const modes: Record<string, string> = {
 
 export function PublishedServices() {
   const live = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, retry: false });
-  const web = is("mode", "https", "http");
   return (
     <CollectionPage
       name="publishedServices"
@@ -141,6 +144,44 @@ export function PublishedServices() {
         { key: "path", label: "Only below this path", placeholder: "/shop", help: "Lets several services share a host name", show: web },
         { key: "address", label: "Address of the firewall", placeholder: "Any", help: "Needed when you have several public addresses" },
         { key: "log", label: "Log requests", type: "check" },
+        {
+          key: "protection.mode",
+          label: "Look for attacks in requests",
+          type: "choice",
+          none: "No",
+          options: () => [
+            { value: "detect", label: "Only write them to the log" },
+            { value: "block", label: "Stop them" },
+          ],
+          help: "Start with the log for some days, and add exceptions for normal requests that show up on the page Web firewall",
+          show: web,
+        },
+        {
+          key: "protection.level",
+          label: "How suspicious to be",
+          type: "number",
+          placeholder: "1, up to 4",
+          help: "Each step finds more attacks, and also takes more normal requests for one",
+          show: (i) => chosen(i, "protection.level"),
+        },
+        {
+          key: "protection.apps",
+          label: "Applications that run there",
+          type: "list",
+          only: true,
+          options: () => Object.entries(applications).map(([value, label]) => ({ value, label })),
+          help: "Leaves alone what is normal for them",
+          show: (i) => chosen(i, "protection.apps"),
+        },
+        {
+          key: "protection.exceptions",
+          label: "Exceptions",
+          type: "items",
+          fields: exceptionFields,
+          fresh: { name: "" },
+          help: "Normal requests that were taken for an attack. The page Web firewall fills this in for you",
+          show: (i) => chosen(i, "protection.exceptions"),
+        },
         { key: "disabled", label: "Turn off without deleting", type: "check" },
       ]}
     />

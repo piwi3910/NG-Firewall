@@ -46,11 +46,13 @@ var operational = []command{
 			leaf("ips", "Only alerts of intrusion prevention"),
 			leaf("policy", "Only decisions of policies"),
 			leaf("system", "Only what happened on the firewall itself"),
+			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|system|web", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
+		leaf("web-firewall", "What the web application firewall inspected and stopped"),
 		leaf("modules", "Optional features and what they use"),
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}

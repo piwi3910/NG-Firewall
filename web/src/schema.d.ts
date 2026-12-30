@@ -1184,6 +1184,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/web-firewall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the web application firewall inspected and stopped */
+        get: operations["getWebFirewallStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/decryption": {
         parameters: {
             query?: never;
@@ -1738,10 +1755,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+         * @description Decision of a policy, an alert of intrusion prevention, a suspicious request to a published service, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "system";
+        EventKind: "policy" | "ips" | "web" | "system";
         Event: {
             /** Format: int64 */
             id: number;
@@ -1782,6 +1799,55 @@ export interface components {
             name?: string;
             /** @description What happened */
             text?: string;
+            /** @description Published service that the request was for */
+            service?: string;
+            /** @description Method and path of the request, without what comes after the question mark */
+            request?: string;
+            /** @description Shown to the visitor whose request was stopped, to find it here */
+            reference?: string;
+            /** @description Everything suspicious in the request, the worst first. The first is also the signature */
+            findings?: components["schemas"]["WebFinding"][];
+        };
+        WebFinding: {
+            /** @description Number of the rule */
+            rule: number;
+            message: string;
+            severity: components["schemas"]["IpsSeverity"];
+            /** @description Kind of attack, such as SQL injection */
+            category?: string;
+            /**
+             * @description Where in the request
+             * @enum {string}
+             */
+            place?: "parameter" | "cookie" | "header" | "path" | "body" | "request";
+            /** @description Name of the parameter, cookie or header. Its value is never kept, because it can be a password */
+            field?: string;
+        };
+        WebFirewallStatus: {
+            /** @description False while no published service in the running configuration uses it */
+            running: boolean;
+            /** @description Version of the OWASP Core Rule Set */
+            rules?: string;
+            services: components["schemas"]["WebFirewallServiceStatus"][];
+        };
+        WebFirewallServiceStatus: {
+            name: string;
+            mode: components["schemas"]["WebFirewallMode"];
+            /**
+             * Format: int64
+             * @description Requests since the inspection started
+             */
+            inspected: number;
+            /**
+             * Format: int64
+             * @description Requests that looked like an attack
+             */
+            suspicious: number;
+            /**
+             * Format: int64
+             * @description Requests that were stopped
+             */
+            blocked: number;
         };
         /**
          * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
@@ -2042,6 +2108,7 @@ export interface components {
             certificates?: components["schemas"]["Certificate"][];
             /** @description Inside servers offered to other zones through the reverse proxy and load balancer */
             publishedServices?: components["schemas"]["PublishedService"][];
+            webFirewall?: components["schemas"]["WebFirewall"];
             /** @description People and programs that manage the firewall, use its VPN or appear in policies */
             users: components["schemas"]["User"][];
             /** @description Users with the same role or the same policies */
@@ -3449,6 +3516,46 @@ export interface components {
             healthSeconds?: number;
             /** @description Write a log entry for each request or connection */
             log?: boolean;
+            protection?: components["schemas"]["WebFirewallProtection"];
+        };
+        /** @description Looks for attacks in requests to published services. Each service chooses its own protection */
+        WebFirewall: {
+            /**
+             * @description What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+        };
+        /**
+         * @description Detect only writes to the log what it would stop, block stops it
+         * @enum {string}
+         */
+        WebFirewallMode: "detect" | "block";
+        /**
+         * @description An application whose normal requests look like attacks, and that has ready-made exceptions
+         * @enum {string}
+         */
+        WebFirewallApp: "nextcloud" | "wordpress";
+        /** @description Look for attacks in the requests, such as SQL injection, for https and http */
+        WebFirewallProtection: {
+            mode?: components["schemas"]["WebFirewallMode"];
+            /** @description How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1 */
+            level?: number;
+            /** @description Applications that run there, for their ready-made exceptions */
+            apps?: components["schemas"]["WebFirewallApp"][];
+            /** @description Normal requests that were taken for an attack */
+            exceptions?: components["schemas"]["WebFirewallRuleException"][];
+        };
+        /** @description What to leave alone. Each setting makes the exception smaller, and at least one is needed */
+        WebFirewallRuleException: {
+            name: components["schemas"]["Name"];
+            /** @description Number of the rule, from the log. Empty means every rule */
+            rule?: number;
+            /** @description Only this parameter, cookie or header. Empty means the whole request */
+            field?: string;
+            /** @description Only requests below this path, such as /admin. Empty means all */
+            path?: string;
         };
         PublishedServer: {
             name: components["schemas"]["Name"];
@@ -3479,7 +3586,7 @@ export interface components {
             snmp?: components["schemas"]["Snmp"];
         };
         /** @enum {string} */
-        LogKind: "policy" | "ips" | "system" | "audit" | "connection";
+        LogKind: "policy" | "ips" | "web" | "system" | "audit" | "connection";
         LogServer: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -5229,6 +5336,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWebFirewallStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebFirewallStatus"];
+                };
             };
             default: components["responses"]["Error"];
         };
