@@ -4,5 +4,5 @@ RUN echo "deb http://deb.debian.org/debian trixie-backports main" >/etc/apt/sour
  && apt-get update -q && apt-get install -y -q --no-install-recommends \
 	linux-image-amd64 virtme-ng qemu-system-x86 virtiofsd busybox-static zstd util-linux udev kmod \
 	python3 python3-requests nftables iproute2 iputils-ping procps dnsmasq-base iperf3 conntrack isc-dhcp-client bind9-dnsutils \
-	ppp pppoe netcat-openbsd snmpd snmp nfdump ca-certificates curl haproxy openssl suricata/trixie-backports suricata-update \
+	ppp pppoe wireguard-tools charon-systemd strongswan-swanctl libstrongswan-standard-plugins libcharon-extauth-plugins libcharon-extra-plugins netcat-openbsd snmpd snmp nfdump openssh-client openssh-server sshpass ca-certificates curl haproxy systemd frr frr-pythontools unbound igmpproxy tcpdump openssl python3-cryptography suricata/trixie-backports suricata-update \
  && suricata-update --no-test --no-reload >/dev/null

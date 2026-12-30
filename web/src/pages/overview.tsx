@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { client, take, useAction, useDraft, useInterfaces, useStatus } from "../api";
-import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, bytes, duration, when } from "../ui";
+import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, bits, bytes, duration, when } from "../ui";
 
 function Meter({ label, value, of, text }: { label: string; value: number; of: number; text: string }) {
   const share = of > 0 ? Math.min(1, value / of) : 0;
@@ -37,7 +37,6 @@ function useRates() {
   return { interfaces: data ?? [], rates };
 }
 
-const bits = (perSecond: number | undefined) => (perSecond === undefined ? "" : `${((perSecond * 8) / 1e6).toFixed(perSecond > 1.25e6 ? 0 : 2)} Mbit/s`);
 
 export function Overview() {
   const status = useStatus();

@@ -1,0 +1,11 @@
+[Unit]
+Description=Network of the Cloudflare Tunnel of NG Firewall
+After=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Already gone when it stops for good.
+EnvironmentFile=-/etc/ngfw/generated/cloudflared.env
+ExecStart=/usr/lib/ngfw/cloudflared-net up
+ExecStop=/usr/lib/ngfw/cloudflared-net down

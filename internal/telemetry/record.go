@@ -98,6 +98,7 @@ func (m *Manager) Event(e api.Event) {
 	r.number("source_port", model.Int(e.SourcePort))
 	r.add("destination", model.Str(e.Destination))
 	r.number("destination_port", model.Int(e.DestinationPort))
+	r.add("app", model.Str(e.App))
 	r.add("application", model.Str(e.Application))
 	r.add("severity", text(e.Severity))
 	r.add("signature_id", model.Str(e.SignatureId))
@@ -127,6 +128,7 @@ func connectionRecord(f Flow) Record {
 	r := Record{Time: f.End, Kind: api.LogKindConnection, Severity: info}
 	t := f.Tuple
 	r.add("policy", f.Policy)
+	r.add("app", f.App)
 	r.add("in", f.In)
 	r.add("out", f.Out)
 	r.add("protocol", t.Name())

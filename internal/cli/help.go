@@ -5,7 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
@@ -32,7 +34,13 @@ var operational = []command{
 		leaf("monitors", "Results of the monitors"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),
+		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
+		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
+		leaf("traffic", "Traffic of each inside device now"),
+		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
+		leaf("alerts", "Recent events"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
 			leaf("ips", "Only alerts of intrusion prevention"),
@@ -43,14 +51,22 @@ var operational = []command{
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("modules", "Optional features and what they use"),
+		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
+			return []Option{{"<text>", "Only apps and categories with this in their name"}}
+		}},
 		leaf("containers", "Your containers"),
+		leaf("vpn", "VPN tunnels and who is connected"),
+		leaf("vpn-certificate", "Certificate that IPsec clients must trust"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
 		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
+		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
+		leaf("recordings", "Recorded SSH sessions"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "How many entries, 30 if left out"}}
 		}},
+		leaf("central", "Managed firewalls, or the server that manages this one"),
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -59,7 +75,22 @@ var operational = []command{
 	{word: "object", help: "Change a dynamic object now, without a commit", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
-	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "clear", help: "Reset something", next: clearCommands},
+	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
+		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
+	}},
+	{word: "test", help: "Try something out", next: []command{
+		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
+		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
+			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
+		}},
+	}},
+	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
+		if len(ws) == 0 {
+			return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
+		}
+		return settingOptions(captureSettings)(c, ws[1:])
+	}},
 	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
@@ -74,6 +105,16 @@ var operational = []command{
 	{word: "token", help: "API tokens for programs", next: []command{
 		{word: "add", help: "Make a token", args: (*CLI).tokenOptions},
 		{word: "delete", help: "Withdraw a token", args: (*CLI).userNames},
+	}},
+	{word: "central", help: "Manage firewalls from one place", next: []command{
+		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {
+			return []Option{{"<name>", "Name for the firewall"}}
+		}},
+		{word: "join", help: "On a firewall: let a server manage it", args: func(*CLI, []string) []Option {
+			return []Option{{"<code>", "The code the server made"}}
+		}},
+		leaf("leave", "Stop following the server, and keep what it shared"),
+		leaf("preview", "On the server: what the draft would change on the firewalls"),
 	}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
@@ -91,6 +132,7 @@ var configuration = []command{
 		}},
 		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
 	}},
+	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
 		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
 	}},
@@ -108,6 +150,18 @@ var configuration = []command{
 
 func init() {
 	configuration[slices.IndexFunc(configuration, func(c command) bool { return c.word == "run" })].next = operational[:1]
+}
+
+// tableArg offers the names of routing tables.
+func (c *CLI) tableArg(ws []string) []Option {
+	if len(ws) > 0 {
+		return nil
+	}
+	out := []Option{{"main", "The main routing table"}}
+	for _, v := range model.List(c.draft.Config.Vrfs) {
+		out = append(out, Option{v.Name, "VRF"})
+	}
+	return out
 }
 
 func numberArg(*CLI, []string) []Option { return []Option{{"<number>", "From show history"}} }
@@ -166,11 +220,33 @@ func (c *CLI) entryNames(n *schema.Node, at conf.Tree) []Option {
 	return out
 }
 
+// appOptions lists the categories and apps that every firewall knows.
+func appOptions() []Option {
+	var out []Option
+	for _, c := range apps.Categories {
+		out = append(out, Option{c.Name, "Category: " + c.Title})
+	}
+	for _, a := range apps.Builtin() {
+		if !slices.ContainsFunc(out, func(o Option) bool { return o.Word == a.Name }) {
+			out = append(out, Option{a.Name, a.Title})
+		}
+	}
+	return out
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
-		if coll := schema.Root.ByJSON(r); coll != nil {
-			out = append(out, c.entryNames(coll, c.tree())...)
+		if r == "builtinApps" {
+			out = append(out, appOptions()...)
+		}
+		at := c.tree()
+		parts := strings.Split(r, ".")
+		for _, p := range parts[:len(parts)-1] {
+			at, _ = at[p].(conf.Tree)
+		}
+		if coll := schema.Root.At(r); coll != nil {
+			out = append(out, c.entryNames(coll, at)...)
 		}
 	}
 	for _, v := range n.Values {

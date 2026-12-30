@@ -20,7 +20,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -33,6 +36,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/system"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
 var version = "development"
@@ -46,6 +50,7 @@ func main() {
 	root := flag.String("root", "", "write generated files below this directory instead of the system")
 	services := flag.Bool("services", true, "manage network interfaces and services")
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
+	tunnels := flag.Bool("tunnels", false, "with -services=false, manage VPN tunnels all the same")
 	rulesOnly := flag.Bool("rules-only", false, "load the firewall rules and exit")
 	ports := flag.String("ports", "", "comma-separated network ports for the first configuration, instead of all")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -61,7 +66,7 @@ func main() {
 		}
 		return engine.FirstConfig(p)
 	}
-	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath}, first)
+	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
 	if err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
@@ -84,14 +89,18 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
+	cen := central.New(o.state, version)
+	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, tele)
+	names := &classify.Names{}
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, names, cen, tele)
 	if err != nil {
 		return err
 	}
+	cen.Attach(e)
 	if o.rulesOnly {
 		return e.Rules(ctx)
 	}
@@ -104,19 +113,24 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Central = cen
+	cen.API = s.CentralHandler()
+	ssh.Use(e.View, s.Auth(), s.Audit())
 	decisions, err := traffic.Open(o.log)
 	if err != nil {
 		// A full or broken disk must not stop the firewall.
 		slog.Error("the traffic log is only kept in memory", "error", err)
 	}
 	defer decisions.Flush()
-	s.Monitors, s.Platform, s.Ips, s.Traffic = mon, mods, signatures, decisions
 	s.UseTelemetry(tele)
 	tele.Metrics = s.Metrics
-	tele.Owner = func(t telemetry.Tuple) (policy, in, out string) {
-		return decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
+	tele.Owner = func(t telemetry.Tuple) (o telemetry.Owner) {
+		o.Policy, o.In, o.Out, o.App = decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
+		return o
 	}
 	decisions.OnAdd = tele.Event
+	decisions.App = names.Name
+	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -153,15 +167,24 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			slog.Error("alerts cannot be received", "error", err)
 		}
 	}
+	s.VPN.Vici = sys.Root + "/run/charon.vici"
+	s.VPN.Tailscale = sys.Root + "/run/ngfw-tailscale/tailscaled.sock"
 	// Applying starts units that wait for this service, so it must count as
 	// started first. ngfw-rules has loaded the rules long before.
 	notify("READY=1")
 	e.Start(ctx)
+	go cen.Run(ctx)
+	s.FastPath = !sys.NoFastPath
+	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go mods.Run(ctx)
 	tele.Run(ctx)
+	if sys.Services || sys.Tunnels {
+		go followTunnels(ctx, e, s.VPN)
+	}
 	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
+	go ssh.Tidy(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue
@@ -172,6 +195,28 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	slog.Info("ready", "version", version, "address", o.listen)
 	return s.Serve(ctx, socket, https)
+}
+
+// followTunnels keeps up with peers whose address changes, and renews the
+// certificate of the VPN.
+func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
+	t := time.NewTicker(5 * time.Second)
+	defer t.Stop()
+	renewed := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		c, _ := e.Running()
+		e.Identities().Set("vpn", m.Users(ctx, c))
+		m.Follow(ctx, c)
+		if time.Since(renewed) > 24*time.Hour && slices.ContainsFunc(c.Interfaces, model.ForUsers) {
+			e.Reapply(ctx)
+			renewed = time.Now()
+		}
+	}
 }
 
 // watchPorts loads the configuration again when a network port appears or

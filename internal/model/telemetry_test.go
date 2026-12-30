@@ -74,3 +74,18 @@ func TestFollowsConnections(t *testing.T) {
 		}
 	}
 }
+
+func TestSnmpInVrf(t *testing.T) {
+	v := &checker{c: Config{
+		Zones:     []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "lab", Interfaces: []string{"lab0"}}},
+		Vrfs:      &[]api.Vrf{{Name: "blue", Interfaces: []string{"lab0"}}},
+		Telemetry: &api.Telemetry{Snmp: &api.Snmp{Enabled: Ptr(true), Zones: &[]string{"inside"}}},
+	}}
+	if v.vrfServices(); len(v.problems) != 0 {
+		t.Errorf("refused: %v", v.problems)
+	}
+	v.c.Telemetry.Snmp.Zones = &[]string{"lab"}
+	if v.vrfServices(); len(v.problems) != 1 {
+		t.Errorf("got %v", v.problems)
+	}
+}

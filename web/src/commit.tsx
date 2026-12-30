@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type Change, client, take, useAction, useDraft, useRights, useStatus } from "./api";
+import { type Change, client, take, useAction, useRights, useStatus, useWholeDraft } from "./api";
 import { Button, Check, Dialog, Notice } from "./ui";
 
 const signs = { added: "+", removed: "−", changed: "~", moved: "↕" };
@@ -31,7 +31,7 @@ export function Changes({ list, none }: { list: Change[]; none: string }) {
 }
 
 function Review({ onClose }: { onClose: () => void }) {
-  const draft = useDraft();
+  const draft = useWholeDraft();
   const [comment, setComment] = useState("");
   const [timed, setTimed] = useState(true);
   const [minutes, setMinutes] = useState(5);
@@ -117,7 +117,7 @@ function Countdown({ until }: { until: string }) {
 
 /** Shows uncommitted changes and commits that wait for confirmation. */
 export function CommitBar() {
-  const draft = useDraft();
+  const draft = useWholeDraft();
   const status = useStatus();
   const { operate } = useRights();
   const [open, setOpen] = useState(false);

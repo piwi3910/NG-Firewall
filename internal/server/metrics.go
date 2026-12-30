@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -43,6 +44,10 @@ func (m *measures) add(counter bool, name, help string, value float64, labels ..
 	var fs []telemetry.Field
 	for j := 0; j+1 < len(labels); j += 2 {
 		fs = append(fs, telemetry.Field{Key: labels[j], Value: labels[j+1]})
+	}
+	// Prometheus refuses everything when two samples have the same labels.
+	if slices.ContainsFunc(m.list[i].Samples, func(x telemetry.Sample) bool { return slices.Equal(x.Labels, fs) }) {
+		return
 	}
 	m.list[i].Samples = append(m.list[i].Samples, telemetry.Sample{Labels: fs, Value: value})
 }
@@ -116,6 +121,7 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 			m.gauge("ngfw_ips_running", "1 when an engine of intrusion prevention works", truth(x.Running), "mode", string(x.Mode))
 		}
 	}
+	s.extras(ctx, m, c)
 	if s.telemetry != nil {
 		for _, x := range s.telemetry.Status() {
 			l := []string{"destination", x.Name, "type", string(x.Type)}
@@ -124,6 +130,72 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 		}
 	}
 	return m.list
+}
+
+// extras measures the features that are only there when they are configured.
+func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
+	if s.VPN != nil {
+		// Several devices can share the name of a peer, so they count together.
+		type name struct{ iface, peer string }
+		type sum struct{ connected, rx, tx float64 }
+		sums, order := map[name]*sum{}, []name(nil)
+		for _, t := range s.VPN.Status(ctx, c) {
+			m.gauge("ngfw_vpn_failed", "1 when a VPN interface does not work", truth(t.Error != nil), "interface", t.Interface, "type", t.Type)
+			for _, p := range t.Peers {
+				k := name{t.Interface, p.Name}
+				if sums[k] == nil {
+					sums[k], order = &sum{}, append(order, k)
+				}
+				x := sums[k]
+				x.connected, x.rx, x.tx = x.connected+truth(p.Connected), x.rx+float64(p.RxBytes), x.tx+float64(p.TxBytes)
+			}
+		}
+		for _, k := range order {
+			l := []string{"interface", k.iface, "peer", k.peer}
+			m.gauge("ngfw_vpn_peer_connected", "Connected devices of a VPN peer", sums[k].connected, l...)
+			m.counter("ngfw_vpn_peer_received_bytes_total", "Received from a VPN peer", sums[k].rx, l...)
+			m.counter("ngfw_vpn_peer_sent_bytes_total", "Sent to a VPN peer", sums[k].tx, l...)
+		}
+	}
+	if st, err := s.GetRoutingNeighbors(ctx, api.GetRoutingNeighborsRequestObject{}); err == nil {
+		if l, ok := st.(api.GetRoutingNeighbors200JSONResponse); ok {
+			for _, x := range l {
+				m.gauge("ngfw_routing_neighbor_up", "1 when a neighbor of a routing protocol works", truth(x.Up),
+					"protocol", string(x.Protocol), "vrf", model.Str(x.Vrf), "interface", model.Str(x.Interface), "neighbor", x.Neighbor)
+			}
+		}
+	}
+	if s.Platform != nil {
+		for _, x := range s.Platform.Modules() {
+			if x.State == api.ModuleStateOff {
+				continue
+			}
+			m.gauge("ngfw_module_running", "1 when a module works", truth(x.State == api.ModuleStateRunning), "module", x.Name)
+			if x.MemoryBytes != nil {
+				m.gauge("ngfw_module_memory_bytes", "Memory of a module", float64(*x.MemoryBytes), "module", x.Name)
+			}
+		}
+	}
+	if s.Bastion != nil && c.Bastion != nil && model.Bool(c.Bastion.Enabled) {
+		x := s.Bastion.Status()
+		m.gauge("ngfw_bastion_running", "1 when the SSH bastion answers", truth(x.Running))
+		m.gauge("ngfw_bastion_sessions", "Open sessions of the SSH bastion", float64(len(x.Sessions)))
+	}
+	if s.Central != nil {
+		x := s.Central.Status()
+		if x.Server != nil {
+			m.gauge("ngfw_central_connected", "1 when the central server answers", truth(x.Server.Connected))
+		}
+		for _, f := range x.Firewalls {
+			m.gauge("ngfw_managed_firewall_connected", "1 when a managed firewall is connected", truth(f.Connected), "firewall", f.Name)
+			m.gauge("ngfw_managed_firewall_in_sync", "1 when a managed firewall has its shared configurations in force", truth(f.InSync), "firewall", f.Name)
+		}
+	}
+	if s.network.ddns != nil {
+		for _, x := range s.network.ddns.Status(c) {
+			m.gauge("ngfw_dynamic_dns_failed", "1 when the last update of a name failed", truth(x.Error != nil), "name", x.Hostname)
+		}
+	}
 }
 
 // hertz is the unit of times in /proc/stat, on every processor we support.

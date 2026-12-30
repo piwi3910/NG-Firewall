@@ -227,7 +227,7 @@ func conn(id uint32, sent, received uint64) entry {
 func TestTracker(t *testing.T) {
 	var got []Flow
 	tr := &tracker{conns: map[key]*known{}, emit: func(f Flow) { got = append(got, f) },
-		owner: func(Tuple) (string, string, string) { return "web", "lan0", "wan0" }}
+		owner: func(Tuple) Owner { return Owner{"web", "lan0", "wan0", "youtube"} }}
 	at := func(s int64) time.Time { return time.Unix(1700000000+s, 0) }
 	round := func(s int64, es ...entry) {
 		tr.round++
@@ -248,7 +248,7 @@ func TestTracker(t *testing.T) {
 		t.Fatalf("%d flows: %+v", len(got), got)
 	}
 	a, b, c := got[0], got[1], got[2]
-	if a.Delta != [2]Count{{5, 500}, {40, 4000}} || a.Ended || a.Start != at(10) || a.End != at(70) || a.Policy != "web" {
+	if a.Delta != [2]Count{{5, 500}, {40, 4000}} || a.Ended || a.Start != at(10) || a.End != at(70) || a.Policy != "web" || a.App != "youtube" {
 		t.Errorf("%+v", a)
 	}
 	if b.Delta[0].Bytes != 200 || b.Total[0].Bytes != 1700 || !b.Ended || b.Start != at(130) || b.Began != at(0) {

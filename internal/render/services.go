@@ -41,22 +41,26 @@ type Unit struct {
 	Check []string
 	// Reload lets the unit read a changed file without a restart.
 	Reload bool
-	// Optional units run a module that reports its own state. When one does
-	// not start, the rest of the configuration stays in force.
+	// Optional units run a module that reports its own state. Nothing waits
+	// for one to start or stop, and when it cannot, the rest of the
+	// configuration stays in force.
 	Optional bool
 }
 
 // Rendered is everything needed to put a configuration in force.
 type Rendered struct {
 	Ruleset func(fastPath []string) string
-	Ports   []string // physical ports that may use the fast path
-	Files   map[string]File
-	PPPoE   []string // PPPoE interface names
+	Ports   []string // ports that may use the fast path
+	// Physical are all physical ports.
+	Physical []string
+	Files    map[string]File
+	PPPoE    []string // PPPoE interface names
 	// PPPoEPorts are the physical ports that carry PPPoE, also through a VLAN.
 	PPPoEPorts map[string]bool
 	// Units run while the configuration needs them, and restart when one of
 	// their files changes. A unit that is no longer listed is stopped.
 	Units    []Unit
+	VPN      VPN
 	Hostname string
 }
 
@@ -74,6 +78,11 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 	for _, i := range c.Interfaces {
 		if i.Type == api.InterfaceTypeVlan {
 			parents[i.Name] = model.Str(i.Parent)
+		}
+	}
+	for _, i := range c.Interfaces {
+		if i.Type == api.InterfaceTypeEthernet {
+			r.Physical = append(r.Physical, i.Name)
 		}
 	}
 	networkd(&r, c, contents)
@@ -104,35 +113,67 @@ const header = "# Written by ngfwd. Changes made here are lost.\n"
 
 func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 	bridgeOf := map[string]string{}
+	bondOf := map[string]string{}
+	prefixes := model.PrefixIDs(c)
 	vlansOn := map[string][]string{}
 	for _, i := range c.Interfaces {
 		for _, m := range model.List(i.Members) {
-			bridgeOf[m] = i.Name
+			if i.Type == api.InterfaceTypeBond {
+				bondOf[m] = i.Name
+			} else {
+				bridgeOf[m] = i.Name
+			}
 		}
 		if i.Type == api.InterfaceTypeVlan {
 			vlansOn[model.Str(i.Parent)] = append(vlansOn[model.Str(i.Parent)], i.Name)
 		}
 	}
 	routes := routesByInterface(c, contents)
+	vrfOf := model.VrfOf(c)
+	ways := wayRoutes(c)
 	for _, i := range c.Interfaces {
-		if i.Type == api.InterfaceTypePppoe {
-			continue // pppd owns it
-		}
 		base := NetworkDir + "/" + FilePrefix + i.Name
-		if i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypeBridge {
+		if i.Type == api.InterfaceTypePppoe {
+			// pppd owns it and sets its addresses. Only policy routes are added.
+			if w := ways[i.Name]; w != "" {
+				r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name +
+					"\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nDHCP=no\nIPv6AcceptRA=no\nLinkLocalAddressing=no\nLLDP=no\nKeepConfiguration=yes\n" + w, Mode: 0o644}
+			}
+			continue
+		}
+		if model.IsTunnel(i.Type) {
+			r.Files[base+".netdev"] = File{Content: tunnel(i), Mode: 0o644}
+		}
+		if i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypeBridge || i.Type == api.InterfaceTypeBond {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=%s\n", header, i.Name, i.Type)
 			if i.Type == api.InterfaceTypeVlan {
 				dev += fmt.Sprintf("\n[VLAN]\nId=%d\n", model.Int(i.VlanId))
 			}
+			if i.Type == api.InterfaceTypeBond {
+				dev += bondOptions(i)
+			}
 			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
+		}
+		if i.Type == api.InterfaceTypeIpsec {
+			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=xfrm\n\n[Xfrm]\nInterfaceId=%d\nIndependent=yes\n", header, i.Name, model.TunnelID(i.Name))
+			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
+		}
+		if i.Type == api.InterfaceTypeTailscale {
+			// Without a file, networkd could apply one that is not ours.
+			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name + "\n\n[Link]\nUnmanaged=yes\n", Mode: 0o644}
+			continue
 		}
 		var b strings.Builder
 		p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 		b.WriteString(header)
 		p("[Match]\nName=%s\n", i.Name)
 		p("[Link]\nRequiredForOnline=no")
-		if i.Mtu != nil {
+		if model.Tunnel(i.Type) {
+			p("MTUBytes=%d", TunnelMTU(c, i))
+		} else if i.Mtu != nil {
 			p("MTUBytes=%d", *i.Mtu)
+		} else if m := tunnelMtu(i); m > 0 {
+			p("MTUBytes=%d", m)
 		}
 		p("\n[Network]")
 		p("ConfigureWithoutCarrier=yes")
@@ -142,7 +183,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		} else {
 			p("DHCP=no\nIPv6AcceptRA=no")
 		}
-		if i.Mode == api.InterfaceModeNone {
+		if i.Mode == api.InterfaceModeNone || model.Tunnel(i.Type) {
 			p("LinkLocalAddressing=no")
 		} else {
 			p("LinkLocalAddressing=ipv6")
@@ -153,6 +194,16 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		if br := bridgeOf[i.Name]; br != "" {
 			p("Bridge=%s", br)
 		}
+		if bond := bondOf[i.Name]; bond != "" {
+			p("Bond=%s", bond)
+		}
+		if v := vrfOf[i.Name]; v != "" {
+			p("VRF=%s", v)
+		}
+		from := model.Str(i.PrefixFrom)
+		if from != "" {
+			p("DHCPPrefixDelegation=yes")
+		}
 		for _, v := range vlansOn[i.Name] {
 			p("VLAN=%s", v)
 		}
@@ -160,14 +211,28 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			// The firewall uses its own DNS and NTP settings.
 			p("\n[DHCPv4]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
 			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
+			b.WriteString(prefixRequest(i))
 			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
 		}
+		if from != "" {
+			// dnsmasq announces the network to the devices.
+			p("\n[DHCPPrefixDelegation]\nUplinkInterface=%s\nSubnetId=0x%x\nToken=static:::1\nAnnounce=no", from, prefixes[i.Name])
+		}
 		for _, rt := range routes[i.Name] {
-			p("\n[Route]\nDestination=%s\nGateway=%s", rt.dst, rt.gw)
+			p("\n[Route]\nDestination=%s", rt.dst)
+			if rt.gw.IsValid() {
+				p("Gateway=%s", rt.gw)
+			} else if src := tunnelSource(c, i, rt.dst); src != "" {
+				p("PreferredSource=%s", src)
+			}
 			if rt.metric != nil {
 				p("Metric=%d", *rt.metric)
 			}
+			if v := vrfOf[i.Name]; v != "" {
+				p("Table=%d", model.VrfTable(v))
+			}
 		}
+		b.WriteString(ways[i.Name])
 		r.Files[base+".network"] = File{Content: b.String(), Mode: 0o644}
 	}
 }
@@ -177,46 +242,63 @@ const backupMetric = 100_000
 
 type route struct {
 	dst    netip.Prefix
-	gw     netip.Addr
+	gw     netip.Addr // not valid for a route into a tunnel
 	metric *int
 }
 
 // routesByInterface expands routes to address objects into single networks.
 func routesByInterface(c model.Config, contents objects.Contents) map[string][]route {
 	out := map[string][]route{}
-	for _, r := range c.Routes {
-		gw, err := netip.ParseAddr(r.Gateway)
-		if err != nil {
-			continue
-		}
-		type hop struct {
-			gw     netip.Addr
-			metric *int
-		}
-		hops := []hop{{gw, r.Metric}}
-		if b, err := netip.ParseAddr(model.Str(r.BackupGateway)); err == nil {
-			// The route that is not in use stays, less preferred, so a monitor
-			// bound to its interface can still see it come back.
-			hops = append(hops, hop{b, model.Ptr(max(model.Int(r.Metric), 1) + backupMetric)})
-		}
-		var dst []netip.Prefix
-		if p, err := netip.ParsePrefix(r.Destination); err == nil {
-			dst = []netip.Prefix{p}
-		} else {
-			for _, rg := range contents[r.Destination] {
-				if rg.From.Is4() == gw.Is4() {
-					dst = append(dst, rg.Prefixes()...)
-				}
+	for _, i := range c.Interfaces {
+		if model.Tunnel(i.Type) {
+			for _, d := range tunnelRoutes(c, i) {
+				out[i.Name] = append(out[i.Name], route{dst: d})
 			}
 		}
-		for _, h := range hops {
-			dev := model.GatewayInterface(c, h.gw)
-			for _, d := range dst {
-				out[dev] = append(out[dev], route{d, h.gw, h.metric})
+	}
+	for _, t := range model.RoutingTables(c) {
+		for _, r := range t.Routes {
+			through := model.Str(r.Interface)
+			gw, err := netip.ParseAddr(r.Gateway)
+			if err != nil && through == "" {
+				continue
+			}
+			type hop struct {
+				gw     netip.Addr
+				metric *int
+			}
+			hops := []hop{{gw, r.Metric}}
+			if b, err := netip.ParseAddr(model.Str(r.BackupGateway)); err == nil {
+				// The route that is not in use stays, less preferred, so a monitor
+				// bound to its interface can still see it come back.
+				hops = append(hops, hop{b, model.Ptr(max(model.Int(r.Metric), 1) + backupMetric)})
+			}
+			dst := routeNetworks(r, contents)
+			for n, h := range hops {
+				dev := through
+				if dev == "" || n > 0 {
+					dev = model.GatewayInterfaceIn(c, t.Vrf, h.gw)
+				}
+				for _, d := range dst {
+					out[dev] = append(out[dev], route{d, h.gw, h.metric})
+				}
 			}
 		}
 	}
 	return out
+}
+
+// routeNetworks lists the networks a static route leads to.
+func routeNetworks(r api.Route, contents objects.Contents) []netip.Prefix {
+	if p, err := netip.ParsePrefix(r.Destination); err == nil {
+		return []netip.Prefix{p}
+	}
+	gw, err := netip.ParseAddr(r.Gateway)
+	if err != nil {
+		// Into a tunnel, which takes both kinds.
+		return append(model.PrefixesOf(contents, []string{r.Destination}, true), model.PrefixesOf(contents, []string{r.Destination}, false)...)
+	}
+	return model.PrefixesOf(contents, []string{r.Destination}, gw.Is4())
 }
 
 func pppQuote(s string) string {
@@ -228,7 +310,7 @@ func pppoe(i api.Interface, c model.Config) string {
 	if i.Mtu != nil {
 		mtu = min(*i.Mtu, 1492)
 	}
-	return header + strings.Join([]string{
+	lines := []string{
 		"plugin pppoe.so",
 		"nic-" + model.Str(i.Parent),
 		"ifname " + i.Name,
@@ -248,7 +330,11 @@ func pppoe(i api.Interface, c model.Config) string {
 		"holdoff 5",
 		"lcp-echo-interval 10",
 		"lcp-echo-failure 3",
-	}, "\n") + "\n"
+	}
+	if i.RequestPrefix != nil {
+		lines = append(lines, "defaultroute6")
+	}
+	return header + strings.Join(lines, "\n") + "\n"
 }
 
 // AccessPorts lists the interfaces of all zones with access to service.
@@ -273,17 +359,17 @@ func dnsmasq(c model.Config) string {
 	for _, d := range c.Dhcp {
 		dhcp = append(dhcp, d.Interface)
 	}
-	all := slices.Concat(dns, dhcp)
+	announce := announced(c)
+	relays := relayed(c)
+	all := slices.Concat(dns, dhcp, announce, relays)
 	slices.Sort(all)
 	for _, i := range slices.Compact(all) {
 		p("interface=%s", i)
-		if !slices.Contains(dhcp, i) {
+		if !slices.Contains(dhcp, i) && !slices.Contains(announce, i) && !slices.Contains(relays, i) {
 			p("no-dhcp-interface=%s", i)
 		}
 	}
-	for _, f := range c.Dns.Forwarders {
-		p("server=%s", f)
-	}
+	b.WriteString(forwarding(c))
 	domain := strings.TrimSuffix(model.Str(c.Dns.Domain), ".")
 	if domain != "" {
 		p("domain=%s\nlocal=/%s/\nexpand-hosts\nrebind-domain-ok=/%s/", domain, domain, domain)
@@ -297,6 +383,7 @@ func dnsmasq(c model.Config) string {
 			p("host-record=%s,%s", names, h.Address)
 		}
 	}
+	b.WriteString(relaying(c))
 	if len(c.Dhcp) > 0 {
 		p("dhcp-authoritative\ndhcp-leasefile=%s", LeaseFile)
 	}
@@ -316,7 +403,9 @@ func dnsmasq(c model.Config) string {
 		}
 		tag := "if-" + d.Interface
 		p("dhcp-range=set:%s,%s,%s,%s,%dm", tag, d.Start, d.End, netmask(pre), lease)
-		p("dhcp-option=tag:%s,option:router,%s", tag, pre.Addr())
+		if !hasOption(d, "3") {
+			p("dhcp-option=tag:%s,option:router,%s", tag, pre.Addr())
+		}
 		if l := model.List(d.DnsServers); len(l) > 0 {
 			p("dhcp-option=tag:%s,option:dns-server,%s", tag, strings.Join(l, ","))
 		} else if slices.Contains(dns, d.Interface) {
@@ -324,7 +413,7 @@ func dnsmasq(c model.Config) string {
 		} else {
 			p("dhcp-option=tag:%s,option:dns-server", tag)
 		}
-		if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), d.Interface) {
+		if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), d.Interface) && !hasOption(d, "42") {
 			p("dhcp-option=tag:%s,option:ntp-server,%s", tag, pre.Addr())
 		}
 		if d.Reservations != nil {
@@ -332,14 +421,15 @@ func dnsmasq(c model.Config) string {
 				p("dhcp-host=%s,%s,%s", strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":")), r.Address, r.Name)
 			}
 		}
-		// Devices also learn an IPv6 address when the interface has a network for it.
-		for _, a := range model.List(c.Interfaces[idx].Addresses) {
-			if v6, err := netip.ParsePrefix(a); err == nil && v6.Addr().Is6() && v6.Bits() == 64 {
-				p("enable-ra\ndhcp-range=::,constructor:%s,ra-stateless", d.Interface)
-				break
+		for _, o := range model.List(d.Options) {
+			kind := "dhcp-option"
+			if model.Bool(o.Always) {
+				kind = "dhcp-option-force"
 			}
+			p("%s=%s", kind, strings.TrimSuffix(fmt.Sprintf("tag:%s,%s,%s", tag, o.Code, strings.TrimSpace(o.Value)), ","))
 		}
 	}
+	b.WriteString(announcements(c, announce, dns))
 	return b.String()
 }
 

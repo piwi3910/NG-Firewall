@@ -1,0 +1,157 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/central"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// Headers with which a central server says for whom it asks. They only count on
+// the connection to that server.
+const (
+	userHeader   = "Ngfw-Central-User"
+	rightsHeader = "Ngfw-Central-Rights"
+	firewallAPI  = "/api/v1/central/firewalls/{name}/api/"
+)
+
+// managed refuses changes of what a central server insists on.
+func (s *Server) managed(old, next model.Config) error {
+	if s.Central == nil {
+		return nil
+	}
+	return s.Central.Guard(old, next)
+}
+
+func (s *Server) guards(ctx context.Context) []engine.Guard {
+	return []engine.Guard{watch(ctx), s.managed}
+}
+
+func centralStatus(err error) int {
+	var m *central.Managed
+	switch {
+	case errors.As(err, &m), errors.Is(err, central.ErrNotServer):
+		return http.StatusConflict
+	case errors.Is(err, central.ErrUnknown):
+		return http.StatusNotFound
+	case errors.Is(err, central.ErrOffline):
+		return http.StatusBadGateway
+	}
+	return 0
+}
+
+// passOn sends a request to the API of a managed firewall.
+func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
+	c := from(r.Context())
+	name := r.PathValue("name")
+	var to http.RoundTripper
+	var err error
+	switch {
+	case !c.signedIn:
+		err = fail(http.StatusUnauthorized, "Sign in first")
+	case c.NeedsTwoFactor:
+		err = fail(http.StatusForbidden, "Set up your second factor first")
+	case c.Rights == 0:
+		err = fail(http.StatusForbidden, "Your role does not allow this")
+	default:
+		to, err = s.Central.Transport(name)
+	}
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	prefix := strings.Replace(firewallAPI, "{name}", url.PathEscape(name), 1)
+	rest, ok := strings.CutPrefix(r.URL.EscapedPath(), prefix)
+	target, perr := url.Parse("https://firewall/api/v1/" + rest)
+	if !ok || perr != nil {
+		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
+		return
+	}
+	target.RawQuery = r.URL.RawQuery
+	p := &httputil.ReverseProxy{
+		Transport: to,
+		ErrorLog:  slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug),
+		Rewrite: func(p *httputil.ProxyRequest) {
+			p.Out.URL, p.Out.Host = target, "firewall"
+			p.Out.Header.Del("Authorization")
+			p.Out.Header.Del("Cookie")
+			p.Out.Header.Set(userHeader, c.Name)
+			p.Out.Header.Set(rightsHeader, strconv.Itoa(int(c.Rights)))
+		},
+		ModifyResponse: func(a *http.Response) error {
+			a.Header.Del("Set-Cookie")
+			// The page must not take this for the end of its own session.
+			if a.StatusCode == http.StatusUnauthorized {
+				a.StatusCode = http.StatusForbidden
+			}
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			writeError(w, fail(http.StatusBadGateway, "The firewall %s does not answer: %v", name, err))
+		},
+	}
+	if r.Method != http.MethodGet {
+		c.detail = name + ": " + r.Method + " /" + rest
+		s.record(c, "Change a managed firewall", nil)
+	}
+	p.ServeHTTP(w, r)
+}
+
+// CentralHandler answers requests that come through the central server.
+func (s *Server) CentralHandler() http.Handler {
+	routes := s.routes()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := &caller{signedIn: true, addr: "central server"}
+		n, _ := strconv.Atoi(r.Header.Get(rightsHeader))
+		// The brackets keep this apart from users of this firewall.
+		c.Name = r.Header.Get(userHeader) + " (central)"
+		c.Rights = model.Rights(n) & s.Central.Rights()
+		r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
+		c.request = r
+		routes.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) GetCentralStatus(context.Context, api.GetCentralStatusRequestObject) (api.GetCentralStatusResponseObject, error) {
+	return api.GetCentralStatus200JSONResponse(s.Central.Status()), nil
+}
+
+func (s *Server) InviteFirewall(ctx context.Context, r api.InviteFirewallRequestObject) (api.InviteFirewallResponseObject, error) {
+	from(ctx).detail = r.Body.Name
+	if !model.ObjectName(r.Body.Name) {
+		return nil, fail(http.StatusUnprocessableEntity, "Name the firewall with up to 31 letters, digits, dashes and underscores, starting with a letter")
+	}
+	c, err := s.Central.Invite(r.Body.Name)
+	return api.InviteFirewall200JSONResponse(c), err
+}
+
+func (s *Server) JoinCentral(ctx context.Context, r api.JoinCentralRequestObject) (api.JoinCentralResponseObject, error) {
+	return api.JoinCentral204Response{}, unprocessable(s.Central.Join(ctx, from(ctx).Name, r.Body.Code))
+}
+
+func (s *Server) LeaveCentral(ctx context.Context, _ api.LeaveCentralRequestObject) (api.LeaveCentralResponseObject, error) {
+	return api.LeaveCentral204Response{}, unprocessable(s.Central.Leave(ctx, from(ctx).Name))
+}
+
+// unprocessable passes on what went wrong, unless it is known already.
+func unprocessable(err error) error {
+	var p engine.Problems
+	if err == nil || errors.As(err, &p) || errors.Is(err, engine.ErrPending) {
+		return err
+	}
+	return fail(http.StatusUnprocessableEntity, "%s", err)
+}
+
+func (s *Server) PreviewCentral(ctx context.Context, _ api.PreviewCentralRequestObject) (api.PreviewCentralResponseObject, error) {
+	p, err := s.Central.Preview(ctx)
+	return api.PreviewCentral200JSONResponse(p), err
+}

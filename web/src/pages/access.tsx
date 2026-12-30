@@ -8,7 +8,7 @@ import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } f
 
 export const roles = [
   { value: "admin", label: "Administrator: everything" },
-  { value: "operator", label: "Operator: everything except users and sign-in" },
+  { value: "operator", label: "Operator: everything except users, sign-in and the SSH bastion" },
   { value: "viewer", label: "Viewer: look only" },
   { value: "updater", label: "Updater: change dynamic objects only" },
   { value: "metrics", label: "Metrics: read the measurements only" },
@@ -76,6 +76,16 @@ export function Users() {
             roleField,
             { key: "password", label: "Password", type: "password", help: "At least 10 characters. Empty means the user signs in only through an outside service" },
             { key: "email", label: "Mail address", help: "The address this user has at an outside sign-in service, such as Google" },
+            {
+              key: "sshKeys",
+              label: "SSH keys",
+              type: "items",
+              help: "Public keys for the SSH bastion. A user with a second factor is asked for the code too",
+              fields: [
+                { key: "name", label: "Name", placeholder: "laptop" },
+                { key: "key", label: "Public key", placeholder: "ssh-ed25519 AAAA…" },
+              ],
+            },
             { key: "disabled", label: "Turn off this user", type: "check" },
           ]}
         >

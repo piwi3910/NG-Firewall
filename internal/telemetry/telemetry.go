@@ -31,8 +31,8 @@ const timeout = 10 * time.Second
 type Manager struct {
 	// Metrics measures the firewall.
 	Metrics func(ctx context.Context) []Metric
-	// Owner tells which policy allowed a connection, and its interfaces.
-	Owner func(c Tuple) (policy, in, out string)
+	// Owner tells which policy allowed a connection, its interfaces and its app.
+	Owner func(c Tuple) Owner
 
 	mu        sync.Mutex
 	ctx       context.Context // nil until Run

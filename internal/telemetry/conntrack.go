@@ -53,6 +53,7 @@ type Count struct{ Packets, Bytes uint64 }
 type Flow struct {
 	Tuple, Reply Tuple
 	Policy       string // empty when not known
+	App          string // empty when not known
 	In, Out      string // interfaces, seen from the side that began it
 	Began        time.Time
 	Start, End   time.Time // the time that Delta is about
@@ -250,20 +251,25 @@ type key struct {
 	zone uint16
 }
 
+// Owner is what the policies decided about a connection.
+type Owner struct {
+	Policy, In, Out, App string
+}
+
 // known is what was reported about a connection before.
 type known struct {
 	id              uint32
 	counts          [2]Count
 	began, reported time.Time
-	policy, in, out string
-	round           int
+	Owner
+	round int
 }
 
 // tracker turns what the kernel says into flows.
 type tracker struct {
 	conns map[key]*known
 	round int
-	owner func(Tuple) (policy, in, out string)
+	owner func(Tuple) Owner
 	emit  func(Flow)
 }
 
@@ -284,12 +290,15 @@ func (t *tracker) see(e entry, now time.Time, ended bool) {
 		}
 		c.reported = c.began
 	}
-	if c.in == "" && t.owner != nil {
-		c.policy, c.in, c.out = t.owner(e.orig)
+	// The app is often only known after a few packets.
+	if c.App == "" && t.owner != nil {
+		if o := t.owner(e.orig); o.In != "" {
+			c.Owner = o
+		}
 	}
 	c.round = t.round
 	f := Flow{
-		Tuple: e.orig, Reply: e.reply, Policy: c.policy, In: c.in, Out: c.out, Began: c.began, Start: c.reported, End: now,
+		Tuple: e.orig, Reply: e.reply, Policy: c.Policy, App: c.App, In: c.In, Out: c.Out, Began: c.began, Start: c.reported, End: now,
 		Delta: [2]Count{since(e.counts[0], c.counts[0]), since(e.counts[1], c.counts[1])}, Total: e.counts, Ended: ended,
 	}
 	if ended {
@@ -340,7 +349,7 @@ func count() (func(), error) {
 
 // followConnections reports each connection when it ends, and those that go on
 // at set times, until ctx ends.
-func followConnections(ctx context.Context, owner func(Tuple) (string, string, string), emit func(Flow), missed func(error)) {
+func followConnections(ctx context.Context, owner func(Tuple) Owner, emit func(Flow), missed func(error)) {
 	restore, err := count()
 	defer restore()
 	if err != nil {

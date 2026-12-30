@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, threading, time
+import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso")
@@ -48,8 +48,12 @@ def log():
     return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", b)
 
 
+# Without hardware support for virtual machines, programs run many times slower.
+SLOW = 1 if os.access("/dev/kvm", os.W_OK) else 6
+
+
 def wait(what, f, seconds):
-    end = time.time() + seconds
+    end = time.time() + seconds * SLOW
     while time.time() < end:
         try:
             if r := f():
@@ -62,7 +66,8 @@ def wait(what, f, seconds):
 
 def api(method, path, body=None, token=None):
     ctx = ssl._create_unverified_context()
-    c = http.client.HTTPSConnection("192.168.1.1", timeout=20, context=ctx)
+    # A commit with several tunnels takes long on an emulated processor.
+    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if SLOW == 1 else 180, context=ctx)
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = "Bearer " + token
@@ -143,10 +148,13 @@ def modules(con, token):
         c["zones"].append({"name": "apps", "interfaces": ["ctr0"]})
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
+        c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:1", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
+    code, out = con.run("systemctl is-active ngfw-apps && cat /proc/net/netfilter/nfnetlink_queue")
+    assert code == 0 and " 300 " in out, "the apps are not recognized: " + out
     sh("ip", "route", "replace", "192.168.50.0/24", "via", "192.168.1.1")
     sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")
     start = time.time()
@@ -169,6 +177,8 @@ def modules(con, token):
     time.sleep(60)
     for m in state().values():
         print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
+    # What stays in memory whatever happens, and files that can leave it.
+    print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*ngfw-platform.service/memory.stat')")[1], flush=True)
 
     con.run("systemctl stop ngfw-platform")
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
@@ -177,9 +187,13 @@ def modules(con, token):
     def off(c):
         c["containers"] = c["ips"] = None
         c["policies"][0]["ips"] = None
-    print(f"switching off took {change(token, off):.1f} seconds", flush=True)
-    code, out = con.run("pgrep -af 'k3s|containerd|/pause|suricata'")
-    assert code != 0, "still running after switching it off: " + out
+        c["system"]["identifyApps"] = None
+    took = change(token, off)
+    start = time.time()
+    # The commit does not wait for Kubernetes to end.
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
+    print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
+    assert took < 5, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
@@ -273,6 +287,81 @@ def main():
         code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")
         assert "btrfs" in out and "ext4" in out, out
 
+        # Features with a program of their own, in the limits of their units.
+        draft = api("GET", "/config/draft", token=token)
+        c = draft["config"]
+        inside = next(i["name"] for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
+        c["dns"]["encryptedForwarders"] = [{"name": "dns.quad9.net", "addresses": ["9.9.9.9"]}]
+        c["igmpProxy"] = {"upstream": ifs[0]["name"], "downstream": [inside]}
+        c["shaping"] = [{"interface": ifs[0]["name"], "downloadMbit": 100, "uploadMbit": 50}]
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": c}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        time.sleep(10)
+        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq"):
+            code, out = con.run(f"systemctl is-active {unit} && test $(systemctl show -P NRestarts {unit}) = 0")
+            assert code == 0, unit + ": " + con.run(f"journalctl -b -u {unit} -n 20 --no-pager")[1]
+        code, out = con.run("tc qdisc show | grep cake")
+        assert code == 0, "traffic is not shaped"
+
+        # Tunnels exist, lead somewhere, and come back after a restart.
+        draft = api("GET", "/config/draft", token=token)
+        draft["config"]["interfaces"] += [
+            {"name": "vpn0", "type": "wireguard", "mode": "static", "addresses": ["10.8.0.1/24"], "wireguard": {"listenPort": 51820, "peers": [
+                {"name": "branch", "publicKey": "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=", "networks": ["10.20.0.0/16"]}]}},
+            {"name": "site0", "type": "ipsec", "mode": "none", "ipsec": {
+                "remoteAddress": "198.51.100.7", "presharedKey": "install-test-secret", "remoteNetworks": ["10.30.0.0/16"]}},
+            {"name": "users0", "type": "ipsec", "mode": "none", "ipsec": {
+                "role": "users", "serverName": "vpn.example.com", "addressPool": "10.9.0.0/24", "clients": [{"name": "anna"}]}},
+            # Neither gets out: nothing answers there, and the zone has no policy.
+            {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": "http://192.168.1.2:9"}},
+            {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": base64.b64encode(json.dumps(
+                {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}}]
+        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ts0", "cf0"], "access": ["dns"]})
+        # Plain tunnels, a VRF, a policy route and routing protocols.
+        far = {"remote": "192.168.1.2", "local": "192.168.1.1"}
+        draft["config"]["interfaces"] += [
+            {"name": "site1", "type": "gre", "mode": "static", "addresses": ["10.40.0.1/30"], "tunnel": far},
+            {"name": "vx0", "type": "vxlan", "mode": "static", "addresses": ["10.41.0.1/24"], "tunnel": {**far, "id": 41}},
+            {"name": "l2tp0", "type": "l2tp", "mode": "none", "tunnel": {**far, "id": 42}}]
+        draft["config"]["vrfs"] = [{"name": "lab", "interfaces": ["vx0"]}]
+        draft["config"]["addresses"].append({"name": "movers", "type": "static", "values": ["192.168.1.200"]})
+        draft["config"]["policyRoutes"] = [{"name": "over-vpn", "from": "inside", "sources": ["movers"], "interface": "vpn0", "strict": True}]
+        draft["config"]["routing"] = {"bgp": {"as": 65001, "neighbors": [{"address": "10.40.0.2", "as": 65002}]}, "ospf": {"interfaces": [{"interface": "site1"}]}}
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        # A change reaches the running FRRouting without a restart.
+        code, out = con.run("pidof bgpd ospfd >/tmp/programs")
+        assert code == 0, "FRRouting does not run: " + out
+        draft = api("GET", "/config/draft", token=token)
+        draft["config"]["routing"]["bgp"]["neighbors"].append({"address": "10.40.0.3", "as": 65003})
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        code, out = con.run("pidof bgpd ospfd | diff /tmp/programs -")
+        assert code == 0, "FRRouting restarted: " + out
+
+        def tunnels():
+            for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
+                        "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com",
+                        "networkctl list vpn0 site0 users0 --no-legend --no-pager | grep -vc unmanaged | grep -x 3",
+                        "systemctl is-active ngfw-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
+                        "ip netns exec ngfw-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u ngfw-cloudflared | grep 'Starting tunnel'",
+                        "ip -d link show site1 | grep 'gre remote 192.168.1.2'", "ip -d link show vx0 | grep 'master lab'", "ip link show l2tp0",
+                        "ip rule | grep 'fwmark.*blackhole'", "ip rule | grep -c 'fwmark.*lookup' | grep -vx 0", "systemctl is-active frr",
+                        "vtysh -c 'show bgp summary json' | grep -c '10.40.0.[23]\"' | grep -x 2", "vtysh -c 'show ip ospf interface site1' | grep -i 'is up'",
+                        "ip route show 10.20.0.0/16 | grep vpn0", "ip route show 10.30.0.0/16 | grep site0", "ip route show 10.9.0.0/24 | grep users0"):
+                deadline = time.time() + 60 * SLOW
+                while (got := con.run(cmd))[0] != 0:
+                    if time.time() > deadline:
+                        raise RuntimeError(f"tunnels: {cmd}: {got[1]}\n" + con.run("ip -br link; ip route; journalctl -b --no-pager -n 40 -u ngfwd -u ngfw-ipsec -u systemd-networkd")[1])
+                    time.sleep(3)
+            # At its start FRRouting complains a lot. That has to end.
+            code, out = con.run("sleep 8; test $(journalctl -b -u frr --since -5s -q | wc -l) -lt 10")
+            assert code == 0, "FRRouting fills the log: " + con.run("journalctl -b -u frr --since -5s --no-pager | tail -30")[1]
+            st = api("GET", "/status", token=token)
+            assert not st.get("fault"), st
+
+        tunnels()
+
         # DHCP and DNS from the inside.
         answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
         assert answer.returncode == 0, answer.stdout + answer.stderr
@@ -289,6 +378,8 @@ def main():
         con.login()
         code, out = con.run("systemctl is-active ngfw-rules")
         assert code == 0, out
+        token = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
+        tunnels()
 
         # modules() broke Kubernetes. The firewall must not care.
         code, out = con.run("systemctl is-active ngfw-platform")

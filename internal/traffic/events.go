@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
@@ -37,7 +38,7 @@ type Conn struct {
 }
 
 type owner struct {
-	policy, in, out string
+	policy, in, out, app string
 }
 
 // Log keeps the latest events in memory and on disk.
@@ -57,6 +58,16 @@ type Log struct {
 
 	// OnAdd gets every new event. It must return quickly.
 	OnAdd func(api.Event)
+	// App gives the name for the number of an app on a packet.
+	App func(number uint32) string
+}
+
+// app reads the app from the mark of a packet. Zero means not known.
+func (l *Log) app(mark uint32) string {
+	if n := mark & classify.AppMask; n != 0 && l.App != nil {
+		return l.App(n)
+	}
+	return ""
 }
 
 // Open reads the latest events from dir and continues there. The log also works
@@ -148,19 +159,19 @@ func (l *Log) Flush() {
 }
 
 // Own remembers which policy allowed a connection.
-func (l *Log) Own(c Conn, policy, in, out string) {
+func (l *Log) Own(c Conn, policy, in, out, app string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.owners) >= keepOwners/2 {
 		l.before, l.owners = l.owners, map[Conn]owner{}
 	}
-	l.owners[c] = owner{policy, in, out}
+	l.owners[c] = owner{policy, in, out, app}
 }
 
-// Owner tells which policy decided about a connection, and its interfaces.
-func (l *Log) Owner(c Conn) (policy, in, out string) {
+// Owner tells which policy decided about a connection, its interfaces and its app.
+func (l *Log) Owner(c Conn) (policy, in, out, app string) {
 	o, _ := l.owner(c)
-	return o.policy, o.in, o.out
+	return o.policy, o.in, o.out, o.app
 }
 
 func (l *Log) owner(c Conn) (owner, bool) {
@@ -210,7 +221,7 @@ func has(e api.Event, s string) bool {
 		return strconv.Itoa(*p)
 	}
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
-		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text), port(e.DestinationPort), port(e.SourcePort)} {
+		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text), port(e.DestinationPort), port(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}

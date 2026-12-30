@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
@@ -8,6 +8,7 @@ export type Item = Record<string, unknown>;
 
 /** Describes one input of an editor. */
 export type Field = {
+  /** The property. In an Editor, "tunnel.remote" is a property of a property. */
   key: string;
   label: string;
   help?: string;
@@ -28,7 +29,7 @@ export type Field = {
 
 export const choices = (...values: string[]) => () => values.map((value) => ({ value }));
 
-function List({ field, value, onChange, options, id, invalid }: { field: Field; value: string[]; onChange: (v: string[]) => void; options: { value: string }[]; id: string; invalid: boolean }) {
+function List({ field, value, onChange, options, id, invalid }: { field: Field; value: string[]; onChange: (v: string[]) => void; options: { value: string; label?: string }[]; id: string; invalid: boolean }) {
   const [text, setText] = useState("");
   const left = options.filter((o) => !value.includes(o.value));
   const add = (raw: string) => {
@@ -54,7 +55,9 @@ function List({ field, value, onChange, options, id, invalid }: { field: Field; 
         <select id={id} aria-invalid={invalid} className="field" value="" disabled={left.length === 0} onChange={(e) => onChange([...value, e.target.value])}>
           <option value="">{left.length ? "Add…" : "Nothing left to add"}</option>
           {left.map((o) => (
-            <option key={o.value}>{o.value}</option>
+            <option key={o.value} value={o.value}>
+              {o.label ?? o.value}
+            </option>
           ))}
         </select>
       ) : (
@@ -96,7 +99,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
           </IconButton>
         </div>
       ))}
-      <Button onClick={() => onChange([...value, field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, ""]))])}>Add</Button>
+      <Button onClick={() => onChange([...value, field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
     </div>
   );
 }
@@ -180,6 +183,33 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
   );
 }
 
+const nested = (fields: Field[]) => fields.filter((f) => f.key.includes("."));
+
+function flatten(item: Item, fields: Field[]): Item {
+  const out = { ...item };
+  for (const f of nested(fields)) {
+    const [outer, inner] = f.key.split(".") as [string, string];
+    const v = (item[outer] as Item | undefined)?.[inner];
+    if (v !== undefined) out[f.key] = v;
+  }
+  return out;
+}
+
+function unflatten(item: Item, fields: Field[]): Item {
+  const out = { ...item };
+  for (const f of nested(fields)) {
+    const [outer, inner] = f.key.split(".") as [string, string];
+    const { [inner]: _, ...rest } = (out[outer] as Item | undefined) ?? {};
+    out[outer] = f.key in item ? { ...rest, [inner]: item[f.key] } : rest;
+    delete out[f.key];
+  }
+  for (const f of nested(fields)) {
+    const [outer] = f.key.split(".") as [string];
+    if (out[outer] && Object.keys(out[outer] as Item).length === 0) delete out[outer];
+  }
+  return out;
+}
+
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
 export function Editor({ title, fields, initial, config, problems = [], path = [], keyField, taken, onSave, onClose }: {
   title: string;
@@ -193,21 +223,26 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   onSave: (item: Item) => Promise<unknown>;
   onClose: () => void;
 }) {
-  const [item, setItem] = useState(initial);
+  const [item, setItem] = useState(() => flatten(initial, fields));
+  // What the inputs hold now, also before the next render.
+  const latest = useRef(item);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const shown = fields.filter((f) => f.show?.(item) ?? true);
-  const key = keyField ? String(item[keyField] ?? "").trim() : "";
   const save = async () => {
+    // A list takes the typed value when it loses the focus.
+    (document.activeElement as HTMLElement | null)?.blur();
+    const item = latest.current;
+    const key = keyField ? String(item[keyField] ?? "").trim() : "";
     if (keyField && !key) return setError(`Enter: ${fields.find((f) => f.key === keyField)?.label.toLowerCase()}`);
     if (taken?.includes(key)) return setError(`${key} already exists`);
     // Leave out what the chosen type does not use.
-    const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !fields.some((f) => f.key === k && !shown.includes(f))));
+    const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
     if (keyField) kept[keyField] = key;
-    for (const f of shown) if (kept[f.key] === "" && initial[f.key] === undefined) delete kept[f.key];
+    for (const f of shown) if (kept[f.key] === "" && (initial[f.key] === undefined || f.key.includes("."))) delete kept[f.key];
     setSaving(true);
     try {
-      await onSave(kept);
+      await onSave(unflatten(kept, fields));
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -230,13 +265,17 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
             field={f}
             item={item}
             config={config}
-            onChange={(v) => setItem((old) => ({ ...old, [f.key]: v }))}
-            problems={path.length ? problems.filter((p) => samePath(p.path, [...path, f.key])).map((p) => p.message) : []}
+            onChange={(v) => {
+              latest.current = { ...latest.current, [f.key]: v };
+              setItem(latest.current);
+            }}
+            problems={path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
           />
         ))}
         <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="main" type="submit" disabled={saving}>
+          {/* Keeps the focus where it is, or the button could move away under the pointer before the click. */}
+          <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
             Save to draft
           </Button>
         </div>

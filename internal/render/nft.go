@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -23,6 +24,9 @@ type nft struct {
 	c        model.Config
 	contents objects.Contents
 	used     map[string]bool // objects that need sets
+	apps     *apps.Catalog   // see catalog
+	vrfOf    map[string]string
+	paths    []path
 }
 
 func (n *nft) line(format string, args ...any) {
@@ -96,12 +100,40 @@ func usedObjects(c model.Config) map[string]bool {
 	return used
 }
 
-// FastPathPorts returns the physical ports whose traffic can use the kernel
-// flow table. VLANs, bridges and PPPoE on top of them are found by the kernel.
+// FastPathPorts returns the ports whose traffic can use the kernel flow table:
+// physical ports, and bonds in place of their members. VLANs, bridges and PPPoE
+// on top of them are found by the kernel. A port with a shaped connection stays
+// out, because the flow table takes packets before they reach the shaper.
 func FastPathPorts(c model.Config) []string {
+	member := map[string]bool{}
+	for _, i := range c.Interfaces {
+		if i.Type == api.InterfaceTypeBond {
+			for _, m := range model.List(i.Members) {
+				member[m] = true
+			}
+		}
+	}
+	shaped := map[string]bool{}
+	var mark func(name string)
+	mark = func(name string) {
+		i, ok := model.FindInterface(c, name)
+		if !ok || shaped[name] {
+			return
+		}
+		shaped[name] = true
+		mark(model.Str(i.Parent))
+		if i.Type == api.InterfaceTypeBridge {
+			for _, m := range model.List(i.Members) {
+				mark(m)
+			}
+		}
+	}
+	for _, s := range ActiveShaping(c) {
+		mark(s.Interface)
+	}
 	var out []string
 	for _, i := range c.Interfaces {
-		if i.Type == api.InterfaceTypeEthernet {
+		if (i.Type == api.InterfaceTypeEthernet || i.Type == api.InterfaceTypeBond) && !member[i.Name] && !shaped[i.Name] {
 			out = append(out, i.Name)
 		}
 	}
@@ -112,7 +144,7 @@ func FastPathPorts(c model.Config) []string {
 // Ruleset writes the complete nftables ruleset. fastPath lists the ports to
 // put in the flow table; they must exist when the ruleset is loaded.
 func Ruleset(c model.Config, contents objects.Contents, fastPath []string) string {
-	n := &nft{c: c, contents: contents, used: usedObjects(c)}
+	n := &nft{c: c, contents: contents, used: usedObjects(c), vrfOf: model.VrfOf(c), paths: paths(c)}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -145,11 +177,23 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 		}
 	}
 	n.antiSpoof()
+	n.vrfConnections()
+	n.policyRoutes(zones)
 	n.input(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
 	n.line("}")
 	return n.String()
+}
+
+// FastPathOff takes ports off the fast path, so all packets pass the normal way.
+func FastPathOff(ports []string) string {
+	return fmt.Sprintf("delete flowtable %s fast { devices = %s; }\n", Table, quoted(ports))
+}
+
+// FastPathOn puts ports back that FastPathOff removed.
+func FastPathOn(ports []string) string {
+	return fmt.Sprintf("add flowtable %s fast { hook ingress priority filter; devices = %s; counter; }\n", Table, quoted(ports))
 }
 
 func (n *nft) sets() {
@@ -198,7 +242,8 @@ func (n *nft) antiSpoof() {
 	// Any of several routes will do, so more than one internet line works.
 	n.line("  chain antispoof {")
 	n.line("    type filter hook prerouting priority raw; policy accept;")
-	var open []string
+	// The kernel shows a packet a second time, as if it came from the VRF.
+	open := vrfNames(n.c)
 	for _, i := range n.c.Interfaces {
 		if model.Bool(i.AnySource) {
 			open = append(open, i.Name)
@@ -208,7 +253,17 @@ func (n *nft) antiSpoof() {
 		n.line("    iifname %s accept", quoted(open))
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
-	n.line("    fib saddr . iif oif missing drop")
+	if ways := n.waysBack(); len(ways) == 0 {
+		n.line("    fib saddr . iif oif missing drop")
+	} else {
+		// Through a way out of policy routes, anyone may send who is not known
+		// to be elsewhere. The mark makes the lookup use its routing table.
+		for _, w := range ways {
+			n.line(`    iifname "%s" %smeta mark set meta mark and %#x or %#x`, w.iface, w.family, otherMarks, w.mark()|returnFlag)
+		}
+		n.line("    fib saddr . mark . iif oif missing drop")
+		n.line("    meta mark set meta mark and %#x", otherMarks)
+	}
 	n.line("  }")
 }
 
@@ -245,7 +300,9 @@ func (n *nft) input(zones map[string]api.Zone) {
 	}
 	pairs := n.pairs(zones, true)
 	for _, k := range pairs {
-		n.line("    iifname %s jump from_%s_to_%s", quoted(zones[k.from].Interfaces), k.from, k.to)
+		for _, m := range from(n.vrfOf, zones[k.from].Interfaces) {
+			n.line("    %sjump from_%s_to_%s", m, k.from, k.to)
+		}
 	}
 	for _, f := range inputRules {
 		for _, l := range f(n.c) {
@@ -254,7 +311,9 @@ func (n *nft) input(zones map[string]api.Zone) {
 	}
 	for _, z := range n.c.Zones {
 		if _, ok := zones[z.Name]; ok && z.Access != nil && len(*z.Access) > 0 {
-			n.line("    iifname %s jump access_%s", quoted(z.Interfaces), z.Name)
+			for _, m := range from(n.vrfOf, z.Interfaces) {
+				n.line("    %sjump access_%s", m, z.Name)
+			}
 		}
 	}
 	n.line("  }")
@@ -264,6 +323,9 @@ func (n *nft) input(zones map[string]api.Zone) {
 			for _, a := range *z.Access {
 				for _, r := range accessRules[a] {
 					n.line("    %s", r)
+				}
+				if a == api.ZoneAccessCentral && model.IsServer(n.c) {
+					n.line("    tcp dport %d accept", model.CentralServerPort(n.c))
 				}
 			}
 			n.line("  }")
@@ -298,38 +360,76 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
 	modes := model.IpsModes(n.c)
+	identify := model.IdentifiesApps(n.c)
 	offload := "ct state established "
+	if identify {
+		offload += appSettled
+	}
 	if len(modes) > 0 {
 		offload += notInspected
 	}
-	if fastPath {
-		n.line("    %smeta l4proto { tcp, udp } flow add @fast", offload)
+	offload += "meta l4proto { tcp, udp } "
+	if fastPath && len(n.paths) == 0 {
+		n.line("    %sflow add @fast", offload)
+	} else if fastPath {
+		// The kernel finds the way of both directions with the mark of this
+		// packet, so a marked connection waits for a packet with the mark.
+		n.line("    %sct mark and %#x == 0 flow add @fast", offload, pathMask)
+		n.line("    %smeta mark and %#x != 0 flow add @fast", offload, pathMask)
+	}
+	if identify {
+		n.identifyFirst()
 	}
 	for _, m := range modes {
 		n.line("    ct state { established, related } %sgoto inspect_%s", inspectedBy(m), m)
 	}
+	if identify {
+		n.identified(modes)
+	}
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect } drop")
+	var decide []string
 	if len(pairs) > 0 {
-		var m []string
+		m := map[string][]string{}
 		for _, k := range pairs {
 			for _, a := range zones[k.from].Interfaces {
+				in := "iifname"
+				if n.vrfOf[a] != "" {
+					in = "meta sdifname"
+				}
 				for _, b := range zones[k.to].Interfaces {
-					m = append(m, fmt.Sprintf(`"%s" . "%s" : jump from_%s_to_%s`, a, b, k.from, k.to))
+					m[in] = append(m[in], fmt.Sprintf(`"%s" . "%s" : jump from_%s_to_%s`, a, b, k.from, k.to))
 				}
 			}
 		}
-		n.line("    iifname . oifname vmap { %s }", strings.Join(m, ", "))
+		for _, in := range []string{"iifname", "meta sdifname"} {
+			if len(m[in]) > 0 {
+				decide = append(decide, fmt.Sprintf("%s . oifname vmap { %s }", in, strings.Join(m[in], ", ")))
+			}
+		}
 	}
-	n.line(`    limit rate 10/second burst 20 packets %s`, logTo(true, "", api.EventActionDeny))
+	decide = append(decide, "limit rate 10/second burst 20 packets "+logTo(true, "", api.EventActionDeny))
+	n.line("    %s", strings.Join(decide, "\n    "))
 	n.line("  }")
+	if identify {
+		n.identify(decide)
+		n.inspectWaiting(zones, modes)
+	}
 	n.inspect(modes)
 	n.policies(pairs)
 }
 
 // policies writes the chains of the policies between the zones of pairs.
 func (n *nft) policies(pairs []pair) {
+	unsure := map[string]bool{} // policies after one that denies apps
 	for _, k := range pairs {
+		denied := false
+		for _, p := range n.c.Policies {
+			if !model.Bool(p.Disabled) && p.From == k.from && p.To == k.to {
+				unsure[p.Name] = denied
+				denied = denied || len(model.List(p.Apps)) > 0 && p.Action != api.PolicyActionAllow
+			}
+		}
 		n.line("  chain from_%s_to_%s {", k.from, k.to)
 		for _, p := range n.c.Policies {
 			if !model.Bool(p.Disabled) && p.From == k.from && p.To == k.to {
@@ -353,6 +453,9 @@ func (n *nft) policies(pairs []pair) {
 			verdict = "goto matched_" + p.Name
 		}
 		verdict = fmt.Sprintf("counter name policy_%s ", p.Name) + verdict
+		if n.appGate(p, unsure[p.Name], verdict) {
+			verdict = "goto app_" + p.Name
+		}
 		n.line("  chain %s {", n.userGate(p))
 		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict), "\n    "))
 		n.line("  }")
@@ -368,15 +471,19 @@ var verdicts = map[api.PolicyAction]string{
 // verdict writes what happens to a connection that p matches. All ways to match
 // a policy end here.
 func (n *nft) verdict(p api.Policy) string {
-	v := ""
+	v, end := "", verdicts[p.Action]
+	allowed := uint32(0)
+	if p.To != model.Firewall && model.IdentifiesApps(n.c) {
+		end, allowed = n.decided(p), appAllowed
+	}
 	mode := model.PolicyIps(n.c, p)
 	if model.Bool(p.Log) || mode != "" || model.FollowsConnections(n.c) {
-		v = logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
+		v += logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
 	}
 	if mode != "" {
-		return v + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x goto inspect_%s", ^uint32(markMask), marks[mode], mode)
+		return v + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x goto inspect_%s", ^uint32(markMask), marks[mode]|allowed, mode)
 	}
-	return v + verdicts[p.Action]
+	return v + end
 }
 
 // match writes a rule for every combination of source, destination and service.
@@ -496,15 +603,29 @@ func (n *nft) nat(zones map[string]api.Zone) {
 		if model.Bool(r.Disabled) || !ok {
 			continue
 		}
-		dst := "fib daddr type local"
-		if a := model.Str(r.Address); a != "" {
-			dst = "ip daddr " + a
-		}
 		target := r.Target
 		if p := model.Str(r.TargetPort); p != "" {
 			target = net.JoinHostPort(target, p)
 		}
-		n.line("    iifname %s meta nfproto ipv4 %s %s dport %s dnat ip to %s", quoted(z.Interfaces), dst, r.Protocol, r.Port, target)
+		// The addresses of a VRF are not in the main table of local addresses.
+		var main, vrf []string
+		for _, i := range z.Interfaces {
+			if n.vrfOf[i] == "" {
+				main = append(main, i)
+			} else {
+				vrf = append(vrf, i)
+			}
+		}
+		for i, ifs := range [][]string{main, vrf} {
+			if len(ifs) == 0 {
+				continue
+			}
+			dst := []string{"fib daddr type local", "fib daddr . iif type local"}[i]
+			if a := model.Str(r.Address); a != "" {
+				dst = "ip daddr " + a
+			}
+			n.line("    iifname %s meta nfproto ipv4 %s %s dport %s dnat ip to %s", quoted(ifs), dst, r.Protocol, r.Port, target)
+		}
 	}
 	for _, f := range dstnatRules {
 		for _, l := range f(n.c) {
@@ -525,7 +646,17 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			if !ok {
 				continue
 			}
-			from = "iifname " + quoted(fz.Interfaces) + " "
+			// Here a packet from an interface in a VRF seems to come from the VRF.
+			var in []string
+			for _, i := range fz.Interfaces {
+				if v := n.vrfOf[i]; v != "" {
+					i = v
+				}
+				if !slices.Contains(in, i) {
+					in = append(in, i)
+				}
+			}
+			from = "iifname " + quoted(in) + " "
 		}
 		action := "masquerade"
 		if a := model.Str(r.Address); a != "" {

@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { type Config, client, samePath, take, useDraft, useEdit, useRights } from "../api";
 import { choices, Editor, type Field, Input, type Item } from "../form";
+import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, disabledField, nameField, names } from "./collections";
 
@@ -131,7 +132,7 @@ export function TelemetryPage() {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
-  const live = useQuery({ queryKey: ["telemetry"], queryFn: () => take(client.GET("/status/telemetry")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["telemetry"], queryFn: () => take(client.GET("/status/telemetry")), refetchInterval: 5000, enabled: scope.kind !== "shared" });
   const [open, setOpen] = useState<{ list: List; item: Item; at: number } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems } = draft.data;
@@ -148,6 +149,8 @@ export function TelemetryPage() {
         <Tag tone={tones[s.state]}>{s.state}</Tag>
         {s.error && <p className="mt-1 max-w-sm text-xs break-words text-bad">{s.error}</p>}
       </>
+    ) : scope.kind === "shared" ? (
+      "—"
     ) : (
       <Tag>not running</Tag>
     );
@@ -231,7 +234,7 @@ export function TelemetryPage() {
         <Panel title="Prometheus">
           <div className="space-y-3 p-5 text-sm">
             <p>Prometheus and programs like it can collect the measurements themselves, from a zone with https access:</p>
-            <p className="font-mono break-all">{window.location.origin}/api/v1/metrics</p>
+            <p className="font-mono break-all">{scope.kind === "own" ? window.location.origin : "https://<firewall>"}/api/v1/metrics</p>
             <p className="text-soft">They need an API token. Make one on the page Your account with the role metrics, which can read nothing else.</p>
           </div>
         </Panel>

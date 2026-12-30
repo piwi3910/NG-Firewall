@@ -1,0 +1,188 @@
+// Package diag answers questions about traffic: what is connected now, who
+// uses the line, which rule decides, and what is on the wire.
+package diag
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/netip"
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+// flow is one line of the connection table of the kernel.
+type flow struct {
+	proto    string
+	state    string
+	expires  int
+	fast     bool
+	src, dst netip.Addr // as the sender wrote them
+	sport    int
+	dport    int
+	rsrc     netip.Addr // who answers
+	rdst     netip.Addr // who the answer is for
+	sent     int64
+	received int64
+}
+
+func (f flow) key() string {
+	return fmt.Sprint(f.proto, f.src, f.sport, f.dst, f.dport, f.rsrc, f.rdst)
+}
+
+func parseFlow(line string) (flow, bool) {
+	w := strings.Fields(line)
+	if len(w) < 6 || (w[0] != "ipv4" && w[0] != "ipv6") {
+		return flow{}, false
+	}
+	f := flow{proto: w[2]}
+	if f.proto == "unknown" {
+		f.proto = w[3]
+	}
+	rest := w[4:]
+	if n, err := strconv.Atoi(rest[0]); err == nil {
+		f.expires = n
+		rest = rest[1:]
+	}
+	seen := map[string]int{}
+	for _, x := range rest {
+		k, v, ok := strings.Cut(x, "=")
+		if !ok {
+			if x == "[OFFLOAD]" || x == "[HW_OFFLOAD]" {
+				f.fast = true
+			} else if !strings.HasPrefix(x, "[") && f.state == "" {
+				f.state = x
+			}
+			continue
+		}
+		second := seen[k] > 0
+		seen[k]++
+		switch k {
+		case "src", "dst":
+			a, err := netip.ParseAddr(v)
+			if err != nil {
+				return f, false
+			}
+			switch {
+			case k == "src" && !second:
+				f.src = a
+			case k == "dst" && !second:
+				f.dst = a
+			case k == "src":
+				f.rsrc = a
+			default:
+				f.rdst = a
+			}
+		case "sport", "dport":
+			n, _ := strconv.Atoi(v)
+			if k == "sport" && !second {
+				f.sport = n
+			} else if !second {
+				f.dport = n
+			}
+		case "bytes":
+			n, _ := strconv.ParseInt(v, 10, 64)
+			if second {
+				f.received = n
+			} else {
+				f.sent = n
+			}
+		}
+	}
+	return f, f.src.IsValid() && f.rdst.IsValid()
+}
+
+func parseFlows(r io.Reader, each func(flow)) error {
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		if f, ok := parseFlow(sc.Text()); ok {
+			each(f)
+		}
+	}
+	return sc.Err()
+}
+
+func flows(ctx context.Context, each func(flow)) error {
+	for _, family := range []string{"ipv4", "ipv6"} {
+		cmd := exec.CommandContext(ctx, "conntrack", "-L", "-o", "extended", "-f", family)
+		var errOut bytes.Buffer
+		cmd.Stderr = &errOut
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			return err
+		}
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		perr := parseFlows(out, each)
+		if err := cmd.Wait(); err != nil {
+			return fmt.Errorf("reading connections: %w: %s", err, strings.TrimSpace(errOut.String()))
+		}
+		if perr != nil {
+			return perr
+		}
+	}
+	return nil
+}
+
+// Filter picks connections. Zero values match everything.
+type Filter struct {
+	Network  netip.Prefix
+	Port     int
+	Protocol string
+	Limit    int
+}
+
+func (q Filter) match(f flow) bool {
+	if q.Protocol != "" && !strings.EqualFold(q.Protocol, f.proto) && (q.Protocol != "icmp" || !strings.HasPrefix(f.proto, "icmp")) {
+		return false
+	}
+	if q.Port != 0 && q.Port != f.dport {
+		return false
+	}
+	return !q.Network.IsValid() || slices.ContainsFunc([]netip.Addr{f.src, f.dst, f.rsrc, f.rdst}, q.Network.Contains)
+}
+
+// Connections lists tracked connections, the largest first.
+func Connections(ctx context.Context, q Filter) (api.ConnectionList, error) {
+	var fs []flow
+	err := flows(ctx, func(f flow) {
+		if q.match(f) {
+			fs = append(fs, f)
+		}
+	})
+	return list(fs, q.Limit), err
+}
+
+func list(fs []flow, limit int) api.ConnectionList {
+	slices.SortStableFunc(fs, func(a, b flow) int { return int(min(max(b.sent+b.received-a.sent-a.received, -1), 1)) })
+	out := api.ConnectionList{Total: len(fs), Connections: []api.Connection{}}
+	for _, f := range fs[:min(len(fs), limit)] {
+		c := api.Connection{Protocol: f.proto, Source: f.src.String(), Destination: f.dst.String(), SentBytes: f.sent, ReceivedBytes: f.received, FastPath: f.fast}
+		if f.state != "" {
+			c.State = &f.state
+		}
+		if f.dport != 0 {
+			c.SourcePort, c.DestinationPort = &f.sport, &f.dport
+		}
+		if f.rdst != f.src {
+			s := f.rdst.String()
+			c.TranslatedSource = &s
+		}
+		if f.rsrc != f.dst {
+			s := f.rsrc.String()
+			c.TranslatedDestination = &s
+		}
+		if !f.fast {
+			c.ExpiresSeconds = &f.expires
+		}
+		out.Connections = append(out.Connections, c)
+	}
+	return out
+}

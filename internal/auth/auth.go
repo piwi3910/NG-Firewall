@@ -4,6 +4,7 @@
 package auth
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -85,6 +88,8 @@ type failures struct {
 // Auth keeps sessions. They end when the service restarts.
 type Auth struct {
 	engine *engine.Engine
+	// OnBlocked runs when an address has to wait after repeated failures.
+	OnBlocked func(addr string)
 
 	mu        sync.Mutex
 	sessions  map[[32]byte]session
@@ -101,7 +106,7 @@ type Auth struct {
 // New returns the sign-in service for the users of e.
 func New(e *engine.Engine) *Auth {
 	return &Auth{
-		engine: e, sessions: map[[32]byte]session{}, failed: map[string]failures{},
+		engine: e, OnBlocked: func(string) {}, sessions: map[[32]byte]session{}, failed: map[string]failures{},
 		enrolling: map[string]string{}, usedStep: map[string]int64{}, tokenUsed: map[string]time.Time{},
 		signedIn: map[string]time.Time{}, flows: map[string]flow{},
 	}
@@ -150,7 +155,11 @@ func (a *Auth) failure(addr string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	k := where(addr)
-	a.failed[k] = failures{a.failed[k].count + 1, time.Now().Add(failureWindow)}
+	n := a.failed[k].count + 1
+	a.failed[k] = failures{n, time.Now().Add(failureWindow)}
+	if n == maxFailures {
+		go a.OnBlocked(k)
+	}
 }
 
 // Setup sets the password of the first administrator.
@@ -222,20 +231,43 @@ func (a *Auth) Check(addr, name, password, code string) (Login, error) {
 		l = who
 		u, _ = model.User(c, l.User)
 	}
+	return l, a.second(addr, u, code)
+}
+
+// second refuses a disabled user, and checks the code of one with a second
+// factor.
+func (a *Auth) second(addr string, u api.User, code string) error {
 	if model.Bool(u.Disabled) {
-		return l, ErrDisabled
+		return ErrDisabled
 	}
 	if model.Str(u.TwoFactor) == "" {
-		return l, nil
+		return nil
 	}
 	if code == "" {
-		return l, ErrCodeNeeded
+		return ErrCodeNeeded
 	}
 	if !a.checkCode(u, code) {
 		a.failure(addr)
+		return ErrWrong
+	}
+	return nil
+}
+
+// CheckKey signs a user in with a public key of the configuration instead of a
+// password. The caller must have seen the user prove to have the private key.
+func (a *Auth) CheckKey(addr, name string, key ssh.PublicKey, code string) (Login, error) {
+	l := Login{User: name}
+	if err := a.blocked(addr); err != nil {
+		return l, err
+	}
+	u, _ := model.User(a.engine.View(), name)
+	if !slices.ContainsFunc(model.SSHKeys(u), func(k api.SshKey) bool {
+		known := model.PublicKey(k.Key)
+		return known != nil && bytes.Equal(known.Marshal(), key.Marshal())
+	}) {
 		return l, ErrWrong
 	}
-	return l, nil
+	return l, a.second(addr, u, code)
 }
 
 // CheckPassword verifies only the password.

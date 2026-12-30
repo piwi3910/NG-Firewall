@@ -6,3 +6,8 @@ crashLoopBackOff:
   maxContainerRestartPeriod: 30s
 containerLogMaxSize: 5Mi
 containerLogMaxFiles: 2
+# A single node: nobody else waits for its state.
+nodeStatusUpdateFrequency: 1m
+nodeStatusReportFrequency: 5m
+nodeLeaseDurationSeconds: 240
+volumeStatsAggPeriod: 10m
