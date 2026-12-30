@@ -310,9 +310,12 @@ def t_guest_login():
 
         # The kernel lets nobody through after the time is over.
         curl(page + "/", "method=terms")
-        sh(f"nft 'delete element inet ngfw guests {{ {mac} }}; add element inet ngfw guests {{ {mac} timeout 1s }}'", "fw")
-        time.sleep(1.5)
-        assert not reaches("guest", "203.0.113.1", 8080)
+        def over():
+            # The firewall writes its own list again now and then after a commit.
+            sh(f"nft 'delete element inet ngfw guests {{ {mac} }}; add element inet ngfw guests {{ {mac} timeout 1s }}'", "fw", check=False)
+            time.sleep(1.5)
+            return not reaches("guest", "203.0.113.1", 8080)
+        wait(over, "the end of the time in the kernel")
     finally:
         def undo(c):
             for k in ("policies", "addresses"):
