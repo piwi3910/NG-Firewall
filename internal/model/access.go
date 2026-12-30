@@ -106,17 +106,17 @@ func UserRights(c Config, user string, groups []string) Rights {
 // AccessChanged reports whether changes touch who may do what.
 func AccessChanged(changes []api.Change) bool {
 	return slices.ContainsFunc(changes, func(c api.Change) bool {
-		return len(c.Path) > 0 && slices.Contains([]string{"users", "groups", "signIn"}, c.Path[0])
+		return len(c.Path) > 0 && slices.Contains([]string{"users", "groups", "signIn", "bastion", "sshServers"}, c.Path[0])
 	})
 }
 
-// CopyCredentials gives the users in to the passwords, second factors and
-// tokens they have in from.
+// CopyCredentials gives the users in to the passwords, second factors, tokens
+// and SSH keys they have in from.
 func CopyCredentials(to *Config, from Config) {
 	for i := range to.Users {
 		if u, ok := User(from, to.Users[i].Name); ok {
 			t := &to.Users[i]
-			t.Password, t.TwoFactor, t.RecoveryCodes, t.Tokens = u.Password, u.TwoFactor, u.RecoveryCodes, u.Tokens
+			t.Password, t.TwoFactor, t.RecoveryCodes, t.Tokens, t.SshKeys = u.Password, u.TwoFactor, u.RecoveryCodes, u.Tokens, u.SshKeys
 		}
 	}
 }

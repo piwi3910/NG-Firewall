@@ -18,6 +18,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
@@ -46,6 +47,8 @@ type Server struct {
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
+	// Bastion lets users reach servers with SSH.
+	Bastion *broker.Broker
 	// Traffic is the log of decisions and alerts.
 	Traffic *traffic.Log
 	// Platform runs the modules and containers.
@@ -85,6 +88,9 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 // Auth checks passwords for other services, such as the VPN.
 func (s *Server) Auth() *auth.Auth { return s.auth }
 
+// Audit is the record of who did what.
+func (s *Server) Audit() *audit.Log { return s.audit }
+
 type statusError struct {
 	code int
 	msg  string
@@ -122,7 +128,7 @@ func writeError(w http.ResponseWriter, err error) {
 		code = http.StatusConflict
 	case errors.As(err, &vpnError):
 		code = http.StatusUnprocessableEntity
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound), errors.Is(err, certs.ErrNotFound):
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound), errors.Is(err, broker.ErrNotFound), errors.Is(err, certs.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge

@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: |
-          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps
+          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
           CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
@@ -81,9 +81,9 @@ jobs:
       matrix:
         include:
           - { arch: amd64, os: ubuntu-24.04, firmware: "qemu-system-x86 ovmf", minutes: 12, quiet: 3 }
-          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 70, quiet: 15 }
+          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 130, quiet: 20 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 170
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -108,7 +108,7 @@ jobs:
           compression-level: 0
           retention-days: 14
       # Without hardware support for virtual machines the arm64 test takes over
-      # half an hour, so pull requests skip it.
+      # an hour, so pull requests skip it.
       - name: Install it on a virtual machine and test it
         if: matrix.arch == 'amd64' || github.event_name != 'pull_request'
         run: |

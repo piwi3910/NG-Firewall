@@ -3,7 +3,7 @@ Description=Recognizes the app of new connections for NG Firewall
 ConditionPathExists=/etc/ngfw/generated/apps.json
 
 [Service]
-ExecStart=/usr/sbin/ngfw-apps
+ExecStart=/usr/lib/ngfw/ngfw-apps
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=0
