@@ -153,6 +153,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	// started first. ngfw-rules has loaded the rules long before.
 	notify("READY=1")
 	e.Start(ctx)
+	s.FastPath = !sys.NoFastPath
+	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go mods.Run(ctx)
 	if sys.Services || sys.Tunnels {

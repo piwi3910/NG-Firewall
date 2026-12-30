@@ -127,6 +127,9 @@ export function bytes(n: number) {
   return `${i === 0 ? n : n.toFixed(1)} ${units[i]}`;
 }
 
+/** Shows a speed given in bytes per second. */
+export const bits = (perSecond: number | undefined) => (perSecond === undefined ? "" : `${((perSecond * 8) / 1e6).toFixed(perSecond > 1.25e6 ? 0 : 2)} Mbit/s`);
+
 export function duration(seconds: number) {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);

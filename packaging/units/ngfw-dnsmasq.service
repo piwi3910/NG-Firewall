@@ -3,6 +3,8 @@ Description=DHCP and DNS server of NG Firewall
 After=systemd-networkd.service ngfwd.service
 ConditionPathExists=/etc/ngfw/generated/dnsmasq.conf
 RequiresMountsFor=/var/lib/ngfw
+# Keep trying. Without it no device gets an address.
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --user=dnsmasq --conf-file=/etc/ngfw/generated/dnsmasq.conf

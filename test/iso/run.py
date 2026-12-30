@@ -273,6 +273,22 @@ def main():
         code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")
         assert "btrfs" in out and "ext4" in out, out
 
+        # Features with a program of their own, in the limits of their units.
+        draft = api("GET", "/config/draft", token=token)
+        c = draft["config"]
+        inside = next(i["name"] for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
+        c["dns"]["encryptedForwarders"] = [{"name": "dns.quad9.net", "addresses": ["9.9.9.9"]}]
+        c["igmpProxy"] = {"upstream": ifs[0]["name"], "downstream": [inside]}
+        c["shaping"] = [{"interface": ifs[0]["name"], "downloadMbit": 100, "uploadMbit": 50}]
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": c}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        time.sleep(10)
+        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq"):
+            code, out = con.run(f"systemctl is-active {unit} && test $(systemctl show -P NRestarts {unit}) = 0")
+            assert code == 0, unit + ": " + con.run(f"journalctl -b -u {unit} -n 20 --no-pager")[1]
+        code, out = con.run("tc qdisc show | grep cake")
+        assert code == 0, "traffic is not shaped"
+
         # Tunnels exist, lead somewhere, and come back after a restart.
         draft = api("GET", "/config/draft", token=token)
         draft["config"]["interfaces"] += [

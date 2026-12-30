@@ -15,7 +15,7 @@ import (
 // CarriesEthernet reports whether interfaces of type t carry Ethernet frames.
 // All others are point-to-point and carry only IP packets.
 func CarriesEthernet(t api.InterfaceType) bool {
-	return slices.Contains([]api.InterfaceType{api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp}, t)
+	return slices.Contains([]api.InterfaceType{api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp}, t)
 }
 
 // IsTunnel reports whether interfaces of type t have tunnel settings.
@@ -354,6 +354,27 @@ func (v *checker) vrfServices() {
 	for _, d := range v.c.Dhcp {
 		if x := vrfOf[d.Interface]; x != "" {
 			v.add(at("dhcp", d.Interface), "%s is in VRF %s. The DHCP server works only in the main routing table", d.Interface, x)
+		}
+	}
+	refuse := func(name, what string, path ...string) {
+		if x := vrfOf[name]; x != "" {
+			v.add(at(path...), "%s is in VRF %s. %s works only in the main routing table", name, x, what)
+		}
+	}
+	if m := v.c.Mdns; m != nil {
+		for _, i := range List(m.Interfaces) {
+			refuse(i, "Device discovery", "mdns", "interfaces")
+		}
+	}
+	if g := v.c.IgmpProxy; g != nil {
+		refuse(Str(g.Upstream), "Multicast", "igmpProxy", "upstream")
+		for _, i := range List(g.Downstream) {
+			refuse(i, "Multicast", "igmpProxy", "downstream")
+		}
+	}
+	for _, i := range v.c.Interfaces {
+		if Str(i.PrefixFrom) != "" {
+			refuse(i.Name, "A network from the provider", "interfaces", i.Name, "prefixFrom")
 		}
 	}
 	for _, z := range v.c.Zones {

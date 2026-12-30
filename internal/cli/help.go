@@ -35,6 +35,10 @@ var operational = []command{
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
+		leaf("traffic", "Traffic of each inside device now"),
+		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
+		leaf("alerts", "Recent events"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
 			leaf("ips", "Only alerts of intrusion prevention"),
@@ -64,6 +68,18 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "test", help: "Try something out", next: []command{
+		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
+		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
+			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
+		}},
+	}},
+	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
+		if len(ws) == 0 {
+			return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
+		}
+		return settingOptions(captureSettings)(c, ws[1:])
+	}},
 	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}

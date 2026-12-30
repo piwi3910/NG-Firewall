@@ -6,7 +6,7 @@ if [ "$1" != "--yes" ]; then
 	echo "This replaces the network setup of this machine. Run: $0 --yes" >&2
 	exit 1
 fi
-for unit in networking NetworkManager systemd-resolved nftables dnsmasq strongswan haproxy frr; do
+for unit in networking NetworkManager systemd-resolved nftables dnsmasq unbound igmpproxy strongswan haproxy frr; do
 	systemctl disable "$unit.service" 2>/dev/null || true
 done
 if [ -f /etc/network/interfaces ]; then

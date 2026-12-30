@@ -19,7 +19,7 @@ const (
 	pathShift  = 24
 	pathMask   = 0x7f000000
 	returnFlag = 0x80000000
-	wayMask   = pathMask | returnFlag
+	wayMask    = pathMask | returnFlag
 	otherMarks = 0x00ffffff
 )
 

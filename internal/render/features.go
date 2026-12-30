@@ -7,6 +7,9 @@ import (
 
 // features add their files and units to the result, one function for each.
 var features = []func(r *Rendered, c model.Config, contents objects.Contents){
+	pppoeNetwork,
+	encryptedDNS,
+	igmpProxy,
 	vpn, vrfs, frr,
 	ips,
 	platform,
@@ -15,6 +18,9 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 // inputRules give nftables rules that let traffic reach a service on the
 // firewall itself. They run before the access settings of the zones.
 var inputRules = []func(c model.Config) []string{
+	prefixRules,
+	relayRules,
+	multicastRules,
 	vpnInput, tunnelInput, routingInput,
 }
 
