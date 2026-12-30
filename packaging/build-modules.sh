@@ -60,6 +60,7 @@ install -Dm644 -t "$root/usr/lib/systemd/system" packaging/modules/platform/*.se
 install -Dm644 -t "$root/etc/cni/net.d" packaging/modules/platform/10-ngfw.conflist
 mkdir -p "$root/opt/cni/bin"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/opt/cni/bin/ngfw-cni" ./cmd/ngfw-cni
+ln -s ngfw-cni "$root/opt/cni/bin/loopback"
 image pause ngfw.local/pause:1
 k3s=$(docker run --rm --platform "linux/$arch" ngfw-k3s --version | sed -n 's/^k3s version v\([^ ]*\).*/\1/p')
 [ -n "$k3s" ]

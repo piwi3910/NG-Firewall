@@ -63,6 +63,9 @@ func run() (string, error) {
 	if in.CNIVersion == "" {
 		in.CNIVersion = "1.0.0"
 	}
+	if filepath.Base(os.Args[0]) == "loopback" {
+		return in.CNIVersion, loopback(in.CNIVersion)
+	}
 	pod := podName(os.Getenv("CNI_ARGS"))
 	link := platform.LinkName(pod)
 	switch cmd := os.Getenv("CNI_COMMAND"); cmd {
@@ -83,6 +86,34 @@ func run() (string, error) {
 	}
 }
 
+// namespace returns the name of the network of the container.
+func namespace() (string, error) {
+	path := os.Getenv("CNI_NETNS")
+	if filepath.Dir(strings.Replace(path, "/var/run/", "/run/", 1)) != networksDir {
+		return "", fmt.Errorf("unexpected network namespace %q", path)
+	}
+	return filepath.Base(path), nil
+}
+
+// loopback is a plugin that containerd calls for every container before ours.
+func loopback(version string) error {
+	if os.Getenv("CNI_COMMAND") != "ADD" {
+		return nil
+	}
+	ns, err := namespace()
+	if err != nil {
+		return err
+	}
+	if err := ip("-n", ns, "link", "set", "lo", "up"); err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(map[string]any{
+		"cniVersion": version,
+		"interfaces": []any{map[string]any{"name": "lo", "mac": "00:00:00:00:00:00", "sandbox": os.Getenv("CNI_NETNS")}},
+		"ips":        []any{map[string]any{"address": "127.0.0.1/8", "interface": 0}},
+	})
+}
+
 func add(version, pod, link string) error {
 	b, err := os.ReadFile(render.NetworksFile)
 	if err != nil {
@@ -96,10 +127,9 @@ func add(version, pod, link string) error {
 	if !ok {
 		return fmt.Errorf("%q is not a container in the configuration", pod)
 	}
-	path := os.Getenv("CNI_NETNS")
-	ns := filepath.Base(path)
-	if filepath.Dir(strings.Replace(path, "/var/run/", "/run/", 1)) != networksDir {
-		return fmt.Errorf("unexpected network namespace %q", path)
+	ns, err := namespace()
+	if err != nil {
+		return err
 	}
 	inside := os.Getenv("CNI_IFNAME")
 	if _, err := os.Stat(filepath.Join("/sys/class/net", link)); err == nil {
@@ -114,7 +144,6 @@ func add(version, pod, link string) error {
 	for _, args := range [][]string{
 		{"link", "set", link, "master", a.Bridge},
 		{"link", "set", link, "up"},
-		{"-n", ns, "link", "set", "lo", "up"},
 		{"-n", ns, "addr", "add", a.Address, "dev", inside},
 		{"-n", ns, "link", "set", inside, "up"},
 		{"-n", ns, "route", "add", "default", "via", a.Gateway},
@@ -128,7 +157,7 @@ func add(version, pod, link string) error {
 	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"cniVersion": version,
-		"interfaces": []any{map[string]any{"name": inside, "mac": mac, "sandbox": path}},
+		"interfaces": []any{map[string]any{"name": inside, "mac": mac, "sandbox": os.Getenv("CNI_NETNS")}},
 		"ips":        []any{map[string]any{"address": a.Address, "gateway": a.Gateway, "interface": 0}},
 		"routes":     []any{map[string]any{"dst": "0.0.0.0/0", "gw": a.Gateway}},
 	})
