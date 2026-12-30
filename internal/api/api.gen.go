@@ -808,6 +808,54 @@ func (e IsisRedistribute) Valid() bool {
 	}
 }
 
+// Defines values for LogKind.
+const (
+	LogKindAudit      LogKind = "audit"
+	LogKindConnection LogKind = "connection"
+	LogKindIps        LogKind = "ips"
+	LogKindPolicy     LogKind = "policy"
+	LogKindSystem     LogKind = "system"
+)
+
+// Valid indicates whether the value is a known member of the LogKind enum.
+func (e LogKind) Valid() bool {
+	switch e {
+	case LogKindAudit:
+		return true
+	case LogKindConnection:
+		return true
+	case LogKindIps:
+		return true
+	case LogKindPolicy:
+		return true
+	case LogKindSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogServerProtocol.
+const (
+	LogServerProtocolTcp LogServerProtocol = "tcp"
+	LogServerProtocolTls LogServerProtocol = "tls"
+	LogServerProtocolUdp LogServerProtocol = "udp"
+)
+
+// Valid indicates whether the value is a known member of the LogServerProtocol enum.
+func (e LogServerProtocol) Valid() bool {
+	switch e {
+	case LogServerProtocolTcp:
+		return true
+	case LogServerProtocolTls:
+		return true
+	case LogServerProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModuleState.
 const (
 	ModuleStateFault    ModuleState = "fault"
@@ -1093,6 +1141,7 @@ func (e RipRedistribute) Valid() bool {
 // Defines values for Role.
 const (
 	RoleAdmin    Role = "admin"
+	RoleMetrics  Role = "metrics"
 	RoleOperator Role = "operator"
 	RoleUpdater  Role = "updater"
 	RoleViewer   Role = "viewer"
@@ -1102,6 +1151,8 @@ const (
 func (e Role) Valid() bool {
 	switch e {
 	case RoleAdmin:
+		return true
+	case RoleMetrics:
 		return true
 	case RoleOperator:
 		return true
@@ -1258,6 +1309,48 @@ func (e SshSessionKind) Valid() bool {
 	case SshSessionKindShell:
 		return true
 	case SshSessionKindTunnel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TelemetryStatusState.
+const (
+	TelemetryStatusStateFault   TelemetryStatusState = "fault"
+	TelemetryStatusStateWaiting TelemetryStatusState = "waiting"
+	TelemetryStatusStateWorking TelemetryStatusState = "working"
+)
+
+// Valid indicates whether the value is a known member of the TelemetryStatusState enum.
+func (e TelemetryStatusState) Valid() bool {
+	switch e {
+	case TelemetryStatusStateFault:
+		return true
+	case TelemetryStatusStateWaiting:
+		return true
+	case TelemetryStatusStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TelemetryStatusType.
+const (
+	TelemetryStatusTypeFlowCollector TelemetryStatusType = "flow-collector"
+	TelemetryStatusTypeLogServer     TelemetryStatusType = "log-server"
+	TelemetryStatusTypeOpenTelemetry TelemetryStatusType = "open-telemetry"
+)
+
+// Valid indicates whether the value is a known member of the TelemetryStatusType enum.
+func (e TelemetryStatusType) Valid() bool {
+	switch e {
+	case TelemetryStatusTypeFlowCollector:
+		return true
+	case TelemetryStatusTypeLogServer:
+		return true
+	case TelemetryStatusTypeOpenTelemetry:
 		return true
 	default:
 		return false
@@ -1938,6 +2031,9 @@ type Config struct {
 	// System Settings of the firewall itself
 	System System `json:"system"`
 
+	// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
+	Telemetry *Telemetry `json:"telemetry,omitempty"`
+
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
 
@@ -2500,6 +2596,24 @@ type EventAction string
 // EventKind Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
 type EventKind string
 
+// FlowCollector defines model for FlowCollector.
+type FlowCollector struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Send nothing
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Host Host name or address of the collector
+	Host string `json:"host"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Port UDP port. Empty means 4739
+	Port *int `json:"port,omitempty"`
+}
+
 // ForwardDomain defines model for ForwardDomain.
 type ForwardDomain struct {
 	// Name Domain with everything below it, such as corp.example
@@ -2524,8 +2638,8 @@ type Group struct {
 	Name string `json:"name"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
-	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-	// the firewall
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
 }
 
@@ -2841,6 +2955,39 @@ type LoadRequest struct {
 	Version int `json:"version"`
 }
 
+// LogKind defines model for LogKind.
+type LogKind string
+
+// LogServer defines model for LogServer.
+type LogServer struct {
+	// Certificate Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Send nothing
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Host Host name or address of the server
+	Host string `json:"host"`
+
+	// Kinds What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
+	Kinds *[]LogKind `json:"kinds,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Port Empty means 6514 for tls, 601 for tcp and 514 for udp
+	Port *int `json:"port,omitempty"`
+
+	// Protocol Only tls hides the log from others on the way
+	Protocol LogServerProtocol `json:"protocol"`
+}
+
+// LogServerProtocol Only tls hides the log from others on the way
+type LogServerProtocol string
+
 // ManagedFirewall defines model for ManagedFirewall.
 type ManagedFirewall struct {
 	// Description Free text
@@ -3015,6 +3162,30 @@ type ObjectUpdate struct {
 
 	// TtlMinutes Remove the added entries by themselves after this time
 	TtlMinutes *int `json:"ttlMinutes,omitempty"`
+}
+
+// OpenTelemetry Send measurements and logs to an OpenTelemetry collector or a cloud service
+type OpenTelemetry struct {
+	// Authorization Value of the Authorization header, such as Bearer and a key
+	Authorization *string `json:"authorization,omitempty"`
+
+	// Certificate Certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Enabled Send
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// IntervalSeconds Time between measurements in seconds. Empty means 60
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// Logs Kinds of log entries to send. Empty means none
+	Logs *[]LogKind `json:"logs,omitempty"`
+
+	// NoMetrics Do not send measurements
+	NoMetrics *bool `json:"noMetrics,omitempty"`
+
+	// Url Address for OTLP over HTTP without /v1/metrics, such as https://collector.example.com:4318
+	Url *string `json:"url,omitempty"`
 }
 
 // Ospf OSPF, on as soon as it has an interface
@@ -3478,8 +3649,8 @@ type RipInterface struct {
 }
 
 // Role What a user may do. admin does everything, operator does everything except users, sign-in and
-// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-// the firewall
+// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+// the measurements. Without a role a user cannot manage the firewall
 type Role string
 
 // Route defines model for Route.
@@ -3667,8 +3838,8 @@ type Session struct {
 	NeedsTwoFactor *bool `json:"needsTwoFactor,omitempty"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
-	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-	// the firewall
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
 
 	// Token Only returned when signing in
@@ -3757,6 +3928,42 @@ type SignInOption struct {
 	// Label Text for the button
 	Label string `json:"label"`
 	Name  string `json:"name"`
+}
+
+// Snmp Answer monitoring programs over SNMP. They can only read
+type Snmp struct {
+	// Community Password for SNMP version 2c. It travels unencrypted, so use version 3 users where you can. Empty turns version 2c off
+	Community *string `json:"community,omitempty"`
+
+	// Contact Who looks after it
+	Contact *string `json:"contact,omitempty"`
+
+	// Enabled Answer SNMP
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Location Where this firewall is
+	Location *string `json:"location,omitempty"`
+
+	// Sources Address objects that may ask. Empty means everyone in these zones
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Users Users of SNMP version 3, which encrypts
+	Users *[]SnmpUser `json:"users,omitempty"`
+
+	// Zones Zones that may ask
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// SnmpUser defines model for SnmpUser.
+type SnmpUser struct {
+	// EncryptionPassword Password for encryption with AES-128. Empty means the same password
+	EncryptionPassword *string `json:"encryptionPassword,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Password Password for authentication with SHA-256, at least 8 characters
+	Password *string `json:"password,omitempty"`
 }
 
 // SourceNat defines model for SourceNat.
@@ -3923,6 +4130,45 @@ type TailscaleSettings struct {
 	ServerUrl *string `json:"serverUrl,omitempty"`
 }
 
+// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
+type Telemetry struct {
+	// FlowCollectors Programs that analyse traffic from IPFIX flow records
+	FlowCollectors *[]FlowCollector `json:"flowCollectors,omitempty"`
+
+	// LogServers Syslog servers that get log entries
+	LogServers *[]LogServer `json:"logServers,omitempty"`
+
+	// OpenTelemetry Send measurements and logs to an OpenTelemetry collector or a cloud service
+	OpenTelemetry *OpenTelemetry `json:"openTelemetry,omitempty"`
+
+	// Snmp Answer monitoring programs over SNMP. They can only read
+	Snmp *Snmp `json:"snmp,omitempty"`
+}
+
+// TelemetryStatus defines model for TelemetryStatus.
+type TelemetryStatus struct {
+	// Error Why sending fails now
+	Error    *string    `json:"error,omitempty"`
+	LastSent *time.Time `json:"lastSent,omitempty"`
+
+	// Lost Not sent because the destination was away for too long or refused them
+	Lost int64  `json:"lost"`
+	Name string `json:"name"`
+
+	// Sent Log entries, flow records or measurements sent since the start of the firewall or the last change of this destination
+	Sent int64 `json:"sent"`
+
+	// State Waiting until there is something to send
+	State TelemetryStatusState `json:"state"`
+	Type  TelemetryStatusType  `json:"type"`
+}
+
+// TelemetryStatusState Waiting until there is something to send
+type TelemetryStatusState string
+
+// TelemetryStatusType defines model for TelemetryStatus.Type.
+type TelemetryStatusType string
+
 // Token defines model for Token.
 type Token struct {
 	// Expires Last moment it works, such as 2027-12-31T00:00:00Z
@@ -3935,8 +4181,8 @@ type Token struct {
 	Name string `json:"name"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
-	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-	// the firewall
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
 }
 
@@ -3947,8 +4193,8 @@ type TokenRequest struct {
 	Name string `json:"name"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
-	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-	// the firewall
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
 }
 
@@ -3961,8 +4207,8 @@ type TokenStatus struct {
 	Name     string     `json:"name"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
-	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-	// the firewall
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
 }
 
@@ -4023,8 +4269,8 @@ type User struct {
 	RecoveryCodes *string `json:"recoveryCodes,omitempty"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
-	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-	// the firewall
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
 
 	// SshKeys Public keys that sign this user in to the SSH bastion. With a second factor, the code is asked too
@@ -4049,8 +4295,8 @@ type UserStatus struct {
 	Password *bool `json:"password,omitempty"`
 
 	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
-	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-	// the firewall
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+	// the measurements. Without a role a user cannot manage the firewall
 	Role     *Role `json:"role,omitempty"`
 	Sessions int   `json:"sessions"`
 
@@ -4606,6 +4852,13 @@ type ClientInterface interface {
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMetrics Measurements in the text format of Prometheus
+	//
+	// Works with an API token. The role metrics allows this and nothing else.
+	//
+	// Corresponds with GET /metrics (the `GetMetrics` operationId).
+	GetMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetObjects Current contents of the address objects in force
 	//
 	// Corresponds with GET /objects (the `GetObjects` operationId).
@@ -4863,6 +5116,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
+	//
+	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
+	GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTraffic Traffic of each inside device now
 	//
@@ -5459,6 +5717,23 @@ func (c *Client) GetEvents(ctx context.Context, params *GetEventsParams, reqEdit
 // Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 func (c *Client) UpdateSignatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSignaturesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMetrics Measurements in the text format of Prometheus
+//
+// Works with an API token. The role metrics allows this and nothing else.
+//
+// Corresponds with GET /metrics (the `GetMetrics` operationId).
+func (c *Client) GetMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMetricsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -6137,6 +6412,21 @@ func (c *Client) GetRoutes(ctx context.Context, params *GetRoutesParams, reqEdit
 // Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 func (c *Client) GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRoutingNeighborsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
+//
+// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
+func (c *Client) GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTelemetryStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7272,6 +7562,33 @@ func NewUpdateSignaturesRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMetricsRequest constructs an http.Request for the GetMetrics method
+func NewGetMetricsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/metrics"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -8508,6 +8825,33 @@ func NewGetRoutingNeighborsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetTelemetryStatusRequest constructs an http.Request for the GetTelemetryStatus method
+func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/telemetry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTrafficRequest constructs an http.Request for the GetTraffic method
 func NewGetTrafficRequest(server string) (*http.Request, error) {
 	var err error
@@ -9390,6 +9734,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignaturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*UpdateSignaturesResponse, error)
 
+	// GetMetricsWithResponse Measurements in the text format of Prometheus
+	//
+	// Works with an API token. The role metrics allows this and nothing else.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /metrics (the `GetMetrics` operationId).
+	GetMetricsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMetricsResponse, error)
+
 	// GetObjectsWithResponse Current contents of the address objects in force
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -9711,6 +10064,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRoutingNeighborsResponse, error)
+
+	// GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
+	GetTelemetryStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryStatusResponse, error)
 
 	// GetTrafficWithResponse Traffic of each inside device now
 	//
@@ -10841,6 +11201,47 @@ func (r UpdateSignaturesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateSignaturesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMetricsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMetricsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMetricsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMetricsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMetricsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMetricsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12546,6 +12947,54 @@ func (r GetRoutingNeighborsResponse) ContentType() string {
 	return ""
 }
 
+type GetTelemetryStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]TelemetryStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTelemetryStatusResponse) GetJSON200() *[]TelemetryStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTelemetryStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTelemetryStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTelemetryStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTelemetryStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTelemetryStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTrafficResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13572,6 +14021,21 @@ func (c *ClientWithResponses) UpdateSignaturesWithResponse(ctx context.Context, 
 	return ParseUpdateSignaturesResponse(rsp)
 }
 
+// GetMetricsWithResponse Measurements in the text format of Prometheus
+//
+// Works with an API token. The role metrics allows this and nothing else.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /metrics (the `GetMetrics` operationId).
+func (c *ClientWithResponses) GetMetricsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMetricsResponse, error) {
+	rsp, err := c.GetMetrics(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMetricsResponse(rsp)
+}
+
 // GetObjectsWithResponse Current contents of the address objects in force
 //
 // Returns a wrapper object for the known response body format(s).
@@ -14144,6 +14608,19 @@ func (c *ClientWithResponses) GetRoutingNeighborsWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseGetRoutingNeighborsResponse(rsp)
+}
+
+// GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
+func (c *ClientWithResponses) GetTelemetryStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryStatusResponse, error) {
+	rsp, err := c.GetTelemetryStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTelemetryStatusResponse(rsp)
 }
 
 // GetTrafficWithResponse Traffic of each inside device now
@@ -15109,6 +15586,32 @@ func ParseUpdateSignaturesResponse(rsp *http.Response) (*UpdateSignaturesRespons
 	case rsp.StatusCode == 202:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMetricsResponse parses an HTTP response from a GetMetricsWithResponse call
+func ParseGetMetricsResponse(rsp *http.Response) (*GetMetricsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMetricsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -16298,6 +16801,39 @@ func ParseGetRoutingNeighborsResponse(rsp *http.Response) (*GetRoutingNeighborsR
 	return response, nil
 }
 
+// ParseGetTelemetryStatusResponse parses an HTTP response from a GetTelemetryStatusWithResponse call
+func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTelemetryStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []TelemetryStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTrafficResponse parses an HTTP response from a GetTrafficWithResponse call
 func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -16821,6 +17357,9 @@ type ServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(w http.ResponseWriter, r *http.Request)
+	// GetMetrics Measurements in the text format of Prometheus
+	// (GET /metrics)
+	GetMetrics(w http.ResponseWriter, r *http.Request)
 	// GetObjects Current contents of the address objects in force
 	// (GET /objects)
 	GetObjects(w http.ResponseWriter, r *http.Request)
@@ -16932,6 +17471,9 @@ type ServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(w http.ResponseWriter, r *http.Request)
+	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
+	// (GET /status/telemetry)
+	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
@@ -17386,6 +17928,20 @@ func (siw *ServerInterfaceWrapper) UpdateSignatures(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSignatures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMetrics operation middleware
+func (siw *ServerInterfaceWrapper) GetMetrics(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMetrics(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18111,6 +18667,20 @@ func (siw *ServerInterfaceWrapper) GetRoutingNeighbors(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetTelemetryStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTelemetryStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTraffic operation middleware
 func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Request) {
 
@@ -18673,6 +19243,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.GetEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/telemetry", wrapper.GetTelemetryStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
@@ -19425,6 +19997,41 @@ type UpdateSignaturesdefaultJSONResponse struct {
 }
 
 func (response UpdateSignaturesdefaultJSONResponse) VisitUpdateSignaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMetricsRequestObject struct {
+}
+
+type GetMetricsResponseObject interface {
+	VisitGetMetricsResponse(w http.ResponseWriter) error
+}
+
+type GetMetrics200TextResponse string
+
+func (response GetMetrics200TextResponse) VisitGetMetricsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(200)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type GetMetricsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMetricsdefaultJSONResponse) VisitGetMetricsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -20813,6 +21420,44 @@ func (response GetRoutingNeighborsdefaultJSONResponse) VisitGetRoutingNeighborsR
 	return err
 }
 
+type GetTelemetryStatusRequestObject struct {
+}
+
+type GetTelemetryStatusResponseObject interface {
+	VisitGetTelemetryStatusResponse(w http.ResponseWriter) error
+}
+
+type GetTelemetryStatus200JSONResponse []TelemetryStatus
+
+func (response GetTelemetryStatus200JSONResponse) VisitGetTelemetryStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTelemetryStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTelemetryStatusdefaultJSONResponse) VisitGetTelemetryStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTrafficRequestObject struct {
 }
 
@@ -21452,6 +22097,9 @@ type StrictServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(ctx context.Context, request UpdateSignaturesRequestObject) (UpdateSignaturesResponseObject, error)
+	// GetMetrics Measurements in the text format of Prometheus
+	// (GET /metrics)
+	GetMetrics(ctx context.Context, request GetMetricsRequestObject) (GetMetricsResponseObject, error)
 	// GetObjects Current contents of the address objects in force
 	// (GET /objects)
 	GetObjects(ctx context.Context, request GetObjectsRequestObject) (GetObjectsResponseObject, error)
@@ -21563,6 +22211,9 @@ type StrictServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(ctx context.Context, request GetRoutingNeighborsRequestObject) (GetRoutingNeighborsResponseObject, error)
+	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
+	// (GET /status/telemetry)
+	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
@@ -22168,6 +22819,30 @@ func (sh *strictHandler) UpdateSignatures(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSignaturesResponseObject); ok {
 		if err := validResponse.VisitUpdateSignaturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMetrics operation middleware
+func (sh *strictHandler) GetMetrics(w http.ResponseWriter, r *http.Request) {
+	var request GetMetricsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMetrics(ctx, request.(GetMetricsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMetrics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMetricsResponseObject); ok {
+		if err := validResponse.VisitGetMetricsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -23113,6 +23788,30 @@ func (sh *strictHandler) GetRoutingNeighbors(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRoutingNeighborsResponseObject); ok {
 		if err := validResponse.VisitGetRoutingNeighborsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTelemetryStatus operation middleware
+func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetTelemetryStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTelemetryStatus(ctx, request.(GetTelemetryStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTelemetryStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTelemetryStatusResponseObject); ok {
+		if err := validResponse.VisitGetTelemetryStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

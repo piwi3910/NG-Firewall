@@ -188,6 +188,12 @@ func TestTokens(t *testing.T) {
 	net.do("PUT", "/objects/pods/entries", tok, `{"entries":["10.1.0.0/16"]}`, 200)
 	net.do("GET", "/config/running", tok, "", 403)
 	net.do("POST", "/users/admin/tokens", tok, `{"name":"more"}`, 403)
+	scrape := net.do("POST", "/users/admin/tokens", admin, `{"name":"prometheus","role":"metrics"}`, 200)["token"].(string)
+	net.do("GET", "/metrics", scrape, "", 200)
+	net.do("GET", "/status", scrape, "", 403)
+	net.do("GET", "/config/running", scrape, "", 403)
+	net.do("GET", "/metrics", tok, "", 403)
+	net.do("GET", "/metrics", "", "", 401)
 	net.do("DELETE", "/users/admin/tokens/k8s", admin, "", 204)
 	net.do("PUT", "/objects/pods/entries", tok, `{"entries":[]}`, 401)
 }

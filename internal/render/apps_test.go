@@ -72,7 +72,7 @@ func TestApps(t *testing.T) {
 	if os.Getuid() != 0 {
 		t.Skip("nft needs root to check rules")
 	}
-	queue := regexp.MustCompile(`queue flags bypass to [0-9-]+`) // not every kernel has it
+	queue := regexp.MustCompile(`queue flags bypass to (symhash mod [0-9]+ offset )?[0-9]+`) // not every kernel has it
 	for _, r := range []string{rules, all} {
 		r = queue.ReplaceAllString(r, "accept")
 		cmd := exec.Command("nft", "-c", "-f", "-")

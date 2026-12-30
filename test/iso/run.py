@@ -184,6 +184,8 @@ def modules(con, token):
     assert code != 0, "traffic inside bridges goes through the rules: " + out
     code, out = con.run("ip -o link show master ctr0; ss -Hltn | grep -v -e 127.0.0 -e '\\[::1' -e 198.18.0.1")
     print("connected and listening:", out, flush=True)
+    code, out = con.run("grep -l large-packets.so /proc/[0-9]*/maps")
+    assert code == 0 or "/maps" in out, "the engine gets packets in pieces: " + out
     time.sleep(60)
     for m in state().values():
         print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
