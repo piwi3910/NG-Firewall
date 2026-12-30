@@ -3,10 +3,24 @@ import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-type Part = { key: "system" | "dns" | "ntp" | "ips"; title: string; fields: Field[] };
+type Part = { key: "system" | "dns" | "ntp" | "acme" | "ips"; title: string; fields: Field[] };
 
 const sections: Part[] = [
-  { key: "system", title: "Firewall", fields: [{ key: "hostname", label: "Host name" }] },
+  {
+    key: "system",
+    title: "Firewall",
+    fields: [
+      { key: "hostname", label: "Host name" },
+      {
+        key: "certificate",
+        label: "Certificate of the web interface",
+        type: "choice",
+        none: "Made by the firewall itself",
+        options: (c) => (c.certificates ?? []).map((x) => ({ value: x.name })),
+        help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
+      },
+    ],
+  },
   {
     key: "dns",
     title: "DNS",
@@ -41,7 +55,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
         className="space-y-5 p-5"
         onSubmit={async (e) => {
           e.preventDefault();
-          const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== "" || k === "hostname"));
+          const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
           // Other settings of this part may have changed in the meantime.
           const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key === k)));
           const mine = Object.fromEntries(Object.entries(kept).filter(([k]) => part.fields.some((f) => f.key === k)));

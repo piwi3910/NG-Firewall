@@ -34,12 +34,12 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, chrony, ppp, conntrack, iproute2, udev, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, iproute2, udev, systemd (>= 257), dbus, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
  Runs a Debian machine as a firewall: zones, policies, shared address objects,
- NAT, VLANs, bridges, PPPoE, DHCP, DNS and time.
+ NAT, VLANs, bridges, PPPoE, DHCP, DNS, time, reverse proxy and certificates.
  .
  Installing the package changes nothing on the network of the machine until
  /usr/lib/ngfw/take-over is run.
@@ -49,6 +49,10 @@ cat >"$root/DEBIAN/postinst" <<'POSTINST'
 set -e
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
+	# Ours runs as ngfw-proxy, only when something is published.
+	if systemctl is-enabled --quiet ngfwd.service; then
+		systemctl disable --now haproxy.service || true
+	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service
 	fi

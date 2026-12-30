@@ -43,6 +43,8 @@ var operational = []command{
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("modules", "Optional features and what they use"),
 		leaf("containers", "Your containers"),
+		leaf("published-services", "Health and traffic of published services and their servers"),
+		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
@@ -58,6 +60,9 @@ var operational = []command{
 	}},
 	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
 	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
+	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
+		return []Option{{"<name>", "Certificate in the running configuration"}}
+	}}}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
 	{word: "two-factor", help: "Second factor for signing in", next: []command{

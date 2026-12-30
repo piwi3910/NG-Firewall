@@ -83,6 +83,7 @@ var features = []func(v *checker){
 	(*checker).monitoring,
 	(*checker).ips,
 	(*checker).containers,
+	(*checker).published,
 }
 
 // Validate lists everything that prevents c from being committed.

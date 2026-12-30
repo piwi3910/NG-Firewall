@@ -6,7 +6,8 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS,
-time, users and sign-in, intrusion prevention and containers. VPN and routing
+time, users and sign-in, services published through a reverse proxy with
+automatic certificates, intrusion prevention and containers. VPN and routing
 protocols come later. Do not rely on it to protect a network yet.
 
 ## Try it
