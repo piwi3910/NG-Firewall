@@ -345,7 +345,6 @@ func (f *frrText) ospf(t model.RoutingIn, vrf, profile string) {
 		}
 		set := func(ospf string) {
 			p := func(format string, args ...any) { f.onInterface(i.Interface, ospf+" "+format, args...) }
-			p("area %s", area)
 			if model.Bool(i.Passive) {
 				p("passive")
 			}
@@ -366,12 +365,15 @@ func (f *frrText) ospf(t model.RoutingIn, vrf, profile string) {
 				p("bfd")
 				p("bfd profile %s", profile)
 			}
+			// The area starts the interface, which would otherwise first wait
+			// for as long as the usual dead interval.
+			p("area %s", area)
 		}
-		set("ip ospf")
 		if s := model.Str(i.Password); s != "" {
 			f.onInterface(i.Interface, "ip ospf authentication message-digest")
 			f.onInterface(i.Interface, "ip ospf message-digest-key 1 md5 %s", s)
 		}
+		set("ip ospf")
 		if model.Bool(t.Ospf.Ipv6) {
 			set("ipv6 ospf6")
 		}

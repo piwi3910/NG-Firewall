@@ -113,6 +113,7 @@ def listen(ns, port, name):
         f"S(('::',{port}),H).serve_forever()\n"
     )
     spawn([sys.executable, "-c", code], ns, name)
+    wait(lambda: sh(f"ss -Hltn sport = :{port}", ns).stdout, f"{name} to listen")
 
 
 def seen_as(ns, addr, port):
@@ -187,7 +188,8 @@ def configure(c):
 def t_basic():
     "inside reaches the outside, the outside does not reach in"
     commit(configure)
-    assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2", "no source NAT"
+    seen = seen_as("lan", "203.0.113.1", 80)
+    assert seen == "203.0.113.2", f"no source NAT, the sender is {seen!r}"
     assert pings("lan", "203.0.113.1")
     assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
     assert not reaches("wan", "192.168.1.10") and not reaches("wan", "2001:db8:2::10")

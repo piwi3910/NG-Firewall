@@ -41,7 +41,11 @@ def frr(ns, *config):
     open(f"/etc/frr/{ns}/daemons", "w").write(daemons)
     open(f"/etc/frr/{ns}/frr.conf", "w").write("\n".join(config) + "\n")
     sh(f"chown -R frr:frr /etc/frr/{ns}", check=False)
-    sh(f"{FRR}frrinit.sh start {ns}", ns, timeout=60)
+    # Its programs keep what they are given to write to, so not a pipe.
+    try:
+        sh(f"{FRR}frrinit.sh start {ns} > {tmp}/frr-{ns}.log 2>&1 < /dev/null", ns, timeout=60)
+    except Exception as e:
+        raise RuntimeError(f"FRRouting does not start: {e} {open(f'{tmp}/frr-{ns}.log').read()[-1500:]}")
 
 
 def reload(ns):
@@ -116,8 +120,10 @@ def start():
         link("red0", "reda", ["192.168.1.1/24"], ["192.168.1.10/24"], ["default via 192.168.1.1"]),
         link("red1", "redb", ["10.77.0.1/24"], ["10.77.0.10/24"], ["default via 10.77.0.1"]),
     ]
+    # IS-IS announces all networks of its interfaces, so it has one of its own.
+    sh("ip link add isis type veth peer name isis1", "peer"); sh("ip link set isis up", "peer"); sh("ip link set isis1 up", "peer")
     for i, p in enumerate(("bgp", "ospf", "isis", "rip")):
-        sh(f"ip addr add 10.9{i + 1}.0.1/16 dev lo", "peer")
+        sh(f"ip addr add 10.9{i + 1}.0.1/16 dev {'isis' if p == 'isis' else 'lo'}", "peer")
     sh("ip addr add 10.66.0.1/16 dev lo", "peer")
     sh("ip addr add 2001:db8:92::1/64 dev lo", "peer")
     for ns in NS:
@@ -154,9 +160,9 @@ def t_protocols():
         "ip prefix-list bgp permit 10.91.0.0/16", "ip prefix-list bgp permit 10.66.0.0/16", "ip prefix-list ospf permit 10.92.0.0/16",
         "ip prefix-list isis permit 10.93.0.0/16", "ip prefix-list rip permit 10.94.0.0/16",
         *[f"route-map {p} permit 1\n match ip address prefix-list {p}\nexit" for p in ("bgp", "ospf", "isis", "rip")],
-        "interface eth0", " ip ospf area 0", " ip ospf hello-interval 1", " ip ospf dead-interval 4", " ip ospf authentication message-digest", " ip ospf message-digest-key 1 md5 ospfpw",
+        "interface eth0", " ip ospf hello-interval 1", " ip ospf dead-interval 4", " ip ospf authentication message-digest", " ip ospf message-digest-key 1 md5 ospfpw", " ip ospf area 0",
         " ip router isis x", " isis password md5 isispw", " isis hello-interval 1", " ip rip authentication mode md5", " ip rip authentication string rippw", "exit",
-        "interface lo", " ip router isis x", " isis passive", "exit",
+        "interface isis", " ip router isis x", " isis passive", "exit",
         "router bgp 65002", " bgp router-id 10.0.0.2", " no bgp ebgp-requires-policy", " neighbor 10.0.12.1 remote-as 65001", " neighbor 10.0.12.1 password bgppw", " neighbor 10.0.12.1 bfd", " neighbor 10.0.12.1 timers 3 9", " neighbor 10.0.12.1 timers connect 2",
         " address-family ipv4 unicast", "  redistribute connected route-map bgp", " exit-address-family", "exit",
         "router ospf", " ospf router-id 10.0.0.2", " redistribute connected route-map ospf", "exit",
@@ -165,7 +171,7 @@ def t_protocols():
     def f(c):
         c["addresses"].append({"name": "partner", "type": "dynamic"})
         c["routing"] = {
-            "routerId": "10.0.0.1",
+            "routerId": "10.0.0.1", "bfd": {"intervalMs": 500},  # slower than usual, for busy test machines
             "bgp": {"as": 65001, "networks": ["192.168.1.0/24"], "neighbors": [{"address": "10.0.12.2", "as": 65002, "password": "bgppw", "bfd": True, "holdSeconds": 9, "accept": ["partner"]}]},
             "ospf": {"interfaces": [{"interface": "core0", "password": "ospfpw", "helloSeconds": 1}]},
             "isis": {"area": "49.0001", "interfaces": [{"interface": "core0", "password": "isispw"}]},
@@ -212,6 +218,7 @@ def t_policy_routes():
         c["addresses"] += [{"name": "movers", "type": "dynamic"}, {"name": "exempt", "type": "static", "values": ["198.51.100.8"]}]
         c["policyRoutes"] = [{"name": "exception", "from": "inside", "destinations": ["exempt"], "normal": True},
                              {"name": "over-second", "from": "inside", "sources": ["movers"], "gateway": "198.18.0.1", "strict": True}]
+        c["policies"] = [p for p in c["policies"] if p["name"] != "block"]  # of another test
         c["destinationNat"] = [{"name": "web2", "from": "second", "protocol": "tcp", "port": "8080", "target": "192.168.1.10", "targetPort": "80"}]
         allow(c, "second", "inside", services=["web"])
     apply(f)
