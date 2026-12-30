@@ -527,6 +527,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/acceleration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Accelerated connections to other sites */
+        get: operations["getAccelerationStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/monitors": {
         parameters: {
             query?: never;
@@ -3657,6 +3674,7 @@ export interface components {
             siteQuality?: string;
             /** @description All sites, this one too. The list is the same on every firewall */
             sites?: components["schemas"]["SdwanSite"][];
+            acceleration?: components["schemas"]["Acceleration"];
             /** @description First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 */
             port?: number;
             /** @description Time between two measurements in milliseconds. Empty means 500 */
@@ -3713,6 +3731,54 @@ export interface components {
             number: string;
             /** @description Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address */
             address?: string;
+        };
+        /**
+         * @description Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+         *     firewalls need it. Policies decide what may pass, as always
+         */
+        Acceleration: {
+            /** @description Accelerate connections to and from sites that do this too */
+            enabled?: boolean;
+            /** @description Do not compress what this site sends. Saves processor time on fast lines */
+            uncompressed?: boolean;
+            /** @description Accelerate only these services. Empty means all TCP connections */
+            services?: string[];
+            /** @description Services to leave alone */
+            exceptServices?: string[];
+            /** @description Address objects whose connections to leave alone, on either side */
+            exceptAddresses?: string[];
+        };
+        AccelerationStatus: {
+            enabled: boolean;
+            /** @description False means connections pass without acceleration */
+            running: boolean;
+            sites: components["schemas"]["AccelerationSite"][];
+            /** @description Accelerated now */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Accelerated since the start
+             */
+            total: number;
+            sent: components["schemas"]["AccelerationTraffic"];
+            received: components["schemas"]["AccelerationTraffic"];
+        };
+        AccelerationSite: {
+            name: string;
+            /** @description False when that firewall does not accelerate or cannot be reached */
+            ready: boolean;
+        };
+        AccelerationTraffic: {
+            /**
+             * Format: int64
+             * @description What programs sent
+             */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description What of it went over the line
+             */
+            onLine: number;
         };
         SdwanStatus: {
             /** @description Key that other sites need for this one */
@@ -5690,6 +5756,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SdwanStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAccelerationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acceleration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccelerationStatus"];
                 };
             };
             default: components["responses"]["Error"];

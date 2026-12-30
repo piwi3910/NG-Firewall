@@ -312,6 +312,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
 			}
 		})
+	case "acceleration":
+		return c.showAcceleration(ctx)
 	case "lldp":
 		var s []api.LinkNeighbor
 		r, err := c.Client.GetLinkNeighbors(ctx)

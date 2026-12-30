@@ -42,8 +42,13 @@ type running struct {
 // Manager keeps the choice of lines up to date. It is a Follower of the engine.
 type Manager struct {
 	active bool // whether we may change routes and rules of this machine
-	wake   chan struct{}
-	ping   *pinger
+	// Accelerated lists the sites that take accelerated connections now, and
+	// Moved is called when connections have to take other lines.
+	Accelerated func() []string
+	Moved       func(context.Context)
+
+	wake chan struct{}
+	ping *pinger
 
 	mu        sync.Mutex
 	c         model.Config
@@ -142,6 +147,14 @@ func (m *Manager) chooser(c model.Config, mem memory) *chooser {
 	return &chooser{now: time.Now(), measures: m.measures(), qualities: qs, memory: mem}
 }
 
+func (m *Manager) choose(c model.Config, mem memory) decision {
+	d := m.chooser(c, mem).decide(c)
+	if m.Accelerated != nil {
+		d.steering.Accelerated = m.Accelerated()
+	}
+	return d
+}
+
 // Steering tells which lines the rules for c should use now.
 func (m *Manager) Steering(c model.Config) render.Steering {
 	if !used(c) {
@@ -155,7 +168,7 @@ func (m *Manager) Steering(c model.Config) render.Steering {
 	for t, g := range m.memory.goodSince {
 		mem.goodSince[t] = maps.Clone(g)
 	}
-	return m.chooser(c, mem).decide(c).steering
+	return m.choose(c, mem).steering
 }
 
 // Run measures and chooses until ctx ends.
@@ -244,7 +257,7 @@ func (m *Manager) step(ctx context.Context) {
 	if m.memory.last == nil {
 		m.memory = newMemory()
 	}
-	d := m.chooser(c, m.memory).decide(c)
+	d := m.choose(c, m.memory)
 	m.decided = d
 	ended := m.tell(c)
 	script := ""
@@ -282,6 +295,9 @@ func (m *Manager) step(ctx context.Context) {
 			_, _ = ip(limit, "", "route", "flush", "cache")
 		}
 		errs = append(errs, rerr)
+	}
+	if load && m.Moved != nil {
+		m.Moved(limit)
 	}
 	for _, l := range ended {
 		endConnections(limit, c, l)

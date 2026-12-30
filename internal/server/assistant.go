@@ -39,6 +39,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"modules":      {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
 		"containers":   {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
 		"ips":          {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
+		"acceleration": {About: "Accelerated connections to other sites, and which sites take part", Read: source(s.GetAccelerationStatus, api.GetAccelerationStatusRequestObject{})},
 		"decryption":   {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
 		"threats":      {About: "Threat blocking: lists, what they stopped, and devices inside that tried to reach a listed address", Log: true, Read: source(s.GetThreatStatus, api.GetThreatStatusRequestObject{})},
 		"dns-filter":   {About: "DNS filter: whether it works and has its settings", Read: source(s.GetDnsFilterStatus, api.GetDnsFilterStatusRequestObject{})},

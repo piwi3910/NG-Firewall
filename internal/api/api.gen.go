@@ -1870,6 +1870,58 @@ func (e InstallUpdateJSONBodySource) Valid() bool {
 	}
 }
 
+// Acceleration Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+// firewalls need it. Policies decide what may pass, as always
+type Acceleration struct {
+	// Enabled Accelerate connections to and from sites that do this too
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// ExceptAddresses Address objects whose connections to leave alone, on either side
+	ExceptAddresses *[]string `json:"exceptAddresses,omitempty"`
+
+	// ExceptServices Services to leave alone
+	ExceptServices *[]string `json:"exceptServices,omitempty"`
+
+	// Services Accelerate only these services. Empty means all TCP connections
+	Services *[]string `json:"services,omitempty"`
+
+	// Uncompressed Do not compress what this site sends. Saves processor time on fast lines
+	Uncompressed *bool `json:"uncompressed,omitempty"`
+}
+
+// AccelerationSite defines model for AccelerationSite.
+type AccelerationSite struct {
+	Name string `json:"name"`
+
+	// Ready False when that firewall does not accelerate or cannot be reached
+	Ready bool `json:"ready"`
+}
+
+// AccelerationStatus defines model for AccelerationStatus.
+type AccelerationStatus struct {
+	// Connections Accelerated now
+	Connections int                 `json:"connections"`
+	Enabled     bool                `json:"enabled"`
+	Received    AccelerationTraffic `json:"received"`
+
+	// Running False means connections pass without acceleration
+	Running bool                `json:"running"`
+	Sent    AccelerationTraffic `json:"sent"`
+	Sites   []AccelerationSite  `json:"sites"`
+
+	// Total Accelerated since the start
+	Total int64 `json:"total"`
+}
+
+// AccelerationTraffic defines model for AccelerationTraffic.
+type AccelerationTraffic struct {
+	// Bytes What programs sent
+	Bytes int64 `json:"bytes"`
+
+	// OnLine What of it went over the line
+	OnLine int64 `json:"onLine"`
+}
+
 // Acme Account at the authority that issues certificates
 type Acme struct {
 	// AcceptTerms You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/
@@ -4744,6 +4796,10 @@ type ScheduleDays string
 
 // Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 type Sdwan struct {
+	// Acceleration Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+	// firewalls need it. Policies decide what may pass, as always
+	Acceleration *Acceleration `json:"acceleration,omitempty"`
+
 	// DefaultLines Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
 	DefaultLines *[]string `json:"defaultLines,omitempty"`
 
@@ -6662,6 +6718,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAccelerationStatus Accelerated connections to other sites
+	//
+	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+	GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -8239,6 +8300,21 @@ func (c *Client) GetSamlMetadata(ctx context.Context, provider string, reqEditor
 // Corresponds with GET /status (the `GetStatus` operationId).
 func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAccelerationStatus Accelerated connections to other sites
+//
+// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccelerationStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -11104,6 +11180,33 @@ func NewGetStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAccelerationStatusRequest constructs an http.Request for the GetAccelerationStatus method
+func NewGetAccelerationStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/acceleration"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -13520,6 +13623,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error)
+
+	// GetAccelerationStatusWithResponse Accelerated connections to other sites
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+	GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error)
 
 	// GetAlertsWithResponse Recent events, newest first
 	//
@@ -16342,6 +16452,54 @@ func (r GetStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAccelerationStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccelerationStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccelerationStatusResponse) GetJSON200() *AccelerationStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAccelerationStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccelerationStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccelerationStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccelerationStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccelerationStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19765,6 +19923,19 @@ func (c *ClientWithResponses) GetStatusWithResponse(ctx context.Context, reqEdit
 	return ParseGetStatusResponse(rsp)
 }
 
+// GetAccelerationStatusWithResponse Accelerated connections to other sites
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+func (c *ClientWithResponses) GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error) {
+	rsp, err := c.GetAccelerationStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccelerationStatusResponse(rsp)
+}
+
 // GetAlertsWithResponse Recent events, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -22255,6 +22426,39 @@ func ParseGetStatusResponse(rsp *http.Response) (*GetStatusResponse, error) {
 	return response, nil
 }
 
+// ParseGetAccelerationStatusResponse parses an HTTP response from a GetAccelerationStatusWithResponse call
+func ParseGetAccelerationStatusResponse(rsp *http.Response) (*GetAccelerationStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccelerationStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccelerationStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
 func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24094,6 +24298,9 @@ type ServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
+	// GetAccelerationStatus Accelerated connections to other sites
+	// (GET /status/acceleration)
+	GetAccelerationStatus(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -25261,6 +25468,20 @@ func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccelerationStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAccelerationStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccelerationStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26460,6 +26681,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/acceleration", wrapper.GetAccelerationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -28486,6 +28708,44 @@ type GetStatusdefaultJSONResponse struct {
 }
 
 func (response GetStatusdefaultJSONResponse) VisitGetStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccelerationStatusRequestObject struct {
+}
+
+type GetAccelerationStatusResponseObject interface {
+	VisitGetAccelerationStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAccelerationStatus200JSONResponse AccelerationStatus
+
+func (response GetAccelerationStatus200JSONResponse) VisitGetAccelerationStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccelerationStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAccelerationStatusdefaultJSONResponse) VisitGetAccelerationStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -30651,6 +30911,9 @@ type StrictServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
+	// GetAccelerationStatus Accelerated connections to other sites
+	// (GET /status/acceleration)
+	GetAccelerationStatus(ctx context.Context, request GetAccelerationStatusRequestObject) (GetAccelerationStatusResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -32225,6 +32488,30 @@ func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetStatusResponseObject); ok {
 		if err := validResponse.VisitGetStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAccelerationStatus operation middleware
+func (sh *strictHandler) GetAccelerationStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAccelerationStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAccelerationStatus(ctx, request.(GetAccelerationStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccelerationStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccelerationStatusResponseObject); ok {
+		if err := validResponse.VisitGetAccelerationStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

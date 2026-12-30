@@ -15,8 +15,8 @@ import (
 // makes the sender slow down. Every packet has to be counted, so the
 // connections of limited devices stay off the fast path. This mark tells.
 const (
-	limitedMark = 0x00800000
-	unlimited   = "meta mark and 0x00800000 == 0 "
+	limitedMark = 0x00200000
+	unlimited   = "meta mark and 0x00200000 == 0 "
 )
 
 const (

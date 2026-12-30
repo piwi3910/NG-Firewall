@@ -539,6 +539,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SdwanStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/acceleration:
+    get:
+      operationId: getAccelerationStatus
+      tags: [status]
+      summary: Accelerated connections to other sites
+      responses:
+        '200':
+          description: Acceleration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccelerationStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/monitors:
     get:
       operationId: getMonitorStatus
@@ -3618,6 +3630,7 @@ components:
           x-cli-key: name
           description: All sites, this one too. The list is the same on every firewall
           items: { $ref: '#/components/schemas/SdwanSite' }
+        acceleration: { $ref: '#/components/schemas/Acceleration' }
         port: { type: integer, minimum: 1024, maximum: 65400, description: First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 }
         intervalMs: { type: integer, minimum: 100, maximum: 60000, x-cli-name: interval-ms, description: Time between two measurements in milliseconds. Empty means 500 }
         failures: { type: integer, minimum: 2, maximum: 100, description: 'Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5' }
@@ -3671,6 +3684,57 @@ components:
       properties:
         number: { type: string, description: 'Number of the line, from 1 to 4' }
         address: { type: string, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
+    Acceleration:
+      type: object
+      description: |
+        Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+        firewalls need it. Policies decide what may pass, as always
+      properties:
+        enabled: { type: boolean, description: Accelerate connections to and from sites that do this too }
+        uncompressed: { type: boolean, description: Do not compress what this site sends. Saves processor time on fast lines }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Accelerate only these services. Empty means all TCP connections
+          items: { type: string }
+        exceptServices:
+          type: array
+          x-cli-name: except-service
+          x-ref: [services]
+          description: Services to leave alone
+          items: { type: string }
+        exceptAddresses:
+          type: array
+          x-cli-name: except-address
+          x-ref: [addresses]
+          description: Address objects whose connections to leave alone, on either side
+          items: { type: string }
+    AccelerationStatus:
+      type: object
+      required: [enabled, running, sites, connections, total, sent, received]
+      properties:
+        enabled: { type: boolean }
+        running: { type: boolean, description: False means connections pass without acceleration }
+        sites:
+          type: array
+          items: { $ref: '#/components/schemas/AccelerationSite' }
+        connections: { type: integer, description: Accelerated now }
+        total: { type: integer, format: int64, description: Accelerated since the start }
+        sent: { $ref: '#/components/schemas/AccelerationTraffic' }
+        received: { $ref: '#/components/schemas/AccelerationTraffic' }
+    AccelerationSite:
+      type: object
+      required: [name, ready]
+      properties:
+        name: { type: string }
+        ready: { type: boolean, description: False when that firewall does not accelerate or cannot be reached }
+    AccelerationTraffic:
+      type: object
+      required: [bytes, onLine]
+      properties:
+        bytes: { type: integer, format: int64, description: What programs sent }
+        onLine: { type: integer, format: int64, description: What of it went over the line }
     SdwanStatus:
       type: object
       required: [lines, tunnels, choices]

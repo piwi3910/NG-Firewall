@@ -35,6 +35,8 @@ type Dead struct{ Tunnel, Site string }
 type Steering struct {
 	Routes map[string]Choice // by the name of the policy route
 	Dead   []Dead
+	// Accelerated are the sites whose firewall takes accelerated connections.
+	Accelerated []string
 }
 
 // linePath is the way out over a line.
@@ -359,7 +361,11 @@ func SteerScript(c model.Config, s Steering) string {
 		return ""
 	}
 	var b strings.Builder
-	for _, ch := range n.steering(s) {
+	chains := n.steering(s)
+	if model.Accelerates(c) {
+		chains = append(chains, n.accelerated(s))
+	}
+	for _, ch := range chains {
 		fmt.Fprintf(&b, "flush chain %s %s\n", Table, ch.name)
 		for _, r := range ch.rules {
 			fmt.Fprintf(&b, "add rule %s %s %s\n", Table, ch.name, r)
