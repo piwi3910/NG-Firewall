@@ -124,6 +124,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	// Applying starts units that wait for this service, so it must count as
+	// started first. ngfw-rules has loaded the rules long before.
+	notify("READY=1")
 	e.Start(ctx)
 	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
@@ -135,7 +138,6 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	} else if c := s.SetupCode(); c != "" {
 		fmt.Println("setup code:", c)
 	}
-	notify("READY=1")
 	slog.Info("ready", "version", version, "address", o.listen)
 	return s.Serve(ctx, socket, https)
 }
