@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -15,6 +16,9 @@ func Ports() []string {
 	ifs, _ := net.Interfaces()
 	var out []string
 	for _, i := range ifs {
+		if strings.HasPrefix(i.Name, "ww") {
+			continue // a modem, which needs settings from the user
+		}
 		if _, err := os.Stat(filepath.Join("/sys/class/net", i.Name, "device")); err == nil {
 			out = append(out, i.Name)
 		}

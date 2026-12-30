@@ -30,6 +30,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -39,6 +40,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
+	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -76,6 +78,10 @@ type Server struct {
 	Ips *ips.Manager
 	// DnsFilter gives the DNS filter its settings and shows its screens.
 	DnsFilter *dnsfilter.Manager
+	// Mobile runs the 4G and 5G connections.
+	Mobile *mobile.Manager
+	// Ups watches the battery backup.
+	Ups *ups.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
 	telemetry  *telemetry.Manager

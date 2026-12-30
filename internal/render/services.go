@@ -153,6 +153,17 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			}
 			continue
 		}
+		if i.Type == api.InterfaceTypeMobile {
+			// ngfwd gets its address from the modem.
+			mtu := ""
+			if i.Mtu != nil {
+				mtu = fmt.Sprintf("MTUBytes=%d\n", *i.Mtu)
+			}
+			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name +
+				"\n\n[Link]\nRequiredForOnline=no\nActivationPolicy=manual\n" + mtu +
+				"\n[Network]\nDHCP=no\nIPv6AcceptRA=no\nLinkLocalAddressing=no\nLLDP=no\nKeepConfiguration=yes\n" + ways[i.Name], Mode: 0o644}
+			continue
+		}
 		if model.IsTunnel(i.Type) {
 			r.Files[base+".netdev"] = File{Content: tunnel(i), Mode: 0o644}
 		}
@@ -189,7 +200,11 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 		p("\n[Network]")
 		p("ConfigureWithoutCarrier=yes")
-		p("LLDP=no")
+		if model.Bool(i.Lldp) {
+			p("LLDP=yes\nEmitLLDP=nearest-bridge")
+		} else {
+			p("LLDP=no")
+		}
 		if i.Mode == api.InterfaceModeDhcp {
 			p("DHCP=yes\nIPv6AcceptRA=yes")
 		} else {

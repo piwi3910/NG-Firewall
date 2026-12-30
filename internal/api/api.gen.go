@@ -102,7 +102,9 @@ const (
 	AlertTargetEventsCommit   AlertTargetEvents = "commit"
 	AlertTargetEventsFault    AlertTargetEvents = "fault"
 	AlertTargetEventsLink     AlertTargetEvents = "link"
+	AlertTargetEventsMobile   AlertTargetEvents = "mobile"
 	AlertTargetEventsMonitor  AlertTargetEvents = "monitor"
+	AlertTargetEventsPower    AlertTargetEvents = "power"
 	AlertTargetEventsSchedule AlertTargetEvents = "schedule"
 	AlertTargetEventsService  AlertTargetEvents = "service"
 	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
@@ -120,7 +122,11 @@ func (e AlertTargetEvents) Valid() bool {
 		return true
 	case AlertTargetEventsLink:
 		return true
+	case AlertTargetEventsMobile:
+		return true
 	case AlertTargetEventsMonitor:
+		return true
+	case AlertTargetEventsPower:
 		return true
 	case AlertTargetEventsSchedule:
 		return true
@@ -747,6 +753,7 @@ const (
 	InterfaceTypeIpip        InterfaceType = "ipip"
 	InterfaceTypeIpsec       InterfaceType = "ipsec"
 	InterfaceTypeL2tp        InterfaceType = "l2tp"
+	InterfaceTypeMobile      InterfaceType = "mobile"
 	InterfaceTypePppoe       InterfaceType = "pppoe"
 	InterfaceTypeTailscale   InterfaceType = "tailscale"
 	InterfaceTypeVlan        InterfaceType = "vlan"
@@ -774,6 +781,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeIpsec:
 		return true
 	case InterfaceTypeL2tp:
+		return true
+	case InterfaceTypeMobile:
 		return true
 	case InterfaceTypePppoe:
 		return true
@@ -1063,6 +1072,7 @@ const (
 	MonitorTypeHttp MonitorType = "http"
 	MonitorTypePing MonitorType = "ping"
 	MonitorTypeTcp  MonitorType = "tcp"
+	MonitorTypeUps  MonitorType = "ups"
 )
 
 // Valid indicates whether the value is a known member of the MonitorType enum.
@@ -1075,6 +1085,8 @@ func (e MonitorType) Valid() bool {
 	case MonitorTypePing:
 		return true
 	case MonitorTypeTcp:
+		return true
+	case MonitorTypeUps:
 		return true
 	default:
 		return false
@@ -1624,6 +1636,42 @@ func (e UpdateStatusJobStep) Valid() bool {
 	}
 }
 
+// Defines values for UpsConnection.
+const (
+	UpsConnectionNetwork UpsConnection = "network"
+	UpsConnectionUsb     UpsConnection = "usb"
+)
+
+// Valid indicates whether the value is a known member of the UpsConnection enum.
+func (e UpsConnection) Valid() bool {
+	switch e {
+	case UpsConnectionNetwork:
+		return true
+	case UpsConnectionUsb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpsDriver.
+const (
+	UpsDriverNutdrvQx  UpsDriver = "nutdrv_qx"
+	UpsDriverUsbhidUps UpsDriver = "usbhid-ups"
+)
+
+// Valid indicates whether the value is a known member of the UpsDriver enum.
+func (e UpsDriver) Valid() bool {
+	switch e {
+	case UpsDriverNutdrvQx:
+		return true
+	case UpsDriverUsbhidUps:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebFindingPlace.
 const (
 	WebFindingPlaceBody      WebFindingPlace = "body"
@@ -1839,7 +1887,7 @@ type Action struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Interface PPPoE or DHCP interface to reconnect
+	// Interface PPPoE, mobile or DHCP interface to reconnect
 	Interface *string `json:"interface,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -1919,6 +1967,7 @@ type AlertTarget struct {
 	// a configuration that could not be applied, service is a service that stopped, commit is a new
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
 	// threat is a device inside that tries to reach a dangerous address,
 	// update is a newer version, or how a change to one ended
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
@@ -2512,6 +2561,9 @@ type Config struct {
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
 	DestinationNat []DestinationNat `json:"destinationNat"`
 
+	// DeviceLimits Most speed that each device may use. The first match decides
+	DeviceLimits *[]DeviceLimit `json:"deviceLimits,omitempty"`
+
 	// Devices Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
 	Devices []Device `json:"devices"`
 
@@ -2602,6 +2654,9 @@ type Config struct {
 
 	// Updates Where newer versions of the software come from
 	Updates *Updates `json:"updates,omitempty"`
+
+	// Ups Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty
+	Ups *Ups `json:"ups,omitempty"`
 
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
@@ -2873,6 +2928,36 @@ type Device struct {
 
 	// User User the device belongs to
 	User *string `json:"user,omitempty"`
+}
+
+// DeviceLimit defines model for DeviceLimit.
+type DeviceLimit struct {
+	// Addresses Address objects whose addresses to limit, each on its own
+	Addresses *[]string `json:"addresses,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Devices Devices to limit. A device in several limits follows the first one
+	Devices *[]string `json:"devices,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// DownloadMbit Speed a device can receive with, in Mbit/s. Empty is not limited
+	DownloadMbit *int `json:"downloadMbit,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// UploadMbit Speed a device can send with, in Mbit/s. Empty is not limited
+	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// With Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall
+	With *[]string `json:"with,omitempty"`
+
+	// Zones Zones where every device is limited, such as a guest network
+	Zones *[]string `json:"zones,omitempty"`
 }
 
 // DeviceStatus defines model for DeviceStatus.
@@ -3402,22 +3487,28 @@ type Interface struct {
 	// Ipsec Settings of an IPsec tunnel with IKEv2
 	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
 
+	// Lldp Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet
+	Lldp *bool `json:"lldp,omitempty"`
+
 	// Members Interfaces joined by this bridge or bond
 	Members *[]string `json:"members,omitempty"`
 
-	// Mode How the interface gets its address. Use none for bridge members and PPPoE
+	// Mobile Settings of a mobile connection (4G or 5G)
+	Mobile *MobileSettings `json:"mobile,omitempty"`
+
+	// Mode How the interface gets its address. Use none for bridge members, PPPoE and mobile
 	Mode InterfaceMode `json:"mode"`
 
 	// Mtu Largest packet size
 	Mtu *int `json:"mtu,omitempty"`
 
-	// Name Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface
+	// Name Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface
 	Name string `json:"name"`
 
 	// Parent Interface that carries this VLAN or PPPoE connection
 	Parent *string `json:"parent,omitempty"`
 
-	// Password PPPoE password. Reads return ******** and sending that back keeps the stored password
+	// Password Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
 	// PrefixFrom Take an IPv6 network from the prefix that this interface got, and announce it to the devices here
@@ -3435,10 +3526,10 @@ type Interface struct {
 	// Tunnel Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
 	Tunnel *Tunnel `json:"tunnel,omitempty"`
 
-	// Type A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+	// Type A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
 	Type InterfaceType `json:"type"`
 
-	// Username PPPoE user name from the internet provider
+	// Username User name from the provider for PPPoE or mobile
 	Username *string `json:"username,omitempty"`
 
 	// VlanId VLAN number
@@ -3451,10 +3542,10 @@ type Interface struct {
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 type InterfaceBondMode string
 
-// InterfaceMode How the interface gets its address. Use none for bridge members and PPPoE
+// InterfaceMode How the interface gets its address. Use none for bridge members, PPPoE and mobile
 type InterfaceMode string
 
-// InterfaceType A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+// InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
 type InterfaceType string
 
 // InterfaceStatus defines model for InterfaceStatus.
@@ -3680,6 +3771,26 @@ type Lease struct {
 	Mac      string    `json:"mac"`
 }
 
+// LinkNeighbor defines model for LinkNeighbor.
+type LinkNeighbor struct {
+	// Address What the device calls itself, often its hardware address
+	Address *string `json:"address,omitempty"`
+
+	// Interface Port of this firewall
+	Interface string `json:"interface"`
+
+	// Kinds What it is, such as bridge or router
+	Kinds *[]string `json:"kinds,omitempty"`
+
+	// Port Port at the other end
+	Port            *string `json:"port,omitempty"`
+	PortDescription *string `json:"portDescription,omitempty"`
+
+	// System Name of the switch or device at the other end
+	System            *string `json:"system,omitempty"`
+	SystemDescription *string `json:"systemDescription,omitempty"`
+}
+
 // LoadRequest defines model for LoadRequest.
 type LoadRequest struct {
 	Version int `json:"version"`
@@ -3767,6 +3878,51 @@ type Mdns struct {
 	Interfaces *[]string `json:"interfaces,omitempty"`
 }
 
+// MobileSettings Settings of a mobile connection (4G or 5G)
+type MobileSettings struct {
+	// Apn Access point name from the mobile provider, such as internet. Empty lets the modem choose
+	Apn *string `json:"apn,omitempty"`
+
+	// Monitor Also take over while this monitor is down. Without it, the mobile connection takes over when no other connection has a link
+	Monitor *string `json:"monitor,omitempty"`
+
+	// OnDemand Connect only while the other internet connections are out. Uses no data before, and takes over about half a minute later
+	OnDemand *bool `json:"onDemand,omitempty"`
+
+	// Pin PIN of the SIM card. It is tried only while the card allows three tries
+	Pin *string `json:"pin,omitempty"`
+
+	// Roaming Also connect to other networks abroad. This can be expensive
+	Roaming *bool `json:"roaming,omitempty"`
+}
+
+// MobileStatus defines model for MobileStatus.
+type MobileStatus struct {
+	// Active Internet traffic goes over this connection now
+	Active    bool    `json:"active"`
+	Address   *string `json:"address,omitempty"`
+	Connected bool    `json:"connected"`
+
+	// Error Why it does not work
+	Error *string `json:"error,omitempty"`
+
+	// Model Maker and model of the modem
+	Model *string `json:"model,omitempty"`
+
+	// Name Interface
+	Name string `json:"name"`
+
+	// Operator Mobile network
+	Operator      *string `json:"operator,omitempty"`
+	SignalPercent *int    `json:"signalPercent,omitempty"`
+
+	// State What the modem does, such as connected, waiting or searching
+	State string `json:"state"`
+
+	// Technology Such as 4G or 5G
+	Technology *string `json:"technology,omitempty"`
+}
+
 // ModuleState defines model for ModuleState.
 type ModuleState string
 
@@ -3813,14 +3969,14 @@ type Monitor struct {
 	// Port Port for tcp
 	Port *int `json:"port,omitempty"`
 
-	// Target Host to reach, URL for http, or name to look up for dns
+	// Target Host to reach, URL for http, or name to look up for dns. Not for ups
 	Target string `json:"target"`
 
-	// Type Kind of test
+	// Type Kind of test. Ups is down while the UPS runs on its battery
 	Type MonitorType `json:"type"`
 }
 
-// MonitorType Kind of test
+// MonitorType Kind of test. Ups is down while the UPS runs on its battery
 type MonitorType string
 
 // MonitorStatus defines model for MonitorStatus.
@@ -5362,6 +5518,75 @@ type Updates struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// Ups Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty
+type Ups struct {
+	// Connection Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+	Connection *UpsConnection `json:"connection,omitempty"`
+
+	// Driver Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
+	Driver *UpsDriver `json:"driver,omitempty"`
+
+	// KeepOutlets Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too
+	KeepOutlets *bool `json:"keepOutlets,omitempty"`
+
+	// Name Name of the UPS at that machine. Empty means ups
+	Name *string `json:"name,omitempty"`
+
+	// OnlyWarn Never shut down
+	OnlyWarn *bool `json:"onlyWarn,omitempty"`
+
+	// Password Password at that machine
+	Password *string `json:"password,omitempty"`
+
+	// Server Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out
+	Server *string `json:"server,omitempty"`
+
+	// ShutdownMinutes Shut down when the battery lasts this long or shorter. Empty means 5
+	ShutdownMinutes *int `json:"shutdownMinutes,omitempty"`
+
+	// ShutdownPercent Shut down when the battery has this much left or less. Empty means 20
+	ShutdownPercent *int `json:"shutdownPercent,omitempty"`
+
+	// Username User name at that machine. Often not needed
+	Username *string `json:"username,omitempty"`
+}
+
+// UpsConnection Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+type UpsConnection string
+
+// UpsDriver Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
+type UpsDriver string
+
+// UpsStatus defines model for UpsStatus.
+type UpsStatus struct {
+	// Answers The UPS gives its state
+	Answers        bool `json:"answers"`
+	BatteryPercent *int `json:"batteryPercent,omitempty"`
+
+	// Configured False when no UPS is set up
+	Configured bool `json:"configured"`
+
+	// Error Why the UPS does not answer
+	Error        *string  `json:"error,omitempty"`
+	InputVoltage *float64 `json:"inputVoltage,omitempty"`
+	LoadPercent  *int     `json:"loadPercent,omitempty"`
+
+	// Model Maker and model
+	Model *string `json:"model,omitempty"`
+
+	// OnBattery The power is out
+	OnBattery *bool `json:"onBattery,omitempty"`
+
+	// ReplaceBattery The UPS asks for a new battery
+	ReplaceBattery *bool `json:"replaceBattery,omitempty"`
+
+	// RuntimeSeconds How long the battery lasts
+	RuntimeSeconds *int `json:"runtimeSeconds,omitempty"`
+
+	// ShuttingDown The firewall is about to shut down
+	ShuttingDown *bool `json:"shuttingDown,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	// Description Free text
@@ -6532,6 +6757,16 @@ type ClientInterface interface {
 	// Corresponds with GET /status/leases (the `GetLeases` operationId).
 	GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+	//
+	// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+	GetLinkNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMobileStatus Mobile connections and their modems
+	//
+	// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+	GetMobileStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetModules Optional features and what they use
 	//
 	// Corresponds with GET /status/modules (the `GetModules` operationId).
@@ -6589,6 +6824,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
 	GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpsStatus State of the UPS
+	//
+	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+	GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVpnStatus VPN tunnels and who is connected
 	//
@@ -8294,6 +8534,36 @@ func (c *Client) GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
+// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+//
+// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+func (c *Client) GetLinkNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLinkNeighborsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMobileStatus Mobile connections and their modems
+//
+// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+func (c *Client) GetMobileStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMobileStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetModules Optional features and what they use
 //
 // Corresponds with GET /status/modules (the `GetModules` operationId).
@@ -8452,6 +8722,21 @@ func (c *Client) GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/updates (the `GetUpdates` operationId).
 func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpsStatus State of the UPS
+//
+// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+func (c *Client) GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpsStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -11404,6 +11689,60 @@ func NewGetLeasesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetLinkNeighborsRequest constructs an http.Request for the GetLinkNeighbors method
+func NewGetLinkNeighborsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/lldp"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMobileStatusRequest constructs an http.Request for the GetMobileStatus method
+func NewGetMobileStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/mobile"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetModulesRequest constructs an http.Request for the GetModules method
 func NewGetModulesRequest(server string) (*http.Request, error) {
 	var err error
@@ -11723,6 +12062,33 @@ func NewGetUpdatesRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUpsStatusRequest constructs an http.Request for the GetUpsStatus method
+func NewGetUpsStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ups"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -13288,6 +13654,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/leases (the `GetLeases` operationId).
 	GetLeasesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLeasesResponse, error)
 
+	// GetLinkNeighborsWithResponse Switches and devices that say who they are on the ports with LLDP
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+	GetLinkNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLinkNeighborsResponse, error)
+
+	// GetMobileStatusWithResponse Mobile connections and their modems
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+	GetMobileStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMobileStatusResponse, error)
+
 	// GetModulesWithResponse Optional features and what they use
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13367,6 +13747,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
 	GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error)
+
+	// GetUpsStatusWithResponse State of the UPS
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+	GetUpsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpsStatusResponse, error)
 
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
@@ -16826,6 +17213,102 @@ func (r GetLeasesResponse) ContentType() string {
 	return ""
 }
 
+type GetLinkNeighborsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]LinkNeighbor
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLinkNeighborsResponse) GetJSON200() *[]LinkNeighbor {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLinkNeighborsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLinkNeighborsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLinkNeighborsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLinkNeighborsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLinkNeighborsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMobileStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]MobileStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMobileStatusResponse) GetJSON200() *[]MobileStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMobileStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMobileStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMobileStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMobileStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMobileStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetModulesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17348,6 +17831,54 @@ func (r GetUpdatesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpsStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpsStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpsStatusResponse) GetJSON200() *UpsStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpsStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpsStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpsStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpsStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpsStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19481,6 +20012,32 @@ func (c *ClientWithResponses) GetLeasesWithResponse(ctx context.Context, reqEdit
 	return ParseGetLeasesResponse(rsp)
 }
 
+// GetLinkNeighborsWithResponse Switches and devices that say who they are on the ports with LLDP
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+func (c *ClientWithResponses) GetLinkNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLinkNeighborsResponse, error) {
+	rsp, err := c.GetLinkNeighbors(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLinkNeighborsResponse(rsp)
+}
+
+// GetMobileStatusWithResponse Mobile connections and their modems
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+func (c *ClientWithResponses) GetMobileStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMobileStatusResponse, error) {
+	rsp, err := c.GetMobileStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMobileStatusResponse(rsp)
+}
+
 // GetModulesWithResponse Optional features and what they use
 //
 // Returns a wrapper object for the known response body format(s).
@@ -19625,6 +20182,19 @@ func (c *ClientWithResponses) GetUpdatesWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetUpdatesResponse(rsp)
+}
+
+// GetUpsStatusWithResponse State of the UPS
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+func (c *ClientWithResponses) GetUpsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpsStatusResponse, error) {
+	rsp, err := c.GetUpsStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpsStatusResponse(rsp)
 }
 
 // GetVpnStatusWithResponse VPN tunnels and who is connected
@@ -22277,6 +22847,72 @@ func ParseGetLeasesResponse(rsp *http.Response) (*GetLeasesResponse, error) {
 	return response, nil
 }
 
+// ParseGetLinkNeighborsResponse parses an HTTP response from a GetLinkNeighborsWithResponse call
+func ParseGetLinkNeighborsResponse(rsp *http.Response) (*GetLinkNeighborsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLinkNeighborsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []LinkNeighbor
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMobileStatusResponse parses an HTTP response from a GetMobileStatusWithResponse call
+func ParseGetMobileStatusResponse(rsp *http.Response) (*GetMobileStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMobileStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []MobileStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetModulesResponse parses an HTTP response from a GetModulesWithResponse call
 func ParseGetModulesResponse(rsp *http.Response) (*GetModulesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22623,6 +23259,39 @@ func ParseGetUpdatesResponse(rsp *http.Response) (*GetUpdatesResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest UpdateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpsStatusResponse parses an HTTP response from a GetUpsStatusWithResponse call
+func ParseGetUpsStatusResponse(rsp *http.Response) (*GetUpsStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpsStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpsStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -23470,6 +24139,12 @@ type ServerInterface interface {
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(w http.ResponseWriter, r *http.Request)
+	// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+	// (GET /status/lldp)
+	GetLinkNeighbors(w http.ResponseWriter, r *http.Request)
+	// GetMobileStatus Mobile connections and their modems
+	// (GET /status/mobile)
+	GetMobileStatus(w http.ResponseWriter, r *http.Request)
 	// GetModules Optional features and what they use
 	// (GET /status/modules)
 	GetModules(w http.ResponseWriter, r *http.Request)
@@ -23503,6 +24178,9 @@ type ServerInterface interface {
 	// GetUpdates Versions on this firewall and newer ones
 	// (GET /status/updates)
 	GetUpdates(w http.ResponseWriter, r *http.Request)
+	// GetUpsStatus State of the UPS
+	// (GET /status/ups)
+	GetUpsStatus(w http.ResponseWriter, r *http.Request)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -24940,6 +25618,34 @@ func (siw *ServerInterfaceWrapper) GetLeases(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetLinkNeighbors operation middleware
+func (siw *ServerInterfaceWrapper) GetLinkNeighbors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLinkNeighbors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMobileStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMobileStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMobileStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetModules operation middleware
 func (siw *ServerInterfaceWrapper) GetModules(w http.ResponseWriter, r *http.Request) {
 
@@ -25117,6 +25823,20 @@ func (siw *ServerInterfaceWrapper) GetUpdates(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpsStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetUpsStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpsStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25737,6 +26457,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/mobile", wrapper.GetMobileStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ups", wrapper.GetUpsStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/lldp", wrapper.GetLinkNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/central", wrapper.GetCentralStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/invitations", wrapper.InviteFirewall)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/join", wrapper.JoinCentral)
@@ -28470,6 +29193,82 @@ func (response GetLeasesdefaultJSONResponse) VisitGetLeasesResponse(w http.Respo
 	return err
 }
 
+type GetLinkNeighborsRequestObject struct {
+}
+
+type GetLinkNeighborsResponseObject interface {
+	VisitGetLinkNeighborsResponse(w http.ResponseWriter) error
+}
+
+type GetLinkNeighbors200JSONResponse []LinkNeighbor
+
+func (response GetLinkNeighbors200JSONResponse) VisitGetLinkNeighborsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLinkNeighborsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetLinkNeighborsdefaultJSONResponse) VisitGetLinkNeighborsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMobileStatusRequestObject struct {
+}
+
+type GetMobileStatusResponseObject interface {
+	VisitGetMobileStatusResponse(w http.ResponseWriter) error
+}
+
+type GetMobileStatus200JSONResponse []MobileStatus
+
+func (response GetMobileStatus200JSONResponse) VisitGetMobileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMobileStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMobileStatusdefaultJSONResponse) VisitGetMobileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetModulesRequestObject struct {
 }
 
@@ -28878,6 +29677,44 @@ type GetUpdatesdefaultJSONResponse struct {
 }
 
 func (response GetUpdatesdefaultJSONResponse) VisitGetUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpsStatusRequestObject struct {
+}
+
+type GetUpsStatusResponseObject interface {
+	VisitGetUpsStatusResponse(w http.ResponseWriter) error
+}
+
+type GetUpsStatus200JSONResponse UpsStatus
+
+func (response GetUpsStatus200JSONResponse) VisitGetUpsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpsStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetUpsStatusdefaultJSONResponse) VisitGetUpsStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -29859,6 +30696,12 @@ type StrictServerInterface interface {
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(ctx context.Context, request GetLeasesRequestObject) (GetLeasesResponseObject, error)
+	// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+	// (GET /status/lldp)
+	GetLinkNeighbors(ctx context.Context, request GetLinkNeighborsRequestObject) (GetLinkNeighborsResponseObject, error)
+	// GetMobileStatus Mobile connections and their modems
+	// (GET /status/mobile)
+	GetMobileStatus(ctx context.Context, request GetMobileStatusRequestObject) (GetMobileStatusResponseObject, error)
 	// GetModules Optional features and what they use
 	// (GET /status/modules)
 	GetModules(ctx context.Context, request GetModulesRequestObject) (GetModulesResponseObject, error)
@@ -29892,6 +30735,9 @@ type StrictServerInterface interface {
 	// GetUpdates Versions on this firewall and newer ones
 	// (GET /status/updates)
 	GetUpdates(ctx context.Context, request GetUpdatesRequestObject) (GetUpdatesResponseObject, error)
+	// GetUpsStatus State of the UPS
+	// (GET /status/ups)
+	GetUpsStatus(ctx context.Context, request GetUpsStatusRequestObject) (GetUpsStatusResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -31838,6 +32684,54 @@ func (sh *strictHandler) GetLeases(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetLinkNeighbors operation middleware
+func (sh *strictHandler) GetLinkNeighbors(w http.ResponseWriter, r *http.Request) {
+	var request GetLinkNeighborsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLinkNeighbors(ctx, request.(GetLinkNeighborsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLinkNeighbors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLinkNeighborsResponseObject); ok {
+		if err := validResponse.VisitGetLinkNeighborsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMobileStatus operation middleware
+func (sh *strictHandler) GetMobileStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetMobileStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMobileStatus(ctx, request.(GetMobileStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMobileStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMobileStatusResponseObject); ok {
+		if err := validResponse.VisitGetMobileStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetModules operation middleware
 func (sh *strictHandler) GetModules(w http.ResponseWriter, r *http.Request) {
 	var request GetModulesRequestObject
@@ -32097,6 +32991,30 @@ func (sh *strictHandler) GetUpdates(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUpdatesResponseObject); ok {
 		if err := validResponse.VisitGetUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUpsStatus operation middleware
+func (sh *strictHandler) GetUpsStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetUpsStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUpsStatus(ctx, request.(GetUpsStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUpsStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUpsStatusResponseObject); ok {
+		if err := validResponse.VisitGetUpsStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

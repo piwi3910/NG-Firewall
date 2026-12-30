@@ -120,9 +120,12 @@ func (w *Watcher) Look(ctx context.Context, s State) {
 	}
 	keep := map[string]bool{}
 	for _, i := range s.Config.Interfaces {
+		if i.Mobile != nil && model.Bool(i.Mobile.OnDemand) {
+			continue // down is normal, and internal/mobile tells about trouble
+		}
 		keep["link "+i.Name] = true
 		what := "Interface " + i.Name
-		if i.Type == api.InterfaceTypePppoe {
+		if model.DialsUp(i.Type) {
 			what = "Internet connection " + i.Name
 		}
 		if d := model.Str(i.Description); d != "" {

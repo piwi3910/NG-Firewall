@@ -32,6 +32,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
@@ -44,6 +45,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
+	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -187,6 +189,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	decisions.OnAdd = tele.Event
 	decisions.App = names.Name
+	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
+	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.UseFilter(filter)
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())

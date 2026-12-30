@@ -23,7 +23,7 @@ jobs:
       - run: make web test
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
+      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
 
@@ -41,6 +41,7 @@ jobs:
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
           CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
+          CGO_ENABLED=0 go build -o build/fakemodem ./test/e2e/fakemodem
       - run: |
           sudo chmod 666 /dev/kvm
           docker build -q -t ngfw-test test/e2e

@@ -190,6 +190,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath
 	n.vrfConnections()
 	n.policyRoutes(zones)
 	n.input(zones)
+	n.limits(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
 	n.decrypt(zones)
@@ -380,6 +381,11 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
 	n.hubLoop()
+	limited := len(model.ActiveLimits(n.c)) > 0
+	if limited {
+		n.line("    jump limit_up")
+		n.line("    jump limit_down")
+	}
 	modes := model.IpsModes(n.c)
 	identify := model.IdentifiesApps(n.c)
 	offload := n.notAcross() + "ct state established "
@@ -388,6 +394,9 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	}
 	if len(modes) > 0 {
 		offload += notInspected
+	}
+	if limited {
+		offload += unlimited
 	}
 	offload += "meta l4proto { tcp, udp } "
 	if fastPath && len(n.paths) == 0 {

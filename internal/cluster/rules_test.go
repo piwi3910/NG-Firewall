@@ -57,6 +57,9 @@ func TestClusterChecks(t *testing.T) {
 		"sdwan lines: SD-WAN does not": func(c *model.Config) {
 			c.Sdwan = &api.Sdwan{Lines: &[]api.SdwanLine{{Name: "a", Interface: "b0"}}}
 		},
+		"interfaces lte0 type: A mobile": func(c *model.Config) {
+			c.Interfaces = append(c.Interfaces, api.Interface{Name: "lte0", Type: "mobile", Mode: "none"})
+		},
 		"interfaces ngc9: Names that st": func(c *model.Config) {
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "ngc9", Type: "ethernet", Mode: "none"})
 		},

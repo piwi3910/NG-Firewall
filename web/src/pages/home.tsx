@@ -3,8 +3,47 @@ import { client, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Item } from "../form";
 import { PageHead, Tag, when } from "../ui";
-import { disabledField, names } from "./collections";
+import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { type Part, Section } from "./system";
+
+const limits = (
+  <CollectionPage
+    part
+    ordered
+    name="deviceLimits"
+    noun="limit"
+    title="Speed limits per device"
+    about="The highest speed of each single device, also between zones. A device follows the first limit that names it."
+    empty="No device is limited."
+    fresh={() => ({ name: "" })}
+    columns={[
+      nameColumn,
+      {
+        head: "Applies to",
+        cell: (i) => (
+          <>
+            <Words of={i.devices} />
+            <Words of={i.addresses} />
+            <Words of={i.zones} />
+          </>
+        ),
+      },
+      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
+      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
+    ]}
+    fields={[
+      nameField,
+      descriptionField,
+      { key: "devices", label: "Devices", type: "list", only: true, options: (c) => (c.devices ?? []).map((d) => ({ value: d.name })), help: "From the page Devices. All addresses of such a device share the limit" },
+      { key: "addresses", label: "Address objects", type: "list", only: true, options: names("addresses"), help: "Each address in them has the limit for itself" },
+      { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), help: "Each address in the zone has the limit for itself" },
+      { key: "with", label: "Only traffic with these zones", type: "list", only: true, options: names("zones"), help: "Such as the zone of the internet. Empty limits all traffic" },
+      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", placeholder: "No limit" },
+      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", placeholder: "No limit" },
+      disabledField,
+    ]}
+  />
+);
 
 export const Shaping = () => (
   <CollectionPage
@@ -27,7 +66,9 @@ export const Shaping = () => (
       { key: "overhead", label: "Extra bytes per packet", type: "number", placeholder: "44", help: "What the line adds to each packet. 44 is safe for all common lines" },
       disabledField,
     ]}
-  />
+  >
+    {limits}
+  </CollectionPage>
 );
 
 const providers = [

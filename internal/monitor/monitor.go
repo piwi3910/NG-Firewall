@@ -61,6 +61,11 @@ type Manager struct {
 	routes  func()
 	client  *http.Client
 	test    func(ctx context.Context, m api.Monitor) error
+
+	// Power fails while the power is out.
+	Power func() error
+	// Redial connects a mobile connection again.
+	Redial func(name string)
 }
 
 // New returns a manager that does nothing until Run.
@@ -71,6 +76,8 @@ func New(services bool) *Manager {
 		client:   &http.Client{Timeout: 30 * time.Second},
 		test:     test,
 		Active:   func(string) bool { return true },
+		Power:    func() error { return nil },
+		Redial:   func(string) {},
 	}
 }
 
@@ -229,7 +236,12 @@ func (m *Manager) watch(ctx context.Context, name string, s *state) {
 		}
 		began := time.Now()
 		tctx, cancel := context.WithTimeout(ctx, min(testTimeout, every))
-		err := m.test(tctx, def)
+		var err error
+		if def.Type == api.MonitorTypeUps {
+			err = m.Power()
+		} else {
+			err = m.test(tctx, def)
+		}
 		cancel()
 		if ctx.Err() != nil {
 			return
@@ -384,6 +396,15 @@ func (m *Manager) do(ctx context.Context, a api.Action, host, kind, name, text s
 			return fmt.Errorf("the service answered %s", resp.Status)
 		}
 	case api.ActionTypeReconnect:
+		m.mu.Lock()
+		dial := slices.ContainsFunc(m.c.Interfaces, func(x api.Interface) bool {
+			return x.Name == model.Str(a.Interface) && x.Type == api.InterfaceTypeMobile
+		})
+		m.mu.Unlock()
+		if dial {
+			m.Redial(model.Str(a.Interface))
+			return nil
+		}
 		if !m.services {
 			return nil
 		}

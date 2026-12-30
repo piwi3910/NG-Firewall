@@ -16,6 +16,8 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	identify,
 	platform,
 	cluster,
+	ups,
+	modem,
 	snmp,
 }
 
@@ -37,4 +39,4 @@ var dstnatRules = []func(c model.Config) []string{
 }
 
 // objectUsers list the address objects that these rules refer to.
-var objectUsers = []func(c model.Config) []string{policyRouteObjects, threatObjects}
+var objectUsers = []func(c model.Config) []string{policyRouteObjects, limitObjects, threatObjects}

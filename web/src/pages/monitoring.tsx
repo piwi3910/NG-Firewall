@@ -15,6 +15,7 @@ const tests = [
   { value: "tcp", label: "Connect to a port" },
   { value: "http", label: "Open a web address" },
   { value: "dns", label: "Look up a name" },
+  { value: "ups", label: "Power of the UPS" },
 ];
 
 export function Monitors() {
@@ -44,7 +45,7 @@ export function Monitors() {
           },
         },
         { head: "Test", cell: (i) => label(tests, i.type) },
-        { head: "Target", cell: (i) => `${i.target}${i.port ? ` port ${i.port}` : ""}` },
+        { head: "Target", cell: (i) => `${i.target ?? ""}${i.port ? ` port ${i.port}` : ""}` },
         {
           head: "Last result",
           cell: (i) => {
@@ -58,7 +59,7 @@ export function Monitors() {
         nameField,
         descriptionField,
         { key: "type", label: "Test", type: "choice", options: () => tests },
-        { key: "target", label: "Target", help: "Host name or address. For a web address, start with https://" },
+        { key: "target", label: "Target", show: is("ping", "tcp", "http", "dns"), help: "Host name or address. For a web address, start with https://" },
         { key: "port", label: "Port", type: "number", show: is("tcp") },
         { key: "interface", label: "Send it out of", type: "choice", none: "Follow the routes", options: names("interfaces"), show: is("ping", "tcp", "http"), help: "Choose the interface of the gateway when a route depends on this monitor" },
         { key: "intervalSeconds", label: "Seconds between tests", type: "number", placeholder: "10" },

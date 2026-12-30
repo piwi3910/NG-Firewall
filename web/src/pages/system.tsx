@@ -4,7 +4,7 @@ import { type Field, Input, type Item } from "../form";
 import { scope } from "../scope";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups"; title: string; about?: string; fields: Field[] };
 
 const sections: Part[] = [
   {
@@ -70,6 +70,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   const { operate } = useRights();
   const [item, setItem] = useState<Item | null>(null);
   const now = item ?? ((config[part.key] ?? {}) as Item);
+  const shown = part.fields.filter((f) => f.show?.(now) ?? true);
   return (
     <Panel title={part.title}>
       <form
@@ -77,16 +78,16 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
         onSubmit={async (e) => {
           e.preventDefault();
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
-          const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0);
+          const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0) || (part.key === "ups" && !kept.connection);
           // Other settings of this part may have changed in the meantime.
           const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key === k)));
-          const mine = Object.fromEntries(Object.entries(kept).filter(([k]) => part.fields.some((f) => f.key === k)));
+          const mine = Object.fromEntries(Object.entries(kept).filter(([k]) => shown.some((f) => f.key === k)));
           await edit.mutateAsync((c) => Object.assign(c, { [part.key]: unused ? undefined : { ...own(c), ...mine } })).then(() => setItem(null), () => {});
         }}
       >
         {part.about && <p className="text-sm text-soft">{part.about}</p>}
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        {part.fields.map((f) => (
+        {shown.map((f) => (
           <Input
             key={f.key}
             field={f}
