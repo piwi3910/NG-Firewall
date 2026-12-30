@@ -351,6 +351,15 @@ fw> show ips
 fw> show log follow
 ```
 
+The engine looks at a connection until one side has sent 1 MB. After that the
+connection takes the fast path, so large transfers run at full speed. An attack
+that comes later in the same connection is not found.
+
+Until then the engine itself sets the speed. With all 54,000 free signatures it
+inspected 4.6 Gbit/s on one connection and 9.7 on eight, measured in a virtual
+machine with 4 processors that also made the traffic. That is on amd64, where the
+engine uses Hyperscan. Without it the same machine reached 0.7 and 1.7 Gbit/s.
+
 `set ips on-failure deny` stops the traffic of blocking policies while the engine
 starts or is down. Without it, that traffic passes without inspection.
 
@@ -376,12 +385,44 @@ fw# set container web image docker.io/library/nginx:1.29 interface apps address 
 Each module is a Debian package with its image inside, so it can be updated or
 taken back on its own. The packages come from `packaging/build-modules.sh`.
 
+## Telemetry
+
+The firewall can tell your monitoring tools what it does. Each of these is off
+until you set it:
+
+```
+fw# set telemetry log-server siem host logs.example.com protocol tls
+fw# set telemetry flow-collector ntop host 192.168.1.20 port 2055
+fw# set telemetry open-telemetry enabled url https://collector.example.com:4318
+fw# set telemetry snmp enabled zone inside user librenms password a-long-password
+fw# commit
+fw> show telemetry
+```
+
+- **Log servers** get syslog (RFC 5424) with fields such as
+  `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is
+  known. The kinds are `policy`
+  for policies that log, `ips`, `system`, `audit` and `connection`, an entry with
+  the traffic of each connection when it ends. The last is only sent when asked for.
+- **Flow collectors** get IPFIX over UDP, with the interfaces, the bytes on the
+  fast path and the addresses before and after NAT. A connection that goes on is
+  reported every minute.
+- **OpenTelemetry** gets measurements and, with `log`, log entries as OTLP over
+  HTTP in JSON.
+- **SNMP** is read-only. Version 3 users need SHA-256 and AES-128. A `community`
+  turns on version 2c, which does not encrypt.
+- **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API token of
+  the role `metrics`: `token add <user> prometheus metrics`.
+
+A destination that is away never slows the firewall down. Entries wait in memory,
+up to a limit, and `show telemetry` counts what was lost.
+
 ## Development
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack,
+dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
 dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```

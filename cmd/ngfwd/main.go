@@ -35,6 +35,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
+	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
@@ -95,8 +96,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
+	tele := telemetry.New()
 	names := &classify.Names{}
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, names, cen)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, names, cen, tele)
 	if err != nil {
 		return err
 	}
@@ -122,6 +124,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		slog.Error("the traffic log is only kept in memory", "error", err)
 	}
 	defer decisions.Flush()
+	s.UseTelemetry(tele)
+	tele.Metrics = s.Metrics
+	tele.Owner = func(t telemetry.Tuple) (o telemetry.Owner) {
+		o.Policy, o.In, o.Out, o.App = decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
+		return o
+	}
+	decisions.OnAdd = tele.Event
 	decisions.App = names.Name
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, wan, mods, signatures, decisions, ssh
 	cert, err := certificate(o.state)
@@ -171,6 +180,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go mods.Run(ctx)
+	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
 	}
