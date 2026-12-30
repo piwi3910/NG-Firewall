@@ -135,6 +135,8 @@ def start():
     ]
     for s in fw:
         fw[s].commit(lambda c: c["sdwan"].update(sites=sites))
+    wait(lambda: all(t["measure"]["state"] == "up" for s in fw for t in fw[s].status()["tunnels"]), "the tunnels", 60)
+    wait(lambda: reaches("hq-in", "10.2.0.10") and reaches("west-in", "10.1.0.10"), "the sites", 30)
 
 
 def explain(e):
@@ -207,7 +209,6 @@ def echo(ns, port):
 def t_sites():
     "sites reach each other through tunnels, over the hub where there is no direct way, as policies allow"
     west, hq = fw["west"], fw["hq"]
-    wait(lambda: all(t["measure"]["state"] == "up" for s in fw for t in fw[s].status()["tunnels"]), "the tunnels", 60)
     assert len(west.status()["tunnels"]) == 4 and len(hq.status()["tunnels"]) == 6
     assert seen_as("west-in", "10.1.0.10", 80) == "10.2.0.10"
     assert seen_as("hq-in", "10.2.0.10", 80) == "10.1.0.10"
