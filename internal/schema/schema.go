@@ -129,12 +129,12 @@ func build(json string, raw, schemas *yaml.Node) *Node {
 	switch text(s, "type") {
 	case "object":
 		n.Kind = Object
-		n.Children = children(s, schemas)
+		n.Children = children(s, schemas, list(raw, "x-cli-omit"))
 	case "array":
 		item := deref(get(s, "items"), schemas)
 		if text(item, "type") == "object" {
 			n.Kind = Collection
-			n.Children = children(item, schemas)
+			n.Children = children(item, schemas, nil)
 		} else {
 			n.Kind = List
 			n.Type = text(item, "type")
@@ -149,16 +149,30 @@ func build(json string, raw, schemas *yaml.Node) *Node {
 	return n
 }
 
-func children(s, schemas *yaml.Node) []*Node {
+func children(s, schemas *yaml.Node, omit []string) []*Node {
 	required := list(s, "required")
 	var out []*Node
 	props := get(s, "properties")
 	for i := 0; i+1 < len(props.Content); i += 2 {
+		if slices.Contains(omit, props.Content[i].Value) {
+			continue
+		}
 		c := build(props.Content[i].Value, props.Content[i+1], schemas)
 		c.Required = slices.Contains(required, c.JSON)
 		out = append(out, c)
 	}
 	return out
+}
+
+// At follows property names, such as "central.firewalls". It returns nil when
+// there is no such part.
+func (n *Node) At(path string) *Node {
+	for _, p := range strings.Split(path, ".") {
+		if n = n.ByJSON(p); n == nil {
+			return nil
+		}
+	}
+	return n
 }
 
 // Secrets changes every secret in the configuration t, given as generic JSON,

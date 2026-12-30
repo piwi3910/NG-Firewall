@@ -1,0 +1,233 @@
+// Package central lets one firewall manage others.
+//
+// Every firewall that joined keeps a connection open to the server, so it can
+// be behind any router. The server uses that connection to send it a signed
+// bundle of shared configurations, and to pass on requests of administrators
+// to the API of the firewall. The firewall mixes the bundle into its own
+// configuration and commits the result. Nothing it does afterwards needs the
+// server.
+package central
+
+import (
+	"cmp"
+	"reflect"
+	"slices"
+
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
+)
+
+// shareable describes what a shared configuration can have.
+var shareable = schema.Root.At("central.shared.config")
+
+// Placed is a part of the configuration that came from the server. It has what
+// is needed to take it out again.
+type Placed struct {
+	Path     []string `json:"path"`
+	Value    any      `json:"value"`
+	Enforced bool     `json:"enforced"` // the server wins
+	// What the firewall had there itself, and where in the list it was.
+	Old   any    `json:"old,omitempty"`
+	Index int    `json:"index,omitempty"`
+	After string `json:"after,omitempty"`
+}
+
+// unset values say nothing, so what the firewall has stays.
+func unset(v any) bool {
+	switch v := v.(type) {
+	case nil:
+		return true
+	case string:
+		return v == ""
+	case bool:
+		return !v
+	case []any:
+		return len(v) == 0
+	case conf.Tree:
+		return len(v) == 0
+	}
+	return false
+}
+
+func index(n *schema.Node, list []any, key string) int {
+	return slices.IndexFunc(list, func(e any) bool {
+		m, _ := e.(conf.Tree)
+		return m[n.Key] == key
+	})
+}
+
+func keyAt(n *schema.Node, list []any, i int) string {
+	if i < 0 || i >= len(list) {
+		return ""
+	}
+	m, _ := list[i].(conf.Tree)
+	k, _ := m[n.Key].(string)
+	return k
+}
+
+// mix puts what shared says into local. Entries of lists are taken as a whole.
+// If enforce is set, shared wins and its ordered entries come first. Otherwise
+// it only fills gaps and its ordered entries come last.
+func mix(n *schema.Node, local, shared conf.Tree, enforce bool, path []string, placed *[]Placed) {
+	for _, c := range n.Children {
+		v := shared[c.JSON]
+		if unset(v) {
+			continue
+		}
+		here := append(slices.Clone(path), c.JSON)
+		switch c.Kind {
+		case schema.Object:
+			m, ok := local[c.JSON].(conf.Tree)
+			if !ok {
+				m = conf.Tree{}
+			}
+			sub, _ := v.(conf.Tree)
+			if mix(c, m, sub, enforce, here, placed); len(m) > 0 {
+				local[c.JSON] = m
+			}
+		case schema.Collection:
+			mixList(c, local, v.([]any), enforce, here, placed)
+		default:
+			old := local[c.JSON]
+			if unset(old) {
+				old = nil
+			} else if !enforce {
+				continue
+			}
+			local[c.JSON] = v
+			*placed = append(*placed, Placed{Path: here, Value: v, Enforced: enforce, Old: old})
+		}
+	}
+}
+
+func mixList(n *schema.Node, local conf.Tree, shared []any, enforce bool, path []string, placed *[]Placed) {
+	before, _ := local[n.JSON].([]any)
+	list := slices.Clone(before)
+	var block []any
+	for _, e := range shared {
+		key := keyAt(n, []any{e}, 0)
+		p := Placed{Path: append(slices.Clone(path), key), Value: e, Enforced: enforce}
+		if i := index(n, before, key); i >= 0 {
+			if !enforce {
+				continue
+			}
+			p.Old, p.Index, p.After = before[i], i, keyAt(n, before, i-1)
+			i = index(n, list, key)
+			if !n.Ordered {
+				list[i] = e
+				*placed = append(*placed, p)
+				continue
+			}
+			list = slices.Delete(list, i, i+1)
+		}
+		block = append(block, e)
+		*placed = append(*placed, p)
+	}
+	if enforce && n.Ordered {
+		list = append(block, list...)
+	} else {
+		list = append(list, block...)
+	}
+	local[n.JSON] = list
+}
+
+// take removes what was placed and puts back what the firewall had itself.
+// Defaults that somebody changed since belong to the firewall and stay.
+func take(t conf.Tree, placed []Placed) {
+	type back struct {
+		Placed
+		node *schema.Node
+		at   conf.Tree
+	}
+	var backs []back
+	for _, p := range placed {
+		n, at := follow(t, p.Path)
+		if n == nil {
+			continue
+		}
+		if n.Kind != schema.Collection {
+			if p.Enforced || reflect.DeepEqual(at[n.JSON], p.Value) {
+				if at[n.JSON] = p.Old; p.Old == nil {
+					delete(at, n.JSON)
+				}
+			}
+			continue
+		}
+		list, _ := at[n.JSON].([]any)
+		i := index(n, list, p.Path[len(p.Path)-1])
+		if i >= 0 && !p.Enforced && !reflect.DeepEqual(list[i], p.Value) {
+			continue
+		}
+		if i >= 0 {
+			at[n.JSON] = slices.Delete(slices.Clone(list), i, i+1)
+		}
+		if p.Old != nil {
+			backs = append(backs, back{p, n, at})
+		}
+	}
+	// In the order they had, so that each finds the one before it.
+	slices.SortStableFunc(backs, func(a, b back) int { return cmp.Compare(a.Index, b.Index) })
+	for _, b := range backs {
+		list, _ := b.at[b.node.JSON].([]any)
+		i := index(b.node, list, b.After) + 1
+		if i == 0 && b.After != "" {
+			i = min(b.Index, len(list))
+		}
+		b.at[b.node.JSON] = slices.Insert(slices.Clone(list), i, b.Old)
+	}
+}
+
+// follow finds the part that path names, and what holds it. A path to an entry
+// leads to its list.
+func follow(t conf.Tree, path []string) (*schema.Node, conf.Tree) {
+	n, at := schema.Root, t
+	for _, p := range path {
+		if n = n.ByJSON(p); n == nil || n.Kind != schema.Object {
+			return n, at
+		}
+		m, ok := at[p].(conf.Tree)
+		if !ok {
+			m = conf.Tree{}
+			at[p] = m
+		}
+		at = m
+	}
+	return nil, nil
+}
+
+// unknown finds a part of t that this software does not know, which happens
+// when the server is newer. Ignoring it could leave a policy incomplete.
+func unknown(n *schema.Node, t conf.Tree) string {
+	for k, v := range t {
+		c := n.ByJSON(k)
+		if c == nil {
+			return k
+		}
+		found := ""
+		switch v := v.(type) {
+		case conf.Tree:
+			found = unknown(c, v)
+		case []any:
+			for _, e := range v {
+				if m, ok := e.(conf.Tree); ok && found == "" {
+					found = unknown(c, m)
+				}
+			}
+		}
+		if found != "" {
+			return k + " " + found
+		}
+	}
+	return ""
+}
+
+// only returns the parts of t that can be shared and say something.
+func only(t conf.Tree) conf.Tree {
+	out := conf.Tree{}
+	for _, c := range shareable.Children {
+		if v := t[c.JSON]; !unset(v) {
+			out[c.JSON] = v
+		}
+	}
+	return out
+}

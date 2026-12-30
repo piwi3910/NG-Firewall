@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -77,10 +78,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	mon := monitor.New(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon)
+	cen := central.New(o.state, version)
+	e, err := engine.Open(o.state, sys, first, mon, cen)
 	if err != nil {
 		return err
 	}
+	cen.Attach(e)
 	if o.rulesOnly {
 		return e.Rules(ctx)
 	}
@@ -93,7 +96,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	s.Monitors = mon
+	s.Monitors, s.Central = mon, cen
+	cen.API = s.CentralHandler()
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -119,6 +123,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	// started first. ngfw-rules has loaded the rules long before.
 	notify("READY=1")
 	e.Start(ctx)
+	go cen.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {

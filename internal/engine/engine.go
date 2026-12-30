@@ -116,6 +116,8 @@ type Engine struct {
 	running version
 	timer   *time.Timer
 	fault   string
+	// onKeep changes the draft once a timed Change is confirmed.
+	onKeep func()
 }
 
 // Open loads the stored configuration, creating the first version from first
@@ -410,6 +412,13 @@ func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Dr
 	return e.view(), nil
 }
 
+// RawDraft returns the draft with its secrets.
+func (e *Engine) RawDraft() model.Config {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return model.Clone(e.draft.Config)
+}
+
 // Discard makes the draft equal to the running configuration.
 func (e *Engine) Discard() (api.Draft, error) {
 	e.mu.Lock()
@@ -418,6 +427,13 @@ func (e *Engine) Discard() (api.Draft, error) {
 		return api.Draft{}, err
 	}
 	return e.view(), nil
+}
+
+// Loader is a Follower that keeps parts of the configuration from going back
+// with an earlier version.
+type Loader interface {
+	// Loaded returns what to put in the draft for version n, which has c.
+	Loaded(n int, c, running model.Config) (model.Config, error)
 }
 
 // Load copies a committed version into the draft. Users keep the passwords,
@@ -430,6 +446,13 @@ func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
 		return api.Draft{}, err
 	}
 	model.CopyCredentials(&v.Config, e.running.Config)
+	for _, f := range e.follow {
+		if l, ok := f.(Loader); ok {
+			if v.Config, err = l.Loaded(n, v.Config, e.running.Config); err != nil {
+				return api.Draft{}, err
+			}
+		}
+	}
 	if err := ask(guards, e.draft.Config, v.Config); err != nil {
 		return api.Draft{}, err
 	}
@@ -460,9 +483,58 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	if err := ask(guards, e.running.Config, e.draft.Config); err != nil {
 		return none, err
 	}
+	return e.commit(ctx, user, comment, e.draft.Config, confirm)
+}
+
+// Change commits what change does to the running configuration, without the
+// other edits in the draft. The draft gets the same change. With confirm above
+// zero, both happen as in Commit, and the draft follows once it is confirmed.
+func (e *Engine) Change(ctx context.Context, user, comment string, confirm time.Duration, change func(c *model.Config) error) (api.Version, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	none := api.Version{}
+	if e.state.Pending != nil {
+		return none, ErrPending
+	}
+	next := model.Clone(e.running.Config)
+	if err := change(&next); err != nil {
+		return none, err
+	}
+	model.Normalize(&next)
+	if p := model.Validate(next); len(p) > 0 {
+		return none, Problems(p)
+	}
+	if len(model.Diff(e.running.Config, next)) == 0 {
+		return none, ErrNoChanges
+	}
+	draft := func() {
+		d := model.Clone(e.draft.Config)
+		err := change(&d)
+		if err == nil {
+			err = e.saveDraft(d)
+		}
+		if err != nil {
+			slog.Error("the draft did not get a change of the running configuration", "comment", comment, "error", err)
+		}
+	}
+	v, err := e.commit(ctx, user, comment, next, confirm)
+	if err != nil {
+		return v, err
+	}
+	if confirm > 0 {
+		e.onKeep = draft
+	} else {
+		draft()
+	}
+	return v, nil
+}
+
+// commit puts c in force as a new version.
+func (e *Engine) commit(ctx context.Context, user, comment string, c model.Config, confirm time.Duration) (api.Version, error) {
+	none := api.Version{}
 	next := version{
 		Version: e.state.Last + 1, Base: e.running.Version, Time: time.Now(),
-		User: user, Comment: comment, Config: model.Clone(e.draft.Config),
+		User: user, Comment: comment, Config: model.Clone(c),
 	}
 	// A client that goes away must not stop a commit halfway.
 	ctx = context.WithoutCancel(ctx)
@@ -473,6 +545,7 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	if err := e.writeVersion(next); err != nil {
 		return none, err
 	}
+	e.onKeep = nil
 	oldState, oldRunning := e.state, e.running
 	e.state = state{Current: next.Version, Last: next.Version}
 	if confirm > 0 {
@@ -542,10 +615,13 @@ func (e *Engine) goBack(ctx context.Context) error {
 }
 
 // Confirm keeps a commit that waits for confirmation.
-func (e *Engine) Confirm() (api.Version, error) {
+func (e *Engine) Confirm() (api.Version, error) { return e.ConfirmVersion(0) }
+
+// ConfirmVersion is Confirm, but only if version n is the one that waits.
+func (e *Engine) ConfirmVersion(n int) (api.Version, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.state.Pending == nil {
+	if e.state.Pending == nil || n != 0 && n != e.state.Current {
 		return api.Version{}, ErrNotPending
 	}
 	if err := e.writeFile(e.running.Config); err != nil {
@@ -558,6 +634,10 @@ func (e *Engine) Confirm() (api.Version, error) {
 		return api.Version{}, err
 	}
 	e.timer.Stop()
+	if e.onKeep != nil {
+		e.onKeep()
+		e.onKeep = nil
+	}
 	return e.info(e.running), nil
 }
 

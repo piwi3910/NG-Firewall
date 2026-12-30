@@ -37,6 +37,7 @@ var operational = []command{
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "How many entries, 30 if left out"}}
 		}},
+		leaf("central", "Managed firewalls, or the server that manages this one"),
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -56,6 +57,16 @@ var operational = []command{
 	{word: "token", help: "API tokens for programs", next: []command{
 		{word: "add", help: "Make a token", args: (*CLI).tokenOptions},
 		{word: "delete", help: "Withdraw a token", args: (*CLI).userNames},
+	}},
+	{word: "central", help: "Manage firewalls from one place", next: []command{
+		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {
+			return []Option{{"<name>", "Name for the firewall"}}
+		}},
+		{word: "join", help: "On a firewall: let a server manage it", args: func(*CLI, []string) []Option {
+			return []Option{{"<code>", "The code the server made"}}
+		}},
+		leaf("leave", "Stop following the server, and keep what it shared"),
+		leaf("preview", "On the server: what the draft would change on the firewalls"),
 	}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
@@ -150,8 +161,13 @@ func (c *CLI) entryNames(n *schema.Node, at conf.Tree) []Option {
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
-		if coll := schema.Root.ByJSON(r); coll != nil {
-			out = append(out, c.entryNames(coll, c.tree())...)
+		at := c.tree()
+		parts := strings.Split(r, ".")
+		for _, p := range parts[:len(parts)-1] {
+			at, _ = at[p].(conf.Tree)
+		}
+		if coll := schema.Root.At(r); coll != nil {
+			out = append(out, c.entryNames(coll, at)...)
 		}
 	}
 	for _, v := range n.Values {

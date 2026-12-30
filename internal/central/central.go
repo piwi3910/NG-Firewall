@@ -1,0 +1,255 @@
+package central
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// Names of the two uses of the port of a server, for TLS to agree on.
+const (
+	protoJoin = "ngfw-central-join/1"
+	protoLink = "ngfw-central-link/1"
+)
+
+// timings can be shortened by tests.
+type timings struct {
+	tick    time.Duration // how often a server asks its firewalls for their state
+	confirm time.Duration // how long new shared configurations have to reach the server
+	retry   time.Duration // before trying refused ones again
+	offline time.Duration // before telling the administrator
+}
+
+var normal = timings{5 * time.Second, 2 * time.Minute, 10 * time.Minute, time.Minute}
+
+// part is what runs for the role of this firewall.
+type part interface {
+	stop()
+	kick()
+}
+
+// Manager does nothing until the configuration gives this firewall a role.
+type Manager struct {
+	dir      string
+	software string
+	time     timings
+	engine   *engine.Engine
+	// API answers requests that administrators send through the server.
+	API http.Handler
+
+	wake chan struct{}
+	id   func() (*identity, error)
+
+	mu     sync.Mutex
+	server *server
+	client *client
+}
+
+// New makes a manager that keeps its files in dir.
+func New(dir, software string) *Manager {
+	return &Manager{
+		dir: dir, software: software, time: normal, wake: make(chan struct{}, 1),
+		id: sync.OnceValues(func() (*identity, error) { return loadIdentity(dir) }),
+	}
+}
+
+func (m *Manager) path(name string) string { return filepath.Join(m.dir, name) }
+
+// Prepare is part of engine.Follower.
+func (m *Manager) Prepare(model.Config) error { return nil }
+
+// Running is part of engine.Follower.
+func (m *Manager) Running(model.Config) { m.kick() }
+
+func (m *Manager) kick() {
+	select {
+	case m.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Attach gives the engine, which is made after its followers.
+func (m *Manager) Attach(e *engine.Engine) { m.engine = e }
+
+// Run plays the role that the configuration asks for until ctx ends.
+func (m *Manager) Run(ctx context.Context) {
+	t := time.NewTicker(m.time.tick)
+	defer t.Stop()
+	role := ""
+	var now part
+	if !model.IsClient(m.engine.View()) {
+		forget(m)
+	}
+	for {
+		c, _ := m.engine.Running()
+		x := model.Central(c)
+		want := ""
+		switch {
+		case model.IsServer(c):
+			want = fmt.Sprint("server ", model.CentralServerPort(c))
+		case model.IsClient(c):
+			want = strings.Join(append([]string{"client", model.Str(x.Name), model.Str(x.ServerKey), fmt.Sprint(m.limit(c))}, model.List(x.Addresses)...), " ")
+		}
+		if want != role {
+			if now != nil {
+				now.stop()
+			}
+			now = nil
+			next, err := m.start(ctx, c)
+			if err != nil {
+				slog.Error("central management did not start", "error", err)
+				want = "" // try again
+			} else if next != nil {
+				now = next
+			}
+			role = want
+		}
+		if now != nil {
+			now.kick()
+		}
+		select {
+		case <-ctx.Done():
+			if now != nil {
+				now.stop()
+			}
+			return
+		case <-t.C:
+		case <-m.wake:
+		}
+	}
+}
+
+func (m *Manager) start(ctx context.Context, c model.Config) (part, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.server, m.client = nil, nil
+	if !model.IsClient(c) {
+		forget(m)
+	}
+	if !model.IsServer(c) && !model.IsClient(c) {
+		return nil, nil
+	}
+	id, err := m.id()
+	if err != nil {
+		return nil, err
+	}
+	if model.IsServer(c) {
+		m.server, err = startServer(ctx, m, id, model.CentralServerPort(c))
+		if err != nil {
+			return nil, err
+		}
+		return m.server, nil
+	}
+	m.client = startClient(ctx, m, id, model.Central(c))
+	return m.client, nil
+}
+
+func (m *Manager) parts() (*server, *client) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.server, m.client
+}
+
+// Managed is returned for a change of something that only the server may change.
+type Managed struct{ Path []string }
+
+func (e *Managed) Error() string {
+	return strings.Join(e.Path, " ") + " comes from the central server. Change it there, or leave the server first"
+}
+
+// Guard refuses changes of what the server insists on. It is an engine.Guard.
+func (m *Manager) Guard(old, next model.Config) error {
+	_, cl := m.parts()
+	if cl == nil || !model.IsClient(old) || !model.IsClient(next) || model.Str(model.Central(old).ServerKey) != model.Str(model.Central(next).ServerKey) {
+		return nil
+	}
+	b, placed, ok := cl.held(-1)
+	if !ok {
+		return nil
+	}
+	now, err := b.broken(next, placed)
+	if err != nil || len(now) == 0 {
+		return err
+	}
+	before, err := b.broken(old, placed)
+	if err != nil {
+		return err
+	}
+	for _, x := range now {
+		if !slices.ContainsFunc(before, func(y api.Change) bool { return slices.Equal(x.Path, y.Path) }) {
+			return &Managed{x.Path}
+		}
+	}
+	return nil
+}
+
+// Loaded is part of engine.Loader. Firewalls that joined and a server that this
+// one joined stay when an earlier version returns, and so does what the server
+// manages.
+func (m *Manager) Loaded(n int, c, running model.Config) (model.Config, error) {
+	switch {
+	case model.IsClient(c) || model.IsClient(running):
+		c.Central = model.Clone(running).Central
+	case model.IsServer(running):
+		x := model.Central(model.Clone(running))
+		x.Shared = model.Central(c).Shared
+		c.Central = &x
+	}
+	if _, cl := m.parts(); cl != nil && model.IsClient(running) {
+		if b, placed, ok := cl.held(n); ok {
+			out, _, err := b.put(c, placed)
+			return out, err
+		}
+	}
+	return c, nil
+}
+
+// Leave turns this firewall into one that nobody manages. It keeps the shared
+// configurations as its own.
+func (m *Manager) Leave(ctx context.Context, user string) error {
+	_, err := m.engine.Change(ctx, user, "Left the central server", 0, func(c *model.Config) error {
+		if !model.IsClient(*c) {
+			return errors.New("this firewall did not join a server")
+		}
+		c.Central = nil
+		return nil
+	})
+	return err
+}
+
+func (m *Manager) limit(c model.Config) model.Rights {
+	r := model.Central(c).ServerRole
+	if r == nil {
+		return model.RightsOf(model.Ptr(api.RoleAdmin))
+	}
+	return model.RightsOf((*api.Role)(r))
+}
+
+// Rights is the most that people at the server may do on this firewall.
+func (m *Manager) Rights() model.Rights { return m.limit(m.engine.View()) }
+
+// Status says how the servers or firewalls on the other side are doing.
+func (m *Manager) Status() api.CentralStatus {
+	out := api.CentralStatus{Firewalls: []api.ManagedFirewallStatus{}, Managed: [][]string{}}
+	s, cl := m.parts()
+	if s != nil {
+		out.Role = model.Ptr(api.CentralStatusRoleServer)
+		out.Firewalls = s.status()
+	}
+	if cl != nil {
+		out.Role = model.Ptr(api.CentralStatusRoleClient)
+		cl.status(&out)
+	}
+	return out
+}

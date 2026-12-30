@@ -196,6 +196,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "central":
+		return c.central(ctx, ws[1:])
 	case "help":
 		fmt.Fprint(c.Out, helpText)
 	case "exit":
@@ -357,6 +359,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDevices(ctx)
 	case "audit":
 		return c.showAudit(ctx, arg(ws, 1))
+	case "central":
+		return c.showCentral(ctx)
 	case "history":
 		h, err := c.history(ctx)
 		if err != nil {

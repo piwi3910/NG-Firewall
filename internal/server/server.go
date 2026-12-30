@@ -17,6 +17,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -34,6 +35,8 @@ type Server struct {
 	version string
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
+	// Central follows a central server, or is one.
+	Central *central.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }
@@ -85,6 +88,8 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case isAuth:
 		code = known
+	case centralStatus(err) != 0:
+		code = centralStatus(err)
 	case errors.As(err, &se):
 		code = se.code
 	case errors.As(err, &problems):
@@ -111,8 +116,8 @@ func sentence(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// Handler returns the handler for HTTPS, or for the local socket.
-func (s *Server) Handler(local bool) http.Handler {
+// routes answers the API for a caller that is known.
+func (s *Server) routes() http.Handler {
 	strict := api.NewStrictHandlerWithOptions(s, []api.StrictMiddlewareFunc{s.guard}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
@@ -125,8 +130,16 @@ func (s *Server) Handler(local bool) http.Handler {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
 		},
 	})
+	return http.MaxBytesHandler(routes, maxBody)
+}
+
+// Handler returns the handler for HTTPS, or for the local socket.
+func (s *Server) Handler(local bool) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/api/v1/", s.identify(local, http.MaxBytesHandler(routes, maxBody)))
+	mux.Handle("/api/v1/", s.identify(local, s.routes()))
+	if s.Central != nil {
+		mux.Handle(firewallAPI, s.identify(local, http.MaxBytesHandler(http.HandlerFunc(s.passOn), maxBody)))
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
@@ -186,7 +199,7 @@ func (s *Server) GetDraft(context.Context, api.GetDraftRequestObject) (api.GetDr
 }
 
 func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api.PutDraftResponseObject, error) {
-	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, watch(ctx))
+	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, s.guards(ctx)...)
 	return api.PutDraft200JSONResponse(d), err
 }
 
@@ -196,7 +209,7 @@ func (s *Server) DiscardDraft(context.Context, api.DiscardDraftRequestObject) (a
 }
 
 func (s *Server) LoadVersion(ctx context.Context, r api.LoadVersionRequestObject) (api.LoadVersionResponseObject, error) {
-	d, err := s.engine.Load(r.Body.Version, watch(ctx))
+	d, err := s.engine.Load(r.Body.Version, s.guards(ctx)...)
 	return api.LoadVersion200JSONResponse(d), err
 }
 
@@ -208,7 +221,7 @@ func (s *Server) CommitDraft(ctx context.Context, r api.CommitDraftRequestObject
 	if len(comment) > 500 {
 		return nil, fail(http.StatusUnprocessableEntity, "The comment is too long")
 	}
-	v, err := s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes), watch(ctx))
+	v, err := s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes), s.guards(ctx)...)
 	if err == nil {
 		s.auth.Sweep()
 		s.OnSetup()

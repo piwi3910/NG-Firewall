@@ -264,6 +264,9 @@ func (n *nft) input(zones map[string]api.Zone) {
 				for _, r := range accessRules[a] {
 					n.line("    %s", r)
 				}
+				if a == api.ZoneAccessCentral && model.IsServer(n.c) {
+					n.line("    tcp dport %d accept", model.CentralServerPort(n.c))
+				}
 			}
 			n.line("  }")
 		}

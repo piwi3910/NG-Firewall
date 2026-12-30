@@ -1,0 +1,145 @@
+package central
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// format changes when older software would misunderstand a bundle.
+const format = 1
+
+const signedAs = "ngfw central bundle\n"
+
+// Bundle is what a server wants on one firewall.
+type Bundle struct {
+	Format   int       `json:"format"`
+	Firewall string    `json:"firewall"`
+	Issued   time.Time `json:"issued"`
+	Version  int       `json:"version"` // of the configuration of the server
+	Shared   []string  `json:"shared"`  // names, for people
+	Enforced conf.Tree `json:"enforced"`
+	Defaults conf.Tree `json:"defaults"`
+}
+
+// Signed is a bundle with the signature of the server.
+type Signed struct {
+	Payload   []byte            `json:"payload"`
+	Key       ed25519.PublicKey `json:"key"`
+	Signature []byte            `json:"signature"`
+}
+
+// build puts together what the shared configurations in c say about firewall.
+func build(c model.Config, version int, firewall string) (Bundle, error) {
+	b := Bundle{Format: format, Firewall: firewall, Version: version, Shared: []string{}, Enforced: conf.Tree{}, Defaults: conf.Tree{}}
+	// Backwards, because what is mixed in last comes first and wins.
+	for _, s := range slices.Backward(model.SharedConfigs(c)) {
+		if model.Bool(s.Disabled) || !model.Bool(s.All) && !slices.Contains(model.List(s.Firewalls), firewall) {
+			continue
+		}
+		b.Shared = append([]string{s.Name}, b.Shared...)
+		if s.Config == nil {
+			continue
+		}
+		t, err := conf.ToTree(*s.Config)
+		if err != nil {
+			return b, err
+		}
+		into := b.Enforced
+		if s.OnConflict != nil && *s.OnConflict == api.SharedConfigOnConflictLocal {
+			into = b.Defaults
+		}
+		mix(shareable, into, t, true, nil, new([]Placed))
+	}
+	b.Enforced, b.Defaults = only(b.Enforced), only(b.Defaults)
+	return b, nil
+}
+
+// digest is the same for bundles that ask for the same.
+func (b Bundle) digest() string {
+	j, err := json.Marshal([]any{b.Format, b.Shared, b.Enforced, b.Defaults})
+	if err != nil {
+		panic(err)
+	}
+	h := sha256.Sum256(j)
+	return hex.EncodeToString(h[:])
+}
+
+func (b Bundle) sign(key ed25519.PrivateKey) (Signed, error) {
+	p, err := json.Marshal(b)
+	if err != nil {
+		return Signed{}, err
+	}
+	return Signed{Payload: p, Key: key.Public().(ed25519.PublicKey), Signature: ed25519.Sign(key, slices.Concat([]byte(signedAs), p))}, nil
+}
+
+// open checks that the server with this fingerprint made s for firewall.
+func (s Signed) open(server, firewall string) (Bundle, error) {
+	var b Bundle
+	if len(s.Key) != ed25519.PublicKeySize || fingerprint(s.Key) != server || !ed25519.Verify(s.Key, slices.Concat([]byte(signedAs), s.Payload), s.Signature) {
+		return b, errors.New("the signature is not from the server")
+	}
+	if err := json.NewDecoder(bytes.NewReader(s.Payload)).Decode(&b); err != nil {
+		return b, err
+	}
+	if b.Firewall != firewall {
+		return b, fmt.Errorf("this is for the firewall %q", b.Firewall)
+	}
+	return b, b.known()
+}
+
+// known refuses what this software would only partly understand.
+func (b Bundle) known() error {
+	if b.Format != format {
+		return errors.New("the server has other software. Update this firewall")
+	}
+	for _, t := range []conf.Tree{b.Enforced, b.Defaults} {
+		if u := unknown(shareable, t); u != "" {
+			return fmt.Errorf("this software does not know the setting %q. Update this firewall", u)
+		}
+	}
+	return nil
+}
+
+// put mixes the bundle into c, from which placed is taken first.
+func (b Bundle) put(c model.Config, placed []Placed) (model.Config, []Placed, error) {
+	t, err := conf.ToTree(c)
+	if err != nil {
+		return c, nil, err
+	}
+	take(t, placed)
+	var now []Placed
+	mix(shareable, t, b.Enforced, true, nil, &now)
+	mix(shareable, t, b.Defaults, false, nil, &now)
+	out, err := conf.FromTree(t)
+	model.Normalize(&out)
+	return out, now, err
+}
+
+// broken lists where c does not have what the server insists on.
+func (b Bundle) broken(c model.Config, placed []Placed) ([]api.Change, error) {
+	b.Defaults = nil
+	placed = slices.DeleteFunc(slices.Clone(placed), func(p Placed) bool { return !p.Enforced })
+	want, _, err := b.put(c, placed)
+	return model.Diff(c, want), err
+}
+
+// touchesAccess reports whether the bundle says who may do what.
+func (b Bundle) touchesAccess() bool {
+	for _, t := range []conf.Tree{b.Enforced, b.Defaults} {
+		if t["groups"] != nil || t["signIn"] != nil {
+			return true
+		}
+	}
+	return false
+}

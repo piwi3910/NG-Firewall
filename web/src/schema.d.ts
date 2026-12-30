@@ -568,6 +568,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/central": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firewalls this one manages, or the server it follows */
+        get: operations["getCentralStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/central/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a code with which a firewall joins this server
+         * @description The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+         */
+        post: operations["inviteFirewall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/central/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a server manage this firewall
+         * @description Works at once, without a commit.
+         */
+        post: operations["joinCentral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/central/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop following the server
+         * @description Works at once, without a commit and without the server. The shared configurations stay as
+         *     this firewall's own, and can be changed here from then on.
+         */
+        post: operations["leaveCentral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/central/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What committing the draft would change on the managed firewalls */
+        get: operations["previewCentral"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/connections": {
         parameters: {
             query?: never;
@@ -883,6 +978,137 @@ export interface components {
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
+            central?: components["schemas"]["Central"];
+        };
+        /** @description Central management. A server gives shared configurations to other firewalls, a client follows a server */
+        Central: {
+            /**
+             * @description Whether this firewall manages others or is managed. Empty turns central management off. Join a server with the join command or in the web interface
+             * @enum {string}
+             */
+            role?: "server" | "client";
+            /** @description Where the firewalls reach the server, such as central.example.com or 203.0.113.5:8444. Several are tried in turn */
+            addresses?: string[];
+            /** @description Server - TCP port to answer on. Empty means 8444. Give the zone of the firewalls access to central */
+            port?: number;
+            /** @description Server - firewalls that joined. Add one with the invite command or in the web interface */
+            firewalls?: components["schemas"]["ManagedFirewall"][];
+            /** @description Server - configurations for several firewalls. When two say something different, the first one counts */
+            shared?: components["schemas"]["SharedConfig"][];
+            /** @description Client - name of this firewall at the server */
+            name?: string;
+            /** @description Client - fingerprint that the server proves to have */
+            serverKey?: string;
+            /**
+             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups and sign-in either
+             * @enum {string}
+             */
+            serverRole?: "admin" | "operator" | "viewer";
+        };
+        ManagedFirewall: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Do not talk to this firewall. It keeps working with what it has */
+            disabled?: boolean;
+            /** @description Fingerprint that the firewall proves to have. Set when it joins */
+            key?: string;
+        };
+        SharedConfig: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Take this away from the firewalls */
+            disabled?: boolean;
+            /** @description Every firewall gets this */
+            all?: boolean;
+            /** @description Firewalls that get this */
+            firewalls?: string[];
+            /**
+             * @description Who wins when a firewall has its own entry with the same name or its own value. Empty means
+             *     central. With central these parts cannot be changed on the firewall and shared policies come
+             *     before its own. With local they are only defaults, and shared policies come after its own
+             * @enum {string}
+             */
+            onConflict?: "central" | "local";
+            config?: components["schemas"]["Config"];
+        };
+        CentralInvitation: {
+            /** @description Name for the firewall. The name of one that joined before replaces that one */
+            name: string;
+        };
+        CentralCode: {
+            /** @description Works once */
+            code: string;
+            /** Format: date-time */
+            expires: string;
+        };
+        CentralJoin: {
+            /** @description The code that the server made */
+            code: string;
+        };
+        CentralStatus: {
+            /** @enum {string} */
+            role?: "server" | "client";
+            /** @description On a server, the firewalls it manages */
+            firewalls: components["schemas"]["ManagedFirewallStatus"][];
+            server?: components["schemas"]["CentralLink"];
+            /** @description On a client, the parts of the configuration that only the server can change */
+            managed: string[][];
+        };
+        /** @description On a client, its server */
+        CentralLink: {
+            connected: boolean;
+            /** @description The address that answered last */
+            address?: string;
+            /** Format: date-time */
+            lastContact?: string;
+            /** @description Why the server cannot be reached */
+            error?: string;
+            /** @description Names of the shared configurations in force */
+            shared: string[];
+            /** @description Version of the server's configuration that they come from */
+            version?: number;
+            /**
+             * Format: date-time
+             * @description When the server signed them
+             */
+            issued?: string;
+            /** @description New ones are in force and are kept once the server is reached with them */
+            trying: boolean;
+            /** @description Why newer ones are not in force */
+            refused?: string;
+        };
+        ManagedFirewallStatus: {
+            name: string;
+            connected: boolean;
+            /** @description Where it connects from */
+            address?: string;
+            /**
+             * Format: date-time
+             * @description Since the last restart of the server
+             */
+            lastContact?: string;
+            /** @description Has its shared configurations in force */
+            inSync: boolean;
+            /** @description Why the firewall does not use the latest shared configurations */
+            refused?: string;
+            hostname?: string;
+            softwareVersion?: string;
+            /** @description Zones it has, for policies in shared configurations */
+            zones?: string[];
+            /** @description Version of its own configuration */
+            version?: number;
+            /** @description What is wrong on the firewall */
+            fault?: string;
+        };
+        CentralPreview: {
+            firewall: string;
+            changes: components["schemas"]["Change"][];
+            /** @description Why the firewall would refuse it */
+            problems: components["schemas"]["Problem"][];
+            /** @description Why the firewall could not be asked */
+            error?: string;
         };
         /**
          * @description What a user may do. admin does everything, operator does everything except users and sign-in,
@@ -1071,7 +1297,7 @@ export interface components {
             /** @description Ports in this zone */
             interfaces: string[];
             /** @description Services of the firewall itself that this zone may use */
-            access?: ("https" | "ssh" | "ping" | "dns" | "ntp")[];
+            access?: ("https" | "ssh" | "ping" | "dns" | "ntp" | "central")[];
         };
         /**
          * @description A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
@@ -2251,6 +2477,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCentralStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    inviteFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CentralInvitation"];
+            };
+        };
+        responses: {
+            /** @description The code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralCode"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    joinCentral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CentralJoin"];
+            };
+        };
+        responses: {
+            /** @description Joined */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    leaveCentral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewCentral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry for each firewall that gets a different configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CentralPreview"][];
                 };
             };
             default: components["responses"]["Error"];
