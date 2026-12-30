@@ -186,7 +186,7 @@ func FastPathOff(ports []string) string {
 
 // FastPathOn puts ports back that FastPathOff removed.
 func FastPathOn(ports []string) string {
-	return fmt.Sprintf("add flowtable %s fast { hook ingress priority filter; devices = %s; }\n", Table, quoted(ports))
+	return fmt.Sprintf("add flowtable %s fast { hook ingress priority filter; devices = %s; counter; }\n", Table, quoted(ports))
 }
 
 func (n *nft) sets() {

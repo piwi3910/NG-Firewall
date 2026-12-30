@@ -621,21 +621,24 @@ def t_tools():
     s = subprocess.Popen(["ip", "netns", "exec", "wan", "iperf3", "-s", "-1", "-p", "5201"], stdout=subprocess.DEVNULL); procs.append(s)
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
     c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "40", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
-    d = {}
-    def measured():
-        d.update({x["address"]: x for x in api("GET", "/status/devices")})
-        return 6e6 < d.get("192.168.1.10", {}).get("sendBitsPerSecond", 0) < 11e6
-    wait(measured, "the traffic of a device", 25)
-    assert "203.0.113.1" not in d, d
-    l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
-    assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
-    # On the fast path, packets are hidden on a VLAN but not in a recording.
-    for iface in ("wan0", "lan0"):
-        h = Unix("ngfw")
-        h.request("GET", f"/api/v1/tools/capture?interface={iface}&port=5201&packets=20&seconds=5&format=text")
-        r = h.getresponse()
-        assert r.status == 200 and r.read().decode().count("5201") >= 20, iface
-    c.kill(); c.wait(); s.kill(); s.wait()
+    try:
+        d = {}
+        def measured():
+            d.update({x["address"]: x for x in api("GET", "/status/devices")})
+            return 6e6 < d.get("192.168.1.10", {}).get("sendBitsPerSecond", 0) < 11e6
+        wait(measured, "the traffic of a device", 25)
+        assert "203.0.113.1" not in d, d
+        l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
+        assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
+        # On the fast path, packets are hidden on a VLAN but not in a recording.
+        for iface in ("wan0", "lan0"):
+            h = Unix("ngfw")
+            h.request("GET", f"/api/v1/tools/capture?interface={iface}&port=5201&packets=20&seconds=5&format=text")
+            r = h.getresponse()
+            assert r.status == 200 and r.read().decode().count("5201") >= 20, iface
+    finally:
+        for p in (c, s):
+            p.kill(); p.wait()
 
 
 def t_capture_vlan():
