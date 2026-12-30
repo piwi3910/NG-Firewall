@@ -41,8 +41,9 @@ type Unit struct {
 	Check []string
 	// Reload lets the unit read a changed file without a restart.
 	Reload bool
-	// Optional units run a module that reports its own state. When one does
-	// not start, the rest of the configuration stays in force.
+	// Optional units run a module that reports its own state. Nothing waits
+	// for one to start or stop, and when it cannot, the rest of the
+	// configuration stays in force.
 	Optional bool
 }
 
