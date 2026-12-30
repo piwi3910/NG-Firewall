@@ -1332,18 +1332,20 @@ def t_phones():
 
     def join(name, tunnel, **kw):
         client = api("POST", "/vpn/phones", {"name": name, **kw})
-        own = named(api("GET", "/config/running")["interfaces"], tunnel)["addresses"][0]
-        sh(f"ip addr replace {own} dev {tunnel}", "fw"); sh(f"ip link set {tunnel} up", "fw")  # what networkd does
+        own, six = named(api("GET", "/config/running")["interfaces"], tunnel)["addresses"]
+        sh(f"ip addr replace {own} dev {tunnel}", "fw"); sh(f"ip addr replace {six} dev {tunnel}", "fw"); sh(f"ip link set {tunnel} up", "fw")  # what networkd does
         conf = f"{tmp}/{name}.conf"
-        assert f"DNS = {own[:-3]}\n" in client["config"], client
+        assert f"DNS = {own[:-3]}, {six[:-3]}\n" in client["config"], client
         open(conf, "w").write("".join(l for l in client["config"].splitlines(True) if not l.startswith("DNS")))
         sh(f"wg-quick up {conf}", "road")
-        return conf, client["address"].split("/")[0], own[:-3]
+        return conf, client["address"].split("/")[0], own[:-3], client["address"].split(", ")[1].split("/")[0]
     try:
-        conf, addr, gateway = join("anna-phone", "phones")
+        conf, addr, gateway, six = join("anna-phone", "phones")
         wait(lambda: reaches("road", "192.168.1.10"), "the phone at home", 20)
         assert seen_as("road", "192.168.1.10", 80) == addr
         assert seen_as("road", "203.0.113.1", 80) == "203.0.113.2", "the internet through the tunnel"
+        assert seen_as("road", "2001:db8:2::10", 80) == six, "home with IPv6"
+        assert seen_as("road", "2001:db8:1::1", 80) == "2001:db8:1::2", "the internet with IPv6"
         # No DNS service runs in this test. Refused means the rules let the question through.
         assert "refused" in sh(f"dig +time=2 +tries=1 @{gateway} nas.home.arpa", "road", check=False).stdout, "names at home"
         assert not reaches("road", "192.168.1.1", 443), "the web interface"
@@ -1351,9 +1353,10 @@ def t_phones():
         assert [c["path"][0] for c in d["changes"]] == ["system"] and api("GET", "/config/running")["system"]["hostname"] != "not-yet", d["changes"]
         sh(f"wg-quick down {conf}", "road")
         end = time.time() + 45
-        conf, _, _ = join("visitor", "vpn-guests", reach="internet", expires=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(end)))
+        conf, *_ = join("visitor", "vpn-guests", reach="internet", expires=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(end)))
         wait(lambda: reaches("road", "203.0.113.1"), "the internet for the guest", 20)
-        assert not reaches("road", "192.168.1.10"), "a guest inside"
+        assert reaches("road", "2001:db8:1::1"), "the internet for the guest with IPv6"
+        assert not reaches("road", "192.168.1.10") and not reaches("road", "2001:db8:2::10"), "a guest inside"
         wait(lambda: not reaches("road", "203.0.113.1"), "the end of the visit", 70)
         assert time.time() >= end - 1, "too early"
     finally:
@@ -1430,34 +1433,36 @@ secrets { ike { secret = "shared \\"secret\\" #1" } }
         # A person, with a user name, a password and an address from the pool.
         def g(c):
             add_tunnel(c, {"name": "people", "type": "ipsec", "mode": "static", "addresses": ["10.9.0.1/24"], "ipsec": {
-                "role": "users", "serverName": "203.0.113.2", "addressPool": "10.9.0.0/24", "localNetworks": ["192.168.1.0/24"]}})
+                "role": "users", "serverName": "203.0.113.2", "addressPool": "10.9.0.0/24", "addressPoolIpv6": "fd00:9::/64", "localNetworks": ["192.168.1.0/24", "2001:db8:2::/64"]}})
             c["policies"].append({"name": "people-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"}) if not any(p["name"] == "vpn-web" for p in c["policies"]) else None
         edit(g)
         client = api("POST", "/vpn/people/clients", {"name": "anna"})
         commit(lambda c: None)
         xfrm_interface("people"); sh("ip addr add 10.9.0.1/24 dev people", "fw")
+        sh("ip route add fd00:9::/64 dev people", "fw")  # networkd does this
         os.makedirs(f"{road}/etc/swanctl/x509ca", exist_ok=True)
         c = Unix("ngfw"); c.request("GET", "/api/v1/vpn/ca")
         open(f"{road}/etc/swanctl/x509ca/fw.pem", "wb").write(c.getresponse().read())
         open(f"{road}/etc/swanctl/conf.d/person.conf", "w").write("""
 connections { home { version = 2
  remote_addrs = 203.0.113.2
- vips = 0.0.0.0
+ vips = 0.0.0.0, ::
  local { auth = eap-mschapv2
   id = "%(username)s"
   eap_id = "%(username)s" }
  remote { auth = pubkey
   id = %(server)s }
- children { home { remote_ts = 192.168.1.0/24 } } } }
+ children { home { remote_ts = 192.168.1.0/24, 2001:db8:2::/64 } } } }
 secrets { eap { id = "%(username)s"
  secret = "%(password)s" } }
 """ % client)
         ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
         ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "20"); assert ok, out
         assert seen_as("road", "192.168.1.10", 80) == "10.9.0.2", out
-        assert not reaches("road", "192.168.1.10", 8443)
+        assert seen_as("road", "2001:db8:2::10", 80) == "fd00:9::1:0", out
+        assert not reaches("road", "192.168.1.10", 8443) and not reaches("road", "2001:db8:2::10", 8443)
         p = vpn_peer("people", "anna")
-        assert p["connected"] and p["addresses"] == ["10.9.0.2"], p
+        assert p["connected"] and p["addresses"] == ["10.9.0.2", "fd00:9::1:0"], p
         commit(lambda c: named(c["interfaces"], "people")["ipsec"].update(clients=[]))
         assert seen_as("road", "192.168.1.10", 80) != "10.9.0.2", "a removed client is still connected"
         ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "10"); assert not ok, "a removed client can sign in"

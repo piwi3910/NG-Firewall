@@ -374,6 +374,12 @@ func ipsecUsers(i api.Interface) string {
 	if len(dns) > 0 {
 		pool += "\n    dns = " + strings.Join(dns, ",")
 	}
+	pools := i.Name
+	if p, err := netip.ParsePrefix(model.Str(s.AddressPoolIpv6)); err == nil {
+		from, to := model.PoolRange6(p)
+		pools += "," + i.Name + "-six"
+		pool += fmt.Sprintf("\n  }\n  %s-six {\n    addrs = %s-%s", i.Name, from, to)
+	}
 	return header + fmt.Sprintf(`connections {
   %[1]s {
     version = 2
@@ -381,7 +387,7 @@ func ipsecUsers(i api.Interface) string {
     dpd_delay = 30s
     unique = never
     send_cert = always
-    pools = %[1]s
+    pools = %[9]s
     local {
       auth = pubkey
       certs = %[3]s
@@ -406,7 +412,7 @@ pools {
   %[1]s {%[8]s
   }
 }
-`, i.Name, ike, strings.TrimPrefix(IPsecCert, SwanctlDir+"/x509/"), confQuote(model.Str(s.ServerName)), selectors(local), esp, model.TunnelID(i.Name), pool)
+`, i.Name, ike, strings.TrimPrefix(IPsecCert, SwanctlDir+"/x509/"), confQuote(model.Str(s.ServerName)), selectors(local), esp, model.TunnelID(i.Name), pool, pools)
 }
 
 // tunnelRoutes lists the networks that i leads to by its own settings.
@@ -427,7 +433,7 @@ func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 			}
 		}
 	case model.ForUsers(i):
-		words = []string{model.Str(model.Ipsec(i).AddressPool)}
+		words = []string{model.Str(model.Ipsec(i).AddressPool), model.Str(model.Ipsec(i).AddressPoolIpv6)}
 	default:
 		words = model.List(model.Ipsec(i).RemoteNetworks)
 	}
