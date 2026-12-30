@@ -80,8 +80,25 @@ func (s *System) Check(ctx context.Context, r render.Rendered) error {
 	if err := os.WriteFile(conf, []byte(r.Files[render.DnsmasqFile].Content), 0o600); err != nil {
 		return err
 	}
-	_, err = run(ctx, "", "dnsmasq", "--test", "--conf-file="+conf)
-	return err
+	if _, err := run(ctx, "", "dnsmasq", "--test", "--conf-file="+conf); err != nil {
+		return err
+	}
+	for n, svc := range r.Services {
+		if len(svc.Check) == 0 {
+			continue
+		}
+		if _, err := exec.LookPath(svc.Check[0]); err != nil {
+			return fmt.Errorf("%s is not installed", svc.Check[0])
+		}
+		copied := filepath.Join(dir, fmt.Sprint(n))
+		if err := os.WriteFile(copied, []byte(r.Files[svc.Files[0]].Content), 0o600); err != nil {
+			return err
+		}
+		if _, err := run(ctx, "", svc.Check[0], append(slices.Clone(svc.Check[1:]), copied)...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Rules loads only the firewall rules. It is safe to call before the network
@@ -201,6 +218,20 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 			try("systemctl", "restart", unit)
 		} else {
 			try("systemctl", "start", unit)
+		}
+	}
+	wanted := map[string]bool{}
+	for _, svc := range r.Services {
+		wanted[svc.Unit] = true
+		if slices.ContainsFunc(svc.Files, func(f string) bool { return slices.Contains(changed, f) }) {
+			try("systemctl", "restart", svc.Unit)
+		} else {
+			try("systemctl", "start", svc.Unit)
+		}
+	}
+	for _, unit := range render.OptionalServices {
+		if !wanted[unit] {
+			try("systemctl", "stop", unit)
 		}
 	}
 	if h, err := os.Hostname(); err == nil && h != r.Hostname {

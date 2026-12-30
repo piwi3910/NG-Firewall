@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
@@ -83,27 +84,37 @@ func Normalize(c *Config) {
 
 // MaskSecrets hides stored secrets.
 func MaskSecrets(c Config) Config {
-	c = Clone(c)
-	for i := range c.Interfaces {
-		if Str(c.Interfaces[i].Password) != "" {
-			c.Interfaces[i].Password = Ptr(SecretMask)
-		}
-	}
-	return c
+	return changeSecrets(c, func(_, _ string) string { return SecretMask })
 }
 
 // RestoreSecrets puts the secrets of old back where c only has the mask.
 func RestoreSecrets(c *Config, old Config) {
-	for i := range c.Interfaces {
-		n := &c.Interfaces[i]
-		if Str(n.Password) != SecretMask {
-			continue
+	stored := map[string]string{}
+	changeSecrets(old, func(where, v string) string {
+		stored[where] = v
+		return v
+	})
+	*c = changeSecrets(*c, func(where, v string) string {
+		if v == SecretMask {
+			return stored[where]
 		}
-		n.Password = nil
-		if j := slices.IndexFunc(old.Interfaces, func(o api.Interface) bool { return o.Name == n.Name }); j >= 0 {
-			n.Password = old.Interfaces[j].Password
-		}
+		return v
+	})
+}
+
+// changeSecrets returns a copy of c with every secret replaced by what f makes
+// of it. Which settings are secret follows from the API specification.
+func changeSecrets(c Config, f func(where, value string) string) Config {
+	t := toMap(c)
+	err := conf.Secrets(t, func(where, v string) (string, error) { return f(where, v), nil })
+	if err == nil {
+		c, err = conf.FromTree(t)
 	}
+	if err != nil {
+		panic(err)
+	}
+	Normalize(&c)
+	return c
 }
 
 // Diff lists what changed from a to b.

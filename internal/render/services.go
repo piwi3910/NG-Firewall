@@ -41,6 +41,26 @@ type Rendered struct {
 	PPPoEPorts map[string]bool
 	Virtual    []string // VLANs and bridges we create
 	Hostname   string
+	// Services run only while the configuration needs them. All others of
+	// OptionalServices are stopped, so an unused feature costs nothing.
+	Services []Service
+}
+
+// Service is a systemd unit that uses some of the generated files.
+type Service struct {
+	Unit  string
+	Files []string // a change of one restarts the unit
+	// Check judges a file before it is used. The path of a copy is appended.
+	Check []string
+}
+
+// OptionalServices are the units that Rendered.Services can name.
+var OptionalServices = []string{}
+
+// add puts a service and its one file in r.
+func (r *Rendered) add(unit, path, content string, check ...string) {
+	r.Files[path] = File{Content: content, Mode: 0o644}
+	r.Services = append(r.Services, Service{Unit: unit, Files: []string{path}, Check: check})
 }
 
 // Render produces the files and rules for c.
