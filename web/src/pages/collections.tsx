@@ -26,7 +26,8 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 export function Interfaces() {
   const live = useInterfaces();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE" };
+  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel" };
+  const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
       name="interfaces"
@@ -77,7 +78,7 @@ export function Interfaces() {
           key: "type",
           label: "Type",
           type: "choice",
-          options: () => Object.entries(typeNames).map(([value, label]) => ({ value, label })),
+          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
@@ -162,9 +163,10 @@ export function Policies() {
         { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
         {
           head: "Action",
-          cell: (i) => (
+          cell: (i, c) => (
             <span className="flex gap-1">
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
+              {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
           ),
@@ -201,6 +203,18 @@ export function Policies() {
             { value: "deny", label: "Deny, without an answer" },
             { value: "reject", label: "Reject, and tell the sender" },
           ],
+        },
+        {
+          key: "ips",
+          label: "Attacks in this traffic",
+          type: "choice",
+          none: "Do not look for them",
+          options: () => [
+            { value: "detect", label: "Detect: only raise an alert" },
+            { value: "block", label: "Block: also stop the connection" },
+          ],
+          show: (i) => i.action === "allow" && i.to !== "firewall",
+          help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
         },
         {
           key: "addSourceTo",
@@ -370,12 +384,13 @@ export const Routes = () => (
     fresh={() => ({ destination: "", gateway: "" })}
     columns={[
       { head: "Destination", cell: text("destination") },
-      { head: "Gateway", cell: text("gateway") },
+      { head: "Gateway", cell: (i) => (i.interface ? `through ${i.interface}` : String(i.gateway)) },
       { head: "Metric", cell: text("metric") },
     ]}
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the internet" },
-      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2" },
+      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
+      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => i.type === "wireguard" || i.type === "ipsec").map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },

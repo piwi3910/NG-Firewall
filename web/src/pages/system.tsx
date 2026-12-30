@@ -3,7 +3,7 @@ import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-type Part = { key: "system" | "dns" | "ntp" | "acme"; title: string; fields: Field[] };
+type Part = { key: "system" | "dns" | "ntp" | "acme" | "ips"; title: string; fields: Field[] };
 
 const sections: Part[] = [
   {
@@ -42,8 +42,8 @@ const sections: Part[] = [
   { key: "ntp", title: "Time", fields: [{ key: "servers", label: "Time servers", type: "list", placeholder: "pool.ntp.org", help: "Zones with ntp access can use this firewall as their time server" }] },
 ];
 
-/** Edits one section of the draft that is not a list. */
-export function Section({ part, config }: { part: Part; config: Config }) {
+/** Edits some settings of one part of the configuration. */
+export function Section({ part, config, look = "main" }: { part: Part; config: Config; look?: "main" | "plain" }) {
   const { data } = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -56,7 +56,10 @@ export function Section({ part, config }: { part: Part; config: Config }) {
         onSubmit={async (e) => {
           e.preventDefault();
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
-          await edit.mutateAsync((c) => Object.assign(c, { [part.key]: kept })).then(() => setItem(null), () => {});
+          // Other settings of this part may have changed in the meantime.
+          const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key === k)));
+          const mine = Object.fromEntries(Object.entries(kept).filter(([k]) => part.fields.some((f) => f.key === k)));
+          await edit.mutateAsync((c) => Object.assign(c, { [part.key]: { ...own(c), ...mine } })).then(() => setItem(null), () => {});
         }}
       >
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
@@ -72,7 +75,7 @@ export function Section({ part, config }: { part: Part; config: Config }) {
         ))}
         <div className="flex justify-end gap-2">
           {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-          <Button look="main" type="submit" disabled={!item || !operate || edit.isPending}>
+          <Button look={look} type="submit" disabled={!item || !operate || edit.isPending}>
             Save to draft
           </Button>
         </div>

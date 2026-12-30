@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -30,8 +31,22 @@ type System struct {
 	Services bool
 	// NoFastPath leaves out the kernel flow table, for kernels without it.
 	NoFastPath bool
+	// Tunnels manages VPN tunnels also without Services, for tests.
+	Tunnels bool
 	// Certificates is where the certificates are, when not in the usual place.
 	Certificates string
+}
+
+// changes are the generated files that differ from before.
+type changes struct {
+	written, stale []string
+	old            map[string]string // previous contents of all generated files
+}
+
+// appliers put in force what restarting a unit would interrupt. They run after
+// the units.
+var appliers = []func(s *System, ctx context.Context, r render.Rendered, ch changes) error{
+	(*System).applyVPN,
 }
 
 func (s *System) ruleset(r render.Rendered) string {
@@ -192,11 +207,14 @@ func (s *System) ApplyFiles(ctx context.Context, r render.Rendered) error {
 	if err != nil {
 		return err
 	}
-	var changed []string
-	for path, f := range r.Files {
-		full := s.Root + path
-		if old, err := os.ReadFile(full); err == nil && string(old) == f.Content {
-			continue
+	ch := changes{stale: stale, old: map[string]string{}}
+	for file, f := range r.Files {
+		full := s.Root + file
+		if old, err := os.ReadFile(full); err == nil {
+			ch.old[file] = string(old)
+			if string(old) == f.Content {
+				continue
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			return err
@@ -204,23 +222,36 @@ func (s *System) ApplyFiles(ctx context.Context, r render.Rendered) error {
 		if err := store.Write(full, []byte(f.Content), f.Mode); err != nil {
 			return err
 		}
-		changed = append(changed, path)
+		ch.written = append(ch.written, file)
 	}
-	for _, path := range stale {
-		if err := os.Remove(s.Root + path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	for _, file := range stale {
+		if old, err := os.ReadFile(s.Root + file); err == nil {
+			ch.old[file] = string(old)
+		}
+		if err := os.Remove(s.Root + file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
-	if !s.Services {
-		return nil
+	var errs []error
+	if s.Services || s.Tunnels {
+		errs = append(errs, s.removeWireguard(ctx, ch))
 	}
-	return s.reload(ctx, r, changed, stale)
+	if s.Services {
+		errs = append(errs, s.reload(ctx, r, ch.written, stale))
+	}
+	if s.Services || s.Tunnels {
+		for _, f := range appliers {
+			errs = append(errs, f(s, ctx, r, ch))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // stale lists files we wrote earlier that r no longer has.
 func (s *System) stale(r render.Rendered) ([]string, error) {
 	var out []string
-	for dir, prefix := range map[string]string{render.NetworkDir: render.FilePrefix, render.PeerDir: render.PeerPrefix, render.GeneratedDir: ""} {
+	for dir, prefix := range map[string]string{render.NetworkDir: render.FilePrefix, render.PeerDir: render.PeerPrefix, render.GeneratedDir: "",
+		render.IPsecDir: render.IPsecPrefix, path.Dir(render.IPsecCert): render.IPsecPrefix, path.Dir(render.IPsecKey): render.IPsecPrefix} {
 		es, err := os.ReadDir(s.Root + dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
@@ -277,7 +308,11 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 				action = "reload-or-restart"
 			}
 		}
-		try("systemctl", action, u.Name)
+		if _, err := run(ctx, "", "systemctl", action, u.Name); err != nil && u.Optional {
+			slog.Error("a module did not start", "unit", u.Name, "error", err)
+		} else if err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if h, err := os.Hostname(); err == nil && h != r.Hostname {
 		try("hostnamectl", "set-hostname", r.Hostname)
