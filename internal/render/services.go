@@ -36,6 +36,9 @@ type File struct {
 type Unit struct {
 	Name  string
 	Files []string
+	// Check is a command that judges the first file before a commit. The path
+	// of a copy is appended. Without it only our own checks apply.
+	Check []string
 	// Reload lets the unit read a changed file without a restart.
 	Reload bool
 }
@@ -85,7 +88,9 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
 	r.Files[ChronyFile] = File{Content: chrony(c), Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}}, Unit{Name: "chrony.service", Files: []string{ChronyFile}})
+	r.Units = append(r.Units,
+		Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}, Check: []string{"dnsmasq", "--test", "-C"}},
+		Unit{Name: "chrony.service", Files: []string{ChronyFile}})
 	for _, f := range features {
 		f(&r, c, contents)
 	}

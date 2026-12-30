@@ -28,6 +28,9 @@ import (
 // keepVersions is how many committed versions stay available.
 const keepVersions = 200
 
+// learnEvery must stay well below the time the kernel keeps a learned source.
+const learnEvery = 2 * time.Second
+
 // System is what the engine needs from the machine.
 type System interface {
 	Check(ctx context.Context, r render.Rendered) error
@@ -35,6 +38,8 @@ type System interface {
 	Rules(ctx context.Context, r render.Rendered) error
 	ApplyFiles(ctx context.Context, r render.Rendered) error
 	UpdateSets(ctx context.Context, script string) error
+	// Elements returns the addresses in a set of the loaded rules.
+	Elements(ctx context.Context, set string) ([]string, error)
 }
 
 // Follower is told about configurations. It must not call the engine.
@@ -234,6 +239,35 @@ func (e *Engine) Start(ctx context.Context) {
 	e.tell()
 	e.mu.Unlock()
 	go e.objects.Run(ctx)
+	go e.learn(ctx)
+}
+
+// learn moves the sources that policies picked up into their objects.
+func (e *Engine) learn(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(learnEvery):
+		}
+		c, _ := e.Running()
+		for _, p := range render.LearningPolicies(c) {
+			ttl := time.Hour
+			if p.AddSourceMinutes != nil {
+				ttl = time.Duration(*p.AddSourceMinutes) * time.Minute
+			}
+			var found []string
+			var errs []error
+			for _, v4 := range []bool{true, false} {
+				l, err := e.sys.Elements(ctx, render.LearnSet(v4, p.Name))
+				found, errs = append(found, l...), append(errs, err)
+			}
+			errs = append(errs, e.objects.Learn(*p.AddSourceTo, found, ttl))
+			if err := errors.Join(errs...); err != nil && ctx.Err() == nil {
+				slog.Warn("cannot remember sources", "policy", p.Name, "error", err)
+			}
+		}
+	}
 }
 
 func (e *Engine) setFault(err error) {

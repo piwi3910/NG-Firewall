@@ -27,9 +27,10 @@ func (f *fakeSystem) Apply(_ context.Context, r render.Rendered) error {
 	}
 	return nil
 }
-func (f *fakeSystem) Rules(context.Context, render.Rendered) error      { return nil }
-func (f *fakeSystem) ApplyFiles(context.Context, render.Rendered) error { return nil }
-func (f *fakeSystem) UpdateSets(context.Context, string) error          { return nil }
+func (f *fakeSystem) Rules(context.Context, render.Rendered) error       { return nil }
+func (f *fakeSystem) ApplyFiles(context.Context, render.Rendered) error  { return nil }
+func (f *fakeSystem) UpdateSets(context.Context, string) error           { return nil }
+func (f *fakeSystem) Elements(context.Context, string) ([]string, error) { return nil, nil }
 
 func (f *fakeSystem) last() string { return f.applied[len(f.applied)-1] }
 

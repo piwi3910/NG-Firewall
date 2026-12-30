@@ -19,6 +19,7 @@ The command line and the configuration file follow from the schema:
 | `x-cli-key` | The property that identifies an entry of a list |
 | `x-cli-ordered` | The order of the entries matters |
 | `x-ref` | The lists whose names are allowed, for completion |
+| `x-cli-values` | Other words to offer besides those names |
 | `format: password` | A secret. It is masked in the API, encrypted in the file and kept when a client sends the mask back. No other code is needed |
 
 Refer to addresses through address objects, so dynamic objects work everywhere.
@@ -42,13 +43,25 @@ Write a function that only looks at its input, and add it to `features` in
 - `Files`: below `GeneratedDir`, or with our prefix below `NetworkDir`. Files no
   longer generated are removed. Give files with secrets mode `0600`.
 - `Units`: systemd units with the files they read. They are started, restarted
-  when a file changes and stopped when no longer listed. Do not enable them in
+  when a file changes and stopped when no longer listed. Give a `Check` command when the program can
+  test a configuration file, so a bad one is refused before a commit, and set
+  `Reload` when it can read a changed file without dropping connections. Do not enable them in
   the package. Put unit files in `packaging/units` and restrict what they may do.
 
 Rules that let traffic reach the firewall itself go in `inputRules`. Traffic
 through the firewall is only ever allowed by a policy between zones. Do not add
 a second nftables table that decides about traffic, and do not let another
 program write to the table `inet ngfw`.
+
+Connection and packet marks are shared, so always set them with a mask:
+
+| Bits | Used by |
+| --- | --- |
+| `0xff000000` | Policy routing, with rule priorities 500 to 999 |
+| `0x00070000` | Inspection |
+
+A feature that needs to know about every configuration, for example to request
+certificates, passes a `Follower` to `engine.Open`.
 
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
@@ -65,6 +78,26 @@ never part of the configuration. Add a `show` command in `internal/cli`.
 
 Lists use `CollectionPage`, see `collections.tsx`. Add the page to `main.tsx`.
 Write labels for someone who is not a network engineer.
+
+The look is the Azrty Design System, in the Operate colour, dark unless the user
+chooses light. Pages get it from the shared parts and never import `src/azrty`:
+
+- `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Notice`, `Tag`,
+  `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
+  is for what cannot be undone.
+- `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input or
+  select of your own gets `className="field"`.
+- `index.css`: the only colours. Text: `text-ink`, `text-ink-2`, `text-soft`,
+  `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
+  Status: `text-good`, `text-warn`, `text-bad`, always together with a word.
+
+Do not write colour values, fonts or `dark:` variants in a page. Icons come from
+`lucide-react`. Names and addresses as the system writes them use `font-mono` or
+`<Tag mono>`. Labels are in sentence case, buttons start with a verb, numbers
+have a unit, and an unknown value is "—", not 0. If a part is missing, add it to
+`ui.tsx`. The interface must work without internet, so load nothing from outside.
+
+Look at the page in both themes and at 390 pixels wide.
 
 ## 6. Tests
 

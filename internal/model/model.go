@@ -14,6 +14,9 @@ import (
 // Config is the whole configuration of a firewall.
 type Config = api.Config
 
+// Firewall is the destination of policies for traffic to the firewall itself.
+const Firewall = "firewall"
+
 // SecretMask stands in for a stored secret in everything the API returns.
 const SecretMask = "********"
 

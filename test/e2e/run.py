@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end test of the firewall in network namespaces.
 
-Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack and nc. It builds an
+Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, haproxy and openssl. It builds an
 internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
@@ -15,7 +15,7 @@ ap.add_argument("--require-all", action="store_true")
 ap.add_argument("--only", default="", help="names of tests to run, such as objects,feed. The first always runs")
 ap.add_argument("--speed", action="store_true", help="measure speed instead of testing. Everything shares this machine, so only the differences mean something")
 ap.add_argument("--rules", default="/var/lib/suricata/rules/suricata.rules", help="signatures for the inspected path, with --speed")
-ap.add_argument("--pebble", default="build/pebble", help="a test certificate authority, made by make build/pebble")
+ap.add_argument("--pebble", default="build/pebble", help="a test certificate authority, which make e2e builds")
 args = ap.parse_args()
 tmp = tempfile.mkdtemp(prefix="ngfw-e2e-")
 os.chmod(tmp, 0o755)
@@ -84,7 +84,7 @@ def test(f):
         print("PASS", f.__doc__, flush=True)
     except Exception as e:
         failed.append(f.__doc__)
-        print("FAIL", f.__doc__, "-", type(e).__name__, e, flush=True)
+        print("FAIL", f.__doc__, "-", type(e).__name__, "line", e.__traceback__.tb_next.tb_lineno, e, flush=True)
 
 
 def skip(what, why):
@@ -265,6 +265,30 @@ def t_dynamic():
     assert api("GET", "/config/history")[0]["version"] == before
     api("POST", "/objects/one/entries", {"add": ["1.1.1.1"]}, want=(409,))
     api("POST", "/objects/bad/entries", {"add": ["1.1.1.1 }; flush ruleset"]}, want=(422,))
+
+
+def t_scanner():
+    "policies to the firewall itself decide first, and can remember a scanner and block it everywhere"
+    def f(c):
+        c["addresses"].append({"name": "scanners", "type": "dynamic"})
+        c["services"].append({"name": "telnet", "protocol": "tcp", "ports": ["23"]})
+        c["policies"][:0] = [
+            {"name": "drop-scanners", "from": "guest", "to": "firewall", "sources": ["scanners"], "action": "deny"},
+            {"name": "drop-scanners-out", "from": "guest", "to": "outside", "sources": ["scanners"], "action": "deny"},
+            {"name": "trap", "from": "guest", "to": "firewall", "services": ["telnet"], "action": "deny", "addSourceTo": "scanners", "addSourceMinutes": 5},
+            {"name": "guest-admin", "from": "guest", "to": "firewall", "services": ["web"], "action": "allow"},
+            {"name": "lan-admin", "from": "inside", "to": "firewall", "services": ["web"], "action": "reject"}]
+    admin = lambda ns, a: reaches(ns, a, 443, timeout=1)
+    commit(f)
+    assert admin("guest", "192.168.20.1") and reaches("guest", "203.0.113.1") and not admin("lan", "192.168.1.1")
+    reaches("guest", "192.168.20.1", 23, timeout=1)
+    wait(lambda: not admin("guest", "192.168.20.1"), "the scanner to be blocked", 30)
+    assert not reaches("guest", "203.0.113.1") and reaches("lan", "203.0.113.1")
+    st = {o["name"]: o for o in api("GET", "/objects")}
+    assert st["scanners"]["count"] == 1, st["scanners"]
+    api("PUT", "/objects/scanners/entries", {"entries": []})
+    wait(lambda: admin("guest", "192.168.20.1"), "the block to end", 30)
+    commit(lambda c: c.update(policies=[p for p in c["policies"] if p["name"] not in ("drop-scanners", "drop-scanners-out", "trap", "guest-admin", "lan-admin")]))
 
 
 def t_feed():
@@ -559,7 +583,7 @@ try:
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
     chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_feed, t_invalid, t_going_back, t_existing):
+    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_feed, t_invalid, t_going_back, t_existing):
         if chosen(t):
             test(t)
     if not chosen(t_published):

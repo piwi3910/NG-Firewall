@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useId, useState } from "react";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
-import { Button, Dialog, Notice } from "./ui";
+import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
 export type Item = Record<string, unknown>;
 
@@ -22,6 +22,8 @@ export type Field = {
   show?: (item: Item) => boolean;
   /** Inputs of each entry, for type items. */
   fields?: Field[];
+  /** A new entry, for type items. */
+  fresh?: Item;
 };
 
 export const choices = (...values: string[]) => () => values.map((value) => ({ value }));
@@ -39,9 +41,9 @@ function List({ field, value, onChange, options, id, invalid }: { field: Field; 
       {value.length > 0 && (
         <ul className="mb-2 flex flex-wrap gap-1.5">
           {value.map((v) => (
-            <li key={v} className="flex items-center rounded bg-raised pl-2">
+            <li key={v} className="flex items-center rounded-sm bg-hover pl-2 font-mono text-sm">
               {v}
-              <button type="button" aria-label={`Remove ${v}`} className="p-1.5 text-soft hover:text-bad" onClick={() => onChange(value.filter((x) => x !== v))}>
+              <button type="button" aria-label={`Remove ${v}`} className="rounded-sm p-1.5 text-soft hover:text-bad" onClick={() => onChange(value.filter((x) => x !== v))}>
                 <X size={14} />
               </button>
             </li>
@@ -80,18 +82,18 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
   return (
     <div className="space-y-2">
       {value.map((entry, i) => (
-        <div key={i} className="flex items-end gap-2">
+        <div key={i} className="flex flex-wrap items-end gap-2">
           {field.fields?.map((f) => (
-            <div key={f.key} className="min-w-0 flex-1">
+            <div key={f.key} className="min-w-24 flex-1">
               <Input field={f} item={entry} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? { ...e, [f.key]: v } : e)))} />
             </div>
           ))}
-          <Button look="quiet" aria-label="Remove" className="px-2" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+          <IconButton label="Remove" className="mb-1 shrink-0" onClick={() => onChange(value.filter((_, j) => j !== i))}>
             <X size={16} />
-          </Button>
+          </IconButton>
         </div>
       ))}
-      <Button onClick={() => onChange([...value, Object.fromEntries((field.fields ?? []).map((f) => [f.key, ""]))])}>Add</Button>
+      <Button onClick={() => onChange([...value, field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, ""]))])}>Add</Button>
     </div>
   );
 }
@@ -105,20 +107,19 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
   const help = (
     <div id={`${id}-help`}>
       {problems.map((p) => (
-        <p key={p} className="mt-1 text-bad">
+        <p key={p} className="mt-1.5 text-sm text-bad">
           {p}
         </p>
       ))}
-      {field.help && <p className="mt-1 text-xs text-soft">{field.help}</p>}
+      {field.help && <p className="mt-1.5 text-xs text-soft">{field.help}</p>}
     </div>
   );
   if (field.type === "check") {
     return (
       <div>
-        <label className="flex items-center gap-2 py-1">
-          <input type="checkbox" className="size-4 accent-accent" checked={value === true} onChange={(e) => onChange(e.target.checked || undefined)} />
+        <Check checked={value === true} disabled={disabled} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked || undefined)}>
           {field.label}
-        </label>
+        </Check>
         {help}
       </div>
     );
@@ -160,7 +161,7 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
   }
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block font-medium">
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink-2">
         {field.label}
       </label>
       {input}
@@ -213,7 +214,7 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   return (
     <Dialog title={title} onClose={onClose}>
       <form
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -230,7 +231,7 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
             problems={path.length ? problems.filter((p) => samePath(p.path, [...path, f.key])).map((p) => p.message) : []}
           />
         ))}
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={saving}>
             Save to draft
