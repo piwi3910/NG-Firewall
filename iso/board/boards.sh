@@ -5,6 +5,11 @@
 #   bl31     Trusted Firmware: a platform of Debian's package, source:PLATFORM
 #            to build it from Debian's source, or a file of Rockchip
 #   ddr      Rockchip's program that sets up the memory, where no free one exists
+#            Both files of Rockchip may be passed on: the LICENSE of its rkbin
+#            repository allows to "use, copy, distribute" them. Our image must
+#            keep that text, so build.sh puts it on the card. The same goes for
+#            the start files of the Raspberry Pi, whose licence allows passing
+#            them on unchanged for use on a Raspberry Pi. Check this for others.
 #   needs    drivers of the board that Debian's kernel must have
 BOARDS="raspberry-pi orangepi-5-plus orangepi-r1-plus-lts orangepi-zero3 bananapi-r2-pro bananapi-m64"
 

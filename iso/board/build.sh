@@ -143,7 +143,9 @@ rockchip() { # file; prints its path
 	local out=$work/rockchip/$1
 	if [ ! -f "$out" ]; then
 		mkdir -p "$work/rockchip"
-		curl -fsSL --retry 3 -o "$out.part" "https://raw.githubusercontent.com/rockchip-linux/rkbin/3e288fe814e059dd06833495f845cab04ac20a5c/bin/rk35/$1"
+		local at=bin/rk35/$1
+		if [ "$1" = LICENSE ]; then at=LICENSE; fi
+		curl -fsSL --retry 3 -o "$out.part" "https://raw.githubusercontent.com/rockchip-linux/rkbin/3e288fe814e059dd06833495f845cab04ac20a5c/$at"
 		sum=$(awk -v f="$1" '$2 == f { print $1 }' $here/rockchip.sha256)
 		echo "$sum  $out.part" | sha256sum -c >&2
 		mv "$out.part" "$out"
@@ -195,6 +197,7 @@ image() { # board
 		mmd -i "$fat" ::/dtb
 		for d in ${path//\// }; do dir=$dir/$d; mmd -i "$fat" "::/$dir"; done
 		mcopy -i "$fat" "$(find "$work/trees" -name "${tree##*/}" | grep .)" "::/$dir/"
+		if [ -n "$ddr" ]; then mcopy -i "$fat" "$(rockchip LICENSE)" ::/rockchip-license.txt; fi
 	else
 		raspberry_firmware
 		mcopy -i "$fat" $here/config.txt /usr/lib/u-boot/rpi_arm64/u-boot.bin "$work"/firmware/* ::/
