@@ -9,6 +9,7 @@ firewall gets three more networks:
   desk   a host on a network that EVPN stretches to other sites
 """
 import copy, ctypes, glob, os, subprocess, time
+import __main__ as main
 from __main__ import api, bins, commit, edit, has_flowtable, listen, offloaded, pings, plain, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
 
 NS = ["peer", "line2", "far", "reda", "redb", "desk"]
@@ -47,6 +48,17 @@ def frr(ns, *config):
         sh(f"{FRR}frrinit.sh start {ns} > {tmp}/frr-{ns}.log 2>&1 < /dev/null", ns, timeout=60)
     except Exception as e:
         raise RuntimeError(f"FRRouting does not start: {e} {open(f'{tmp}/frr-{ns}.log').read()[-1500:]}")
+
+
+def answers():
+    """Lets ngfwd ask the FRRouting of this test, which it finds where the one of a real firewall is."""
+    for d in ("zebra", "bgpd"):
+        if not os.path.exists(f"/run/frr/{d}.vty"):
+            os.symlink(f"fw/{d}.vty", f"/run/frr/{d}.vty")
+    # Started again, because the directory is only in the mounts of this test.
+    main.fwd.terminate(); main.fwd.wait()
+    main.fwd = main.start(main.fast)
+    wait(main.ready, "the restart", 60)
 
 
 def reload(ns):
@@ -411,7 +423,8 @@ def t_evpn():
             {"name": "stretch", "type": "bridge", "mode": "static", "addresses": ["10.50.0.1/24"], "members": ["desk0", "vx-desk"]},
             {"name": "red-sites", "type": "vxlan", "mode": "none", "tunnel": {**evpn, "id": 4000}}]
         c["vrfs"][0]["interfaces"].append("red-sites")
-        c["vrfs"][0]["routing"] = {"bgp": {"as": 65001, "redistribute": ["connected"]}}
+        c["vrfs"][0]["routes"] = [{"destination": "0.0.0.0/0", "gateway": "10.77.0.10"}]
+        c["vrfs"][0]["routing"] = {"bgp": {"as": 65001, "redistribute": ["connected"], "networks": ["0.0.0.0/0"]}}
         c["routing"] = {"routerId": "10.0.0.1", "bgp": {"as": 65001, "neighbors": [
             {"address": "10.0.12.2", "as": 65002, "evpn": True},
             {"address": "198.18.0.1", "as": 65001, "source": "10.0.12.1", "evpn": True, "routeReflectorClient": True}]}}
@@ -427,6 +440,7 @@ def t_evpn():
     site("peer", "10.0.12.2", 2, 65002)
     site("line2", "198.18.0.1", 3, 65001)
     show = lambda ns, what: sh(f"vtysh -N {ns} -c 'show {what}'", ns, check=False).stdout
+    answers()
     try:
         for n in (2, 3):
             wait(lambda: pings("desk", f"10.50.0.{n}"), f"the stretched network at site {n}", 60)
@@ -443,6 +457,7 @@ def t_evpn():
         where = {a: d.get("farEnd") for d in st["devices"] for a in d["addresses"]}
         assert where.get("10.50.0.2") == "10.0.12.2" and "10.50.0.10" in where and where["10.50.0.10"] is None, st["devices"]
         assert {r["hops"][0]["interface"] for r in api("GET", "/status/routes?table=red&protocol=bgp")["routes"]} == {"red-sites"}
+        assert "default" in sh("ip route show vrf red", "peer").stdout, "the way to the internet is not announced"
         # A site learns of the others through this firewall, with their own address.
         assert '"ip":"10.0.12.2"' in show("line2", "bgp l2vpn evpn route type multicast json").replace(" ", ""), "routes are not passed on, or with a wrong next hop"
         # Large packets must fit, also over the routed one.
