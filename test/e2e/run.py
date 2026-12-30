@@ -812,7 +812,7 @@ def like_networkd(m, iface):
            + (f" oif {r['OutgoingInterface']}" if "OutgoingInterface" in r else "") + (f" suppress_prefixlength {r['SuppressPrefixLength']}" if "SuppressPrefixLength" in r else ""), m)
 
 
-def echo(ns, port):
+def echo_server(ns, port):
     spawn([sys.executable, "-c", "import socketserver\nclass H(socketserver.BaseRequestHandler):\n def handle(self):\n  while d:=self.request.recv(99): self.request.sendall(d)\n"
            f"class S(socketserver.ThreadingTCPServer):\n allow_reuse_address=True; daemon_threads=True\nS(('0.0.0.0',{port}),H).serve_forever()"], ns, "echo")
     wait(lambda: sh(f"ss -Hltn sport = :{port}", ns).stdout, f"port {port} at {ns}")
@@ -845,7 +845,7 @@ def cluster_sdwan(talk, power, both, everything):
     sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.ip_early_demux=0 net.ipv4.tcp_fastopen=3 net.ipv4.tcp_autocorking=0", "far")
     sh("sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >$f; done'", "far")
     listen("far-in", 80, "listen-far")
-    echo("far-in", 7000)
+    echo_server("far-in", 7000)
     far = spawn([args.ngfwd, "-state", f"{tmp}/state-far", "-run", f"{tmp}/run-far", "-root", f"{tmp}/root-far", "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1"], "far", "ngfwd-far")
     wait(lambda: ready("run-far"), "the other site", 60)
     def there(c):
@@ -1063,7 +1063,7 @@ def t_cluster():
     # The switch itself is a second way to the internet. Port 7001 is only there.
     sh("ip addr add 192.0.2.9/24 dev br-x0", "switch"); sh("ip addr add 198.51.100.7/32 dev lo", "switch"); sh("ip link set lo up", "switch")
     for ns, port in [("net", 7000), ("switch", 7001), ("net", 7002)]:
-        echo(ns, port)
+        echo_server(ns, port)
     ps = [*start_member("m1"), *start_member("m2")]
     status = lambda m: api("GET", "/status/cluster", run="run-" + m)
     work = lambda m: next(x["active"] for x in status(m)["members"] if x["name"] == m)
