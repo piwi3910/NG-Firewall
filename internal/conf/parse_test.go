@@ -1,4 +1,4 @@
-package conf_test
+package conf
 
 import (
 	"reflect"
@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -25,19 +24,19 @@ func full() model.Config {
 }
 
 func TestTextAndBack(t *testing.T) {
-	want, err := conf.ToTree(full())
+	want, err := ToTree(full())
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := conf.Block(want, nil)
+	s, err := Block(want, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := conf.Parse("# a comment\n" + strings.ReplaceAll(s, "zone empty {", "zone empty { # note"))
+	got, err := Parse("# a comment\n" + strings.ReplaceAll(s, "zone empty {", "zone empty { # note"))
 	if err != nil {
 		t.Fatalf("%v in\n%s", err, s)
 	}
-	c, err := conf.FromTree(got)
+	c, err := FromTree(got)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +59,7 @@ func TestMistakesNameTheLine(t *testing.T) {
 		"}":                                       `line 1: unexpected "}"`,
 		"policy {\n}":                             "the name of policy is missing",
 	} {
-		if _, err := conf.Parse(text); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := Parse(text); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: got %v, want %s", text, err, want)
 		}
 	}
