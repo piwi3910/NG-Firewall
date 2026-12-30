@@ -62,7 +62,8 @@ def wait(what, f, seconds):
 
 def api(method, path, body=None, token=None):
     ctx = ssl._create_unverified_context()
-    c = http.client.HTTPSConnection("192.168.1.1", timeout=20, context=ctx)
+    # A commit with several tunnels takes long on an emulated processor.
+    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if os.access("/dev/kvm", os.W_OK) else 180, context=ctx)
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = "Bearer " + token
