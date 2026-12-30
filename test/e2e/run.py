@@ -803,9 +803,12 @@ def t_prefix():
         assert "2001:db8:aa00::1" in sh("ip -6 addr show lan0", "fw").stdout, "the network of the port"
         assert "inet 100.64.0." in sh("ip addr show dsl", "fw").stdout, "networkd removed the IPv4 address"
         dns = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
-        sh("sysctl -qw net.ipv6.conf.v20.accept_ra=2 net.ipv6.conf.v20.autoconf=1 net.ipv6.conf.v20.forwarding=0; ip link set v20 down; ip link set v20 up; ip addr add 192.168.20.10/24 dev v20", "guest", check=False)
+        sh("sysctl -qw net.ipv6.conf.v20.accept_ra=2 net.ipv6.conf.v20.autoconf=1 net.ipv6.conf.v20.forwarding=0", "guest")
+        for x in ("ip link set v20 down", "ip link set v20 up", "ip route replace default via 192.168.20.1"):
+            sh(x, "guest")
         wait(lambda: "2001:db8:aa00:14:" in sh("ip -6 addr show v20", "guest").stdout, "an address on the device", 30)
-        sh("ip -6 addr add 2001:db8:ff::1/128 dev lo; ip -6 route add 2001:db8:aa00::/56 dev ppp0", "wan", check=False)
+        sh("ip -6 addr add 2001:db8:ff::1/128 dev lo", "wan")
+        sh("ip -6 route add 2001:db8:aa00::/56 dev ppp0", "wan")
         try:
             wait(lambda: pings("guest", "2001:db8:ff::1") or reaches("guest", "2001:db8:ff::1", 80, timeout=1), "IPv6 traffic", 15)
         except RuntimeError:
