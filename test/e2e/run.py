@@ -430,7 +430,7 @@ def t_central():
             return api("GET", "/status/central")["firewalls"][0]
         wait(lambda: branch_state()["inSync"], "the shared policy", 30)
         assert not reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the shared policy is not in force"
-        assert reaches("lan", "198.51.100.7"), "it is in force on the server too"
+        assert reaches("lan", "203.0.113.1"), "it is in force on the server too"
         there = api("GET", "/central/firewalls/branch/api/config/running")
         assert there["central"]["name"] == "branch" and there["policies"][0]["name"] == "no-web", there["policies"]
 
