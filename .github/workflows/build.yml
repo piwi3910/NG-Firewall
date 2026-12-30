@@ -36,8 +36,10 @@ jobs:
         with: { go-version-file: go.mod }
       - run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q dnsmasq-base iperf3 conntrack isc-dhcp-client dnsutils ppp pppoe netcat-openbsd "linux-modules-extra-$(uname -r)"
-          sudo modprobe -a nf_flow_table nf_flow_table_inet nft_flow_offload pppoe 8021q
+          sudo apt-get install -y -q dnsmasq-base iperf3 conntrack isc-dhcp-client dnsutils ppp pppoe netcat-openbsd
+          # Only some kernels keep these modules in a package of their own.
+          sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" || true
+          for m in nf_flow_table nf_flow_table_inet nft_flow_offload pppoe 8021q; do sudo modprobe $m || echo "no module $m"; done
       - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
       - run: sudo python3 test/e2e/run.py --ngfwd build/ngfwd --require-all
 

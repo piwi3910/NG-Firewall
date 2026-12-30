@@ -211,5 +211,5 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 			errs = append(errs, err)
 		}
 	}
-	return errors.Join(errs...)
+	return errors.Join(append(errs, steerHost(r))...)
 }

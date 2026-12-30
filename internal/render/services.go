@@ -33,12 +33,14 @@ type File struct {
 
 // Rendered is everything needed to put a configuration in force.
 type Rendered struct {
-	Ruleset  func(fastPath []string) string
-	Ports    []string // physical ports that may use the fast path
-	Files    map[string]File
-	PPPoE    []string // PPPoE interface names
-	Virtual  []string // VLANs and bridges we create
-	Hostname string
+	Ruleset func(fastPath []string) string
+	Ports   []string // physical ports that may use the fast path
+	Files   map[string]File
+	PPPoE   []string // PPPoE interface names
+	// PPPoEPorts are the physical ports that carry PPPoE, also through a VLAN.
+	PPPoEPorts map[string]bool
+	Virtual    []string // VLANs and bridges we create
+	Hostname   string
 }
 
 // Render produces the files and rules for c.
@@ -48,11 +50,24 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 		Ports:    FastPathPorts(c),
 		Files:    map[string]File{},
 		Hostname: c.System.Hostname,
+
+		PPPoEPorts: map[string]bool{},
+	}
+	parents := map[string]string{}
+	for _, i := range c.Interfaces {
+		if i.Type == api.Vlan {
+			parents[i.Name] = model.Str(i.Parent)
+		}
 	}
 	networkd(&r, c, contents)
 	for _, i := range c.Interfaces {
 		if i.Type == api.Pppoe {
 			r.PPPoE = append(r.PPPoE, i.Name)
+			port := model.Str(i.Parent)
+			if p, ok := parents[port]; ok {
+				port = p
+			}
+			r.PPPoEPorts[port] = true
 			r.Files[PeerDir+"/"+PeerPrefix+i.Name] = File{Content: pppoe(i, c), Mode: 0o600}
 		}
 	}
