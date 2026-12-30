@@ -14,6 +14,8 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	ips,
 	identify,
 	platform,
+	ups,
+	modem,
 }
 
 // inputRules give nftables rules that let traffic reach a service on the
@@ -30,4 +32,4 @@ var inputRules = []func(c model.Config) []string{
 var dstnatRules = []func(c model.Config) []string{}
 
 // objectUsers list the address objects that these rules refer to.
-var objectUsers = []func(c model.Config) []string{policyRouteObjects}
+var objectUsers = []func(c model.Config) []string{policyRouteObjects, limitObjects}

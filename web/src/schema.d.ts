@@ -657,6 +657,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/mobile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mobile connections and their modems */
+        get: operations["getMobileStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the UPS */
+        get: operations["getUpsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/lldp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Switches and devices that say who they are on the ports with LLDP */
+        get: operations["getLinkNeighbors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/central": {
         parameters: {
             query?: never;
@@ -1841,6 +1892,9 @@ export interface components {
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
             /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
             shaping?: components["schemas"]["Shaping"][];
+            /** @description Most speed that each device may use. The first match decides */
+            deviceLimits?: components["schemas"]["DeviceLimit"][];
+            ups?: components["schemas"]["Ups"];
             /** @description Names on the internet that follow the address of this firewall */
             dynamicDns?: components["schemas"]["DynamicDns"][];
             mdns?: components["schemas"]["Mdns"];
@@ -2207,37 +2261,40 @@ export interface components {
             identifyApps?: boolean;
         };
         Interface: {
-            /** @description Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface */
+            /** @description Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface */
             name: string;
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "gre" | "ipip" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
             vlanId?: number;
             /** @description Interfaces joined by this bridge or bond */
             members?: string[];
-            /** @description PPPoE user name from the internet provider */
+            /** @description User name from the provider for PPPoE or mobile */
             username?: string;
             /**
              * Format: password
-             * @description PPPoE password. Reads return ******** and sending that back keeps the stored password
+             * @description Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
              */
             password?: string;
             /**
-             * @description How the interface gets its address. Use none for bridge members and PPPoE
+             * @description How the interface gets its address. Use none for bridge members, PPPoE and mobile
              * @default static
              * @enum {string}
              */
             mode: "static" | "dhcp" | "none";
             /** @description Address with prefix length, such as 192.168.1.1/24 */
             addresses?: string[];
+            mobile?: components["schemas"]["MobileSettings"];
+            /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
+            lldp?: boolean;
             tunnel?: components["schemas"]["Tunnel"];
             /** @description Largest packet size */
             mtu?: number;
@@ -2762,13 +2819,13 @@ export interface components {
             /** @description Do not test. A disabled monitor counts as up */
             disabled?: boolean;
             /**
-             * @description Kind of test
+             * @description Kind of test. Ups is down while the UPS runs on its battery
              * @default ping
              * @enum {string}
              */
-            type: "ping" | "tcp" | "http" | "dns";
+            type: "ping" | "tcp" | "http" | "dns" | "ups";
             /**
-             * @description Host to reach, URL for http, or name to look up for dns
+             * @description Host to reach, URL for http, or name to look up for dns. Not for ups
              * @default
              */
             target: string;
@@ -2802,7 +2859,7 @@ export interface components {
              * @description Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
              */
             url?: string;
-            /** @description PPPoE or DHCP interface to reconnect */
+            /** @description PPPoE, mobile or DHCP interface to reconnect */
             interface?: string;
             /** @description Dynamic address object to change */
             object?: string;
@@ -2957,6 +3014,129 @@ export interface components {
             /** @description Turn off without deleting */
             disabled?: boolean;
         };
+        DeviceLimit: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+            /** @description Devices to limit. A device in several limits follows the first one */
+            devices?: string[];
+            /** @description Address objects whose addresses to limit, each on its own */
+            addresses?: string[];
+            /** @description Zones where every device is limited, such as a guest network */
+            zones?: string[];
+            /** @description Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall */
+            with?: string[];
+            /** @description Speed a device can receive with, in Mbit/s. Empty is not limited */
+            downloadMbit?: number;
+            /** @description Speed a device can send with, in Mbit/s. Empty is not limited */
+            uploadMbit?: number;
+        };
+        /** @description Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty */
+        Ups: {
+            /**
+             * @description Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+             * @enum {string}
+             */
+            connection?: "usb" | "network";
+            /**
+             * @description Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
+             * @default usbhid-ups
+             * @enum {string}
+             */
+            driver: "usbhid-ups" | "nutdrv_qx";
+            /** @description Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out */
+            server?: string;
+            /** @description Name of the UPS at that machine. Empty means ups */
+            name?: string;
+            /** @description User name at that machine. Often not needed */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password at that machine
+             */
+            password?: string;
+            /** @description Shut down when the battery has this much left or less. Empty means 20 */
+            shutdownPercent?: number;
+            /** @description Shut down when the battery lasts this long or shorter. Empty means 5 */
+            shutdownMinutes?: number;
+            /** @description Never shut down */
+            onlyWarn?: boolean;
+            /** @description Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too */
+            keepOutlets?: boolean;
+        };
+        /** @description Settings of a mobile connection (4G or 5G) */
+        MobileSettings: {
+            /** @description Access point name from the mobile provider, such as internet. Empty lets the modem choose */
+            apn?: string;
+            /**
+             * Format: password
+             * @description PIN of the SIM card. It is tried only while the card allows three tries
+             */
+            pin?: string;
+            /** @description Also connect to other networks abroad. This can be expensive */
+            roaming?: boolean;
+            /** @description Connect only while the other internet connections are out. Uses no data before, and takes over about half a minute later */
+            onDemand?: boolean;
+            /** @description Also take over while this monitor is down. Without it, the mobile connection takes over when no other connection has a link */
+            monitor?: string;
+        };
+        MobileStatus: {
+            /** @description Interface */
+            name: string;
+            /** @description What the modem does, such as connected, waiting or searching */
+            state: string;
+            connected: boolean;
+            /** @description Internet traffic goes over this connection now */
+            active: boolean;
+            /** @description Maker and model of the modem */
+            model?: string;
+            /** @description Mobile network */
+            operator?: string;
+            /** @description Such as 4G or 5G */
+            technology?: string;
+            signalPercent?: number;
+            address?: string;
+            /** @description Why it does not work */
+            error?: string;
+        };
+        UpsStatus: {
+            /** @description False when no UPS is set up */
+            configured: boolean;
+            /** @description The UPS gives its state */
+            answers: boolean;
+            /** @description The power is out */
+            onBattery?: boolean;
+            batteryPercent?: number;
+            /** @description How long the battery lasts */
+            runtimeSeconds?: number;
+            loadPercent?: number;
+            /** Format: double */
+            inputVoltage?: number;
+            /** @description The UPS asks for a new battery */
+            replaceBattery?: boolean;
+            /** @description Maker and model */
+            model?: string;
+            /** @description The firewall is about to shut down */
+            shuttingDown?: boolean;
+            /** @description Why the UPS does not answer */
+            error?: string;
+        };
+        LinkNeighbor: {
+            /** @description Port of this firewall */
+            interface: string;
+            /** @description Name of the switch or device at the other end */
+            system?: string;
+            systemDescription?: string;
+            /** @description Port at the other end */
+            port?: string;
+            portDescription?: string;
+            /** @description What the device calls itself, often its hardware address */
+            address?: string;
+            /** @description What it is, such as bridge or router */
+            kinds?: string[];
+        };
         DynamicDns: {
             /** @description Name to keep up to date, such as home.example.com */
             hostname: string;
@@ -3011,9 +3191,10 @@ export interface components {
              * @description What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
              *     a configuration that could not be applied, service is a service that stopped, commit is a new
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
-             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+             *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -4266,6 +4447,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMobileStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mobile connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLinkNeighbors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neighbors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkNeighbor"][];
                 };
             };
             default: components["responses"]["Error"];

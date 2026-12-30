@@ -66,6 +66,7 @@ Connection and packet marks are shared, so always set them with a mask:
 | `0x00070000` | Inspection |
 | `0x00300000` | Whether the app of a connection is known |
 | `0x00003fff` | The app of a packet on its way through the forward chain |
+| `0x00800000` | Packets of devices with a speed limit, which skip the fast path |
 | `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
 
 A feature that needs to know about every configuration, for example to request

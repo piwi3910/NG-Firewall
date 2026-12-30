@@ -36,6 +36,7 @@ install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
+install -Dm755 packaging/files/ups-cut "$root/usr/lib/systemd/system-shutdown/ngfw-ups"
 install -Dm755 packaging/files/cloudflared-net "$root/usr/lib/ngfw/cloudflared-net"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
 install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/60-ngfw.conf"
@@ -56,12 +57,12 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), dbus, nut-server, modemmanager, polkitd, usb-modeswitch, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
  Runs a Debian machine as a firewall: zones, policies, shared address objects,
- NAT, VPN, VLANs, bridges, tunnels, PPPoE, routing protocols, DHCP, DNS, time,
+ NAT, VPN, VLANs, bridges, tunnels, PPPoE, mobile connections, routing protocols, DHCP, DNS, time,
  reverse proxy and certificates.
  .
  Installing the package changes nothing on the network of the machine until
@@ -77,9 +78,11 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		for unit in haproxy unbound igmpproxy; do
-			systemctl disable --now "$unit.service" || true
+		for unit in haproxy.service unbound.service igmpproxy.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target; do
+			systemctl disable --now "$unit" || true
 		done
+		# ngfwd starts this one again when it has a modem to look after.
+		systemctl disable ModemManager.service || true
 	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service

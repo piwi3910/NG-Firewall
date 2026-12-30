@@ -206,6 +206,35 @@ def modules(con, token):
     wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
 
 
+def backup(con, token):
+    """The programs for a modem and a UPS run only while something uses them."""
+    units = "ngfw-ups.service", "ngfw-ups-driver.service", "ModemManager.service"
+    def on(c):
+        c["ups"] = {"connection": "usb"}
+        c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"onDemand": True}})
+        next(i for i in c["interfaces"] if i["type"] == "ethernet")["lldp"] = True
+    code, out = con.run("pgrep 'upsd|usbhid-ups|ModemManager|nut-'")
+    assert code != 0, "runs without a need: " + out
+    change(token, on)
+    try:
+        for cmd in ("systemctl is-active ngfw-ups ModemManager", "journalctl -b -u ngfw-ups-driver | grep -i 'no matching HID UPS found'", "ss -Hltn sport = :3493 | grep 127.0.0.1"):
+            wait(cmd, lambda: con.run(cmd)[0] == 0, 60)
+        wait("the state of the UPS", lambda: "error" in api("GET", "/status/ups", token=token), 30)
+        wait("the modem service", lambda: "no modem with" in api("GET", "/status/mobile", token=token)[0].get("error", ""), 60)
+        assert isinstance(api("GET", "/status/lldp", token=token), list)
+    except Exception:
+        print(con.run("systemctl status --no-pager " + " ".join(units))[1], api("GET", "/status/mobile", token=token), api("GET", "/status/ups", token=token))
+        raise
+    def off(c):
+        c.pop("ups")
+        c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "wwan0"]
+        for i in c["interfaces"]:
+            i.pop("lldp", None)
+    change(token, off)
+    code, out = con.run("pgrep 'upsd|usbhid-ups|ModemManager'")
+    assert code != 0, "still runs: " + out
+
+
 def on_again(c):
     c["ips"] = {"enabled": True}
     c["policies"][0]["ips"] = "block"
@@ -366,6 +395,7 @@ def main():
         answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
         assert answer.returncode == 0, answer.stdout + answer.stderr
 
+        backup(con, token)
         modules(con, token)
 
         # Rules are in force before the service runs, also after a restart.

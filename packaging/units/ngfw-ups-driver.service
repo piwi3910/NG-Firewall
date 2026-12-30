@@ -1,0 +1,27 @@
+[Unit]
+Description=Driver of the UPS of NG Firewall
+ConditionPathExists=/etc/ngfw/generated/ups.conf
+StartLimitIntervalSec=0
+
+[Service]
+Environment=NUT_CONFPATH=/etc/ngfw/generated NUT_STATEPATH=/run/ngfw-ups NUT_ALTPIDPATH=/run/ngfw-ups
+# The first line of the driver setting names the program.
+ExecStart=/bin/sh -c 'exec "/usr/lib/nut/$$(sed -n "s/.*driver = \\"\\(.*\\)\\"/\\1/p" /etc/ngfw/generated/ups.conf)" -a ups -F'
+Restart=always
+# Also when no UPS is connected.
+RestartSec=15
+# udev gives the group nut access to the UPS.
+User=nut
+Group=nut
+RuntimeDirectory=ngfw-ups
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-usb_device rw
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

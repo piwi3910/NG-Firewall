@@ -27,6 +27,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
@@ -35,6 +36,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -121,6 +123,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	defer decisions.Flush()
 	decisions.App = names.Name
+	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
+	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
 	cert, err := certificate(o.state)
 	if err != nil {

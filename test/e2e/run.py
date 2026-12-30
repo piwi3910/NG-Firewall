@@ -1183,6 +1183,160 @@ def t_shaping():
     assert speed_mbit("lan") > 35, "still slow"
 
 
+def t_limits():
+    "each device keeps to its own speed limit, in both directions, off the fast path"
+    sh("ip addr add 192.168.1.11/24 dev trunk", "lan")
+    try:
+        mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+        def f(c):
+            c["devices"] = [{"name": "tablet", "macs": [mac]}]
+            c["deviceLimits"] = [{"name": "kids", "devices": ["tablet"], "with": ["outside"], "downloadMbit": 30, "uploadMbit": 10}]
+        commit(f)
+        up, down = speed_mbit("lan"), speed_mbit("lan", "-R")
+        assert 7 < up < 11 and 21 < down < 32, f"up {up:.1f}, down {down:.1f} Mbit/s"
+        # With a limit on the zone each address has its own share.
+        def g(c):
+            c["deviceLimits"] = [{"name": "all", "zones": ["inside"], "downloadMbit": 30, "uploadMbit": 10}]
+        commit(g)
+        got = []
+        for port in (5202, 5203):
+            spawn(["iperf3", "-s", "-1", "-p", str(port)], "wan", f"iperf-{port}")
+            wait(lambda: f":{port}" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+        def run(a, port):
+            r = json.loads(sh(f"iperf3 -c 203.0.113.1 -B {a} -p {port} -t 4 -O 1 -R -J", "lan", timeout=60).stdout)
+            got.append(r["end"]["sum_received"]["bits_per_second"] / 1e6)
+        ts = [threading.Thread(target=run, args=x) for x in (("192.168.1.10", 5202), ("192.168.1.11", 5203))]
+        for t in ts: t.start()
+        for t in ts: t.join()
+        assert len(got) == 2 and all(20 < x < 32 for x in got), got
+        assert speed_mbit("guest") > 50, "the guest is slow too"
+    finally:
+        commit(lambda c: c.update(deviceLimits=[], devices=[]))
+        sh("ip addr del 192.168.1.11/24 dev trunk", "lan")
+    assert speed_mbit("lan") > 50, "still slow"
+
+
+def nut(ns, state):
+    """Runs the UPS server from the generated files, with a UPS that is a file."""
+    d = f"{tmp}/nut"
+    if not os.path.exists(d):
+        shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
+        conf = open(f"{d}/ups.conf").read()
+        assert '"usbhid-ups"' in conf, conf
+        open(f"{d}/ups.conf", "w").write(conf.replace("usbhid-ups", "dummy-ups").replace('"auto"', f'"{d}/ups.seq"'))
+    open(f"{d}/new", "w").write("".join(f"{k}: {v}\n" for k, v in state.items()) + "TIMER 1\n")
+    os.rename(f"{d}/new", f"{d}/ups.seq")
+    os.environ.update(NUT_CONFPATH=d, NUT_STATEPATH=d, NUT_ALTPIDPATH=d)
+    return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
+
+
+def t_ups():
+    "a power cut is noticed through the UPS, and the firewall shuts down before the battery is empty"
+    def f(c):
+        c["ups"] = {"connection": "usb", "driver": "usbhid-ups"}
+        c["monitors"] = [{"name": "power", "type": "ups", "target": "", "intervalSeconds": 2, "failures": 1}]
+    commit(f)
+    ups, kinds = lambda: api("GET", "/status/ups"), lambda: [e["kind"] for e in api("GET", "/status/alerts")]
+    ps = nut("fw", {"ups.status": "OL", "battery.charge": "90", "battery.runtime": "1800", "device.model": "Test 700"})
+    def change(**new):
+        for p in ps:
+            p.terminate(); p.wait()
+        ps[:] = nut("fw", {"battery.runtime": "1800", "device.model": "Test 700", **{k.replace("_", "."): v for k, v in new.items()}})
+    try:
+        s = wait(lambda: ups()["answers"] and ups(), "the UPS", 30)
+        assert s["batteryPercent"] == 90 and s["model"] == "Test 700" and not s["onBattery"], s
+        change(ups_status="OB DISCHRG", battery_charge="60")
+        wait(lambda: ups().get("onBattery"), "the power cut", 30)
+        wait(lambda: "power-down" in kinds(), "the alert")
+        wait(lambda: not api("GET", "/status/monitors")[0]["up"], "the monitor", 20)
+        assert "power-shutdown" not in kinds() and not ups().get("shuttingDown")
+        change(ups_status="OB DISCHRG", battery_charge="15")
+        wait(lambda: ups().get("shuttingDown"), "the shutdown", 30)
+        assert "power-shutdown" in kinds()
+        change(ups_status="OL CHRG", battery_charge="16")
+        wait(lambda: "power-up" in kinds() and not ups().get("shuttingDown"), "the return of the power", 30)
+    finally:
+        for p in ps:
+            p.terminate()
+        commit(lambda c: (c.pop("ups", None), c.update(monitors=[])))
+    assert not ups()["configured"]
+
+
+def t_mobile():
+    "a mobile connection takes over when the main one is out, on demand, and gives back"
+    sh("ip link add wwan0 netns fw type veth peer name cell0 netns wan")
+    sh("ip addr add 100.64.9.1/24 dev cell0", "wan"); sh("ip link set cell0 up", "wan")
+    listen("wan", 8112, "main-line")
+    test = listen("wan", 8113, "provider")
+    modem = subprocess.Popen([f"{bins}/fakemodem"], stdout=open(f"{tmp}/fakemodem.log", "ab"), stderr=subprocess.STDOUT); procs.append(modem)
+    said = lambda: open(f"{tmp}/fakemodem.log").read()
+    state, far = lambda: api("GET", "/status/mobile")[0], "198.51.100.7"
+    def f(c):
+        c["monitors"] = [{"name": "provider", "type": "tcp", "target": "203.0.113.1", "port": 8113, "interface": "wan0", "intervalSeconds": 2, "failures": 2}]
+        c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"apn": "internet", "pin": "1111", "monitor": "provider"}})
+        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("wwan0")
+    commit(f)
+    # A wrong PIN is tried once only.
+    wait(lambda: "refused" in state().get("error", ""), "the refusal", 20)
+    time.sleep(5)
+    assert said().count("pin 1111") == 1 and "protect" in state()["error"], state()
+    m = lambda c: next(i for i in c["interfaces"] if i["name"] == "wwan0")["mobile"]
+    commit(lambda c: m(c).update(pin="1234"))
+    time.sleep(3)
+    assert "pin 1234" not in said(), "a card with two tries left was put at risk"
+    modem.terminate(); modem.wait()
+    modem = subprocess.Popen([f"{bins}/fakemodem"], stdout=open(f"{tmp}/fakemodem.log", "ab"), stderr=subprocess.STDOUT); procs.append(modem)
+    s = wait(lambda: state()["connected"] and state(), "the mobile connection", 40)
+    assert s["technology"] == "4G" and s["operator"] == "Test Mobile" and not s["active"], s
+    assert "connect internet false" in said()
+    assert seen_as("lan", far, 80) == "203.0.113.2", "the mobile connection is used too early"
+    # The provider has trouble, while the link stays.
+    old = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c", f"import socket,time; s=socket.create_connection(('{far}',8112)); time.sleep(300)"]); procs.append(old)
+    test.terminate(); test.wait()
+    wait(lambda: state()["active"] and seen_as("lan", far, 80) == "100.64.9.2", "the takeover", 40)
+    assert not sh(f"conntrack -L -p tcp --dport 8112", "fw", check=False).stdout.strip(), "an old connection hangs"
+    assert "mobile-down" in [e["kind"] for e in api("GET", "/status/alerts")]
+    test = listen("wan", 8113, "provider")
+    wait(lambda: seen_as("lan", far, 80) == "203.0.113.2", "the return", 40)
+    # On demand, the modem stays off until the link of the main line goes.
+    commit(lambda c: m(c).update(onDemand=True))
+    wait(lambda: "disconnect" in said() and state()["state"] == "waiting" and not state()["connected"], "the modem to wait", 20)
+    sh("ip link set eth0 down", "wan")
+    try:
+        wait(lambda: seen_as("lan", far, 80) == "100.64.9.2", "the takeover on demand", 60)
+    finally:
+        sh("ip link set eth0 up", "wan")
+        sh("ip -6 addr add 2001:db8:1::1/64 dev eth0", "wan", check=False)
+        sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan", check=False)
+        sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan", check=False)
+    wait(lambda: seen_as("lan", far, 80) == "203.0.113.2", "the return", 40)
+    def g(c):
+        c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "wwan0"]
+        z = next(z for z in c["zones"] if z["name"] == "outside"); z["interfaces"].remove("wwan0")
+        c["monitors"] = []
+    commit(g)
+    wait(lambda: "100.64.9.2" not in sh("ip addr show wwan0", "fw").stdout, "the end of the connection", 20)
+    assert not api("GET", "/status/mobile")
+
+
+def t_lldp():
+    "the firewall shows which switch is at a port"
+    commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").update(lldp=True))
+    n = run_networkd()
+    tlv = lambda kind, d: f"{kind << 9 | len(d):04x}" + d.hex()
+    frame = "0180c200000e" + "020000000001" + "88cc" + tlv(1, b"\x04\x02\0\0\0\0\x01") + tlv(2, b"\x05port7") + tlv(3, b"\0\x78") + tlv(4, b"Office") + tlv(5, b"switch1") + tlv(7, b"\0\x14\0\x04") + "0000"
+    send = f"import socket; s=socket.socket(17,3); s.bind(('trunk',0)); s.send(bytes.fromhex('{frame}').ljust(60,bytes(1)))"
+    try:
+        def there():
+            sh(f'python3 -c "{send}"', "lan")
+            return api("GET", "/status/lldp")
+        l = wait(there, "the switch", 40)
+        assert l[0]["system"] == "switch1" and l[0]["interface"] == "lan0" and l[0]["port"] == "port7" and l[0]["portDescription"] == "Office" and l[0]["kinds"] == ["bridge"], l
+    finally:
+        n.terminate(); n.wait()
+        commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").pop("lldp"))
+
+
 MDNS = """
 import socket, struct, sys, time
 me, how = sys.argv[1], sys.argv[2]
@@ -1718,6 +1872,11 @@ def speed():
     wait(ready, "ngfwd", 60)
     measure("Rules for every packet")
     fwd.terminate(); fwd.wait()
+    # Modems are found over D-Bus. The bus of the machine stays out of it.
+    os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={tmp}/bus"
+    open(f"{tmp}/bus.conf", "w").write(f"<busconfig><listen>unix:path={tmp}/bus</listen><auth>EXTERNAL</auth><policy context='default'><allow send_destination='*'/><allow receive_sender='*'/><allow own='*'/></policy></busconfig>")
+    if shutil.which("dbus-daemon"):
+        spawn(["dbus-daemon", "--nofork", f"--config-file={tmp}/bus.conf"], "fw", "dbus")
     fwd = start(fast)
     wait(ready, "ngfwd", 60)
 
@@ -1777,7 +1936,9 @@ try:
         if only and t is not t_basic and name[2:] not in only:
             continue
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
-        missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
+            lacks = "recent networkctl"
+        missing = [b for b in {t_mobile: ("fakemodem",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
@@ -1803,7 +1964,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "echo", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "echo", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

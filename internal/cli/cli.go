@@ -20,6 +20,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // CLI runs commands against the API.
@@ -312,6 +313,82 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			fmt.Fprintln(w, "POLICY\tNEW CONNECTIONS")
 			for _, p := range s {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
+			}
+		})
+	case "lldp":
+		var s []api.LinkNeighbor
+		r, err := c.Client.GetLinkNeighbors(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "INTERFACE\tCONNECTED TO\tITS PORT\tKIND\tADDRESS")
+			for _, n := range s {
+				port := model.Str(n.PortDescription)
+				if port == "" {
+					port = model.Str(n.Port)
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", n.Interface, model.Str(n.System), port, strings.Join(model.List(n.Kinds), ", "), model.Str(n.Address))
+			}
+		})
+	case "mobile":
+		var s []api.MobileStatus
+		r, err := c.Client.GetMobileStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "INTERFACE\tSTATE\tIN USE\tNETWORK\tSIGNAL\tADDRESS\tPROBLEM")
+			for _, m := range s {
+				used, signal := "no", ""
+				if m.Active {
+					used = "yes"
+				}
+				if m.SignalPercent != nil {
+					signal = fmt.Sprintf("%d%%", *m.SignalPercent)
+				}
+				network := strings.TrimSpace(model.Str(m.Operator) + " " + model.Str(m.Technology))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m.Name, m.State, used, network, signal, model.Str(m.Address), model.Str(m.Error))
+			}
+		})
+	case "ups":
+		var s api.UpsStatus
+		r, err := c.Client.GetUpsStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		if !s.Configured {
+			fmt.Fprintln(c.Out, "No UPS is set up.")
+			return nil
+		}
+		c.table(func(w io.Writer) {
+			line := func(k string, v any) { fmt.Fprintf(w, "%s\t%v\n", k, v) }
+			if s.Model != nil {
+				line("Model", *s.Model)
+			}
+			if s.Error != nil {
+				line("Problem", *s.Error)
+			}
+			if s.OnBattery != nil {
+				line("Power", map[bool]string{false: "on", true: "out"}[*s.OnBattery])
+			}
+			if s.BatteryPercent != nil {
+				line("Battery", fmt.Sprintf("%d%%", *s.BatteryPercent))
+			}
+			if s.RuntimeSeconds != nil {
+				line("Lasts", fmt.Sprintf("%d minutes", *s.RuntimeSeconds/60))
+			}
+			if s.LoadPercent != nil {
+				line("Load", fmt.Sprintf("%d%%", *s.LoadPercent))
+			}
+			if s.InputVoltage != nil {
+				line("Input", fmt.Sprintf("%g V", *s.InputVoltage))
+			}
+			if model.Bool(s.ReplaceBattery) {
+				line("Battery state", "needs a new battery")
+			}
+			if model.Bool(s.ShuttingDown) {
+				line("Firewall", "shutting down")
 			}
 		})
 	case "monitors":
