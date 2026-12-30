@@ -80,6 +80,7 @@ const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting
 // features check the parts of the configuration that have their own file.
 var features = []func(v *checker){
 	(*checker).vpn,
+	(*checker).access,
 }
 
 // Validate lists everything that prevents c from being committed.

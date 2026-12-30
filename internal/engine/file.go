@@ -44,25 +44,28 @@ func (e *Engine) writeFile(c model.Config) error {
 	return store.Write(e.path(ConfigFile), []byte(fileHeader+text), 0o600)
 }
 
-// readFile also tells whether the firewall had to make keys, which then have
-// to be written to the file.
-func (e *Engine) readFile() (c model.Config, made bool, err error) {
+// readFile also makes missing keys, so the file has to be written afterwards.
+func (e *Engine) readFile() (model.Config, error) {
+	var c model.Config
 	b, err := os.ReadFile(e.path(ConfigFile))
 	if err != nil {
-		return c, false, err
+		return c, err
 	}
 	t, err := conf.Parse(string(b))
 	if err != nil {
-		return c, false, err
+		return c, err
 	}
 	if c, err = e.fromTree(t); err != nil {
-		return c, false, err
+		return c, err
 	}
-	made = model.MakeSecrets(&c)
+	model.MakeSecrets(&c)
+	if _, err := hashPasswords(&c); err != nil {
+		return c, err
+	}
 	if p := model.Validate(c); len(p) > 0 {
-		return c, made, Problems(p)
+		return c, Problems(p)
 	}
-	return c, made, nil
+	return c, nil
 }
 
 // fromTree also opens sealed secrets.
@@ -84,7 +87,7 @@ func (e *Engine) fromTree(t conf.Tree) (model.Config, error) {
 
 // followFile takes over changes made in the file while the service was down.
 func (e *Engine) followFile() error {
-	c, made, err := e.readFile()
+	c, err := e.readFile()
 	if errors.Is(err, fs.ErrNotExist) {
 		return e.writeFile(e.running.Config)
 	}
@@ -112,10 +115,9 @@ func (e *Engine) followFile() error {
 		return err
 	}
 	e.running = next
-	if made {
-		if err := e.writeFile(c); err != nil {
-			return err
-		}
+	// Passwords that were typed into the file must not stay readable there.
+	if err := e.writeFile(c); err != nil {
+		return err
 	}
 	slog.Info("loaded the changed configuration file", "version", next.Version)
 	if untouched {

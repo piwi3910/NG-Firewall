@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 
@@ -196,3 +197,30 @@ func secrets(n *Node, at map[string]any, path []string, f func([]string, string)
 	}
 	return nil
 }
+
+// Summary is the one-line description of an API operation.
+func Summary(operation string) string {
+	if s, ok := summaries()[strings.ToLower(operation)]; ok {
+		return s
+	}
+	return operation
+}
+
+var summaries = sync.OnceValue(func() map[string]string {
+	var doc struct {
+		Paths map[string]map[string]struct {
+			OperationID string `yaml:"operationId"`
+			Summary     string
+		}
+	}
+	if err := yaml.Unmarshal(apispec.YAML, &doc); err != nil {
+		panic(err)
+	}
+	out := map[string]string{}
+	for _, p := range doc.Paths {
+		for _, o := range p {
+			out[strings.ToLower(o.OperationID)] = o.Summary
+		}
+	}
+	return out
+})

@@ -107,6 +107,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 	for _, p := range c.Policies {
 		n.line("  counter policy_%s { }", p.Name)
 	}
+	n.userSets()
 	n.antiSpoof()
 	n.input(zones)
 	n.forward(zones, len(fastPath) > 0)
@@ -152,6 +153,7 @@ func UpdateSets(c model.Config, contents objects.Contents) string {
 			}
 		}
 	}
+	updateUserSets(&b, c, contents)
 	return b.String()
 }
 
@@ -264,7 +266,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		if model.Bool(p.Disabled) || !slices.Contains(pairs, pair{p.From, p.To}) {
 			continue
 		}
-		n.line("  chain policy_%s {", p.Name)
+		n.line("  chain %s {", n.userGate(p))
 		verdict := fmt.Sprintf("counter name policy_%s ", p.Name)
 		if model.Bool(p.Log) {
 			verdict += fmt.Sprintf(`log prefix "ngfw policy=%s action=%s " `, p.Name, p.Action)
