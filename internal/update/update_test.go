@@ -230,3 +230,26 @@ apt-daily.service loaded failed failed Daily
 		t.Error(got)
 	}
 }
+
+func TestRestartWhileTheMachineStops(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	for _, x := range []struct {
+		reboot, state string
+		ok            bool
+	}{
+		{"exit 0", "running", true},
+		{"kill -TERM $$", "running", true},
+		{"exit 1", "stopping", true},
+		{"exit 1", "running", false},
+		{"exit 1", "degraded", false},
+	} {
+		script := "#!/bin/sh\nif [ $1 = reboot ]; then " + x.reboot + "; fi\necho " + x.state + "\nexit 1\n"
+		if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := restart(); (err == nil) != x.ok {
+			t.Errorf("%s, %s: %v", x.reboot, x.state, err)
+		}
+	}
+}
