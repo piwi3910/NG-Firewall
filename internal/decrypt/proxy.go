@@ -1,0 +1,656 @@
+package decrypt
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+const (
+	// helloWithin is how long to wait for a client that says nothing. Then it
+	// may be a protocol where the server speaks first.
+	helloWithin     = 3 * time.Second
+	handshakeWithin = 15 * time.Second
+	learnedFor      = 24 * time.Hour
+	maxLearned      = 10_000
+	// An app that checks the certificate itself closes the connection at once
+	// and says nothing. Browsers do that too now and then, so it has to happen
+	// a few times.
+	silentWithin  = 2 * time.Second
+	silentRefusal = 3
+	// halfOpenFor is how long one side may go on after the other is done.
+	halfOpenFor = time.Hour
+	maxOpen     = 16_384
+	bufferSize  = 32 << 10
+	maxReports  = 4096
+)
+
+const (
+	reasonNotTLS    = "it is not encrypted with TLS"
+	reasonHost      = "the site is an exception"
+	reasonKnown     = "the service is known to refuse decryption"
+	reasonEV        = "the site has an extended validation certificate"
+	reasonRefused   = "the app does not accept the certificate of this firewall"
+	reasonClient    = "the server asks for a certificate of the device"
+	reasonHandshake = "the server and this firewall have no way of encryption in common"
+	reasonLeft      = "the device ended the connection before it was encrypted"
+	reasonUntrusted = "the certificate of the server is not trusted"
+	reasonNoAnswer  = "the server does not answer"
+)
+
+// refusal says what is left alone: a server for one device, because an app there
+// refused, or for all of them, because of the server itself. That holds only for
+// the address of the server. A device can ask a server of its own for any name.
+type refusal struct{ source, address, host string }
+
+type learned struct {
+	reason string
+	until  time.Time
+	silent int // refusals so far, when that is not certain yet
+}
+
+type rendezvous struct{ from, to netip.AddrPort }
+
+// Proxy decrypts the connections that the firewall rules send to it.
+type Proxy struct {
+	settings  atomic.Pointer[chooser]
+	issuer    *issuer // devices trust this one
+	untrusted *issuer // nobody trusts this one
+	roots     *x509.CertPool
+	buffers   sync.Pool
+	slots     chan struct{}
+
+	open                       atomic.Int64
+	decrypted, passed, stopped atomic.Int64
+
+	mu      sync.Mutex
+	learned map[refusal]learned
+	waiting map[rendezvous]chan *net.TCPConn
+	reports chan Report
+
+	// These differ in tests, which have no firewall rules.
+	original func(*net.TCPConn) (netip.AddrPort, error)
+	marks    func(from, to netip.AddrPort) (marks, error)
+	through  func(ctx context.Context, from, to netip.AddrPort, mark uint32) (client, server *net.TCPConn, err error)
+}
+
+// New creates a proxy with the authority in PEM format.
+func New(s Settings, authority []byte) (*Proxy, error) {
+	ca, key, err := ParseAuthority(authority)
+	if err != nil {
+		return nil, err
+	}
+	p := &Proxy{
+		slots: make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
+		reports: make(chan Report, maxReports), original: originalDest, marks: connectionMarks,
+	}
+	p.buffers.New = func() any { b := make([]byte, bufferSize); return &b }
+	p.through = p.kernel
+	if p.issuer, err = newIssuer(ca, key); err != nil {
+		return nil, err
+	}
+	// Where the certificate of a server is not in order, the client gets one
+	// from an authority that it cannot know, so it warns or refuses as it
+	// would without us.
+	b, err := NewAuthority("untrusted server")
+	if err != nil {
+		return nil, err
+	}
+	if ca, key, err = ParseAuthority(b); err != nil {
+		return nil, err
+	}
+	if p.untrusted, err = newIssuer(ca, key); err != nil {
+		return nil, err
+	}
+	if p.roots, err = x509.SystemCertPool(); err != nil {
+		return nil, err
+	}
+	p.Configure(s)
+	return p, nil
+}
+
+// Configure changes the settings for new connections.
+func (p *Proxy) Configure(s Settings) { p.settings.Store(newChooser(s)) }
+
+// Accept serves clients that arrive at l until it is closed.
+func (p *Proxy) Accept(l net.Listener, mark uint32) error {
+	for {
+		c, err := l.Accept()
+		if errors.Is(err, net.ErrClosed) {
+			return nil
+		} else if err != nil {
+			// Such as no more file descriptors.
+			slog.Warn("cannot accept a connection", "error", err)
+			time.Sleep(50 * time.Millisecond)
+			continue
+		}
+		p.slots <- struct{}{}
+		go func() {
+			defer func() { <-p.slots }()
+			p.open.Add(1)
+			defer p.open.Add(-1)
+			p.serve(c.(*net.TCPConn), mark)
+		}()
+	}
+}
+
+// AcceptClear takes the connections of the client's half and hands them to who
+// waits for them.
+func (p *Proxy) AcceptClear(l *net.TCPListener) error {
+	for {
+		c, err := l.AcceptTCP()
+		if errors.Is(err, net.ErrClosed) {
+			return nil
+		} else if err != nil {
+			slog.Warn("cannot accept a connection", "error", err)
+			time.Sleep(50 * time.Millisecond)
+			continue
+		}
+		go func() {
+			k := rendezvous{unmap(c.RemoteAddr()), unmap(c.LocalAddr())}
+			select {
+			case p.meet(k) <- c:
+			case <-time.After(connectWithin):
+				_ = c.Close()
+				p.forget(k)
+			}
+		}()
+	}
+}
+
+func (p *Proxy) meet(k rendezvous) chan *net.TCPConn {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	ch := p.waiting[k]
+	if ch == nil {
+		ch = make(chan *net.TCPConn)
+		p.waiting[k] = ch
+	}
+	return ch
+}
+
+func (p *Proxy) forget(k rendezvous) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.waiting, k)
+}
+
+// kernel makes a connection through the firewall rules, and returns both ends.
+func (p *Proxy) kernel(ctx context.Context, from, to netip.AddrPort, mark uint32) (*net.TCPConn, *net.TCPConn, error) {
+	a, err := dialClear(ctx, from, to, mark)
+	if err != nil {
+		return nil, nil, err
+	}
+	k := rendezvous{unmap(a.LocalAddr()), to}
+	defer p.forget(k)
+	select {
+	case b := <-p.meet(k):
+		return a, b, nil
+	case <-time.After(connectWithin):
+		_ = a.Close()
+		return nil, nil, errors.New("the two halves of the proxy do not reach each other")
+	}
+}
+
+// replayed gives back what was already read from a connection.
+type replayed struct {
+	*net.TCPConn
+	first *bytes.Reader
+	last  []byte // the end of what was read
+}
+
+func (r *replayed) Read(b []byte) (int, error) {
+	if r.first.Len() > 0 {
+		return r.first.Read(b)
+	}
+	n, err := r.TCPConn.Read(b)
+	r.last = append(r.last, b[max(0, n-alertSize):n]...)
+	r.last = append(r.last[:0], r.last[max(0, len(r.last)-alertSize):]...)
+	return n, err
+}
+
+const alertSize = 7
+
+// alerted reports whether the last that was read is an alert in the clear.
+// OpenSSL refuses a certificate that way, also where TLS 1.3 wants it encrypted.
+func (r *replayed) alerted() bool {
+	return len(r.last) == alertSize && bytes.HasPrefix(r.last, []byte{21, 3}) && bytes.Equal(r.last[3:6], []byte{0, 2, 2})
+}
+
+// server is an encrypted connection to a server.
+type server struct {
+	*tls.Conn
+	leaf    *x509.Certificate
+	trusted bool
+}
+
+// connect makes an encrypted connection to a server, or says why the client
+// has to do that itself.
+func (p *Proxy) connect(ctx context.Context, raw net.Conn, h hello) (*server, string) {
+	s := &server{}
+	asked := false
+	cfg := &tls.Config{
+		ServerName: h.name, NextProtos: h.protocols, MinVersion: tls.VersionTLS12,
+		// The certificate is checked here. Whether its name is the right one,
+		// the client sees for itself, because it gets the same names.
+		InsecureSkipVerify: true, //nolint:gosec
+		VerifyConnection: func(st tls.ConnectionState) error {
+			s.leaf = st.PeerCertificates[0]
+			between := x509.NewCertPool()
+			for _, c := range st.PeerCertificates[1:] {
+				between.AddCert(c)
+			}
+			_, err := s.leaf.Verify(x509.VerifyOptions{Roots: p.roots, Intermediates: between})
+			s.trusted = err == nil
+			return nil
+		},
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			asked = true
+			return &tls.Certificate{}, nil
+		},
+	}
+	s.Conn = tls.Client(raw, cfg)
+	ctx, cancel := context.WithTimeout(ctx, handshakeWithin)
+	defer cancel()
+	err := s.HandshakeContext(ctx)
+	switch {
+	case asked:
+		return nil, reasonClient
+	case err != nil:
+		return nil, reasonHandshake
+	}
+	return s, ""
+}
+
+func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
+	defer c.Close()
+	from := unmap(c.RemoteAddr())
+	to, err := p.original(c)
+	if err != nil || to == unmap(c.LocalAddr()) {
+		return
+	}
+	set := p.settings.Load()
+	ctx := context.Background()
+	var m marks
+	if set.WayMask != 0 || len(set.Policies) > 0 {
+		if m, err = p.marks(from, to); err != nil {
+			// Without them the connection could leave the wrong way, or go
+			// where no policy allows.
+			slog.Error("the policy of a connection is unknown, so it is refused", "error", err)
+			_ = c.SetLinger(0)
+			return
+		}
+	}
+	report := Report{Source: from.Addr().String(), SourcePort: int(from.Port()), Dest: to.Addr().String(), DestPort: int(to.Port())}
+
+	_ = c.SetReadDeadline(time.Now().Add(helloWithin))
+	h, first, err := readHello(c)
+	if err != nil && !errors.Is(err, errNotTLS) && !errors.Is(err, errShort) {
+		var timeout net.Error
+		if !errors.As(err, &timeout) || !timeout.Timeout() {
+			return // the client left
+		}
+	}
+	var chosen *Policy
+	if set.catalog != nil {
+		// Only a policy that depends on the app is worth waiting for one.
+		candidates := set.candidates(m)
+		report.App, first = set.app(c, first, to.Port(), len(candidates) > 0 && len(set.Policies[candidates[0]].Apps) > 0)
+		if len(candidates) > 0 {
+			chosen = choose(set, candidates, report.App)
+			report.Decision = &Decision{Policy: chosen.Name, Action: chosen.Action, Log: chosen.Log}
+			chosen.learn(ctx, from.Addr())
+			mark = chosen.Mark
+		}
+	}
+	_ = c.SetReadDeadline(time.Time{})
+	client := &replayed{TCPConn: c, first: bytes.NewReader(first)}
+	host := strings.ToLower(strings.TrimSuffix(h.name, "."))
+	report.Host = host
+	if host == "" {
+		host = to.Addr().String()
+	}
+
+	if chosen != nil && chosen.Action != api.PolicyActionAllow {
+		p.report(report)
+		_ = c.SetLinger(0)
+		return
+	}
+	closed := chosen != nil && !chosen.Decrypt // stays as it is, and nobody asked for more
+
+	pass := "" // why the connection is left alone
+	fail := "" // why it cannot be decrypted
+	var s *server
+	switch {
+	case closed:
+	case err != nil:
+		pass = reasonNotTLS
+	case covers(set.ExceptHosts, host):
+		pass = reasonHost
+	case !set.DecryptAll && covers(refusing, host):
+		pass = reasonKnown
+	default:
+		switch why := p.refused(report.Source, report.Dest, host); {
+		case why == reasonEV:
+			if !set.DecryptAll {
+				pass = why
+			}
+		case !set.StopOnFailure:
+			fail = why
+		}
+	}
+
+	way := set.way(m)
+	dial := func() *net.TCPConn {
+		d := net.Dialer{Timeout: connectWithin}
+		if way != 0 {
+			d.Control = func(_, _ string, c syscall.RawConn) error {
+				return control(c, func(fd int) error { return unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_MARK, int(way)) })
+			}
+		}
+		d.SetMultipathTCP(false)
+		up, err := d.DialContext(ctx, family(to.Addr()), to.String())
+		if err != nil {
+			report.Reason = reasonNoAnswer
+			p.report(report)
+			_ = c.SetLinger(0) // the client sees a refusal, not an empty answer
+			return nil
+		}
+		report.Via = unmap(up.LocalAddr()).Addr().String()
+		return up.(*net.TCPConn)
+	}
+	up := dial()
+	if up == nil {
+		return
+	}
+	if pass == "" && fail == "" && !closed {
+		var why string
+		s, why = p.connect(ctx, up, h)
+		if why != "" {
+			fail = why
+			if !set.StopOnFailure {
+				p.learn(report.Dest, host, why)
+			}
+		} else if !set.DecryptAll && s.trusted && isExtendedValidation(s.leaf, host) {
+			pass = reasonEV
+			p.learn(report.Dest, host, reasonEV)
+		}
+		if pass != "" || fail != "" {
+			// The client makes its own connection instead.
+			_ = up.Close()
+			s = nil
+			if fail == "" || !set.StopOnFailure {
+				if up = dial(); up == nil {
+					return
+				}
+			}
+		}
+	}
+	defer up.Close()
+
+	if s == nil {
+		if !closed {
+			report.Result, report.Reason = api.DecryptionResultPassed, pass+fail
+		}
+		if fail != "" && set.StopOnFailure {
+			report.Result = api.DecryptionResultStopped
+			p.report(report)
+			_ = c.SetLinger(0)
+			return
+		}
+		p.report(report)
+		p.join(ctx, client, up, from, to, mark)
+		return
+	}
+
+	maker := p.issuer
+	if !s.trusted {
+		maker = p.untrusted
+	}
+	cert, err := maker.certificate(s.leaf)
+	if err != nil {
+		slog.Error("cannot make a certificate", "host", host, "error", err)
+		return
+	}
+	cfg := &tls.Config{Certificates: []tls.Certificate{*cert}, MinVersion: tls.VersionTLS12, SessionTicketsDisabled: true}
+	if n := s.ConnectionState().NegotiatedProtocol; n != "" {
+		cfg.NextProtos = []string{n}
+	}
+	t := tls.Server(client, cfg)
+	hctx, cancel := context.WithTimeout(ctx, handshakeWithin)
+	err = t.HandshakeContext(hctx)
+	cancel()
+	if err != nil {
+		refused := saysNo(err) || client.alerted()
+		// A client that refuses a certificate in disorder is right.
+		if s.trusted && !set.StopOnFailure {
+			p.refuses(report.Source, host, refused)
+		}
+		report.Result = api.DecryptionResultStopped
+		switch {
+		case !s.trusted:
+			report.Reason = reasonUntrusted
+		case refused:
+			report.Reason = reasonRefused
+		default:
+			report.Reason = reasonLeft
+		}
+		p.report(report)
+		return
+	}
+	report.Result = api.DecryptionResultDecrypted
+	p.report(report)
+	started := time.Now()
+	sent := p.join(ctx, t, s.Conn, from, to, mark)
+	switch {
+	case sent > 0:
+		p.accepts(report.Source, host)
+	case s.trusted && !set.StopOnFailure && time.Since(started) < silentWithin:
+		p.refuses(report.Source, host, false)
+	}
+}
+
+// saysNo reports whether a client refused with a message, and not only by
+// closing the connection.
+func saysNo(err error) bool {
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "remote error"
+}
+
+func (p *Proxy) refused(source, address, host string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, k := range []refusal{{address: address, host: host}, {source: source, host: host}} {
+		if l, ok := p.learned[k]; ok && time.Now().Before(l.until) && (l.silent == 0 || l.silent >= silentRefusal) {
+			return l.reason
+		}
+	}
+	return ""
+}
+
+func (p *Proxy) learn(address, host, reason string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.keep(refusal{address: address, host: host}, learned{reason: reason})
+}
+
+func (p *Proxy) keep(k refusal, l learned) {
+	now := time.Now()
+	if len(p.learned) >= maxLearned {
+		for k, l := range p.learned {
+			if now.After(l.until) {
+				delete(p.learned, k)
+			}
+		}
+		if len(p.learned) >= maxLearned {
+			clear(p.learned)
+		}
+	}
+	l.until = now.Add(learnedFor)
+	p.learned[k] = l
+}
+
+// refuses notes that a client did not accept our certificate.
+func (p *Proxy) refuses(source, host string, certain bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	k := refusal{source: source, host: host}
+	l := learned{reason: reasonRefused}
+	if !certain {
+		l.silent = p.learned[k].silent + 1
+	}
+	p.keep(k, l)
+}
+
+func (p *Proxy) accepts(source, host string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.learned, refusal{source: source, host: host})
+}
+
+// Forget makes the proxy try everything again.
+func (p *Proxy) Forget() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	clear(p.learned)
+}
+
+// Status tells how the proxy is doing.
+func (p *Proxy) Status() api.DecryptionStatus {
+	out := api.DecryptionStatus{
+		Running: true, Connections: int(p.open.Load()), Decrypted: p.decrypted.Load(), Passed: p.passed.Load(), Stopped: p.stopped.Load(),
+		Learned: []api.DecryptionRefusal{},
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for k, l := range p.learned {
+		if time.Now().After(l.until) || l.silent > 0 && l.silent < silentRefusal {
+			continue
+		}
+		r := api.DecryptionRefusal{Host: k.host, Reason: l.reason, Until: l.until}
+		if k.source != "" {
+			r.Source = &k.source
+		}
+		if k.address != "" {
+			r.Address = &k.address
+		}
+		out.Learned = append(out.Learned, r)
+	}
+	slices.SortFunc(out.Learned, func(a, b api.DecryptionRefusal) int { return b.Until.Compare(a.Until) })
+	return out
+}
+
+func (p *Proxy) report(r Report) {
+	r.Time = time.Now()
+	switch r.Result {
+	case api.DecryptionResultDecrypted:
+		p.decrypted.Add(1)
+	case api.DecryptionResultPassed:
+		p.passed.Add(1)
+	case api.DecryptionResultStopped:
+		p.stopped.Add(1)
+	}
+	for {
+		select {
+		case p.reports <- r:
+			return
+		default:
+		}
+		select {
+		case <-p.reports: // nobody listens, so the oldest makes room
+		default:
+		}
+	}
+}
+
+// half is one side of a connection that can stop sending and still receive.
+type half interface {
+	net.Conn
+	CloseWrite() error
+}
+
+// join sends everything between client and server through the firewall rules,
+// until both are done. It returns how much the client sent.
+func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.AddrPort, mark uint32) int64 {
+	a, b, err := p.through(ctx, from, to, mark)
+	if err != nil {
+		slog.Error("cannot pass on a connection", "error", err)
+		return 1 // not the fault of the client
+	}
+	// When one side breaks, all of it ends. Without the reset, the port could
+	// not be used again for a while.
+	end := func() {
+		for _, c := range []*net.TCPConn{a, b} {
+			_ = c.SetLinger(0)
+			_ = c.Close()
+		}
+		_ = client.Close()
+		_ = server.Close()
+	}
+	defer end()
+	var sent int64
+	var wg sync.WaitGroup
+	var once sync.Once
+	late := (*time.Timer)(nil)
+	defer func() {
+		if late != nil {
+			late.Stop()
+		}
+	}()
+	for _, x := range []struct {
+		to, from half
+		n        *int64
+	}{{a, client, &sent}, {server, b, nil}, {b, server, nil}, {client, a, nil}} {
+		wg.Go(func() {
+			n, err := p.copy(x.to, x.from)
+			if x.n != nil {
+				*x.n = n
+			}
+			if err != nil {
+				end()
+				return
+			}
+			_ = x.to.CloseWrite()
+			once.Do(func() { late = time.AfterFunc(halfOpenFor, end) })
+		})
+	}
+	wg.Wait()
+	return sent
+}
+
+func (p *Proxy) copy(to io.Writer, from io.Reader) (int64, error) {
+	var n int64
+	if r, ok := from.(*replayed); ok {
+		var err error
+		if n, err = r.first.WriteTo(to); err != nil {
+			return n, err
+		}
+		from = r.TCPConn
+	}
+	if _, ok := from.(*net.TCPConn); ok {
+		if t, ok := to.(*net.TCPConn); ok {
+			m, err := t.ReadFrom(from) // the kernel moves the data
+			return n + m, err
+		}
+	}
+	b := p.buffers.Get().(*[]byte)
+	defer p.buffers.Put(b)
+	m, err := io.CopyBuffer(struct{ io.Writer }{to}, struct{ io.Reader }{from}, *b)
+	return n + m, err
+}

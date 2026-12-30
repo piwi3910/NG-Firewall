@@ -115,6 +115,33 @@ func (c *CLI) showIps(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showDecryption(ctx context.Context) error {
+	var s api.DecryptionStatus
+	r, err := c.Client.GetDecryptionStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	if s.Running {
+		fmt.Fprintf(c.Out, "Running. %d connections open. Since the start %d decrypted, %d passed without, %d stopped\n", s.Connections, s.Decrypted, s.Passed, s.Stopped)
+	} else {
+		fmt.Fprintln(c.Out, "Not running")
+	}
+	if a := s.Authority; a != nil {
+		fmt.Fprintf(c.Out, "\nDevices must trust this certificate, from https://<this firewall>/certificate\n  %s, until %s\n  SHA-256 %s\n", a.Name, stamp(a.Expires), a.Fingerprint)
+	}
+	if len(s.Learned) == 0 {
+		return nil
+	}
+	fmt.Fprintln(c.Out)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "LEFT ALONE\tDEVICE\tUNTIL\tREASON")
+		for _, l := range s.Learned {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", learnedHost(l), or(l.Source, "all"), stamp(l.Until), l.Reason)
+		}
+	})
+	return nil
+}
+
 func end(address *string, port *int) string {
 	a := or(address, "?")
 	if port == nil {
@@ -132,6 +159,14 @@ func line(e api.Event) string {
 	if e.Kind == api.EventKindSystem {
 		return at + " " + or(e.Text, "")
 	}
+	if e.Kind == api.EventKindThreat {
+		listed := ""
+		if e.Listed != nil {
+			listed = string(*e.Listed)
+		}
+		return fmt.Sprintf("%s %-6s %s %s > %s list=%s listed=%s %s", at, "block", or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort),
+			or(e.List, "?"), listed, or(e.In, "-"))
+	}
 	action := ""
 	if e.Action != nil {
 		action = string(*e.Action)
@@ -142,6 +177,15 @@ func line(e api.Event) string {
 	}
 	if e.In != nil || e.Out != nil {
 		s += fmt.Sprintf(" %s>%s", or(e.In, "-"), or(e.Out, "-"))
+	}
+	if e.ServerName != nil {
+		s += " server=" + *e.ServerName
+	}
+	if e.Decryption != nil {
+		s += " decryption=" + string(*e.Decryption)
+	}
+	if e.DecryptionReason != nil {
+		s += fmt.Sprintf(" (%s)", *e.DecryptionReason)
 	}
 	if e.Signature != nil {
 		severity := ""
@@ -159,10 +203,10 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "system"})
+		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "system"})
 		switch {
 		case err != nil && q.Search != nil:
-			return errors.New("use: show log [follow] [ips|policy|system] [<text>]")
+			return errors.New("use: show log [follow] [ips|policy|threat|system] [<text>]")
 		case err != nil:
 			q.Search = &w
 		case k == "follow":
@@ -220,4 +264,12 @@ func (c *CLI) events(ctx context.Context, q *api.GetEventsParams) (int64, error)
 		fmt.Fprintln(c.Out, "Nothing is logged")
 	}
 	return 0, nil
+}
+
+// learnedHost names a server, with its address where the entry is only about that.
+func learnedHost(l api.DecryptionRefusal) string {
+	if a := or(l.Address, ""); a != "" && a != l.Host {
+		return l.Host + " at " + a
+	}
+	return l.Host
 }

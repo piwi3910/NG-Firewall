@@ -178,12 +178,14 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 			n.line("  set %s { type %s; flags dynamic,timeout; timeout %s; size 65535; }", LearnSet(v4, p.Name), typ, learnTimeout)
 		}
 	}
+	n.threats()
 	n.antiSpoof()
 	n.vrfConnections()
 	n.policyRoutes(zones)
 	n.input(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
+	n.decrypt(zones)
 	n.line("}")
 	return n.String()
 }
@@ -255,6 +257,9 @@ func (n *nft) antiSpoof() {
 		n.line("    iifname %s accept", quoted(open))
 	}
 	n.trustLink()
+	if model.Decrypts(n.c) {
+		n.line("    %saccept", clearLeg)
+	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	if ways := n.waysBack(); len(ways) == 0 {
 		n.line("    fib saddr . iif oif missing drop")
@@ -455,6 +460,9 @@ func (n *nft) policies(pairs []pair) {
 			n.line("    %s", verdict)
 			n.line("  }")
 			verdict = "goto matched_" + p.Name
+		}
+		if model.PolicyDecrypts(n.c, p) {
+			verdict = n.withoutQUIC(p, verdict)
 		}
 		verdict = fmt.Sprintf("counter name policy_%s ", p.Name) + verdict
 		if n.appGate(p, unsure[p.Name], verdict) {

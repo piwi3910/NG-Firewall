@@ -424,8 +424,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		})
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "threats":
+		return c.showThreats(ctx)
+	case "threat-feeds":
+		return c.showThreatFeeds(ctx)
 	case "ips":
 		return c.showIps(ctx)
+	case "decryption":
+		return c.showDecryption(ctx)
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
 	case "modules":

@@ -23,6 +23,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/central"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -222,16 +223,17 @@ func (m *Manager) hello(s stamp) hello {
 
 // ---- files that the leading member gives to the other ----
 
-// Files with which the SSH bastion and Tailscale stay the same to others,
-// whichever member they run on.
+// Files with which the SSH bastion, Tailscale and decryption stay the same to
+// others, whichever member they run on.
 const (
+	DecryptFile   = "decryption/" + decrypt.AuthorityFile
 	BastionFile   = "bastion.json"
 	TailscaleFile = "tailscale/tailscaled.state"
 )
 
 // kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", BastionFile, TailscaleFile}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", BastionFile, TailscaleFile, DecryptFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {
@@ -277,7 +279,7 @@ func (m *Manager) putFiles(in map[string][]byte) error {
 		} else if !slices.Contains(kept(), n) {
 			return fmt.Errorf("%q is not a file that members share", n)
 		}
-		if n == TailscaleFile {
+		if strings.Contains(n, "/") {
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				return err
 			}

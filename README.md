@@ -186,7 +186,7 @@ history of its firewall.
 Limits: two members, with ports of the same names and the same software version.
 Lines that get their address from the provider (DHCP and PPPoE) reconnect at a
 failover, which ends the connections through them. Connections through a
-published service or the SSH bastion, and sign-ins to the web interface, start
+published service or the SSH bastion, decrypted connections, and sign-ins to the web interface, start
 again. A draft that is not committed stays on its firewall, and so do logs and
 SSH recordings.
 
@@ -264,6 +264,8 @@ can use them.
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
+| Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
@@ -351,6 +353,41 @@ The list is in `internal/apps`. The domains come from
 [domain-list-community](https://github.com/v2fly/domain-list-community) (MIT). To
 bring them up to date, run `internal/apps/update.sh`.
 
+## Threat blocking
+
+Drops traffic from and to addresses on lists of attackers and criminals, before
+any policy looks at it. It is off until you choose lists:
+
+```
+fw# set address drop type feed catalog spamhaus-drop
+fw# set address attackers type feed catalog dshield
+fw# set threat-blocking enabled zone outside list drop list attackers
+fw# commit
+fw> show threats
+fw> show log threat
+```
+
+- `show threat-feeds` describes the ready-made lists, who makes them and their
+  terms. The firewall downloads them from their makers, not more often than they
+  allow. Any other list with one address per line works too, with `url` instead of
+  `catalog`, and so do dynamic objects.
+- A list is an address object, so policies can use it as well. `tor-exits` is
+  meant for that: it is not dangerous as such.
+- Senders are judged in the zones you name, where the internet comes in.
+  Elsewhere the destination counts. A device inside that tries to reach a listed
+  address shows up in `show threats` and raises an alert, because it may be
+  infected.
+- Private addresses are never blocked here, whatever a list says. Use
+  `exception` for other addresses to leave alone.
+- When a list gains an address, connections with it end.
+- The driver of the network card drops listed senders before the kernel spends
+  time on them (XDP), if the driver can and everything on that port is in the
+  zones you named. Otherwise the firewall rules do it. `show threats` tells
+  which. A card may lose its link for a moment when this starts.
+  `set threat-blocking early-drop off` avoids the driver.
+- Each sender and each pair of device and destination is logged once a minute at
+  most. The counts have every packet.
+
 ## Intrusion prevention, modules and containers
 
 Each policy that allows traffic can also look for attacks in it. `detect` raises
@@ -397,6 +434,42 @@ fw# set container web image docker.io/library/nginx:1.29 interface apps address 
 
 Each module is a Debian package with its image inside, so it can be updated or
 taken back on its own. The packages come from `packaging/build-modules.sh`.
+
+### Encrypted connections
+
+Most traffic is encrypted, so inspection sees little of it. A policy can open its
+connections first:
+
+```
+fw# set decryption enabled
+fw# set policy inside-to-internet ips block
+fw# set policy inside-to-internet decrypt
+fw# commit
+fw> show decryption
+```
+
+Every device whose traffic is decrypted has to trust the certificate that the
+firewall makes. `https://<firewall>/certificate` explains that for each kind of
+device and needs no sign-in. The key never leaves the firewall and is not part of
+the configuration, so a new installation has a new certificate.
+
+- `set decryption except-host example.com` and `except-address <object>` leave
+  sites and devices alone. So are services known to refuse decryption and sites
+  with an extended validation certificate, unless `decrypt-all` is set.
+- An app that refuses the certificate fails once, and is then left alone for a day.
+  `set decryption on-failure deny` stops such connections instead.
+- A site whose own certificate is not in order gives the same warning as before.
+- QUIC is refused on policies that decrypt, so browsers use TCP.
+- A policy can name apps and decrypt, for example only social media. Where the app
+  decides, connections to the encrypted ports go through the proxy, which reads the
+  app from their first data and follows the policy for it.
+- The log names the server and says whether a connection was decrypted, and why not.
+
+Port forwards are never decrypted, and zones with interfaces in a VRF cannot be yet.
+Policy routes apply to decrypted connections too. Servers see the address of the firewall for
+decrypted connections, and source NAT rules with a `from` zone do not apply to them. A
+connection to an exception is recognised by the name that the client asks for,
+which a malicious program can make up.
 
 ## Telemetry
 

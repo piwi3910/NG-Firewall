@@ -46,6 +46,30 @@ func (e ActionType) Valid() bool {
 	}
 }
 
+// Defines values for AddressCatalog.
+const (
+	AddressCatalogDshield      AddressCatalog = "dshield"
+	AddressCatalogIpsum        AddressCatalog = "ipsum"
+	AddressCatalogSpamhausDrop AddressCatalog = "spamhaus-drop"
+	AddressCatalogTorExits     AddressCatalog = "tor-exits"
+)
+
+// Valid indicates whether the value is a known member of the AddressCatalog enum.
+func (e AddressCatalog) Valid() bool {
+	switch e {
+	case AddressCatalogDshield:
+		return true
+	case AddressCatalogIpsum:
+		return true
+	case AddressCatalogSpamhausDrop:
+		return true
+	case AddressCatalogTorExits:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddressType.
 const (
 	AddressTypeDns     AddressType = "dns"
@@ -83,6 +107,7 @@ const (
 	AlertTargetEventsService  AlertTargetEvents = "service"
 	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
 	AlertTargetEventsStorage  AlertTargetEvents = "storage"
+	AlertTargetEventsThreat   AlertTargetEvents = "threat"
 )
 
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
@@ -103,6 +128,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsSignIn:
 		return true
 	case AlertTargetEventsStorage:
+		return true
+	case AlertTargetEventsThreat:
 		return true
 	default:
 		return false
@@ -298,6 +325,45 @@ func (e ChangeKind) Valid() bool {
 	}
 }
 
+// Defines values for DecryptionOnFailure.
+const (
+	DecryptionOnFailureAllow DecryptionOnFailure = "allow"
+	DecryptionOnFailureDeny  DecryptionOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the DecryptionOnFailure enum.
+func (e DecryptionOnFailure) Valid() bool {
+	switch e {
+	case DecryptionOnFailureAllow:
+		return true
+	case DecryptionOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecryptionResult.
+const (
+	DecryptionResultDecrypted DecryptionResult = "decrypted"
+	DecryptionResultPassed    DecryptionResult = "passed"
+	DecryptionResultStopped   DecryptionResult = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the DecryptionResult enum.
+func (e DecryptionResult) Valid() bool {
+	switch e {
+	case DecryptionResultDecrypted:
+		return true
+	case DecryptionResultPassed:
+		return true
+	case DecryptionResultStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DestinationNatProtocol.
 const (
 	DestinationNatProtocolTcp DestinationNatProtocol = "tcp"
@@ -427,11 +493,30 @@ func (e EventAction) Valid() bool {
 	}
 }
 
+// Defines values for EventListed.
+const (
+	EventListedDestination EventListed = "destination"
+	EventListedSource      EventListed = "source"
+)
+
+// Valid indicates whether the value is a known member of the EventListed enum.
+func (e EventListed) Valid() bool {
+	switch e {
+	case EventListedDestination:
+		return true
+	case EventListedSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventKind.
 const (
 	EventKindIps    EventKind = "ips"
 	EventKindPolicy EventKind = "policy"
 	EventKindSystem EventKind = "system"
+	EventKindThreat EventKind = "threat"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
@@ -442,6 +527,8 @@ func (e EventKind) Valid() bool {
 	case EventKindPolicy:
 		return true
 	case EventKindSystem:
+		return true
+	case EventKindThreat:
 		return true
 	default:
 		return false
@@ -1261,6 +1348,24 @@ func (e TelemetryStatusType) Valid() bool {
 	}
 }
 
+// Defines values for ThreatBlockingEarlyDrop.
+const (
+	ThreatBlockingEarlyDropAuto ThreatBlockingEarlyDrop = "auto"
+	ThreatBlockingEarlyDropOff  ThreatBlockingEarlyDrop = "off"
+)
+
+// Valid indicates whether the value is a known member of the ThreatBlockingEarlyDrop enum.
+func (e ThreatBlockingEarlyDrop) Valid() bool {
+	switch e {
+	case ThreatBlockingEarlyDropAuto:
+		return true
+	case ThreatBlockingEarlyDropOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ZoneAccess.
 const (
 	ZoneAccessCentral ZoneAccess = "central"
@@ -1285,6 +1390,27 @@ func (e ZoneAccess) Valid() bool {
 	case ZoneAccessPing:
 		return true
 	case ZoneAccessSsh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DownloadDecryptionAuthorityParamsFormat.
+const (
+	DownloadDecryptionAuthorityParamsFormatCrt          DownloadDecryptionAuthorityParamsFormat = "crt"
+	DownloadDecryptionAuthorityParamsFormatMobileconfig DownloadDecryptionAuthorityParamsFormat = "mobileconfig"
+	DownloadDecryptionAuthorityParamsFormatPem          DownloadDecryptionAuthorityParamsFormat = "pem"
+)
+
+// Valid indicates whether the value is a known member of the DownloadDecryptionAuthorityParamsFormat enum.
+func (e DownloadDecryptionAuthorityParamsFormat) Valid() bool {
+	switch e {
+	case DownloadDecryptionAuthorityParamsFormatCrt:
+		return true
+	case DownloadDecryptionAuthorityParamsFormatMobileconfig:
+		return true
+	case DownloadDecryptionAuthorityParamsFormatPem:
 		return true
 	default:
 		return false
@@ -1379,6 +1505,9 @@ type ActionType string
 // a change of its contents takes effect everywhere it is used. The contents of dns, feed and
 // dynamic objects change while the firewall runs, without a commit.
 type Address struct {
+	// Catalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+	Catalog *AddressCatalog `json:"catalog,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -1401,6 +1530,9 @@ type Address struct {
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
 	Values *[]string `json:"values,omitempty"`
 }
+
+// AddressCatalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+type AddressCatalog string
 
 // AddressType static lists addresses, group joins other objects, dns follows host names, feed downloads
 // a list, dynamic is filled through the API while the firewall runs
@@ -1426,7 +1558,8 @@ type AlertTarget struct {
 	// Events What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
 	// a configuration that could not be applied, service is a service that stopped, commit is a new
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
-	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+	// threat is a device inside that tries to reach a dangerous address
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -1963,6 +2096,9 @@ type Config struct {
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
 	Containers *[]Container `json:"containers,omitempty"`
 
+	// Decryption Opens encrypted connections for inspection. Policies choose which traffic
+	Decryption *Decryption `json:"decryption,omitempty"`
+
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
 	DestinationNat []DestinationNat `json:"destinationNat"`
 
@@ -2043,6 +2179,10 @@ type Config struct {
 
 	// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
 	Telemetry *Telemetry `json:"telemetry,omitempty"`
+
+	// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+	// never blocked here
+	ThreatBlocking *ThreatBlocking `json:"threatBlocking,omitempty"`
 
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
@@ -2147,6 +2287,79 @@ type Credentials struct {
 	Code     *string `json:"code,omitempty"`
 	Password string  `json:"password"`
 	Username string  `json:"username"`
+}
+
+// Decryption Opens encrypted connections for inspection. Policies choose which traffic
+type Decryption struct {
+	// DecryptAll Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have
+	DecryptAll *bool `json:"decryptAll,omitempty"`
+
+	// Enabled Decrypt the traffic of policies that ask for it. When off, it is inspected as it is
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// ExceptAddresses Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall
+	ExceptAddresses *[]string `json:"exceptAddresses,omitempty"`
+
+	// ExceptHosts Sites that are never decrypted. example.com includes every name below it
+	ExceptHosts *[]string `json:"exceptHosts,omitempty"`
+
+	// OnFailure What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow
+	OnFailure *DecryptionOnFailure `json:"onFailure,omitempty"`
+
+	// Ports Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443
+	Ports *[]string `json:"ports,omitempty"`
+}
+
+// DecryptionOnFailure What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow
+type DecryptionOnFailure string
+
+// DecryptionAuthority defines model for DecryptionAuthority.
+type DecryptionAuthority struct {
+	Expires time.Time `json:"expires"`
+
+	// Fingerprint SHA-256 fingerprint of the certificate
+	Fingerprint string `json:"fingerprint"`
+	Name        string `json:"name"`
+}
+
+// DecryptionRefusal defines model for DecryptionRefusal.
+type DecryptionRefusal struct {
+	// Address Address of the server. Missing when it applies to every address
+	Address *string `json:"address,omitempty"`
+
+	// Host Name or address of the server
+	Host   string `json:"host"`
+	Reason string `json:"reason"`
+
+	// Source Address of the device. Missing when it applies to every device
+	Source *string   `json:"source,omitempty"`
+	Until  time.Time `json:"until"`
+}
+
+// DecryptionResult What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+type DecryptionResult string
+
+// DecryptionStatus defines model for DecryptionStatus.
+type DecryptionStatus struct {
+	Authority *DecryptionAuthority `json:"authority,omitempty"`
+
+	// Connections Open connections
+	Connections int `json:"connections"`
+
+	// Decrypted Connections decrypted since the start
+	Decrypted int64 `json:"decrypted"`
+
+	// Learned What refused to be decrypted, and is left alone for a day
+	Learned []DecryptionRefusal `json:"learned"`
+
+	// Passed Connections passed on without being decrypted
+	Passed int64 `json:"passed"`
+
+	// Running False while no policy in the running configuration decrypts
+	Running bool `json:"running"`
+
+	// Stopped Connections stopped because they could not be decrypted
+	Stopped int64 `json:"stopped"`
 }
 
 // DestinationNat defines model for DestinationNat.
@@ -2428,17 +2641,29 @@ type Event struct {
 	App *string `json:"app,omitempty"`
 
 	// Application Protocol the traffic speaks, such as http or tls
-	Application     *string `json:"application,omitempty"`
-	Category        *string `json:"category,omitempty"`
-	Destination     *string `json:"destination,omitempty"`
-	DestinationPort *int    `json:"destinationPort,omitempty"`
-	Id              int64   `json:"id"`
+	Application *string `json:"application,omitempty"`
+	Category    *string `json:"category,omitempty"`
+
+	// Decryption What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+	Decryption *DecryptionResult `json:"decryption,omitempty"`
+
+	// DecryptionReason Why the connection was not decrypted
+	DecryptionReason *string `json:"decryptionReason,omitempty"`
+	Destination      *string `json:"destination,omitempty"`
+	DestinationPort  *int    `json:"destinationPort,omitempty"`
+	Id               int64   `json:"id"`
 
 	// In Interface where the traffic came in
 	In *string `json:"in,omitempty"`
 
-	// Kind Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
+
+	// List Address object of threat blocking that has the address
+	List *string `json:"list,omitempty"`
+
+	// Listed Which of the two addresses is on the list
+	Listed *EventListed `json:"listed,omitempty"`
 
 	// Name What a system event is about
 	Name *string `json:"name,omitempty"`
@@ -2447,9 +2672,12 @@ type Event struct {
 	Out *string `json:"out,omitempty"`
 
 	// Policy Policy that decided about the connection. Missing when no policy matched
-	Policy   *string      `json:"policy,omitempty"`
-	Protocol *string      `json:"protocol,omitempty"`
-	Severity *IpsSeverity `json:"severity,omitempty"`
+	Policy   *string `json:"policy,omitempty"`
+	Protocol *string `json:"protocol,omitempty"`
+
+	// ServerName Name of the server the client asked for
+	ServerName *string      `json:"serverName,omitempty"`
+	Severity   *IpsSeverity `json:"severity,omitempty"`
 
 	// Signature What the signature found
 	Signature   *string `json:"signature,omitempty"`
@@ -2465,7 +2693,10 @@ type Event struct {
 // EventAction What happened to the traffic. An alert lets it pass
 type EventAction string
 
-// EventKind Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+// EventListed Which of the two addresses is on the list
+type EventListed string
+
+// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
 type EventKind string
 
 // FlowCollector defines model for FlowCollector.
@@ -3142,6 +3373,9 @@ type Policy struct {
 
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
+
+	// Decrypt Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall
+	Decrypt *bool `json:"decrypt,omitempty"`
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
@@ -4023,6 +4257,109 @@ type TelemetryStatusState string
 // TelemetryStatusType defines model for TelemetryStatus.Type.
 type TelemetryStatusType string
 
+// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+// never blocked here
+type ThreatBlocking struct {
+	// EarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+	EarlyDrop *ThreatBlockingEarlyDrop `json:"earlyDrop,omitempty"`
+
+	// Enabled Block the lists
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Exceptions Address objects that are never blocked here, also when a list has them. Policies still decide about them
+	Exceptions *[]string `json:"exceptions,omitempty"`
+
+	// Lists Address objects to block, such as feeds
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Zones Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// ThreatBlockingEarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+type ThreatBlockingEarlyDrop string
+
+// ThreatDevice defines model for ThreatDevice.
+type ThreatDevice struct {
+	Address string `json:"address"`
+
+	// Attempts Attempts that were logged. Each destination counts once a minute at most
+	Attempts int `json:"attempts"`
+
+	// Destination Listed address it tried last
+	Destination string    `json:"destination"`
+	Last        time.Time `json:"last"`
+	List        string    `json:"list"`
+}
+
+// ThreatFeed defines model for ThreatFeed.
+type ThreatFeed struct {
+	// Advised Suited for blocking on most networks
+	Advised *bool `json:"advised,omitempty"`
+
+	// Credit Whose work it is and how it may be used
+	Credit      string `json:"credit"`
+	Description string `json:"description"`
+
+	// Name What a feed object calls it
+	Name string `json:"name"`
+
+	// Terms Web page with the terms of use
+	Terms string `json:"terms"`
+	Title string `json:"title"`
+
+	// UpdateMinutes The shortest time between downloads that its maker allows
+	UpdateMinutes int `json:"updateMinutes"`
+}
+
+// ThreatHour defines model for ThreatHour.
+type ThreatHour struct {
+	PacketsIn  int64     `json:"packetsIn"`
+	PacketsOut int64     `json:"packetsOut"`
+	Time       time.Time `json:"time"`
+}
+
+// ThreatListStatus defines model for ThreatListStatus.
+type ThreatListStatus struct {
+	Entries int `json:"entries"`
+
+	// Error Why the last download failed
+	Error *string `json:"error,omitempty"`
+	Name  string  `json:"name"`
+
+	// PacketsIn Packets from listed addresses stopped in the last seven days
+	PacketsIn int64 `json:"packetsIn"`
+
+	// PacketsOut Packets to listed addresses stopped in the last seven days
+	PacketsOut int64      `json:"packetsOut"`
+	Updated    *time.Time `json:"updated,omitempty"`
+}
+
+// ThreatPort defines model for ThreatPort.
+type ThreatPort struct {
+	// Early The driver of the network card drops the packets
+	Early bool   `json:"early"`
+	Name  string `json:"name"`
+
+	// Reason Why the firewall rules drop them instead
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ThreatStatus defines model for ThreatStatus.
+type ThreatStatus struct {
+	Active bool `json:"active"`
+
+	// Devices Devices inside that tried to reach a listed address in the last seven days, the latest first
+	Devices []ThreatDevice `json:"devices"`
+
+	// Hours The last 24 hours, oldest first
+	Hours []ThreatHour       `json:"hours"`
+	Lists []ThreatListStatus `json:"lists"`
+
+	// Ports Physical ports of the zones where the internet comes in
+	Ports []ThreatPort `json:"ports"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	// Expires Last moment it works, such as 2027-12-31T00:00:00Z
@@ -4339,6 +4676,9 @@ type GetAuditParams struct {
 	// User Only entries of this user
 	User *string `form:"user,omitempty" json:"user,omitempty"`
 }
+
+// DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
+type DownloadDecryptionAuthorityParamsFormat string
 
 // GetEventsParams defines parameters for GetEvents.
 type GetEventsParams struct {
@@ -4799,6 +5139,18 @@ type ClientInterface interface {
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
 	GetRunningConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDecryptionAuthority The certificate that devices have to trust
+	//
+	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+	//
+	// Corresponds with GET /decryption/authority (the `GetDecryptionAuthority` operationId).
+	GetDecryptionAuthority(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DownloadDecryptionAuthority The certificate as a file for a device
+	//
+	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
+	DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
@@ -5019,6 +5371,16 @@ type ClientInterface interface {
 	// Corresponds with GET /status/containers (the `GetContainers` operationId).
 	GetContainers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDecryptionStatus What is decrypted, and what refused it
+	//
+	// Corresponds with GET /status/decryption (the `GetDecryptionStatus` operationId).
+	GetDecryptionStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetRefusals Forget what refused to be decrypted, and try again
+	//
+	// Corresponds with DELETE /status/decryption/learned (the `ForgetRefusals` operationId).
+	ForgetRefusals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDevices Devices seen on the connected networks and whose they are
 	//
 	// Corresponds with GET /status/devices (the `GetDevices` operationId).
@@ -5079,6 +5441,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetThreatStatus What threat blocking stopped
+	//
+	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+	GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetTraffic Traffic of each inside device now
 	//
 	// Measuring starts with the first request and stops half a minute after the last, so the first
@@ -5091,6 +5458,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	//
+	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+	GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestAlertWithBody Send a test message
 	//
@@ -5845,6 +6217,38 @@ func (c *Client) GetRunningConfig(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// GetDecryptionAuthority The certificate that devices have to trust
+//
+// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+//
+// Corresponds with GET /decryption/authority (the `GetDecryptionAuthority` operationId).
+func (c *Client) GetDecryptionAuthority(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDecryptionAuthorityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DownloadDecryptionAuthority The certificate as a file for a device
+//
+// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
+func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadDecryptionAuthorityRequest(c.Server, format)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Corresponds with GET /events (the `GetEvents` operationId).
@@ -6405,6 +6809,36 @@ func (c *Client) GetContainers(ctx context.Context, reqEditors ...RequestEditorF
 	return c.Client.Do(req)
 }
 
+// GetDecryptionStatus What is decrypted, and what refused it
+//
+// Corresponds with GET /status/decryption (the `GetDecryptionStatus` operationId).
+func (c *Client) GetDecryptionStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDecryptionStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetRefusals Forget what refused to be decrypted, and try again
+//
+// Corresponds with DELETE /status/decryption/learned (the `ForgetRefusals` operationId).
+func (c *Client) ForgetRefusals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetRefusalsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDevices Devices seen on the connected networks and whose they are
 //
 // Corresponds with GET /status/devices (the `GetDevices` operationId).
@@ -6585,6 +7019,21 @@ func (c *Client) GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetThreatStatus What threat blocking stopped
+//
+// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+func (c *Client) GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetTraffic Traffic of each inside device now
 //
 // Measuring starts with the first request and stops half a minute after the last, so the first
@@ -6608,6 +7057,21 @@ func (c *Client) GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+//
+// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+func (c *Client) GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatFeedsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7828,6 +8292,67 @@ func NewGetRunningConfigRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetDecryptionAuthorityRequest constructs an http.Request for the GetDecryptionAuthority method
+func NewGetDecryptionAuthorityRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/decryption/authority"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDownloadDecryptionAuthorityRequest constructs an http.Request for the DownloadDecryptionAuthority method
+func NewDownloadDecryptionAuthorityRequest(server string, format DownloadDecryptionAuthorityParamsFormat) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "format", format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/decryption/authority/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetEventsRequest constructs an http.Request for the GetEvents method
 func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request, error) {
 	var err error
@@ -8865,6 +9390,60 @@ func NewGetContainersRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetDecryptionStatusRequest constructs an http.Request for the GetDecryptionStatus method
+func NewGetDecryptionStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/decryption"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewForgetRefusalsRequest constructs an http.Request for the ForgetRefusals method
+func NewForgetRefusalsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/decryption/learned"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDevicesRequest constructs an http.Request for the GetDevices method
 func NewGetDevicesRequest(server string) (*http.Request, error) {
 	var err error
@@ -9228,6 +9807,33 @@ func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetThreatStatusRequest constructs an http.Request for the GetThreatStatus method
+func NewGetThreatStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/threats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTrafficRequest constructs an http.Request for the GetTraffic method
 func NewGetTrafficRequest(server string) (*http.Request, error) {
 	var err error
@@ -9265,6 +9871,33 @@ func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/vpn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetThreatFeedsRequest constructs an http.Request for the GetThreatFeeds method
+func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-feeds"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -10191,6 +10824,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
 	GetRunningConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRunningConfigResponse, error)
 
+	// GetDecryptionAuthorityWithResponse The certificate that devices have to trust
+	//
+	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /decryption/authority (the `GetDecryptionAuthority` operationId).
+	GetDecryptionAuthorityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDecryptionAuthorityResponse, error)
+
+	// DownloadDecryptionAuthorityWithResponse The certificate as a file for a device
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
+	DownloadDecryptionAuthorityWithResponse(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadDecryptionAuthorityResponse, error)
+
 	// GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10459,6 +11108,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/containers (the `GetContainers` operationId).
 	GetContainersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainersResponse, error)
 
+	// GetDecryptionStatusWithResponse What is decrypted, and what refused it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/decryption (the `GetDecryptionStatus` operationId).
+	GetDecryptionStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDecryptionStatusResponse, error)
+
+	// ForgetRefusalsWithResponse Forget what refused to be decrypted, and try again
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/decryption/learned (the `ForgetRefusals` operationId).
+	ForgetRefusalsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetRefusalsResponse, error)
+
 	// GetDevicesWithResponse Devices seen on the connected networks and whose they are
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10543,6 +11206,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryStatusResponse, error)
 
+	// GetThreatStatusWithResponse What threat blocking stopped
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+	GetThreatStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatStatusResponse, error)
+
 	// GetTrafficWithResponse Traffic of each inside device now
 	//
 	// Measuring starts with the first request and stops half a minute after the last, so the first
@@ -10559,6 +11229,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+	GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error)
 
 	// TestAlertWithBodyWithResponse Send a test message
 	//
@@ -11836,6 +12513,102 @@ func (r GetRunningConfigResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRunningConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDecryptionAuthorityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DecryptionAuthority
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDecryptionAuthorityResponse) GetJSON200() *DecryptionAuthority {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDecryptionAuthorityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDecryptionAuthorityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDecryptionAuthorityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDecryptionAuthorityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDecryptionAuthorityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DownloadDecryptionAuthorityResponse200Headers the declared response headers of an HTTP 200 response for DownloadDecryptionAuthority
+type DownloadDecryptionAuthorityResponse200Headers struct {
+	ContentDisposition *string
+}
+
+type DownloadDecryptionAuthorityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DownloadDecryptionAuthorityResponse200Headers
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DownloadDecryptionAuthorityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadDecryptionAuthorityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadDecryptionAuthorityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadDecryptionAuthorityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadDecryptionAuthorityResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13143,6 +13916,95 @@ func (r GetContainersResponse) ContentType() string {
 	return ""
 }
 
+type GetDecryptionStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DecryptionStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDecryptionStatusResponse) GetJSON200() *DecryptionStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDecryptionStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDecryptionStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDecryptionStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDecryptionStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDecryptionStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetRefusalsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ForgetRefusalsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetRefusalsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetRefusalsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetRefusalsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetRefusalsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDevicesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13719,6 +14581,54 @@ func (r GetTelemetryStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetThreatStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThreatStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatStatusResponse) GetJSON200() *ThreatStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTrafficResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13809,6 +14719,54 @@ func (r GetVpnStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetVpnStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetThreatFeedsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ThreatFeed
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatFeedsResponse) GetJSON200() *[]ThreatFeed {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatFeedsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatFeedsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatFeedsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatFeedsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatFeedsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14874,6 +15832,34 @@ func (c *ClientWithResponses) GetRunningConfigWithResponse(ctx context.Context, 
 	return ParseGetRunningConfigResponse(rsp)
 }
 
+// GetDecryptionAuthorityWithResponse The certificate that devices have to trust
+//
+// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /decryption/authority (the `GetDecryptionAuthority` operationId).
+func (c *ClientWithResponses) GetDecryptionAuthorityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDecryptionAuthorityResponse, error) {
+	rsp, err := c.GetDecryptionAuthority(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDecryptionAuthorityResponse(rsp)
+}
+
+// DownloadDecryptionAuthorityWithResponse The certificate as a file for a device
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
+func (c *ClientWithResponses) DownloadDecryptionAuthorityWithResponse(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadDecryptionAuthorityResponse, error) {
+	rsp, err := c.DownloadDecryptionAuthority(ctx, format, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadDecryptionAuthorityResponse(rsp)
+}
+
 // GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -15346,6 +16332,32 @@ func (c *ClientWithResponses) GetContainersWithResponse(ctx context.Context, req
 	return ParseGetContainersResponse(rsp)
 }
 
+// GetDecryptionStatusWithResponse What is decrypted, and what refused it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/decryption (the `GetDecryptionStatus` operationId).
+func (c *ClientWithResponses) GetDecryptionStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDecryptionStatusResponse, error) {
+	rsp, err := c.GetDecryptionStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDecryptionStatusResponse(rsp)
+}
+
+// ForgetRefusalsWithResponse Forget what refused to be decrypted, and try again
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/decryption/learned (the `ForgetRefusals` operationId).
+func (c *ClientWithResponses) ForgetRefusalsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetRefusalsResponse, error) {
+	rsp, err := c.ForgetRefusals(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetRefusalsResponse(rsp)
+}
+
 // GetDevicesWithResponse Devices seen on the connected networks and whose they are
 //
 // Returns a wrapper object for the known response body format(s).
@@ -15502,6 +16514,19 @@ func (c *ClientWithResponses) GetTelemetryStatusWithResponse(ctx context.Context
 	return ParseGetTelemetryStatusResponse(rsp)
 }
 
+// GetThreatStatusWithResponse What threat blocking stopped
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+func (c *ClientWithResponses) GetThreatStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatStatusResponse, error) {
+	rsp, err := c.GetThreatStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatStatusResponse(rsp)
+}
+
 // GetTrafficWithResponse Traffic of each inside device now
 //
 // Measuring starts with the first request and stops half a minute after the last, so the first
@@ -15529,6 +16554,19 @@ func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+func (c *ClientWithResponses) GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error) {
+	rsp, err := c.GetThreatFeeds(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatFeedsResponse(rsp)
 }
 
 // TestAlertWithBodyWithResponse Send a test message
@@ -16593,6 +17631,78 @@ func ParseGetRunningConfigResponse(rsp *http.Response) (*GetRunningConfigRespons
 	return response, nil
 }
 
+// ParseGetDecryptionAuthorityResponse parses an HTTP response from a GetDecryptionAuthorityWithResponse call
+func ParseGetDecryptionAuthorityResponse(rsp *http.Response) (*GetDecryptionAuthorityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDecryptionAuthorityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DecryptionAuthority
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDownloadDecryptionAuthorityResponse parses an HTTP response from a DownloadDecryptionAuthorityWithResponse call
+func ParseDownloadDecryptionAuthorityResponse(rsp *http.Response) (*DownloadDecryptionAuthorityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadDecryptionAuthorityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DownloadDecryptionAuthorityResponse200Headers
+		if values := rsp.Header.Values("Content-Disposition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Disposition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentDisposition = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetEventsResponse parses an HTTP response from a GetEventsWithResponse call
 func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17495,6 +18605,68 @@ func ParseGetContainersResponse(rsp *http.Response) (*GetContainersResponse, err
 	return response, nil
 }
 
+// ParseGetDecryptionStatusResponse parses an HTTP response from a GetDecryptionStatusWithResponse call
+func ParseGetDecryptionStatusResponse(rsp *http.Response) (*GetDecryptionStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDecryptionStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DecryptionStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetRefusalsResponse parses an HTTP response from a ForgetRefusalsWithResponse call
+func ParseForgetRefusalsResponse(rsp *http.Response) (*ForgetRefusalsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetRefusalsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDevicesResponse parses an HTTP response from a GetDevicesWithResponse call
 func ParseGetDevicesResponse(rsp *http.Response) (*GetDevicesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17891,6 +19063,39 @@ func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusRes
 	return response, nil
 }
 
+// ParseGetThreatStatusResponse parses an HTTP response from a GetThreatStatusWithResponse call
+func ParseGetThreatStatusResponse(rsp *http.Response) (*GetThreatStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThreatStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTrafficResponse parses an HTTP response from a GetTrafficWithResponse call
 func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17940,6 +19145,39 @@ func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []VpnStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetThreatFeedsResponse parses an HTTP response from a GetThreatFeedsWithResponse call
+func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatFeedsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ThreatFeed
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -18426,6 +19664,12 @@ type ServerInterface interface {
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(w http.ResponseWriter, r *http.Request)
+	// GetDecryptionAuthority The certificate that devices have to trust
+	// (GET /decryption/authority)
+	GetDecryptionAuthority(w http.ResponseWriter, r *http.Request)
+	// DownloadDecryptionAuthority The certificate as a file for a device
+	// (GET /decryption/authority/{format})
+	DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
@@ -18513,6 +19757,12 @@ type ServerInterface interface {
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(w http.ResponseWriter, r *http.Request)
+	// GetDecryptionStatus What is decrypted, and what refused it
+	// (GET /status/decryption)
+	GetDecryptionStatus(w http.ResponseWriter, r *http.Request)
+	// ForgetRefusals Forget what refused to be decrypted, and try again
+	// (DELETE /status/decryption/learned)
+	ForgetRefusals(w http.ResponseWriter, r *http.Request)
 	// GetDevices Devices seen on the connected networks and whose they are
 	// (GET /status/devices)
 	GetDevices(w http.ResponseWriter, r *http.Request)
@@ -18549,12 +19799,18 @@ type ServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
+	// GetThreatStatus What threat blocking stopped
+	// (GET /status/threats)
+	GetThreatStatus(w http.ResponseWriter, r *http.Request)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	// (GET /threat-feeds)
+	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(w http.ResponseWriter, r *http.Request)
@@ -19025,6 +20281,46 @@ func (siw *ServerInterfaceWrapper) GetRunningConfig(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRunningConfig(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDecryptionAuthority operation middleware
+func (siw *ServerInterfaceWrapper) GetDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDecryptionAuthority(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadDecryptionAuthority operation middleware
+func (siw *ServerInterfaceWrapper) DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "format" -------------
+	var format DownloadDecryptionAuthorityParamsFormat
+
+	err = runtime.BindStyledParameterWithOptions("simple", "format", r.PathValue("format"), &format, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadDecryptionAuthority(w, r, format)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19664,6 +20960,34 @@ func (siw *ServerInterfaceWrapper) GetContainers(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetDecryptionStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetDecryptionStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDecryptionStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetRefusals operation middleware
+func (siw *ServerInterfaceWrapper) ForgetRefusals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetRefusals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDevices operation middleware
 func (siw *ServerInterfaceWrapper) GetDevices(w http.ResponseWriter, r *http.Request) {
 
@@ -19864,6 +21188,20 @@ func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetThreatStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTraffic operation middleware
 func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Request) {
 
@@ -19883,6 +21221,20 @@ func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVpnStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThreatFeeds operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatFeeds(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20438,8 +21790,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority/{format}", wrapper.DownloadDecryptionAuthority)
 
 	return m
 }
@@ -21319,6 +22677,163 @@ type GetRunningConfigdefaultJSONResponse struct {
 }
 
 func (response GetRunningConfigdefaultJSONResponse) VisitGetRunningConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDecryptionAuthorityRequestObject struct {
+}
+
+type GetDecryptionAuthorityResponseObject interface {
+	VisitGetDecryptionAuthorityResponse(w http.ResponseWriter) error
+}
+
+type GetDecryptionAuthority200JSONResponse DecryptionAuthority
+
+func (response GetDecryptionAuthority200JSONResponse) VisitGetDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDecryptionAuthoritydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDecryptionAuthoritydefaultJSONResponse) VisitGetDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadDecryptionAuthorityRequestObject struct {
+	Format DownloadDecryptionAuthorityParamsFormat `json:"format"`
+}
+
+type DownloadDecryptionAuthorityResponseObject interface {
+	VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error
+}
+
+type DownloadDecryptionAuthority200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type DownloadDecryptionAuthority200ApplicationxAppleAspenConfigResponse struct {
+	Body          io.Reader
+	Headers       DownloadDecryptionAuthority200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadDecryptionAuthority200ApplicationxAppleAspenConfigResponse) VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadDecryptionAuthority200ApplicationxPemFileResponse struct {
+	Body          io.Reader
+	Headers       DownloadDecryptionAuthority200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadDecryptionAuthority200ApplicationxPemFileResponse) VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-pem-file")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadDecryptionAuthority200ApplicationxX509CaCertResponse struct {
+	Body          io.Reader
+	Headers       DownloadDecryptionAuthority200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadDecryptionAuthority200ApplicationxX509CaCertResponse) VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-x509-ca-cert")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadDecryptionAuthoritydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DownloadDecryptionAuthoritydefaultJSONResponse) VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -22394,6 +23909,76 @@ func (response GetContainersdefaultJSONResponse) VisitGetContainersResponse(w ht
 	return err
 }
 
+type GetDecryptionStatusRequestObject struct {
+}
+
+type GetDecryptionStatusResponseObject interface {
+	VisitGetDecryptionStatusResponse(w http.ResponseWriter) error
+}
+
+type GetDecryptionStatus200JSONResponse DecryptionStatus
+
+func (response GetDecryptionStatus200JSONResponse) VisitGetDecryptionStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDecryptionStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDecryptionStatusdefaultJSONResponse) VisitGetDecryptionStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetRefusalsRequestObject struct {
+}
+
+type ForgetRefusalsResponseObject interface {
+	VisitForgetRefusalsResponse(w http.ResponseWriter) error
+}
+
+type ForgetRefusals204Response struct {
+}
+
+func (response ForgetRefusals204Response) VisitForgetRefusalsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetRefusalsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ForgetRefusalsdefaultJSONResponse) VisitForgetRefusalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDevicesRequestObject struct {
 }
 
@@ -22851,6 +24436,44 @@ func (response GetTelemetryStatusdefaultJSONResponse) VisitGetTelemetryStatusRes
 	return err
 }
 
+type GetThreatStatusRequestObject struct {
+}
+
+type GetThreatStatusResponseObject interface {
+	VisitGetThreatStatusResponse(w http.ResponseWriter) error
+}
+
+type GetThreatStatus200JSONResponse ThreatStatus
+
+func (response GetThreatStatus200JSONResponse) VisitGetThreatStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatStatusdefaultJSONResponse) VisitGetThreatStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTrafficRequestObject struct {
 }
 
@@ -22916,6 +24539,44 @@ type GetVpnStatusdefaultJSONResponse struct {
 }
 
 func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatFeedsRequestObject struct {
+}
+
+type GetThreatFeedsResponseObject interface {
+	VisitGetThreatFeedsResponse(w http.ResponseWriter) error
+}
+
+type GetThreatFeeds200JSONResponse []ThreatFeed
+
+func (response GetThreatFeeds200JSONResponse) VisitGetThreatFeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatFeedsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatFeedsdefaultJSONResponse) VisitGetThreatFeedsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -23502,6 +25163,12 @@ type StrictServerInterface interface {
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(ctx context.Context, request GetRunningConfigRequestObject) (GetRunningConfigResponseObject, error)
+	// GetDecryptionAuthority The certificate that devices have to trust
+	// (GET /decryption/authority)
+	GetDecryptionAuthority(ctx context.Context, request GetDecryptionAuthorityRequestObject) (GetDecryptionAuthorityResponseObject, error)
+	// DownloadDecryptionAuthority The certificate as a file for a device
+	// (GET /decryption/authority/{format})
+	DownloadDecryptionAuthority(ctx context.Context, request DownloadDecryptionAuthorityRequestObject) (DownloadDecryptionAuthorityResponseObject, error)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
@@ -23589,6 +25256,12 @@ type StrictServerInterface interface {
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(ctx context.Context, request GetContainersRequestObject) (GetContainersResponseObject, error)
+	// GetDecryptionStatus What is decrypted, and what refused it
+	// (GET /status/decryption)
+	GetDecryptionStatus(ctx context.Context, request GetDecryptionStatusRequestObject) (GetDecryptionStatusResponseObject, error)
+	// ForgetRefusals Forget what refused to be decrypted, and try again
+	// (DELETE /status/decryption/learned)
+	ForgetRefusals(ctx context.Context, request ForgetRefusalsRequestObject) (ForgetRefusalsResponseObject, error)
 	// GetDevices Devices seen on the connected networks and whose they are
 	// (GET /status/devices)
 	GetDevices(ctx context.Context, request GetDevicesRequestObject) (GetDevicesResponseObject, error)
@@ -23625,12 +25298,18 @@ type StrictServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
+	// GetThreatStatus What threat blocking stopped
+	// (GET /status/threats)
+	GetThreatStatus(ctx context.Context, request GetThreatStatusRequestObject) (GetThreatStatusResponseObject, error)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	// (GET /threat-feeds)
+	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(ctx context.Context, request TestAlertRequestObject) (TestAlertResponseObject, error)
@@ -24356,6 +26035,56 @@ func (sh *strictHandler) GetRunningConfig(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRunningConfigResponseObject); ok {
 		if err := validResponse.VisitGetRunningConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDecryptionAuthority operation middleware
+func (sh *strictHandler) GetDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
+	var request GetDecryptionAuthorityRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDecryptionAuthority(ctx, request.(GetDecryptionAuthorityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDecryptionAuthority")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDecryptionAuthorityResponseObject); ok {
+		if err := validResponse.VisitGetDecryptionAuthorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DownloadDecryptionAuthority operation middleware
+func (sh *strictHandler) DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat) {
+	var request DownloadDecryptionAuthorityRequestObject
+
+	request.Format = format
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DownloadDecryptionAuthority(ctx, request.(DownloadDecryptionAuthorityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadDecryptionAuthority")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadDecryptionAuthorityResponseObject); ok {
+		if err := validResponse.VisitDownloadDecryptionAuthorityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -25116,6 +26845,54 @@ func (sh *strictHandler) GetContainers(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetDecryptionStatus operation middleware
+func (sh *strictHandler) GetDecryptionStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetDecryptionStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDecryptionStatus(ctx, request.(GetDecryptionStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDecryptionStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDecryptionStatusResponseObject); ok {
+		if err := validResponse.VisitGetDecryptionStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetRefusals operation middleware
+func (sh *strictHandler) ForgetRefusals(w http.ResponseWriter, r *http.Request) {
+	var request ForgetRefusalsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgetRefusals(ctx, request.(ForgetRefusalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetRefusals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetRefusalsResponseObject); ok {
+		if err := validResponse.VisitForgetRefusalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDevices operation middleware
 func (sh *strictHandler) GetDevices(w http.ResponseWriter, r *http.Request) {
 	var request GetDevicesRequestObject
@@ -25406,6 +27183,30 @@ func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetThreatStatus operation middleware
+func (sh *strictHandler) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetThreatStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatStatus(ctx, request.(GetThreatStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatStatusResponseObject); ok {
+		if err := validResponse.VisitGetThreatStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTraffic operation middleware
 func (sh *strictHandler) GetTraffic(w http.ResponseWriter, r *http.Request) {
 	var request GetTrafficRequestObject
@@ -25447,6 +27248,30 @@ func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThreatFeeds operation middleware
+func (sh *strictHandler) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
+	var request GetThreatFeedsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatFeeds(ctx, request.(GetThreatFeedsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatFeeds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatFeedsResponseObject); ok {
+		if err := validResponse.VisitGetThreatFeedsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

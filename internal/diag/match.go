@@ -106,6 +106,11 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 	res.From = &from
 	step("Comes in on %s, zone %s", in, from)
 
+	if t, ok := render.FindThreat(c, contents, in, q.Source, q.Destination); ok {
+		step("Threat blocking drops it, because the %s is on the list %s", t.Listed, t.List)
+		return decide("deny", "The %s is on the list %s of dangerous addresses. Policies are not asked", t.Listed, t.List)
+	}
+
 	dst, port := q.Destination, q.Port
 	hop, err := route(dst)
 	if err != nil {

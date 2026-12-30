@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 )
 
 // flow is one line of the connection table of the kernel.
@@ -64,6 +65,10 @@ func parseFlow(line string) (flow, bool) {
 		second := seen[k] > 0
 		seen[k]++
 		switch k {
+		case "zone":
+			if v == strconv.Itoa(decrypt.Zone) {
+				return f, false // the inside of a connection that is listed already
+			}
 		case "src", "dst":
 			a, err := netip.ParseAddr(v)
 			if err != nil {
@@ -185,4 +190,23 @@ func list(fs []flow, limit int) api.ConnectionList {
 		out.Connections = append(out.Connections, c)
 	}
 	return out
+}
+
+// Cut ends the connections that go to or come from an address that matches.
+func Cut(ctx context.Context, match func(netip.Addr) bool) error {
+	var found []flow
+	err := flows(ctx, func(f flow) {
+		if match(f.src) || match(f.dst) || match(f.rsrc) {
+			found = append(found, f)
+		}
+	})
+	for _, f := range found {
+		args := []string{"-D", "-p", f.proto, "-s", f.src.String(), "-d", f.dst.String()}
+		if f.dport != 0 {
+			args = append(args, "--sport", strconv.Itoa(f.sport), "--dport", strconv.Itoa(f.dport))
+		}
+		// It fails when the connection ended meanwhile.
+		_ = exec.CommandContext(ctx, "conntrack", args...).Run()
+	}
+	return err
 }

@@ -14,6 +14,8 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 // The parts of linux/netfilter/nfnetlink_log.h that are needed here.
@@ -190,18 +192,39 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	if len(w) != 3 || !ok {
 		return
 	}
+	if w[0] == render.ThreatPrefix {
+		e := event(api.EventKindThreat, api.EventActionBlock, time.Now(), c)
+		e.In, e.List, e.Listed = optional(in), optional(w[1]), model.Ptr(api.EventListedSource)
+		if w[2] == "out" {
+			e.Listed = model.Ptr(api.EventListedDestination)
+		}
+		l.Add(e)
+		if l.Threat != nil {
+			l.Threat(e)
+		}
+		return
+	}
 	policy := w[1]
 	if policy == "-" {
 		policy = ""
-	} else {
+	}
+	if policy != "" || w[0] == "A" {
 		l.Own(c, policy, in, out, app)
 	}
-	if w[0] != "L" {
+	switch w[0] {
+	case "I":
+		return
+	case "d": // at the decrypting proxy, and not listed
+		l.decide(c)
 		return
 	}
 	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)
 	e.Policy, e.In, e.Out = optional(policy), optional(in), optional(out)
 	e.App = optional(app)
+	if w[0] == "D" || w[0] == "A" { // A: the proxy also tells the policy
+		l.decide(c, e)
+		return
+	}
 	l.Add(e)
 }
 

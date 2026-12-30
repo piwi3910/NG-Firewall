@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -404,19 +405,19 @@ func TestFeaturesFollowTheWork(t *testing.T) {
 	if p, q := a.sys.last.Files[render.ClusterFile], b.sys.last.Files[render.ClusterFile]; p != q || !strings.Contains(p.Content, `"outside": true`) {
 		t.Errorf("the members have different plans:\n%s\n%s", p.Content, q.Content)
 	}
-	if err := os.MkdirAll(filepath.Join(a.dir, "tailscale"), 0o700); err != nil {
+	if err := errors.Join(os.MkdirAll(filepath.Join(a.dir, "tailscale"), 0o700), os.MkdirAll(filepath.Join(a.dir, "decryption"), 0o700)); err != nil {
 		t.Fatal(err)
 	}
 	took := 0
 	b.Taken = map[string]func(){BastionFile: func() { took++ }}
-	for _, f := range []string{BastionFile, TailscaleFile} {
+	for _, f := range []string{BastionFile, TailscaleFile, DecryptFile} {
 		if err := os.WriteFile(a.path(f), []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	a.talk(ctx)
 	a.talk(ctx)
-	if got, _ := os.ReadFile(b.path(TailscaleFile)); string(got) != "{}" || took != 1 {
+	if got, _ := os.ReadFile(b.path(TailscaleFile)); string(got) != "{}" || took != 1 || b.files()[DecryptFile] == nil {
 		t.Errorf("the other member got %q, and the keys of the bastion %d times", got, took)
 	}
 	b.is(State{Self: 1, Holds: []bool{true, true}, Serves: all})

@@ -205,9 +205,10 @@ export function Policies() {
         {
           head: "Action",
           cell: (i, c) => (
-            <span className="flex gap-1">
+            <span className="flex flex-wrap gap-1">
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
               {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
+              {i.decrypt ? <Tag tone={c.decryption?.enabled && c.ips?.enabled ? "good" : "warn"}>{c.decryption?.enabled && c.ips?.enabled ? "decrypt" : "decryption off"}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
           ),
@@ -267,6 +268,13 @@ export function Policies() {
           help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
         },
         {
+          key: "decrypt",
+          label: "Look into encrypted connections",
+          type: "check",
+          show: (i) => i.action === "allow" && i.to !== "firewall" && !!i.ips,
+          help: "Needs decryption to be on, and devices that trust the certificate of this firewall. Others show warnings, or their connections fail once and are then left alone",
+        },
+        {
           key: "addSourceTo",
           label: "Remember the source in",
           type: "choice",
@@ -283,6 +291,7 @@ export function Policies() {
 }
 
 export function Addresses() {
+  const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
   const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000 });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   return (
@@ -299,7 +308,7 @@ export function Addresses() {
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "feed" ? <span className="break-all">{String(i.url ?? "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
+            i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
         },
         {
           head: "Now",
@@ -333,7 +342,15 @@ export function Addresses() {
         { key: "values", label: "Addresses", type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
         { key: "values", label: "Host names", type: "list", placeholder: "example.com", show: is("dns") },
         { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
-        { key: "url", label: "Address of the list", placeholder: "https://", help: "One host, network or range per line", show: is("feed") },
+        {
+          key: "catalog",
+          label: "Ready-made list",
+          type: "choice",
+          none: "None, use the address below",
+          options: () => (feeds.data ?? []).map((f) => ({ value: f.name, label: f.title })),
+          show: is("feed"),
+        },
+        { key: "url", label: "Address of the list", placeholder: "https://", help: "One host, network or range per line", show: (i) => i.type === "feed" && !i.catalog },
         { key: "refreshMinutes", label: "Update every (minutes)", type: "number", placeholder: "5 for DNS, 60 for a feed", show: is("dns", "feed") },
       ]}
     />
