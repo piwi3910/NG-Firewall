@@ -114,6 +114,9 @@ def start():
     for line in open(os.path.dirname(os.path.abspath(__file__)) + "/../../packaging/files/sysctl.conf"):
         if "=" in line and not line.startswith("#") and "conntrack_max" not in line and "netdev_max" not in line:
             sh("sysctl -qw " + line.replace(" ", ""), "fw", check=False)
+    # The PPPoE test leaves its connection and a route behind.
+    sh("ip route del 198.51.100.0/24 dev dsl", "fw", check=False)
+    sh("ip link del isp0", "fw", check=False)
     networks = [
         link("core0", "peer", ["10.0.12.1/24", "2001:db8:12::1/64"], ["10.0.12.2/24", "2001:db8:12::2/64"], ["192.168.1.0/24 via 10.0.12.1"]),
         link("wan1", "line2", ["198.18.0.2/24"], ["198.18.0.1/24", "198.51.100.7/32", "198.51.100.8/32"], ["192.168.0.0/16 via 198.18.0.2"]),
