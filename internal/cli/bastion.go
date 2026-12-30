@@ -91,13 +91,17 @@ func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) clear(ctx context.Context, ws []string) error {
-	const use = "use: clear connections, clear ssh-session <session>, or clear ssh-host-key <server>"
-	what, err := conf.Pick(arg(ws, 0), []string{"connections", "ssh-session", "ssh-host-key"})
+	const use = "use: clear connections, clear decryption, clear ssh-session <session>, or clear ssh-host-key <server>"
+	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key"})
 	if err != nil {
 		return errors.New(use)
 	}
 	if what == "connections" {
 		r, err := c.Client.ClearConnections(ctx)
+		return read(r, err, nil)
+	}
+	if what == "decryption" {
+		r, err := c.Client.ForgetRefusals(ctx)
 		return read(r, err, nil)
 	}
 	if len(ws) != 2 {
@@ -126,6 +130,7 @@ func bastionOptions(pick func(api.BastionStatus) []Option) func(*CLI, []string) 
 
 var clearCommands = []command{
 	leaf("connections", "End all tracked connections"),
+	leaf("decryption", "Try again to decrypt what refused it"),
 	{word: "ssh-session", help: "End a session of the SSH bastion", args: bastionOptions(func(s api.BastionStatus) []Option {
 		var out []Option
 		for _, x := range s.Sessions {
