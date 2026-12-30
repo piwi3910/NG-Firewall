@@ -1377,6 +1377,7 @@ def t_dns_filter():
     status = lambda: api("GET", "/status/dns-filter")
     state = f"{tmp}/root/var/lib/ngfw-dns"
     def f(c):
+        c["dns"].pop("encryptedForwarders", None)  # from another test, whose server is gone
         c["dns"]["forwarders"] = ["203.0.113.1"]
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test list", "kind": "block", "url": "http://127.0.0.1:8099/list.txt"}]}
     def screen(method, path, body=None):
