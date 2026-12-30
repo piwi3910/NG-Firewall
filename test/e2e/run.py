@@ -1448,7 +1448,7 @@ def t_ups():
             p.terminate(); p.wait()
         ps[:] = nut("fw", {"battery.runtime": "1800", "device.model": "Test 700", **{k.replace("_", "."): v for k, v in new.items()}})
     try:
-        s = wait(lambda: ups()["answers"] and ups(), "the UPS", 30)
+        s = wait(lambda: "batteryPercent" in ups() and ups(), "the UPS", 30)  # it comes piece by piece
         assert s["batteryPercent"] == 90 and s["model"].endswith("Test 700") and not s["onBattery"], s
         change(ups_status="OB DISCHRG", battery_charge="60")
         wait(lambda: ups().get("onBattery"), "the power cut", 30)
@@ -1475,7 +1475,7 @@ def t_mobile():
     test = listen("wan", 8113, "provider")
     modem = subprocess.Popen([f"{bins}/fakemodem"], stdout=open(f"{tmp}/fakemodem.log", "ab"), stderr=subprocess.STDOUT); procs.append(modem)
     said = lambda: open(f"{tmp}/fakemodem.log").read()
-    state, far = lambda: api("GET", "/status/mobile")[0], "198.51.100.7"
+    state, far = lambda: (api("GET", "/status/mobile") or [{"connected": False, "active": False, "state": ""}])[0], "198.51.100.7"
     def f(c):
         c["monitors"] = [{"name": "provider", "type": "tcp", "target": "203.0.113.1", "port": 8113, "interface": "wan0", "intervalSeconds": 2, "failures": 2}]
         c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"apn": "internet", "pin": "1111", "monitor": "provider"}})
@@ -1522,24 +1522,6 @@ def t_mobile():
     commit(g)
     wait(lambda: "100.64.9.2" not in sh("ip addr show wwan0", "fw").stdout, "the end of the connection", 20)
     assert not api("GET", "/status/mobile")
-
-
-def t_lldp():
-    "the firewall shows which switch is at a port"
-    commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").update(lldp=True))
-    n = run_networkd()
-    tlv = lambda kind, d: f"{kind << 9 | len(d):04x}" + d.hex()
-    frame = "0180c200000e" + "020000000001" + "88cc" + tlv(1, b"\x04\x02\0\0\0\0\x01") + tlv(2, b"\x05port7") + tlv(3, b"\0\x78") + tlv(4, b"Office") + tlv(5, b"switch1") + tlv(7, b"\0\x14\0\x04") + "0000"
-    send = f"import socket; s=socket.socket(17,3); s.bind(('trunk',0)); s.send(bytes.fromhex('{frame}').ljust(60,bytes(1)))"
-    try:
-        def there():
-            sh(f'python3 -c "{send}"', "lan")
-            return api("GET", "/status/lldp")
-        l = wait(there, "the switch", 40)
-        assert l[0]["system"] == "switch1" and l[0]["interface"] == "lan0" and l[0]["port"] == "port7" and l[0]["portDescription"] == "Office" and l[0]["kinds"] == ["bridge"], l
-    finally:
-        n.terminate(); n.wait()
-        commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").pop("lldp"))
 
 
 MDNS = """
@@ -1882,6 +1864,28 @@ def t_prefix():
         for p in (n, server, dns):
             if p:
                 p.terminate()
+
+
+def t_lldp():
+    "the firewall shows which switch is at a port"
+    # After the other tests, because networkd takes over all interfaces.
+    commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").update(lldp=True))
+    n = run_networkd()
+    tlv = lambda kind, d: f"{kind << 9 | len(d):04x}" + d.hex()
+    frame = "0180c200000e" + "020000000001" + "88cc" + tlv(1, b"\x04\x02\0\0\0\0\x01") + tlv(2, b"\x05port7") + tlv(3, b"\0\x78") + tlv(4, b"Office") + tlv(5, b"switch1") + tlv(7, b"\0\x14\0\x04") + "0000"
+    send = f"import socket; s=socket.socket(17,3); s.bind(('trunk',0)); s.send(bytes.fromhex('{frame}').ljust(60,bytes(1)))"
+    try:
+        def there():
+            sh(f'python3 -c "{send}"', "lan")
+            try:
+                return api("GET", "/status/lldp")
+            except RuntimeError:  # networkd is still starting
+                return []
+        l = wait(there, "the switch", 40)
+        assert l[0]["system"] == "switch1" and l[0]["interface"] == "lan0" and l[0]["port"] == "port7" and l[0]["portDescription"] == "Office" and l[0]["kinds"] == ["bridge"], l
+    finally:
+        n.terminate(); n.wait()
+        commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").pop("lldp"))
 
 
 def t_bond():

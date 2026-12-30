@@ -3,8 +3,11 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"os/exec"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -21,6 +24,11 @@ func (s *Server) GetLinkNeighbors(ctx context.Context, _ api.GetLinkNeighborsReq
 	}
 	b, err := exec.CommandContext(ctx, "networkctl", "lldp", "--json=short").Output()
 	if err != nil {
+		var e *exec.ExitError
+		if errors.As(err, &e) {
+			err = errors.New(strings.TrimSpace(string(e.Stderr)))
+		}
+		slog.Warn("cannot ask for the devices at the ports", "error", err)
 		return nil, fail(http.StatusServiceUnavailable, "The network service does not answer")
 	}
 	l, err := linkNeighbors(b)
