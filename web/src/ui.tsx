@@ -1,5 +1,5 @@
-import { Check as CheckIcon, CircleCheck, CircleX, TriangleAlert, X } from "lucide-react";
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef } from "react";
+import { Check as CheckIcon, CircleCheck, CircleX, Copy, TriangleAlert, X } from "lucide-react";
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
 
 const looks = {
   main: "az-btn--primary",
@@ -11,6 +11,20 @@ const looks = {
 export function Button({ look = "plain", className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: keyof typeof looks }) {
   return <button type="button" className={`az-btn ${looks[look]} ${className}`} {...rest} />;
 }
+
+export const CopyButton = ({ text }: { text: string }) => {
+  const [done, setDone] = useState(false);
+  return (
+    <Button
+      onClick={async () => {
+        await navigator.clipboard.writeText(text);
+        setDone(true);
+      }}
+    >
+      <Copy size={16} /> {done ? "Copied" : "Copy"}
+    </Button>
+  );
+};
 
 export function IconButton({ label, className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return <button type="button" aria-label={label} title={label} className={`az-iconbtn disabled:pointer-events-none disabled:opacity-40 ${className}`} {...rest} />;

@@ -206,12 +206,16 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.assistant(ctx, ws[1:])
 	case "confirm":
 		return c.confirm(ctx)
+	case "phone":
+		return c.phone(ctx, ws[1:])
 	case "password":
 		return c.password(ctx, arg(ws, 1))
 	case "two-factor":
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "voucher":
+		return c.voucher(ctx, ws[1:])
 	case "central":
 		return c.central(ctx, ws[1:])
 	case "cluster":
@@ -498,6 +502,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 					n.State, since, count(n.Received), count(n.Sent), note)
 			}
 		})
+	case "evpn":
+		return c.showEvpn(ctx)
 	case "log":
 		return c.log(ctx, ws[1:])
 	case "threats":
@@ -560,8 +566,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDevices(ctx)
 	case "bastion":
 		return c.showBastion(ctx)
+	case "radius":
+		return c.showRadius(ctx)
 	case "recordings":
 		return c.showRecordings(ctx)
+	case "guests":
+		return c.showGuests(ctx)
+	case "vouchers":
+		return c.showVouchers(ctx)
 	case "audit":
 		return c.showAudit(ctx, arg(ws, 1))
 	case "central":

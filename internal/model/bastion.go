@@ -82,8 +82,8 @@ func (v *checker) bastion() {
 	if on && len(List(b.From)) == 0 {
 		v.add(at("bastion", "from"), "Choose the zones that may connect to the bastion")
 	}
-	if *b.Port < 1024 || *b.Port > 65535 || *b.Port >= 20000 && *b.Port <= WebFirewallAfter {
-		v.add(at("bastion", "port"), "Use a port from 1024 to 65535. The firewall needs 20000 to 28005 itself")
+	if *b.Port < 1024 || *b.Port > 65535 || *b.Port >= 20000 && *b.Port <= AccelerationHelloPort {
+		v.add(at("bastion", "port"), "Use a port from 1024 to 65535. The firewall needs 20000 to 28011 itself")
 	}
 	for _, s := range Published(c) {
 		if on && s.Port == *b.Port && slices.ContainsFunc(s.From, func(z string) bool { return slices.Contains(List(b.From), z) }) {

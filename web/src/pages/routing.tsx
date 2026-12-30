@@ -154,7 +154,7 @@ const parts: Part[] = [
           { head: "System", cell: (i) => mono(i.as) },
           { head: "Accepts", cell: (i) => <Words of={i.accept} any="any network" /> },
           { head: "Is told", cell: (i) => <Words of={i.announce} any="all networks" /> },
-          flags(["disabled", "off"], ["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"]),
+          flags(["disabled", "off"], ["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"], ["evpn", "EVPN"]),
         ],
         fields: [
           { key: "address", label: "Address of the neighbor", placeholder: "192.0.2.1" },
@@ -169,6 +169,7 @@ const parts: Part[] = [
           { key: "multihop", label: "Hops the neighbor may be away", type: "number", placeholder: "Directly connected" },
           { key: "holdSeconds", label: "Silence after which the session ends, in seconds", type: "number", placeholder: "180" },
           { key: "nextHopSelf", label: "Announce this firewall as the next router", type: "check" },
+          { key: "evpn", label: "Also exchange networks shared over sites (EVPN)", type: "check", help: "For VXLAN interfaces with EVPN. Only in the main routing table" },
           { key: "routeReflectorClient", label: "Pass on routes between neighbors of the own system", type: "check" },
           { key: "disabled", label: "Keep the session down", type: "check" },
         ],
@@ -344,6 +345,7 @@ export function Protocols() {
       <div className="space-y-6">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         <Neighbors />
+        <Evpn />
         {parts.map((part) => {
           const now = (routing[part.key] as Item | undefined) ?? {};
           return (
@@ -461,6 +463,50 @@ function Neighbors() {
           </tr>
         ))}
       </Table>
+    </Panel>
+  );
+}
+
+function Evpn() {
+  const live = useQuery({ queryKey: ["evpn"], queryFn: () => take(client.GET("/status/evpn")), refetchInterval: 5000 });
+  if (!live.error && !live.data?.networks.length) return null;
+  const devices = live.data?.devices ?? [];
+  const hidden = (live.data?.totalDevices ?? 0) - devices.length;
+  return (
+    <Panel title="Networks shared with other sites (EVPN)">
+      {live.error && <Notice tone="bad">{live.error.message}</Notice>}
+      <Table head={["Network", "Interface", "Type", "State", "Far ends"]} empty="No networks.">
+        {(live.data?.networks ?? []).map((n) => (
+          <tr key={n.id}>
+            <Cell>{mono(n.id)}</Cell>
+            <Cell>{mono(n.interface)}</Cell>
+            <Cell>{n.type === "bridged" ? <>stretches {mono(n.bridge)}</> : <>routes for {mono(n.vrf)}</>}</Cell>
+            <Cell>
+              <Tag tone={n.up ? "good" : "bad"}>{n.up ? "up" : "down"}</Tag>
+            </Cell>
+            <Cell>
+              <Words of={n.farEnds} any="none yet" />
+            </Cell>
+          </tr>
+        ))}
+      </Table>
+      {devices.length > 0 && (
+        <div className="border-t border-line">
+          <Table head={["Device", "Addresses", "Network", "Where"]} empty="No devices.">
+            {devices.map((d) => (
+              <tr key={`${d.id}/${d.mac}`}>
+                <Cell>{mono(d.mac)}</Cell>
+                <Cell>
+                  <Words of={d.addresses} any="—" />
+                </Cell>
+                <Cell>{mono(d.id)}</Cell>
+                <Cell>{d.farEnd ? mono(d.farEnd) : "here"}</Cell>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      )}
+      {hidden > 0 && <p className="px-5 py-3 text-sm text-soft">{hidden.toLocaleString()} more devices are not shown.</p>}
     </Panel>
   );
 }

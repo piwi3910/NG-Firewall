@@ -4,7 +4,7 @@
 Needs root, docker, nft, dnsmasq, openssl and curl. K3s and ngfwd run in containers on one network. The
 operator is installed the way the documentation says.
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, json, os, signal, subprocess, sys, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--ngfwd", required=True)
@@ -19,10 +19,18 @@ failed = []
 
 
 def sh(cmd, input=None, check=True, timeout=180):
-    r = subprocess.run(cmd, shell=True, input=input, capture_output=True, text=True, timeout=timeout)
-    if check and r.returncode:
-        raise RuntimeError(f"{cmd}: {r.stdout}{r.stderr}")
-    return r.stdout.strip()
+    # What the shell started holds the pipes too, so all of it has to end after the time.
+    p = subprocess.Popen(cmd, shell=True, stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, start_new_session=True)
+    try:
+        out, err = p.communicate(input, timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, err = p.communicate()
+        raise RuntimeError(f"no end after {timeout} s: {cmd}: {out}{err}") from None
+    if check and p.returncode:
+        raise RuntimeError(f"{cmd}: {out}{err}")
+    return out.strip()
 
 
 def kubectl(cmd, input=None, check=True):

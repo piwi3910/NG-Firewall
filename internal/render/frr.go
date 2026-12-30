@@ -113,9 +113,9 @@ func frrConfig(c model.Config, contents objects.Contents) string {
 		}
 	}
 	for _, i := range c.Interfaces {
-		if l := f.ifaces[i.Name]; len(l) > 0 {
-			f.line("interface %s\n %s\nexit", i.Name, strings.Join(l, "\n "))
-		}
+		// Also without settings. For an interface that is not in the file, the
+		// reload would try to delete it, fail and leave its old settings.
+		f.line("%s\nexit", strings.Join(append([]string{"interface " + i.Name}, f.ifaces[i.Name]...), "\n "))
 	}
 	return f.String()
 }
@@ -265,6 +265,10 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 			f.line("route-map %s permit 10\n match %s address prefix-list %s\nexit", name, ip, name)
 		}
 	}
+	routed, _ := model.EvpnOfVrf(f.c, t.Vrf)
+	if t.Vrf != "" && routed.Name != "" {
+		f.line("vrf %s\n vni %d\nexit-vrf", t.Vrf, model.Int(routed.Tunnel.Id))
+	}
 	f.line("router bgp %d%s", own, vrf)
 	if t.RouterID != "" {
 		f.line(" bgp router-id %s", t.RouterID)
@@ -334,6 +338,7 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 		}
 		f.line(" exit-address-family")
 	}
+	f.evpn(t, routed)
 	f.line("exit")
 }
 

@@ -1,0 +1,22 @@
+[
+  {
+    "vni": 100,
+    "type": "L2",
+    "tenantVrf": "default",
+    "vxlanInterface": "vx-desk",
+    "vtepIp": "10.0.12.1",
+    "numMacs": 4,
+    "numArpNd": 7,
+    "numRemoteVteps": 2,
+    "remoteVteps": [
+      {
+        "ip": "198.18.0.1",
+        "flood": "HER"
+      },
+      {
+        "ip": "10.0.12.2",
+        "flood": "HER"
+      }
+    ]
+  }
+]
