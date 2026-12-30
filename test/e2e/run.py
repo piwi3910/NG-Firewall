@@ -593,6 +593,19 @@ def t_encrypted_dns():
         other.terminate()
 
 
+def t_alerts():
+    "an alert reaches a webhook, also when that was away for a while"
+    commit(lambda c: c.update(alerts=[{"name": "phone", "type": "webhook", "url": "http://203.0.113.1:8222/hook", "events": ["commit"]}]))
+    commit(lambda c: c["system"].update(hostname="renamed"), comment="new name")
+    wait(lambda: any(e.get("error") for e in api("GET", "/status/alerts")), "the first try", 20)
+    code = "import http.server as h\nclass H(h.BaseHTTPRequestHandler):\n def do_POST(s): print(s.path, s.rfile.read(int(s.headers['content-length'])).decode(), flush=True); s.send_response(200); s.end_headers()\nh.HTTPServer(('',8222),H).serve_forever()"
+    spawn([sys.executable, "-c", code], "wan", "webhook")
+    said = lambda: open(f"{tmp}/webhook.log").read()
+    wait(lambda: "/hook" in said() and "new name" in said(), "the message", 45)
+    assert not any(e.get("error") for e in api("GET", "/status/alerts") if "new name" in e["message"])
+    commit(lambda c: c.update(alerts=[]))
+
+
 def t_tools():
     "the troubleshooting tools show what really happens"
     ask = lambda **q: api("POST", "/tools/policy-test", q)
