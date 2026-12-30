@@ -27,7 +27,7 @@ func vpnError(format string, args ...any) error { return &VPNError{fmt.Sprintf(f
 // addVPNCertificate adds the certificate that IPsec clients check.
 func (e *Engine) addVPNCertificate(c model.Config, r *render.Rendered) {
 	for _, i := range c.Interfaces {
-		if i.Type != api.Ipsec || !model.ForUsers(i) {
+		if i.Type != api.InterfaceTypeIpsec || !model.ForUsers(i) {
 			continue
 		}
 		cert, key, err := vpn.ServerCertificate(e.dir, model.Str(model.Ipsec(i).ServerName))
@@ -61,9 +61,9 @@ func (e *Engine) AddVPNClient(name string, req api.VpnClientRequest) (api.VpnCli
 	var out api.VpnClient
 	var err error
 	switch {
-	case i.Type == api.Wireguard:
+	case i.Type == api.InterfaceTypeWireguard:
 		out, err = addWireguardClient(c, i, req)
-	case i.Type == api.Ipsec && model.ForUsers(*i):
+	case i.Type == api.InterfaceTypeIpsec && model.ForUsers(*i):
 		out, err = addIPsecClient(i, req)
 	default:
 		err = ErrNoVPN

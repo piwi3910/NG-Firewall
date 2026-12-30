@@ -14,16 +14,16 @@ func vpnConfig() Config {
 		Users:  []api.User{{Name: "admin", Role: Ptr(api.Role("admin"))}, {Name: "anna"}, {Name: "bob", Disabled: Ptr(true)}},
 		Zones:  []api.Zone{{Name: "in", Interfaces: []string{"wg0"}, Access: &[]api.ZoneAccess{"https"}}},
 		Interfaces: []api.Interface{
-			{Name: "wg0", Type: api.Wireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/24"}, Wireguard: &api.WireguardSettings{
+			{Name: "wg0", Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/24"}, Wireguard: &api.WireguardSettings{
 				ListenPort: Ptr(51820),
 				Peers: &[]api.WireguardPeer{
 					{Name: "phone", User: Ptr("anna"), PublicKey: WireguardPublic(NewWireguardKey()), Networks: &[]string{"10.8.0.2/32"}},
 					{Name: "branch", PublicKey: WireguardPublic(NewWireguardKey()), Networks: &[]string{"10.20.0.0/16"}, Endpoint: Ptr("branch.example.com:51820")},
 				}}},
-			{Name: "site0", Type: api.Ipsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
+			{Name: "site0", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
 				RemoteAddress: Ptr("198.51.100.7"), PresharedKey: Ptr("long enough"), RemoteNetworks: &[]string{"10.30.0.0/16"}}},
-			{Name: "ike0", Type: api.Ipsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
-				Role: Ptr(api.IpsecUsers), ServerName: Ptr("vpn.example.com"), AddressPool: Ptr("10.9.0.0/24"),
+			{Name: "ike0", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
+				Role: Ptr(api.IpsecSettingsRoleUsers), ServerName: Ptr("vpn.example.com"), AddressPool: Ptr("10.9.0.0/24"),
 				Clients: &[]api.IpsecClient{{Name: "anna-mac", User: Ptr("anna")}}}},
 		},
 	}

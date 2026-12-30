@@ -13,17 +13,17 @@ func withTunnels() model.Config {
 	c := model.Config{
 		Users: []api.User{{Name: "anna"}, {Name: "bob", Disabled: model.Ptr(true)}},
 		Interfaces: []api.Interface{
-			{Name: "wg0", Type: api.Wireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/24"}, Wireguard: &api.WireguardSettings{
+			{Name: "wg0", Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/24"}, Wireguard: &api.WireguardSettings{
 				ListenPort: model.Ptr(51820),
 				Peers: &[]api.WireguardPeer{
 					{Name: "anna", User: model.Ptr("anna"), PublicKey: "KEYANNA", Networks: &[]string{"10.8.0.2/32"}},
 					{Name: "bob", User: model.Ptr("bob"), PublicKey: "KEYBOB", Networks: &[]string{"10.8.0.3/32", "10.50.0.0/16"}},
 					{Name: "branch", PublicKey: "KEYBRANCH", Networks: &[]string{"10.20.0.0/16"}, Endpoint: model.Ptr("branch.example.com:51820")},
 				}}},
-			{Name: "site0", Type: api.Ipsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
+			{Name: "site0", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
 				RemoteAddress: model.Ptr("198.51.100.7"), PresharedKey: model.Ptr(`se"cret\ }`), RemoteNetworks: &[]string{"10.30.0.0/16"}}},
-			{Name: "ike0", Type: api.Ipsec, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.9.0.1/24"}, Ipsec: &api.IpsecSettings{
-				Role: model.Ptr(api.IpsecUsers), ServerName: model.Ptr("vpn.example.com"), AddressPool: model.Ptr("10.9.0.0/24"),
+			{Name: "ike0", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.9.0.1/24"}, Ipsec: &api.IpsecSettings{
+				Role: model.Ptr(api.IpsecSettingsRoleUsers), ServerName: model.Ptr("vpn.example.com"), AddressPool: model.Ptr("10.9.0.0/24"),
 				LocalNetworks: &[]string{"192.168.1.0/24"}, ClientDns: &[]string{"10.9.0.1"},
 				Clients: &[]api.IpsecClient{{Name: "a", User: model.Ptr("anna"), Password: model.Ptr("one")}, {Name: "b", User: model.Ptr("bob"), Password: model.Ptr("two")}}}},
 		},

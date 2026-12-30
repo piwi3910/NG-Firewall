@@ -20,10 +20,10 @@ func withVPN(t *testing.T) (*Engine, string) {
 	e := open(t, dir, &fakeSystem{})
 	d := e.Draft()
 	d.Config.Interfaces = append(d.Config.Interfaces,
-		api.Interface{Name: "wg0", Type: api.Wireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/30"},
+		api.Interface{Name: "wg0", Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/30"},
 			Wireguard: &api.WireguardSettings{ListenPort: model.Ptr(51820), PublicAddress: model.Ptr("vpn.example.com"), ClientNetworks: &[]string{"192.168.1.0/24"}, ClientDns: &[]string{"9.9.9.9"}}},
-		api.Interface{Name: "ike0", Type: api.Ipsec, Mode: api.InterfaceModeNone,
-			Ipsec: &api.IpsecSettings{Role: model.Ptr(api.IpsecUsers), ServerName: model.Ptr("vpn.example.com"), AddressPool: model.Ptr("10.9.0.0/24")}})
+		api.Interface{Name: "ike0", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeNone,
+			Ipsec: &api.IpsecSettings{Role: model.Ptr(api.IpsecSettingsRoleUsers), ServerName: model.Ptr("vpn.example.com"), AddressPool: model.Ptr("10.9.0.0/24")}})
 	d.Config.Zones = append(d.Config.Zones, api.Zone{Name: "vpn", Interfaces: []string{"wg0", "ike0"}})
 	if _, err := e.SetDraft(d.Revision, d.Config); err != nil {
 		t.Fatal(err)

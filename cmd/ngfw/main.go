@@ -103,7 +103,7 @@ func connect(ctx context.Context, remote, user, socket string, insecure bool) (*
 		}
 		err = json.NewDecoder(r.Body).Decode(&s)
 		r.Body.Close()
-		if err == nil && s.Reason != nil && *s.Reason == api.CodeNeeded && who.Code == nil {
+		if err == nil && s.Reason != nil && *s.Reason == api.ErrorReasonCodeNeeded && who.Code == nil {
 			code, err := askPassword("Code from your authenticator app: ")
 			if err != nil {
 				return nil, err

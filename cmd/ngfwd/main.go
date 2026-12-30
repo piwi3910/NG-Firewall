@@ -29,6 +29,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
@@ -77,7 +78,8 @@ type options struct {
 func run(o options, sys *system.System, first func() model.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	e, err := engine.Open(o.state, sys, first)
+	mon := monitor.New(sys.Services)
+	e, err := engine.Open(o.state, sys, first, mon)
 	if err != nil {
 		return err
 	}
@@ -93,6 +95,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Monitors = mon
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -119,6 +122,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
 	}
+	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue

@@ -19,6 +19,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
@@ -34,6 +35,8 @@ type Server struct {
 	version string
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
+	// Monitors gives the results of the monitors.
+	Monitors *monitor.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }
@@ -81,7 +84,7 @@ func writeError(w http.ResponseWriter, err error) {
 	var vpnError *engine.VPNError
 	known, isAuth := auth.HTTPStatus(err)
 	if errors.Is(err, auth.ErrCodeNeeded) {
-		body.Reason = model.Ptr(api.CodeNeeded)
+		body.Reason = model.Ptr(api.ErrorReasonCodeNeeded)
 	}
 	switch {
 	case isAuth:

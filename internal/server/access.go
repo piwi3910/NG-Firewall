@@ -208,7 +208,7 @@ func takeOver(e *engine.Engine, path string) error {
 		h := string(u.Hash)
 		if err := e.EditUsers(func(users *[]api.User) error {
 			*users = slices.DeleteFunc(*users, func(u api.User) bool { return u.Name == model.AdminUser })
-			*users = append(*users, api.User{Name: model.AdminUser, Role: model.Ptr(api.Admin), Password: &h})
+			*users = append(*users, api.User{Name: model.AdminUser, Role: model.Ptr(api.RoleAdmin), Password: &h})
 			return nil
 		}); err != nil {
 			return err

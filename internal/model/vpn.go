@@ -16,7 +16,9 @@ import (
 
 // Tunnel reports whether t is a VPN tunnel. Such an interface has no link
 // layer, so routes lead into it without a gateway.
-func Tunnel(t api.InterfaceType) bool { return t == api.Wireguard || t == api.Ipsec }
+func Tunnel(t api.InterfaceType) bool {
+	return t == api.InterfaceTypeWireguard || t == api.InterfaceTypeIpsec
+}
 
 // Wireguard returns the WireGuard settings of i, never nil.
 func Wireguard(i api.Interface) api.WireguardSettings {
@@ -53,7 +55,7 @@ func Clients(i api.Interface) []api.IpsecClient {
 // ForUsers reports whether an IPsec interface is for people, not for a site.
 func ForUsers(i api.Interface) bool {
 	r := Ipsec(i).Role
-	return r != nil && *r == api.IpsecUsers
+	return r != nil && *r == api.IpsecSettingsRoleUsers
 }
 
 // MayConnect reports whether a VPN client or peer may connect. It may not when
@@ -110,7 +112,7 @@ func MakeSecrets(c *Config) bool {
 	made := false
 	for n := range c.Interfaces {
 		i := &c.Interfaces[n]
-		if i.Type == api.Wireguard && Str(Wireguard(*i).PrivateKey) == "" {
+		if i.Type == api.InterfaceTypeWireguard && Str(Wireguard(*i).PrivateKey) == "" {
 			if i.Wireguard == nil {
 				i.Wireguard = &api.WireguardSettings{}
 			}
@@ -182,7 +184,7 @@ func (v *checker) vpn() {
 	ids := map[uint32]string{}
 	users := ""
 	for _, i := range v.c.Interfaces {
-		if i.Type == api.Ipsec {
+		if i.Type == api.InterfaceTypeIpsec {
 			ports[500], ports[4500] = i.Name, i.Name
 		}
 	}
@@ -198,16 +200,16 @@ func (v *checker) vpn() {
 	}
 	for _, i := range v.c.Interfaces {
 		at := func(f ...string) []string { return append([]string{"interfaces", i.Name}, f...) }
-		if i.Wireguard != nil && i.Type != api.Wireguard {
+		if i.Wireguard != nil && i.Type != api.InterfaceTypeWireguard {
 			v.add(at("wireguard"), "Only an interface of the type wireguard has these settings")
 		}
-		if i.Ipsec != nil && i.Type != api.Ipsec {
+		if i.Ipsec != nil && i.Type != api.InterfaceTypeIpsec {
 			v.add(at("ipsec"), "Only an interface of the type ipsec has these settings")
 		}
 		switch i.Type {
-		case api.Wireguard:
+		case api.InterfaceTypeWireguard:
 			v.wireguard(i, ports, route)
-		case api.Ipsec:
+		case api.InterfaceTypeIpsec:
 			if strings.Contains(i.Name, ".") {
 				v.add(at(), "The name of an IPsec interface cannot have a dot")
 			}

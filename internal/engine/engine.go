@@ -205,9 +205,36 @@ func (e *Engine) saveDraft(c model.Config) error {
 }
 
 func (e *Engine) render(c model.Config) render.Rendered {
-	r := render.Render(c, e.resolve(c))
+	r := render.Render(e.routed(c), e.resolve(c))
 	e.addVPNCertificate(c, &r)
 	return r
+}
+
+// DownJudge is a Follower that knows which monitors are down.
+type DownJudge interface{ Down(monitor string) bool }
+
+// routed returns c with the gateways that are to be used now.
+func (e *Engine) routed(c model.Config) model.Config {
+	for _, f := range e.follow {
+		j, ok := f.(DownJudge)
+		if !ok {
+			continue
+		}
+		c.Routes = slices.Clone(c.Routes)
+		for i, r := range c.Routes {
+			if m := model.Str(r.Monitor); m != "" && model.Str(r.BackupGateway) != "" && j.Down(m) {
+				c.Routes[i].Gateway, c.Routes[i].BackupGateway = *r.BackupGateway, model.Ptr(r.Gateway)
+			}
+		}
+	}
+	return c
+}
+
+// RoutesChanged puts the gateways in force that the monitors call for.
+func (e *Engine) RoutesChanged() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.setFault(e.sys.ApplyFiles(context.Background(), e.render(e.running.Config)))
 }
 
 // check prepares and judges a configuration without changing what is in force.

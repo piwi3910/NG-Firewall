@@ -87,13 +87,13 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 	out := []api.VpnStatus{}
 	var sas []sa
 	var ipsecErr error
-	if slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return i.Type == api.Ipsec }) {
+	if slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return i.Type == api.InterfaceTypeIpsec }) {
 		sas, ipsecErr = m.associations(ctx)
 	}
 	for _, i := range c.Interfaces {
 		st := api.VpnStatus{Interface: i.Name, Type: string(i.Type), Peers: []api.VpnPeerStatus{}}
 		switch i.Type {
-		case api.Wireguard:
+		case api.InterfaceTypeWireguard:
 			st.PublicKey = model.Ptr(model.WireguardPublic(model.Str(model.Wireguard(i).PrivateKey)))
 			_, live, err := dump(ctx, i.Name)
 			if err != nil {
@@ -113,7 +113,7 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 				}
 				st.Peers = append(st.Peers, ps)
 			}
-		case api.Ipsec:
+		case api.InterfaceTypeIpsec:
 			if ipsecErr != nil {
 				st.Error = model.Ptr(ipsecErr.Error())
 			}
@@ -277,7 +277,7 @@ func ipsecPeers(c model.Config, i api.Interface, sas []sa) []api.VpnPeerStatus {
 // endpoint, while they are not connected.
 func (m *Monitor) Follow(ctx context.Context, c model.Config) {
 	for _, i := range c.Interfaces {
-		if i.Type != api.Wireguard {
+		if i.Type != api.InterfaceTypeWireguard {
 			continue
 		}
 		var live map[string]wgPeer

@@ -187,7 +187,7 @@ func (a *Auth) SamlMetadata(name string) (*saml.EntityDescriptor, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.Type != api.Saml {
+	if p.Type != api.ProviderTypeSaml {
 		return nil, ErrNoProvider
 	}
 	sp, err := service(p, base, &saml.EntityDescriptor{})
@@ -207,7 +207,7 @@ func (a *Auth) Start(ctx context.Context, name string) (target, cookie string, i
 	cookie = rand.Text() + rand.Text()
 	state := rand.Text()
 	f := flow{provider: name, browser: passwd.Digest(cookie), expires: time.Now().Add(flowTime)}
-	if p.Type == api.Saml {
+	if p.Type == api.ProviderTypeSaml {
 		idp, err := a.metadata(ctx, p)
 		if err != nil {
 			return "", "", true, refuse("unreachable", "reading the metadata: %w", err)
@@ -248,7 +248,7 @@ func (a *Auth) Start(ctx context.Context, name string) (target, cookie string, i
 		return "", "", false, ErrBlocked
 	}
 	a.flows[state] = f
-	return target, cookie, p.Type == api.Saml, nil
+	return target, cookie, p.Type == api.ProviderTypeSaml, nil
 }
 
 // take returns the flow that a browser comes back from. Each works once.
@@ -362,7 +362,7 @@ func (a *Auth) FinishSAML(r *http.Request, name, addr, cookie string) (user, tok
 	if err != nil {
 		return "", "", expires, err
 	}
-	if p.Type != api.Saml {
+	if p.Type != api.ProviderTypeSaml {
 		return "", "", expires, ErrNoProvider
 	}
 	if err := r.ParseForm(); err != nil {

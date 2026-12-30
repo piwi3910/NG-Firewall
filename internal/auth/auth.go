@@ -179,7 +179,7 @@ func (a *Auth) SetAdmin(password string) error {
 			i = len(*users) - 1
 		}
 		u := &(*users)[i]
-		u.Password, u.Role, u.Disabled, u.TwoFactor, u.RecoveryCodes = &h, model.Ptr(api.Admin), nil, nil, nil
+		u.Password, u.Role, u.Disabled, u.TwoFactor, u.RecoveryCodes = &h, model.Ptr(api.RoleAdmin), nil, nil, nil
 		return nil
 	})
 }

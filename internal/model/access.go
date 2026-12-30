@@ -35,10 +35,10 @@ var roles = []struct {
 	role   api.Role
 	rights Rights
 }{ // highest first
-	{api.Admin, Read | Operate | Objects | Manage},
-	{api.Operator, Read | Operate | Objects},
-	{api.Viewer, Read},
-	{api.Updater, Objects},
+	{api.RoleAdmin, Read | Operate | Objects | Manage},
+	{api.RoleOperator, Read | Operate | Objects},
+	{api.RoleViewer, Read},
+	{api.RoleUpdater, Objects},
 }
 
 // RightsOf returns what a role allows.
@@ -287,12 +287,12 @@ func (v *checker) signIn(groups map[string]api.Group) {
 		}
 		if g := Str(x.DefaultGroup); g != "" {
 			ref(v, groups, "group", g, p("defaultGroup"))
-			if x.Type == api.Oidc && Google(x) && len(List(x.Domains)) == 0 {
+			if x.Type == api.ProviderTypeOidc && Google(x) && len(List(x.Domains)) == 0 {
 				v.add(p("domains"), "Name your domain. Otherwise everyone with a Google account joins the group")
 			}
 		}
 		switch x.Type {
-		case api.Oidc:
+		case api.ProviderTypeOidc:
 			if !webAddress(Str(x.Issuer)) {
 				v.add(p("issuer"), "Enter the https address of the service")
 			}
@@ -302,7 +302,7 @@ func (v *checker) signIn(groups map[string]api.Group) {
 			if Str(x.ClientSecret) == "" {
 				v.add(p("clientSecret"), "Enter the client secret the service gave you")
 			}
-		case api.Saml:
+		case api.ProviderTypeSaml:
 			if m := Str(x.MetadataUrl); m != "" {
 				if !webAddress(m) {
 					v.add(p("metadataUrl"), "%q is not an https address", m)

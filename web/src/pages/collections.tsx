@@ -6,13 +6,13 @@ import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Cell, Panel, Table, Tag, when } from "../ui";
 
-const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
+export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
   c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
 
-const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
-const descriptionField: Field = { key: "description", label: "Description" };
-const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
-const nameColumn: Column = {
+export const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
+export const descriptionField: Field = { key: "description", label: "Description" };
+export const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
+export const nameColumn: Column = {
   head: "Name",
   cell: (i) => (
     <>
@@ -21,7 +21,7 @@ const nameColumn: Column = {
     </>
   ),
 };
-const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[key]) : <span className="text-soft">{any}</span>);
+export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[key]) : <span className="text-soft">{any}</span>);
 
 export function Interfaces() {
   const live = useInterfaces();
@@ -369,6 +369,8 @@ export const Routes = () => (
       { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
       { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => i.type === "wireguard" || i.type === "ipsec").map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
+      { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
+      { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}
   />
 );

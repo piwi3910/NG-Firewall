@@ -47,7 +47,7 @@ func FirstConfig(ports []string) model.Config {
 	inside := api.Zone{Name: "inside", Interfaces: []string{}, Access: &access}
 	outside := api.Zone{Name: "outside", Interfaces: []string{}}
 	for i, p := range ports {
-		port := api.Interface{Name: p, Type: api.Ethernet, Mode: api.InterfaceModeNone}
+		port := api.Interface{Name: p, Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeNone}
 		switch {
 		case i == 0:
 			port.Mode = api.InterfaceModeDhcp
@@ -65,9 +65,9 @@ func FirstConfig(ports []string) model.Config {
 		c.Interfaces = append(c.Interfaces, port)
 	}
 	c.Zones = []api.Zone{outside, inside}
-	c.Policies = []api.Policy{{Name: "inside-to-internet", From: "inside", To: "outside", Action: api.Allow}}
+	c.Policies = []api.Policy{{Name: "inside-to-internet", From: "inside", To: "outside", Action: api.PolicyActionAllow}}
 	c.SourceNat = []api.SourceNat{{Name: "internet", To: "outside"}}
-	c.Users = []api.User{{Name: model.AdminUser, Role: model.Ptr(api.Admin)}}
+	c.Users = []api.User{{Name: model.AdminUser, Role: model.Ptr(api.RoleAdmin)}}
 	model.Normalize(&c)
 	return c
 }

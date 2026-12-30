@@ -44,9 +44,9 @@ func TunnelMTU(c model.Config, i api.Interface) int {
 	switch {
 	case i.Mtu != nil:
 		return *i.Mtu
-	case i.Type == api.Ipsec:
+	case i.Type == api.InterfaceTypeIpsec:
 		return 1400
-	case slices.ContainsFunc(c.Interfaces, func(o api.Interface) bool { return o.Type == api.Pppoe }):
+	case slices.ContainsFunc(c.Interfaces, func(o api.Interface) bool { return o.Type == api.InterfaceTypePppoe }):
 		return 1412
 	}
 	return 1420
@@ -56,10 +56,10 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 	r.VPN.Clients = map[string]string{}
 	for _, i := range c.Interfaces {
 		switch {
-		case i.Type == api.Wireguard:
+		case i.Type == api.InterfaceTypeWireguard:
 			r.VPN.Wireguard = append(r.VPN.Wireguard, i.Name)
 			r.Files[WireguardFile(i.Name)] = File{Content: wireguard(c, i), Mode: 0o600}
-		case i.Type == api.Ipsec && model.ForUsers(i):
+		case i.Type == api.InterfaceTypeIpsec && model.ForUsers(i):
 			r.VPN.IPsec, r.VPN.Users = append(r.VPN.IPsec, i.Name), i.Name
 			r.Files[IPsecFile(i.Name)] = File{Content: ipsecUsers(i), Mode: 0o600}
 			var b strings.Builder
@@ -74,7 +74,7 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 			}
 			b.WriteString("}\n")
 			r.Files[IPsecClients] = File{Content: b.String(), Mode: 0o600}
-		case i.Type == api.Ipsec:
+		case i.Type == api.InterfaceTypeIpsec:
 			r.VPN.IPsec = append(r.VPN.IPsec, i.Name)
 			r.Files[IPsecFile(i.Name)] = File{Content: ipsecSite(i), Mode: 0o600}
 		}
@@ -92,11 +92,11 @@ func vpnInput(c model.Config) []string {
 	ipsec := false
 	for _, i := range c.Interfaces {
 		switch i.Type {
-		case api.Wireguard:
+		case api.InterfaceTypeWireguard:
 			if p := model.Wireguard(i).ListenPort; p != nil {
 				out = append(out, fmt.Sprintf("udp dport %d accept", *p))
 			}
-		case api.Ipsec:
+		case api.InterfaceTypeIpsec:
 			ipsec = true
 			a, err := netip.ParseAddr(model.Str(model.Ipsec(i).RemoteAddress))
 			if err != nil {
@@ -168,7 +168,7 @@ func confQuote(s string) string {
 func proposals(s api.IpsecSettings, users bool) (ike, esp string) {
 	ike = "aes256gcm16-prfsha384-ecp384,aes256gcm16-prfsha256-x25519,aes256gcm16-prfsha256-ecp256,aes128gcm16-prfsha256-x25519,aes128gcm16-prfsha256-ecp256"
 	esp = "aes256gcm16-ecp384,aes256gcm16-x25519,aes256gcm16-ecp256,aes128gcm16-x25519,aes128gcm16-ecp256,aes256gcm16,aes128gcm16"
-	if e := s.Encryption; (e == nil && users) || (e != nil && *e == api.IpsecCompatible) {
+	if e := s.Encryption; (e == nil && users) || (e != nil && *e == api.IpsecSettingsEncryptionCompatible) {
 		ike += ",aes256gcm16-prfsha384-modp2048,aes256-sha256-ecp256,aes256-sha384-ecp384,aes256-sha256-modp2048,aes128-sha256-modp2048"
 		esp += ",aes256gcm16-modp2048,aes256-sha256-ecp256,aes256-sha256-modp2048,aes128-sha256-modp2048,aes256-sha256,aes128-sha256"
 	}
@@ -325,7 +325,7 @@ pools {
 func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 	var words []string
 	switch {
-	case i.Type == api.Wireguard:
+	case i.Type == api.InterfaceTypeWireguard:
 		for _, p := range model.Peers(i) {
 			if model.MayConnect(c, p.Disabled, p.User) {
 				words = append(words, model.List(p.Networks)...)
@@ -357,7 +357,7 @@ func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 // tunnelSource picks the address the firewall itself uses towards a site, as
 // the other side only accepts the agreed networks.
 func tunnelSource(c model.Config, i api.Interface, dst netip.Prefix) string {
-	if i.Type != api.Ipsec || len(model.List(i.Addresses)) > 0 {
+	if i.Type != api.InterfaceTypeIpsec || len(model.List(i.Addresses)) > 0 {
 		return ""
 	}
 	for _, l := range model.List(model.Ipsec(i).LocalNetworks) {
