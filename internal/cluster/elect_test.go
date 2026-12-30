@@ -4,6 +4,10 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 // pair runs two members that hear each other, and stops when nothing changes.
@@ -38,6 +42,7 @@ func v(holds string, failed0, failed1 int) view {
 func TestDecide(t *testing.T) {
 	standby := func(x view) view { x.Standby = true; return x }
 	settled := func(x view) view { x.Settled = true; return x }
+	knows := func(x view) view { x.Knows = true; return x }
 	cut := func(x view) view { x.Cut = true; return x }
 	for i, c := range []struct {
 		what     string
@@ -59,7 +64,10 @@ func TestDecide(t *testing.T) {
 		{"a lost a cable for its share only", v("x-", 1, 0), v("-x", 0, 0), false, "--xx"},
 		{"a lost a cable that only b needs", v("x-", 0, 1), v("-x", 0, 0), false, "x--x"},
 		{"both lost the same", v("x-", 1, 1), v("-x", 1, 1), false, "x--x"},
-		{"a on standby", standby(settled(v("x-", 0, 0))), settled(v("-x", 0, 0)), true, "--xx"},
+		{"a on standby", standby(settled(v("x-", 0, 0))), knows(settled(v("-x", 0, 0))), true, "--xx"},
+		{"a on standby before b has the connections", standby(settled(v("xx", 0, 0))), v("--", 0, 0), false, "xx--"},
+		{"a on standby handed over, and b starts sharing again", standby(settled(v("--", 0, 0))), settled(v("xx", 0, 0)), true, "--xx"},
+		{"a on standby lost a cable", standby(v("xx", 1, 1)), v("--", 0, 0), false, "--xx"},
 		{"standby on both changes nothing", standby(v("x-", 0, 0)), standby(v("-x", 0, 0)), false, "x--x"},
 	} {
 		// The name decides which of two orders pair uses.
@@ -78,5 +86,21 @@ func TestDecide(t *testing.T) {
 	}
 	if got := decide(1, standby(v("--", 2, 2)), nil, false); !got[0] || !got[1] {
 		t.Error("the last member does not do everything")
+	}
+}
+
+func TestLateLookIsNoSilence(t *testing.T) {
+	a := Agent{id: &peer.Identity{Fingerprint: "me"}, run: "r1", radio: &radio{In: make(chan packet, 9)}, conntrak: &tracker{}}
+	a.plan.Secret, a.plan.Members = "s", []render.ClusterMember{{Key: "me"}, {Key: "you"}}
+	a.holds = []bool{false, false}
+	a.other.run, a.other.last = "r2", time.Now().Add(-5*time.Second)
+	b := beat{Key: "you", Run: "r2", Number: 7, Heard: "r1", Members: []string{"me", "you"}, View: view{Holds: []bool{true, true}, Failed: []int{0, 0}}}
+	a.radio.In <- packet{seal(b, "s"), time.Now()}
+	if a.alive() {
+		t.Fatal("alive too early")
+	}
+	// The kernel was slow, and the message waits in the queue.
+	if a.look(); !a.alive() {
+		t.Error("the other member looks silent")
 	}
 }

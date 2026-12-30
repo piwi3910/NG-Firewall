@@ -20,6 +20,10 @@ func Accelerates(c Config) bool { return Bool(Acceleration(c).Enabled) && len(Ov
 
 func (v *checker) acceleration() {
 	a := Acceleration(v.c)
+	if Bool(a.Enabled) && len(List(Cluster(v.c).Members)) > 1 {
+		// Nothing decides yet which member runs the proxy.
+		v.add(at("sdwan", "acceleration", "enabled"), "Acceleration does not work in a cluster yet. Turn it off, or remove the second member")
+	}
 	services := byKey(v.c.Services, func(s api.Service) string { return s.Name })
 	refs(v, services, "service", List(a.Services), at("sdwan", "acceleration", "services"))
 	refs(v, services, "service", List(a.ExceptServices), at("sdwan", "acceleration", "exceptServices"))

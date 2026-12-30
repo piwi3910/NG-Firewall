@@ -124,9 +124,9 @@ func PathTables(c model.Config) map[int]string {
 // dropped when the policy route is strict.
 func wayRoutes(c model.Config) map[string]string {
 	out := map[string]string{}
-	pppoe, mobile := map[string]bool{}, map[string]bool{}
+	dialled, mobile := map[string]bool{}, map[string]bool{}
 	for _, i := range c.Interfaces {
-		pppoe[i.Name] = i.Type == api.InterfaceTypePppoe
+		dialled[i.Name] = model.DialsUp(i.Type)
 		mobile[i.Name] = i.Type == api.InterfaceTypeMobile
 	}
 	clustered := model.Clustered(c)
@@ -141,7 +141,7 @@ func wayRoutes(c model.Config) map[string]string {
 			family = "ipv6"
 		}
 		switch {
-		case clustered && !w.dhcp && !pppoe[w.iface]:
+		case clustered && !w.dhcp && !dialled[w.iface]:
 			// The failover service places the others, see wayPlan.
 		case w.gw.Is4():
 			p("\n[Route]\nDestination=0.0.0.0/0\nGateway=%s\nTable=%d", w.gw, table)
@@ -173,7 +173,7 @@ func wayRoutes(c model.Config) map[string]string {
 		// Lets the source check and the fast path find the way of answers.
 		rule(pathInterface, fmt.Sprintf("OutgoingInterface=%s\nTable=%d", w.iface, table))
 		out[w.iface] += b.String() + rules.String()
-		if clustered && pppoe[w.iface] {
+		if clustered && dialled[w.iface] {
 			// The interface is only on one member, the rules must be on both.
 			out[model.Str(model.Cluster(c).Link)] += rules.String()
 		}
@@ -194,9 +194,10 @@ func wayRoutes(c model.Config) map[string]string {
 // wayPlan gives the routes of policy routes that the failover service places.
 func wayPlan(c model.Config) []ClusterRoute {
 	var out []ClusterRoute
-	provider := map[string]bool{}
+	provider, mobile := map[string]bool{}, map[string]bool{}
 	for _, i := range c.Interfaces {
-		provider[i.Name] = i.Mode == api.InterfaceModeDhcp || i.Type == api.InterfaceTypePppoe
+		provider[i.Name] = i.Mode == api.InterfaceModeDhcp || model.DialsUp(i.Type)
+		mobile[i.Name] = i.Type == api.InterfaceTypeMobile
 	}
 	for _, w := range paths(c) {
 		r := ClusterRoute{Destination: "0.0.0.0/0", Interface: w.iface, Table: pathTable + w.id}
@@ -210,8 +211,10 @@ func wayPlan(c model.Config) []ClusterRoute {
 		default:
 			r.Across = provider[w.iface]
 			out = append(out, r)
-			r.Destination = "::/0"
-			out = append(out, r)
+			if !mobile[w.iface] { // which carries IPv4 only
+				r.Destination = "::/0"
+				out = append(out, r)
+			}
 		}
 	}
 	return out

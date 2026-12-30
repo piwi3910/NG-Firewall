@@ -147,7 +147,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	cen.Attach(e)
 	clu.Attach(e)
 	clu.Central, clu.Certificates, clu.Monitors = cen, certificates, mon
-	mon.Active = clu.Active
+	mon.Active, wan.Leads = clu.Active, clu.Leads
 	again := func(unit string) {
 		if !sys.Services {
 			return
@@ -195,6 +195,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.OnAdd = tele.Event
 	decisions.App = names.Name
 	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
+	s.Mobile.Active = clu.Active
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
