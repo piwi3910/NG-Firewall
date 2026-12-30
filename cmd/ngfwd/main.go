@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -88,7 +89,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures)
+	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, decryption)
 	if err != nil {
 		return err
 	}
@@ -110,7 +112,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		slog.Error("the traffic log is only kept in memory", "error", err)
 	}
 	defer decisions.Flush()
-	s.Monitors, s.Platform, s.Ips, s.Traffic = mon, mods, signatures, decisions
+	s.Monitors, s.Platform, s.Ips, s.Decryption, s.Traffic = mon, mods, signatures, decryption, decisions
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -151,9 +153,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.VPN.Tailscale = sys.Root + "/run/ngfw-tailscale/tailscaled.sock"
 	// Applying starts units that wait for this service, so it must count as
 	// started first. ngfw-rules has loaded the rules long before.
-	notify("READY=1")
+	store.Notify("READY=1")
 	e.Start(ctx)
 	go signatures.Run(ctx)
+	go decryption.Run(ctx, decisions.Decrypted)
 	go mods.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
@@ -237,20 +240,6 @@ func console(ctx context.Context, e *engine.Engine, code string) {
 		return
 	}
 	_ = exec.CommandContext(ctx, "agetty", "--reload").Run()
-}
-
-// notify tells systemd about the state of the service.
-func notify(msg string) {
-	addr := os.Getenv("NOTIFY_SOCKET")
-	if addr == "" {
-		return
-	}
-	c, err := net.Dial("unixgram", addr)
-	if err != nil {
-		return
-	}
-	defer c.Close()
-	_, _ = c.Write([]byte(msg))
 }
 
 // certificate loads the certificate of the web interface, or makes a

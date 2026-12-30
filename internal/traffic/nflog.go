@@ -191,11 +191,15 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	} else {
 		l.Own(c, policy, in, out)
 	}
-	if w[0] != "L" {
+	if w[0] == "I" {
 		return
 	}
 	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)
 	e.Policy, e.In, e.Out = optional(policy), optional(in), optional(out)
+	if w[0] == "D" {
+		l.decide(c, e)
+		return
+	}
 	l.Add(e)
 }
 

@@ -186,8 +186,13 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
-		if _, err := conf.Pick(arg(ws, 1), []string{"connections"}); err != nil {
-			return errors.New("use: clear connections")
+		what, err := conf.Pick(arg(ws, 1), []string{"connections", "decryption"})
+		if err != nil {
+			return errors.New("use: clear connections, or clear decryption")
+		}
+		if what == "decryption" {
+			r, err := c.Client.ForgetRefusals(ctx)
+			return read(r, err, nil)
 		}
 		r, err := c.Client.ClearConnections(ctx)
 		return read(r, err, nil)
@@ -361,6 +366,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.log(ctx, ws[1:])
 	case "ips":
 		return c.showIps(ctx)
+	case "decryption":
+		return c.showDecryption(ctx)
 	case "modules":
 		return c.showModules(ctx)
 	case "containers":

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
@@ -38,6 +39,7 @@ type Conn struct {
 
 type owner struct {
 	policy, in, out string
+	decrypted       *decrypt.Report
 }
 
 // Log keeps the latest events in memory and on disk.
@@ -54,12 +56,14 @@ type Log struct {
 	// before has the older half of the connections. Swapping the two forgets
 	// the oldest without looking at each.
 	before map[Conn]owner
+	// undecided has the events of connections that are at the decrypting proxy.
+	undecided map[Conn]*api.Event
 }
 
 // Open reads the latest events from dir and continues there. The log also works
 // after an error, but only in memory.
 func Open(dir string) (*Log, error) {
-	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}}
+	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*api.Event{}}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return l, err
 	}
@@ -148,7 +152,7 @@ func (l *Log) Own(c Conn, policy, in, out string) {
 	if len(l.owners) >= keepOwners/2 {
 		l.before, l.owners = l.owners, map[Conn]owner{}
 	}
-	l.owners[c] = owner{policy, in, out}
+	l.owners[c] = owner{policy: policy, in: in, out: out}
 }
 
 func (l *Log) owner(c Conn) (owner, bool) {
@@ -198,7 +202,8 @@ func has(e api.Event, s string) bool {
 		return strconv.Itoa(*p)
 	}
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
-		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text), port(e.DestinationPort), port(e.SourcePort)} {
+		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
+		model.Str(e.ServerName), result(e), port(e.DestinationPort), port(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}
@@ -211,6 +216,13 @@ func action(e api.Event) string {
 		return ""
 	}
 	return string(*e.Action)
+}
+
+func result(e api.Event) string {
+	if e.Decryption == nil {
+		return ""
+	}
+	return string(*e.Decryption)
 }
 
 // System adds something that happened on the firewall itself.

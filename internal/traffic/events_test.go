@@ -3,8 +3,10 @@ package traffic
 import (
 	"encoding/binary"
 	"testing"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -76,4 +78,29 @@ func TestParseSurvivesNonsense(t *testing.T) {
 		parse(full[:i])
 	}
 	parse([]byte{0x4f, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8})
+}
+
+func TestLogWaitsForDecryption(t *testing.T) {
+	l, _ := Open(t.TempDir())
+	first := append(attribute(attrPrefix, []byte("D open allow\x00")), attribute(attrPayload, packet())...)
+	report := decrypt.Report{Source: "10.0.0.2", SourcePort: 1000, Dest: "192.0.2.1", DestPort: 80, Host: "site.test", Result: api.DecryptionResultDecrypted}
+	l.packet(first, map[uint32]string{})
+	if got := l.Find(Query{Limit: 10}); len(got) != 0 {
+		t.Fatalf("written before the proxy decided: %+v", got)
+	}
+	l.Decrypted(report)
+	got := l.Find(Query{Limit: 10, Search: "site.test"})
+	if len(got) != 1 || *got[0].Decryption != api.DecryptionResultDecrypted || *got[0].Action != api.EventActionAllow || *got[0].Policy != "open" {
+		t.Fatalf("got %+v", got)
+	}
+
+	// The proxy can be faster than the kernel. A connection it stopped was not allowed.
+	l, _ = Open(t.TempDir())
+	report.Result, report.Reason = api.DecryptionResultStopped, "why"
+	l.Decrypted(report)
+	l.packet(first, map[uint32]string{})
+	time.Sleep(2 * ownerDelay)
+	if got := l.Find(Query{Limit: 10}); len(got) != 1 || *got[0].Action != api.EventActionDeny || *got[0].DecryptionReason != "why" {
+		t.Fatalf("got %+v", got)
+	}
 }

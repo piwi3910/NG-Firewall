@@ -87,12 +87,14 @@ func updateUserSets(b *strings.Builder, c model.Config, contents objects.Content
 
 // userGate returns the name of the chain for the rules of a policy. A policy
 // with users first gets a chain that lets only their traffic on to it.
-func (n *nft) userGate(p api.Policy) string {
+func (n *nft) userGate(p api.Policy) string { return n.gate(p, "") }
+
+func (n *nft) gate(p api.Policy, prefix string) string {
 	if len(model.List(p.Users)) == 0 {
-		return "policy_" + p.Name
+		return prefix + "policy_" + p.Name
 	}
-	rules := "users_" + p.Name
-	n.line("  chain policy_%s {", p.Name)
+	rules := prefix + "users_" + p.Name
+	n.line("  chain %spolicy_%s {", prefix, p.Name)
 	n.line("    ether saddr @um_%s goto %s", p.Name, rules)
 	n.line("    ip saddr @%s goto %s", userSet(true, p.Name), rules)
 	n.line("    ip6 saddr @%s goto %s", userSet(false, p.Name), rules)

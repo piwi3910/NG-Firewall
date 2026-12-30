@@ -1,0 +1,69 @@
+package render
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+)
+
+func withDecryption() model.Config {
+	block, yes := api.IpsModeBlock, model.Ptr(true)
+	c := model.Config{
+		Zones:      []api.Zone{{Name: "in", Interfaces: []string{"a0"}}, {Name: "out", Interfaces: []string{"b0"}}, {Name: "dmz", Interfaces: []string{"c0"}}},
+		Addresses:  []api.Address{{Name: "tv", Type: api.AddressTypeStatic, Values: &[]string{"10.0.0.9"}}},
+		Ips:        &api.Ips{Enabled: yes},
+		Decryption: &api.Decryption{Enabled: yes, ExceptAddresses: &[]string{"tv"}},
+		Policies: []api.Policy{
+			{Name: "first", From: "in", To: "out", Users: &[]string{"kid"}, Action: api.PolicyActionDeny},
+			{Name: "open", From: "in", To: "out", Action: api.PolicyActionAllow, Ips: &block, Decrypt: yes, Log: yes},
+			{Name: "after", From: "in", To: "out", Action: api.PolicyActionAllow},
+			{Name: "other", From: "in", To: "dmz", Action: api.PolicyActionAllow, Ips: &block},
+		},
+	}
+	model.Normalize(&c)
+	return c
+}
+
+func TestDecryptionRules(t *testing.T) {
+	c := withDecryption()
+	r := Render(c, objects.Contents{"tv": nil})
+	rules := r.Ruleset(nil)
+	has(t, rules, rules, "set a4_tv", `iifname { "a0" } tcp dport { 443, 8443 } fib daddr . mark oifname { "b0" } jump decrypt_in_to_out`,
+		`iifname "lo" meta mark and 0x00400000 != 0 accept`)
+	// An earlier policy that denies decides first, a later one is not asked.
+	has(t, rules, part(rules, "chain decrypt_in_to_out"), "jump d_policy_first", "jump d_policy_open")
+	has(t, rules, part(rules, "chain d_policy_first"), "ether saddr @um_first goto d_users_first")
+	has(t, rules, part(rules, "chain d_policy_open"), `log prefix "D open allow"`, "redirect to :28002")
+	has(t, rules, part(rules, "chain opened_open"), "udp dport { 443, 8443 } ip saddr @a4_tv", "udp dport { 443, 8443 } reject")
+	for _, no := range []string{"d_policy_after", "decrypt_in_to_dmz", "opened_other"} {
+		if strings.Contains(rules, no) {
+			t.Errorf("rules have %s", no)
+		}
+	}
+	if r.Files[DecryptFile].Content == "" || !strings.Contains(r.Files[DecryptFile].Content, `"block": 28002`) {
+		t.Errorf("settings: %q", r.Files[DecryptFile].Content)
+	}
+}
+
+func TestNothingDecryptsWhenOff(t *testing.T) {
+	for name, change := range map[string]func(*model.Config){
+		"decryption off": func(c *model.Config) { c.Decryption.Enabled = nil },
+		"inspection off": func(c *model.Config) { c.Ips.Enabled = nil },
+		"policy off":     func(c *model.Config) { c.Policies[1].Disabled = model.Ptr(true) },
+	} {
+		c := withDecryption()
+		change(&c)
+		r := Render(c, objects.Contents{})
+		if rules := r.Ruleset(nil); strings.Contains(rules, "decrypt") || strings.Contains(rules, "clear_") || strings.Contains(rules, "2800") || strings.Contains(rules, "a4_tv") {
+			t.Errorf("%s: rules still decrypt", name)
+		}
+		for _, u := range r.Units {
+			if u.Name == DecryptUnit {
+				t.Errorf("%s: the proxy still runs", name)
+			}
+		}
+	}
+}

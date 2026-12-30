@@ -18,6 +18,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -48,6 +49,8 @@ type Server struct {
 	Platform *platform.Manager
 	// Ips feeds the intrusion prevention engines.
 	Ips *ips.Manager
+	// Decryption knows the authority and the proxy that decrypts.
+	Decryption *decrypt.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }

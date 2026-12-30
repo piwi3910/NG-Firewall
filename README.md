@@ -88,6 +88,7 @@ can use them.
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
+| Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |
@@ -174,6 +175,38 @@ fw# set container web image docker.io/library/nginx:1.29 interface apps address 
 
 Each module is a Debian package with its image inside, so it can be updated or
 taken back on its own. The packages come from `packaging/build-modules.sh`.
+
+### Encrypted connections
+
+Most traffic is encrypted, so inspection sees little of it. A policy can open its
+connections first:
+
+```
+fw# set decryption enabled
+fw# set policy inside-to-internet ips block
+fw# set policy inside-to-internet decrypt
+fw# commit
+fw> show decryption
+```
+
+Every device whose traffic is decrypted has to trust the certificate that the
+firewall makes. `https://<firewall>/certificate` explains that for each kind of
+device and needs no sign-in. The key never leaves the firewall and is not part of
+the configuration, so a new installation has a new certificate.
+
+- `set decryption except-host example.com` and `except-address <object>` leave
+  sites and devices alone. So are services known to refuse decryption and sites
+  with an extended validation certificate, unless `decrypt-all` is set.
+- An app that refuses the certificate fails once, and is then left alone for a day.
+  `set decryption on-failure deny` stops such connections instead.
+- A site whose own certificate is not in order gives the same warning as before.
+- QUIC is refused on policies that decrypt, so browsers use TCP.
+- The log names the server and says whether a connection was decrypted, and why not.
+
+Port forwards are never decrypted. Servers see the address of the firewall for
+decrypted connections, and source NAT rules with a `from` zone do not apply to them. A
+connection to an exception is recognised by the name that the client asks for,
+which a malicious program can make up.
 
 ## Development
 

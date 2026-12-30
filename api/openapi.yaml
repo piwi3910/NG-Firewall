@@ -765,6 +765,62 @@ paths:
       responses:
         '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
+  /status/decryption:
+    get:
+      operationId: getDecryptionStatus
+      tags: [status]
+      summary: What is decrypted, and what refused it
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecryptionStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/decryption/learned:
+    delete:
+      operationId: forgetRefusals
+      tags: [status]
+      summary: Forget what refused to be decrypted, and try again
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
+  /decryption/authority:
+    get:
+      operationId: getDecryptionAuthority
+      tags: [status]
+      security: []
+      summary: The certificate that devices have to trust
+      description: Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecryptionAuthority' }
+        default: { $ref: '#/components/responses/Error' }
+  /decryption/authority/{format}:
+    get:
+      operationId: downloadDecryptionAuthority
+      tags: [status]
+      security: []
+      summary: The certificate as a file for a device
+      parameters:
+        - name: format
+          in: path
+          required: true
+          description: 'crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad'
+          schema: { type: string, enum: [crt, pem, mobileconfig] }
+      responses:
+        '200':
+          description: The file
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/x-x509-ca-cert: { schema: { type: string, format: binary } }
+            application/x-pem-file: { schema: { type: string, format: binary } }
+            application/x-apple-aspen-config: { schema: { type: string, format: binary } }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
@@ -1115,8 +1171,44 @@ components:
         signatureId: { type: string }
         severity: { $ref: '#/components/schemas/IpsSeverity' }
         category: { type: string }
+        serverName: { type: string, description: Name of the server the client asked for }
+        decryption: { $ref: '#/components/schemas/DecryptionResult' }
+        decryptionReason: { type: string, description: Why the connection was not decrypted }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
+    DecryptionResult:
+      type: string
+      enum: [decrypted, passed, stopped]
+      description: 'What happened to a connection of a policy that decrypts. Passed went on without being decrypted'
+    DecryptionStatus:
+      type: object
+      required: [running, connections, decrypted, passed, stopped, learned]
+      properties:
+        running: { type: boolean, description: False while no policy in the running configuration decrypts }
+        connections: { type: integer, description: Open connections }
+        decrypted: { type: integer, format: int64, description: Connections decrypted since the start }
+        passed: { type: integer, format: int64, description: Connections passed on without being decrypted }
+        stopped: { type: integer, format: int64, description: Connections stopped because they could not be decrypted }
+        learned:
+          type: array
+          description: What refused to be decrypted, and is left alone for a day
+          items: { $ref: '#/components/schemas/DecryptionRefusal' }
+        authority: { $ref: '#/components/schemas/DecryptionAuthority' }
+    DecryptionRefusal:
+      type: object
+      required: [host, reason, until]
+      properties:
+        source: { type: string, description: Address of the device. Missing when it applies to every device }
+        host: { type: string, description: Name or address of the server }
+        reason: { type: string }
+        until: { type: string, format: date-time }
+    DecryptionAuthority:
+      type: object
+      required: [name, fingerprint, expires]
+      properties:
+        name: { type: string }
+        fingerprint: { type: string, description: SHA-256 fingerprint of the certificate }
+        expires: { type: string, format: date-time }
     IpsSeverity:
       type: string
       enum: [critical, major, minor, informational]
@@ -1353,6 +1445,7 @@ components:
         dns: { $ref: '#/components/schemas/Dns' }
         ntp: { $ref: '#/components/schemas/Ntp' }
         ips: { $ref: '#/components/schemas/Ips' }
+        decryption: { $ref: '#/components/schemas/Decryption' }
         containers:
           type: array
           x-cli-name: container
@@ -1804,6 +1897,7 @@ components:
           description: How long the source is remembered after its last matching connection. Empty means 60
         log: { type: boolean, description: Write a log entry for each new connection }
         ips: { $ref: '#/components/schemas/IpsMode' }
+        decrypt: { type: boolean, description: 'Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall' }
     SourceNat:
       type: object
       required: [name, to]
@@ -2014,6 +2108,34 @@ components:
           x-cli-key: signature
           description: Signatures to treat differently
           items: { $ref: '#/components/schemas/IpsException' }
+    Decryption:
+      type: object
+      description: Opens encrypted connections for inspection. Policies choose which traffic
+      properties:
+        enabled: { type: boolean, description: 'Decrypt the traffic of policies that ask for it. When off, it is inspected as it is' }
+        exceptHosts:
+          type: array
+          x-cli-name: except-host
+          description: 'Sites that are never decrypted. example.com includes every name below it'
+          items: { type: string }
+        exceptAddresses:
+          type: array
+          x-cli-name: except-address
+          x-ref: [addresses]
+          description: Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall
+          items: { type: string }
+        decryptAll: { type: boolean, x-cli-name: decrypt-all, description: 'Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have' }
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: 'What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow'
+        ports:
+          type: array
+          x-cli-name: port
+          description: Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443
+          items: { type: string }
     IpsSource:
       type: object
       required: [name, url]

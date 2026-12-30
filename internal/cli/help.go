@@ -41,6 +41,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("modules", "Optional features and what they use"),
 		leaf("containers", "Your containers"),
 		leaf("vpn", "VPN tunnels and who is connected"),
@@ -60,7 +61,10 @@ var operational = []command{
 	{word: "object", help: "Change a dynamic object now, without a commit", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
-	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "clear", help: "Reset something", next: []command{
+		leaf("connections", "End all tracked connections"),
+		leaf("decryption", "Try again to decrypt what refused it"),
+	}},
 	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
