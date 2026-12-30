@@ -391,6 +391,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				line("Firewall", "shutting down")
 			}
 		})
+	case "telemetry":
+		return c.telemetry(ctx)
 	case "monitors":
 		var s []api.MonitorStatus
 		r, err := c.Client.GetMonitorStatus(ctx)
@@ -499,6 +501,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.log(ctx, ws[1:])
 	case "ips":
 		return c.showIps(ctx)
+	case "decryption":
+		return c.showDecryption(ctx)
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
 	case "modules":

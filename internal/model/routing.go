@@ -380,6 +380,16 @@ func (v *checker) vrfServices() {
 			refuse(i.Name, "A network from the provider", "interfaces", i.Name, "prefixFrom")
 		}
 	}
+	if s, on := SnmpOn(v.c); on {
+		for _, z := range v.c.Zones {
+			if !slices.Contains(List(s.Zones), z.Name) {
+				continue
+			}
+			for _, i := range z.Interfaces {
+				refuse(i, "SNMP", "telemetry", "snmp", "zones")
+			}
+		}
+	}
 	for _, z := range v.c.Zones {
 		for _, a := range List(z.Access) {
 			if a != api.ZoneAccessDns && a != api.ZoneAccessNtp {

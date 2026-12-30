@@ -35,6 +35,7 @@ var operational = []command{
 		leaf("lldp", "Switches and other equipment at the ports"),
 		leaf("mobile", "4G and 5G connections"),
 		leaf("ups", "State of the battery backup"),
+		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
@@ -52,6 +53,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("modules", "Optional features and what they use"),
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}

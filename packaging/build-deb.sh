@@ -18,12 +18,12 @@ for cmd in ngfwd ngfw ngfw-bastion ngfw-apps; do
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
 		-ldflags "-s -w -X main.version=$version" -o "$root/$dir/$cmd" "./cmd/$cmd"
 done
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-decrypt" ./cmd/ngfw-decrypt
 # What a firewall has no use for stays out.
 omit=
 for t in ace appconnectors aws bird capture cli clientupdate cloud completion debugportmapper doctor drive kube \
 	linuxdnsfight networkmanager outboundproxy peerapiclient posture relayserver resolved serve ssh synology syspolicy \
 	systray taildrop tap tpm wakeonlan webbrowser webclient; do omit=$omit,ts_omit_$t; done
-mkdir -p "$root/usr/lib/ngfw"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C tailscale build -trimpath -buildvcs=false -tags "${omit#,}" \
 	-ldflags "-s -w" -o "$root/usr/lib/ngfw/tailscaled" tailscale.com/cmd/tailscaled
 install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" "$root/usr/share/doc/ngfw/tailscale.txt"
@@ -57,7 +57,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), dbus, nut-server, modemmanager, polkitd, usb-modeswitch, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), dbus, nut-server, modemmanager, polkitd, usb-modeswitch, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
@@ -78,7 +78,7 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		for unit in haproxy.service unbound.service igmpproxy.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target; do
+		for unit in haproxy.service snmpd.service unbound.service igmpproxy.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target; do
 			systemctl disable --now "$unit" || true
 		done
 		# ngfwd starts this one again when it has a modem to look after.

@@ -193,15 +193,24 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	policy := w[1]
 	if policy == "-" {
 		policy = ""
-	} else {
+	}
+	if policy != "" || w[0] == "A" {
 		l.Own(c, policy, in, out, app)
 	}
-	if w[0] != "L" {
+	switch w[0] {
+	case "I":
+		return
+	case "d": // at the decrypting proxy, and not listed
+		l.decide(c)
 		return
 	}
 	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)
 	e.Policy, e.In, e.Out = optional(policy), optional(in), optional(out)
 	e.App = optional(app)
+	if w[0] == "D" || w[0] == "A" { // A: the proxy also tells the policy
+		l.decide(c, e)
+		return
+	}
 	l.Add(e)
 }
 
@@ -221,6 +230,14 @@ func device(v []byte, names map[uint32]string) string {
 }
 
 var protocols = map[byte]string{1: "icmp", 6: "tcp", 17: "udp", 58: "icmpv6", 47: "gre", 50: "esp", 132: "sctp"}
+
+// Protocol names a protocol the way the log does.
+func Protocol(n byte) string {
+	if s := protocols[n]; s != "" {
+		return s
+	}
+	return fmt.Sprint(n)
+}
 
 // parse reads the connection from the start of an IP packet.
 func parse(b []byte) (Conn, bool) {
@@ -247,9 +264,7 @@ func parse(b []byte) (Conn, bool) {
 	default:
 		return Conn{}, false
 	}
-	if c.Protocol = protocols[proto]; c.Protocol == "" {
-		c.Protocol = fmt.Sprint(proto)
-	}
+	c.Protocol = Protocol(proto)
 	if (proto == 6 || proto == 17 || proto == 132) && len(rest) >= 4 {
 		c.SrcPort, c.DstPort = int(binary.BigEndian.Uint16(rest)), int(binary.BigEndian.Uint16(rest[2:]))
 	}

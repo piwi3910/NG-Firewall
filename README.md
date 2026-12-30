@@ -81,7 +81,7 @@ fw# set interface eth1 lldp
   dropped, so the line can still fill up: use traffic shaping for calls and
   games. A limit on a zone or an address object counts every address by itself,
   and a device often has several with IPv6. Name the device to add them up.
-  Limited devices skip the fast path.
+  Limited devices skip the fast path. Decrypted web traffic is not limited.
 - **LLDP** shows which switch and port each interface is connected to. Leave it
   off towards the internet, because it also tells the name of this firewall.
 
@@ -228,6 +228,7 @@ can use them.
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
+| Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
@@ -362,12 +363,80 @@ fw# set container web image docker.io/library/nginx:1.29 interface apps address 
 Each module is a Debian package with its image inside, so it can be updated or
 taken back on its own. The packages come from `packaging/build-modules.sh`.
 
+### Encrypted connections
+
+Most traffic is encrypted, so inspection sees little of it. A policy can open its
+connections first:
+
+```
+fw# set decryption enabled
+fw# set policy inside-to-internet ips block
+fw# set policy inside-to-internet decrypt
+fw# commit
+fw> show decryption
+```
+
+Every device whose traffic is decrypted has to trust the certificate that the
+firewall makes. `https://<firewall>/certificate` explains that for each kind of
+device and needs no sign-in. The key never leaves the firewall and is not part of
+the configuration, so a new installation has a new certificate.
+
+- `set decryption except-host example.com` and `except-address <object>` leave
+  sites and devices alone. So are services known to refuse decryption and sites
+  with an extended validation certificate, unless `decrypt-all` is set.
+- An app that refuses the certificate fails once, and is then left alone for a day.
+  `set decryption on-failure deny` stops such connections instead.
+- A site whose own certificate is not in order gives the same warning as before.
+- QUIC is refused on policies that decrypt, so browsers use TCP.
+- A policy can name apps and decrypt, for example only social media. Where the app
+  decides, connections to the encrypted ports go through the proxy, which reads the
+  app from their first data and follows the policy for it.
+- The log names the server and says whether a connection was decrypted, and why not.
+
+Port forwards are never decrypted, and zones with interfaces in a VRF cannot be yet.
+Policy routes apply to decrypted connections too. Servers see the address of the firewall for
+decrypted connections, and source NAT rules with a `from` zone do not apply to them. A
+connection to an exception is recognised by the name that the client asks for,
+which a malicious program can make up.
+
+## Telemetry
+
+The firewall can tell your monitoring tools what it does. Each of these is off
+until you set it:
+
+```
+fw# set telemetry log-server siem host logs.example.com protocol tls
+fw# set telemetry flow-collector ntop host 192.168.1.20 port 2055
+fw# set telemetry open-telemetry enabled url https://collector.example.com:4318
+fw# set telemetry snmp enabled zone inside user librenms password a-long-password
+fw# commit
+fw> show telemetry
+```
+
+- **Log servers** get syslog (RFC 5424) with fields such as
+  `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is
+  known. The kinds are `policy`
+  for policies that log, `ips`, `system`, `audit` and `connection`, an entry with
+  the traffic of each connection when it ends. The last is only sent when asked for.
+- **Flow collectors** get IPFIX over UDP, with the interfaces, the bytes on the
+  fast path and the addresses before and after NAT. A connection that goes on is
+  reported every minute.
+- **OpenTelemetry** gets measurements and, with `log`, log entries as OTLP over
+  HTTP in JSON.
+- **SNMP** is read-only. Version 3 users need SHA-256 and AES-128. A `community`
+  turns on version 2c, which does not encrypt.
+- **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API token of
+  the role `metrics`: `token add <user> prometheus metrics`.
+
+A destination that is away never slows the firewall down. Entries wait in memory,
+up to a limit, and `show telemetry` counts what was lost.
+
 ## Development
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack,
+dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
 dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```

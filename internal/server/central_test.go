@@ -87,7 +87,7 @@ func TestWorkingOnAManagedFirewall(t *testing.T) {
 	// The firewall decides how far this goes.
 	there.change(local, 200, func(c map[string]any) { c["central"].(map[string]any)["serverRole"] = "viewer" })
 	there.commit(local, 200)
-	if branch.Central.Rights() != model.Read {
+	if branch.Central.Rights() != model.Read|model.Metrics {
 		t.Error("the limit is not in force")
 	}
 
