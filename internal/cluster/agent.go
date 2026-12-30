@@ -85,7 +85,8 @@ type Agent struct {
 	self     int
 	holds    []bool
 	now      placement
-	failed   []string
+	failed   []string // ports without a connection, see look
+	dead     bool     // no port has one, nor the cable
 	written  State
 	checked  time.Time
 	again    []time.Time // when to announce the addresses again
@@ -151,18 +152,45 @@ func (a *Agent) Loop(ctx context.Context) error {
 			a.hear(p)
 		case <-t.C:
 		}
-		// All that came meanwhile counts before the next decision.
-	drain:
-		for {
-			select {
-			case p := <-a.radio.In:
-				a.hear(p)
-			default:
-				break drain
-			}
-		}
+		a.look()
 		a.beat(false)
 	}
+}
+
+// look finds the ports without a connection, and then hears all that came
+// meanwhile. The kernel answers late while it is busy with interfaces, which
+// must not make the other member look silent.
+func (a *Agent) look() {
+	up := map[string]bool{a.plan.Link: running(a.plan.Link)}
+	a.failed, a.dead = []string{}, true
+	for _, m := range a.plan.Members {
+		for _, p := range m.Ports {
+			if _, done := up[p]; !done {
+				if up[p] = running(p); !up[p] {
+					a.failed = append(a.failed, p)
+				}
+			}
+		}
+	}
+	for _, ok := range up {
+		a.dead = a.dead && !ok
+	}
+	for {
+		select {
+		case p, ok := <-a.radio.In:
+			if !ok {
+				return
+			}
+			a.hear(p)
+		default:
+			return
+		}
+	}
+}
+
+func running(name string) bool {
+	i, err := net.InterfaceByName(name)
+	return err == nil && i.Flags&net.FlagRunning != 0
 }
 
 // read loads the plan when it changed.
@@ -275,18 +303,6 @@ func (a *Agent) meet(run string) {
 }
 
 func (a *Agent) view() view {
-	up := func(name string) bool {
-		i, err := net.InterfaceByName(name)
-		return err == nil && i.Flags&net.FlagRunning != 0
-	}
-	a.failed = []string{}
-	for _, m := range a.plan.Members {
-		for _, p := range m.Ports {
-			if !up(p) && !slices.Contains(a.failed, p) {
-				a.failed = append(a.failed, p)
-			}
-		}
-	}
 	if a.alive() {
 		both := false
 		for s, h := range a.other.view.Holds {
@@ -294,16 +310,12 @@ func (a *Agent) view() view {
 		}
 		a.cut = a.cut && both
 	} else if len(a.plan.Members) > 1 {
-		ports := []string{a.plan.Link}
-		for _, m := range a.plan.Members {
-			ports = append(ports, m.Ports...)
-		}
-		a.cut = a.cut || !slices.ContainsFunc(ports, up)
+		a.cut = a.cut || a.dead
 	}
 	_, err := os.Stat(filepath.Join(a.Run, standbyFile))
 	return view{
 		Holds: a.holds, Failed: failed(a.plan, func(p string) bool { return !slices.Contains(a.failed, p) }),
-		Standby: err == nil, Cut: a.cut, Settled: a.alive() && time.Since(a.other.since) > a.settle && a.conntrak.knows(),
+		Standby: err == nil, Cut: a.cut, Knows: a.conntrak.knows(), Settled: a.alive() && time.Since(a.other.since) > a.settle && a.conntrak.knows(),
 	}
 }
 
@@ -315,7 +327,7 @@ func (a *Agent) say(now, leaving bool) {
 		a.radio.quiet()
 		return
 	}
-	if !a.speaks {
+	if !a.speaks && a.radio.ready() {
 		// The first step can take seconds on a busy machine. Nobody can answer
 		// before this.
 		a.speaks, a.began = true, time.Now()
@@ -332,6 +344,7 @@ func (a *Agent) say(now, leaving bool) {
 
 // step decides and puts the decision in force.
 func (a *Agent) step(ctx context.Context) {
+	a.look()
 	me := a.view()
 	var other *view
 	who := -1
