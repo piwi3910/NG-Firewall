@@ -1893,6 +1893,7 @@ def t_mobile():
     commit(g)
     wait(lambda: "100.64.9.2" not in sh("ip addr show wwan0", "fw").stdout, "the end of the connection", 20)
     wait(lambda: not api("GET", "/status/mobile"), "the end of watching")
+    modem.terminate(); modem.wait()  # another test has its own on the same bus
 
 
 MDNS = """
