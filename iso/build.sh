@@ -36,12 +36,13 @@ if [ "$arch" = arm64 ]; then dir=/install.a64 serial=ttyAMA0; else dir=/install.
 for f in grub.cfg isolinux.cfg; do
 	sed "s|@KERNEL@|$dir/vmlinuz|; s|@INITRD@|$dir/initrd.gz|; s|@SERIAL@|$serial|" "iso/$f" >"$work/$f"
 done
+chmod -R a+rX "$work"
 maps=(-map "$work/grub.cfg" /boot/grub/grub.cfg)
 [ "$arch" = amd64 ] && maps+=(-map "$work/isolinux.cfg" /isolinux/isolinux.cfg)
 rm -f "$out"
 xorriso -indev "$netinst" -outdev "$out" -volid "NGFW $arch" -boot_image any replay \
 	-map iso/preseed.cfg /ngfw/preseed.cfg -map iso/late.sh /ngfw/late.sh \
-	-map "$work/packages" /ngfw/packages "${maps[@]}" -chown_r 0 /ngfw -- -chmod_r a+rX /ngfw -- -commit
+	-map "$work/packages" /ngfw/packages "${maps[@]}" -chown_r 0 /ngfw -- -commit
 rm -rf "$work"
 (cd build && sha256sum "${out#build/}" >"${out#build/}.sha256")
 ls -l "$out"
