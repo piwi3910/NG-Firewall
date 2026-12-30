@@ -392,16 +392,13 @@ def site(ns, local, n, asn):
     reload(ns)
 
 
-def forged(ns, local, mac):
+def forged(ns, mac):
     """Whether a tunnel packet from ns reaches the desk. It poses as a device on the stretched network."""
     dump = subprocess.Popen(["ip", "netns", "exec", "desk", "timeout", "6", "tcpdump", "-lnni", "eth0", "ether", "src", mac], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-    time.sleep(1)
-    sh(f"ip link add forge address {mac} type vxlan id 100 local {local} remote 10.0.12.1 dstport 4789 nolearning", ns)
-    try:
-        sh("ip addr add 10.50.0.99/24 dev forge", ns); sh("ip link set forge up", ns)
-        sh("ping -c 3 -i 0.3 -W 1 -I forge 10.50.0.10", ns, check=False)
-    finally:
-        sh("ip link del forge", ns)
+    time.sleep(2)
+    frame = b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) + b"\x88\xb5" + bytes(50)
+    packet = b"\x08\0\0\0" + (100 << 8).to_bytes(4, "big") + frame
+    sh(f"python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); [s.sendto(bytes.fromhex(\"{packet.hex()}\"), (\"10.0.12.1\", 4789)) for _ in range(3)]'", ns)
     return bool(dump.communicate()[0])
 
 
@@ -450,6 +447,8 @@ def t_evpn():
             wait(lambda: pings("reda", f"2001:db8:6{n}::1"), f"the VRF at site {n} over IPv6", 30)
             assert not pings("redb", f"10.6{n}.0.1"), "no policy allows this"
             assert not pings("lan", f"10.6{n}.0.1"), "the VRF leaks"
+        pings("desk", "10.50.0.1")  # not allowed, but tells the firewall its address
+        wait(lambda: any("10.50.0.10" in d["addresses"] for d in api("GET", "/status/evpn")["devices"]), "the address of the desk", 20)
         st = api("GET", "/status/evpn")
         nets = {x["id"]: x for x in st["networks"]}
         assert nets[100]["type"] == "bridged" and nets[100]["bridge"] == "stretch" and nets[100]["farEnds"] == ["10.0.12.2", "198.18.0.1"] and nets[100]["up"], nets
@@ -466,8 +465,8 @@ def t_evpn():
     except Exception as e:
         raise RuntimeError(f"{e}\n" + "".join(f"--- {ns} {w}\n" + show(ns, w) for ns in ("fw", "peer", "line2") for w in ("bgp l2vpn evpn summary", "evpn vni detail", "bgp l2vpn evpn", "evpn mac vni all json", "evpn arp-cache vni all json", "evpn next-hops vni all json", "ip route vrf red"))
                            + sh("ip -d link", "fw").stdout + sh("bridge fdb", "fw").stdout + sh("nft list chain inet ngfw input", "fw", check=False).stdout)
-    assert forged("peer", "10.0.12.2", "02:00:00:00:00:77"), "the test of forged packets proves nothing"
-    assert not forged("wan", "203.0.113.1", "02:00:00:00:00:78"), "anyone can send into the tunnel"
+    assert forged("peer", "02:00:00:00:00:77"), "the test of forged packets proves nothing"
+    assert not forged("wan", "02:00:00:00:00:78"), "anyone can send into the tunnel"
     # A site that is gone is forgotten, and nothing stays when the feature is off.
     sh("ip link set eth0 down", "peer")
     try:
