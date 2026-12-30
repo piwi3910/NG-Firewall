@@ -27,6 +27,8 @@ func vpnConfig() Config {
 				Clients: &[]api.IpsecClient{{Name: "anna-mac", User: Ptr("anna")}}}},
 		},
 	}
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "ts0", Type: api.InterfaceTypeTailscale, Mode: api.InterfaceModeNone,
+		Tailscale: &api.TailscaleSettings{Networks: &[]string{"192.168.1.0/24"}}})
 	Normalize(&c)
 	MakeSecrets(&c)
 	return c
@@ -66,6 +68,11 @@ func TestVPNChecks(t *testing.T) {
 			i.Name, i.Ipsec.AddressPool = "ike1", Ptr("10.10.0.0/24")
 			c.Interfaces = append(c.Interfaces, i)
 		}, "ike1 ipsec role"},
+		"port of Tailscale": {func(c *Config) { c.Interfaces[0].Wireguard.ListenPort = Ptr(TailscalePort) }, "wg0 wireguard listenPort"},
+		"Tailscale server":  {func(c *Config) { c.Interfaces[3].Tailscale.ServerUrl = Ptr("headscale") }, "ts0 tailscale serverUrl"},
+		"two Tailscale networks": {func(c *Config) {
+			c.Interfaces = append(c.Interfaces, api.Interface{Name: "ts1", Type: api.InterfaceTypeTailscale, Mode: api.InterfaceModeNone})
+		}, "ts1"},
 		"client with a bad name": {func(c *Config) { (*sec(c.Interfaces[2].Ipsec).Clients)[0].Name = "a b" }, "ike0 ipsec clients a b"},
 	} {
 		c := vpnConfig()

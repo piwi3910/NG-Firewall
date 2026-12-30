@@ -100,6 +100,7 @@ export function Interfaces() {
         },
         { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
+        { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
       ]}
     />
   );

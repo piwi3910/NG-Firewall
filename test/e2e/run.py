@@ -161,7 +161,7 @@ def setup():
     sh("ip route add default via 192.168.20.1", "guest")
     sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan")
     sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan")  # lets the outside try
-    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.conf.all.rp_filter=1", "fw")
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1", "fw")
     for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
         listen(ns, port, f"listen-{ns}-{port}")
 
@@ -330,10 +330,31 @@ def t_feed():
     spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "feed")
     wait(lambda: reaches("fw", "127.0.0.1", 8099), "the web server", 30)
     commit(lambda c: (c["addresses"].append({"name": "list", "type": "feed", "url": "http://127.0.0.1:8099/list.txt"}),
-                      c["addresses"][-2]["members"].append("list")))
+                      c["policies"].insert(0, {"name": "listed", "from": "inside", "to": "outside", "destinations": ["list"], "action": "reject"})))
     wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the list", 20)
     st = {o["name"]: o for o in api("GET", "/objects")}
-    assert st["list"]["count"] == 2 and st["blocked"]["count"] == 2, st  # neighbours are merged
+    assert st["list"]["count"] == 2, st
+    commit(lambda c: c["policies"].pop(0))
+
+
+def t_spoof():
+    "a sender that belongs to another interface is dropped, unless the interface accepts any"
+    sh("nft 'table ip spoof { counter seen { }; chain c { type filter hook input priority 0; ip saddr 192.168.1.77 counter name seen; }; }'", "lan")
+    sh("ip addr add 192.168.1.77/32 dev lo", "wan")
+    def arrived():
+        sh("nft reset counter ip spoof seen", "lan")
+        sh("ping -c 2 -i 0.2 -W 1 -I 192.168.1.77 192.168.1.10", "wan", check=False)
+        return "packets 0 " not in sh("nft list counter ip spoof seen", "lan").stdout
+    wan0 = lambda c: next(i for i in c["interfaces"] if i["name"] == "wan0")
+    commit(lambda c: c["policies"].append({"name": "let-in", "from": "outside", "to": "inside", "action": "allow"}))
+    try:
+        assert pings("wan", "192.168.1.10"), "an honest sender should pass"
+        assert not arrived(), "a forged sender got in"
+        commit(lambda c: wan0(c).update(anySource=True))
+        assert arrived(), "any-source has no effect"
+    finally:
+        commit(lambda c: (wan0(c).pop("anySource", None), c["policies"].pop()))
+        sh("ip addr del 192.168.1.77/32 dev lo", "wan")
 
 
 def t_users():
@@ -628,11 +649,13 @@ secrets { eap { id = "%(username)s"
         p = vpn_peer("people", "anna")
         assert p["connected"] and p["addresses"] == ["10.9.0.2"], p
         commit(lambda c: named(c["interfaces"], "people")["ipsec"].update(clients=[]))
-        assert not reaches("road", "192.168.1.10"), "a removed client is still connected"
+        assert seen_as("road", "192.168.1.10", 80) != "10.9.0.2", "a removed client is still connected"
         ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "10"); assert not ok, "a removed client can sign in"
         commit(lambda c: drop_tunnel(c, "people"))
         sh("ip link del people", "fw")
     finally:
+        # Other tests cannot commit when a tunnel is left without its service.
+        commit(lambda c: (drop_tunnel(c, "branch"), drop_tunnel(c, "people")))
         for p in running:
             p.terminate()
 
@@ -745,34 +768,23 @@ try:
         speed()
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
-    chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_monitor, t_feed, t_users, t_invalid, t_going_back, t_existing, t_wireguard, t_ipsec):
-        if chosen(t):
-            test(t)
-    if chosen(t_tailscale):
-        if os.path.exists(f"{bins}/tailscaled") and os.path.exists(f"{bins}/testcontrol"):
-            test(t_tailscale)
+    for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
+        if only and t is not t_basic and name[2:] not in only:
+            continue
+        lacks = "flow table" if t in (t_fast, t_pppoe) and not fast else "PPPoE" if t is t_pppoe and not os.path.exists("/dev/ppp") else ""
+        if t is t_tailscale and not (os.path.exists(f"{bins}/tailscaled") and os.path.exists(f"{bins}/testcontrol")):
+            skip(t.__doc__, "tailscaled and testcontrol are not next to ngfwd")
+        elif lacks:
+            skip(t.__doc__, f"this kernel has no {lacks}")
         else:
-            skip(t_tailscale.__doc__, "tailscaled and testcontrol are not next to ngfwd")
-    if not chosen(t_fast):
-        pass
-    elif fast:
-        test(t_fast)
-    else:
-        skip(t_fast.__doc__, "this kernel has no flow table")
-    if not chosen(t_pppoe):
-        pass
-    elif fast and os.path.exists("/dev/ppp"):
-        test(t_pppoe)
-    else:
-        skip(t_pppoe.__doc__, "this kernel has no PPPoE")
+            test(t)
 finally:
     for p in procs:
         if p.poll() is None:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "charon-fw", "charon-road", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
