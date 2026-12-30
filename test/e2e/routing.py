@@ -8,7 +8,7 @@ firewall gets three more networks:
   reda, redb   two hosts in the VRF red, with addresses used elsewhere too
 """
 import copy, ctypes, glob, os, subprocess, time
-from __main__ import api, commit, edit, has_flowtable, listen, offloaded, pings, plain, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
+from __main__ import api, bins, commit, edit, has_flowtable, listen, offloaded, pings, plain, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
 
 NS = ["peer", "line2", "far", "reda", "redb"]
 state = {"networkd": None, "frr": None, "files": {}}
@@ -242,6 +242,18 @@ def t_policy_routes():
     assert reaches("lan", "10.0.12.2"), "other inside networks must stay reachable"
     if has_flowtable():
         offloaded("lan", "198.51.100.7", server="line2")
+    # The same while the app is looked for, which uses other bits of the marks.
+    apply(lambda c: c["system"].update(identifyApps=True))
+    p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+    wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 2, "the classifier")
+    try:
+        assert line() == "198.18.0.2" and line("198.51.100.8") == "203.0.113.2", "looking for the app changes the way"
+        assert sh("nc -s 192.0.2.50 -w 2 198.18.0.2 8080", "line2", check=False).stdout.endswith("192.0.2.50"), "looking for the app changes the way of answers"
+        if has_flowtable():
+            offloaded("lan", "198.51.100.7", server="line2")
+    finally:
+        apply(lambda c: c["system"].pop("identifyApps"))
+        p.terminate()
     sh("ip link set eth0 down", "line2")
     try:
         time.sleep(1)
