@@ -128,7 +128,9 @@ fw# commit
 - `set interface cf0 type cloudflared` with a token publishes services through a
   Cloudflare Tunnel. The program is treated like a machine of its own: its zone
   needs access to DNS, a policy to the internet, and one to each service.
-- Networks behind a peer or site get a route by themselves, except 0.0.0.0/0.
+- Networks behind a peer or site get a route by themselves, except 0.0.0.0/0. For
+  a peer with that network, add static routes into the tunnel for what is there,
+  or set `any-source` on it. Other senders count as forged.
 
 ## Development
 
