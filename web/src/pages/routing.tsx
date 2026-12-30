@@ -6,7 +6,17 @@ import { CollectionPage, type Column, Words } from "../collection";
 import { choices, Editor, type Field, type Item } from "../form";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
+import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
 import { descriptionField, disabledField, nameColumn, nameField, names, text } from "./collections";
+
+const prefer = {
+  order: "the first line in the list",
+  latency: "the shortest delay",
+  jitter: "the steadiest delay",
+  loss: "the least loss",
+  share: "divide connections over all",
+};
+const steered = (i: Item) => !i.normal && !i.gateway && !i.interface && (!!(i.lines as string[] | undefined)?.length || !!i.site);
 
 export const PolicyRoutes = () => (
   <CollectionPage
@@ -27,7 +37,10 @@ export const PolicyRoutes = () => (
         head: "Way out",
         cell: (i) => (
           <span className="flex flex-wrap items-center gap-1.5">
-            {i.normal ? "routing table" : mono(i.gateway || i.interface)}
+            {i.normal ? "routing table" : i.lines || i.site ? <Words of={i.lines} any="any line" /> : mono(i.gateway || i.interface)}
+            {i.site ? <Tag>through {String(i.site)}</Tag> : null}
+            {i.prefer && i.prefer !== "order" ? <Tag>{prefer[i.prefer as keyof typeof prefer]}</Tag> : null}
+            {i.quality ? <Tag>{String(i.quality)}</Tag> : null}
             {i.strict ? <Tag>strict</Tag> : null}
           </span>
         ),
@@ -41,8 +54,12 @@ export const PolicyRoutes = () => (
       { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means everything that would take the default route, so other inside networks stay reachable" },
       { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
       { key: "normal", label: "Follow the routing table, as an exception to the entries below", type: "check" },
-      { key: "gateway", label: "Next router", placeholder: "198.51.100.1", show: (i) => !i.normal, help: "Leave this empty for an interface that knows its own" },
-      { key: "interface", label: "Or through interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i.normal && !i.gateway, help: "For PPPoE, DHCP and tunnels" },
+      { key: "gateway", label: "Next router", placeholder: "198.51.100.1", show: (i) => !i.normal && !steered(i), help: "Leave this empty for an interface that knows its own" },
+      { key: "interface", label: "Or through interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i.normal && !i.gateway && !steered(i), help: "For PPPoE, DHCP and tunnels" },
+      { key: "lines", label: "SD-WAN lines", type: "list", only: true, options: sdwanLines, show: (i) => !i.normal && !i.gateway && !i.interface, help: "The best of them is used. Traffic to other sites takes the tunnels over these lines" },
+      { key: "site", label: "Through an SD-WAN hub", type: "choice", none: "No, directly", options: sdwanHubs, show: (i) => !i.normal && !i.gateway && !i.interface, help: "Sends all this traffic to that site first, such as to use its internet connection" },
+      { key: "prefer", label: "Prefer", type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
+      { key: "quality", label: "Needed quality", type: "choice", none: "Any line that works", options: sdwanQualities, show: steered, help: "A line that is worse is only used when no other is good enough" },
       { key: "strict", label: "Drop the traffic while this way is down", type: "check", show: (i) => !i.normal, help: "Otherwise it follows the routing table meanwhile" },
       disabledField,
     ]}

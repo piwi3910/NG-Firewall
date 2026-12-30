@@ -25,7 +25,7 @@ var inputRules = []func(c model.Config) []string{
 	prefixRules,
 	relayRules,
 	multicastRules,
-	vpnInput, tunnelInput, routingInput,
+	vpnInput, tunnelInput, routingInput, overlayInput,
 }
 
 // dstnatRules give nftables rules that send traffic to a service on the

@@ -76,9 +76,9 @@ func (m *Manager) Event(e api.Event) {
 	}
 	r := Record{Time: e.Time, Kind: kind, Severity: info}
 	switch {
-	case kind == api.LogKindSystem:
+	case kind == api.LogKindSystem, kind == api.LogKindThreat:
 		r.Severity = notice
-	case kind == api.LogKindIps:
+	case kind == api.LogKindIps, kind == api.LogKindWeb:
 		r.Severity = notice
 		switch text(e.Severity) {
 		case string(api.IpsSeverityCritical):
@@ -104,6 +104,12 @@ func (m *Manager) Event(e api.Event) {
 	r.add("signature_id", model.Str(e.SignatureId))
 	r.add("signature", model.Str(e.Signature))
 	r.add("category", model.Str(e.Category))
+	r.add("service", model.Str(e.Service))
+	r.add("host", model.Str(e.ServerName))
+	r.add("request", model.Str(e.Request))
+	r.add("reference", model.Str(e.Reference))
+	r.add("list", model.Str(e.List))
+	r.add("listed", text(e.Listed))
 	r.add("name", model.Str(e.Name))
 	r.add("text", model.Str(e.Text))
 	m.log(r)

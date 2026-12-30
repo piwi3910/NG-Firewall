@@ -468,14 +468,20 @@ func (v *checker) policyRoutes() {
 			}
 		}
 		gw, iface := Str(r.Gateway), Str(r.Interface)
+		steered := len(List(r.Lines)) > 0 || Str(r.Site) != ""
 		switch {
 		case Bool(r.Normal):
-			if gw != "" || iface != "" || Bool(r.Strict) {
-				v.add(p("normal"), "Traffic that follows the routing table has no gateway, interface or strict setting here")
+			if gw != "" || iface != "" || Bool(r.Strict) || steered {
+				v.add(p("normal"), "Traffic that follows the routing table has no gateway, interface, lines or strict setting here")
 			}
 			continue
+		case steered:
+			if gw != "" || iface != "" {
+				v.add(p("lines"), "Set lines, a gateway or an interface, not more than one of them")
+			}
+			continue // the rest is checked with SD-WAN
 		case gw == "" && iface == "":
-			v.add(p("gateway"), "Set a gateway or an interface")
+			v.add(p("gateway"), "Set a gateway, an interface or SD-WAN lines")
 			continue
 		case gw != "" && iface != "":
 			v.add(p("gateway"), "Set a gateway or an interface, not both")

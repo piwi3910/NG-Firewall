@@ -34,6 +34,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
@@ -43,6 +44,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
 
 var version = "development"
@@ -103,6 +105,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
+	wan := sdwan.New(sys.Services || sys.Tunnels)
 	cen := central.New(o.state, version)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
@@ -110,10 +113,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	helper := assistant.New(o.state)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names, cen, tele, helper, updates)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, names, cen, tele, helper, updates)
 	if err != nil {
 		return err
 	}
@@ -149,7 +153,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.App = names.Name
 	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
-	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption = mon, mods, signatures, decisions, ssh, decryption
+	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
@@ -203,6 +207,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
+	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
@@ -210,6 +215,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	go certificates.Run(ctx)
 	go helper.Run(ctx)
+	go wan.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
 	go updates.Run(ctx)
@@ -239,7 +245,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 		}
 		c, _ := e.Running()
 		e.Identities().Set("vpn", m.Users(ctx, c))
-		m.Follow(ctx, c)
+		m.Follow(ctx, model.WithOverlay(c))
 		if time.Since(renewed) > 24*time.Hour && slices.ContainsFunc(c.Interfaces, model.ForUsers) {
 			e.Reapply(ctx)
 			renewed = time.Now()
