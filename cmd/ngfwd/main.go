@@ -28,9 +28,11 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -133,15 +135,17 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	filter.Nft, filter.Placed = system.Nft, mods.Again
 	mods.Ready["dns-filter"] = filter.Ready
 	helper := assistant.New(o.state)
+	guest := guests.New(o.state)
+	guest.Nft, guest.Cut = system.Nft, diag.Cut
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest)
 	if err != nil {
 		return err
 	}
 	cen.Attach(e)
 	clu.Attach(e)
-	clu.Central, clu.Certificates, clu.Monitors = cen, certificates, mon
+	clu.Central, clu.Certificates, clu.Monitors, clu.Guests = cen, certificates, mon, guest
 	mon.Active = clu.Active
 	again := func(unit string) {
 		if !sys.Services {
@@ -193,6 +197,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.UseFilter(filter)
+	s.UseGuests(guest)
+	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
@@ -265,6 +271,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	go filter.Run(ctx)
+	go guest.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)

@@ -676,6 +676,48 @@ func (e EventKind) Valid() bool {
 	}
 }
 
+// Defines values for GuestAccessMethods.
+const (
+	GuestAccessMethodsTerms   GuestAccessMethods = "terms"
+	GuestAccessMethodsUser    GuestAccessMethods = "user"
+	GuestAccessMethodsVoucher GuestAccessMethods = "voucher"
+)
+
+// Valid indicates whether the value is a known member of the GuestAccessMethods enum.
+func (e GuestAccessMethods) Valid() bool {
+	switch e {
+	case GuestAccessMethodsTerms:
+		return true
+	case GuestAccessMethodsUser:
+		return true
+	case GuestAccessMethodsVoucher:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestDeviceMethod.
+const (
+	GuestDeviceMethodTerms   GuestDeviceMethod = "terms"
+	GuestDeviceMethodUser    GuestDeviceMethod = "user"
+	GuestDeviceMethodVoucher GuestDeviceMethod = "voucher"
+)
+
+// Valid indicates whether the value is a known member of the GuestDeviceMethod enum.
+func (e GuestDeviceMethod) Valid() bool {
+	switch e {
+	case GuestDeviceMethodTerms:
+		return true
+	case GuestDeviceMethodUser:
+		return true
+	case GuestDeviceMethodVoucher:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstalledSystemState.
 const (
 	InstalledSystemStateFailed   InstalledSystemState = "failed"
@@ -1672,6 +1714,27 @@ func (e UpsDriver) Valid() bool {
 	}
 }
 
+// Defines values for VoucherState.
+const (
+	VoucherStateOver   VoucherState = "over"
+	VoucherStateUnused VoucherState = "unused"
+	VoucherStateUsed   VoucherState = "used"
+)
+
+// Valid indicates whether the value is a known member of the VoucherState enum.
+func (e VoucherState) Valid() bool {
+	switch e {
+	case VoucherStateOver:
+		return true
+	case VoucherStateUnused:
+		return true
+	case VoucherStateUsed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebFindingPlace.
 const (
 	WebFindingPlaceBody      WebFindingPlace = "body"
@@ -2588,6 +2651,10 @@ type Config struct {
 	// Groups Users with the same role or the same policies
 	Groups []Group `json:"groups"`
 
+	// GuestAccess A page where devices in some zones sign in before they get further than the firewall, such as
+	// guests on Wi-Fi. After that, policies decide as usual
+	GuestAccess *GuestAccess `json:"guestAccess,omitempty"`
+
 	// IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
 	IgmpProxy *IgmpProxy `json:"igmpProxy,omitempty"`
 
@@ -3441,6 +3508,88 @@ type Group struct {
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+}
+
+// GuestAccess A page where devices in some zones sign in before they get further than the firewall, such as
+// guests on Wi-Fi. After that, policies decide as usual
+type GuestAccess struct {
+	// Allow Address objects that devices may reach before they signed in. A policy must allow it too
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Certificate Certificate for the page, which then has the first name in it as its address. Needed for the
+	// method user. Devices also find the page faster
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Destination Web address that is offered after signing in, such as https://example.com
+	Destination *string `json:"destination,omitempty"`
+
+	// Devices Devices that never have to sign in, such as a printer
+	Devices *[]string `json:"devices,omitempty"`
+
+	// Enabled Let devices in these zones through only after they signed in
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Hours How long a device stays signed in. Empty means 24. A voucher has its own time
+	Hours *int `json:"hours,omitempty"`
+
+	// Methods How guests get in. Any of these is enough. Terms lets in everyone who presses a button,
+	// voucher asks for a code, user asks for the name and password of a user
+	Methods *[]GuestAccessMethods `json:"methods,omitempty"`
+
+	// Terms Terms that guests accept when they connect. Each entry is a paragraph
+	Terms *[]string `json:"terms,omitempty"`
+
+	// Title Name of the network at the top of the page. Empty means Guest Wi-Fi
+	Title *string `json:"title,omitempty"`
+
+	// Users Users and groups that may sign in with the method user
+	Users *[]string `json:"users,omitempty"`
+
+	// Welcome A few words below the title
+	Welcome *string `json:"welcome,omitempty"`
+
+	// Zones Zones with guests. Devices must be connected directly, not through another router
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// GuestAccessMethods defines model for GuestAccess.Methods.
+type GuestAccessMethods string
+
+// GuestDevice defines model for GuestDevice.
+type GuestDevice struct {
+	Addresses []string `json:"addresses"`
+
+	// Description Description of the voucher
+	Description *string `json:"description,omitempty"`
+	Hostname    *string `json:"hostname,omitempty"`
+
+	// Mac Hardware address
+	Mac    string            `json:"mac"`
+	Method GuestDeviceMethod `json:"method"`
+	Since  time.Time         `json:"since"`
+	Until  time.Time         `json:"until"`
+
+	// User Who signed in
+	User *string `json:"user,omitempty"`
+
+	// Voucher The voucher that was used, by its last part only
+	Voucher *string `json:"voucher,omitempty"`
+}
+
+// GuestDeviceMethod defines model for GuestDevice.Method.
+type GuestDeviceMethod string
+
+// GuestStatus defines model for GuestStatus.
+type GuestStatus struct {
+	// Address Web address of the page. Missing when each network has its own
+	Address *string `json:"address,omitempty"`
+
+	// Devices Devices that are signed in, the latest first
+	Devices []GuestDevice `json:"devices"`
+	Enabled bool          `json:"enabled"`
+
+	// Error What keeps guests from signing in
+	Error *string `json:"error,omitempty"`
 }
 
 // IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
@@ -5666,6 +5815,51 @@ type VersionDetail struct {
 	Info    Version  `json:"info"`
 }
 
+// Voucher defines model for Voucher.
+type Voucher struct {
+	Code        string    `json:"code"`
+	Created     time.Time `json:"created"`
+	CreatedBy   string    `json:"createdBy"`
+	Description *string   `json:"description,omitempty"`
+
+	// Devices Devices that may use it
+	Devices int `json:"devices"`
+
+	// Hours Time from the first use
+	Hours int          `json:"hours"`
+	State VoucherState `json:"state"`
+
+	// Until End of its time. Missing before the first use
+	Until *time.Time `json:"until,omitempty"`
+
+	// UseBefore Last moment for the first use
+	UseBefore time.Time `json:"useBefore"`
+
+	// Used Devices that used it
+	Used int `json:"used"`
+}
+
+// VoucherState defines model for Voucher.State.
+type VoucherState string
+
+// VoucherRequest defines model for VoucherRequest.
+type VoucherRequest struct {
+	// Count How many. Empty means 1
+	Count *int `json:"count,omitempty"`
+
+	// Description What they are for, such as a room or an event
+	Description *string `json:"description,omitempty"`
+
+	// Devices Devices that may use each. Empty means 1
+	Devices *int `json:"devices,omitempty"`
+
+	// Hours Time from the first use. Empty means 24
+	Hours *int `json:"hours,omitempty"`
+
+	// UseWithinDays Days until an unused one ends. Empty means 365
+	UseWithinDays *int `json:"useWithinDays,omitempty"`
+}
+
 // VpnClient defines model for VpnClient.
 type VpnClient struct {
 	// Address Address inside the tunnel
@@ -6053,6 +6247,9 @@ type CreateSessionJSONRequestBody = Credentials
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
+
+// CreateVouchersJSONRequestBody defines body for CreateVouchers for application/json ContentType.
+type CreateVouchersJSONRequestBody = VoucherRequest
 
 // TestAlertJSONRequestBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONRequestBody TestAlertJSONBody
@@ -6741,6 +6938,50 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
 	GetDynamicDns(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetGuests Guest devices that are signed in
+	//
+	// Corresponds with GET /status/guests (the `GetGuests` operationId).
+	GetGuests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndGuest Sign a guest device out
+	//
+	// Its connections end too. It can sign in again.
+	//
+	// Corresponds with DELETE /status/guests/devices/{mac} (the `EndGuest` operationId).
+	EndGuest(ctx context.Context, mac string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVouchers Vouchers for guests, the newest first
+	//
+	// For those who may change the configuration. Vouchers stay in the list for a week after their end.
+	//
+	// Corresponds with GET /status/guests/vouchers (the `GetVouchers` operationId).
+	GetVouchers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateVouchersWithBody Make vouchers for guests
+	//
+	// They work at once, without a commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+	CreateVouchersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateVouchers Make vouchers for guests
+	//
+	// They work at once, without a commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+	CreateVouchers(ctx context.Context, body CreateVouchersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteVoucher Withdraw a voucher
+	//
+	// Devices that used it are signed out.
+	//
+	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
+	DeleteVoucher(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInterfaceStatus Network ports present on the machine
 	//
@@ -8479,6 +8720,110 @@ func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEd
 // Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
 func (c *Client) GetDynamicDns(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDynamicDnsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetGuests Guest devices that are signed in
+//
+// Corresponds with GET /status/guests (the `GetGuests` operationId).
+func (c *Client) GetGuests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGuestsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndGuest Sign a guest device out
+//
+// Its connections end too. It can sign in again.
+//
+// Corresponds with DELETE /status/guests/devices/{mac} (the `EndGuest` operationId).
+func (c *Client) EndGuest(ctx context.Context, mac string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndGuestRequest(c.Server, mac)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVouchers Vouchers for guests, the newest first
+//
+// For those who may change the configuration. Vouchers stay in the list for a week after their end.
+//
+// Corresponds with GET /status/guests/vouchers (the `GetVouchers` operationId).
+func (c *Client) GetVouchers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVouchersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateVouchersWithBody Make vouchers for guests
+//
+// They work at once, without a commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+func (c *Client) CreateVouchersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateVouchersRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateVouchers Make vouchers for guests
+//
+// They work at once, without a commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+func (c *Client) CreateVouchers(ctx context.Context, body CreateVouchersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateVouchersRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteVoucher Withdraw a voucher
+//
+// Devices that used it are signed out.
+//
+// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
+func (c *Client) DeleteVoucher(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteVoucherRequest(c.Server, code)
 	if err != nil {
 		return nil, err
 	}
@@ -11608,6 +11953,168 @@ func NewGetDynamicDnsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetGuestsRequest constructs an http.Request for the GetGuests method
+func NewGetGuestsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/guests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEndGuestRequest constructs an http.Request for the EndGuest method
+func NewEndGuestRequest(server string, mac string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "mac", mac, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/guests/devices/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetVouchersRequest constructs an http.Request for the GetVouchers method
+func NewGetVouchersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/guests/vouchers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateVouchersRequest calls the generic CreateVouchers builder with application/json body
+func NewCreateVouchersRequest(server string, body CreateVouchersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateVouchersRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateVouchersRequestWithBody constructs an http.Request for the CreateVouchers method, with any body, and a specified content type
+func NewCreateVouchersRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/guests/vouchers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteVoucherRequest constructs an http.Request for the DeleteVoucher method
+func NewDeleteVoucherRequest(server string, code string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "code", code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/guests/vouchers/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInterfaceStatusRequest constructs an http.Request for the GetInterfaceStatus method
 func NewGetInterfaceStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -13632,6 +14139,58 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
 	GetDynamicDnsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsResponse, error)
+
+	// GetGuestsWithResponse Guest devices that are signed in
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/guests (the `GetGuests` operationId).
+	GetGuestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetGuestsResponse, error)
+
+	// EndGuestWithResponse Sign a guest device out
+	//
+	// Its connections end too. It can sign in again.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/guests/devices/{mac} (the `EndGuest` operationId).
+	EndGuestWithResponse(ctx context.Context, mac string, reqEditors ...RequestEditorFn) (*EndGuestResponse, error)
+
+	// GetVouchersWithResponse Vouchers for guests, the newest first
+	//
+	// For those who may change the configuration. Vouchers stay in the list for a week after their end.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/guests/vouchers (the `GetVouchers` operationId).
+	GetVouchersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVouchersResponse, error)
+
+	// CreateVouchersWithBodyWithResponse Make vouchers for guests
+	//
+	// They work at once, without a commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+	CreateVouchersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVouchersResponse, error)
+
+	// CreateVouchersWithResponse Make vouchers for guests
+	//
+	// They work at once, without a commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+	CreateVouchersWithResponse(ctx context.Context, body CreateVouchersJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVouchersResponse, error)
+
+	// DeleteVoucherWithResponse Withdraw a voucher
+	//
+	// Devices that used it are signed out.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
+	DeleteVoucherWithResponse(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*DeleteVoucherResponse, error)
 
 	// GetInterfaceStatusWithResponse Network ports present on the machine
 	//
@@ -17069,6 +17628,232 @@ func (r GetDynamicDnsResponse) ContentType() string {
 	return ""
 }
 
+type GetGuestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GuestStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetGuestsResponse) GetJSON200() *GuestStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetGuestsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGuestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGuestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGuestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGuestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndGuestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EndGuestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EndGuestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndGuestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndGuestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndGuestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetVouchersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Voucher
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVouchersResponse) GetJSON200() *[]Voucher {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetVouchersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVouchersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVouchersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVouchersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVouchersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateVouchersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Voucher
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateVouchersResponse) GetJSON200() *[]Voucher {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateVouchersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateVouchersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateVouchersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateVouchersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateVouchersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteVoucherResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteVoucherResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteVoucherResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteVoucherResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteVoucherResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteVoucherResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInterfaceStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -19973,6 +20758,94 @@ func (c *ClientWithResponses) GetDynamicDnsWithResponse(ctx context.Context, req
 	return ParseGetDynamicDnsResponse(rsp)
 }
 
+// GetGuestsWithResponse Guest devices that are signed in
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/guests (the `GetGuests` operationId).
+func (c *ClientWithResponses) GetGuestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetGuestsResponse, error) {
+	rsp, err := c.GetGuests(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGuestsResponse(rsp)
+}
+
+// EndGuestWithResponse Sign a guest device out
+//
+// Its connections end too. It can sign in again.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/guests/devices/{mac} (the `EndGuest` operationId).
+func (c *ClientWithResponses) EndGuestWithResponse(ctx context.Context, mac string, reqEditors ...RequestEditorFn) (*EndGuestResponse, error) {
+	rsp, err := c.EndGuest(ctx, mac, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndGuestResponse(rsp)
+}
+
+// GetVouchersWithResponse Vouchers for guests, the newest first
+//
+// For those who may change the configuration. Vouchers stay in the list for a week after their end.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/guests/vouchers (the `GetVouchers` operationId).
+func (c *ClientWithResponses) GetVouchersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVouchersResponse, error) {
+	rsp, err := c.GetVouchers(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVouchersResponse(rsp)
+}
+
+// CreateVouchersWithBodyWithResponse Make vouchers for guests
+//
+// They work at once, without a commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+func (c *ClientWithResponses) CreateVouchersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVouchersResponse, error) {
+	rsp, err := c.CreateVouchersWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateVouchersResponse(rsp)
+}
+
+// CreateVouchersWithResponse Make vouchers for guests
+//
+// They work at once, without a commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/guests/vouchers (the `CreateVouchers` operationId).
+func (c *ClientWithResponses) CreateVouchersWithResponse(ctx context.Context, body CreateVouchersJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVouchersResponse, error) {
+	rsp, err := c.CreateVouchers(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateVouchersResponse(rsp)
+}
+
+// DeleteVoucherWithResponse Withdraw a voucher
+//
+// Devices that used it are signed out.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
+func (c *ClientWithResponses) DeleteVoucherWithResponse(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*DeleteVoucherResponse, error) {
+	rsp, err := c.DeleteVoucher(ctx, code, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteVoucherResponse(rsp)
+}
+
 // GetInterfaceStatusWithResponse Network ports present on the machine
 //
 // Returns a wrapper object for the known response body format(s).
@@ -22748,6 +23621,163 @@ func ParseGetDynamicDnsResponse(rsp *http.Response) (*GetDynamicDnsResponse, err
 	return response, nil
 }
 
+// ParseGetGuestsResponse parses an HTTP response from a GetGuestsWithResponse call
+func ParseGetGuestsResponse(rsp *http.Response) (*GetGuestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGuestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GuestStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndGuestResponse parses an HTTP response from a EndGuestWithResponse call
+func ParseEndGuestResponse(rsp *http.Response) (*EndGuestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndGuestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetVouchersResponse parses an HTTP response from a GetVouchersWithResponse call
+func ParseGetVouchersResponse(rsp *http.Response) (*GetVouchersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVouchersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Voucher
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateVouchersResponse parses an HTTP response from a CreateVouchersWithResponse call
+func ParseCreateVouchersResponse(rsp *http.Response) (*CreateVouchersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateVouchersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Voucher
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteVoucherResponse parses an HTTP response from a DeleteVoucherWithResponse call
+func ParseDeleteVoucherResponse(rsp *http.Response) (*DeleteVoucherResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteVoucherResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInterfaceStatusResponse parses an HTTP response from a GetInterfaceStatusWithResponse call
 func ParseGetInterfaceStatusResponse(rsp *http.Response) (*GetInterfaceStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24130,6 +25160,21 @@ type ServerInterface interface {
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(w http.ResponseWriter, r *http.Request)
+	// GetGuests Guest devices that are signed in
+	// (GET /status/guests)
+	GetGuests(w http.ResponseWriter, r *http.Request)
+	// EndGuest Sign a guest device out
+	// (DELETE /status/guests/devices/{mac})
+	EndGuest(w http.ResponseWriter, r *http.Request, mac string)
+	// GetVouchers Vouchers for guests, the newest first
+	// (GET /status/guests/vouchers)
+	GetVouchers(w http.ResponseWriter, r *http.Request)
+	// CreateVouchers Make vouchers for guests
+	// (POST /status/guests/vouchers)
+	CreateVouchers(w http.ResponseWriter, r *http.Request)
+	// DeleteVoucher Withdraw a voucher
+	// (DELETE /status/guests/vouchers/{code})
+	DeleteVoucher(w http.ResponseWriter, r *http.Request, code string)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
@@ -25576,6 +26621,100 @@ func (siw *ServerInterfaceWrapper) GetDynamicDns(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetGuests operation middleware
+func (siw *ServerInterfaceWrapper) GetGuests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGuests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndGuest operation middleware
+func (siw *ServerInterfaceWrapper) EndGuest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mac" -------------
+	var mac string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mac", r.PathValue("mac"), &mac, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mac", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndGuest(w, r, mac)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVouchers operation middleware
+func (siw *ServerInterfaceWrapper) GetVouchers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVouchers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateVouchers operation middleware
+func (siw *ServerInterfaceWrapper) CreateVouchers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateVouchers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteVoucher operation middleware
+func (siw *ServerInterfaceWrapper) DeleteVoucher(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", r.PathValue("code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteVoucher(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInterfaceStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetInterfaceStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -26503,6 +27642,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests", wrapper.GetGuests)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/guests/devices/{mac}", wrapper.EndGuest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests/vouchers", wrapper.GetVouchers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/guests/vouchers", wrapper.CreateVouchers)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/guests/vouchers/{code}", wrapper.DeleteVoucher)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant", wrapper.GetAssistant)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations", wrapper.AskAssistant)
@@ -29079,6 +30223,187 @@ func (response GetDynamicDnsdefaultJSONResponse) VisitGetDynamicDnsResponse(w ht
 	return err
 }
 
+type GetGuestsRequestObject struct {
+}
+
+type GetGuestsResponseObject interface {
+	VisitGetGuestsResponse(w http.ResponseWriter) error
+}
+
+type GetGuests200JSONResponse GuestStatus
+
+func (response GetGuests200JSONResponse) VisitGetGuestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGuestsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetGuestsdefaultJSONResponse) VisitGetGuestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndGuestRequestObject struct {
+	Mac string `json:"mac"`
+}
+
+type EndGuestResponseObject interface {
+	VisitEndGuestResponse(w http.ResponseWriter) error
+}
+
+type EndGuest204Response struct {
+}
+
+func (response EndGuest204Response) VisitEndGuestResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndGuestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response EndGuestdefaultJSONResponse) VisitEndGuestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVouchersRequestObject struct {
+}
+
+type GetVouchersResponseObject interface {
+	VisitGetVouchersResponse(w http.ResponseWriter) error
+}
+
+type GetVouchers200JSONResponse []Voucher
+
+func (response GetVouchers200JSONResponse) VisitGetVouchersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVouchersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVouchersdefaultJSONResponse) VisitGetVouchersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVouchersRequestObject struct {
+	Body *CreateVouchersJSONRequestBody
+}
+
+type CreateVouchersResponseObject interface {
+	VisitCreateVouchersResponse(w http.ResponseWriter) error
+}
+
+type CreateVouchers200JSONResponse []Voucher
+
+func (response CreateVouchers200JSONResponse) VisitCreateVouchersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVouchersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateVouchersdefaultJSONResponse) VisitCreateVouchersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVoucherRequestObject struct {
+	Code string `json:"code"`
+}
+
+type DeleteVoucherResponseObject interface {
+	VisitDeleteVoucherResponse(w http.ResponseWriter) error
+}
+
+type DeleteVoucher204Response struct {
+}
+
+func (response DeleteVoucher204Response) VisitDeleteVoucherResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteVoucherdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteVoucherdefaultJSONResponse) VisitDeleteVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInterfaceStatusRequestObject struct {
 }
 
@@ -30687,6 +32012,21 @@ type StrictServerInterface interface {
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
+	// GetGuests Guest devices that are signed in
+	// (GET /status/guests)
+	GetGuests(ctx context.Context, request GetGuestsRequestObject) (GetGuestsResponseObject, error)
+	// EndGuest Sign a guest device out
+	// (DELETE /status/guests/devices/{mac})
+	EndGuest(ctx context.Context, request EndGuestRequestObject) (EndGuestResponseObject, error)
+	// GetVouchers Vouchers for guests, the newest first
+	// (GET /status/guests/vouchers)
+	GetVouchers(ctx context.Context, request GetVouchersRequestObject) (GetVouchersResponseObject, error)
+	// CreateVouchers Make vouchers for guests
+	// (POST /status/guests/vouchers)
+	CreateVouchers(ctx context.Context, request CreateVouchersRequestObject) (CreateVouchersResponseObject, error)
+	// DeleteVoucher Withdraw a voucher
+	// (DELETE /status/guests/vouchers/{code})
+	DeleteVoucher(ctx context.Context, request DeleteVoucherRequestObject) (DeleteVoucherResponseObject, error)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
@@ -32605,6 +33945,137 @@ func (sh *strictHandler) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDynamicDnsResponseObject); ok {
 		if err := validResponse.VisitGetDynamicDnsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGuests operation middleware
+func (sh *strictHandler) GetGuests(w http.ResponseWriter, r *http.Request) {
+	var request GetGuestsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGuests(ctx, request.(GetGuestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGuests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGuestsResponseObject); ok {
+		if err := validResponse.VisitGetGuestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndGuest operation middleware
+func (sh *strictHandler) EndGuest(w http.ResponseWriter, r *http.Request, mac string) {
+	var request EndGuestRequestObject
+
+	request.Mac = mac
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndGuest(ctx, request.(EndGuestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndGuest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndGuestResponseObject); ok {
+		if err := validResponse.VisitEndGuestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVouchers operation middleware
+func (sh *strictHandler) GetVouchers(w http.ResponseWriter, r *http.Request) {
+	var request GetVouchersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVouchers(ctx, request.(GetVouchersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVouchers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVouchersResponseObject); ok {
+		if err := validResponse.VisitGetVouchersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateVouchers operation middleware
+func (sh *strictHandler) CreateVouchers(w http.ResponseWriter, r *http.Request) {
+	var request CreateVouchersRequestObject
+
+	var body CreateVouchersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateVouchers(ctx, request.(CreateVouchersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateVouchers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateVouchersResponseObject); ok {
+		if err := validResponse.VisitCreateVouchersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteVoucher operation middleware
+func (sh *strictHandler) DeleteVoucher(w http.ResponseWriter, r *http.Request, code string) {
+	var request DeleteVoucherRequestObject
+
+	request.Code = code
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteVoucher(ctx, request.(DeleteVoucherRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteVoucher")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteVoucherResponseObject); ok {
+		if err := validResponse.VisitDeleteVoucherResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -78,6 +78,8 @@ var operational = []command{
 		leaf("devices", "Devices on the connected networks and whose they are"),
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("recordings", "Recorded SSH sessions"),
+		leaf("guests", "Guest devices that are signed in"),
+		leaf("vouchers", "Codes for guests"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "How many entries, 30 if left out"}}
 		}},
@@ -129,6 +131,10 @@ var operational = []command{
 	{word: "token", help: "API tokens for programs", next: []command{
 		{word: "add", help: "Make a token", args: (*CLI).tokenOptions},
 		{word: "delete", help: "Withdraw a token", args: (*CLI).userNames},
+	}},
+	{word: "voucher", help: "Codes that let guests in", next: []command{
+		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
+		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
 	}},
 	{word: "central", help: "Manage firewalls from one place", next: []command{
 		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {

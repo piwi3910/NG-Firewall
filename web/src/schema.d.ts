@@ -1520,6 +1520,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guest devices that are signed in */
+        get: operations["getGuests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/guests/devices/{mac}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign a guest device out
+         * @description Its connections end too. It can sign in again.
+         */
+        delete: operations["endGuest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/guests/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vouchers for guests, the newest first
+         * @description For those who may change the configuration. Vouchers stay in the list for a week after their end.
+         */
+        get: operations["getVouchers"];
+        put?: never;
+        /**
+         * Make vouchers for guests
+         * @description They work at once, without a commit.
+         */
+        post: operations["createVouchers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/guests/vouchers/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a voucher
+         * @description Devices that used it are signed out.
+         */
+        delete: operations["deleteVoucher"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ips/update": {
         parameters: {
             query?: never;
@@ -2705,6 +2786,7 @@ export interface components {
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
+            guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
@@ -4444,6 +4526,106 @@ export interface components {
              */
             action: "ignore" | "detect" | "block";
             /** @description Free text */
+            description?: string;
+        };
+        /**
+         * @description A page where devices in some zones sign in before they get further than the firewall, such as
+         *     guests on Wi-Fi. After that, policies decide as usual
+         */
+        GuestAccess: {
+            /** @description Let devices in these zones through only after they signed in */
+            enabled?: boolean;
+            /** @description Zones with guests. Devices must be connected directly, not through another router */
+            zones?: string[];
+            /**
+             * @description How guests get in. Any of these is enough. Terms lets in everyone who presses a button,
+             *     voucher asks for a code, user asks for the name and password of a user
+             */
+            methods?: ("terms" | "voucher" | "user")[];
+            /** @description Users and groups that may sign in with the method user */
+            users?: string[];
+            /** @description How long a device stays signed in. Empty means 24. A voucher has its own time */
+            hours?: number;
+            /** @description Name of the network at the top of the page. Empty means Guest Wi-Fi */
+            title?: string;
+            /** @description A few words below the title */
+            welcome?: string;
+            /** @description Terms that guests accept when they connect. Each entry is a paragraph */
+            terms?: string[];
+            /** @description Web address that is offered after signing in, such as https://example.com */
+            destination?: string;
+            /**
+             * @description Certificate for the page, which then has the first name in it as its address. Needed for the
+             *     method user. Devices also find the page faster
+             */
+            certificate?: string;
+            /** @description Address objects that devices may reach before they signed in. A policy must allow it too */
+            allow?: string[];
+            /** @description Devices that never have to sign in, such as a printer */
+            devices?: string[];
+        };
+        GuestStatus: {
+            enabled: boolean;
+            /** @description Web address of the page. Missing when each network has its own */
+            address?: string;
+            /** @description What keeps guests from signing in */
+            error?: string;
+            /** @description Devices that are signed in, the latest first */
+            devices: components["schemas"]["GuestDevice"][];
+        };
+        GuestDevice: {
+            /** @description Hardware address */
+            mac: string;
+            addresses: string[];
+            hostname?: string;
+            /** @enum {string} */
+            method: "terms" | "voucher" | "user";
+            /** @description Who signed in */
+            user?: string;
+            /** @description The voucher that was used, by its last part only */
+            voucher?: string;
+            /** @description Description of the voucher */
+            description?: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        Voucher: {
+            code: string;
+            description?: string;
+            /** @description Time from the first use */
+            hours: number;
+            /** @description Devices that may use it */
+            devices: number;
+            /** @description Devices that used it */
+            used: number;
+            /** @enum {string} */
+            state: "unused" | "used" | "over";
+            /** Format: date-time */
+            created: string;
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description Last moment for the first use
+             */
+            useBefore: string;
+            /**
+             * Format: date-time
+             * @description End of its time. Missing before the first use
+             */
+            until?: string;
+        };
+        VoucherRequest: {
+            /** @description How many. Empty means 1 */
+            count?: number;
+            /** @description Time from the first use. Empty means 24 */
+            hours?: number;
+            /** @description Devices that may use each. Empty means 1 */
+            devices?: number;
+            /** @description Days until an unused one ends. Empty means 365 */
+            useWithinDays?: number;
+            /** @description What they are for, such as a room or an event */
             description?: string;
         };
         /** @description DNS filtering for the zones with dns access. The screens of the filter change the same settings */
@@ -6931,6 +7113,115 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mac: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vouchers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createVouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherRequest"];
+            };
+        };
+        responses: {
+            /** @description The new vouchers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
