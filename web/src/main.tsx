@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Boxes, Cable, CalendarClock, Clock, HeartPulse, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Sun, Tags, X, Zap } from "lucide-react";
+import { Activity, ArrowLeftRight, Boxes, Cable, CalendarClock, Clock, HeartPulse, Layers, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Split, Sun, Tags, Waypoints, X, Zap } from "lucide-react";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -10,6 +10,7 @@ import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } f
 import { History } from "./pages/history";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Overview } from "./pages/overview";
+import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { applyTheme, useTheme } from "./theme";
@@ -24,6 +25,9 @@ const menu = [
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
+  { to: "/policy-routes", label: "Policy routes", icon: Split, page: <PolicyRoutes /> },
+  { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols /> },
+  { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },

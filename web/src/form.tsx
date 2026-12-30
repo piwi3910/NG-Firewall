@@ -8,6 +8,7 @@ export type Item = Record<string, unknown>;
 
 /** Describes one input of an editor. */
 export type Field = {
+  /** The property. In an Editor, "tunnel.remote" is a property of a property. */
   key: string;
   label: string;
   help?: string;
@@ -175,6 +176,33 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
   );
 }
 
+const nested = (fields: Field[]) => fields.filter((f) => f.key.includes("."));
+
+function flatten(item: Item, fields: Field[]): Item {
+  const out = { ...item };
+  for (const f of nested(fields)) {
+    const [outer, inner] = f.key.split(".") as [string, string];
+    const v = (item[outer] as Item | undefined)?.[inner];
+    if (v !== undefined) out[f.key] = v;
+  }
+  return out;
+}
+
+function unflatten(item: Item, fields: Field[]): Item {
+  const out = { ...item };
+  for (const f of nested(fields)) {
+    const [outer, inner] = f.key.split(".") as [string, string];
+    const { [inner]: _, ...rest } = (out[outer] as Item | undefined) ?? {};
+    out[outer] = f.key in item ? { ...rest, [inner]: item[f.key] } : rest;
+    delete out[f.key];
+  }
+  for (const f of nested(fields)) {
+    const [outer] = f.key.split(".") as [string];
+    if (out[outer] && Object.keys(out[outer] as Item).length === 0) delete out[outer];
+  }
+  return out;
+}
+
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
 export function Editor({ title, fields, initial, config, problems = [], path = [], keyField, taken, onSave, onClose }: {
   title: string;
@@ -188,7 +216,7 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   onSave: (item: Item) => Promise<unknown>;
   onClose: () => void;
 }) {
-  const [item, setItem] = useState(initial);
+  const [item, setItem] = useState(() => flatten(initial, fields));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const shown = fields.filter((f) => f.show?.(item) ?? true);
@@ -199,10 +227,10 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
     // Leave out what the chosen type does not use.
     const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !fields.some((f) => f.key === k && !shown.includes(f))));
     if (keyField) kept[keyField] = key;
-    for (const f of shown) if (kept[f.key] === "" && initial[f.key] === undefined) delete kept[f.key];
+    for (const f of shown) if (kept[f.key] === "" && (initial[f.key] === undefined || f.key.includes("."))) delete kept[f.key];
     setSaving(true);
     try {
-      await onSave(kept);
+      await onSave(unflatten(kept, fields));
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -226,7 +254,7 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
             item={item}
             config={config}
             onChange={(v) => setItem((old) => ({ ...old, [f.key]: v }))}
-            problems={path.length ? problems.filter((p) => samePath(p.path, [...path, f.key])).map((p) => p.message) : []}
+            problems={path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
           />
         ))}
         <div className="flex justify-end gap-2 border-t border-line pt-5">

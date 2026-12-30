@@ -5,6 +5,7 @@ import { client, take, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Cell, Panel, Table, Tag, when } from "../ui";
+import { LiveRoutes } from "./live";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
   c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
@@ -26,13 +27,14 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 export function Interfaces() {
   const live = useInterfaces();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE" };
+  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", gre: "GRE tunnel", ipip: "IPIP tunnel", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel" };
+  const tunnels = ["gre", "ipip", "vxlan", "geneve", "l2tp"];
   return (
     <CollectionPage
       name="interfaces"
       noun="interface"
       title="Interfaces"
-      about="Physical ports, and the VLANs, bridges and PPPoE connections built on them."
+      about="Physical ports, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
       fresh={() => ({ name: "", type: "vlan", mode: "static" })}
       columns={[
@@ -52,6 +54,7 @@ export function Interfaces() {
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
               {i.type === "bridge" && <Words of={i.members} any="no members" />}
+              {tunnels.includes(String(i.type)) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
             </>
           ),
         },
@@ -86,6 +89,14 @@ export function Interfaces() {
         { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge"), help: "Members need the address setting None" },
         { key: "username", label: "User name", show: is("pppoe") },
         { key: "password", label: "Password", type: "password", show: is("pppoe") },
+        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: is(...tunnels), help: "Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. L2TP needs it" },
+        { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
+        { key: "tunnel.peerId", label: "Tunnel number of the far end", type: "number", show: is("l2tp"), placeholder: "The same" },
+        { key: "tunnel.sessionId", label: "Session number", type: "number", show: is("l2tp"), placeholder: "The tunnel number" },
+        { key: "tunnel.peerSessionId", label: "Session number of the far end", type: "number", show: is("l2tp"), placeholder: "The tunnel number of the far end" },
+        { key: "tunnel.port", label: "UDP port", type: "number", show: is("vxlan", "geneve", "l2tp"), placeholder: "Usual", help: "L2TP uses no UDP unless a port is set" },
+        { key: "tunnel.ttl", label: "Hops allowed on the way", type: "number", show: is("gre", "ipip", "vxlan", "geneve"), placeholder: "64" },
         {
           key: "mode",
           label: "Address",
@@ -371,7 +382,9 @@ export const Routes = () => (
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}
-  />
+  >
+    <LiveRoutes />
+  </CollectionPage>
 );
 
 export function Dhcp() {
