@@ -252,6 +252,10 @@ fw> show ips
 fw> show log follow
 ```
 
+The engine looks at a connection until one side has sent 1 MB. After that the
+connection takes the fast path, so large transfers run at full speed. An attack
+that comes later in the same connection is not found.
+
 `set ips on-failure deny` stops the traffic of blocking policies while the engine
 starts or is down. Without it, that traffic passes without inspection.
 

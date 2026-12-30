@@ -840,6 +840,10 @@ def offloaded(client, target, server="wan"):
     assert code == 0, "iperf3 failed"
 
 
+# As in the image of the module.
+suricata = ["env", f"LD_PRELOAD={bins}/large-packets.so", "suricata"]
+
+
 def t_ips():
     "policies find attacks or stop them, name themselves in the log, and act as chosen without the engine"
     run, rules = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips"
@@ -872,7 +876,7 @@ def t_ips():
         open(f"{tmp}/ips-{mode}.yaml", "w").write(conf)
         first = 100 if mode == "block" else 200
         n = min(os.cpu_count(), 32)
-        engines[mode] = spawn(["suricata", "-c", f"{tmp}/ips-{mode}.yaml", "-q", f"{first}:{first + n - 1}" if n > 1 else str(first), "--runmode", "workers"], "fw", f"suricata-{mode}")
+        engines[mode] = spawn(suricata + ["-c", f"{tmp}/ips-{mode}.yaml", "-q", f"{first}:{first + n - 1}" if n > 1 else str(first), "--runmode", "workers"], "fw", f"suricata-{mode}")
     state = lambda: {e["mode"]: e for e in api("GET", "/status/ips")["engines"]}
     wait(lambda: os.path.exists(rules + "/block.rules"), "the signatures", 30)
     engine("block"); engine("detect")
@@ -1668,14 +1672,14 @@ def speed():
     n = min(os.cpu_count(), 32)
     all_of_it = as_installed.replace("  bypass: yes\n", "  bypass: no\n")
     assert all_of_it != as_installed
-    for what, conf, more in (
-            (f"As installed, {count} signatures", as_installed, []),
-            ("Everything inspected", all_of_it, []),
-            ("Everything inspected, without Hyperscan", all_of_it.replace("mpm-algo: auto", "mpm-algo: ac"), []),
-            ("Everything inspected, no signatures", all_of_it, ["-S", "/dev/null"]),
-            ("As installed, no signatures", as_installed, ["-S", "/dev/null"])):
+    for what, conf, program in (
+            (f"As installed, {count} signatures", as_installed, suricata),
+            ("Everything inspected", all_of_it, suricata),
+            ("Everything inspected, large packets cut", all_of_it, ["suricata"]),
+            ("Everything inspected, without Hyperscan", all_of_it.replace("mpm-algo: auto", "mpm-algo: ac"), suricata),
+            ("Everything inspected, no signatures", all_of_it, suricata + ["-S", "/dev/null"])):
         open(f"{tmp}/speed.yaml", "w").write(conf)
-        p = spawn(["suricata", "-c", f"{tmp}/speed.yaml", "-q", f"100:{99 + n}" if n > 1 else "100", "--runmode", "workers"] + more, "fw", "suricata-block")
+        p = spawn(program + ["-c", f"{tmp}/speed.yaml", "-q", f"100:{99 + n}" if n > 1 else "100", "--runmode", "workers"], "fw", "suricata-block")
         wait(lambda: any(e["mode"] == "block" and e["running"] for e in api("GET", "/status/ips")["engines"]) and len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) >= n, "Suricata", 180)
         time.sleep(1)
         api("DELETE", "/status/connections")
