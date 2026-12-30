@@ -28,7 +28,7 @@ func Str(s *string) string {
 	return *s
 }
 
-func List(l *[]string) []string {
+func List[T any](l *[]T) []T {
 	if l == nil {
 		return nil
 	}
@@ -163,15 +163,15 @@ func diffValue(n *schema.Node, path []string, a, b any, out *[]api.Change) {
 		before, after := show(n, a), show(n, b)
 		if before == after {
 			if n.Secret && a != b {
-				*out = append(*out, api.Change{Kind: api.Changed, Path: path, Before: &before, After: &after})
+				*out = append(*out, api.Change{Kind: api.ChangeKindChanged, Path: path, Before: &before, After: &after})
 			}
 			return
 		}
-		ch := api.Change{Kind: api.Changed, Path: path, Before: &before, After: &after}
+		ch := api.Change{Kind: api.ChangeKindChanged, Path: path, Before: &before, After: &after}
 		if before == "" {
-			ch.Kind, ch.Before = api.Added, nil
+			ch.Kind, ch.Before = api.ChangeKindAdded, nil
 		} else if after == "" {
-			ch.Kind, ch.After = api.Removed, nil
+			ch.Kind, ch.After = api.ChangeKindRemoved, nil
 		}
 		*out = append(*out, ch)
 	}
@@ -208,14 +208,14 @@ func diffCollection(n *schema.Node, path []string, a, b []entry, out *[]api.Chan
 		if _, ok := find(b, e.key); ok {
 			orderA = append(orderA, e.key)
 		} else {
-			*out = append(*out, api.Change{Kind: api.Removed, Path: join(path, e.key)})
+			*out = append(*out, api.Change{Kind: api.ChangeKindRemoved, Path: join(path, e.key)})
 		}
 	}
 	for _, e := range b {
 		p := join(path, e.key)
 		old, ok := find(a, e.key)
 		if !ok {
-			*out = append(*out, api.Change{Kind: api.Added, Path: p})
+			*out = append(*out, api.Change{Kind: api.ChangeKindAdded, Path: p})
 		} else {
 			orderB = append(orderB, e.key)
 		}
@@ -223,6 +223,6 @@ func diffCollection(n *schema.Node, path []string, a, b []entry, out *[]api.Chan
 	}
 	if n.Ordered && !slices.Equal(orderA, orderB) {
 		before, after := joinWords(orderA), joinWords(orderB)
-		*out = append(*out, api.Change{Kind: api.Moved, Path: path, Before: &before, After: &after})
+		*out = append(*out, api.Change{Kind: api.ChangeKindMoved, Path: path, Before: &before, After: &after})
 	}
 }

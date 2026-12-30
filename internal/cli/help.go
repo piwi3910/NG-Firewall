@@ -29,6 +29,7 @@ var operational = []command{
 		leaf("status", "Health of the firewall"),
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "Matches per policy since the last commit"),
+		leaf("monitors", "Results of the monitors"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		leaf("history", "Committed versions"),

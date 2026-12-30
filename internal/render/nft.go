@@ -101,7 +101,7 @@ func usedObjects(c model.Config) map[string]bool {
 func FastPathPorts(c model.Config) []string {
 	var out []string
 	for _, i := range c.Interfaces {
-		if i.Type == api.Ethernet {
+		if i.Type == api.InterfaceTypeEthernet {
 			out = append(out, i.Name)
 		}
 	}
@@ -351,9 +351,9 @@ func (n *nft) policies(pairs []pair) {
 }
 
 var verdicts = map[api.PolicyAction]string{
-	api.Allow:  "accept",
-	api.Deny:   "drop",
-	api.Reject: "reject with icmpx type admin-prohibited",
+	api.PolicyActionAllow:  "accept",
+	api.PolicyActionDeny:   "drop",
+	api.PolicyActionReject: "reject with icmpx type admin-prohibited",
 }
 
 // match writes a rule for every combination of source, destination and service.
