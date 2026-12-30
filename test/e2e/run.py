@@ -1846,6 +1846,12 @@ def t_mobile():
     "a mobile connection takes over when the main one is out, on demand, and gives back"
     sh("ip link add wwan0 netns fw type veth peer name cell0 netns wan")
     sh("ip addr add 100.64.9.1/24 dev cell0", "wan"); sh("ip link set cell0 up", "wan")
+    # The network gives the first half of the IPv6 address by announcing it.
+    for x in ("ip addr add fe80::9:1/64 dev cell0 nodad", "ip addr add 2001:db8:9::1/64 dev cell0 nodad", "ip addr add 2001:db8:f6::8/128 dev lo"):
+        sh(x, "wan")
+    sh("ip -6 route replace default via 2001:db8:1::1", "fw")
+    cell = dnsmasq("wan", "port=0\nbind-interfaces\ninterface=cell0\nenable-ra\ndhcp-range=2001:db8:9::,ra-only,64\nra-param=cell0,5,60", "cell")
+    six = lambda: sh("nc -s 2001:db8:2::10 -w 2 2001:db8:f6::8 80", "lan", check=False).stdout.strip()
     listen("wan", 8112, "main-line")
     test = listen("wan", 8113, "provider")
     modem = subprocess.Popen([f"{bins}/fakemodem"], stdout=open(f"{tmp}/fakemodem.log", "ab"), stderr=subprocess.STDOUT); procs.append(modem)
@@ -1870,14 +1876,24 @@ def t_mobile():
     assert s["technology"] == "4G" and s["operator"] == "Test Mobile" and not s["active"], s
     assert "connect internet false" in said()
     assert seen_as("lan", far, 80) == "203.0.113.2", "the mobile connection is used too early"
+    wait(lambda: "2001:db8:9::9:2" in sh("ip addr show wwan0", "fw").stdout, "the IPv6 address", 20)
+    wait(lambda: six() == "2001:db8:2::10", "IPv6 over the main line")
     # The provider has trouble, while the link stays.
     old = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c", f"import socket,time; s=socket.create_connection(('{far}',8112)); time.sleep(300)"]); procs.append(old)
+    quiet = spawn(["nc", "-6", "-lk", "8114"], "wan", "quiet")
+    time.sleep(1)
+    old6 = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c", "import socket,time,sys\ns=socket.create_connection(('2001:db8:f6::8',8114))\nwhile 1:\n time.sleep(1)\n try: s.send(b'x')\n except ConnectionError: sys.exit(7)"]); procs.append(old6)
+    time.sleep(4)
+    assert old6.poll() is None, "the long IPv6 connection does not work"
     test.terminate(); test.wait()
     wait(lambda: state()["active"] and seen_as("lan", far, 80) == "100.64.9.2", "the takeover", 40)
     assert not sh(f"conntrack -L -p tcp --dport 8112", "fw", check=False).stdout.strip(), "an old connection hangs"
+    wait(lambda: six() == "2001:db8:9::9:2", "IPv6 over the mobile connection")
+    assert old6.wait(20) == 7, "an old IPv6 connection hangs"
     assert "mobile-down" in [e["event"] for e in api("GET", "/status/alerts")]
     test = listen("wan", 8113, "provider")
     wait(lambda: seen_as("lan", far, 80) == "203.0.113.2", "the return", 40)
+    wait(lambda: six() == "2001:db8:2::10", "the return of IPv6")
     # On demand, the modem stays off until the link of the main line goes.
     commit(lambda c: m(c).update(onDemand=True))
     wait(lambda: "disconnect" in said() and state()["state"] == "waiting" and not state()["connected"], "the modem to wait", 20)
@@ -1898,6 +1914,8 @@ def t_mobile():
     wait(lambda: "100.64.9.2" not in sh("ip addr show wwan0", "fw").stdout, "the end of the connection", 20)
     wait(lambda: not api("GET", "/status/mobile"), "the end of watching")
     modem.terminate(); modem.wait()  # another test has its own on the same bus
+    cell.terminate(); cell.wait(); quiet.terminate(); quiet.wait()
+    sh("ip addr del 2001:db8:f6::8/128 dev lo", "wan"); sh("ip -6 route del default via 2001:db8:1::1", "fw", check=False)
 
 
 MDNS = """

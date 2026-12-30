@@ -2846,6 +2846,9 @@ type Container struct {
 	// Environment Settings for the program
 	Environment *[]ContainerSetting `json:"environment,omitempty"`
 
+	// HostPart End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice
+	HostPart *string `json:"hostPart,omitempty"`
+
 	// Image Image to run, such as docker.io/library/nginx:1.29
 	Image string `json:"image"`
 

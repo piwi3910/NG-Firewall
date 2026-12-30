@@ -4828,6 +4828,7 @@ components:
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
         address: { type: string, default: '', description: Free IPv4 address in the network of the bridge }
+        hostPart: { type: string, x-cli-name: host-part, description: 'End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice' }
         environment:
           type: array
           x-cli-key: name

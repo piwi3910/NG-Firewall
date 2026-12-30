@@ -4899,6 +4899,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice */
+            hostPart?: string;
             /** @description Settings for the program */
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data */

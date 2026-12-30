@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
+	"strings"
 	"sync"
 	"time"
 
@@ -47,6 +48,7 @@ type line struct {
 	bus     *dbus.Conn
 	path    dbus.ObjectPath
 	up      bool   // the interface has the address of a data connection
+	bearer  bearer // while up
 	taken   bool   // all internet traffic goes here
 	refused string // PIN that the card did not accept
 
@@ -187,7 +189,7 @@ func (l *line) hangUp(ctx context.Context) {
 // drop stops using the interface.
 func (l *line) drop(ctx context.Context) {
 	if l.taken {
-		_ = take(ctx, l.i.Name, false)
+		_ = take(ctx, l.i.Name, l.bearer, false)
 	}
 	if l.up {
 		tearDown(ctx, l.i.Name)
@@ -263,13 +265,13 @@ func (l *line) bySdwan() bool {
 func (l *line) steer(ctx context.Context) {
 	if l.bySdwan() {
 		if l.taken {
-			_ = take(ctx, l.i.Name, false)
+			_ = take(ctx, l.i.Name, l.bearer, false)
 		}
 		l.taken, l.news = false, false
 		return
 	}
 	if l.up && !l.taken && since(l.needed, settle) {
-		if err := take(ctx, l.i.Name, true); err != nil {
+		if err := take(ctx, l.i.Name, l.bearer, true); err != nil {
 			slog.Error("the mobile connection cannot take over", "error", err)
 			return
 		}
@@ -281,7 +283,7 @@ func (l *line) steer(ctx context.Context) {
 		}
 	}
 	if l.taken && since(l.unneeded, comeback) {
-		_ = take(ctx, l.i.Name, false)
+		_ = take(ctx, l.i.Name, l.bearer, false)
 		l.taken = false
 		forget(ctx, []string{l.i.Name})
 		if l.news {
@@ -358,6 +360,9 @@ func (l *line) modem(ctx context.Context, s *api.MobileStatus) error {
 	case st == stateConnected && l.up:
 		if wanted {
 			s.State = "connected"
+			if l.bearer.six.ask {
+				_ = listen(l.i.Name, l.bearer.six) // networkd resets it at some changes
+			}
 			l.m.mu.Lock()
 			s.Address = l.status.Address
 			l.m.mu.Unlock()
@@ -411,16 +416,16 @@ func (l *line) modem(ctx context.Context, s *api.MobileStatus) error {
 
 // use puts the address of the data connection on the interface.
 func (l *line) use(ctx context.Context, b bearer, s *api.MobileStatus) error {
-	l.up = true // also when only a part works, for the cleaning up
+	l.up, l.bearer = true, b // also when only a part works, for the cleaning up
 	if err := setUp(ctx, l.i.Name, b, model.Int(l.i.Mtu)); err != nil {
 		l.hangUp(ctx)
 		return err
 	}
 	if !l.taken {
 		// An earlier run of this program can have left these routes.
-		_ = take(ctx, l.i.Name, false)
+		_ = take(ctx, l.i.Name, l.bearer, false)
 	}
 	l.retry = time.Time{}
-	s.State, s.Address = "connected", model.Ptr(b.address)
+	s.State, s.Address = "connected", model.Ptr(strings.Trim(b.address+", "+b.six.address, ", "))
 	return nil
 }

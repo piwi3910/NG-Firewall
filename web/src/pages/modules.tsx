@@ -85,6 +85,7 @@ export function Containers() {
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
         { key: "address", label: "Address", placeholder: "192.168.50.10", help: "A free address in the network of the bridge" },
+        { key: "hostPart", label: "End of IPv6 address", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
         {
           key: "environment",
           label: "Settings",

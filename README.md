@@ -147,8 +147,7 @@ fw# set interface four type dslite mode none tunnel remote aftr.example.net
   Prefixes for routers behind it are not passed on.
 - **Television over IPv6**: `set igmp-proxy ipv6 true` passes on what receivers
   ask for.
-- **Not there yet**: IPv6 for mobile connections, VPN users, containers and
-  Cloudflare Tunnel.
+- **Not there yet**: IPv6 for VPN users and Cloudflare Tunnel.
 
 ## Mobile backup, power and devices
 
@@ -164,7 +163,9 @@ fw# set interface eth1 lldp
   type `mobile`. Put it in the zone of the internet. It takes over when no other
   connection has a link, or while a monitor is down, which must test something on
   the internet over the main connection. With `on-demand` it uses no data before
-  that. Connections start again when the line changes. It carries IPv4 only. As a
+  that. Connections start again when the line changes. IPv6 goes along
+  when the mobile network has it, under the address of this firewall. With SD-WAN
+  it carries IPv4 only. As a
   default line of SD-WAN it is always connected, and SD-WAN decides when it is used. USB
   sticks that behave like a small router are ordinary ports with DHCP.
 - **UPS**: on a USB cable, or shared by another machine with NUT, such as a NAS.
@@ -693,6 +694,10 @@ fw# set interface apps type bridge mode static address 192.168.50.1/24
 fw# set zone apps interface apps
 fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
 ```
+
+With an IPv6 network on the bridge, a container has IPv6 too. `host-part ::10` fixes
+the end of its address. An address object of the type `interface` with the same
+`host-part` stands for it in policies, also after the provider changed the prefix.
 
 ### App catalogue
 

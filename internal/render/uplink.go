@@ -73,7 +73,8 @@ func announced(c model.Config) []string {
 	var out []string
 	for _, i := range c.Interfaces {
 		dhcp := slices.ContainsFunc(c.Dhcp, func(d api.DhcpServer) bool { return d.Interface == i.Name })
-		if model.Str(i.PrefixFrom) != "" || model.HasIPv6Network(i) && dhcp {
+		addressed := slices.ContainsFunc(model.Containers(c), func(x api.Container) bool { return x.Interface == i.Name && model.Str(x.HostPart) != "" })
+		if model.Str(i.PrefixFrom) != "" || model.HasIPv6Network(i) && (dhcp || addressed) {
 			out = append(out, i.Name)
 		}
 	}

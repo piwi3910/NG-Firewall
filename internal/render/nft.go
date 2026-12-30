@@ -389,6 +389,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("  chain forward {")
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
+	n.mobileSix(false)
 	n.hubLoop()
 	n.translated(zones)
 	n.mapT()
@@ -758,6 +759,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 		}
 	}
 	n.translatedNat(zones)
+	n.mobileSix(true)
 	n.line("  }")
 }
 
