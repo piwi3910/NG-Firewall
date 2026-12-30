@@ -329,7 +329,7 @@ def t_feed():
     spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "feed")
     wait(lambda: reaches("fw", "127.0.0.1", 8099), "the web server", 30)
     commit(lambda c: (c["addresses"].append({"name": "list", "type": "feed", "url": "http://127.0.0.1:8099/list.txt"}),
-                      c["addresses"][-2]["members"].append("list")))
+                      next(a for a in c["addresses"] if a["name"] == "blocked")["members"].append("list")))
     wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the list", 20)
     st = {o["name"]: o for o in api("GET", "/objects")}
     assert st["list"]["count"] == 2 and st["blocked"]["count"] == 2, st  # neighbours are merged
