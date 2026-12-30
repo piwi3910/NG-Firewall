@@ -6,9 +6,9 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS,
-time, users and sign-in, services published through a reverse proxy with
-automatic certificates, intrusion prevention and containers. VPN and routing
-protocols come later. Do not rely on it to protect a network yet.
+time, users and sign-in, VPN, services published through a reverse proxy with
+automatic certificates, intrusion prevention and containers. Routing protocols
+come later. Do not rely on it to protect a network yet.
 
 ## Try it
 
@@ -73,6 +73,12 @@ Somebody from outside can sign in when the configuration has a user for them
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
 
+## Kubernetes
+
+The [operator](operator/README.md) runs in your own cluster and fills dynamic
+address objects with its nodes, pods, services, ingresses and gateways, so rules
+can use them.
+
 ## How it works
 
 | Part | Where |
@@ -85,6 +91,7 @@ stays signed in until the session ends, 12 hours unless you change it.
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |
+| Kubernetes operator | `operator` |
 | Debian package and ISO | `packaging`, `iso` |
 
 A change goes into a draft. Committing checks it, applies it as a whole and
@@ -97,6 +104,44 @@ copied or edited file, put it there and run `systemctl restart ngfwd`, or type
 `load <file>` in configuration mode to look at the difference first. A file with
 a mistake is set aside and the last good configuration stays in force. Passwords
 in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
+
+## VPN
+
+A tunnel is an interface. Put it in a zone, and policies decide what may pass.
+
+| | WireGuard | IPsec (IKEv2) |
+| --- | --- | --- |
+| Another firewall | a peer with its public key and networks | role `site`, with a shared secret |
+| People | a peer per device, with a file for the WireGuard app | role `users`, with the VPN client built into their system |
+
+```
+fw# set interface vpn0 type wireguard mode static address 10.8.0.1/24
+fw# set interface vpn0 wireguard listen-port 51820 public-address vpn.example.com
+fw# set zone vpn interface vpn0
+fw# set policy vpn-inside from vpn to inside action allow
+fw# vpn-client vpn0 anna-phone user anna
+fw# commit
+```
+
+- The firewall makes its own keys. `show vpn` lists the tunnels and its public
+  keys. What `vpn-client` prints for a device is shown only once.
+- A device can belong to a user. Policies can then name that user, and a
+  disabled user cannot connect. The VPN password of an IPsec device is its own,
+  not the one of the user.
+- IPsec devices must trust the certificate of the firewall:
+  `show vpn-certificate`, or the button on the VPN page. Windows only offers old
+  algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
+- `set interface ts0 type tailscale mode none` joins a Tailscale network, or one
+  with a coordination server of your own such as Headscale. Without an auth key,
+  `show vpn` and the VPN page show where to sign in. Its traffic passes the
+  policies of the firewall as well as the rules of that network. It is slower
+  than the other two, because it does not run in the kernel.
+- `set interface cf0 type cloudflared` with a token publishes services through a
+  Cloudflare Tunnel. The program is treated like a machine of its own: its zone
+  needs access to DNS, a policy to the internet, and one to each service.
+- Networks behind a peer or site get a route by themselves, except 0.0.0.0/0. For
+  a peer with that network, add static routes into the tunnel for what is there,
+  or set `any-source` on it. Other senders count as forged.
 
 ## Intrusion prevention, modules and containers
 
@@ -135,7 +180,7 @@ taken back on its own. The packages come from `packaging/build-modules.sh`.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
+dnsmasq, wireguard-tools, strongSwan, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
 
 ```
 make web test       # build the web interface, run the unit tests

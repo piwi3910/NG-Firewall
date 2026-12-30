@@ -44,6 +44,7 @@ func (e *Engine) writeFile(c model.Config) error {
 	return store.Write(e.path(ConfigFile), []byte(fileHeader+text), 0o600)
 }
 
+// readFile also makes missing keys, so the file has to be written afterwards.
 func (e *Engine) readFile() (model.Config, error) {
 	var c model.Config
 	b, err := os.ReadFile(e.path(ConfigFile))
@@ -57,6 +58,7 @@ func (e *Engine) readFile() (model.Config, error) {
 	if c, err = e.fromTree(t); err != nil {
 		return c, err
 	}
+	model.MakeSecrets(&c)
 	if _, err := hashPasswords(&c); err != nil {
 		return c, err
 	}

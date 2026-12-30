@@ -79,6 +79,7 @@ const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting
 
 // features check the parts of the configuration that have their own file.
 var features = []func(v *checker){
+	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
 	(*checker).ips,
@@ -112,7 +113,7 @@ func Validate(c Config) []api.Problem {
 	v.services(svcs)
 	v.policies(zones, addrs, svcs)
 	v.nat(zones, addrs)
-	v.routes(addrs)
+	v.routes(ifaces, addrs)
 	v.dhcp(ifaces)
 	v.dnsAndNtp()
 	for _, f := range features {
@@ -198,6 +199,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 			ref(v, ifaces, "parent interface", Str(i.Parent), p("parent"))
 			if ifaces[Str(i.Parent)].Type == api.InterfaceTypePppoe {
 				v.add(p("parent"), "A PPPoE interface cannot carry other interfaces")
+			} else if Tunnel(ifaces[Str(i.Parent)].Type) || ifaces[Str(i.Parent)].Type == api.InterfaceTypeCloudflared {
+				v.add(p("parent"), "A VPN tunnel cannot carry other interfaces")
 			}
 		} else if Str(i.Parent) != "" {
 			v.add(p("parent"), "Only VLAN and PPPoE interfaces have a parent")
@@ -231,13 +234,17 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				bridgeOf[m] = i.Name
 				if mi, ok := ifaces[m]; ok {
-					if mi.Type == api.InterfaceTypePppoe || mi.Type == api.InterfaceTypeBridge {
+					if mi.Type == api.InterfaceTypePppoe || mi.Type == api.InterfaceTypeBridge || Tunnel(mi.Type) || mi.Type == api.InterfaceTypeCloudflared {
 						v.add(p("members"), "%s cannot be a bridge member", m)
 					}
 					if mi.Mode != api.InterfaceModeNone {
 						v.add(p("members"), "Set the mode of %s to none. The bridge holds the address", m)
 					}
 				}
+			}
+		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared:
+			if i.Mode == api.InterfaceModeDhcp {
+				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}
 		case api.InterfaceTypePppoe:
 			if i.Mode != api.InterfaceModeNone {
@@ -515,11 +522,21 @@ func GatewayInterface(c Config, gateway netip.Addr) string {
 	return ""
 }
 
-func (v *checker) routes(addrs map[string]api.Address) {
+func (v *checker) routes(ifaces map[string]api.Interface, addrs map[string]api.Address) {
 	for _, r := range v.c.Routes {
 		p := func(f string) []string { return at("routes", r.Destination, f) }
 		gw, err := netip.ParseAddr(r.Gateway)
-		if err != nil || gw.Zone() != "" || gw.Is4In6() {
+		if out := Str(r.Interface); out != "" {
+			ref(v, ifaces, "interface", out, p("interface"))
+			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) {
+				v.add(p("interface"), "Only a VPN tunnel can be used without a gateway")
+			} else if ok && i.Type == api.InterfaceTypeTailscale {
+				v.add(p("interface"), "Tailscale makes its own routes. Turn on accept-routes on %s instead", out)
+			}
+			if r.Gateway != "" {
+				v.add(p("gateway"), "Give a gateway or an interface, not both")
+			}
+		} else if err != nil || gw.Zone() != "" || gw.Is4In6() {
 			v.add(p("gateway"), "%q is not an IP address", r.Gateway)
 		} else if GatewayInterface(v.c, gw) == "" {
 			v.add(p("gateway"), "%s is not in the network of an interface with a static address", gw)

@@ -60,6 +60,7 @@ Connection and packet marks are shared, so always set them with a mask:
 | --- | --- |
 | `0xff000000` | Policy routing, with rule priorities 500 to 999 |
 | `0x00070000` | Inspection |
+| `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
 
 A feature that needs to know about every configuration, for example to request
 certificates, passes a `Follower` to `engine.Open`.
@@ -70,6 +71,9 @@ as a kind of monitor, and what it can do as a kind of action, if that fits.
 
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
+
+After changing `go.mod`, run `make generate`: the Kubernetes operator in `operator`
+is a module of its own that follows it.
 
 New Debian packages go in `Depends` in `packaging/build-deb.sh`. The ISO picks
 them up from there. Installing must work without internet.

@@ -18,6 +18,7 @@ import { Overview } from "./pages/overview";
 import { Certificates, PublishedServices } from "./pages/publish";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
+import { Vpn } from "./pages/vpn";
 import { applyTheme, useTheme } from "./theme";
 import { Button, IconButton, PageHead } from "./ui";
 
@@ -35,6 +36,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
+  { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules /> },

@@ -32,6 +32,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
 var version = "development"
@@ -45,6 +46,7 @@ func main() {
 	root := flag.String("root", "", "write generated files below this directory instead of the system")
 	services := flag.Bool("services", true, "manage network interfaces and services")
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
+	tunnels := flag.Bool("tunnels", false, "with -services=false, manage VPN tunnels all the same")
 	rulesOnly := flag.Bool("rules-only", false, "load the firewall rules and exit")
 	ports := flag.String("ports", "", "comma-separated network ports for the first configuration, instead of all")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -60,7 +62,7 @@ func main() {
 		}
 		return engine.FirstConfig(p)
 	}
-	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath}, first)
+	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
 	if err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
@@ -145,12 +147,17 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			slog.Error("alerts cannot be received", "error", err)
 		}
 	}
+	s.VPN.Vici = sys.Root + "/run/charon.vici"
+	s.VPN.Tailscale = sys.Root + "/run/ngfw-tailscale/tailscaled.sock"
 	// Applying starts units that wait for this service, so it must count as
 	// started first. ngfw-rules has loaded the rules long before.
 	notify("READY=1")
 	e.Start(ctx)
 	go signatures.Run(ctx)
 	go mods.Run(ctx)
+	if sys.Services || sys.Tunnels {
+		go followTunnels(ctx, e, s.VPN)
+	}
 	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	issue := func() { console(ctx, e, s.SetupCode()) }
@@ -163,6 +170,28 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	slog.Info("ready", "version", version, "address", o.listen)
 	return s.Serve(ctx, socket, https)
+}
+
+// followTunnels keeps up with peers whose address changes, and renews the
+// certificate of the VPN.
+func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
+	t := time.NewTicker(5 * time.Second)
+	defer t.Stop()
+	renewed := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		c, _ := e.Running()
+		e.Identities().Set("vpn", m.Users(ctx, c))
+		m.Follow(ctx, c)
+		if time.Since(renewed) > 24*time.Hour && slices.ContainsFunc(c.Interfaces, model.ForUsers) {
+			e.Reapply(ctx)
+			renewed = time.Now()
+		}
+	}
 }
 
 // watchPorts loads the configuration again when a network port appears or
