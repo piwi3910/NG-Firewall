@@ -50,10 +50,13 @@ func place(p render.ClusterPlan, self int, holds []bool, other int) placement {
 	out := placement{addresses: map[address]bool{}, routes: map[string]string{}, serves: []string{}}
 	ifaces := map[string]render.ClusterInterface{}
 	here := map[string][]netip.Prefix{}
-	route := func(dst netip.Prefix, metric *int, how string) {
+	route := func(dst netip.Prefix, table int, metric *int, how string) {
 		fam, id := "-4", dst.String()
 		if dst.Addr().Is6() {
 			fam = "-6"
+		}
+		if table != 0 {
+			id += fmt.Sprintf(" table %d", table)
 		}
 		if metric != nil {
 			id += fmt.Sprintf(" metric %d", *metric)
@@ -63,15 +66,15 @@ func place(p render.ClusterPlan, self int, holds []bool, other int) placement {
 			out.routes[key] = fmt.Sprintf("route replace %s %s proto %s", id, how, protocol)
 		}
 	}
-	across := func(dst netip.Prefix, i render.ClusterInterface, metric *int) {
-		if other < 0 {
+	across := func(dst netip.Prefix, i render.ClusterInterface, table int, metric *int) {
+		if other < 0 || i.Table != 0 {
 			return
 		}
 		src, via := link4(self), "via inet6 "+near6(other)
 		if dst.Addr().Is6() {
 			src, via = link6(self), "via "+near6(other)
 		}
-		route(dst, metric, fmt.Sprintf("%s dev %s src %s", via, render.ClusterDevice(i.Via), src))
+		route(dst, table, metric, fmt.Sprintf("%s dev %s src %s", via, render.ClusterDevice(i.Via), src))
 	}
 	for _, i := range p.Ifaces {
 		ifaces[i.Name] = i
@@ -96,9 +99,17 @@ func place(p render.ClusterPlan, self int, holds []bool, other int) placement {
 		}
 		for _, n := range there {
 			if !slices.ContainsFunc(here[i.Name], func(h netip.Prefix) bool { return h.Masked() == n }) {
-				across(n, i, nil)
+				across(n, i, 0, nil)
 			}
 		}
+	}
+	isHere := func(source string) bool {
+		for _, l := range here {
+			if slices.ContainsFunc(l, func(h netip.Prefix) bool { return h.Addr().String() == source }) {
+				return true
+			}
+		}
+		return false
 	}
 	for _, r := range p.Routes {
 		dst, err := netip.ParsePrefix(r.Destination)
@@ -108,19 +119,27 @@ func place(p render.ClusterPlan, self int, holds []bool, other int) placement {
 		i := ifaces[r.Interface]
 		gw, err := netip.ParseAddr(r.Gateway)
 		switch {
+		case r.Across:
+			if !holds[i.Owner] {
+				across(dst, i, r.Table, r.Metric)
+			}
 		case err != nil && holds[i.Owner]:
-			route(dst, r.Metric, "dev "+r.Interface)
+			how := "dev " + r.Interface
+			if isHere(r.Source) {
+				how += " src " + r.Source
+			}
+			route(dst, r.Table, r.Metric, how)
 		case err == nil && slices.ContainsFunc(here[r.Interface], func(h netip.Prefix) bool { return h.Contains(gw) }):
-			route(dst, r.Metric, fmt.Sprintf("via %s dev %s", gw, r.Interface))
+			route(dst, r.Table, r.Metric, fmt.Sprintf("via %s dev %s", gw, r.Interface))
 		default:
-			across(dst, i, r.Metric)
+			across(dst, i, r.Table, r.Metric)
 		}
 	}
 	// What a provider gives is not known here, so the other member knows better.
 	for _, i := range p.Ifaces {
 		if i.Outside && !holds[i.Owner] {
 			for _, d := range []string{"0.0.0.0/0", "::/0"} {
-				across(netip.MustParsePrefix(d), i, model.Ptr(200_000+i.Via))
+				across(netip.MustParsePrefix(d), i, 0, model.Ptr(200_000+i.Via))
 			}
 		}
 	}

@@ -114,7 +114,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	cen.Attach(e)
 	clu.Attach(e)
-	clu.Central, clu.Certificates = cen, certificates
+	clu.Central, clu.Certificates, clu.Monitors = cen, certificates, mon
+	mon.Active = clu.Active
+	clu.Taken = map[string]func(){cluster.BastionFile: func() {
+		if ssh.Reload() && sys.Services {
+			if err := exec.CommandContext(ctx, "systemctl", "try-restart", render.BastionUnit).Run(); err != nil {
+				slog.Error("the SSH bastion did not start again", "error", err)
+			}
+		}
+	}}
 	cen.Active, cen.Replicate, certificates.Active = clu.Leads, clu.Replicate, clu.Leads
 	if o.rulesOnly {
 		return e.Rules(ctx)

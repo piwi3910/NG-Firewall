@@ -427,6 +427,9 @@ func (a *Agent) link() {
 		}
 		cmds = append(cmds, "link set "+d+" up", "addr replace "+near+" dev "+d+" nodad", "addr del "+near6(1-a.self)+"/64 dev "+d)
 	}
+	for _, b := range a.plan.Bridges {
+		cmds = append(cmds, "link set "+b+" type bridge stp_state 1 forward_delay 400 hello_time 100 max_age 600")
+	}
 	all, _ := net.Interfaces()
 	for _, i := range all {
 		if strings.HasPrefix(i.Name, model.ClusterDevice) && !want[i.Name] {
@@ -456,9 +459,12 @@ func (a *Agent) leave() {
 		for _, i := range a.plan.Ifaces {
 			cmds = append(cmds, "link del "+render.ClusterDevice(i.Via))
 		}
+		for _, b := range a.plan.Bridges {
+			cmds = append(cmds, "link set "+b+" type bridge stp_state 0")
+		}
 		batch(cmds)
 		for _, fam := range []string{"-4", "-6"} { // not possible in a batch
-			_ = exec.Command("ip", fam, "route", "flush", "proto", protocol).Run()
+			_ = exec.Command("ip", fam, "route", "flush", "table", "all", "proto", protocol).Run()
 		}
 	}
 	// Without another member the addresses stay, so that a restart of this
@@ -510,7 +516,7 @@ func routesThere(p placement) bool {
 	n := 0
 	for _, fam := range []string{"-4", "-6"} {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		out, err := exec.CommandContext(ctx, "ip", "-j", fam, "route", "show", "proto", protocol).Output()
+		out, err := exec.CommandContext(ctx, "ip", "-j", fam, "route", "show", "table", "all", "proto", protocol).Output()
 		cancel()
 		var rs []json.RawMessage
 		if err != nil || json.Unmarshal(out, &rs) != nil {

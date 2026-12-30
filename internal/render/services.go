@@ -44,6 +44,8 @@ type Unit struct {
 	// Interface is what the unit works for. In a cluster, only the member that
 	// serves this interface runs it.
 	Interface string
+	// Leader units run only on the member of a cluster that has the first share.
+	Leader bool
 	// Optional units run a module that reports its own state. Nothing waits
 	// for one to start or stop, and when it cannot, the rest of the
 	// configuration stays in force.

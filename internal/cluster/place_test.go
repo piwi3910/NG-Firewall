@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,5 +157,49 @@ func TestConntrackdConfig(t *testing.T) {
 		if !strings.Contains(c, w) {
 			t.Errorf("%q is not in\n%s", w, c)
 		}
+	}
+}
+
+func TestWaysOfPolicyRoutesAndTunnels(t *testing.T) {
+	c := clustered()
+	c.Interfaces = append(c.Interfaces,
+		api.Interface{Name: "wg0", Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/24"}, Wireguard: &api.WireguardSettings{
+			PrivateKey: model.Ptr("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk="), ListenPort: model.Ptr(51820),
+			Peers: &[]api.WireguardPeer{{Name: "site", PublicKey: "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=", Networks: &[]string{"10.9.0.0/16"}}}}},
+		api.Interface{Name: "line2", Type: api.InterfaceTypeVlan, Parent: model.Ptr("a0"), VlanId: model.Ptr(7), Mode: api.InterfaceModeDhcp},
+		api.Interface{Name: "red", Type: api.InterfaceTypeVlan, Parent: model.Ptr("b0"), VlanId: model.Ptr(8), Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.20.1/24"}})
+	c.Vrfs = &[]api.Vrf{{Name: "apart", Interfaces: []string{"red"}, Routes: &[]api.Route{{Destination: "0.0.0.0/0", Gateway: "192.168.20.7"}}}}
+	c.PolicyRoutes = &[]api.PolicyRoute{{Name: "by-gateway", From: "guest", Gateway: model.Ptr("203.0.113.9")}, {Name: "by-line", From: "inside", Interface: model.Ptr("line2")}}
+	p := plan(t, c)
+	table := func(way string) string {
+		for n, w := range render.PathTables(c) {
+			if w == way {
+				return fmt.Sprint(" table ", n, " ")
+			}
+		}
+		t.Fatal(way)
+		return ""
+	}
+	vrf := fmt.Sprint(" table ", model.VrfTable("apart"), " ")
+	has(t, place(p, 0, []bool{true, true}, -1), "0.0.0.0/0"+table("203.0.113.9")+"via 203.0.113.9 dev a0", "not"+table("line2"),
+		"route replace 10.9.0.0/16 dev wg0 proto", "0.0.0.0/0"+vrf+"via 192.168.20.7 dev red")
+	// The first member has it all but the guest network.
+	two := place(p, 1, []bool{false, true}, 0)
+	has(t, two, "0.0.0.0/0"+table("line2")+"via inet6 fe80::77:1 dev ngc6", "::/0"+table("line2")+"via fe80::77:1 dev ngc6",
+		"10.9.0.0/16 via inet6 fe80::77:1 dev ngc5", "10.8.0.0/24 via inet6", "not"+vrf, "not ngc7")
+	// What networkd does is only what a provider decides.
+	r := render.Render(c, objects.Contents{})
+	a0, line2 := r.Files[render.NetworkDir+"/"+render.FilePrefix+"a0.network"].Content, r.Files[render.NetworkDir+"/"+render.FilePrefix+"line2.network"].Content
+	if strings.Contains(a0, "[Route]") || !strings.Contains(a0, "[RoutingPolicyRule]") || !strings.Contains(line2, "Gateway=_dhcp4") {
+		t.Errorf("%s\n%s", a0, line2)
+	}
+	if rules := r.Ruleset(nil); strings.Count(rules, `ct direction original iifname "ngc6" meta nfproto ipv`) != 2 {
+		t.Errorf("packets from the other member get no way out:\n%s", rules)
+	}
+	x := model.Clone(c)
+	(*x.Cluster.Members)[1].Interfaces = &[]string{"guest", "red"}
+	x.Routing = &api.Routing{RouterId: model.Ptr("192.0.2.1"), Ospf: &api.Ospf{Interfaces: &[]api.OspfInterface{{Interface: "b0"}}}}
+	if ps := model.Validate(x); len(ps) != 2 || !strings.Contains(ps[0].Message+ps[1].Message, "VRF apart") || !strings.Contains(ps[0].Message+ps[1].Message, "routing protocol") {
+		t.Errorf("%+v", ps)
 	}
 }

@@ -52,6 +52,8 @@ type hello struct {
 	Leads    bool                 `json:"leads"`
 	Files    map[string]string    `json:"files"`   // hashes
 	Objects  map[string]time.Time `json:"objects"` // when they changed
+	// Down has the results of the monitors that run on this member.
+	Down map[string]bool `json:"down,omitempty"`
 }
 
 func newSecret() string { return rand.Text() + rand.Text() }
@@ -206,6 +208,9 @@ func (m *Manager) hello(s stamp) hello {
 	for n, e := range m.engine.Objects().Export() {
 		h.Objects[n] = e.Updated
 	}
+	if m.Monitors != nil {
+		h.Down = m.Monitors.Results()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	h.Refused = m.refused
@@ -217,9 +222,16 @@ func (m *Manager) hello(s stamp) hello {
 
 // ---- files that the leading member gives to the other ----
 
-// kept are the names of files directly in our directory that are shared.
+// Files with which the SSH bastion and Tailscale stay the same to others,
+// whichever member they run on.
+const (
+	BastionFile   = "bastion.json"
+	TailscaleFile = "tailscale/tailscaled.state"
+)
+
+// kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem"}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", BastionFile, TailscaleFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {
@@ -265,8 +277,16 @@ func (m *Manager) putFiles(in map[string][]byte) error {
 		} else if !slices.Contains(kept(), n) {
 			return fmt.Errorf("%q is not a file that members share", n)
 		}
+		if n == TailscaleFile {
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				return err
+			}
+		}
 		if err := store.Write(path, b, 0o600); err != nil {
 			return err
+		}
+		if f := m.Taken[n]; f != nil {
+			f()
 		}
 		web = web || n == WebCertificate
 	}
@@ -358,6 +378,9 @@ func (m *Manager) talk(ctx context.Context) {
 	m.mu.Unlock()
 	if back {
 		events.Publish("cluster-member-back", name, "The member "+name+" answers again")
+	}
+	if m.Monitors != nil {
+		m.Monitors.Adopt(h.Down)
 	}
 	m.applying.Lock()
 	mine, cfg, v := m.current()

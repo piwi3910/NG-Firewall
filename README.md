@@ -186,8 +186,27 @@ history of its firewall.
 Limits: two members, with ports of the same names and the same software version.
 Lines that get their address from the provider (DHCP and PPPoE) reconnect at a
 failover, which ends the connections through them. Connections through a
-published service, and sign-ins to the web interface, start again. A draft
-that is not committed stays on its firewall.
+published service or the SSH bastion, and sign-ins to the web interface, start
+again. A draft that is not committed stays on its firewall, and so do logs and
+SSH recordings.
+
+Everything else follows the work:
+
+- **VPN, Tailscale and Cloudflare Tunnels** run on the member that serves their
+  interface and connect again after a failover, which can take half a minute.
+  Give a tunnel to the member that has the internet address it uses.
+- **Routing protocols** run on the first member, or on the one that replaces it.
+  With them, one member does all the work.
+- **VRFs and Tailscale** belong to the first member while both work.
+- **Your own containers** run on the member that serves their network. The other
+  one starts them at a failover, which can take a few minutes, and has its own
+  copy of their data: what a container saved on one is not on the other.
+- **Dynamic DNS, monitors, schedules and device discovery** work on one member
+  at a time. Discovery only joins networks that the same member serves.
+- **IPv6 networks from the provider** reach only interfaces of the member that
+  has the internet line.
+- **Bridges** of several ports use the spanning tree protocol, because both
+  members join the same networks. The switches must let it pass.
 
 ## SSH bastion
 

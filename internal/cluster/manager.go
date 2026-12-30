@@ -24,6 +24,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/store"
@@ -60,6 +61,9 @@ type stamp struct {
 type Manager struct {
 	Certificates *certs.Manager
 	Central      *central.Manager
+	Monitors     *monitor.Manager
+	// Taken has what to do after a shared file changed, by its name.
+	Taken map[string]func()
 	// Restart starts the DHCP server again after its leases changed.
 	Restart func(ctx context.Context) error
 	// NewWebCertificate runs after WebCertificate changed.
@@ -169,8 +173,21 @@ func (m *Manager) Leads() bool {
 	return m.state != nil && len(m.state.Holds) > 0 && m.state.Holds[0]
 }
 
-// Place is part of engine.Placer: only one member asks a provider for an
-// address.
+// Active reports whether this firewall does the work for an interface. Without
+// an interface it is work that only one of the members may do.
+func (m *Manager) Active(iface string) bool {
+	if iface == "" {
+		return m.Leads()
+	}
+	m.mu.Lock()
+	x := m.c
+	m.mu.Unlock()
+	return m.serves(model.Config{Cluster: &x}, iface)
+}
+
+// Place is part of engine.Placer. It takes away what would disturb the other
+// member, such as asking a provider for the same address or having a container
+// with the same address in the same network.
 func (m *Manager) Place(c model.Config) model.Config {
 	if !model.Clustered(c) {
 		return c
@@ -181,12 +198,35 @@ func (m *Manager) Place(c model.Config) model.Config {
 			c.Interfaces[n].Mode = api.InterfaceModeStatic
 		}
 	}
+	away := func(iface string) bool { return !m.serves(c, iface) }
+	if c.Containers != nil {
+		c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(*c.Containers), func(x api.Container) bool { return away(x.Interface) }))
+	}
+	if c.DynamicDns != nil {
+		c.DynamicDns = model.Ptr(slices.DeleteFunc(slices.Clone(*c.DynamicDns), func(x api.DynamicDns) bool { return away(x.Interface) }))
+	}
+	if c.Mdns != nil {
+		d := *c.Mdns
+		d.Interfaces = model.Ptr(slices.DeleteFunc(slices.Clone(model.List(d.Interfaces)), away))
+		c.Mdns = &d
+	}
 	return c
 }
 
 // Placed is part of engine.Placer.
 func (m *Manager) Placed(c model.Config, r *render.Rendered) {
-	r.Units = slices.DeleteFunc(r.Units, func(u render.Unit) bool { return u.Interface != "" && !m.serves(c, u.Interface) })
+	if !model.Clustered(c) {
+		return
+	}
+	leads := m.Leads()
+	r.Units = slices.DeleteFunc(r.Units, func(u render.Unit) bool {
+		return u.Interface != "" && !m.serves(c, u.Interface) || u.Leader && !leads
+	})
+	for _, i := range c.Interfaces {
+		if !m.serves(c, i.Name) {
+			r.Without(i.Name)
+		}
+	}
 }
 
 // member returns the numbers of this member and the other one, or -1.

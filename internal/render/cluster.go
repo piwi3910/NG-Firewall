@@ -32,6 +32,9 @@ type ClusterPlan struct {
 	Heartbeat []string           `json:"heartbeat"`
 	Ifaces    []ClusterInterface `json:"interfaces"`
 	Routes    []ClusterRoute     `json:"routes"`
+	// Bridges join several ports. The other member joins the same ones, so only
+	// a spanning tree keeps packets from going round.
+	Bridges []string `json:"bridges,omitempty"`
 }
 
 // ClusterMember is a member and the network ports its work needs.
@@ -50,6 +53,9 @@ type ClusterInterface struct {
 	Addresses []ClusterAddress `json:"addresses,omitempty"`
 	// Outside says that a provider gives this interface its address and route.
 	Outside bool `json:"outside,omitempty"`
+	// Table is the routing table of the VRF of this interface. The first member
+	// serves all of these, because the link knows nothing of VRFs.
+	Table int `json:"table,omitempty"`
 }
 
 // ClusterAddress is an address with prefix length and the member it belongs to.
@@ -64,6 +70,11 @@ type ClusterRoute struct {
 	Gateway     string `json:"gateway,omitempty"`
 	Interface   string `json:"interface"`
 	Metric      *int   `json:"metric,omitempty"`
+	Table       int    `json:"table,omitempty"`  // of a VRF or a policy route
+	Source      string `json:"source,omitempty"` // for what the firewall itself sends
+	// Across says that only the member that does not serve the interface needs
+	// this route. On the other one it comes with the connection.
+	Across bool `json:"across,omitempty"`
 }
 
 // ClusterDevice is the VLAN on the link that leads to interface number i.
@@ -84,9 +95,15 @@ func viaLink(c model.Config) map[string]string {
 }
 
 func cluster(r *Rendered, c model.Config, contents objects.Contents) {
-	if !model.Clustered(c) {
-		return
+	if model.Clustered(c) {
+		r.Files[ClusterFile] = ClusterPlanFile(c, contents)
+		r.Units = append(r.Units, Unit{Name: ClusterUnit})
 	}
+}
+
+// ClusterPlanFile is the content of ClusterFile. c must be the configuration of
+// the cluster, not what one member makes of it.
+func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 	x := model.Cluster(c)
 	p := ClusterPlan{Link: model.Str(x.Link), Secret: model.Str(x.Secret), Failback: model.ClusterFailback(c), Heartbeat: []string{}, Routes: []ClusterRoute{}}
 	for _, m := range model.List(x.Members) {
@@ -94,6 +111,7 @@ func cluster(r *Rendered, c model.Config, contents objects.Contents) {
 	}
 	byName := map[string]api.Interface{}
 	zoned := map[string]bool{}
+	vrfOf := model.VrfOf(c)
 	for _, i := range c.Interfaces {
 		byName[i.Name] = i
 	}
@@ -107,7 +125,13 @@ func cluster(r *Rendered, c model.Config, contents objects.Contents) {
 			continue
 		}
 		owner := model.ClusterOwner(c, i.Name)
+		if i.Type == api.InterfaceTypeBridge && len(model.List(i.Members)) > 1 {
+			p.Bridges = append(p.Bridges, i.Name)
+		}
 		e := ClusterInterface{Name: i.Name, Owner: owner, Via: n + 1, Outside: i.Mode == api.InterfaceModeDhcp || i.Type == api.InterfaceTypePppoe}
+		if v := vrfOf[i.Name]; v != "" {
+			e.Table = model.VrfTable(v)
+		}
 		owners := map[int]bool{owner: true}
 		for _, a := range model.List(i.Addresses) {
 			o := model.ClusterAddressOwner(c, i.Name, a)
@@ -129,23 +153,38 @@ func cluster(r *Rendered, c model.Config, contents objects.Contents) {
 	routes := routesByInterface(c, contents)
 	for _, i := range c.Interfaces { // in a fixed order
 		for _, rt := range routes[i.Name] {
-			p.Routes = append(p.Routes, ClusterRoute{rt.dst.String(), rt.gw.String(), i.Name, rt.metric})
+			x := ClusterRoute{Destination: rt.dst.String(), Interface: i.Name, Metric: rt.metric, Source: tunnelSource(c, i, rt.dst)}
+			if rt.gw.IsValid() {
+				x.Gateway = rt.gw.String()
+			}
+			if v := vrfOf[i.Name]; v != "" {
+				x.Table = model.VrfTable(v)
+			}
+			p.Routes = append(p.Routes, x)
+		}
+		if i.Type == api.InterfaceTypeTailscale {
+			for _, d := range tailscaleNetworks {
+				p.Routes = append(p.Routes, ClusterRoute{Destination: d, Interface: i.Name, Across: true})
+			}
 		}
 	}
+	p.Routes = append(p.Routes, wayPlan(c)...)
 	b, err := json.MarshalIndent(p, "", " ")
 	if err != nil {
 		panic(err)
 	}
-	r.Files[ClusterFile] = File{Content: string(b) + "\n", Mode: 0o600}
-	r.Units = append(r.Units, Unit{Name: ClusterUnit})
+	return File{Content: string(b) + "\n", Mode: 0o600}
 }
+
+// tailscaleNetworks have the addresses of all Tailscale devices.
+var tailscaleNetworks = []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"}
 
 // carrierOf follows a VLAN or a PPPoE connection to what carries it.
 func carrierOf(all map[string]api.Interface, name string) string {
 	for range all {
 		i := all[name]
 		switch i.Type {
-		case api.InterfaceTypeEthernet, api.InterfaceTypeBridge:
+		case api.InterfaceTypeEthernet, api.InterfaceTypeBridge, api.InterfaceTypeBond:
 			return name
 		case api.InterfaceTypeVlan, api.InterfaceTypePppoe:
 			name = model.Str(i.Parent)

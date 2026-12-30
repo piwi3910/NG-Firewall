@@ -24,6 +24,7 @@ import (
 type machine struct {
 	mu    sync.Mutex
 	units []string
+	last  render.Rendered
 }
 
 func (m *machine) Check(context.Context, render.Rendered) error { return nil }
@@ -34,7 +35,7 @@ func (m *machine) Rules(context.Context, render.Rendered) error { return nil }
 func (m *machine) ApplyFiles(_ context.Context, r render.Rendered) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.units = nil
+	m.units, m.last = nil, r
 	for _, u := range r.Units {
 		m.units = append(m.units, u.Name)
 	}
@@ -354,4 +355,70 @@ func TestMergeLeases(t *testing.T) {
 	if got != "200 cc 10.0.0.1 new *\n0 dd 10.0.0.2 ever *\n" {
 		t.Errorf("%q", got)
 	}
+}
+
+func TestFeaturesFollowTheWork(t *testing.T) {
+	a, b := two(t)
+	ctx := context.Background()
+	_, err := a.engine.Change(ctx, "admin", "", 0, func(c *model.Config) error {
+		c.Interfaces[0].Mode = api.InterfaceModeDhcp
+		c.Interfaces = append(c.Interfaces,
+			api.Interface{Name: "wg0", Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/24"}, Wireguard: &api.WireguardSettings{
+				PrivateKey: model.Ptr("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk="), ListenPort: model.Ptr(51820),
+				Peers: &[]api.WireguardPeer{{Name: "site", PublicKey: "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=", Networks: &[]string{"10.9.0.0/16"}}}}},
+			api.Interface{Name: "office", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
+				RemoteAddress: model.Ptr("192.0.2.9"), PresharedKey: model.Ptr("not a real key, only a test"), RemoteNetworks: &[]string{"10.10.0.0/16"}}})
+		c.DynamicDns = &[]api.DynamicDns{{Hostname: "home.example.com", Interface: "a0", Provider: api.DynamicDnsProviderUrl, Url: model.Ptr("https://names.example.com/?ip=%i")}}
+		c.Routing = &api.Routing{RouterId: model.Ptr("192.0.2.1"), Ospf: &api.Ospf{Interfaces: &[]api.OspfInterface{{Interface: "b0"}}}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := []string{"a0", "b0", "dsl", "wg0", "office"}
+	a.is(State{Self: 0, Holds: []bool{true, true}, Serves: all, Other: true})
+	b.is(State{Self: 1, Holds: []bool{false, false}, Serves: []string{}, Other: true})
+	a.talk(ctx)
+	check := func(x *box, works bool) {
+		t.Helper()
+		x.sys.mu.Lock()
+		r := x.sys.last
+		x.sys.mu.Unlock()
+		for _, u := range []string{render.IPsecUnit, render.FrrUnit} {
+			if x.sys.runs(u) != works {
+				t.Errorf("%s runs: %v", u, !works)
+			}
+		}
+		if _, ok := r.Files[render.IPsecFile("office")]; ok != works || slices.Contains(r.VPN.IPsec, "office") != works {
+			t.Errorf("the IPsec connection is there: %v", ok)
+		}
+		if f := r.Files[render.WireguardFile("wg0")].Content; strings.Contains(f, "[Peer]") != works || !strings.Contains(f, "PrivateKey") {
+			t.Errorf("WireGuard has:\n%s", f)
+		}
+		if n := len(model.List(x.engine.Here().DynamicDns)) == 1; n != works || x.Active("wg0") != works || x.Active("") != works {
+			t.Errorf("works for names on the internet: %v", n)
+		}
+	}
+	check(a, true)
+	check(b, false)
+	if p, q := a.sys.last.Files[render.ClusterFile], b.sys.last.Files[render.ClusterFile]; p != q || !strings.Contains(p.Content, `"outside": true`) {
+		t.Errorf("the members have different plans:\n%s\n%s", p.Content, q.Content)
+	}
+	if err := os.MkdirAll(filepath.Join(a.dir, "tailscale"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	took := 0
+	b.Taken = map[string]func(){BastionFile: func() { took++ }}
+	for _, f := range []string{BastionFile, TailscaleFile} {
+		if err := os.WriteFile(a.path(f), []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.talk(ctx)
+	a.talk(ctx)
+	if got, _ := os.ReadFile(b.path(TailscaleFile)); string(got) != "{}" || took != 1 {
+		t.Errorf("the other member got %q, and the keys of the bastion %d times", got, took)
+	}
+	b.is(State{Self: 1, Holds: []bool{true, true}, Serves: all})
+	check(b, true)
 }

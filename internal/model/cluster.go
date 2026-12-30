@@ -3,6 +3,7 @@ package model
 import (
 	"net/netip"
 	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
@@ -64,6 +65,30 @@ func ClusterFailback(c Config) bool {
 	return slices.ContainsFunc(List(x.Members), func(m api.ClusterMember) bool {
 		return len(List(m.Interfaces)) > 0 || len(List(m.Addresses)) > 0
 	})
+}
+
+// secondMember checks that a member gets only work that can be apart from the
+// rest.
+func (v *checker) secondMember(m api.ClusterMember) {
+	first := List(Cluster(v.c).Members)[0].Name
+	if work := append(slices.Clone(List(m.Interfaces)), List(m.Addresses)...); len(work) > 0 &&
+		slices.ContainsFunc(RoutingTables(v.c), RoutingIn.Dynamic) {
+		v.add(at("cluster", "members", m.Name), "With a routing protocol, one member does all the work. Take %s away from %s", strings.Join(work, ", "), m.Name)
+	}
+	vrfOf := VrfOf(v.c)
+	for _, i := range v.c.Interfaces {
+		owned := slices.Contains(List(m.Interfaces), i.Name)
+		field := "interfaces"
+		if !owned && slices.ContainsFunc(List(i.Addresses), func(a string) bool { return slices.Contains(List(m.Addresses), a) }) {
+			owned, field = true, "addresses"
+		}
+		switch {
+		case owned && vrfOf[i.Name] != "":
+			v.add(at("cluster", "members", m.Name, field), "%s is in the VRF %s. All VRFs belong to %s", i.Name, vrfOf[i.Name], first)
+		case owned && i.Type == api.InterfaceTypeTailscale:
+			v.add(at("cluster", "members", m.Name, field), "%s is for Tailscale, which belongs to %s", i.Name, first)
+		}
+	}
 }
 
 func (v *checker) cluster() {
@@ -146,6 +171,9 @@ func (v *checker) cluster() {
 				taken[x] = m.Name
 			}
 		}
+	}
+	if len(members) > 1 {
+		v.secondMember(members[1])
 	}
 	if IsServer(v.c) && CentralServerPort(v.c) == ClusterSyncPort {
 		v.add(at("central", "port"), "Port %d is for the cluster", ClusterSyncPort)

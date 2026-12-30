@@ -124,6 +124,9 @@ func (m *Manager) Prepare(c model.Config) error {
 	return nil
 }
 
+// Local is part of engine.Local: a container runs where its network is served.
+func (m *Manager) Local() {}
+
 // Running is part of engine.Follower.
 func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
