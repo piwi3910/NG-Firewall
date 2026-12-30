@@ -186,11 +186,9 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
-		if _, err := conf.Pick(arg(ws, 1), []string{"connections"}); err != nil {
-			return errors.New("use: clear connections")
-		}
-		r, err := c.Client.ClearConnections(ctx)
-		return read(r, err, nil)
+		return c.clear(ctx, ws[1:])
+	case "save-recording":
+		return c.saveRecording(ctx, ws[1:])
 	case "test":
 		return c.test(ctx, ws[1:])
 	case "capture":
@@ -458,6 +456,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showUsers(ctx)
 	case "devices":
 		return c.showDevices(ctx)
+	case "bastion":
+		return c.showBastion(ctx)
+	case "recordings":
+		return c.showRecordings(ctx)
 	case "audit":
 		return c.showAudit(ctx, arg(ws, 1))
 	case "history":

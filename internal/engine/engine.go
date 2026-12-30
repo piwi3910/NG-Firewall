@@ -447,7 +447,7 @@ func (e *Engine) Discard() (api.Draft, error) {
 }
 
 // Load copies a committed version into the draft. Users keep the passwords,
-// second factors and tokens they have now.
+// second factors, tokens and SSH keys they have now.
 func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
