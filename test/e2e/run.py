@@ -2132,8 +2132,8 @@ def t_nat64():
         assert pings("lan", want)
         assert reaches("lan", four("198.51.100.8")) and not reaches("lan", four("198.51.100.7")), "the policy about an IPv4 address"
         assert not reaches("lan", four("192.168.20.10")), "a way around the policies between zones"
-        big = subprocess.run(["ip", "netns", "exec", "lan", "ping", "-c", "1", "-W", "2", "-s", "3000", want], capture_output=True, text=True)
-        assert big.returncode == 0, "large packets: " + big.stdout
+        # Not with ping: the standard for this translation leaves out ICMP in fragments.
+        assert sh(f"sh -c 'head -c 300000 /dev/zero | nc -N -w 3 {want} 80'", "lan", check=False).returncode == 0, "large packets do not fit"
     finally:
         for p in running + [server]:
             p.terminate(); p.wait()
