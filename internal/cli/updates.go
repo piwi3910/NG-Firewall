@@ -47,7 +47,7 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 		}
 	}
 	if l := s.Last; l != nil && l.Undone {
-		fmt.Fprintf(c.Out, "\nVersion %s was started on %s but did not work, so version %s is back. %s\n", l.Version, stamp(l.Time), l.From, or(l.Reason, ""))
+		fmt.Fprintf(c.Out, "\nVersion %s did not work on %s, so version %s is back. %s\n", l.Version, stamp(l.Time), l.From, or(l.Reason, ""))
 	}
 	for from, f := range map[string]*api.UpdateFile{"online": s.Online, "uploaded": s.Uploaded} {
 		if f != nil && f.Newer && (s.Job == nil || s.Job.Error != nil) {
