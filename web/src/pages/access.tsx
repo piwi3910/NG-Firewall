@@ -131,19 +131,27 @@ export function Users() {
   );
 }
 
+/** How a device without a password joins through the RADIUS server. */
+const joinFields: Field[] = [
+  { key: "admit", label: "Let it join Wi-Fi and network sockets without a password", type: "check", help: "Where an access point or switch asks the RADIUS server for hardware addresses. For printers and the like, as others can fake the address" },
+  { key: "vlan", label: "VLAN", type: "number", placeholder: "the one of the access point or switch", show: (i) => Boolean(i.admit) },
+];
+
+export const deviceFields: Field[] = [
+  { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" },
+  descriptionField,
+  { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
+  { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
+  { key: "addresses", label: "IP addresses", type: "list", help: "Only for a device behind another router" },
+  ...joinFields,
+];
+
 export function Devices() {
   const seen = useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 10000 });
   const edit = useEdit();
   const { operate } = useRights();
   const [adding, setAdding] = useState<Item | null>(null);
   const draft = useDraft();
-  const fields: Field[] = [
-    { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" },
-    descriptionField,
-    { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
-    { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
-    { key: "addresses", label: "IP addresses", type: "list", help: "Only for a device behind another router" },
-  ];
   const have = draft.data?.config.devices.map((d) => d.name) ?? [];
   const listed = new Set(draft.data?.config.devices.flatMap((d) => d.macs ?? []).map((m) => m.toLowerCase().replaceAll("-", ":")));
   return (
@@ -156,7 +164,7 @@ export function Devices() {
         empty="No devices yet. Add one from the list of devices on your network below."
         fresh={() => ({ name: "" })}
         columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
-        fields={fields}
+        fields={deviceFields}
       >
         <Panel title="On your network now" className="mt-6">
           {seen.error && <Notice tone="bad">{seen.error.message}</Notice>}
@@ -185,7 +193,7 @@ export function Devices() {
         </Panel>
       </CollectionPage>
       {adding && draft.data && (
-        <Editor title="Add device" fields={fields} initial={adding} config={draft.data.config} keyField="name" taken={have} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
+        <Editor title="Add device" fields={deviceFields} initial={adding} config={draft.data.config} keyField="name" taken={have} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
       )}
     </>
   );

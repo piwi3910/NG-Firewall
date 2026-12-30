@@ -32,11 +32,13 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/server"
@@ -196,6 +198,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Mobile.Active = clu.Active
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
+	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
@@ -273,6 +276,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
 	}
+	go s.Radius.Run(ctx, e.View, func(known []identity.Entry) { e.Identities().Set("radius", known) })
 	go certificates.Run(ctx)
 	go helper.Run(ctx)
 	go wan.Run(ctx)
@@ -307,7 +311,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 		c, _ := e.Running()
 		e.Identities().Set("vpn", m.Users(ctx, c))
 		m.Follow(ctx, model.WithOverlay(c))
-		if time.Since(renewed) > 24*time.Hour && slices.ContainsFunc(c.Interfaces, model.ForUsers) {
+		if time.Since(renewed) > 24*time.Hour && (slices.ContainsFunc(c.Interfaces, model.ForUsers) || model.RadiusOn(c)) {
 			e.Reapply(ctx)
 			renewed = time.Now()
 		}

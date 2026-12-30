@@ -26,6 +26,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"monitors":     {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
 		"objects":      {About: "Current contents of the address objects", Read: source(s.GetObjects, api.GetObjectsRequestObject{})},
 		"leases":       {About: "Addresses handed out by the DHCP server", Read: source(s.GetLeases, api.GetLeasesRequestObject{})},
+		"radius":       {About: "Who joined the network through the RADIUS server, and whom it refused and why", Read: source(s.GetRadiusStatus, api.GetRadiusStatusRequestObject{})},
 		"devices":      {About: "Devices on the connected networks and whose they are", Read: source(s.GetDevices, api.GetDevicesRequestObject{})},
 		"vpn":          {About: "VPN tunnels and who is connected", Read: source(s.GetVpnStatus, api.GetVpnStatusRequestObject{})},
 		"published":    {About: "Health and traffic of published services", Read: source(s.GetPublishedStatus, api.GetPublishedStatusRequestObject{})},

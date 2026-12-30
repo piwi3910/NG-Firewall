@@ -378,6 +378,44 @@ Everything else follows the work:
 - **Bridges** of several ports use the spanning tree protocol, because both
   members join the same networks. The switches must let it pass.
 
+## Wi-Fi accounts (RADIUS)
+
+Access points and switches can ask the firewall who may join. Each person then
+has a name and password of their own instead of one that everybody knows, and an
+account can end without a change for the others. It is off until you turn it on.
+
+```
+fw# set radius enabled from inside
+fw# set radius-client ap-hall address 192.168.1.10 secret kd83-hhf2-9sla-0dke
+fw# set network-account anna user anna vlan 20 password "blue horse 17"
+fw# set network-account visitor vlan 30 password welcome-2027 expires 2027-01-15T00:00:00Z
+fw# set device printer mac 00:11:22:33:44:55 admit vlan 40
+fw# commit
+fw> show radius
+```
+
+- **Wi-Fi accounts** in the web interface suggests a password and a secret. Write
+  them down, as they are not shown again after saving.
+- On the access point, choose WPA2 or WPA3 Enterprise (802.1X on a switch), with
+  the address of the firewall on that network, port 1812, port 1813 for
+  accounting, and the secret.
+- Devices join with PEAP (MSCHAPv2) or TTLS. They must trust the certificate of the
+  firewall, which `show vpn-certificate` prints, and may ask for its domain,
+  `radius.ngfw.internal`. A device that does not check it can be tricked into
+  giving its password to a false access point.
+- Policies for a user apply to devices that joined with an account of that user,
+  on networks that the firewall itself routes.
+- `admit` lets a printer or camera in by its hardware address, when the access
+  point or switch asks for that. Others can fake such an address, so give those
+  devices a VLAN of their own.
+- Access points are told to ask again every hour. A device that is already
+  connected can stay up to an hour after its account ends, or longer when the
+  access point ignores this. Its user loses the policies at once.
+- The configuration contains the network passwords, because this way of signing
+  in needs them. They are not the passwords of the firewall users.
+- In a cluster both members answer. After a failover the policies know a device
+  again when its access point next asks.
+
 ## SSH bastion
 
 One place to sign in with SSH and go on to the servers inside. People use their
@@ -463,6 +501,7 @@ can use them.
 | API specification, the source of the server, client and command line syntax | `api/openapi.yaml` |
 | Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
+| RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | App catalogue | `internal/catalog`, `test/apps` |
@@ -492,6 +531,34 @@ a mistake is set aside and the last good configuration stays in force. Passwords
 in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
 
 ## VPN
+
+### Phones and laptops
+
+**Add phone** on the VPN page shows a QR code for the WireGuard app, and so does
+the command line. The device can connect at once, without a commit. A draft that
+somebody works on stays as it is.
+
+```
+fw> phone anna-phone user anna
+fw> phone visitor days 3 reach internet
+```
+
+- The first phone makes what is missing: the tunnel `phones` with a zone of the
+  same name, and a copy of each policy for your own devices, so a phone may do
+  the same as at home, with the same inspection. Policies for certain addresses
+  are not copied. The copies are ordinary policies: later changes of the
+  originals do not reach them. The web interface and SSH of the firewall stay
+  closed to phones until you give the zone access.
+- A guest gets an end, and with `reach internet` a tunnel of its own,
+  `vpn-guests`, that leads only to the internet. To let a guest stay longer,
+  change `expires` of the device.
+- Phones connect to the first dynamic DNS name, or else to the public address of
+  the firewall. If your provider shares one address between customers they cannot
+  reach it. Use Tailscale then.
+- The settings with the private key are shown only once and not kept. For a lost
+  phone, delete the device and commit.
+
+### Tunnels
 
 A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 

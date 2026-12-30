@@ -36,6 +36,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/threats"
@@ -71,6 +72,8 @@ type Server struct {
 	Cluster *cluster.Manager
 	// Bastion lets users reach servers with SSH.
 	Bastion *broker.Broker
+	// Radius knows who joined the network through the RADIUS server.
+	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
 	Traffic *traffic.Log
 	// Platform runs the modules and containers.

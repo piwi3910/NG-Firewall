@@ -83,6 +83,7 @@ var features = []func(v *checker){
 	(*checker).access,
 	(*checker).monitoring,
 	(*checker).bastion,
+	(*checker).radius,
 	(*checker).bonds,
 	(*checker).prefixes,
 	(*checker).shaping,

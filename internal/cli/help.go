@@ -74,12 +74,13 @@ var operational = []command{
 		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
-		leaf("vpn-certificate", "Certificate that IPsec clients must trust"),
+		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
 		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
+		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "How many entries, 30 if left out"}}
@@ -123,6 +124,7 @@ var operational = []command{
 		}},
 	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
+	{word: "phone", help: "Let a phone or laptop connect from anywhere, with a QR code. Works at once", args: phoneArgs},
 	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
 	{word: "two-factor", help: "Second factor for signing in", next: []command{
 		leaf("enable", "Set up an authenticator app for yourself"),
