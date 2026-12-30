@@ -6,36 +6,154 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 env:
-  VERSION: 0.1.0~build110
+  VERSION: 0.1.0~build${{ github.run_number }}
 
 jobs:
+  check:
+    concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: make web test
+      - name: Generated code matches the API specification
+        run: make generate && git diff --exit-code
+      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh
+      - run: shellcheck -x iso/board/build.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: web, path: web/dist }
+
+  # Real traffic on the kernel and tools of Debian 13, in a virtual machine.
+  traffic:
+    concurrency: { group: "traffic-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - run: |
+          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion
+          CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
+          CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
+          CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
+      - run: |
+          sudo chmod 666 /dev/kvm
+          docker build -q -t ngfw-test test/e2e
+      - run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --require-all
+      - name: Speed, as a comparison only because everything shares one machine
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --speed | tee speed.md
+          grep '^|' speed.md >> "$GITHUB_STEP_SUMMARY"
+
+  # The Kubernetes operator with a real cluster and a real firewall.
+  operator:
+    concurrency: { group: "operator-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q dnsmasq-base nftables
+      - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+      - name: Build the images
+        run: |
+          for arch in amd64 arm64; do
+            docker build -q --platform linux/$arch -f operator/Dockerfile --build-arg VERSION="$VERSION" -t ngfw-operator:$arch .
+            docker save ngfw-operator:$arch | gzip > build/ngfw-operator-$arch.tar.gz
+          done
+      - run: sudo python3 test/operator/run.py --ngfwd build/ngfwd --image ngfw-operator:amd64
+      - uses: actions/upload-artifact@v7
+        with: { name: ngfw-operator, path: build/ngfw-operator-*.tar.gz, compression-level: 0, retention-days: 14 }
+
+  iso:
+    needs: check
+    # An installation test that started is finished, because it takes long.
+    concurrency: { group: "iso-${{ matrix.arch }}-${{ github.ref }}" }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, os: ubuntu-24.04, firmware: "qemu-system-x86 ovmf", minutes: 12, quiet: 3 }
+          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 130, quiet: 20 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/download-artifact@v8
+        with: { name: web, path: web/dist }
+      - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
+      - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
+      - name: Build the ISO
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src debian:trixie sh -c "
+            apt-get update -q &&
+            apt-get install -y -q --no-install-recommends apt-utils ca-certificates curl debian-keyring gpgv xorriso &&
+            iso/build.sh $VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ng-firewall-${{ matrix.arch }}
+          path: |
+            build/*.iso
+            build/*.iso.sha256
+            build/*.deb
+          compression-level: 0
+          retention-days: 14
+      # Without hardware support for virtual machines the arm64 test takes over
+      # an hour, so pull requests skip it.
+      - name: Install it on a virtual machine and test it
+        if: matrix.arch == 'amd64' || github.event_name != 'pull_request'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils
+          sudo python3 test/iso/run.py build/*.iso --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
+      - name: Console of the virtual machine
+        if: failure() || cancelled()
+        run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }
+
+  # Disk images for small ARM boards, from the packages of the arm64 ISO.
   boards:
+    needs: iso
     concurrency: { group: "boards-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: ng-firewall-arm64, path: build, run-id: 52789205172, github-token: "${{ github.token }}" }
+        with: { name: ng-firewall-arm64, path: build }
       # Pull requests build every image too, but do not keep them.
       - name: Build the images
         run: |
           docker run --rm --privileged -v "$PWD:/src" -w /src debian:trixie sh -c "
             sed -i 's/^Types: deb$/Types: deb deb-src/; s/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources &&
-            ls build; apt-get update -q &&
+            apt-get update -q &&
             apt-get install -y -q --no-install-recommends arm-trusted-firmware bc bison btrfs-progs ca-certificates curl device-tree-compiler \
               dosfstools dpkg-dev e2fsprogs fdisk flex gcc libc6-dev libgnutls28-dev libssl-dev make mmdebstrap mtools python3-dev \
               python3-pyelftools python3-setuptools swig u-boot-qemu u-boot-rpi uuid-dev xz-utils &&
-            COMPRESS=${{ github.event_name != 'pull_request' && 'yes' || '' }} (iso/board/build.sh $VERSION none || { ls -l build/boards/root/boot build/boards/root/etc/grub.d; exit 1; }) &&
+            COMPRESS=${{ github.event_name != 'pull_request' && 'yes' || '' }} iso/board/build.sh $VERSION &&
             cp /usr/lib/u-boot/qemu_arm64/u-boot.bin build/boards/"
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with: { name: ng-firewall-boards, path: "build/*.img.xz*", compression-level: 0, retention-days: 14 }
       - run: sudo apt-get update -q && sudo apt-get install -y -q qemu-system-arm mtools
       - name: Start the system through U-Boot and test it
-        run: sudo python3 test/iso/board.py build/boards/system.img --uboot build/boards/u-boot.bin --minutes 12
+        run: sudo python3 test/iso/board.py build/boards/system.img --uboot build/boards/u-boot.bin
+      - name: Start the image of the Raspberry Pi
+        run: |
+          [ -f build/ng-firewall-"$VERSION"-raspberry-pi.img ] || sudo xz -d build/*-raspberry-pi.img.xz
+          sudo python3 test/iso/board.py build/ng-firewall-"$VERSION"-raspberry-pi.img --raspberry-pi
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: console-boards, path: build/board-test/serial.log, if-no-files-found: ignore }
