@@ -46,6 +46,30 @@ func (e ActionType) Valid() bool {
 	}
 }
 
+// Defines values for AddressCatalog.
+const (
+	AddressCatalogDshield      AddressCatalog = "dshield"
+	AddressCatalogIpsum        AddressCatalog = "ipsum"
+	AddressCatalogSpamhausDrop AddressCatalog = "spamhaus-drop"
+	AddressCatalogTorExits     AddressCatalog = "tor-exits"
+)
+
+// Valid indicates whether the value is a known member of the AddressCatalog enum.
+func (e AddressCatalog) Valid() bool {
+	switch e {
+	case AddressCatalogDshield:
+		return true
+	case AddressCatalogIpsum:
+		return true
+	case AddressCatalogSpamhausDrop:
+		return true
+	case AddressCatalogTorExits:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddressType.
 const (
 	AddressTypeDns     AddressType = "dns"
@@ -83,6 +107,7 @@ const (
 	AlertTargetEventsService  AlertTargetEvents = "service"
 	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
 	AlertTargetEventsStorage  AlertTargetEvents = "storage"
+	AlertTargetEventsThreat   AlertTargetEvents = "threat"
 )
 
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
@@ -103,6 +128,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsSignIn:
 		return true
 	case AlertTargetEventsStorage:
+		return true
+	case AlertTargetEventsThreat:
 		return true
 	default:
 		return false
@@ -466,11 +493,30 @@ func (e EventAction) Valid() bool {
 	}
 }
 
+// Defines values for EventListed.
+const (
+	EventListedDestination EventListed = "destination"
+	EventListedSource      EventListed = "source"
+)
+
+// Valid indicates whether the value is a known member of the EventListed enum.
+func (e EventListed) Valid() bool {
+	switch e {
+	case EventListedDestination:
+		return true
+	case EventListedSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventKind.
 const (
 	EventKindIps    EventKind = "ips"
 	EventKindPolicy EventKind = "policy"
 	EventKindSystem EventKind = "system"
+	EventKindThreat EventKind = "threat"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
@@ -481,6 +527,8 @@ func (e EventKind) Valid() bool {
 	case EventKindPolicy:
 		return true
 	case EventKindSystem:
+		return true
+	case EventKindThreat:
 		return true
 	default:
 		return false
@@ -1351,6 +1399,24 @@ func (e TelemetryStatusType) Valid() bool {
 	}
 }
 
+// Defines values for ThreatBlockingEarlyDrop.
+const (
+	ThreatBlockingEarlyDropAuto ThreatBlockingEarlyDrop = "auto"
+	ThreatBlockingEarlyDropOff  ThreatBlockingEarlyDrop = "off"
+)
+
+// Valid indicates whether the value is a known member of the ThreatBlockingEarlyDrop enum.
+func (e ThreatBlockingEarlyDrop) Valid() bool {
+	switch e {
+	case ThreatBlockingEarlyDropAuto:
+		return true
+	case ThreatBlockingEarlyDropOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ZoneAccess.
 const (
 	ZoneAccessCentral ZoneAccess = "central"
@@ -1490,6 +1556,9 @@ type ActionType string
 // a change of its contents takes effect everywhere it is used. The contents of dns, feed and
 // dynamic objects change while the firewall runs, without a commit.
 type Address struct {
+	// Catalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+	Catalog *AddressCatalog `json:"catalog,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -1512,6 +1581,9 @@ type Address struct {
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
 	Values *[]string `json:"values,omitempty"`
 }
+
+// AddressCatalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+type AddressCatalog string
 
 // AddressType static lists addresses, group joins other objects, dns follows host names, feed downloads
 // a list, dynamic is filled through the API while the firewall runs
@@ -1537,7 +1609,8 @@ type AlertTarget struct {
 	// Events What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
 	// a configuration that could not be applied, service is a service that stopped, commit is a new
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
-	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+	// threat is a device inside that tries to reach a dangerous address
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -2052,6 +2125,10 @@ type Config struct {
 	// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
 	Telemetry *Telemetry `json:"telemetry,omitempty"`
 
+	// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+	// never blocked here
+	ThreatBlocking *ThreatBlocking `json:"threatBlocking,omitempty"`
+
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
 
@@ -2192,6 +2269,9 @@ type DecryptionAuthority struct {
 
 // DecryptionRefusal defines model for DecryptionRefusal.
 type DecryptionRefusal struct {
+	// Address Address of the server. Missing when it applies to every address
+	Address *string `json:"address,omitempty"`
+
 	// Host Name or address of the server
 	Host   string `json:"host"`
 	Reason string `json:"reason"`
@@ -2521,8 +2601,14 @@ type Event struct {
 	// In Interface where the traffic came in
 	In *string `json:"in,omitempty"`
 
-	// Kind Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
+
+	// List Address object of threat blocking that has the address
+	List *string `json:"list,omitempty"`
+
+	// Listed Which of the two addresses is on the list
+	Listed *EventListed `json:"listed,omitempty"`
 
 	// Name What a system event is about
 	Name *string `json:"name,omitempty"`
@@ -2552,7 +2638,10 @@ type Event struct {
 // EventAction What happened to the traffic. An alert lets it pass
 type EventAction string
 
-// EventKind Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+// EventListed Which of the two addresses is on the list
+type EventListed string
+
+// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
 type EventKind string
 
 // FlowCollector defines model for FlowCollector.
@@ -4304,6 +4393,109 @@ type TelemetryStatusState string
 // TelemetryStatusType defines model for TelemetryStatus.Type.
 type TelemetryStatusType string
 
+// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+// never blocked here
+type ThreatBlocking struct {
+	// EarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+	EarlyDrop *ThreatBlockingEarlyDrop `json:"earlyDrop,omitempty"`
+
+	// Enabled Block the lists
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Exceptions Address objects that are never blocked here, also when a list has them. Policies still decide about them
+	Exceptions *[]string `json:"exceptions,omitempty"`
+
+	// Lists Address objects to block, such as feeds
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Zones Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// ThreatBlockingEarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+type ThreatBlockingEarlyDrop string
+
+// ThreatDevice defines model for ThreatDevice.
+type ThreatDevice struct {
+	Address string `json:"address"`
+
+	// Attempts Attempts that were logged. Each destination counts once a minute at most
+	Attempts int `json:"attempts"`
+
+	// Destination Listed address it tried last
+	Destination string    `json:"destination"`
+	Last        time.Time `json:"last"`
+	List        string    `json:"list"`
+}
+
+// ThreatFeed defines model for ThreatFeed.
+type ThreatFeed struct {
+	// Advised Suited for blocking on most networks
+	Advised *bool `json:"advised,omitempty"`
+
+	// Credit Whose work it is and how it may be used
+	Credit      string `json:"credit"`
+	Description string `json:"description"`
+
+	// Name What a feed object calls it
+	Name string `json:"name"`
+
+	// Terms Web page with the terms of use
+	Terms string `json:"terms"`
+	Title string `json:"title"`
+
+	// UpdateMinutes The shortest time between downloads that its maker allows
+	UpdateMinutes int `json:"updateMinutes"`
+}
+
+// ThreatHour defines model for ThreatHour.
+type ThreatHour struct {
+	PacketsIn  int64     `json:"packetsIn"`
+	PacketsOut int64     `json:"packetsOut"`
+	Time       time.Time `json:"time"`
+}
+
+// ThreatListStatus defines model for ThreatListStatus.
+type ThreatListStatus struct {
+	Entries int `json:"entries"`
+
+	// Error Why the last download failed
+	Error *string `json:"error,omitempty"`
+	Name  string  `json:"name"`
+
+	// PacketsIn Packets from listed addresses stopped in the last seven days
+	PacketsIn int64 `json:"packetsIn"`
+
+	// PacketsOut Packets to listed addresses stopped in the last seven days
+	PacketsOut int64      `json:"packetsOut"`
+	Updated    *time.Time `json:"updated,omitempty"`
+}
+
+// ThreatPort defines model for ThreatPort.
+type ThreatPort struct {
+	// Early The driver of the network card drops the packets
+	Early bool   `json:"early"`
+	Name  string `json:"name"`
+
+	// Reason Why the firewall rules drop them instead
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ThreatStatus defines model for ThreatStatus.
+type ThreatStatus struct {
+	Active bool `json:"active"`
+
+	// Devices Devices inside that tried to reach a listed address in the last seven days, the latest first
+	Devices []ThreatDevice `json:"devices"`
+
+	// Hours The last 24 hours, oldest first
+	Hours []ThreatHour       `json:"hours"`
+	Lists []ThreatListStatus `json:"lists"`
+
+	// Ports Physical ports of the zones where the internet comes in
+	Ports []ThreatPort `json:"ports"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	// Expires Last moment it works, such as 2027-12-31T00:00:00Z
@@ -5282,6 +5474,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetThreatStatus What threat blocking stopped
+	//
+	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+	GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetTraffic Traffic of each inside device now
 	//
 	// Measuring starts with the first request and stops half a minute after the last, so the first
@@ -5294,6 +5491,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	//
+	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+	GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestAlertWithBody Send a test message
 	//
@@ -6659,6 +6861,21 @@ func (c *Client) GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetThreatStatus What threat blocking stopped
+//
+// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+func (c *Client) GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetTraffic Traffic of each inside device now
 //
 // Measuring starts with the first request and stops half a minute after the last, so the first
@@ -6682,6 +6899,21 @@ func (c *Client) GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+//
+// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+func (c *Client) GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatFeedsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -9189,6 +9421,33 @@ func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetThreatStatusRequest constructs an http.Request for the GetThreatStatus method
+func NewGetThreatStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/threats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTrafficRequest constructs an http.Request for the GetTraffic method
 func NewGetTrafficRequest(server string) (*http.Request, error) {
 	var err error
@@ -9226,6 +9485,33 @@ func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/vpn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetThreatFeedsRequest constructs an http.Request for the GetThreatFeeds method
+func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-feeds"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -10439,6 +10725,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryStatusResponse, error)
 
+	// GetThreatStatusWithResponse What threat blocking stopped
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+	GetThreatStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatStatusResponse, error)
+
 	// GetTrafficWithResponse Traffic of each inside device now
 	//
 	// Measuring starts with the first request and stops half a minute after the last, so the first
@@ -10455,6 +10748,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+	GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error)
 
 	// TestAlertWithBodyWithResponse Send a test message
 	//
@@ -13547,6 +13847,54 @@ func (r GetTelemetryStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetThreatStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThreatStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatStatusResponse) GetJSON200() *ThreatStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTrafficResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13637,6 +13985,54 @@ func (r GetVpnStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetVpnStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetThreatFeedsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ThreatFeed
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatFeedsResponse) GetJSON200() *[]ThreatFeed {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatFeedsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatFeedsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatFeedsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatFeedsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatFeedsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15229,6 +15625,19 @@ func (c *ClientWithResponses) GetTelemetryStatusWithResponse(ctx context.Context
 	return ParseGetTelemetryStatusResponse(rsp)
 }
 
+// GetThreatStatusWithResponse What threat blocking stopped
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+func (c *ClientWithResponses) GetThreatStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatStatusResponse, error) {
+	rsp, err := c.GetThreatStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatStatusResponse(rsp)
+}
+
 // GetTrafficWithResponse Traffic of each inside device now
 //
 // Measuring starts with the first request and stops half a minute after the last, so the first
@@ -15256,6 +15665,19 @@ func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+func (c *ClientWithResponses) GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error) {
+	rsp, err := c.GetThreatFeeds(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatFeedsResponse(rsp)
 }
 
 // TestAlertWithBodyWithResponse Send a test message
@@ -17574,6 +17996,39 @@ func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusRes
 	return response, nil
 }
 
+// ParseGetThreatStatusResponse parses an HTTP response from a GetThreatStatusWithResponse call
+func ParseGetThreatStatusResponse(rsp *http.Response) (*GetThreatStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThreatStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTrafficResponse parses an HTTP response from a GetTrafficWithResponse call
 func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17623,6 +18078,39 @@ func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []VpnStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetThreatFeedsResponse parses an HTTP response from a GetThreatFeedsWithResponse call
+func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatFeedsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ThreatFeed
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -18226,12 +18714,18 @@ type ServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
+	// GetThreatStatus What threat blocking stopped
+	// (GET /status/threats)
+	GetThreatStatus(w http.ResponseWriter, r *http.Request)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	// (GET /threat-feeds)
+	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(w http.ResponseWriter, r *http.Request)
@@ -19501,6 +19995,20 @@ func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetThreatStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTraffic operation middleware
 func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Request) {
 
@@ -19520,6 +20028,20 @@ func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVpnStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThreatFeeds operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatFeeds(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20069,6 +20591,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
@@ -22509,6 +23033,44 @@ func (response GetTelemetryStatusdefaultJSONResponse) VisitGetTelemetryStatusRes
 	return err
 }
 
+type GetThreatStatusRequestObject struct {
+}
+
+type GetThreatStatusResponseObject interface {
+	VisitGetThreatStatusResponse(w http.ResponseWriter) error
+}
+
+type GetThreatStatus200JSONResponse ThreatStatus
+
+func (response GetThreatStatus200JSONResponse) VisitGetThreatStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatStatusdefaultJSONResponse) VisitGetThreatStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTrafficRequestObject struct {
 }
 
@@ -22574,6 +23136,44 @@ type GetVpnStatusdefaultJSONResponse struct {
 }
 
 func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatFeedsRequestObject struct {
+}
+
+type GetThreatFeedsResponseObject interface {
+	VisitGetThreatFeedsResponse(w http.ResponseWriter) error
+}
+
+type GetThreatFeeds200JSONResponse []ThreatFeed
+
+func (response GetThreatFeeds200JSONResponse) VisitGetThreatFeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatFeedsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatFeedsdefaultJSONResponse) VisitGetThreatFeedsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -23277,12 +23877,18 @@ type StrictServerInterface interface {
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
+	// GetThreatStatus What threat blocking stopped
+	// (GET /status/threats)
+	GetThreatStatus(ctx context.Context, request GetThreatStatusRequestObject) (GetThreatStatusResponseObject, error)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	// (GET /threat-feeds)
+	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(ctx context.Context, request TestAlertRequestObject) (TestAlertResponseObject, error)
@@ -24980,6 +25586,30 @@ func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetThreatStatus operation middleware
+func (sh *strictHandler) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetThreatStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatStatus(ctx, request.(GetThreatStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatStatusResponseObject); ok {
+		if err := validResponse.VisitGetThreatStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTraffic operation middleware
 func (sh *strictHandler) GetTraffic(w http.ResponseWriter, r *http.Request) {
 	var request GetTrafficRequestObject
@@ -25021,6 +25651,30 @@ func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThreatFeeds operation middleware
+func (sh *strictHandler) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
+	var request GetThreatFeedsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatFeeds(ctx, request.(GetThreatFeedsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatFeeds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatFeedsResponseObject); ok {
+		if err := validResponse.VisitGetThreatFeedsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

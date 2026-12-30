@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -16,7 +15,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/system"
 )
 
 func readWord(path string) string {
@@ -100,14 +99,9 @@ func (s *Server) GetInterfaceStatus(context.Context, api.GetInterfaceStatusReque
 }
 
 func (s *Server) GetPolicyStatus(ctx context.Context, _ api.GetPolicyStatusRequestObject) (api.GetPolicyStatusResponseObject, error) {
-	args := append([]string{"-j", "list", "counters", "table"}, strings.Fields(render.Table)...)
-	b, err := exec.CommandContext(ctx, "nft", args...).Output()
+	matches, err := system.Counters(ctx)
 	if err != nil {
 		return nil, fail(http.StatusServiceUnavailable, "The firewall rules are not loaded")
-	}
-	matches, err := counters(b)
-	if err != nil {
-		return nil, err
 	}
 	c, _ := s.engine.Running()
 	out := api.GetPolicyStatus200JSONResponse{}
@@ -117,27 +111,6 @@ func (s *Server) GetPolicyStatus(ctx context.Context, _ api.GetPolicyStatusReque
 			n += s.Decryption.Matches(p.Name)
 		}
 		out = append(out, api.PolicyStatus{Name: p.Name, Matches: n})
-	}
-	return out, nil
-}
-
-func counters(b []byte) (map[string]int64, error) {
-	var doc struct {
-		Nftables []struct {
-			Counter *struct {
-				Name    string
-				Packets int64
-			}
-		}
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		return nil, fmt.Errorf("reading counters: %w", err)
-	}
-	out := map[string]int64{}
-	for _, e := range doc.Nftables {
-		if e.Counter != nil {
-			out[e.Counter.Name] = e.Counter.Packets
-		}
 	}
 	return out, nil
 }

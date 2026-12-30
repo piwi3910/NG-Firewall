@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 func TestLearnLeavesOutWhatWasJustRemoved(t *testing.T) {
@@ -36,4 +37,27 @@ func TestLearnLeavesOutWhatWasJustRemoved(t *testing.T) {
 			t.Error("a new visit was not remembered")
 		}
 	})
+}
+
+func TestCommitsDoNotDownloadReadyMadeListsAgain(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "objects.json")
+	drop := api.AddressCatalogSpamhausDrop
+	defs := []api.Address{{Name: "drop", Type: api.AddressTypeFeed, Catalog: &drop, RefreshMinutes: model.Ptr(1)}, {Name: "own", Type: api.AddressTypeFeed, Url: model.Ptr("https://a.example")}}
+	m := New(path, func() {})
+	m.Define(defs)
+	if !m.objects["drop"].next.IsZero() {
+		t.Error("the first download has to wait")
+	}
+	m.objects["drop"].updated = time.Now()
+	m.objects["own"].updated = time.Now()
+	m.save()
+	for _, m := range []*Manager{m, New(path, func() {})} { // the second is after a restart
+		m.Define(defs)
+		if d := time.Until(m.objects["drop"].next); d < 23*time.Hour {
+			t.Errorf("Spamhaus allows one download a day, the next is in %s", d)
+		}
+		if !m.objects["own"].next.IsZero() {
+			t.Error("a commit used to download other lists again")
+		}
+	}
 }

@@ -1094,6 +1094,32 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /threat-feeds:
+    get:
+      operationId: getThreatFeeds
+      tags: [status]
+      summary: Ready-made lists of dangerous addresses that feed objects can name
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ThreatFeed' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/threats:
+    get:
+      operationId: getThreatStatus
+      tags: [status]
+      summary: What threat blocking stopped
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreatStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/ips:
     get:
       operationId: getIpsStatus
@@ -1700,8 +1726,8 @@ components:
           items: { type: string }
     EventKind:
       type: string
-      enum: [policy, ips, system]
-      description: 'Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall'
+      enum: [policy, ips, threat, system]
+      description: 'Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall'
     Event:
       type: object
       required: [id, time, kind]
@@ -1730,6 +1756,8 @@ components:
         serverName: { type: string, description: Name of the server the client asked for }
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
+        list: { type: string, description: Address object of threat blocking that has the address }
+        listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
     DecryptionResult:
@@ -1756,6 +1784,7 @@ components:
       properties:
         source: { type: string, description: Address of the device. Missing when it applies to every device }
         host: { type: string, description: Name or address of the server }
+        address: { type: string, description: Address of the server. Missing when it applies to every address }
         reason: { type: string }
         until: { type: string, format: date-time }
     DecryptionAuthority:
@@ -1765,6 +1794,70 @@ components:
         name: { type: string }
         fingerprint: { type: string, description: SHA-256 fingerprint of the certificate }
         expires: { type: string, format: date-time }
+    ThreatFeed:
+      type: object
+      required: [name, title, description, terms, credit, updateMinutes]
+      properties:
+        name: { type: string, description: What a feed object calls it }
+        title: { type: string }
+        description: { type: string }
+        terms: { type: string, description: Web page with the terms of use }
+        credit: { type: string, description: Whose work it is and how it may be used }
+        updateMinutes: { type: integer, description: The shortest time between downloads that its maker allows }
+        advised: { type: boolean, description: Suited for blocking on most networks }
+    ThreatStatus:
+      type: object
+      required: [active, lists, hours, devices, ports]
+      properties:
+        active: { type: boolean }
+        lists:
+          type: array
+          items: { $ref: '#/components/schemas/ThreatListStatus' }
+        hours:
+          type: array
+          description: The last 24 hours, oldest first
+          items: { $ref: '#/components/schemas/ThreatHour' }
+        devices:
+          type: array
+          description: Devices inside that tried to reach a listed address in the last seven days, the latest first
+          items: { $ref: '#/components/schemas/ThreatDevice' }
+        ports:
+          type: array
+          description: Physical ports of the zones where the internet comes in
+          items: { $ref: '#/components/schemas/ThreatPort' }
+    ThreatListStatus:
+      type: object
+      required: [name, entries, packetsIn, packetsOut]
+      properties:
+        name: { type: string }
+        entries: { type: integer }
+        updated: { type: string, format: date-time }
+        error: { type: string, description: Why the last download failed }
+        packetsIn: { type: integer, format: int64, description: Packets from listed addresses stopped in the last seven days }
+        packetsOut: { type: integer, format: int64, description: Packets to listed addresses stopped in the last seven days }
+    ThreatHour:
+      type: object
+      required: [time, packetsIn, packetsOut]
+      properties:
+        time: { type: string, format: date-time }
+        packetsIn: { type: integer, format: int64 }
+        packetsOut: { type: integer, format: int64 }
+    ThreatDevice:
+      type: object
+      required: [address, destination, list, attempts, last]
+      properties:
+        address: { type: string }
+        destination: { type: string, description: Listed address it tried last }
+        list: { type: string }
+        attempts: { type: integer, description: Attempts that were logged. Each destination counts once a minute at most }
+        last: { type: string, format: date-time }
+    ThreatPort:
+      type: object
+      required: [name, early]
+      properties:
+        name: { type: string }
+        early: { type: boolean, description: The driver of the network card drops the packets }
+        reason: { type: string, description: Why the firewall rules drop them instead }
     IpsSeverity:
       type: string
       enum: [critical, major, minor, informational]
@@ -2045,6 +2138,7 @@ components:
           items: { $ref: '#/components/schemas/AlertTarget' }
         ips: { $ref: '#/components/schemas/Ips' }
         decryption: { $ref: '#/components/schemas/Decryption' }
+        threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         apps:
           type: array
           x-cli-name: app
@@ -2673,6 +2767,10 @@ components:
           description: Objects joined by a group
           items: { type: string }
         url: { type: string, description: 'Address of a feed. One host, network or range per line' }
+        catalog:
+          type: string
+          enum: [spamhaus-drop, dshield, ipsum, tor-exits]
+          description: Ready-made feed to use instead of a url. The command show threat-feeds describes them
         refreshMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: refresh-minutes, description: How often to update a dns or feed object }
     Service:
       type: object
@@ -3396,8 +3494,9 @@ components:
             What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
             a configuration that could not be applied, service is a service that stopped, commit is a new
             configuration, sign-in is repeated failed sign-ins, storage is a disk that
-            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule] }
+            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+            threat is a device inside that tries to reach a dangerous address
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, threat] }
         url:
           type: string
           format: password
@@ -3420,6 +3519,37 @@ components:
           format: password
           description: Password for the mail server. Reads return ******** and sending that back keeps the stored password
         disabled: { type: boolean, description: Turn off without deleting }
+    ThreatBlocking:
+      type: object
+      x-cli-name: threat-blocking
+      description: |
+        Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+        never blocked here
+      properties:
+        enabled: { type: boolean, description: Block the lists }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses
+          items: { type: string }
+        lists:
+          type: array
+          x-cli-name: list
+          x-ref: [addresses]
+          description: Address objects to block, such as feeds
+          items: { type: string }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: Address objects that are never blocked here, also when a list has them. Policies still decide about them
+          items: { type: string }
+        earlyDrop:
+          type: string
+          x-cli-name: early-drop
+          enum: [auto, 'off']
+          description: Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
     IpsMode:
       type: string
       enum: [detect, block]
