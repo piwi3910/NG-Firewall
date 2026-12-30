@@ -170,9 +170,19 @@ def main():
         assert code == 0, out
         assert "from-cli" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]]
 
+        # The proxy answers for a published service, here that its server is away.
+        draft = api("GET", "/config/draft", token=token)
+        draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        web = lambda: subprocess.run(["curl", "-s", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "http://192.168.1.1:8081/"], capture_output=True, text=True).stdout
+        wait("the proxy", lambda: web() == "503", 60)
+        code, out = con.run("systemctl is-enabled haproxy")
+        assert code != 0, "Debian's own haproxy.service would start too: " + out
+
         code, out = con.run("systemctl --failed --no-legend --plain")
         assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
-        for unit in ("ngfw-dnsmasq", "chrony", "systemd-networkd", "ssh"):
+        for unit in ("ngfw-dnsmasq", "ngfw-proxy", "chrony", "systemd-networkd", "ssh"):
             code, out = con.run(f"systemctl is-active {unit}")
             assert code == 0, unit + ": " + out
         code, out = con.run("nft list flowtables | grep -c devices")
@@ -224,6 +234,7 @@ def main():
         os.truncate(W("serial.log"), 0)
         wait("the restart", lambda: "login:" in log(), 900)
         wait("the web interface after the restart", lambda: api("GET", "/setup")["required"] is False, 120)
+        wait("the proxy after the restart", lambda: web() == "503", 60)
         con.login()
         code, out = con.run("systemctl is-active ngfw-rules")
         assert code == 0, out

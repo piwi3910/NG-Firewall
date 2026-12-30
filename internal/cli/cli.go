@@ -188,6 +188,11 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		}
 		r, err := c.Client.ClearConnections(ctx)
 		return read(r, err, nil)
+	case "renew":
+		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
+			return errors.New("use: renew certificate <name>")
+		}
+		return c.renew(ctx, ws[2])
 	case "confirm":
 		return c.confirm(ctx)
 	case "password":
@@ -355,6 +360,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showVPN(ctx)
 	case "vpn-certificate":
 		return c.showVPNCertificate(ctx)
+	case "certificates":
+		return c.certificates(ctx)
+	case "published-services":
+		return c.published(ctx)
 	case "users":
 		return c.showUsers(ctx)
 	case "devices":

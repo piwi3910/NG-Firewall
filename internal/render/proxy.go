@@ -1,0 +1,489 @@
+package render
+
+import (
+	"cmp"
+	"fmt"
+	"net"
+	"net/netip"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+)
+
+const (
+	ProxyUnit = "ngfw-proxy.service"
+	ProxyFile = GeneratedDir + "/haproxy.cfg"
+	// ProxySources starts the names of files with the contents of objects.
+	ProxySources = GeneratedDir + "/haproxy-sources-"
+	ProxySocket  = "/run/ngfw-proxy/stats.sock"
+	// ProxyBackend starts the names of published services in the proxy.
+	ProxyBackend = "svc_"
+	// CertificateDir has a certificate with its key in each .pem file.
+	CertificateDir = "/var/lib/ngfw/certificates"
+
+	challengePath = "/.well-known/acme-challenge/"
+	// maxServers limits how many servers come from one address object.
+	maxServers = 64
+)
+
+func init() {
+	features = append(features, proxy)
+	inputRules = append(inputRules, proxyInput)
+	dstnatRules = append(dstnatRules, proxyRedirects)
+	objectUsers = append(objectUsers, proxySources)
+}
+
+func proxySources(c model.Config) []string {
+	var out []string
+	for _, s := range model.Published(c) {
+		out = append(out, model.List(s.Sources)...)
+	}
+	return out
+}
+
+func proxyInput(c model.Config) []string {
+	var ports []string
+	for _, l := range model.Listeners(c) {
+		ports = append(ports, strconv.Itoa(l.Local))
+	}
+	if len(model.ChallengeZones(c)) > 0 {
+		ports = append(ports, strconv.Itoa(model.ChallengePort))
+	}
+	if len(ports) == 0 {
+		return nil
+	}
+	// Only traffic that a rule sent there, not someone who tries these ports.
+	return []string{fmt.Sprintf("ct status dnat tcp dport { %s } accept", strings.Join(ports, ", "))}
+}
+
+// proxyRedirects sends traffic for published services to the proxy.
+func proxyRedirects(c model.Config) []string {
+	zones := map[string]api.Zone{}
+	for _, z := range c.Zones {
+		if len(z.Interfaces) > 0 {
+			zones[z.Name] = z
+		}
+	}
+	var out []string
+	for _, l := range model.Listeners(c) {
+		z, ok := zones[l.Zone]
+		if !ok {
+			continue
+		}
+		m := "iifname " + quoted(z.Interfaces) + " "
+		switch {
+		case l.Address.Is4():
+			m += fmt.Sprintf("ip daddr %s ", l.Address)
+		case l.Address.IsValid():
+			m += fmt.Sprintf("ip6 daddr %s ", l.Address)
+		case model.Manages(z, l.Port):
+			// On the address where this zone manages the firewall, the
+			// firewall itself keeps answering.
+			m += "fib daddr type local fib daddr . iif type != local "
+		default:
+			m += "fib daddr type local "
+		}
+		to := fmt.Sprintf("tcp dport %d redirect to :%d", l.Port, l.Local)
+		sources := l.Sources()
+		if len(sources) == 0 {
+			out = append(out, m+to)
+		}
+		for _, s := range sources {
+			if !l.Address.Is6() {
+				out = append(out, fmt.Sprintf("%sip saddr @%s %s", m, setName(true, s), to))
+			}
+			if !l.Address.Is4() {
+				out = append(out, fmt.Sprintf("%sip6 saddr @%s %s", m, setName(false, s), to))
+			}
+		}
+	}
+	for _, n := range model.ChallengeZones(c) {
+		if z, ok := zones[n]; ok {
+			out = append(out, fmt.Sprintf("iifname %s fib daddr type local tcp dport 80 redirect to :%d", quoted(z.Interfaces), model.ChallengePort))
+		}
+	}
+	return out
+}
+
+// The list of modern programs that Mozilla calls intermediate.
+const ciphers = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305"
+
+type proxyConf struct {
+	strings.Builder
+	c        model.Config
+	contents objects.Contents
+	certs    map[string]string // files by name
+}
+
+func (h *proxyConf) line(format string, args ...any) { fmt.Fprintf(h, format+"\n", args...) }
+
+func proxy(r *Rendered, c model.Config, contents objects.Contents) {
+	services := model.Published(c)
+	if len(services) == 0 {
+		return
+	}
+	h := &proxyConf{c: c, contents: contents, certs: map[string]string{}}
+	for _, x := range model.Items(c.Certificates) {
+		h.certs[x.Name] = CertificateDir + "/" + model.CertificateID(c, x) + ".pem"
+	}
+	h.WriteString(header)
+	h.line(`global
+    log stderr format raw daemon info
+    stats socket %s mode 600 level user
+    user haproxy
+    group haproxy
+    chroot /var/lib/haproxy
+    maxconn 10000
+    hard-stop-after 30m
+    ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+    ssl-default-bind-ciphers %s
+    ssl-default-server-options ssl-min-ver TLSv1.2
+
+defaults
+    log global
+    mode tcp
+    option dontlognull
+    timeout connect 5s
+    timeout queue 10s
+    timeout client 60s
+    timeout server 60s
+    timeout http-request 10s
+    timeout http-keep-alive 60s
+    timeout tunnel 1h
+    timeout client-fin 30s
+    timeout check 5s
+    default-server init-addr last,libc,none resolvers firewall
+
+resolvers firewall
+    nameserver local 127.0.0.1:53
+    accepted_payload_size 1232
+    hold valid 30s`, ProxySocket, ciphers)
+	challenge := false
+	for _, l := range model.Listeners(c) {
+		h.listener(l)
+		challenge = challenge || l.Port == 80 && l.HTTP()
+	}
+	if challenge {
+		h.line("\nbackend challenge\n    mode http\n    server firewall 127.0.0.1:%d", model.ChallengePort)
+	}
+	for _, s := range services {
+		h.backend(s)
+	}
+	files := []string{ProxyFile}
+	r.Files[ProxyFile] = File{Content: h.String(), Mode: 0o644}
+	for _, o := range proxySources(c) {
+		var b strings.Builder
+		for _, rg := range contents[o] {
+			for _, p := range rg.Prefixes() {
+				fmt.Fprintln(&b, p)
+			}
+		}
+		f := ProxySources + o + ".txt"
+		r.Files[f] = File{Content: b.String(), Mode: 0o644}
+		files = append(files, f)
+	}
+	slices.Sort(files)
+	r.Units = append(r.Units, Unit{Name: ProxyUnit, Files: slices.Compact(files), Reload: true})
+}
+
+// match is one way to reach a service. The most exact one is tried first.
+type match struct {
+	service, host, path string
+}
+
+func matches(services []api.PublishedService) []match {
+	var out []match
+	for _, s := range services {
+		hosts := model.List(s.HostNames)
+		if len(hosts) == 0 {
+			hosts = []string{""}
+		}
+		for _, n := range hosts {
+			out = append(out, match{s.Name, strings.ToLower(n), strings.TrimRight(model.Str(s.Path), "/")})
+		}
+	}
+	class := func(m match) int {
+		switch {
+		case m.host == "":
+			return 2
+		case strings.HasPrefix(m.host, "*"):
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(out, func(a, b match) int {
+		return cmp.Or(cmp.Compare(class(a), class(b)), cmp.Compare(len(b.host), len(a.host)), cmp.Compare(len(b.path), len(a.path)))
+	})
+	return out
+}
+
+// condition compares sample, a host name, with the name in m.
+func (m match) condition(sample string) string {
+	if m.host == "" {
+		return ""
+	}
+	if parent, ok := strings.CutPrefix(m.host, "*"); ok {
+		return fmt.Sprintf(" { %s -m end %s }", sample, parent)
+	}
+	return fmt.Sprintf(" { %s -m str %s }", sample, m.host)
+}
+
+func sourceFiles(s api.PublishedService) string {
+	var b strings.Builder
+	for _, o := range model.List(s.Sources) {
+		b.WriteString(" -f " + ProxySources + o + ".txt")
+	}
+	return b.String()
+}
+
+func (h *proxyConf) listener(l model.Listener) {
+	where := "any address"
+	if l.Address.IsValid() {
+		where = l.Address.String()
+	}
+	h.line("\n# Zone %s, %s, port %d", l.Zone, where, l.Port)
+	h.line("frontend port_%d", l.Local)
+	// Two sockets, because one for both would show IPv4 visitors to the
+	// servers as IPv6 addresses.
+	bind := func(options string) {
+		h.line("    bind 0.0.0.0:%d%s\n    bind :::%d v6only%s", l.Local, options, l.Local, options)
+	}
+	mode := api.PublishedServiceMode("http")
+	if len(l.Services) > 0 {
+		mode = l.Services[0].Mode
+	}
+	switch mode {
+	case "http":
+		bind("")
+		h.web(l, false)
+	case "https":
+		// A service for any name comes first, because the first certificate
+		// is for clients that ask for an unknown name. Without one, such
+		// clients are refused.
+		var files []string
+		strict := " strict-sni"
+		for _, s := range l.Services {
+			f := h.certs[model.Str(s.Certificate)]
+			if len(model.List(s.HostNames)) == 0 {
+				strict = ""
+				files = slices.Insert(files, 0, f)
+			} else {
+				files = append(files, f)
+			}
+		}
+		crt := ""
+		seen := map[string]bool{}
+		for _, f := range files {
+			if !seen[f] {
+				crt += " crt " + f
+			}
+			seen[f] = true
+		}
+		bind(" ssl" + crt + " alpn h2,http/1.1" + strict)
+		h.web(l, true)
+	case "tls", "tcp":
+		s := l.Services[0]
+		if mode == "tls" {
+			bind(" ssl crt " + h.certs[model.Str(s.Certificate)])
+		} else {
+			bind("")
+		}
+		if model.Bool(s.Log) {
+			h.logTCP(s.Name)
+		} else {
+			h.line("    no log")
+		}
+		if f := sourceFiles(s); f != "" {
+			h.line("    tcp-request connection reject if !{ src%s }", f)
+		}
+		h.line("    default_backend %s%s", ProxyBackend, s.Name)
+	case "tls-passthrough":
+		bind("")
+		h.logTCP("%[var(txn.svc)]")
+		h.line("    tcp-request inspect-delay 5s")
+		h.line("    tcp-request content set-log-level silent")
+		h.line("    tcp-request content reject if !{ req.ssl_hello_type 1 }")
+		for _, m := range matches(l.Services) {
+			h.line("    tcp-request content set-var(txn.svc) str(%s) if !{ var(txn.svc) -m found }%s", m.service, m.condition("req.ssl_sni,lower"))
+		}
+		h.line("    tcp-request content reject if !{ var(txn.svc) -m found }")
+		for _, s := range l.Services {
+			if f := sourceFiles(s); f != "" {
+				h.line("    tcp-request content reject if { var(txn.svc) -m str %s } !{ src%s }", s.Name, f)
+			}
+			if model.Bool(s.Log) {
+				h.line("    tcp-request content set-log-level info if { var(txn.svc) -m str %s }", s.Name)
+			}
+		}
+		h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+	}
+}
+
+func (h *proxyConf) logTCP(service string) {
+	h.line(`    log-format "ngfw service=%s source=%%ci server=%%s ms=%%Tt received=%%U sent=%%B end=%%ts"`, service)
+}
+
+// web writes what happens to requests, either encrypted or not.
+func (h *proxyConf) web(l model.Listener, secure bool) {
+	h.line("    mode http")
+	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B"`)
+	h.line("    http-request set-log-level silent")
+	h.line("    http-request set-var(txn.host) req.hdr(host),field(1,:),lower")
+	challenge := ""
+	if l.Port == 80 {
+		h.line("    acl challenge path_beg %s", challengePath)
+		challenge = " !challenge"
+	}
+	// Otherwise /shop/../admin could pass as a path below /shop.
+	h.line("    http-request deny status 400 if { path,url_dec -m sub /../ } or { path,url_dec -m end /.. }")
+	for _, m := range matches(l.All()) {
+		cond := m.condition("var(txn.host)")
+		if m.path != "" {
+			cond += fmt.Sprintf(" { path,concat(/) -m beg %s/ }", m.path)
+		}
+		h.line("    http-request set-var(txn.svc) str(%s) if !{ var(txn.svc) -m found }%s", m.service, cond)
+	}
+	for _, s := range l.All() {
+		is := fmt.Sprintf("{ var(txn.svc) -m str %s }", s.Name)
+		if model.Bool(s.Log) {
+			h.line("    http-request set-log-level info if %s", is)
+		}
+		if f := sourceFiles(s); f != "" {
+			h.line("    http-request deny status 403 if %s !{ src%s }%s", is, f, challenge)
+		}
+	}
+	h.line("    http-request deny status 404 if !{ var(txn.svc) -m found }%s", challenge)
+	for _, s := range l.Redirects {
+		port := ""
+		if s.Port != 443 {
+			port = ":" + strconv.Itoa(s.Port)
+		}
+		h.line("    http-request redirect location https://%%[var(txn.host)]%s%%[capture.req.uri] code 301 if { var(txn.svc) -m str %s }%s", port, s.Name, challenge)
+	}
+	// What a client says about itself is not to be believed.
+	for _, n := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Port", "X-Real-IP"} {
+		h.line("    http-request del-header %s", n)
+	}
+	proto := "http"
+	if secure {
+		proto = "https"
+	}
+	h.line("    option forwardfor")
+	h.line("    http-request set-header X-Forwarded-Proto %s", proto)
+	h.line("    http-request set-header X-Forwarded-Host %%[req.hdr(host)]")
+	h.line("    http-request set-header X-Forwarded-Port %d", l.Port)
+	if challenge != "" {
+		h.line("    use_backend challenge if challenge")
+	}
+	h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+}
+
+func (h *proxyConf) backend(s api.PublishedService) {
+	h.line("\nbackend %s%s", ProxyBackend, s.Name)
+	web := s.Mode == "https" || s.Mode == "http"
+	if web {
+		h.line("    mode http")
+	}
+	balance := "roundrobin"
+	if s.Balance != nil {
+		switch *s.Balance {
+		case "least-connections":
+			balance = "leastconn"
+		case "source":
+			balance = "source\n    hash-type consistent"
+		}
+	}
+	h.line("    balance %s", balance)
+	sticky := web && model.Bool(s.Sticky)
+	if sticky {
+		secure := ""
+		if s.Mode == "https" {
+			secure = " secure"
+		}
+		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", s.Name, secure)
+	}
+	// Names to use where a health check has no visitor to take one from.
+	checkName := ""
+	for _, n := range model.List(s.HostNames) {
+		if !strings.HasPrefix(n, "*") {
+			checkName = n
+			break
+		}
+	}
+	if p := model.Str(s.HealthPath); web && p != "" {
+		host := cmp.Or(checkName, "localhost")
+		h.line("    option httpchk")
+		h.line("    http-check send meth GET uri %s ver HTTP/1.1 hdr Host %s hdr User-Agent ng-firewall", p, host)
+		h.line("    http-check expect status 200-399")
+	}
+	tls := ""
+	if s.ServerTls != nil {
+		switch *s.ServerTls {
+		case "verify":
+			tls = " ssl verify required ca-file /etc/ssl/certs/ca-certificates.crt"
+		case "no-verify":
+			tls = " ssl verify none"
+		}
+	}
+	every := 5
+	if s.HealthSeconds != nil {
+		every = *s.HealthSeconds
+	}
+	for _, x := range s.Servers {
+		for _, t := range h.targets(x) {
+			line := fmt.Sprintf("    server %s %s check inter %ds fall 3 rise 2 weight %d", t.name, t.address, every, cmp.Or(model.Int(x.Weight), 1))
+			if model.Bool(x.Backup) {
+				line += " backup"
+			}
+			if model.Bool(x.Disabled) {
+				line += " disabled"
+			}
+			if sticky {
+				line += " cookie " + t.name
+			}
+			if tls != "" {
+				line += tls
+				sni, check := "ssl_fc_sni", checkName
+				if web {
+					sni = "req.hdr(host),field(1,:)"
+				}
+				if t.host != "" {
+					sni, check = "str("+t.host+")", t.host
+				}
+				line += " sni " + sni
+				if check != "" {
+					line += " check-sni " + check
+				}
+			}
+			h.line("%s", line)
+		}
+	}
+}
+
+type target struct{ name, address, host string }
+
+// targets expands an address object into its addresses.
+func (h *proxyConf) targets(x api.PublishedServer) []target {
+	port := strconv.Itoa(x.Port)
+	isObject := slices.ContainsFunc(h.c.Addresses, func(a api.Address) bool { return a.Name == x.Address })
+	if !isObject {
+		if _, err := netip.ParseAddr(x.Address); err != nil {
+			return []target{{x.Name, x.Address + ":" + port, x.Address}}
+		}
+		return []target{{x.Name, net.JoinHostPort(x.Address, port), ""}}
+	}
+	var out []target
+	for _, r := range h.contents[x.Address] {
+		for a := r.From; a.IsValid() && a.Compare(r.To) <= 0; a = a.Next() {
+			if len(out) == maxServers {
+				return out
+			}
+			out = append(out, target{x.Name + "-" + a.String(), net.JoinHostPort(a.String(), port), ""})
+		}
+	}
+	return out
+}
