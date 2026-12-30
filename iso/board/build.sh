@@ -181,7 +181,8 @@ boot_loader() { # board; leaves u-boot.img and sets where it goes
 
 image() { # board
 	board "$1"
-	for option in $needs; do
+	# An update on trial needs the watchdog of the kernel.
+	for option in $needs SOFT_WATCHDOG; do
 		grep -q "^CONFIG_$option=[ym]" "$work/kernel-config" || { echo "$1: Debian's kernel has no CONFIG_$option" >&2; return 1; }
 	done
 	local out=build/ng-firewall-$version-$1.img

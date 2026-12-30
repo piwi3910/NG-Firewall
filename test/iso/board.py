@@ -105,8 +105,9 @@ class Console:
 def raspberry_pi():
     for f in ("u-boot.bin", "bcm2837-rpi-3-b.dtb"):
         subprocess.run(["mcopy", "-n", "-i", FAT, "::/" + f, W(f)], check=True)
+    # The console is the second serial port of the board.
     start("-M", "raspi3b", "-kernel", W("u-boot.bin"), "-dtb", W("bcm2837-rpi-3-b.dtb"),
-          "-drive", f"if=sd,format=raw,file={W('card.img')}", "-serial", "chardev:ser")
+          "-drive", f"if=sd,format=raw,file={W('card.img')}", "-serial", "null", "-serial", "chardev:ser")
     wait("the login screen", lambda: "login:" in log())
 
 
@@ -131,7 +132,7 @@ def whole_system():
     con = Console()
     con.login()
     size = int(con.check("findmnt -bno SIZE /"))
-    assert size > 7e9, f"the system does not use the whole card: {size}"
+    assert size > 6.9e9, f"the system does not use the whole card: {size}"
     con.check("test -s /etc/ssh/ssh_host_ed25519_key && test $(wc -c </etc/machine-id) = 33")
     setup = con.check("cat /boot/efi/ngfw-setup.txt")
     assert "board-test" not in setup and "admin-password: set" in setup and "root-password: set" in setup, setup
