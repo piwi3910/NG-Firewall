@@ -106,7 +106,8 @@ fw# set interface eth1 lldp
   type `mobile`. Put it in the zone of the internet. It takes over when no other
   connection has a link, or while a monitor is down, which must test something on
   the internet over the main connection. With `on-demand` it uses no data before
-  that. Connections start again when the line changes. It carries IPv4 only. USB
+  that. Connections start again when the line changes. It carries IPv4 only. As a
+  default line of SD-WAN it is always connected, and SD-WAN decides when it is used. USB
   sticks that behave like a small router are ordinary ports with DHCP.
 - **UPS**: on a USB cable, or shared by another machine with NUT, such as a NAS.
   The firewall shuts down when the battery has 20 percent or 5 minutes left, and
@@ -170,6 +171,16 @@ fw# set policy to-sites from inside to sites action allow
 - A second hub takes over when the first cannot be reached. Policies at the hub
   decide what may pass from site to site.
 - `site office` in a policy route sends traffic to the internet through that hub.
+- **Acceleration** (`set sdwan acceleration enabled`, on both firewalls) makes TCP
+  connections between sites faster over slow, long or lossy lines. The firewalls
+  take over the connection on the line between them: lost packets do not slow it
+  down, the first data goes along with the first packet, and what can be
+  compressed is. Policies, inspection and the log at both ends see the real
+  addresses, and the rest goes on without it when a proxy stops.
+  `show acceleration` tells what it does. Encrypted data does not get smaller.
+  Some things change: a program is connected before the server has answered, so
+  a closed port shows as a connection that ends at once (`except-service` leaves a
+  service alone), and accelerated connections end when a hub or the proxy fails.
 - Limits: four lines for each site and four hubs. No VRFs. What a policy
   route sends into a tunnel does not use the fast path. IPv6 connections to the internet change to another
   provider only with `strict`, because their addresses belong to one provider.
@@ -486,7 +497,9 @@ can use them.
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
+| App catalogue | `internal/catalog`, `test/apps` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
+| Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, screens and health | `internal/dnsfilter` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
@@ -661,6 +674,35 @@ fw# set interface apps type bridge mode static address 192.168.50.1/24
 fw# set zone apps interface apps
 fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
 ```
+
+### App catalogue
+
+Ready-made apps need no image name or settings to look up: UniFi Network, Omada
+Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed.
+
+```
+fw> show app-catalog
+fw> show app-catalog unifi
+fw# app install unifi from inside accept-terms
+fw# commit
+fw> show containers
+```
+
+- Installing adds ordinary containers, objects and policies to the draft, so you can see
+  and change all of it before the commit. Without `interface`, the app gets a network and
+  zone called `apps`, which may use the internet. `from` names zones that may open the app.
+- The firewall names the exact image, and downloads it from Docker Hub at the commit. It is
+  not part of NG Firewall and has its own license. UniFi, Omada and the MongoDB they use
+  are not open source, so `accept-terms` says that you agree to their terms.
+- New versions of apps come with new versions of the firewall and wait for `app update`. Going
+  back to an earlier configuration brings the earlier image back, but not earlier data. Make a
+  backup in the app before you update it.
+- `app remove` keeps the data. `show container-data` lists it, and `clear container-data`
+  deletes it.
+- An app has no more rights than your own containers: no USB, no Bluetooth, no Wi-Fi.
+- UniFi and Omada need a processor with AVX, or ARMv8.2 such as in a Raspberry Pi 5.
+
+`internal/catalog/apps.yaml` describes the apps, and says what to check before adding one.
 
 Each module is a Debian package with its image inside, so it can be updated or
 taken back on its own. The packages come from `packaging/build-modules.sh`.

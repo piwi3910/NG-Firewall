@@ -116,12 +116,20 @@ const settings: Field[] = [
   { key: "failures", label: "Lost measurements in a row until a line counts as down", type: "number", placeholder: "5" },
 ];
 
+const acceleration: Field[] = [
+  { key: "enabled", label: "Accelerate connections between sites", type: "check", help: "For TCP, on lines that are slow, long or lose packets. The firewall of the other site needs this too" },
+  { key: "uncompressed", label: "Do not compress", type: "check", show: (i) => !!i.enabled, help: "Saves processor time on fast lines. Encrypted data is never compressed" },
+  { key: "services", label: "Only these services", type: "list", only: true, options: names("services"), show: (i) => !!i.enabled, help: "Empty means all TCP connections" },
+  { key: "exceptServices", label: "Services to leave alone", type: "list", only: true, options: names("services"), show: (i) => !!i.enabled },
+  { key: "exceptAddresses", label: "Addresses to leave alone", type: "list", only: true, options: names("addresses"), show: (i) => !!i.enabled },
+];
+
 // What belongs to one firewall is not part of a shared configuration.
 const shared = scope.kind === "shared";
 const shownLists = lists.filter((l) => !shared || l.key !== "lines");
 const shownSettings = settings.filter((f) => !shared || (f.key !== "defaultLines" && f.key !== "name")).map((f) => (shared ? { ...f, show: undefined } : f));
 
-type Open = { title: string; list?: List; item: Item; old?: string };
+type Open = { title: string; list?: List; acceleration?: boolean; item: Item; old?: string };
 
 export function Sdwan() {
   const draft = useDraft();
@@ -142,6 +150,11 @@ export function Sdwan() {
   const changeList = (list: List, f: (l: Item[]) => Item[]) => change((s) => void (s[list.key] = f([...((s[list.key] as Item[]) ?? [])])));
   const save = (item: Item) => {
     const { list, old } = open as Open;
+    if (open?.acceleration)
+      return change((s) => {
+        const a = Object.fromEntries(Object.entries(item).filter(([, v]) => v && !(Array.isArray(v) && !v.length)));
+        s.acceleration = Object.keys(a).length ? a : undefined;
+      });
     if (!list) return change((s) => shownSettings.forEach((f) => void (s[f.key] = item[f.key])));
     return changeList(list, (l) => {
       const i = l.findIndex((x) => x.name === old);
@@ -225,15 +238,30 @@ export function Sdwan() {
             </Table>
           </Panel>
         ))}
+        <Panel>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <div>
+              <h2 className="font-semibold">
+                Acceleration {config.sdwan?.acceleration?.enabled ? <Tag tone="good">on</Tag> : <Tag>off</Tag>}
+              </h2>
+              <p className="text-sm text-soft">Makes connections between sites faster on lines that are slow, long or lose packets</p>
+              {wrong(["acceleration"])}
+            </div>
+            <Button onClick={() => setOpen({ title: "Acceleration between sites", acceleration: true, item: (now.acceleration ?? {}) as Item })}>
+              <Pencil size={16} /> Change
+            </Button>
+          </div>
+          {!shared && <Accelerated />}
+        </Panel>
       </div>
       {open && (
         <Editor
           title={open.title}
-          fields={open.list?.fields ?? shownSettings}
+          fields={open.acceleration ? acceleration : (open.list?.fields ?? shownSettings)}
           initial={open.item}
           config={config}
           problems={problems}
-          path={open.list ? (open.old === undefined ? [] : ["sdwan", open.list.key, open.old]) : ["sdwan"]}
+          path={open.list ? (open.old === undefined ? [] : ["sdwan", open.list.key, open.old]) : open.acceleration ? ["sdwan", "acceleration"] : ["sdwan"]}
           keyField={open.list && "name"}
           taken={open.list && itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
           onClose={() => setOpen(null)}
@@ -241,6 +269,32 @@ export function Sdwan() {
         />
       )}
     </>
+  );
+}
+
+const amount = (bytes: number) => (bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+
+/** What is accelerated now. It follows the committed settings, not the draft. */
+function Accelerated() {
+  const live = useQuery({ queryKey: ["acceleration"], queryFn: () => take(client.GET("/status/acceleration")), refetchInterval: 2000 });
+  const s = live.data;
+  if (!s?.enabled) return null;
+  return (
+    <div className="space-y-3 border-t border-line px-5 py-4 text-sm">
+      {!s.running && <Notice tone="warn">It is not running. Connections pass without it.</Notice>}
+      <p className="flex flex-wrap items-center gap-1.5">
+        {s.sites.map((x) => (
+          <Tag key={x.name} tone={x.ready ? "good" : "plain"}>
+            {x.name}: {x.ready ? "takes part" : "off or not reachable"}
+          </Tag>
+        ))}
+      </p>
+      {s.running && (
+        <p className="text-soft tabular-nums">
+          {s.connections} connections open. Sent {amount(s.sent.bytes)} as {amount(s.sent.onLine)} on the line, received {amount(s.received.bytes)} as {amount(s.received.onLine)}.
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -91,8 +91,8 @@ func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) clear(ctx context.Context, ws []string) error {
-	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear guest <hardware address>, or clear ssh-host-key <server>"
-	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key", "guest"})
+	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear ssh-host-key <server>, clear guest <hardware address>, or clear container-data <container>"
+	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key", "container-data", "guest"})
 	if err != nil {
 		return errors.New(use)
 	}
@@ -113,6 +113,10 @@ func (c *CLI) clear(ctx context.Context, ws []string) error {
 	}
 	if what == "guest" {
 		r, err := c.Client.EndGuest(ctx, ws[1])
+		return read(r, err, nil)
+	}
+	if what == "container-data" {
+		r, err := c.Client.DeleteContainerData(ctx, ws[1])
 		return read(r, err, nil)
 	}
 	r, err := c.Client.ForgetSshHostKey(ctx, ws[1])
@@ -136,6 +140,7 @@ var clearCommands = []command{
 	{word: "guest", help: "Sign a guest device out", args: guestDevices},
 	leaf("connections", "End all tracked connections"),
 	leaf("decryption", "Try again to decrypt what refused it"),
+	{word: "container-data", help: "Delete for good what a container left behind", args: dataArg},
 	{word: "ssh-session", help: "End a session of the SSH bastion", args: bastionOptions(func(s api.BastionStatus) []Option {
 		var out []Option
 		for _, x := range s.Sessions {

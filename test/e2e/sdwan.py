@@ -8,11 +8,12 @@ systemd-networkd, and an internet between them.
 Each has a host inside: hq-in, west-in and south-in. In the internet,
 198.51.100.7 answers, and 198.51.100.9 is what the lines are measured with.
 """
-import glob, http.client, json, os, shutil, socket, statistics, subprocess, sys, time, traceback
-from __main__ import args, has_flowtable, listen, named, pings, reaches, seen_as, sh, spawn, tmp, wait
+import glob, http.client, json, os, shlex, shutil, socket, statistics, subprocess, sys, time, traceback
+from __main__ import args, bins, has_flowtable, listen, named, pings, reaches, seen_as, sh, spawn, tmp, wait
 
 NET = "inet"
 LAN = {"hq": "10.1.0", "west": "10.2.0", "south": "10.3.0"}
+LAN6 = {"hq": "fd00:1:", "west": "fd00:2:", "south": "fd00:3:"}
 LINES = {"hq": {"isp1": "198.18.1", "isp2": "198.18.2"}, "west": {"fiber": "198.18.3", "lte": "198.18.4"}, "south": {"dsl": "198.18.5"}}
 NS = [NET] + [n for s in LAN for n in (s, s + "-in")]
 here = os.path.dirname(os.path.abspath(__file__))
@@ -89,7 +90,7 @@ def start():
         sh(f"ip netns add {n}")
         sh("ip link set lo up", n)
         sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv6.conf.default.accept_dad=0 net.ipv6.conf.all.accept_dad=0", n)
-    for m in ("nft_hash", "nft_fib_inet", "wireguard", "sch_netem"):
+    for m in ("tcp_bbr", "nft_socket", "nft_tproxy", "nft_hash", "nft_fib_inet", "wireguard", "sch_netem"):
         sh(f"modprobe {m}", check=False)
     for a in ("198.51.100.7/32", "198.51.100.8/32", "198.51.100.9/32"):
         sh(f"ip addr add {a} dev lo", NET)
@@ -102,6 +103,7 @@ def start():
         sh(f"ip link add lan netns {s} type veth peer name eth0 netns {s}-in")
         sh(f"ip addr add {LAN[s]}.10/24 dev eth0", s + "-in"); sh("ip link set eth0 up", s + "-in")
         sh(f"ip route add default via {LAN[s]}.1", s + "-in")
+        sh(f"ip addr add {LAN6[s]}:10/64 dev eth0 nodad", s + "-in"); sh(f"ip -6 route add default via {LAN6[s]}:1", s + "-in")
         listen(s + "-in", 80, f"listen-{s}")
         for line in open(here + "/../../packaging/files/sysctl.conf"):
             if "=" in line and not line.startswith("#") and "conntrack_max" not in line and "netdev_max" not in line:
@@ -113,7 +115,7 @@ def start():
         def f(c):
             for i in c["interfaces"]:
                 if i["name"] == "lan":
-                    i.update(mode="static", addresses=[f"{LAN[s]}.1/24"])
+                    i.update(mode="static", addresses=[f"{LAN[s]}.1/24", f"{LAN6[s]}:1/64"])
                 else:
                     i.update(mode="static", addresses=[f"{LINES[s][i['name']]}.2/24"])
             named(c["zones"], "outside")["interfaces"] = [*LINES[s]]
@@ -133,9 +135,9 @@ def start():
         fw[s].commit(basic(s))
     keys = {s: fw[s].status()["publicKey"] for s in fw}
     sites = [
-        {"name": "hq", "publicKey": keys["hq"], "hub": 1, "networks": ["10.1.0.0/24"], "lines": [{"number": "1", "address": "198.18.1.2"}, {"number": "2", "address": "198.18.2.2"}]},
-        {"name": "west", "publicKey": keys["west"], "networks": ["10.2.0.0/24"], "lines": [{"number": "1"}, {"number": "2"}]},
-        {"name": "south", "publicKey": keys["south"], "networks": ["10.3.0.0/24"], "lines": [{"number": "1"}]},
+        {"name": "hq", "publicKey": keys["hq"], "hub": 1, "networks": ["10.1.0.0/24", "fd00:1::/64"], "lines": [{"number": "1", "address": "198.18.1.2"}, {"number": "2", "address": "198.18.2.2"}]},
+        {"name": "west", "publicKey": keys["west"], "networks": ["10.2.0.0/24", "fd00:2::/64"], "lines": [{"number": "1"}, {"number": "2"}]},
+        {"name": "south", "publicKey": keys["south"], "networks": ["10.3.0.0/24", "fd00:3::/64"], "lines": [{"number": "1"}]},
     ]
     for s in fw:
         fw[s].commit(lambda c: c["sdwan"].update(sites=sites))
@@ -148,7 +150,7 @@ def explain(e):
     """Adds the state of a firewall to a failure."""
     out = ["".join(traceback.format_exception(e))]
     for s in ("west", "hq"):
-        out.append(json.dumps(fw[s].status()))
+        out.append(json.dumps([fw[s].status(), fw[s].api("GET", "/status/acceleration")]))
         for cmd in ("ip rule", "ip route show table all proto 201", "wg show", "conntrack -L", "nft list ruleset", "ip -br address"):
             text = sh(cmd, s, check=False).stdout
             out.append(f"-- {s}: {cmd}\n" + text[-6000:])
@@ -340,6 +342,230 @@ def t_through_hub():
     assert seen_as("west-in", "198.51.100.7", 80) == "198.18.3.2"
 
 
+@explained
+def t_mobile_line():
+    "a 4G modem works as a line and as a backup, and traffic that must use another line never takes it"
+    if not (os.path.exists(f"{bins}/fakemodem") and shutil.which("dbus-daemon")):
+        raise RuntimeError("build fakemodem and install dbus-daemon first")
+    west = fw["west"]
+    before = west.api("GET", "/config/draft")["config"]
+    line = lambda to="198.51.100.7": seen_as("west-in", to, 80)
+    sh(f"ip link add wwan0 netns west type veth peer name west-cell netns {NET}")
+    sh("ip addr add 100.64.9.1/24 dev west-cell", NET); sh("ip link set west-cell up", NET)
+    modem = spawn([f"{bins}/fakemodem"], "west", "fakemodem-west")
+    def f(c):
+        c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"pin": "1234"}})
+        named(c["zones"], "outside")["interfaces"].append("wwan0")
+        c["addresses"].append({"name": "only-cell", "type": "static", "values": ["198.51.100.8"]})
+        c["policyRoutes"] = [{"name": "cell", "from": "inside", "destinations": ["only-cell"], "lines": ["cell"], "strict": True}]
+        c["sdwan"]["lines"].append({"name": "cell", "interface": "wwan0", "number": 3, "targets": ["198.51.100.9"]})
+        c["sdwan"]["defaultLines"] = ["fiber", "lte", "cell"]
+    west.commit(f)
+    wait(lambda: west.line("cell")["state"] == "up", "the mobile line", 60)
+    wait(lambda: line("198.51.100.8") == "100.64.9.2", "the policy route over the mobile line", 15)
+    assert line() == "198.18.3.2", line()
+    # A new data connection takes the address and all routes away for a moment.
+    modem.terminate(); modem.wait()
+    wait(lambda: west.line("cell")["state"] == "down", "the mobile line to fail", 30)
+    modem = spawn([f"{bins}/fakemodem"], "west", "fakemodem-west")
+    wait(lambda: west.line("cell")["state"] == "up" and line("198.51.100.8") == "100.64.9.2", "the mobile line again", 60)
+    cut("west-fiber"); cut("west-lte")
+    wait(lambda: line() == "100.64.9.2", "the mobile line to take over", 30)
+    cut("west-fiber", False); cut("west-lte", False)
+    wait(lambda: line() == "198.18.3.2", "the first line again", 30)
+    # Where SD-WAN does not decide, it takes over while a monitor is down. Nothing listens there.
+    def g(c):
+        c["sdwan"]["defaultLines"] = []
+        c["monitors"] = [{"name": "main", "type": "tcp", "target": "198.51.100.9", "port": 8199, "interface": "fiber", "intervalSeconds": 2, "failures": 2}]
+        named(c["interfaces"], "wwan0")["mobile"]["monitor"] = "main"
+        c["policyRoutes"] = [{"name": "never-cell", "from": "inside", "destinations": ["only-cell"], "gateway": "198.18.3.1", "strict": True}]
+    west.commit(g)
+    wait(lambda: line() == "100.64.9.2", "the takeover", 60)
+    assert line("198.51.100.8") == "198.18.3.2", "strict traffic left over the mobile connection"
+    assert reaches("west-in", "10.2.0.1", 443), "the firewall itself is out of reach"
+    west.commit(lambda c: (c.clear(), c.update(before)))
+    wait(lambda: line() == "198.18.3.2", "the main line", 30)
+    wait(lambda: all(t["measure"]["state"] == "up" for t in west.status()["tunnels"]), "the tunnels again", 60)
+    modem.terminate(); modem.wait()
+    sh("ip link del wwan0", "west")
+
+
+class Accelerated:
+    """Turns acceleration on at all sites, and off again."""
+    def __init__(self, **more):
+        self.more = more
+
+    def __enter__(self):
+        self.procs = {}
+        for s in fw:
+            fw[s].commit(lambda c: c["sdwan"].update(acceleration={"enabled": True, **self.more}))
+            self.run(s)
+        self.ready()
+        return self
+
+    def run(self, s):
+        os.makedirs(f"{fw[s].dir}/root/run/ngfw-accelerate", exist_ok=True)
+        self.procs[s] = spawn([f"{bins}/ngfw-accelerate", "-config", f"{fw[s].dir}/root/etc/ngfw/generated/accelerate.json",
+                               "-socket", f"{fw[s].dir}/root/run/ngfw-accelerate/control.sock"], s, f"accelerate-{s}")
+
+    def end(self, s):
+        self.procs[s].terminate(); self.procs[s].wait()
+
+    def ready(self):
+        wait(lambda: all(x["ready"] for s in fw for x in self.status(s)["sites"]) and all("sdw1" in (r := sh("nft list chain inet ngfw accelerated_sites", s).stdout) or "sdw0" in r for s in fw), "the proxies to find each other", 60)
+
+    def status(self, s):
+        return fw[s].api("GET", "/status/acceleration")
+
+    def totals(self):
+        time.sleep(2.5)  # the firewall asks its proxy once a second
+        return {s: self.status(s)["total"] for s in fw}
+
+    def __exit__(self, *_):
+        for s in fw:
+            self.end(s)
+            fw[s].commit(lambda c: c["sdwan"].pop("acceleration", None))
+
+
+digest = ("import hashlib,socketserver\n"
+          "class H(socketserver.StreamRequestHandler):\n"
+          " def handle(self):\n"
+          "  h=hashlib.sha256(); n=0\n"
+          "  while d := self.rfile.read(65536): h.update(d); n+=len(d); self.wfile.write(d)\n"
+          "  self.wfile.write(h.digest())\n"
+          "class S(socketserver.ThreadingTCPServer): allow_reuse_address=True; daemon_threads=True\n"
+          "S(('0.0.0.0',7100),H).serve_forever()\n")
+exchange = ("import hashlib,os,socket,sys,threading\n"
+            "n=int(sys.argv[2]); d=(os.urandom(n//2)+b'the same thing over and over '*(n//58)); s=socket.create_connection((sys.argv[1],7100),10); s.settimeout(50)\n"
+            "def send(): s.sendall(d); s.shutdown(1)\n"
+            "threading.Thread(target=send).start(); got=b''.join(iter(lambda: s.recv(65536), b''))\n"
+            "assert got == d + hashlib.sha256(d).digest(), (len(got), len(d))\n")
+serve = ("import os,socketserver\n"
+         "class H(socketserver.BaseRequestHandler):\n"
+         " def handle(self): self.request.sendall(os.urandom(int(self.request.recv(100))))\n"
+         "class S(socketserver.ThreadingTCPServer): allow_reuse_address=True; daemon_threads=True\n"
+         "S(('0.0.0.0',7200),H).serve_forever()\n")
+fetch = ("import socket,sys,time\n"
+         "s=socket.socket(); s.settimeout(100); t=time.time(); s.connect((sys.argv[1],7200)); s.sendall(sys.argv[2].encode()); n=0\n"
+         "while d := s.recv(1<<20): n+=len(d)\n"
+         "assert n == int(sys.argv[2]), n\n"
+         "print(time.time()-t)\n")
+
+
+def python(code, ns, *a):
+    return sh(f"{sys.executable} -c {shlex.quote(code)} " + " ".join(map(str, a)), ns, timeout=110).stdout
+
+
+@explained
+def t_acceleration():
+    "accelerated connections arrive whole with their own addresses, follow the policies, and go on without a proxy"
+    hq, west = fw["hq"], fw["west"]
+    spawn([sys.executable, "-c", digest], "hq-in", "digest")
+    wait(lambda: sh("ss -Hltn sport = :7100", "hq-in").stdout, "the server")
+    with Accelerated() as a:
+        def grows(sites, f):
+            before = a.totals()
+            got = f()
+            after = a.totals()
+            assert all(after[s] > before[s] for s in sites), ("not accelerated", before, after)
+            return got
+        assert grows(["west", "hq"], lambda: seen_as("west-in", "10.1.0.10", 80)) == "10.2.0.10"
+        assert grows(["west", "hq"], lambda: seen_as("hq-in", "10.2.0.10", 80)) == "10.1.0.10"
+        assert grows(["west", "hq", "south"], lambda: seen_as("west-in", "10.3.0.10", 80)) == "10.2.0.10", "through the hub"
+        assert grows(["west", "hq"], lambda: seen_as("hq-in", "fd00:2::10", 80)) == "fd00:1::10"
+        assert grows(["west", "hq", "south"], lambda: seen_as("west-in", "fd00:3::10", 80)) == "fd00:2::10", "IPv6 through the hub"
+        before = a.status("west")
+        for n in (1000, 6_000_000):
+            grows(["west", "hq"], lambda: python(exchange, "west-in", "10.1.0.10", n))
+        after = a.status("west")
+        for way in ("sent", "received"):
+            was, on = (after[way][k] - before[way][k] for k in ("bytes", "onLine"))
+            assert was > 6_000_000 and on < was * 0.6, (way, was, on)
+        assert "sdw0-fast" in sh("ip -br link", "west").stdout
+        assert seen_as("west-in", "198.51.100.7", 80) == "198.18.3.2", "the internet"
+        assert pings("west-in", "10.1.0.10")
+        # The far side still decides, and what it refuses does not get through.
+        def off(c): named(c["policies"], "sites-inside").update(disabled=True)
+        hq.commit(off)
+        assert not seen_as("west-in", "10.1.0.10", 80)
+        hq.commit(lambda c: named(c["policies"], "sites-inside").pop("disabled"))
+        assert seen_as("west-in", "10.1.0.10", 80) == "10.2.0.10"
+        def hub(c): named(c["policies"], "sites-sites").update(disabled=True)
+        hq.commit(hub)
+        assert not seen_as("west-in", "10.3.0.10", 80), "the hub refuses it"
+        hq.commit(lambda c: named(c["policies"], "sites-sites").pop("disabled"))
+        # Nobody else gets at the proxy, and tagged packets from inside do no harm.
+        assert not reaches("west-in", "10.2.0.1", 28010) and not reaches("inet", "198.18.3.2", 28010)
+        # Without the proxy here, and without the one there.
+        for s in ("west", "hq"):
+            a.end(s)
+            began = time.time()
+            wait(lambda: seen_as("west-in", "10.1.0.10", 80) == "10.2.0.10", "connections without the proxy of " + s, 15)
+            print(f"  back {time.time() - began:.1f} s after the proxy of {s} ended")
+            a.run(s)
+            a.ready()
+        grows(["west", "hq"], lambda: seen_as("west-in", "10.1.0.10", 80))
+        # What is left out stays out.
+        west.commit(lambda c: c["sdwan"]["acceleration"].update(exceptServices=["calls"]))
+        before = a.totals()
+        assert reaches("west-in", "10.1.0.10", 5060) and a.totals() == before
+        assert "10.1.0.10" not in sh("conntrack -L -w 2 -p tcp --dport 5060", "west", check=False).stdout
+    assert seen_as("west-in", "10.1.0.10", 80) == "10.2.0.10"
+    assert "sdw0-fast" not in sh("ip -br link", "west").stdout and "lookup 531" not in sh("ip rule", "west").stdout
+
+
+@explained
+def t_acceleration_speed():
+    "acceleration saves a round trip and is much faster when packets get lost"
+    spawn([sys.executable, "-c", serve], "hq-in", "serve")
+    wait(lambda: sh("ss -Hltn sport = :7200", "hq-in").stdout, "the server")
+    lines = [f"{s}-{l}" for s in ("hq", "west") for l in LINES[s]]
+    size = 3_000_000
+    def measure():
+        for l in lines:
+            sh(f"tc qdisc replace dev {l} root netem limit 10000 delay 200ms", NET)
+        small = statistics.median(float(python(fetch, "west-in", "10.1.0.10", 100)) for _ in range(3))
+        for l in lines:
+            sh(f"tc qdisc replace dev {l} root netem limit 10000 delay 30ms loss 1%", NET)
+        return small, float(python(fetch, "west-in", "10.1.0.10", size))
+    try:
+        plain = measure()
+        for l in lines:
+            sh(f"tc qdisc del dev {l} root", NET)
+        with Accelerated():
+            fast = measure()
+    finally:
+        for l in lines:
+            sh(f"tc qdisc del dev {l} root", NET, check=False)
+    print(f"  100 bytes over a line of 400 ms: {plain[0] * 1000:.0f} ms, accelerated {fast[0] * 1000:.0f} ms")
+    print(f"  {size / 1e6:.0f} MB with 60 ms and 1% loss: {size * 8e-6 / plain[1]:.1f} Mbit/s, accelerated {size * 8e-6 / fast[1]:.1f} Mbit/s")
+    assert fast[0] < plain[0] - 0.2 and fast[1] < plain[1] / 2
+
+
+@explained
+def t_acceleration_moves():
+    "accelerated connections go on when their line fails, also those that a policy route sent there"
+    west = fw["west"]
+    def route(c): c["policyRoutes"] = [{"name": "calls", "from": "inside", "services": ["calls"], "lines": ["fiber", "lte"]}]
+    west.commit(route)
+    with Accelerated() as a:
+        n = a.totals()["west"]
+        streams = [Stream("west-in", "10.1.0.10", 7000), Stream("west-in", "10.1.0.10", 5060), Stream("hq-in", "10.2.0.10", 7000)]
+        assert a.totals()["west"] == n + 3
+        cut("west-fiber")
+        try:
+            wait(lambda: west.line("fiber")["state"] == "down", "the line to count as down", 20)
+            wait(lambda: all(s.going() for s in streams), "the connections on the other line", 40)
+        finally:
+            cut("west-fiber", False)
+        wait(lambda: west.line("fiber")["state"] == "up", "the line", 20)
+        assert all(s.going() for s in streams)
+        print("  longest pauses:", [max(s.gaps()) for s in streams])
+        for s in streams:
+            s.stop()
+    west.commit(lambda c: c.pop("policyRoutes"))
+
+
 def stop():
     for f in fw.values():
         if f.networkd and f.networkd.poll() is None:
@@ -348,4 +574,4 @@ def stop():
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
 
 
-tests = (t_sites, t_line_down, t_quality, t_share, t_through_hub)
+tests = (t_sites, t_acceleration, t_acceleration_speed, t_acceleration_moves, t_line_down, t_quality, t_share, t_mobile_line, t_through_hub)

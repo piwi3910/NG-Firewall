@@ -133,17 +133,21 @@ func userContainer(c model.Config, x api.Container) object {
 		volumes = append(volumes, object{"name": name, "hostPath": object{"path": dir, "type": "DirectoryOrCreate"}})
 		mounts = append(mounts, object{"name": name, "mountPath": d})
 	}
+	security := object{
+		"privileged":     false,
+		"seccompProfile": object{"type": "RuntimeDefault"},
+		// Without it, a container cannot pretend to be another device.
+		"capabilities": object{"drop": []string{"NET_RAW"}},
+	}
+	if x.User != nil {
+		security["runAsUser"] = *x.User
+	}
 	container := object{
-		"name":         x.Name,
-		"image":        x.Image,
-		"env":          env,
-		"volumeMounts": mounts,
-		"securityContext": object{
-			"privileged":     false,
-			"seccompProfile": object{"type": "RuntimeDefault"},
-			// Without it, a container cannot pretend to be another device.
-			"capabilities": object{"drop": []string{"NET_RAW"}},
-		},
+		"name":            x.Name,
+		"image":           x.Image,
+		"env":             env,
+		"volumeMounts":    mounts,
+		"securityContext": security,
 	}
 	if l := model.List(x.Arguments); len(l) > 0 {
 		// Kubernetes replaces $(NAME) in arguments, others do not.
@@ -164,6 +168,13 @@ func userContainer(c model.Config, x api.Container) object {
 		a, _ := netip.ParseAddr(x.Address)
 		where = fmt.Sprintf("%s %s %s", x.Interface, netip.PrefixFrom(a, n.Bits()), gateway)
 	}
+	first := []object{}
+	if a, err := netip.ParseAddrPort(model.Str(x.WaitFor)); err == nil {
+		first = append(first, object{
+			"name": "wait", "image": render.PauseImage, "imagePullPolicy": "Never", "args": []string{"wait", a.Addr().String(), fmt.Sprint(a.Port())},
+			"securityContext": object{"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": object{"drop": []string{"ALL"}}},
+		})
+	}
 	return workload("StatefulSet", x.Name, UserNamespace, where, object{
 		"serviceName": x.Name,
 		// The manager removes a pod that is out of date. Kubernetes itself would
@@ -171,12 +182,15 @@ func userContainer(c model.Config, x api.Container) object {
 		"updateStrategy":      object{"type": "OnDelete"},
 		"podManagementPolicy": "Parallel",
 	}, object{
-		"hostUsers":                    false,
+		"hostUsers": false,
+		// Lets programs ping without raw sockets.
+		"securityContext":              object{"sysctls": []object{{"name": "net.ipv4.ping_group_range", "value": "0 65535"}}},
 		"automountServiceAccountToken": false,
 		"enableServiceLinks":           false,
 		"tolerations":                  always,
 		"dnsPolicy":                    "None",
 		"dnsConfig":                    object{"nameservers": []string{gateway}},
+		"initContainers":               first,
 		"containers":                   []object{container},
 		"volumes":                      volumes,
 	})

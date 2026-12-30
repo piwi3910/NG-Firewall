@@ -13,12 +13,16 @@ import (
 var (
 	containerRE = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$`)
 	imageRE     = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[0-9a-f]{64})?$`)
+	appRE       = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(/[a-z0-9]([a-z0-9-]*[a-z0-9])?)?$`)
 	settingRE   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,254}$`)
 )
 
 // PlatformInterface carries the address that Kubernetes uses on the firewall
 // itself. It is not connected to anything.
 const PlatformInterface = "ngfw-node"
+
+// ContainerName reports whether s can be the name of a container.
+func ContainerName(s string) bool { return containerRE.MatchString(s) }
 
 // Containers lists the containers of c.
 func Containers(c Config) []api.Container {
@@ -104,6 +108,17 @@ func (v *checker) containers() {
 			if slices.Contains(List(x.Volumes)[:n], d) {
 				v.add(p("volumes"), "%q is listed twice", d)
 			}
+		}
+		if x.App != nil && (len(*x.App) > 63 || !appRE.MatchString(*x.App)) {
+			v.add(p("app"), "%q is not the name of an app", *x.App)
+		}
+		if w := Str(x.WaitFor); w != "" {
+			if a, err := netip.ParseAddrPort(w); err != nil || !a.Addr().Is4() || a.Port() == 0 {
+				v.add(p("waitFor"), "%q is not an IPv4 address with a port, such as 192.168.50.11:5432", w)
+			}
+		}
+		if x.User != nil && (*x.User < 0 || *x.User > 65535) {
+			v.add(p("user"), "Use a number between 0 and 65535")
 		}
 		if x.MemoryMb != nil && (*x.MemoryMb < 16 || *x.MemoryMb > 1<<20) {
 			v.add(p("memoryMb"), "Use at least 16 MB")
