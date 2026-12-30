@@ -174,7 +174,12 @@ export function Policies() {
         nameField,
         descriptionField,
         { key: "from", label: "From zone", type: "choice", options: names("zones") },
-        { key: "to", label: "To zone", type: "choice", options: names("zones") },
+        {
+          key: "to",
+          label: "To zone",
+          type: "choice",
+          options: (c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }],
+        },
         { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
         {
           key: "users",
@@ -196,6 +201,15 @@ export function Policies() {
             { value: "reject", label: "Reject, and tell the sender" },
           ],
         },
+        {
+          key: "addSourceTo",
+          label: "Remember the source in",
+          type: "choice",
+          none: "Do not remember",
+          options: (c) => c.addresses.filter((a) => a.type === "dynamic").map((a) => ({ value: a.name })),
+          help: "Adds the sender to a dynamic object, for example to block port scanners for a day with another policy",
+        },
+        { key: "addSourceMinutes", label: "Remember for how many minutes", type: "number", placeholder: "60", show: (i) => Boolean(i.addSourceTo) },
         { key: "log", label: "Log new connections", type: "check" },
         disabledField,
       ]}

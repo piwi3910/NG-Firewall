@@ -67,7 +67,7 @@ export function Users() {
                 );
               },
             },
-            { head: "Last sign-in", cell: (i) => { const t = live.data?.find((u) => u.name === i.name)?.lastSignIn; return t ? when(t) : ""; } },
+            { head: "Last sign-in", cell: (i) => { const t = live.data?.find((u) => u.name === i.name)?.lastSignIn; return t ? when(t) : "—"; } },
           ]}
           fields={[
             nameField,
@@ -99,6 +99,7 @@ export function Users() {
       </div>
       <CollectionPage
         name="groups"
+        minor
         noun="group"
         title="Groups"
         about="Users with the same role or the same policies."
@@ -140,7 +141,7 @@ export function Devices() {
         about="Policies for a user apply to the devices listed here. This recognises a device and does not prove who uses it, because addresses can be faked."
         empty="No devices yet. Add one from the list of devices on your network below."
         fresh={() => ({ name: "" })}
-        columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
+        columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
         fields={fields}
       >
         <Panel title="On your network now" className="mt-6">
@@ -148,15 +149,15 @@ export function Devices() {
           <Table head={["Name", "User", "Interface", "Addresses", "Hardware address", ""]} empty="No device seen yet.">
             {(seen.data ?? []).map((d, i) => (
               <tr key={d.mac ?? i}>
-                <Cell>{d.device ?? d.hostname}</Cell>
+                <Cell>{d.device ?? d.hostname ?? "—"}</Cell>
                 <Cell>
-                  {d.user} {d.source && <Tag>{d.source}</Tag>}
+                  {d.user ?? "—"} {d.source && <Tag>{d.source}</Tag>}
                 </Cell>
                 <Cell>{d.interface}</Cell>
                 <Cell>
                   <Words of={d.addresses} />
                 </Cell>
-                <Cell>{d.mac}</Cell>
+                <Cell className="font-mono">{d.mac ?? "—"}</Cell>
                 <Cell className="w-0 py-1">
                   {operate && d.mac && !d.device && (
                     <Button look="quiet" onClick={() => setAdding({ name: (d.hostname ?? "").replace(/[^A-Za-z0-9_-]/g, "-").replace(/^[^A-Za-z]+/, "").slice(0, 31), macs: [d.mac] })}>
@@ -231,7 +232,7 @@ export function SignInSettings() {
       <div className="space-y-5">
         <Panel title="Settings">
           <form
-            className="max-w-2xl space-y-4 p-4"
+            className="max-w-2xl space-y-5 p-5"
             onSubmit={(e) => {
               e.preventDefault();
               const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== "" && v !== undefined && k !== "providers"));
@@ -280,7 +281,7 @@ export function SignInSettings() {
               </tr>
             ))}
           </Table>
-          <div className="flex flex-wrap gap-2 p-4">
+          <div className="flex flex-wrap gap-2 p-5">
             <Button onClick={() => setOpen({ item: { name: "google", label: "Google", type: "oidc", issuer: "https://accounts.google.com" }, at: -1 })}>
               <Plus size={16} /> Add Google
             </Button>
@@ -334,7 +335,7 @@ export function Audit() {
               <Cell>
                 {e.user} {e.token && <Tag>token {e.token}</Tag>}
               </Cell>
-              <Cell>{e.address ?? "console"}</Cell>
+              <Cell className={e.address ? "font-mono" : ""}>{e.address ?? "console"}</Cell>
               <Cell>
                 {e.action} {!e.ok && <Tag tone="bad">refused</Tag>}
                 {e.detail && <p className="text-xs break-words text-soft">{e.detail}</p>}

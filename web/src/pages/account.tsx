@@ -23,7 +23,7 @@ function Password() {
   return (
     <Panel title="Password">
       <form
-        className="space-y-4 p-4"
+        className="space-y-5 p-5"
         onSubmit={(e) => {
           e.preventDefault();
           change.mutate(undefined, { onSuccess: () => (setItem({}), setDone(true)) });
@@ -35,7 +35,7 @@ function Password() {
           <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setDone(false), setItem({ ...item, [f.key]: v }))} problems={f.key === "again" && item.again && differ ? ["The passwords differ"] : []} />
         ))}
         <div className="flex justify-end">
-          <Button look="main" type="submit" disabled={!item.current || !item.new || differ || change.isPending}>
+          <Button type="submit" disabled={!item.current || !item.new || differ || change.isPending}>
             Change password
           </Button>
         </div>
@@ -61,7 +61,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
   const input = <Input field={codeField} item={{ code }} config={none} onChange={(v) => setCode(String(v))} />;
   return (
     <Panel title="Second factor">
-      <div className="space-y-4 p-4">
+      <div className="space-y-5 p-5">
         {(error || off.error) && <Notice tone="bad">{error || off.error?.message}</Notice>}
         {recovery ? (
           <>
@@ -76,7 +76,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
           </>
         ) : setup ? (
           <form
-            className="space-y-4"
+            className="space-y-5"
             onSubmit={(e) => {
               e.preventDefault();
               void run(async () => setRecovery((await take(client.PUT("/two-factor", { body: { code } }))).codes));
@@ -96,7 +96,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
           </form>
         ) : on ? (
           <form
-            className="space-y-4"
+            className="space-y-5"
             onSubmit={(e) => {
               e.preventDefault();
               off.mutate(undefined, { onSuccess: () => setCode("") });
@@ -146,7 +146,7 @@ function Tokens({ user }: { user: string }) {
             <Cell>{t.name}</Cell>
             <Cell>{t.role ?? "yours"}</Cell>
             <Cell>{t.expires ? when(t.expires) : "never"}</Cell>
-            <Cell>{t.lastUsed ? when(t.lastUsed) : ""}</Cell>
+            <Cell>{t.lastUsed ? when(t.lastUsed) : "—"}</Cell>
             <Cell className="w-0 py-1">
               <IconButton label={`Delete ${t.name}`} disabled={drop.isPending} onClick={() => drop.mutate(t.name)}>
                 <Trash2 size={16} />
@@ -156,7 +156,7 @@ function Tokens({ user }: { user: string }) {
         ))}
       </Table>
       <form
-        className="space-y-4 border-t border-line p-4"
+        className="space-y-5 border-t border-line p-5"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate(undefined, { onSuccess: (t) => (setMade(t.token), setItem({})) });
@@ -173,7 +173,7 @@ function Tokens({ user }: { user: string }) {
           <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setMade(""), setItem({ ...item, [f.key]: v }))} />
         ))}
         <div className="flex justify-end">
-          <Button look="main" type="submit" disabled={!item.name || add.isPending}>
+          <Button type="submit" disabled={!item.name || add.isPending}>
             Make token
           </Button>
         </div>

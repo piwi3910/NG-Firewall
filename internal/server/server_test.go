@@ -16,11 +16,12 @@ import (
 
 type nothing struct{}
 
-func (nothing) Check(context.Context, render.Rendered) error      { return nil }
-func (nothing) Rules(context.Context, render.Rendered) error      { return nil }
-func (nothing) Apply(context.Context, render.Rendered) error      { return nil }
-func (nothing) ApplyFiles(context.Context, render.Rendered) error { return nil }
-func (nothing) UpdateSets(context.Context, string) error          { return nil }
+func (nothing) Check(context.Context, render.Rendered) error       { return nil }
+func (nothing) Rules(context.Context, render.Rendered) error       { return nil }
+func (nothing) Apply(context.Context, render.Rendered) error       { return nil }
+func (nothing) ApplyFiles(context.Context, render.Rendered) error  { return nil }
+func (nothing) Elements(context.Context, string) ([]string, error) { return nil, nil }
+func (nothing) UpdateSets(context.Context, string) error           { return nil }
 
 type client struct {
 	t *testing.T

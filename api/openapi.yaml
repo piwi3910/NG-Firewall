@@ -1243,7 +1243,7 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this policy }
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
-        to: { type: string, x-ref: [zones], default: '', description: Zone where the traffic leaves }
+        to: { type: string, x-ref: [zones], x-cli-values: [firewall], default: '', description: 'Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone' }
         sources:
           type: array
           x-cli-name: source
@@ -1273,6 +1273,17 @@ components:
           enum: [allow, deny, reject]
           default: deny
           description: Deny drops silently, reject tells the sender
+        addSourceTo:
+          type: string
+          x-cli-name: add-source-to
+          x-ref: [addresses]
+          description: Dynamic address object that remembers the source of matching traffic, a few seconds later
+        addSourceMinutes:
+          type: integer
+          x-cli-name: add-source-minutes
+          minimum: 1
+          maximum: 525600
+          description: How long the source is remembered after its last matching connection. Empty means 60
         log: { type: boolean, description: Write a log entry for each new connection }
     SourceNat:
       type: object

@@ -31,11 +31,12 @@ import (
 
 type nothing struct{}
 
-func (nothing) Check(context.Context, render.Rendered) error      { return nil }
-func (nothing) Rules(context.Context, render.Rendered) error      { return nil }
-func (nothing) Apply(context.Context, render.Rendered) error      { return nil }
-func (nothing) ApplyFiles(context.Context, render.Rendered) error { return nil }
-func (nothing) UpdateSets(context.Context, string) error          { return nil }
+func (nothing) Check(context.Context, render.Rendered) error       { return nil }
+func (nothing) Rules(context.Context, render.Rendered) error       { return nil }
+func (nothing) Apply(context.Context, render.Rendered) error       { return nil }
+func (nothing) ApplyFiles(context.Context, render.Rendered) error  { return nil }
+func (nothing) Elements(context.Context, string) ([]string, error) { return nil, nil }
+func (nothing) UpdateSets(context.Context, string) error           { return nil }
 
 var hash, _ = passwd.Hash("long enough pw")
 
@@ -224,9 +225,9 @@ func TestSAML(t *testing.T) {
 		user   string
 		reason string
 	}{
-		"a user":           {key: signer, email: "pascal@example.com", user: "pascal"},
-		"a group":          {key: signer, email: "ann@example.com", groups: []string{"it"}, user: "ann@example.com"},
-		"a stranger":       {key: signer, email: "eve@example.com", reason: "not-allowed"},
+		"a user":            {key: signer, email: "pascal@example.com", user: "pascal"},
+		"a group":           {key: signer, email: "ann@example.com", groups: []string{"it"}, user: "ann@example.com"},
+		"a stranger":        {key: signer, email: "eve@example.com", reason: "not-allowed"},
 		"a wrong signature": {key: other, email: "pascal@example.com", reason: "failed"},
 	} {
 		t.Run(name, func(t *testing.T) {

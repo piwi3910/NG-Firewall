@@ -266,6 +266,30 @@ def t_dynamic():
     api("POST", "/objects/bad/entries", {"add": ["1.1.1.1 }; flush ruleset"]}, want=(422,))
 
 
+def t_scanner():
+    "policies to the firewall itself decide first, and can remember a scanner and block it everywhere"
+    def f(c):
+        c["addresses"].append({"name": "scanners", "type": "dynamic"})
+        c["services"].append({"name": "telnet", "protocol": "tcp", "ports": ["23"]})
+        c["policies"][:0] = [
+            {"name": "drop-scanners", "from": "guest", "to": "firewall", "sources": ["scanners"], "action": "deny"},
+            {"name": "drop-scanners-out", "from": "guest", "to": "outside", "sources": ["scanners"], "action": "deny"},
+            {"name": "trap", "from": "guest", "to": "firewall", "services": ["telnet"], "action": "deny", "addSourceTo": "scanners", "addSourceMinutes": 5},
+            {"name": "guest-admin", "from": "guest", "to": "firewall", "services": ["web"], "action": "allow"},
+            {"name": "lan-admin", "from": "inside", "to": "firewall", "services": ["web"], "action": "reject"}]
+    admin = lambda ns, a: reaches(ns, a, 443, timeout=1)
+    commit(f)
+    assert admin("guest", "192.168.20.1") and reaches("guest", "203.0.113.1") and not admin("lan", "192.168.1.1")
+    reaches("guest", "192.168.20.1", 23, timeout=1)
+    wait(lambda: not admin("guest", "192.168.20.1"), "the scanner to be blocked", 30)
+    assert not reaches("guest", "203.0.113.1") and reaches("lan", "203.0.113.1")
+    st = {o["name"]: o for o in api("GET", "/objects")}
+    assert st["scanners"]["count"] == 1, st["scanners"]
+    api("PUT", "/objects/scanners/entries", {"entries": []})
+    wait(lambda: admin("guest", "192.168.20.1"), "the block to end", 30)
+    commit(lambda c: c.update(policies=[p for p in c["policies"] if p["name"] not in ("drop-scanners", "drop-scanners-out", "trap", "guest-admin", "lan-admin")]))
+
+
 def t_feed():
     "a downloaded list is used in policies"
     d = tempfile.mkdtemp(dir=tmp)
@@ -286,14 +310,18 @@ def t_users():
         c["users"] += [{"name": "kid"}, {"name": "dad"}]
         c["groups"].append({"name": "children", "members": ["kid"]})
         c["devices"].append({"name": "tablet", "user": "kid", "macs": ["02:00:00:00:00:99"]})
-        c["policies"].insert(0, {"name": "bedtime", "from": "inside", "to": "outside", "users": ["children"], "action": "reject"})
+        c["policies"].insert(0, {"name": "bedtime", "from": "inside", "to": "outside", "users": ["children"], "action": "reject", "addSourceTo": "caught"})
+        c["addresses"].append({"name": "caught", "type": "dynamic"})
         c["policies"].insert(0, {"name": "dad-only", "from": "inside", "to": "guest", "users": ["dad"], "services": ["http"], "action": "allow"})
     commit(f)
+    caught = lambda: next(o for o in api("GET", "/objects") if o["name"] == "caught").get("count", 0)
     assert reaches("lan", "203.0.113.1"), "matched without a known user"
     assert not reaches("lan", "192.168.20.10"), "allowed without a known user"
+    assert caught() == 0, "remembered a source that is not a user"
     def dev(c): c["devices"][0]["macs"] = [mac]
     commit(dev)
     assert not reaches("lan", "203.0.113.1") and not reaches("lan", "2001:db8:1::1"), "not matched by hardware address"
+    wait(lambda: caught() > 0, "the source of a matched user to be remembered", 30)
     assert any(d.get("user") == "kid" and d.get("device") == "tablet" for d in api("GET", "/status/devices"))
     def moved(c): c["devices"][0].update(user="dad", macs=[], addresses=["192.168.1.10"])
     commit(moved)
@@ -449,7 +477,7 @@ try:
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
     chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_feed, t_users, t_invalid, t_going_back, t_existing):
+    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_feed, t_users, t_invalid, t_going_back, t_existing):
         if chosen(t):
             test(t)
     if not chosen(t_fast):

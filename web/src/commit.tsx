@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { type Change, client, take, useAction, useDraft, useRights, useStatus } from "./api";
-import { Button, Dialog, Notice } from "./ui";
+import { Button, Check, Dialog, Notice } from "./ui";
 
 const signs = { added: "+", removed: "−", changed: "~", moved: "↕" };
 const colors = { added: "text-good", removed: "text-bad", changed: "text-warn", moved: "text-warn" };
@@ -15,9 +15,9 @@ export function Changes({ list, none }: { list: Change[]; none: string }) {
             {signs[c.kind]}
           </span>
           <div className="min-w-0">
-            <p className="font-medium break-words">{c.path.join(" › ")}</p>
+            <p className="font-mono text-sm break-words">{c.path.join(" › ")}</p>
             {(c.before !== undefined || c.after !== undefined) && (
-              <p className="break-words">
+              <p className="mt-0.5 text-sm break-words">
                 {c.before !== undefined && <del className="text-soft">{c.before}</del>}
                 {c.before !== undefined && c.after !== undefined && " → "}
                 {c.after}
@@ -73,20 +73,20 @@ function Review({ onClose }: { onClose: () => void }) {
         )}
         <Changes list={seen.changes} none="The draft has no changes." />
         <div>
-          <label htmlFor="comment" className="mb-1 block font-medium">
+          <label htmlFor="comment" className="mb-2 block text-sm font-medium text-ink-2">
             Comment
           </label>
           <input id="comment" className="field" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What is this change for?" />
         </div>
         <div>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" className="size-4 accent-accent" checked={timed} onChange={(e) => setTimed(e.target.checked)} />
+          <div className="flex items-center gap-2.5">
+            <Check aria-label="Go back by itself unless I confirm" checked={timed} onChange={(e) => setTimed(e.target.checked)} />
             <span>
               Go back by itself unless I confirm within{" "}
               <input type="number" aria-label="Minutes to confirm" min={1} max={60} required={timed} disabled={!timed} className="field mx-1 inline-block w-16 px-2 py-1" value={minutes} onChange={(e) => setMinutes(e.target.valueAsNumber)} /> minutes
             </span>
-          </label>
-          <p className="mt-1 pl-6 text-xs text-soft">Protects you if the change cuts off your own access.</p>
+          </div>
+          <p className="mt-1 pl-[26px] text-xs text-soft">Protects you if the change cuts off your own access.</p>
         </div>
         <div className="flex justify-between gap-2 border-t border-line pt-4">
           <Button look="danger" disabled={discard.isPending || seen.changes.length === 0} onClick={() => discard.mutate(undefined, { onSuccess: onClose })}>
@@ -129,7 +129,7 @@ export function CommitBar() {
   return (
     <>
       {until && (
-        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-5 py-2.5">
+        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-5 py-2.5 md:px-9">
           <p>
             <strong className="text-warn">Is everything still working?</strong> The previous version returns in <Countdown until={until} />.
             {(confirm.error ?? back.error) && <span className="ml-2 text-bad">{(confirm.error ?? back.error)?.message}</span>}
@@ -145,7 +145,7 @@ export function CommitBar() {
         </div>
       )}
       {!until && n > 0 && (
-        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-5 py-2.5">
+        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-5 py-2.5 md:px-9">
           <p>
             <strong>
               {n} uncommitted {n === 1 ? "change" : "changes"}

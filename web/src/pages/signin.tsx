@@ -59,15 +59,15 @@ export function SignIn() {
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <form
-        className="w-full max-w-sm space-y-4 rounded-lg border border-line bg-panel p-6"
+        className="az-card w-full max-w-md space-y-5 p-8 max-sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
           void send();
         }}
       >
         <div className="flex items-center gap-3">
-          <img src="/icon.svg" alt="" className="size-9" />
-          <h1 className="text-lg font-semibold">{first ? "Set up NG Firewall" : "NG Firewall"}</h1>
+          <img src="/icon.svg" alt="" className="size-10" />
+          <h1 className="font-display text-2xl leading-tight font-semibold tracking-[-0.035em]">{first ? "Set up NG Firewall" : "NG Firewall"}</h1>
         </div>
         {(error || setup.error) && <Notice tone="bad">{error || setup.error?.message}</Notice>}
         {setup.data && (
@@ -75,7 +75,7 @@ export function SignIn() {
             {fields.map((f) => (
               <Input key={f.key} field={f} item={item} config={{} as Config} onChange={(v) => setItem({ ...item, [f.key]: v })} />
             ))}
-            <Button look="main" type="submit" className="w-full" disabled={busy}>
+            <Button look="main" type="submit" className="az-btn--lg w-full" disabled={busy}>
               {first ? "Set password and sign in" : "Sign in"}
             </Button>
             {!first &&
