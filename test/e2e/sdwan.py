@@ -371,11 +371,9 @@ def t_mobile_line():
     wait(lambda: line() == "100.64.9.2", "the mobile line to take over", 30)
     cut("west-fiber", False); cut("west-lte", False)
     wait(lambda: line() == "198.18.3.2", "the first line again", 30)
-    # Without SD-WAN it takes over while a monitor is down. Nothing listens there.
+    # Where SD-WAN does not decide, it takes over while a monitor is down. Nothing listens there.
     def g(c):
-        del c["sdwan"]
-        c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
-        c["policies"] = [p for p in c["policies"] if "sites" not in (p["from"], p["to"])]
+        c["sdwan"]["defaultLines"] = []
         c["monitors"] = [{"name": "main", "type": "tcp", "target": "198.51.100.9", "port": 8199, "interface": "fiber", "intervalSeconds": 2, "failures": 2}]
         named(c["interfaces"], "wwan0")["mobile"]["monitor"] = "main"
         c["policyRoutes"] = [{"name": "never-cell", "from": "inside", "destinations": ["only-cell"], "gateway": "198.18.3.1", "strict": True}]
