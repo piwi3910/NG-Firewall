@@ -8,7 +8,7 @@ all: web test deb
 generate:
 	go tool oapi-codegen --config internal/api/oapi.yaml api/openapi.yaml
 	cd web && npm run generate
-	cd operator && go tool controller-gen object crd paths=./v1alpha1 output:object:dir=v1alpha1 output:crd:stdout | sed 1d > deploy/crd.yaml
+	cd operator && go mod tidy && go tool controller-gen object crd paths=./v1alpha1 output:object:dir=v1alpha1 output:crd:stdout | sed 1d > deploy/crd.yaml
 
 web:
 	cd web && npm ci && npm run build
