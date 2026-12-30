@@ -39,6 +39,9 @@ var (
 	ErrCodeNeeded = errors.New("enter the code from your authenticator app")
 	// ErrDisabled is returned to a disabled user who knows the password.
 	ErrDisabled = errors.New("this user is turned off")
+	// ErrNotAllowed is returned to a user of an outside service who has the
+	// right password, but no place on this firewall.
+	ErrNotAllowed = errors.New("this account may not sign in here. Ask an administrator of the firewall")
 	// ErrSetupCode is returned for a wrong setup code.
 	ErrSetupCode = errors.New("the setup code is not correct. The console of the firewall shows it")
 	// ErrSetupDone is returned when an administrator exists already.
@@ -67,6 +70,7 @@ type Caller struct {
 type session struct {
 	user     string
 	provider string
+	account  bool     // the user was in the configuration
 	groups   []string // of this configuration, given by the outside service
 	password [32]byte // changes when the password does, which ends the session
 	expires  time.Time
@@ -193,27 +197,45 @@ func (a *Auth) SetPassword(name, password string) error {
 	return a.engine.EditUser(name, func(u *api.User) error { u.Password = &h; return nil })
 }
 
-// Check verifies a password and, for users who have one, the code of the
-// second factor. The VPN and other services can use it as well.
-func (a *Auth) Check(addr, name, password, code string) error {
-	if err := a.CheckPassword(addr, name, password); err != nil {
-		return err
+// Check verifies a password, here or at an LDAP or RADIUS service, and for
+// users who have one the code of the second factor. The VPN and other services
+// can use it as well.
+func (a *Auth) Check(addr, name, password, code string) (Login, error) {
+	l := Login{User: name}
+	c := a.engine.View()
+	u, _ := model.User(c, name)
+	if model.Str(u.Password) != "" || !slices.ContainsFunc(model.Providers(c), model.Directory) {
+		if err := a.CheckPassword(addr, name, password); err != nil {
+			return l, err
+		}
+	} else {
+		if err := a.blocked(addr); err != nil {
+			return l, err
+		}
+		who, wrong, err := a.directories(name, password)
+		if wrong {
+			a.failure(addr)
+		}
+		if err != nil {
+			return l, err
+		}
+		l = who
+		u, _ = model.User(c, l.User)
 	}
-	u, _ := model.User(a.engine.View(), name)
 	if model.Bool(u.Disabled) {
-		return ErrDisabled
+		return l, ErrDisabled
 	}
 	if model.Str(u.TwoFactor) == "" {
-		return nil
+		return l, nil
 	}
 	if code == "" {
-		return ErrCodeNeeded
+		return l, ErrCodeNeeded
 	}
 	if !a.checkCode(u, code) {
 		a.failure(addr)
-		return ErrWrong
+		return l, ErrWrong
 	}
-	return nil
+	return l, nil
 }
 
 // CheckPassword verifies only the password.
@@ -255,8 +277,8 @@ func (a *Auth) checkCode(u api.User, code string) bool {
 }
 
 // Open starts a session for a user who passed Check.
-func (a *Auth) Open(addr, name string) (token string, expires time.Time) {
-	return a.open(session{user: name}, addr)
+func (a *Auth) Open(addr string, l Login) (token string, expires time.Time) {
+	return a.open(session{user: l.User, provider: l.Provider, groups: l.Groups}, addr)
 }
 
 func (a *Auth) open(s session, addr string) (string, time.Time) {
@@ -265,7 +287,8 @@ func (a *Auth) open(s session, addr string) (string, time.Time) {
 	if h := model.Int(c.SignIn.SessionHours); h > 0 {
 		hours = h
 	}
-	u, _ := model.User(c, s.user)
+	u, known := model.User(c, s.user)
+	s.account = known
 	s.password = sha256.Sum256([]byte(model.Str(u.Password)))
 	s.expires = time.Now().Add(time.Duration(hours) * time.Hour)
 	if ip, err := netip.ParseAddr(addr); err == nil {
@@ -285,6 +308,10 @@ func (s session) caller(c model.Config) (Caller, bool) {
 	u, known := model.User(c, s.user)
 	out := Caller{Name: s.user, Provider: s.provider, Expires: s.expires, Account: known}
 	if !time.Now().Before(s.expires) || model.Bool(u.Disabled) {
+		return out, false
+	}
+	// Somebody else may have got the name since.
+	if known != s.account {
 		return out, false
 	}
 	if s.provider == "" {
@@ -553,9 +580,10 @@ func HTTPStatus(err error) (int, bool) {
 	for code, list := range map[int][]error{
 		http.StatusTooManyRequests:     {ErrBlocked},
 		http.StatusUnauthorized:        {ErrWrong, ErrCodeNeeded},
-		http.StatusForbidden:           {ErrDisabled, ErrSetupCode},
+		http.StatusForbidden:           {ErrDisabled, ErrNotAllowed, ErrSetupCode},
 		http.StatusConflict:            {ErrSetupDone, ErrNoTwoFactor, ErrTokenExists},
 		http.StatusNotFound:            {ErrNoToken, ErrNoProvider, engine.ErrNoUser},
+		http.StatusServiceUnavailable:  {ErrDirectory},
 		http.StatusUnprocessableEntity: {passwd.ErrLength},
 	} {
 		for _, e := range list {

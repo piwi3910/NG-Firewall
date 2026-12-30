@@ -222,14 +222,20 @@ func (e PolicyAction) Valid() bool {
 
 // Defines values for ProviderType.
 const (
-	ProviderTypeOidc ProviderType = "oidc"
-	ProviderTypeSaml ProviderType = "saml"
+	ProviderTypeLdap   ProviderType = "ldap"
+	ProviderTypeOidc   ProviderType = "oidc"
+	ProviderTypeRadius ProviderType = "radius"
+	ProviderTypeSaml   ProviderType = "saml"
 )
 
 // Valid indicates whether the value is a known member of the ProviderType enum.
 func (e ProviderType) Valid() bool {
 	switch e {
+	case ProviderTypeLdap:
+		return true
 	case ProviderTypeOidc:
+		return true
+	case ProviderTypeRadius:
 		return true
 	case ProviderTypeSaml:
 		return true
@@ -926,7 +932,16 @@ type Problem struct {
 
 // Provider defines model for Provider.
 type Provider struct {
-	// Certificate SAML - certificate of the service on one line. Not needed with a metadata address
+	// BaseDn LDAP - where to look for users and groups, such as dc=example,dc=com
+	BaseDn *string `json:"baseDn,omitempty"`
+
+	// BindPassword LDAP - password of that account
+	BindPassword *string `json:"bindPassword,omitempty"`
+
+	// BindUser LDAP - account that may look for users. Empty means without an account
+	BindUser *string `json:"bindUser,omitempty"`
+
+	// Certificate SAML - certificate of the service on one line. Not needed with a metadata address. LDAP - certificate of the authority that signed the one of the server
 	Certificate *string `json:"certificate,omitempty"`
 
 	// ClientId OpenID Connect - identifier the service gave this firewall
@@ -962,17 +977,26 @@ type Provider struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
+	// Secret RADIUS - secret shared with the server
+	Secret *string `json:"secret,omitempty"`
+
+	// Server LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812
+	Server *string `json:"server,omitempty"`
+
 	// SsoUrl SAML - sign-in address of the service. Not needed with a metadata address
 	SsoUrl *string `json:"ssoUrl,omitempty"`
 
 	// TrustEmail OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address
 	TrustEmail *bool `json:"trustEmail,omitempty"`
 
-	// Type OpenID Connect, such as Google, or SAML
+	// Type OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
 	Type ProviderType `json:"type"`
+
+	// UserAttribute LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others
+	UserAttribute *string `json:"userAttribute,omitempty"`
 }
 
-// ProviderType OpenID Connect, such as Google, or SAML
+// ProviderType OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
 type ProviderType string
 
 // RecoveryCodes defines model for RecoveryCodes.

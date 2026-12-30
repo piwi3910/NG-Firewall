@@ -181,7 +181,7 @@ export function Devices() {
 const kind = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 const providerFields: Field[] = [
   { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" },
-  { key: "label", label: "Text on the button", placeholder: "Google" },
+  { key: "label", label: "Text on the button", placeholder: "Google", show: kind("oidc", "saml") },
   {
     key: "type",
     label: "Type",
@@ -189,6 +189,8 @@ const providerFields: Field[] = [
     options: () => [
       { value: "oidc", label: "OpenID Connect, such as Google" },
       { value: "saml", label: "SAML" },
+      { value: "ldap", label: "LDAP or Active Directory" },
+      { value: "radius", label: "RADIUS" },
     ],
   },
   { key: "issuer", label: "Address of the service", placeholder: "https://accounts.google.com", show: kind("oidc") },
@@ -197,10 +199,16 @@ const providerFields: Field[] = [
   { key: "metadataUrl", label: "Metadata address", help: "If the service has none, fill in the next three instead", show: kind("saml") },
   { key: "entityId", label: "Entity ID", show: kind("saml") },
   { key: "ssoUrl", label: "Sign-in address", show: kind("saml") },
-  { key: "certificate", label: "Certificate", show: kind("saml") },
-  { key: "domains", label: "Accept only these mail domains", type: "list", placeholder: "example.com" },
+  { key: "server", label: "Address of the server", placeholder: "ldaps://dc1.example.com", help: "For LDAP it starts with ldaps:// or ldap://, and passwords are always encrypted. For RADIUS a name or IP address, with a port if it is not 1812", show: kind("ldap", "radius") },
+  { key: "secret", label: "Shared secret", type: "password", show: kind("radius") },
+  { key: "baseDn", label: "Where to look for users", placeholder: "dc=example,dc=com", show: kind("ldap") },
+  { key: "bindUser", label: "Account that may look for users", placeholder: "firewall@example.com", show: kind("ldap") },
+  { key: "bindPassword", label: "Password of that account", type: "password", show: kind("ldap") },
+  { key: "userAttribute", label: "Attribute with the user name", help: "Empty means sAMAccountName for Active Directory and uid for others", show: kind("ldap") },
+  { key: "certificate", label: "Certificate", help: "For LDAP only needed if your own authority signed the certificate of the server", show: kind("saml", "ldap") },
+  { key: "domains", label: "Accept only these mail domains", type: "list", placeholder: "example.com", show: kind("oidc", "saml") },
   { key: "defaultGroup", label: "Everyone it accepts joins", type: "choice", none: "No group: only users and groups named here can sign in", options: (c) => c.groups.map((g) => ({ value: g.name })) },
-  { key: "groupsClaim", label: "Name of the list of groups", placeholder: "groups" },
+  { key: "groupsClaim", label: "Name of the list of groups", placeholder: "groups", show: kind("oidc", "saml") },
   { key: "trustEmail", label: "Accept mail addresses that are not marked as verified", type: "check", help: "Only for a service whose users cannot choose their own address", show: kind("oidc") },
   { key: "disabled", label: "Turn off without deleting", type: "check" },
 ];
@@ -252,7 +260,7 @@ export function SignInSettings() {
           </form>
         </Panel>
         <Panel title="Outside services">
-          <Table head={["Name", "Type", "Give this address to the service", ""]} empty="None. People sign in with a password on this firewall.">
+          <Table head={["Name", "Type", "Address", ""]} empty="None. People sign in with a password on this firewall.">
             {list.map((p, i) => (
               <tr key={p.name} className={p.disabled ? "opacity-55" : ""}>
                 <Cell>
@@ -265,9 +273,9 @@ export function SignInSettings() {
                       </p>
                     ))}
                 </Cell>
-                <Cell>{p.type === "saml" ? "SAML" : "OpenID Connect"}</Cell>
+                <Cell>{{ oidc: "OpenID Connect", saml: "SAML", ldap: "LDAP", radius: "RADIUS" }[p.type]}</Cell>
                 <Cell>
-                  <code className="break-all">{`${base}/api/v1/sign-in/${p.name}/${p.type === "saml" ? "metadata" : "callback"}`}</code>
+                  {p.server ? <code className="break-all">{p.server}</code> : <>Give it <code className="break-all">{`${base}/api/v1/sign-in/${p.name}/${p.type === "saml" ? "metadata" : "callback"}`}</code></>}
                 </Cell>
                 <Cell className="w-0 py-1">
                   <div className="flex justify-end">

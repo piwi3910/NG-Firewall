@@ -973,11 +973,11 @@ export interface components {
             /** @description Do not offer this service */
             disabled?: boolean;
             /**
-             * @description OpenID Connect, such as Google, or SAML
+             * @description OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
              * @default oidc
              * @enum {string}
              */
-            type: "oidc" | "saml";
+            type: "oidc" | "saml" | "ldap" | "radius";
             /** @description OpenID Connect - address of the service, such as https://accounts.google.com */
             issuer?: string;
             /** @description OpenID Connect - identifier the service gave this firewall */
@@ -993,8 +993,26 @@ export interface components {
             entityId?: string;
             /** @description SAML - sign-in address of the service. Not needed with a metadata address */
             ssoUrl?: string;
-            /** @description SAML - certificate of the service on one line. Not needed with a metadata address */
+            /** @description SAML - certificate of the service on one line. Not needed with a metadata address. LDAP - certificate of the authority that signed the one of the server */
             certificate?: string;
+            /** @description LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812 */
+            server?: string;
+            /** @description LDAP - where to look for users and groups, such as dc=example,dc=com */
+            baseDn?: string;
+            /** @description LDAP - account that may look for users. Empty means without an account */
+            bindUser?: string;
+            /**
+             * Format: password
+             * @description LDAP - password of that account
+             */
+            bindPassword?: string;
+            /** @description LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others */
+            userAttribute?: string;
+            /**
+             * Format: password
+             * @description RADIUS - secret shared with the server
+             */
+            secret?: string;
             /** @description Claim or attribute that lists the groups of a user. Empty means groups */
             groupsClaim?: string;
             /** @description OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address */

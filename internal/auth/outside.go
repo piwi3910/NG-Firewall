@@ -79,7 +79,7 @@ func (o *outside) http() *http.Client {
 func (a *Auth) Options() []api.SignInOption {
 	out := []api.SignInOption{}
 	for _, p := range model.Providers(a.engine.View()) {
-		if model.Bool(p.Disabled) {
+		if model.Bool(p.Disabled) || model.Directory(p) {
 			continue
 		}
 		label := model.Str(p.Label)
@@ -94,7 +94,7 @@ func (a *Auth) Options() []api.SignInOption {
 func (a *Auth) provider(name string) (p api.Provider, base string, err error) {
 	c := a.engine.View()
 	for _, p := range model.Providers(c) {
-		if p.Name == name && !model.Bool(p.Disabled) {
+		if p.Name == name && !model.Bool(p.Disabled) && !model.Directory(p) {
 			return p, strings.TrimRight(model.Str(c.SignIn.Url), "/"), nil
 		}
 	}
