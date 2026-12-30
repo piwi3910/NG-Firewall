@@ -140,7 +140,7 @@ def modules(con, token):
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
     except RuntimeError:
         print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token))
-        con.run("/usr/lib/ngfw/platform/k3s kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/k3s kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
+        con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
         con.run("journalctl -u ngfw-platform -u ngfwd -n 40 --no-pager -o cat | cut -c1-300")
         raise
     _, after = con.run("nft list ruleset | grep -c '^table'; iptables-save 2>/dev/null | wc -l")

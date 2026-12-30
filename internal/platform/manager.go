@@ -293,9 +293,9 @@ func (m *Manager) image(ctx context.Context, mod module) error {
 		return nil
 	}
 	ctr := func(args ...string) ([]byte, error) {
-		args = append([]string{"ctr", "-a", "/run/k3s/containerd/containerd.sock", "-n", "k8s.io", "images"}, args...)
+		args = append([]string{"-a", "/run/k3s/containerd/containerd.sock", "-n", "k8s.io", "images"}, args...)
 		var bad bytes.Buffer
-		cmd := exec.CommandContext(ctx, render.PlatformBin+"/k3s", args...)
+		cmd := exec.CommandContext(ctx, render.PlatformBin+"/ctr", args...)
 		cmd.Stderr = &bad
 		out, err := cmd.Output()
 		if err != nil {
