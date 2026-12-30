@@ -26,8 +26,8 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 export function Interfaces() {
   const live = useInterfaces();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", wireguard: "WireGuard", ipsec: "IPsec" };
-  const onVpnPage = is("wireguard", "ipsec");
+  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale" };
+  const onVpnPage = is("wireguard", "ipsec", "tailscale");
   return (
     <CollectionPage
       name="interfaces"

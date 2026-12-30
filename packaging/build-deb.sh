@@ -14,6 +14,15 @@ for cmd in ngfwd ngfw; do
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
 		-ldflags "-s -w -X main.version=$version" -o "$root/$dir/$cmd" "./cmd/$cmd"
 done
+# What a firewall has no use for stays out.
+omit=
+for t in ace appconnectors aws bird capture cli clientupdate cloud completion debugportmapper doctor drive kube \
+	linuxdnsfight networkmanager outboundproxy peerapiclient posture relayserver resolved serve ssh synology syspolicy \
+	systray taildrop tap tpm wakeonlan webbrowser webclient; do omit=$omit,ts_omit_$t; done
+mkdir -p "$root/usr/lib/ngfw"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C tailscale build -trimpath -buildvcs=false -tags "${omit#,}" \
+	-ldflags "-s -w" -o "$root/usr/lib/ngfw/tailscaled" tailscale.com/cmd/tailscaled
+install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" "$root/usr/share/doc/ngfw/tailscale.txt"
 install -d "$root/usr/share/ngfw" "$root/etc/ngfw" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/ngfw/web"
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
@@ -21,6 +30,7 @@ install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
+install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/60-ngfw.conf"
 install -Dm644 packaging/files/modules.conf "$root/usr/lib/modules-load.d/ngfw.conf"
 install -Dm644 api/openapi.yaml "$root/usr/share/doc/ngfw/openapi.yaml"
 install -Dm644 LICENSE "$root/usr/share/doc/ngfw/copyright"

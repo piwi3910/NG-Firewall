@@ -1,6 +1,7 @@
 package render
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -21,6 +22,13 @@ const (
 	IPsecCert    = SwanctlDir + "/x509/ngfw-vpn.pem"
 	IPsecKey     = SwanctlDir + "/private/ngfw-vpn.pem"
 	IPsecUnit    = "ngfw-ipsec.service"
+)
+
+// Files of the Tailscale service.
+const (
+	TailscaleUnit = "ngfw-tailscale.service"
+	TailscaleFile = GeneratedDir + "/tailscale.json"
+	TailscaleEnv  = GeneratedDir + "/tailscale.env"
 )
 
 // VPN is what tunnels need besides files.
@@ -56,6 +64,10 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 	r.VPN.Clients = map[string]string{}
 	for _, i := range c.Interfaces {
 		switch {
+		case i.Type == api.InterfaceTypeTailscale:
+			r.Files[TailscaleFile] = File{Content: tailscale(c, i), Mode: 0o600}
+			r.Files[TailscaleEnv] = File{Content: fmt.Sprintf("%sINTERFACE=%s\nPORT=%d\n", header, i.Name, model.TailscalePort), Mode: 0o644}
+			r.Units = append(r.Units, Unit{Name: TailscaleUnit, Files: []string{TailscaleFile, TailscaleEnv}})
 		case i.Type == api.InterfaceTypeWireguard:
 			r.VPN.Wireguard = append(r.VPN.Wireguard, i.Name)
 			r.Files[WireguardFile(i.Name)] = File{Content: wireguard(c, i), Mode: 0o600}
@@ -92,6 +104,8 @@ func vpnInput(c model.Config) []string {
 	ipsec := false
 	for _, i := range c.Interfaces {
 		switch i.Type {
+		case api.InterfaceTypeTailscale:
+			out = append(out, fmt.Sprintf("udp dport %d accept", model.TailscalePort))
 		case api.InterfaceTypeWireguard:
 			if p := model.Wireguard(i).ListenPort; p != nil {
 				out = append(out, fmt.Sprintf("udp dport %d accept", *p))
@@ -158,6 +172,26 @@ func wireguard(c model.Config, i api.Interface) string {
 		}
 	}
 	return b.String()
+}
+
+// tailscale writes the configuration file of tailscaled. It must leave the
+// rules, the DNS settings and the source addresses alone: those are ours.
+func tailscale(c model.Config, i api.Interface) string {
+	t := model.Tailscale(i)
+	networks := append([]string{}, model.List(t.Networks)...)
+	x := map[string]any{
+		"Version": "alpha0", "Hostname": c.System.Hostname, "NetfilterMode": "off",
+		"acceptDNS": false, "acceptRoutes": model.Bool(t.AcceptRoutes), "AdvertiseRoutes": networks,
+		"AdvertiseExitNode": model.Bool(t.ExitNode), "DisableSNAT": true, "NoStatefulFiltering": true,
+	}
+	if k := model.Str(t.AuthKey); k != "" {
+		x["AuthKey"] = k
+	}
+	if u := model.Str(t.ServerUrl); u != "" {
+		x["ServerURL"] = u
+	}
+	b, _ := json.MarshalIndent(x, "", "  ")
+	return string(b) + "\n"
 }
 
 func confQuote(s string) string {

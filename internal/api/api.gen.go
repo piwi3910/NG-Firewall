@@ -157,6 +157,7 @@ const (
 	InterfaceTypeEthernet  InterfaceType = "ethernet"
 	InterfaceTypeIpsec     InterfaceType = "ipsec"
 	InterfaceTypePppoe     InterfaceType = "pppoe"
+	InterfaceTypeTailscale InterfaceType = "tailscale"
 	InterfaceTypeVlan      InterfaceType = "vlan"
 	InterfaceTypeWireguard InterfaceType = "wireguard"
 )
@@ -171,6 +172,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeIpsec:
 		return true
 	case InterfaceTypePppoe:
+		return true
+	case InterfaceTypeTailscale:
 		return true
 	case InterfaceTypeVlan:
 		return true
@@ -751,6 +754,9 @@ type Interface struct {
 	// Password PPPoE password. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
+	// Tailscale Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
+	Tailscale *TailscaleSettings `json:"tailscale,omitempty"`
+
 	// Type A physical port, an interface built on top of others, or a VPN tunnel
 	Type InterfaceType `json:"type"`
 
@@ -1288,6 +1294,24 @@ type System struct {
 	Hostname string `json:"hostname"`
 }
 
+// TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
+type TailscaleSettings struct {
+	// AcceptRoutes Use the networks that other devices offer
+	AcceptRoutes *bool `json:"acceptRoutes,omitempty"`
+
+	// AuthKey Key from the Tailscale admin page. Without one an administrator signs in at the address that the status shows
+	AuthKey *string `json:"authKey,omitempty"`
+
+	// ExitNode Offer other devices to use the internet through this firewall
+	ExitNode *bool `json:"exitNode,omitempty"`
+
+	// Networks Networks behind this firewall that the Tailscale network can reach. Approve them there too
+	Networks *[]string `json:"networks,omitempty"`
+
+	// ServerUrl Address of your own coordination server, such as https://headscale.example.com. Empty means Tailscale
+	ServerUrl *string `json:"serverUrl,omitempty"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	// Expires Last moment it works, such as 2027-12-31T00:00:00Z
@@ -1459,15 +1483,21 @@ type VpnPeerStatus struct {
 
 // VpnStatus defines model for VpnStatus.
 type VpnStatus struct {
+	// Addresses Addresses that the Tailscale network gave this firewall
+	Addresses *[]string `json:"addresses,omitempty"`
+
 	// Error Why the state is not known
-	Error     *string         `json:"error,omitempty"`
-	Interface string          `json:"interface"`
-	Peers     []VpnPeerStatus `json:"peers"`
+	Error     *string `json:"error,omitempty"`
+	Interface string  `json:"interface"`
+
+	// LoginUrl Open this address to add the firewall to the Tailscale network
+	LoginUrl *string         `json:"loginUrl,omitempty"`
+	Peers    []VpnPeerStatus `json:"peers"`
 
 	// PublicKey Key that WireGuard peers need for this firewall
 	PublicKey *string `json:"publicKey,omitempty"`
 
-	// Type wireguard or ipsec
+	// Type wireguard, ipsec or tailscale
 	Type string `json:"type"`
 }
 

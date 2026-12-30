@@ -68,6 +68,12 @@ func (c *CLI) showVPN(ctx context.Context) error {
 		if t.Error != nil {
 			fmt.Fprintf(c.Out, "PROBLEM: %s\n", *t.Error)
 		}
+		if t.LoginUrl != nil {
+			fmt.Fprintf(c.Out, "Sign in at: %s\n", *t.LoginUrl)
+		}
+		if t.Addresses != nil {
+			fmt.Fprintf(c.Out, "Addresses: %s\n", strings.Join(*t.Addresses, ", "))
+		}
 		c.table(func(w io.Writer) {
 			fmt.Fprintln(w, "PEER\tSTATE\tFROM\tADDRESSES\tSINCE\tRECEIVED\tSENT")
 			for _, p := range t.Peers {

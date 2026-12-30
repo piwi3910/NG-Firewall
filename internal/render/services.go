@@ -128,6 +128,11 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=xfrm\n\n[Xfrm]\nInterfaceId=%d\nIndependent=yes\n", header, i.Name, model.TunnelID(i.Name))
 			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
 		}
+		if i.Type == api.InterfaceTypeTailscale {
+			// Without a file, networkd could apply one that is not ours.
+			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name + "\n\n[Link]\nUnmanaged=yes\n", Mode: 0o644}
+			continue
+		}
 		var b strings.Builder
 		p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 		b.WriteString(header)

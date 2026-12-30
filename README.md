@@ -82,6 +82,11 @@ fw# commit
 - IPsec devices must trust the certificate of the firewall:
   `show vpn-certificate`, or the button on the VPN page. Windows only offers old
   algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
+- `set interface ts0 type tailscale mode none` joins a Tailscale network, or one
+  with a coordination server of your own such as Headscale. Without an auth key,
+  `show vpn` and the VPN page show where to sign in. Its traffic passes the
+  policies of the firewall as well as the rules of that network. It is slower
+  than the other two, because it does not run in the kernel.
 - Networks behind a peer or site get a route by themselves, except 0.0.0.0/0.
 
 ## Development

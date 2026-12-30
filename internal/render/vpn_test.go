@@ -107,3 +107,17 @@ func TestTunnelPortsAndRoutes(t *testing.T) {
 		t.Errorf("routes: %s", s)
 	}
 }
+
+func TestTailscaleLeavesOurSettingsAlone(t *testing.T) {
+	c := model.Config{System: api.System{Hostname: "fw"}, Interfaces: []api.Interface{{Name: "ts0", Type: api.InterfaceTypeTailscale, Mode: api.InterfaceModeNone,
+		Tailscale: &api.TailscaleSettings{AuthKey: model.Ptr("tskey-1"), Networks: &[]string{"192.168.1.0/24"}}}}}
+	r := files(c)
+	f := r.Files[TailscaleFile]
+	has(t, "tailscale", f.Content, `"NetfilterMode": "off"`, `"acceptDNS": false`, `"DisableSNAT": true`, `"AuthKey": "tskey-1"`, `"192.168.1.0/24"`, `"acceptRoutes": false`)
+	if f.Mode != 0o600 {
+		t.Errorf("the key can be read by others: %o", f.Mode)
+	}
+	if len(r.Units) != 1 || r.Units[0].Name != TailscaleUnit {
+		t.Errorf("units: %+v", r.Units)
+	}
+}

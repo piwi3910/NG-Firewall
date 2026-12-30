@@ -118,6 +118,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	s.VPN.Vici = sys.Root + "/run/charon.vici"
+	s.VPN.Tailscale = sys.Root + "/run/ngfw-tailscale/tailscaled.sock"
 	e.Start(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)

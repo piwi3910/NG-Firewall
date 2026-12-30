@@ -34,7 +34,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+      - run: |
+          CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+          CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
       - run: |
           sudo chmod 666 /dev/kvm
           docker build -q -t ngfw-test test/e2e

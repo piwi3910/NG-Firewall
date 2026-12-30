@@ -30,6 +30,8 @@ const (
 type Monitor struct {
 	// Vici is the control socket of strongSwan.
 	Vici string
+	// Tailscale is the control socket of tailscaled.
+	Tailscale string
 
 	mu     sync.Mutex
 	looked map[string]time.Time // last lookup of each name
@@ -118,6 +120,8 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 				st.Error = model.Ptr(ipsecErr.Error())
 			}
 			st.Peers = ipsecPeers(c, i, sas)
+		case api.InterfaceTypeTailscale:
+			m.tailscaleStatus(ctx, &st)
 		default:
 			continue
 		}
@@ -130,7 +134,9 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 // policies about users. Both protocols refuse packets with another source.
 func (m *Monitor) Users(ctx context.Context, c model.Config) []identity.Entry {
 	var out []identity.Entry
-	if !slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return model.Tunnel(i.Type) }) {
+	if !slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool {
+		return i.Type == api.InterfaceTypeWireguard || i.Type == api.InterfaceTypeIpsec
+	}) {
 		return nil
 	}
 	for _, t := range m.Status(ctx, c) {
@@ -277,6 +283,9 @@ func ipsecPeers(c model.Config, i api.Interface, sas []sa) []api.VpnPeerStatus {
 // endpoint, while they are not connected.
 func (m *Monitor) Follow(ctx context.Context, c model.Config) {
 	for _, i := range c.Interfaces {
+		if i.Type == api.InterfaceTypeTailscale && model.Str(model.Tailscale(i).AuthKey) == "" {
+			m.askToSignIn(ctx)
+		}
 		if i.Type != api.InterfaceTypeWireguard {
 			continue
 		}

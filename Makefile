@@ -19,6 +19,7 @@ test:
 # Checks real traffic between network namespaces. Needs root.
 e2e:
 	CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
 	python3 test/e2e/run.py --ngfwd build/ngfwd
 
 deb:

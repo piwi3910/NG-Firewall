@@ -8,6 +8,7 @@ import (
 	"hash/fnv"
 	"net"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -17,7 +18,7 @@ import (
 // Tunnel reports whether t is a VPN tunnel. Such an interface has no link
 // layer, so routes lead into it without a gateway.
 func Tunnel(t api.InterfaceType) bool {
-	return t == api.InterfaceTypeWireguard || t == api.InterfaceTypeIpsec
+	return t == api.InterfaceTypeWireguard || t == api.InterfaceTypeIpsec || t == api.InterfaceTypeTailscale
 }
 
 // Wireguard returns the WireGuard settings of i, never nil.
@@ -51,6 +52,17 @@ func Clients(i api.Interface) []api.IpsecClient {
 	}
 	return nil
 }
+
+// Tailscale returns the Tailscale settings of i, never nil.
+func Tailscale(i api.Interface) api.TailscaleSettings {
+	if i.Tailscale == nil {
+		return api.TailscaleSettings{}
+	}
+	return *i.Tailscale
+}
+
+// TailscalePort is the UDP port that other Tailscale devices connect to.
+const TailscalePort = 41641
 
 // ForUsers reports whether an IPsec interface is for people, not for a site.
 func ForUsers(i api.Interface) bool {
@@ -182,10 +194,13 @@ func (v *checker) servers(list []string, path []string) {
 func (v *checker) vpn() {
 	ports := map[int]string{53: "DNS", 67: "DHCP", 123: "NTP"}
 	ids := map[uint32]string{}
-	users := ""
+	users, tailscale := "", ""
 	for _, i := range v.c.Interfaces {
 		if i.Type == api.InterfaceTypeIpsec {
 			ports[500], ports[4500] = i.Name, i.Name
+		}
+		if i.Type == api.InterfaceTypeTailscale {
+			ports[TailscalePort] = i.Name
 		}
 	}
 	routed := map[netip.Prefix]string{} // the firewall makes one route to each
@@ -206,7 +221,16 @@ func (v *checker) vpn() {
 		if i.Ipsec != nil && i.Type != api.InterfaceTypeIpsec {
 			v.add(at("ipsec"), "Only an interface of the type ipsec has these settings")
 		}
+		if i.Tailscale != nil && i.Type != api.InterfaceTypeTailscale {
+			v.add(at("tailscale"), "Only an interface of the type tailscale has these settings")
+		}
 		switch i.Type {
+		case api.InterfaceTypeTailscale:
+			if tailscale != "" {
+				v.add(at(), "%s is already a Tailscale interface. Only one can be", tailscale)
+			}
+			tailscale = i.Name
+			v.tailscale(i)
 		case api.InterfaceTypeWireguard:
 			v.wireguard(i, ports, route)
 		case api.InterfaceTypeIpsec:
@@ -297,6 +321,23 @@ func (v *checker) wireguard(i api.Interface, ports map[int]string, route func(ne
 			route(n, i, pp("networks"))
 		}
 	}
+}
+
+func (v *checker) tailscale(i api.Interface) {
+	t := Tailscale(i)
+	at := func(f string) []string { return []string{"interfaces", i.Name, f} }
+	if i.Mode != api.InterfaceModeNone || len(List(i.Addresses)) > 0 {
+		v.add(at("mode"), "Set the mode to none. The Tailscale network assigns the address")
+	}
+	if i.Mtu != nil {
+		v.add(at("mtu"), "Tailscale chooses the MTU itself")
+	}
+	if u := Str(t.ServerUrl); u != "" {
+		if p, err := url.Parse(u); err != nil || p.Scheme != "https" && p.Scheme != "http" || p.Hostname() == "" {
+			v.add([]string{"interfaces", i.Name, "tailscale", "serverUrl"}, "Enter an address such as https://headscale.example.com")
+		}
+	}
+	v.networks(List(t.Networks), []string{"interfaces", i.Name, "tailscale", "networks"})
 }
 
 func (v *checker) vpnUser(user *string, path []string) {

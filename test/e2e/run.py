@@ -19,6 +19,7 @@ args = ap.parse_args()
 tmp = tempfile.mkdtemp(prefix="ngfw-e2e-")
 os.chmod(tmp, 0o755)
 procs, passed, failed, skipped = [], [], [], []
+bins = os.path.dirname(os.path.abspath(args.ngfwd))
 
 
 def sh(cmd, ns=None, check=True, timeout=30):
@@ -94,8 +95,8 @@ def skip(what, why):
 def wait(cond, what, seconds=10):
     end = time.time() + seconds
     while time.time() < end:
-        if cond():
-            return
+        if got := cond():
+            return got
         time.sleep(0.1)
     raise RuntimeError("timed out waiting for " + what)
 
@@ -601,7 +602,7 @@ secrets { ike { secret = "shared \\"secret\\" #1" } }
                 "role": "users", "serverName": "203.0.113.2", "addressPool": "10.9.0.0/24", "localNetworks": ["192.168.1.0/24"]}})
             c["policies"].append({"name": "people-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"}) if not any(p["name"] == "vpn-web" for p in c["policies"]) else None
         edit(g)
-        client = api("POST", "/vpn/people/clients", {"name": "pascal"})
+        client = api("POST", "/vpn/people/clients", {"name": "anna"})
         commit(lambda c: None)
         xfrm_interface("people"); sh("ip addr add 10.9.0.1/24 dev people", "fw")
         os.makedirs(f"{road}/etc/swanctl/x509ca", exist_ok=True)
@@ -624,13 +625,72 @@ secrets { eap { id = "%(username)s"
         ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "20"); assert ok, out
         assert seen_as("road", "192.168.1.10", 80) == "10.9.0.2", out
         assert not reaches("road", "192.168.1.10", 8443)
-        p = vpn_peer("people", "pascal")
+        p = vpn_peer("people", "anna")
         assert p["connected"] and p["addresses"] == ["10.9.0.2"], p
         commit(lambda c: named(c["interfaces"], "people")["ipsec"].update(clients=[]))
         assert not reaches("road", "192.168.1.10"), "a removed client is still connected"
         ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "10"); assert not ok, "a removed client can sign in"
         commit(lambda c: drop_tunnel(c, "people"))
         sh("ip link del people", "fw")
+    finally:
+        for p in running:
+            p.terminate()
+
+
+def tailscale_api(directory, method, path):
+    c = http.client.HTTPConnection("local-tailscaled.sock", timeout=10)
+    c.sock = socket.socket(socket.AF_UNIX); c.sock.settimeout(10); c.sock.connect(f"{directory}/tailscaled.sock")
+    c.request(method, "/localapi/v0/" + path)
+    r = c.getresponse(); data = r.read()
+    assert r.status < 300, (path, r.status, data)
+    return json.loads(data) if data else None
+
+
+def tailscaled(ns, interface, config, directory):
+    """Starts the service like the unit does."""
+    os.makedirs(directory, exist_ok=True)
+    p = spawn([f"{bins}/tailscaled", "--no-logs-no-support", f"--tun={interface}", "--port=41641", f"--config={config}",
+               f"--statedir={directory}/state", f"--socket={directory}/tailscaled.sock"], ns, f"tailscaled-{ns}")
+    wait(lambda: os.path.exists(f"{directory}/tailscaled.sock"), "tailscaled", 30)
+    return p
+
+
+def t_tailscale():
+    "a Tailscale device reaches what a policy allows and nothing else"
+    setup_road()
+    control = "http://198.51.100.65:8090"
+    running = [spawn([f"{bins}/testcontrol", "198.51.100.65:8090"], "wan", "testcontrol")]
+    sign_in = lambda url: sh(f"{sys.executable} -c 'import urllib.request as u; print(u.urlopen(\"{url}\").read().decode())'", "wan").stdout
+    try:
+        def f(c):
+            add_tunnel(c, {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": control, "networks": ["192.168.1.0/24"]}}, "tailnet")
+            c["policies"].append({"name": "tailnet-web", "from": "tailnet", "to": "inside", "services": ["http"], "action": "allow"})
+        commit(f)
+        running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/ngfw/generated/tailscale.json", f"{tmp}/root/run/ngfw-tailscale"))
+        status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "ts0")
+        url = wait(lambda: status().get("loginUrl"), "the address to sign in", 60)
+        assert "not signed in" in status()["error"], status()
+        assert "true" in sign_in(url)
+        wait(lambda: status().get("addresses") and not status().get("error"), "the firewall to join", 30)
+
+        # A device somewhere else, which accepts the networks of others.
+        road = f"{tmp}/road-tailscale"
+        json.dump({"Version": "alpha0", "Hostname": "phone", "ServerURL": control, "acceptRoutes": True, "acceptDNS": False}, open(f"{tmp}/phone.json", "w"))
+        running.append(tailscaled("road", "ts0", f"{tmp}/phone.json", road))
+        wait(lambda: tailscale_api(road, "GET", "status")["BackendState"] == "NeedsLogin", "the device", 30)
+        tailscale_api(road, "POST", "login-interactive")
+        sign_in(wait(lambda: tailscale_api(road, "GET", "status")["AuthURL"], "the sign-in of the device", 30))
+        wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
+        phone = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
+        assert seen_as("road", "192.168.1.10", 80) == phone, "the address of the device is hidden"
+        assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
+        assert not reaches("road", "192.168.1.1", 443) and not reaches("road", status()["addresses"][0], 443), "the firewall itself"
+        assert not reaches("lan", phone), "the way back needs its own policy"
+        p = named(status()["peers"], "phone")
+        assert p["connected"] and p["endpoint"].startswith("198.51.100.66:") and p["rxBytes"], p
+        assert "tailscale" not in sh("nft list ruleset", "fw").stdout.lower().replace("tailnet", ""), "tailscaled changed the rules"
+        commit(lambda c: drop_tunnel(c, "ts0"))
+        assert not any(s["interface"] == "ts0" for s in api("GET", "/status/vpn"))
     finally:
         for p in running:
             p.terminate()
@@ -689,6 +749,11 @@ try:
     for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_monitor, t_feed, t_users, t_invalid, t_going_back, t_existing, t_wireguard, t_ipsec):
         if chosen(t):
             test(t)
+    if chosen(t_tailscale):
+        if os.path.exists(f"{bins}/tailscaled") and os.path.exists(f"{bins}/testcontrol"):
+            test(t_tailscale)
+        else:
+            skip(t_tailscale.__doc__, "tailscaled and testcontrol are not next to ngfwd")
     if not chosen(t_fast):
         pass
     elif fast:

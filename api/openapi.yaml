@@ -978,7 +978,12 @@ components:
       required: [interface, type, peers]
       properties:
         interface: { type: string }
-        type: { type: string, description: wireguard or ipsec }
+        type: { type: string, description: 'wireguard, ipsec or tailscale' }
+        addresses:
+          type: array
+          description: Addresses that the Tailscale network gave this firewall
+          items: { type: string }
+        loginUrl: { type: string, description: Open this address to add the firewall to the Tailscale network }
         publicKey: { type: string, description: Key that WireGuard peers need for this firewall }
         error: { type: string, description: Why the state is not known }
         peers:
@@ -1267,7 +1272,7 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, wireguard, ipsec]
+          enum: [ethernet, vlan, bridge, pppoe, wireguard, ipsec, tailscale]
           default: ethernet
           description: A physical port, an interface built on top of others, or a VPN tunnel
         parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
@@ -1296,6 +1301,20 @@ components:
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
         wireguard: { $ref: '#/components/schemas/WireguardSettings' }
         ipsec: { $ref: '#/components/schemas/IpsecSettings' }
+        tailscale: { $ref: '#/components/schemas/TailscaleSettings' }
+    TailscaleSettings:
+      type: object
+      description: Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
+      properties:
+        authKey: { type: string, format: password, x-cli-name: auth-key, description: Key from the Tailscale admin page. Without one an administrator signs in at the address that the status shows }
+        serverUrl: { type: string, x-cli-name: server-url, description: 'Address of your own coordination server, such as https://headscale.example.com. Empty means Tailscale' }
+        networks:
+          type: array
+          x-cli-name: network
+          description: Networks behind this firewall that the Tailscale network can reach. Approve them there too
+          items: { type: string }
+        exitNode: { type: boolean, x-cli-name: exit-node, description: Offer other devices to use the internet through this firewall }
+        acceptRoutes: { type: boolean, x-cli-name: accept-routes, description: Use the networks that other devices offer }
     WireguardSettings:
       type: object
       description: Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel

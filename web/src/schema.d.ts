@@ -904,8 +904,12 @@ export interface components {
         };
         VpnStatus: {
             interface: string;
-            /** @description wireguard or ipsec */
+            /** @description wireguard, ipsec or tailscale */
             type: string;
+            /** @description Addresses that the Tailscale network gave this firewall */
+            addresses?: string[];
+            /** @description Open this address to add the firewall to the Tailscale network */
+            loginUrl?: string;
             /** @description Key that WireGuard peers need for this firewall */
             publicKey?: string;
             /** @description Why the state is not known */
@@ -1119,7 +1123,7 @@ export interface components {
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "wireguard" | "ipsec";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "wireguard" | "ipsec" | "tailscale";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
@@ -1145,6 +1149,23 @@ export interface components {
             mtu?: number;
             wireguard?: components["schemas"]["WireguardSettings"];
             ipsec?: components["schemas"]["IpsecSettings"];
+            tailscale?: components["schemas"]["TailscaleSettings"];
+        };
+        /** @description Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes */
+        TailscaleSettings: {
+            /**
+             * Format: password
+             * @description Key from the Tailscale admin page. Without one an administrator signs in at the address that the status shows
+             */
+            authKey?: string;
+            /** @description Address of your own coordination server, such as https://headscale.example.com. Empty means Tailscale */
+            serverUrl?: string;
+            /** @description Networks behind this firewall that the Tailscale network can reach. Approve them there too */
+            networks?: string[];
+            /** @description Offer other devices to use the internet through this firewall */
+            exitNode?: boolean;
+            /** @description Use the networks that other devices offer */
+            acceptRoutes?: boolean;
         };
         /** @description Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel */
         WireguardSettings: {

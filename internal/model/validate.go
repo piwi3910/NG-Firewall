@@ -527,6 +527,8 @@ func (v *checker) routes(ifaces map[string]api.Interface, addrs map[string]api.A
 			ref(v, ifaces, "interface", out, p("interface"))
 			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) {
 				v.add(p("interface"), "Only a VPN tunnel can be used without a gateway")
+			} else if ok && i.Type == api.InterfaceTypeTailscale {
+				v.add(p("interface"), "Tailscale makes its own routes. Turn on accept-routes on %s instead", out)
 			}
 			if r.Gateway != "" {
 				v.add(p("gateway"), "Give a gateway or an interface, not both")
