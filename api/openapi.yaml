@@ -4085,7 +4085,7 @@ components:
         snmp: { $ref: '#/components/schemas/Snmp' }
     LogKind:
       type: string
-      enum: [policy, ips, web, system, audit, connection]
+      enum: [policy, ips, threat, web, system, audit, connection]
     LogServer:
       type: object
       required: [name, host, protocol]
@@ -4100,7 +4100,7 @@ components:
         kinds:
           type: array
           x-cli-name: kind
-          description: 'What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
+          description: 'What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
           items: { $ref: '#/components/schemas/LogKind' }
     FlowCollector:
       type: object

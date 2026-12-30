@@ -128,6 +128,29 @@ func TestSyslogOverTLS(t *testing.T) {
 	})
 }
 
+// A server that chooses nothing gets blocked threats too.
+func TestThreat(t *testing.T) {
+	l, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	m := start(t, api.Telemetry{LogServers: &[]api.LogServer{{Name: "siem", Host: "127.0.0.1", Port: port(l.LocalAddr()), Protocol: api.LogServerProtocolUdp}}})
+	e := denied("203.0.113.9")
+	e.Kind, e.Policy = api.EventKindThreat, nil
+	e.List, e.Listed = model.Ptr("spamhaus"), model.Ptr(api.EventListedSource)
+	m.Event(e)
+	b := make([]byte, 2000)
+	_ = l.SetReadDeadline(time.Now().Add(10 * time.Second))
+	n, _, err := l.ReadFrom(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(b[:n]); !strings.HasPrefix(s, "<133>1 ") || !strings.HasSuffix(s, " threat - action=deny source=203.0.113.9 destination_port=22 list=spamhaus listed=source") {
+		t.Error(s)
+	}
+}
+
 func TestNothingWaits(t *testing.T) {
 	m := start(t, api.Telemetry{LogServers: &[]api.LogServer{{Name: "away", Host: "127.0.0.1", Port: model.Ptr(1), Protocol: api.LogServerProtocolTcp}}})
 	for range keepLogs + 50 {

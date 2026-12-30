@@ -4066,7 +4066,7 @@ export interface components {
             snmp?: components["schemas"]["Snmp"];
         };
         /** @enum {string} */
-        LogKind: "policy" | "ips" | "web" | "system" | "audit" | "connection";
+        LogKind: "policy" | "ips" | "threat" | "web" | "system" | "audit" | "connection";
         LogServer: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -4088,7 +4088,7 @@ export interface components {
             port?: number;
             /** @description Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
             certificate?: string;
-            /** @description What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
+            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
             kinds?: components["schemas"]["LogKind"][];
         };
         FlowCollector: {

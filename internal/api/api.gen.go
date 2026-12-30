@@ -908,6 +908,7 @@ const (
 	LogKindIps        LogKind = "ips"
 	LogKindPolicy     LogKind = "policy"
 	LogKindSystem     LogKind = "system"
+	LogKindThreat     LogKind = "threat"
 	LogKindWeb        LogKind = "web"
 )
 
@@ -923,6 +924,8 @@ func (e LogKind) Valid() bool {
 	case LogKindPolicy:
 		return true
 	case LogKindSystem:
+		return true
+	case LogKindThreat:
 		return true
 	case LogKindWeb:
 		return true
@@ -3299,7 +3302,7 @@ type LogServer struct {
 	// Host Host name or address of the server
 	Host string `json:"host"`
 
-	// Kinds What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
+	// Kinds What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
 	Kinds *[]LogKind `json:"kinds,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
