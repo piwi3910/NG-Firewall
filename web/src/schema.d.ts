@@ -818,6 +818,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Decisions of policies and alerts of intrusion prevention, newest first */
+        get: operations["getEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Optional features and what they use */
+        get: operations["getModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/containers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your containers */
+        get: operations["getContainers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Engines and signatures of intrusion prevention */
+        get: operations["getIpsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ips/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download new signatures now */
+        post: operations["updateSignatures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1165,6 +1250,98 @@ export interface components {
             /** @description What happens to the traffic, in order */
             steps: string[];
         };
+        /**
+         * @description Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+         * @enum {string}
+         */
+        EventKind: "policy" | "ips" | "system";
+        Event: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            time: string;
+            kind: components["schemas"]["EventKind"];
+            /**
+             * @description What happened to the traffic. An alert lets it pass
+             * @enum {string}
+             */
+            action?: "allow" | "deny" | "reject" | "alert" | "block";
+            /** @description Policy that decided about the connection. Missing when no policy matched */
+            policy?: string;
+            /** @description Interface where the traffic came in */
+            in?: string;
+            /** @description Interface where the traffic leaves */
+            out?: string;
+            protocol?: string;
+            source?: string;
+            sourcePort?: number;
+            destination?: string;
+            destinationPort?: number;
+            /** @description Protocol the traffic speaks, such as http or tls */
+            application?: string;
+            /** @description What the signature found */
+            signature?: string;
+            signatureId?: string;
+            severity?: components["schemas"]["IpsSeverity"];
+            category?: string;
+            /** @description What a system event is about */
+            name?: string;
+            /** @description What happened */
+            text?: string;
+        };
+        /** @enum {string} */
+        IpsSeverity: "critical" | "major" | "minor" | "informational";
+        /** @enum {string} */
+        ModuleState: "off" | "starting" | "running" | "fault";
+        ModuleStatus: {
+            name: string;
+            description: string;
+            state: components["schemas"]["ModuleState"];
+            /** @description What it waits for, or what is wrong */
+            message?: string;
+            version?: string;
+            /** Format: int64 */
+            memoryBytes?: number;
+            /**
+             * Format: double
+             * @description 100 is one processor
+             */
+            cpuPercent?: number;
+        };
+        ContainerStatus: {
+            name: string;
+            image: string;
+            address?: string;
+            state: components["schemas"]["ModuleState"];
+            message?: string;
+            restarts?: number;
+            /** Format: int64 */
+            memoryBytes?: number;
+            /** Format: double */
+            cpuPercent?: number;
+        };
+        IpsStatus: {
+            engines: components["schemas"]["IpsEngine"][];
+            sources: components["schemas"]["IpsSourceStatus"][];
+        };
+        IpsEngine: {
+            mode: components["schemas"]["IpsMode"];
+            running: boolean;
+            /** @description Signatures in use */
+            signatures: number;
+            /** @description Signatures that stop traffic */
+            blocking: number;
+            /** @description Signatures the engine did not understand */
+            failed?: number;
+        };
+        IpsSourceStatus: {
+            name: string;
+            signatures: number;
+            /** Format: date-time */
+            updated?: string;
+            /** @description Why the last download failed. The previous signatures stay in use */
+            error?: string;
+        };
         CertificateStatus: {
             name: string;
             domains: string[];
@@ -1308,6 +1485,9 @@ export interface components {
             igmpProxy?: components["schemas"]["IgmpProxy"];
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
+            ips?: components["schemas"]["Ips"];
+            /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
+            containers?: components["schemas"]["Container"][];
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
@@ -1723,6 +1903,7 @@ export interface components {
             addSourceMinutes?: number;
             /** @description Write a log entry for each new connection */
             log?: boolean;
+            ips?: components["schemas"]["IpsMode"];
         };
         SourceNat: {
             name: components["schemas"]["Name"];
@@ -2076,6 +2257,97 @@ export interface components {
             password?: string;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        /**
+         * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+         * @enum {string}
+         */
+        IpsMode: "detect" | "block";
+        /** @description Intrusion prevention. Policies choose which traffic it looks at */
+        Ips: {
+            /** @description Run the engine. When off */
+            enabled?: boolean;
+            /**
+             * @description Policies that block stop traffic for signatures of this severity and higher. Others only raise an alert. Empty means major
+             * @default major
+             * @enum {string}
+             */
+            blockSeverity: "critical" | "major" | "minor" | "informational";
+            /**
+             * @description What happens to traffic of blocking policies while the engine starts or is down. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+            /** @description How often to download signatures. Empty means every 24 hours */
+            updateHours?: number;
+            /** @description Address objects to protect. Empty means private networks and the networks of this firewall */
+            homeNetworks?: string[];
+            /** @description Where signatures come from. Empty means the free Emerging Threats list */
+            sources?: components["schemas"]["IpsSource"][];
+            /** @description Signatures to treat differently */
+            exceptions?: components["schemas"]["IpsException"][];
+        };
+        IpsSource: {
+            name: components["schemas"]["Name"];
+            /**
+             * @description Address of a rules file for Suricata 8, or a .tar.gz with such files
+             * @default
+             */
+            url: string;
+        };
+        IpsException: {
+            /** @description Number of the signature */
+            signature: string;
+            /**
+             * @description Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
+             * @default ignore
+             * @enum {string}
+             */
+            action: "ignore" | "detect" | "block";
+            /** @description Free text */
+            description?: string;
+        };
+        Container: {
+            /** @description Small letters, digits and dashes */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Stop this container. Its data is kept */
+            disabled?: boolean;
+            /**
+             * @description Image to run, such as docker.io/library/nginx:1.29
+             * @default
+             */
+            image: string;
+            /**
+             * @description Bridge that connects the container. A bridge without members keeps containers apart from other devices
+             * @default
+             */
+            interface: string;
+            /**
+             * @description Free IPv4 address in the network of the bridge
+             * @default
+             */
+            address: string;
+            /** @description Settings for the program */
+            environment?: components["schemas"]["ContainerSetting"][];
+            /** @description Directory in the container that is kept on the firewall, such as /data */
+            volumes?: string[];
+            /** @description Arguments for the program in the image */
+            arguments?: string[];
+            /** @description Most memory it may use. Empty means no limit */
+            memoryMb?: number;
+        };
+        ContainerSetting: {
+            /** @description Such as TZ */
+            name: string;
+            /**
+             * Format: password
+             * @description Can be a password
+             * @default
+             */
+            value: string;
         };
         /** @description Account at the authority that issues certificates */
         Acme: {
@@ -3422,6 +3694,118 @@ export interface operations {
                     "application/vnd.tcpdump.pcap": string;
                     "text/plain": string;
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEvents: {
+        parameters: {
+            query?: {
+                /** @description Only events of this kind */
+                kind?: components["schemas"]["EventKind"];
+                /** @description Only events with this text in an address, policy or signature */
+                search?: string;
+                /** @description Only events with a higher id. Send the highest id you have to follow the log */
+                after?: number;
+                /** @description At most this many */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContainers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getIpsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateSignatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

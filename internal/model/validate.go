@@ -90,6 +90,8 @@ var features = []func(v *checker){
 	(*checker).dynamicDns,
 	(*checker).multicast,
 	(*checker).alerts,
+	(*checker).ips,
+	(*checker).containers,
 	(*checker).published,
 }
 

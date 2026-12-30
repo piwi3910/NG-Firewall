@@ -308,7 +308,11 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 				action = "reload-or-restart"
 			}
 		}
-		try("systemctl", action, u.Name)
+		if _, err := run(ctx, "", "systemctl", action, u.Name); err != nil && u.Optional {
+			slog.Error("a module did not start", "unit", u.Name, "error", err)
+		} else if err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if h, err := os.Hostname(); err == nil && h != r.Hostname {
 		try("hostnamectl", "set-hostname", r.Hostname)

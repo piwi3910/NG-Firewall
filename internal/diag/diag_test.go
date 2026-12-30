@@ -142,6 +142,24 @@ func TestPolicy(t *testing.T) {
 	}
 }
 
+func TestPolicyWithInspection(t *testing.T) {
+	c := model.Config{
+		Ips:      &api.Ips{Enabled: model.Ptr(true)},
+		Zones:    []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Policies: []api.Policy{{Name: "web", From: "inside", To: "outside", Action: "allow", Ips: model.Ptr(api.IpsModeBlock)}},
+	}
+	route := func(a netip.Addr) (Hop, error) {
+		if a.String() == "192.168.1.5" {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	r, err := Policy(c, nil, route, Question{Source: netip.MustParseAddr("192.168.1.5"), Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 80})
+	if err != nil || r.Action != "allow" || !strings.Contains(strings.Join(r.Steps, "\n"), "stops attacks") {
+		t.Errorf("%+v %v", r, err)
+	}
+}
+
 func TestPolicyWithUsers(t *testing.T) {
 	c := model.Config{
 		Zones:   []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},

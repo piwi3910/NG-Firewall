@@ -22,12 +22,16 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
+	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -36,6 +40,7 @@ var version = "development"
 func main() {
 	stateDir := flag.String("state", "/var/lib/ngfw", "directory for configuration and users")
 	runDir := flag.String("run", "/run/ngfw", "directory for the local socket")
+	logDir := flag.String("log", "/var/log/ngfw", "directory for the log of traffic decisions")
 	listen := flag.String("listen", ":443", "address of the web interface and API")
 	web := flag.String("web", "/usr/share/ngfw/web", "directory of the web interface")
 	root := flag.String("root", "", "write generated files below this directory instead of the system")
@@ -57,7 +62,7 @@ func main() {
 		}
 		return engine.FirstConfig(p)
 	}
-	err := run(options{*stateDir, *runDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
+	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
 	if err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
@@ -65,8 +70,8 @@ func main() {
 }
 
 type options struct {
-	state, run, listen, web string
-	rulesOnly               bool
+	state, run, log, listen, web string
+	rulesOnly                    bool
 }
 
 func run(o options, sys *system.System, first func() model.Config) error {
@@ -80,7 +85,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, certificates)
+	mods := platform.New(sys.Services)
+	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
+	mods.Ready["ips"] = signatures.Ready
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures)
 	if err != nil {
 		return err
 	}
@@ -96,7 +104,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	s.Monitors = mon
+	decisions, err := traffic.Open(o.log)
+	if err != nil {
+		// A full or broken disk must not stop the firewall.
+		slog.Error("the traffic log is only kept in memory", "error", err)
+	}
+	defer decisions.Flush()
+	s.Monitors, s.Platform, s.Ips, s.Traffic = mon, mods, signatures, decisions
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -126,6 +140,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	events.Subscribe(decisions.System)
+	go decisions.Policies(ctx, render.LogGroup)
+	for _, mode := range model.AllIpsModes {
+		if err := decisions.Alerts(ctx, filepath.Join(sys.Root+render.IpsRunDir, string(mode)+".events")); err != nil {
+			slog.Error("alerts cannot be received", "error", err)
+		}
+	}
 	s.VPN.Vici = sys.Root + "/run/charon.vici"
 	s.VPN.Tailscale = sys.Root + "/run/ngfw-tailscale/tailscaled.sock"
 	// Applying starts units that wait for this service, so it must count as
@@ -134,6 +155,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	e.Start(ctx)
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
+	go signatures.Run(ctx)
+	go mods.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
 	}

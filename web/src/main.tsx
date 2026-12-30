@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Gauge, Globe, HeartPulse, KeyRound, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Stethoscope, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Stethoscope, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -11,6 +11,9 @@ import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { Alerts } from "./pages/alerts";
 import { History } from "./pages/history";
+import { Ips } from "./pages/ips";
+import { Log } from "./pages/log";
+import { Containers, Modules } from "./pages/modules";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
@@ -28,6 +31,8 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat /> },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses /> },
   { to: "/services", label: "Services", icon: Plug, page: <Services /> },
+  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips /> },
+  { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates /> },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
@@ -44,6 +49,8 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules /> },
+  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, group: "Services" },
+  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules /> },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true },

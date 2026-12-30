@@ -108,10 +108,93 @@ class Console:
     def run(self, cmd, seconds=90):
         self.n += 1
         mark = f"END{self.n}"
-        self.s.sendall(f"{cmd}; echo {mark[:3]}''{mark[3:]}=$?\n".encode())
+        # Written with '' so that the typed command does not match, only its output.
+        self.s.sendall(f"echo BEGIN''{self.n}=; {cmd}; echo {mark[:3]}''{mark[3:]}=$?\n".encode())
         m = wait(cmd, lambda: re.search(mark + r"=(\d+)", log()), seconds)
         out = log()[:m.start()]
-        return int(m[1]), out[out.rfind(cmd) + len(cmd):]
+        return int(m[1]), out[out.rfind(f"BEGIN{self.n}=") + len(f"BEGIN{self.n}="):]
+
+
+def change(token, f):
+    d = api("GET", "/config/draft", token=token)
+    f(d["config"])
+    d = api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]}, token)
+    assert not d["problems"], d["problems"]
+    start = time.time()
+    api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0}, token)
+    return time.time() - start
+
+
+def pings(address):
+    return subprocess.run(["ping", "-c", "1", "-W", "2", address], capture_output=True).returncode == 0
+
+
+def modules(con, token):
+    """Intrusion prevention and a container of the user start on demand, leave
+    the network of the firewall alone, and go away completely."""
+    state = lambda: {m["name"]: m for m in api("GET", "/status/modules", token=token)}
+    assert {m["state"] for m in state().values()} == {"off"}, state()
+    code, out = con.run("pgrep -f 'k3s|containerd'")
+    assert code != 0, "something of Kubernetes runs while it is off: " + out
+    _, before = con.run("nft list ruleset | grep -c '^table'; iptables-save 2>/dev/null | wc -l")
+
+    def on(c):
+        c["interfaces"].append({"name": "ctr0", "type": "bridge", "mode": "static", "addresses": ["192.168.50.1/24"], "members": []})
+        c["zones"].append({"name": "apps", "interfaces": ["ctr0"]})
+        c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
+        c["ips"] = {"enabled": True}
+        # An image that is on the firewall anyway, so this needs no download.
+        c["containers"] = [{"name": "device", "image": "ngfw.local/pause:1", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
+    took = change(token, on)
+    print(f"commit took {took:.1f} seconds", flush=True)
+    sh("ip", "route", "replace", "192.168.50.0/24", "via", "192.168.1.1")
+    sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")
+    start = time.time()
+    try:
+        wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420)
+        print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
+        wait("the container", lambda: pings("192.168.50.10"), 120)
+        wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
+    except RuntimeError:
+        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token))
+        con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
+        con.run("journalctl -u ngfw-platform -u ngfwd -n 40 --no-pager -o cat | cut -c1-300")
+        raise
+    _, after = con.run("nft list ruleset | grep -c '^table'; iptables-save 2>/dev/null | wc -l")
+    assert before.split() == after.split(), f"Kubernetes changed the firewall rules: {before} {after}"
+    code, out = con.run("lsmod | grep br_netfilter")
+    assert code != 0, "traffic inside bridges goes through the rules: " + out
+    code, out = con.run("ip -o link show master ctr0; ss -Hltn | grep -v -e 127.0.0 -e '\\[::1' -e 198.18.0.1")
+    print("connected and listening:", out, flush=True)
+    time.sleep(60)
+    for m in state().values():
+        print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
+
+    con.run("systemctl stop ngfw-platform")
+    assert pings("192.168.50.10"), "containers stop together with Kubernetes"
+    con.run("systemctl start ngfw-platform")
+
+    def off(c):
+        c["containers"] = c["ips"] = None
+        c["policies"][0]["ips"] = None
+    print(f"switching off took {change(token, off):.1f} seconds", flush=True)
+    code, out = con.run("pgrep -af 'k3s|containerd|/pause|suricata'")
+    assert code != 0, "still running after switching it off: " + out
+    assert not pings("192.168.50.10")
+    code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
+    assert "k3s" not in out and "ctr-" not in out, out
+
+    # Switch it on again, broken. That must not keep anybody from changing the
+    # configuration. The checks after the restart use this too.
+    con.run("chmod -x /usr/lib/ngfw/platform/k3s")
+    change(token, on_again)
+    change(token, lambda c: c["zones"].append({"name": "after-fault"}))
+    wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
+
+
+def on_again(c):
+    c["ips"] = {"enabled": True}
+    c["policies"][0]["ips"] = "block"
 
 
 def main():
@@ -244,6 +327,8 @@ def main():
         answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
         assert answer.returncode == 0, answer.stdout + answer.stderr
 
+        modules(con, token)
+
         # Rules are in force before the service runs, also after a restart.
         con.s.sendall(b"systemctl reboot\n")
         time.sleep(10)
@@ -256,6 +341,12 @@ def main():
         assert code == 0, out
         token = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
         tunnels()
+
+        # modules() broke Kubernetes. The firewall must not care.
+        code, out = con.run("systemctl is-active ngfw-platform")
+        assert code != 0, "Kubernetes still works, so this tests nothing"
+        assert not api("GET", "/status", token=token).get("fault")
+        assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
         print("PASS", flush=True)
     except Exception:
         if Console.last and vm.poll() is None:

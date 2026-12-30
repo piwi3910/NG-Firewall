@@ -159,6 +159,12 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 				continue
 			}
 			step("Policy %s matches", p.Name)
+			switch model.PolicyIps(c, p) {
+			case api.IpsModeDetect:
+				step("Intrusion prevention looks at the connection and reports attacks")
+			case api.IpsModeBlock:
+				step("Intrusion prevention looks at the connection and stops attacks")
+			}
 			res.Policy = &p.Name
 			if p.Action == "allow" {
 				sourceNat(c, within, step, from, to, q.Source)

@@ -9,6 +9,8 @@ export type Problem = Schemas["Problem"];
 export type Change = Schemas["Change"];
 export type Policy = Schemas["Policy"];
 export type Version = Schemas["Version"];
+export type Event = Schemas["Event"];
+export type ModuleState = Schemas["ModuleState"];
 
 export const client = createClient<paths>({ baseUrl: "/api/v1" });
 

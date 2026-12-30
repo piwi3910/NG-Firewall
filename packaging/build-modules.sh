@@ -1,0 +1,108 @@
+#!/bin/bash
+# Builds a Debian package for each module, with its container image inside, so
+# that a module can be updated or taken back on its own and needs no internet.
+#   packaging/build-modules.sh amd64|arm64 VERSION
+# Needs docker, and a processor of that architecture.
+set -euo pipefail
+arch=$1 version=$2
+cd "$(dirname "$0")/.."
+mkdir -p build
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+chmod 755 "$work"
+
+image() { # stage tag
+	docker build -q --platform "linux/$arch" --target "$1" -t "$2" packaging/modules >/dev/null
+}
+
+package() { # name depends description; stdin continues the description
+	local root=$work/$1
+	install -Dm644 LICENSE "$root/usr/share/doc/$1/copyright"
+	mkdir -p "$root/DEBIAN"
+	{
+		cat <<CONTROL
+Package: $1
+Version: $version
+Architecture: $arch
+Maintainer: NG Firewall <noreply@github.com>
+Section: net
+Priority: optional
+Installed-Size: $(du -sk "$root" | cut -f1)
+Depends: $2
+Homepage: https://github.com/piwi3910/NG-Firewall
+Description: $3
+CONTROL
+		cat
+	} >"$root/DEBIAN/control"
+	dpkg-deb --root-owner-group -Zxz --build "$root" "build/$1_${version}_$arch.deb"
+}
+
+module() { # package module version image
+	local dir=$work/$1/usr/share/ngfw/modules
+	mkdir -p "$dir"
+	docker save "$4" -o "$dir/$2.tar"
+	chmod 644 "$dir/$2.tar"
+	printf '{ "image": "%s", "version": "%s", "archive": "%s.tar" }\n' "$4" "$3" "$2" >"$dir/$2.json"
+}
+
+# ---- Kubernetes ----
+root=$work/ngfw-platform
+bin=$root/usr/lib/ngfw/platform
+mkdir -p "$bin" "$root/DEBIAN"
+image k3s ngfw-k3s
+id=$(docker create --platform "linux/$arch" ngfw-k3s)
+for f in k3s runc containerd-shim-runc-v2; do docker cp -q "$id:/bin/$f" "$bin/$f"; done
+docker rm "$id" >/dev/null
+for f in containerd ctr kubectl; do ln -s k3s "$bin/$f"; done
+install -m755 packaging/modules/platform/stop-containers "$bin/"
+install -m644 packaging/modules/platform/kubelet.yaml "$bin/"
+install -Dm644 -t "$root/usr/lib/systemd/system" packaging/modules/platform/*.service
+install -Dm644 -t "$root/etc/cni/net.d" packaging/modules/platform/10-ngfw.conflist
+mkdir -p "$root/opt/cni/bin"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/opt/cni/bin/ngfw-cni" ./cmd/ngfw-cni
+ln -s ngfw-cni "$root/opt/cni/bin/loopback"
+image pause ngfw.local/pause:1
+k3s=$(docker run --rm --platform "linux/$arch" ngfw-k3s --version | sed -n 's/^k3s version v\([^ ]*\).*/\1/p')
+[ -n "$k3s" ]
+module ngfw-platform platform "$k3s" ngfw.local/pause:1
+cat >"$root/DEBIAN/postinst" <<'POSTINST'
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+	systemctl daemon-reload
+	# Containers go on while Kubernetes itself is replaced.
+	systemctl try-restart ngfw-platform.service || true
+fi
+POSTINST
+cat >"$root/DEBIAN/prerm" <<'PRERM'
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+	systemctl stop ngfw-platform.service || true
+	systemctl stop ngfw-containers.service || true
+fi
+PRERM
+cat >"$root/DEBIAN/postrm" <<'POSTRM'
+#!/bin/sh
+set -e
+if [ "$1" = purge ]; then rm -rf /var/lib/ngfw-platform /etc/rancher/node; fi
+if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+POSTRM
+chmod 755 "$root"/DEBIAN/*
+package ngfw-platform "ngfw, iproute2, procps, mount" "Kubernetes for modules and containers of NG Firewall" <<'TEXT'
+ K3s without any network function of its own: it gets no say in addresses,
+ routes or firewall rules. It only runs while a module or a container of the
+ user needs it.
+TEXT
+
+# ---- intrusion prevention ----
+image ips ngfw-ips
+# Running it once also shows that no library is missing.
+suricata=$(docker run --rm --platform "linux/$arch" ngfw-ips -V | sed -n 's/.*version \([0-9.]*\).*/\1/p')
+case $suricata in 8.*) ;; *) echo "unexpected Suricata version: $suricata" >&2; exit 1 ;; esac
+docker tag ngfw-ips "ngfw.local/ips:$suricata-${version//[^A-Za-z0-9._-]/-}"
+module ngfw-ips ips "$suricata" "ngfw.local/ips:$suricata-${version//[^A-Za-z0-9._-]/-}"
+package ngfw-ips "ngfw-platform" "intrusion prevention for NG Firewall" <<'TEXT'
+ Suricata in a container, for policies that look for attacks in the traffic
+ they allow. It only runs while a policy uses it.
+TEXT

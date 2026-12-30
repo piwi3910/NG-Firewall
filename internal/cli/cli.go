@@ -30,6 +30,9 @@ type CLI struct {
 	configuring  bool
 	draft        *api.Draft
 	cached       conf.Tree
+	// typed returns a channel that closes when the user presses Enter. It is
+	// only set on a terminal, and whoever calls it has to wait for the channel.
+	typed func() <-chan struct{}
 }
 
 var errExit = errors.New("exit")
@@ -192,6 +195,16 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.test(ctx, ws[1:])
 	case "capture":
 		return c.capture(ctx, ws[1:])
+	case "update":
+		if _, err := conf.Pick(arg(ws, 1), []string{"signatures"}); err != nil {
+			return errors.New("use: update signatures")
+		}
+		r, err := c.Client.UpdateSignatures(ctx)
+		if err := read(r, err, nil); err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, "The download has started. See the result with: show ips")
+		return nil
 	case "renew":
 		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
 			return errors.New("use: renew certificate <name>")
@@ -348,6 +361,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				}
 			}
 		})
+	case "log":
+		return c.log(ctx, ws[1:])
+	case "ips":
+		return c.showIps(ctx)
+	case "modules":
+		return c.showModules(ctx)
+	case "containers":
+		return c.showContainers(ctx)
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -656,6 +677,15 @@ func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) er
 	t := term.NewTerminal(rw, c.Prompt(host))
 	c.Out = t
 	c.ReadPassword = t.ReadPassword
+	c.typed = func() <-chan struct{} {
+		done := make(chan struct{})
+		t.SetPrompt("")
+		go func() {
+			defer close(done)
+			_, _ = t.ReadLine()
+		}()
+		return done
+	}
 	t.AutoCompleteCallback = func(line string, pos int, key rune) (string, int, bool) {
 		if (key != '\t' && key != '?') || pos != len(line) || strings.Count(line, `"`)%2 == 1 {
 			return "", 0, false
