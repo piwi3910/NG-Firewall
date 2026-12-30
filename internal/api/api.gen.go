@@ -175,6 +175,63 @@ func (e BgpRedistribute) Valid() bool {
 	}
 }
 
+// Defines values for CentralRole.
+const (
+	CentralRoleClient CentralRole = "client"
+	CentralRoleServer CentralRole = "server"
+)
+
+// Valid indicates whether the value is a known member of the CentralRole enum.
+func (e CentralRole) Valid() bool {
+	switch e {
+	case CentralRoleClient:
+		return true
+	case CentralRoleServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CentralServerRole.
+const (
+	CentralServerRoleAdmin    CentralServerRole = "admin"
+	CentralServerRoleOperator CentralServerRole = "operator"
+	CentralServerRoleViewer   CentralServerRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the CentralServerRole enum.
+func (e CentralServerRole) Valid() bool {
+	switch e {
+	case CentralServerRoleAdmin:
+		return true
+	case CentralServerRoleOperator:
+		return true
+	case CentralServerRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CentralStatusRole.
+const (
+	CentralStatusRoleClient CentralStatusRole = "client"
+	CentralStatusRoleServer CentralStatusRole = "server"
+)
+
+// Valid indicates whether the value is a known member of the CentralStatusRole enum.
+func (e CentralStatusRole) Valid() bool {
+	switch e {
+	case CentralStatusRoleClient:
+		return true
+	case CentralStatusRoleServer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CertificateChallenge.
 const (
 	CertificateChallengeDns  CertificateChallenge = "dns"
@@ -1165,6 +1222,24 @@ func (e ServiceProtocol) Valid() bool {
 	}
 }
 
+// Defines values for SharedConfigOnConflict.
+const (
+	SharedConfigOnConflictCentral SharedConfigOnConflict = "central"
+	SharedConfigOnConflictLocal   SharedConfigOnConflict = "local"
+)
+
+// Valid indicates whether the value is a known member of the SharedConfigOnConflict enum.
+func (e SharedConfigOnConflict) Valid() bool {
+	switch e {
+	case SharedConfigOnConflictCentral:
+		return true
+	case SharedConfigOnConflictLocal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SshSessionKind.
 const (
 	SshSessionKindCommand SshSessionKind = "command"
@@ -1191,16 +1266,19 @@ func (e SshSessionKind) Valid() bool {
 
 // Defines values for ZoneAccess.
 const (
-	ZoneAccessDns   ZoneAccess = "dns"
-	ZoneAccessHttps ZoneAccess = "https"
-	ZoneAccessNtp   ZoneAccess = "ntp"
-	ZoneAccessPing  ZoneAccess = "ping"
-	ZoneAccessSsh   ZoneAccess = "ssh"
+	ZoneAccessCentral ZoneAccess = "central"
+	ZoneAccessDns     ZoneAccess = "dns"
+	ZoneAccessHttps   ZoneAccess = "https"
+	ZoneAccessNtp     ZoneAccess = "ntp"
+	ZoneAccessPing    ZoneAccess = "ping"
+	ZoneAccessSsh     ZoneAccess = "ssh"
 )
 
 // Valid indicates whether the value is a known member of the ZoneAccess enum.
 func (e ZoneAccess) Valid() bool {
 	switch e {
+	case ZoneAccessCentral:
+		return true
 	case ZoneAccessDns:
 		return true
 	case ZoneAccessHttps:
@@ -1555,6 +1633,112 @@ type BgpNeighbor struct {
 	Source *string `json:"source,omitempty"`
 }
 
+// Central Central management. A server gives shared configurations to other firewalls, a client follows a server
+type Central struct {
+	// Addresses Where the firewalls reach the server, such as central.example.com or 203.0.113.5:8444. Several are tried in turn
+	Addresses *[]string `json:"addresses,omitempty"`
+
+	// Firewalls Server - firewalls that joined. Add one with the invite command or in the web interface
+	Firewalls *[]ManagedFirewall `json:"firewalls,omitempty"`
+
+	// Name Client - name of this firewall at the server
+	Name *string `json:"name,omitempty"`
+
+	// Port Server - TCP port to answer on. Empty means 8444. Give the zone of the firewalls access to central
+	Port *int `json:"port,omitempty"`
+
+	// Role Whether this firewall manages others or is managed. Empty turns central management off. Join a server with the join command or in the web interface
+	Role *CentralRole `json:"role,omitempty"`
+
+	// ServerKey Client - fingerprint that the server proves to have
+	ServerKey *string `json:"serverKey,omitempty"`
+
+	// ServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+	ServerRole *CentralServerRole `json:"serverRole,omitempty"`
+
+	// Shared Server - configurations for several firewalls. When two say something different, the first one counts
+	Shared *[]SharedConfig `json:"shared,omitempty"`
+}
+
+// CentralRole Whether this firewall manages others or is managed. Empty turns central management off. Join a server with the join command or in the web interface
+type CentralRole string
+
+// CentralServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+type CentralServerRole string
+
+// CentralCode defines model for CentralCode.
+type CentralCode struct {
+	// Code Works once
+	Code    string    `json:"code"`
+	Expires time.Time `json:"expires"`
+}
+
+// CentralInvitation defines model for CentralInvitation.
+type CentralInvitation struct {
+	// Name Name for the firewall. The name of one that joined before replaces that one
+	Name string `json:"name"`
+}
+
+// CentralJoin defines model for CentralJoin.
+type CentralJoin struct {
+	// Code The code that the server made
+	Code string `json:"code"`
+}
+
+// CentralLink On a client, its server
+type CentralLink struct {
+	// Address The address that answered last
+	Address   *string `json:"address,omitempty"`
+	Connected bool    `json:"connected"`
+
+	// Error Why the server cannot be reached
+	Error *string `json:"error,omitempty"`
+
+	// Issued When the server signed them
+	Issued      *time.Time `json:"issued,omitempty"`
+	LastContact *time.Time `json:"lastContact,omitempty"`
+
+	// Refused Why newer ones are not in force
+	Refused *string `json:"refused,omitempty"`
+
+	// Shared Names of the shared configurations in force
+	Shared []string `json:"shared"`
+
+	// Trying New ones are in force and are kept once the server is reached with them
+	Trying bool `json:"trying"`
+
+	// Version Version of the server's configuration that they come from
+	Version *int `json:"version,omitempty"`
+}
+
+// CentralPreview defines model for CentralPreview.
+type CentralPreview struct {
+	Changes []Change `json:"changes"`
+
+	// Error Why the firewall could not be asked
+	Error    *string `json:"error,omitempty"`
+	Firewall string  `json:"firewall"`
+
+	// Problems Why the firewall would refuse it
+	Problems []Problem `json:"problems"`
+}
+
+// CentralStatus defines model for CentralStatus.
+type CentralStatus struct {
+	// Firewalls On a server, the firewalls it manages
+	Firewalls []ManagedFirewallStatus `json:"firewalls"`
+
+	// Managed On a client, the parts of the configuration that only the server can change
+	Managed [][]string         `json:"managed"`
+	Role    *CentralStatusRole `json:"role,omitempty"`
+
+	// Server On a client, its server
+	Server *CentralLink `json:"server,omitempty"`
+}
+
+// CentralStatusRole defines model for CentralStatus.Role.
+type CentralStatusRole string
+
 // Certificate defines model for Certificate.
 type Certificate struct {
 	// Challenge How you prove that the names are yours. For http, the authority connects to port 80 of this
@@ -1663,6 +1847,9 @@ type Config struct {
 	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 	// password, second factor or key, and never see the password or key of a server
 	Bastion *Bastion `json:"bastion,omitempty"`
+
+	// Central Central management. A server gives shared configurations to other firewalls, a client follows a server
+	Central *Central `json:"central,omitempty"`
 
 	// Certificates Certificates the firewall requests and renews
 	Certificates *[]Certificate `json:"certificates,omitempty"`
@@ -2654,6 +2841,49 @@ type LoadRequest struct {
 	Version int `json:"version"`
 }
 
+// ManagedFirewall defines model for ManagedFirewall.
+type ManagedFirewall struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Do not talk to this firewall. It keeps working with what it has
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Key Fingerprint that the firewall proves to have. Set when it joins
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
+
+// ManagedFirewallStatus defines model for ManagedFirewallStatus.
+type ManagedFirewallStatus struct {
+	// Address Where it connects from
+	Address   *string `json:"address,omitempty"`
+	Connected bool    `json:"connected"`
+
+	// Fault What is wrong on the firewall
+	Fault    *string `json:"fault,omitempty"`
+	Hostname *string `json:"hostname,omitempty"`
+
+	// InSync Has its shared configurations in force
+	InSync bool `json:"inSync"`
+
+	// LastContact Since the last restart of the server
+	LastContact *time.Time `json:"lastContact,omitempty"`
+	Name        string     `json:"name"`
+
+	// Refused Why the firewall does not use the latest shared configurations
+	Refused         *string `json:"refused,omitempty"`
+	SoftwareVersion *string `json:"softwareVersion,omitempty"`
+
+	// Version Version of its own configuration
+	Version *int `json:"version,omitempty"`
+
+	// Zones Zones it has, for policies in shared configurations
+	Zones *[]string `json:"zones,omitempty"`
+}
+
 // Mdns Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast
 type Mdns struct {
 	// Interfaces Interfaces whose devices find each other. A policy must still allow the connections
@@ -3475,6 +3705,35 @@ type Shaping struct {
 	UploadMbit int `json:"uploadMbit"`
 }
 
+// SharedConfig defines model for SharedConfig.
+type SharedConfig struct {
+	// All Every firewall gets this
+	All    *bool   `json:"all,omitempty"`
+	Config *Config `json:"config,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Take this away from the firewalls
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Firewalls Firewalls that get this
+	Firewalls *[]string `json:"firewalls,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// OnConflict Who wins when a firewall has its own entry with the same name or its own value. Empty means
+	// central. With central these parts cannot be changed on the firewall and shared policies come
+	// before its own. With local they are only defaults, and shared policies come after its own
+	OnConflict *SharedConfigOnConflict `json:"onConflict,omitempty"`
+}
+
+// SharedConfigOnConflict Who wins when a firewall has its own entry with the same name or its own value. Empty means
+// central. With central these parts cannot be changed on the firewall and shared policies come
+// before its own. With local they are only defaults, and shared policies come after its own
+type SharedConfigOnConflict string
+
 // SignIn How users sign in
 type SignIn struct {
 	// IdentifyDevices While a user is signed in to the web interface, policies treat that device as theirs
@@ -4047,6 +4306,12 @@ type CapturePacketsParamsFormat string
 // CapturePacketsParamsProtocol defines parameters for CapturePackets.
 type CapturePacketsParamsProtocol string
 
+// InviteFirewallJSONRequestBody defines body for InviteFirewall for application/json ContentType.
+type InviteFirewallJSONRequestBody = CentralInvitation
+
+// JoinCentralJSONRequestBody defines body for JoinCentral for application/json ContentType.
+type JoinCentralJSONRequestBody = CentralJoin
+
 // CommitDraftJSONRequestBody defines body for CommitDraft for application/json ContentType.
 type CommitDraftJSONRequestBody = CommitRequest
 
@@ -4177,6 +4442,55 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /audit (the `GetAudit` operationId).
 	GetAudit(ctx context.Context, params *GetAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InviteFirewallWithBody Make a code with which a firewall joins this server
+	//
+	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+	InviteFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InviteFirewall Make a code with which a firewall joins this server
+	//
+	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+	InviteFirewall(ctx context.Context, body InviteFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JoinCentralWithBody Let a server manage this firewall
+	//
+	// Works at once, without a commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /central/join (the `JoinCentral` operationId).
+	JoinCentralWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JoinCentral Let a server manage this firewall
+	//
+	// Works at once, without a commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /central/join (the `JoinCentral` operationId).
+	JoinCentral(ctx context.Context, body JoinCentralJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LeaveCentral Stop following the server
+	//
+	// Works at once, without a commit and without the server. The shared configurations stay as
+	// this firewall's own, and can be changed here from then on.
+	//
+	// Corresponds with POST /central/leave (the `LeaveCentral` operationId).
+	LeaveCentral(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewCentral What committing the draft would change on the managed firewalls
+	//
+	// Corresponds with GET /central/preview (the `PreviewCentral` operationId).
+	PreviewCentral(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCertificates State of the certificates in force
 	//
@@ -4467,6 +4781,11 @@ type ClientInterface interface {
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetCentralStatus The firewalls this one manages, or the server it follows
+	//
+	// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
+	GetCentralStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClearConnections End all tracked connections
 	//
 	// A commit decides about new connections. Connections that were already allowed continue
@@ -4747,6 +5066,115 @@ func (c *Client) GetApps(ctx context.Context, reqEditors ...RequestEditorFn) (*h
 // Corresponds with GET /audit (the `GetAudit` operationId).
 func (c *Client) GetAudit(ctx context.Context, params *GetAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAuditRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InviteFirewallWithBody Make a code with which a firewall joins this server
+//
+// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+func (c *Client) InviteFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInviteFirewallRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InviteFirewall Make a code with which a firewall joins this server
+//
+// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+func (c *Client) InviteFirewall(ctx context.Context, body InviteFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInviteFirewallRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// JoinCentralWithBody Let a server manage this firewall
+//
+// Works at once, without a commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /central/join (the `JoinCentral` operationId).
+func (c *Client) JoinCentralWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewJoinCentralRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// JoinCentral Let a server manage this firewall
+//
+// Works at once, without a commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /central/join (the `JoinCentral` operationId).
+func (c *Client) JoinCentral(ctx context.Context, body JoinCentralJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewJoinCentralRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LeaveCentral Stop following the server
+//
+// Works at once, without a commit and without the server. The shared configurations stay as
+// this firewall's own, and can be changed here from then on.
+//
+// Corresponds with POST /central/leave (the `LeaveCentral` operationId).
+func (c *Client) LeaveCentral(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLeaveCentralRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewCentral What committing the draft would change on the managed firewalls
+//
+// Corresponds with GET /central/preview (the `PreviewCentral` operationId).
+func (c *Client) PreviewCentral(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewCentralRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -5466,6 +5894,21 @@ func (c *Client) GetSshRecording(ctx context.Context, id string, reqEditors ...R
 // Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 func (c *Client) EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEndSshSessionRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCentralStatus The firewalls this one manages, or the server it follows
+//
+// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
+func (c *Client) GetCentralStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCentralStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -6198,6 +6641,140 @@ func NewGetAuditRequest(server string, params *GetAuditParams) (*http.Request, e
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInviteFirewallRequest calls the generic InviteFirewall builder with application/json body
+func NewInviteFirewallRequest(server string, body InviteFirewallJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInviteFirewallRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewInviteFirewallRequestWithBody constructs an http.Request for the InviteFirewall method, with any body, and a specified content type
+func NewInviteFirewallRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/central/invitations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewJoinCentralRequest calls the generic JoinCentral builder with application/json body
+func NewJoinCentralRequest(server string, body JoinCentralJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewJoinCentralRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewJoinCentralRequestWithBody constructs an http.Request for the JoinCentral method, with any body, and a specified content type
+func NewJoinCentralRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/central/join"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLeaveCentralRequest constructs an http.Request for the LeaveCentral method
+func NewLeaveCentralRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/central/leave"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPreviewCentralRequest constructs an http.Request for the PreviewCentral method
+func NewPreviewCentralRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/central/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -7390,6 +7967,33 @@ func NewEndSshSessionRequest(server string, id string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCentralStatusRequest constructs an http.Request for the GetCentralStatus method
+func NewGetCentralStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/central"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -8597,6 +9201,59 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit (the `GetAudit` operationId).
 	GetAuditWithResponse(ctx context.Context, params *GetAuditParams, reqEditors ...RequestEditorFn) (*GetAuditResponse, error)
 
+	// InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
+	//
+	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+	InviteFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteFirewallResponse, error)
+
+	// InviteFirewallWithResponse Make a code with which a firewall joins this server
+	//
+	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+	InviteFirewallWithResponse(ctx context.Context, body InviteFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteFirewallResponse, error)
+
+	// JoinCentralWithBodyWithResponse Let a server manage this firewall
+	//
+	// Works at once, without a commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /central/join (the `JoinCentral` operationId).
+	JoinCentralWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*JoinCentralResponse, error)
+
+	// JoinCentralWithResponse Let a server manage this firewall
+	//
+	// Works at once, without a commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /central/join (the `JoinCentral` operationId).
+	JoinCentralWithResponse(ctx context.Context, body JoinCentralJSONRequestBody, reqEditors ...RequestEditorFn) (*JoinCentralResponse, error)
+
+	// LeaveCentralWithResponse Stop following the server
+	//
+	// Works at once, without a commit and without the server. The shared configurations stay as
+	// this firewall's own, and can be changed here from then on.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /central/leave (the `LeaveCentral` operationId).
+	LeaveCentralWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveCentralResponse, error)
+
+	// PreviewCentralWithResponse What committing the draft would change on the managed firewalls
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /central/preview (the `PreviewCentral` operationId).
+	PreviewCentralWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PreviewCentralResponse, error)
+
 	// GetCertificatesWithResponse State of the certificates in force
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -8939,6 +9596,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSessionWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*EndSshSessionResponse, error)
+
+	// GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
+	GetCentralStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCentralStatusResponse, error)
 
 	// ClearConnectionsWithResponse End all tracked connections
 	//
@@ -9334,6 +9998,184 @@ func (r GetAuditResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAuditResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InviteFirewallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CentralCode
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InviteFirewallResponse) GetJSON200() *CentralCode {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InviteFirewallResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InviteFirewallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InviteFirewallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InviteFirewallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InviteFirewallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type JoinCentralResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r JoinCentralResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r JoinCentralResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r JoinCentralResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r JoinCentralResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r JoinCentralResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LeaveCentralResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LeaveCentralResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LeaveCentralResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LeaveCentralResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LeaveCentralResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LeaveCentralResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewCentralResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]CentralPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewCentralResponse) GetJSON200() *[]CentralPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewCentralResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewCentralResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewCentralResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewCentralResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewCentralResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10943,6 +11785,54 @@ func (r EndSshSessionResponse) ContentType() string {
 	return ""
 }
 
+type GetCentralStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CentralStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCentralStatusResponse) GetJSON200() *CentralStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetCentralStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCentralStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCentralStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCentralStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCentralStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ClearConnectionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -12355,6 +13245,95 @@ func (c *ClientWithResponses) GetAuditWithResponse(ctx context.Context, params *
 	return ParseGetAuditResponse(rsp)
 }
 
+// InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
+//
+// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+func (c *ClientWithResponses) InviteFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteFirewallResponse, error) {
+	rsp, err := c.InviteFirewallWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInviteFirewallResponse(rsp)
+}
+
+// InviteFirewallWithResponse Make a code with which a firewall joins this server
+//
+// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /central/invitations (the `InviteFirewall` operationId).
+func (c *ClientWithResponses) InviteFirewallWithResponse(ctx context.Context, body InviteFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteFirewallResponse, error) {
+	rsp, err := c.InviteFirewall(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInviteFirewallResponse(rsp)
+}
+
+// JoinCentralWithBodyWithResponse Let a server manage this firewall
+//
+// Works at once, without a commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /central/join (the `JoinCentral` operationId).
+func (c *ClientWithResponses) JoinCentralWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*JoinCentralResponse, error) {
+	rsp, err := c.JoinCentralWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJoinCentralResponse(rsp)
+}
+
+// JoinCentralWithResponse Let a server manage this firewall
+//
+// Works at once, without a commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /central/join (the `JoinCentral` operationId).
+func (c *ClientWithResponses) JoinCentralWithResponse(ctx context.Context, body JoinCentralJSONRequestBody, reqEditors ...RequestEditorFn) (*JoinCentralResponse, error) {
+	rsp, err := c.JoinCentral(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJoinCentralResponse(rsp)
+}
+
+// LeaveCentralWithResponse Stop following the server
+//
+// Works at once, without a commit and without the server. The shared configurations stay as
+// this firewall's own, and can be changed here from then on.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /central/leave (the `LeaveCentral` operationId).
+func (c *ClientWithResponses) LeaveCentralWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveCentralResponse, error) {
+	rsp, err := c.LeaveCentral(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLeaveCentralResponse(rsp)
+}
+
+// PreviewCentralWithResponse What committing the draft would change on the managed firewalls
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /central/preview (the `PreviewCentral` operationId).
+func (c *ClientWithResponses) PreviewCentralWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PreviewCentralResponse, error) {
+	rsp, err := c.PreviewCentral(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewCentralResponse(rsp)
+}
+
 // GetCertificatesWithResponse State of the certificates in force
 //
 // Returns a wrapper object for the known response body format(s).
@@ -12956,6 +13935,19 @@ func (c *ClientWithResponses) EndSshSessionWithResponse(ctx context.Context, id 
 	return ParseEndSshSessionResponse(rsp)
 }
 
+// GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
+func (c *ClientWithResponses) GetCentralStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCentralStatusResponse, error) {
+	rsp, err := c.GetCentralStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCentralStatusResponse(rsp)
+}
+
 // ClearConnectionsWithResponse End all tracked connections
 //
 // A commit decides about new connections. Connections that were already allowed continue
@@ -13530,6 +14522,130 @@ func ParseGetAuditResponse(rsp *http.Response) (*GetAuditResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []AuditEntry
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInviteFirewallResponse parses an HTTP response from a InviteFirewallWithResponse call
+func ParseInviteFirewallResponse(rsp *http.Response) (*InviteFirewallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InviteFirewallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CentralCode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseJoinCentralResponse parses an HTTP response from a JoinCentralWithResponse call
+func ParseJoinCentralResponse(rsp *http.Response) (*JoinCentralResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &JoinCentralResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLeaveCentralResponse parses an HTTP response from a LeaveCentralWithResponse call
+func ParseLeaveCentralResponse(rsp *http.Response) (*LeaveCentralResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LeaveCentralResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewCentralResponse parses an HTTP response from a PreviewCentralWithResponse call
+func ParsePreviewCentralResponse(rsp *http.Response) (*PreviewCentralResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewCentralResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []CentralPreview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -14658,6 +15774,39 @@ func ParseEndSshSessionResponse(rsp *http.Response) (*EndSshSessionResponse, err
 	return response, nil
 }
 
+// ParseGetCentralStatusResponse parses an HTTP response from a GetCentralStatusWithResponse call
+func ParseGetCentralStatusResponse(rsp *http.Response) (*GetCentralStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCentralStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CentralStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseClearConnectionsResponse parses an HTTP response from a ClearConnectionsWithResponse call
 func ParseClearConnectionsResponse(rsp *http.Response) (*ClearConnectionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -15618,6 +16767,18 @@ type ServerInterface interface {
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(w http.ResponseWriter, r *http.Request, params GetAuditParams)
+	// InviteFirewall Make a code with which a firewall joins this server
+	// (POST /central/invitations)
+	InviteFirewall(w http.ResponseWriter, r *http.Request)
+	// JoinCentral Let a server manage this firewall
+	// (POST /central/join)
+	JoinCentral(w http.ResponseWriter, r *http.Request)
+	// LeaveCentral Stop following the server
+	// (POST /central/leave)
+	LeaveCentral(w http.ResponseWriter, r *http.Request)
+	// PreviewCentral What committing the draft would change on the managed firewalls
+	// (GET /central/preview)
+	PreviewCentral(w http.ResponseWriter, r *http.Request)
 	// GetCertificates State of the certificates in force
 	// (GET /certificates)
 	GetCertificates(w http.ResponseWriter, r *http.Request)
@@ -15723,6 +16884,9 @@ type ServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(w http.ResponseWriter, r *http.Request, id string)
+	// GetCentralStatus The firewalls this one manages, or the server it follows
+	// (GET /status/central)
+	GetCentralStatus(w http.ResponseWriter, r *http.Request)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(w http.ResponseWriter, r *http.Request)
@@ -15888,6 +17052,62 @@ func (siw *ServerInterfaceWrapper) GetAudit(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAudit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InviteFirewall operation middleware
+func (siw *ServerInterfaceWrapper) InviteFirewall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InviteFirewall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// JoinCentral operation middleware
+func (siw *ServerInterfaceWrapper) JoinCentral(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.JoinCentral(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveCentral operation middleware
+func (siw *ServerInterfaceWrapper) LeaveCentral(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LeaveCentral(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewCentral operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCentral(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCentral(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16568,6 +17788,20 @@ func (siw *ServerInterfaceWrapper) EndSshSession(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EndSshSession(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCentralStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetCentralStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCentralStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17417,6 +18651,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/central", wrapper.GetCentralStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/invitations", wrapper.InviteFirewall)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/join", wrapper.JoinCentral)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/leave", wrapper.LeaveCentral)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/central/preview", wrapper.PreviewCentral)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion", wrapper.GetBastionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/sessions/{id}", wrapper.EndSshSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
@@ -17512,6 +18751,148 @@ type GetAuditdefaultJSONResponse struct {
 }
 
 func (response GetAuditdefaultJSONResponse) VisitGetAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteFirewallRequestObject struct {
+	Body *InviteFirewallJSONRequestBody
+}
+
+type InviteFirewallResponseObject interface {
+	VisitInviteFirewallResponse(w http.ResponseWriter) error
+}
+
+type InviteFirewall200JSONResponse CentralCode
+
+func (response InviteFirewall200JSONResponse) VisitInviteFirewallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteFirewalldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InviteFirewalldefaultJSONResponse) VisitInviteFirewallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinCentralRequestObject struct {
+	Body *JoinCentralJSONRequestBody
+}
+
+type JoinCentralResponseObject interface {
+	VisitJoinCentralResponse(w http.ResponseWriter) error
+}
+
+type JoinCentral204Response struct {
+}
+
+func (response JoinCentral204Response) VisitJoinCentralResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type JoinCentraldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response JoinCentraldefaultJSONResponse) VisitJoinCentralResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LeaveCentralRequestObject struct {
+}
+
+type LeaveCentralResponseObject interface {
+	VisitLeaveCentralResponse(w http.ResponseWriter) error
+}
+
+type LeaveCentral204Response struct {
+}
+
+func (response LeaveCentral204Response) VisitLeaveCentralResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LeaveCentraldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LeaveCentraldefaultJSONResponse) VisitLeaveCentralResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCentralRequestObject struct {
+}
+
+type PreviewCentralResponseObject interface {
+	VisitPreviewCentralResponse(w http.ResponseWriter) error
+}
+
+type PreviewCentral200JSONResponse []CentralPreview
+
+func (response PreviewCentral200JSONResponse) VisitPreviewCentralResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCentraldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response PreviewCentraldefaultJSONResponse) VisitPreviewCentralResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -18828,6 +20209,44 @@ func (response EndSshSessiondefaultJSONResponse) VisitEndSshSessionResponse(w ht
 	return err
 }
 
+type GetCentralStatusRequestObject struct {
+}
+
+type GetCentralStatusResponseObject interface {
+	VisitGetCentralStatusResponse(w http.ResponseWriter) error
+}
+
+type GetCentralStatus200JSONResponse CentralStatus
+
+func (response GetCentralStatus200JSONResponse) VisitGetCentralStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCentralStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetCentralStatusdefaultJSONResponse) VisitGetCentralStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ClearConnectionsRequestObject struct {
 }
 
@@ -19979,6 +21398,18 @@ type StrictServerInterface interface {
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(ctx context.Context, request GetAuditRequestObject) (GetAuditResponseObject, error)
+	// InviteFirewall Make a code with which a firewall joins this server
+	// (POST /central/invitations)
+	InviteFirewall(ctx context.Context, request InviteFirewallRequestObject) (InviteFirewallResponseObject, error)
+	// JoinCentral Let a server manage this firewall
+	// (POST /central/join)
+	JoinCentral(ctx context.Context, request JoinCentralRequestObject) (JoinCentralResponseObject, error)
+	// LeaveCentral Stop following the server
+	// (POST /central/leave)
+	LeaveCentral(ctx context.Context, request LeaveCentralRequestObject) (LeaveCentralResponseObject, error)
+	// PreviewCentral What committing the draft would change on the managed firewalls
+	// (GET /central/preview)
+	PreviewCentral(ctx context.Context, request PreviewCentralRequestObject) (PreviewCentralResponseObject, error)
 	// GetCertificates State of the certificates in force
 	// (GET /certificates)
 	GetCertificates(ctx context.Context, request GetCertificatesRequestObject) (GetCertificatesResponseObject, error)
@@ -20084,6 +21515,9 @@ type StrictServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(ctx context.Context, request EndSshSessionRequestObject) (EndSshSessionResponseObject, error)
+	// GetCentralStatus The firewalls this one manages, or the server it follows
+	// (GET /status/central)
+	GetCentralStatus(ctx context.Context, request GetCentralStatusRequestObject) (GetCentralStatusResponseObject, error)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(ctx context.Context, request ClearConnectionsRequestObject) (ClearConnectionsResponseObject, error)
@@ -20261,6 +21695,116 @@ func (sh *strictHandler) GetAudit(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAuditResponseObject); ok {
 		if err := validResponse.VisitGetAuditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InviteFirewall operation middleware
+func (sh *strictHandler) InviteFirewall(w http.ResponseWriter, r *http.Request) {
+	var request InviteFirewallRequestObject
+
+	var body InviteFirewallJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InviteFirewall(ctx, request.(InviteFirewallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InviteFirewall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InviteFirewallResponseObject); ok {
+		if err := validResponse.VisitInviteFirewallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// JoinCentral operation middleware
+func (sh *strictHandler) JoinCentral(w http.ResponseWriter, r *http.Request) {
+	var request JoinCentralRequestObject
+
+	var body JoinCentralJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.JoinCentral(ctx, request.(JoinCentralRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "JoinCentral")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(JoinCentralResponseObject); ok {
+		if err := validResponse.VisitJoinCentralResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LeaveCentral operation middleware
+func (sh *strictHandler) LeaveCentral(w http.ResponseWriter, r *http.Request) {
+	var request LeaveCentralRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LeaveCentral(ctx, request.(LeaveCentralRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LeaveCentral")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LeaveCentralResponseObject); ok {
+		if err := validResponse.VisitLeaveCentralResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewCentral operation middleware
+func (sh *strictHandler) PreviewCentral(w http.ResponseWriter, r *http.Request) {
+	var request PreviewCentralRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCentral(ctx, request.(PreviewCentralRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCentral")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCentralResponseObject); ok {
+		if err := validResponse.VisitPreviewCentralResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21181,6 +22725,30 @@ func (sh *strictHandler) EndSshSession(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EndSshSessionResponseObject); ok {
 		if err := validResponse.VisitEndSshSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCentralStatus operation middleware
+func (sh *strictHandler) GetCentralStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetCentralStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCentralStatus(ctx, request.(GetCentralStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCentralStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCentralStatusResponseObject); ok {
+		if err := validResponse.VisitGetCentralStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

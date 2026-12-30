@@ -23,6 +23,9 @@ var userRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
 // UserName reports whether s can name a user, a group or a token.
 func UserName(s string) bool { return userRE.MatchString(s) }
 
+// ObjectName reports whether s can name an object, a zone or a firewall.
+func ObjectName(s string) bool { return nameRE.MatchString(s) }
+
 // Rights is what someone may do on the firewall.
 type Rights int
 
@@ -106,7 +109,7 @@ func UserRights(c Config, user string, groups []string) Rights {
 // AccessChanged reports whether changes touch who may do what.
 func AccessChanged(changes []api.Change) bool {
 	return slices.ContainsFunc(changes, func(c api.Change) bool {
-		return len(c.Path) > 0 && slices.Contains([]string{"users", "groups", "signIn", "bastion", "sshServers"}, c.Path[0])
+		return len(c.Path) > 0 && (accessPart(c.Path[0]) || centralAccess(c.Path))
 	})
 }
 

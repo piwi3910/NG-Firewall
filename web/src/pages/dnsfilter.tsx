@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { client, take, useDraft, useStatus } from "../api";
+import { client, take, useCentral, useDraft, useStatus } from "../api";
 import type { Field } from "../form";
+import { scope } from "../scope";
 import { Notice, PageHead, Panel, Tag } from "../ui";
 import { Section } from "./system";
 
@@ -21,6 +22,63 @@ const settings: Field[] = [
   { key: "acceptTerms", label: "Accept lists that are only free for non-commercial use", type: "check", help: "Some categories need it" },
 ];
 
+const kinds: Record<string, string> = {
+  malware: "Malware",
+  phishing: "Phishing",
+  "ads-tracking": "Advertising and tracking",
+  adult: "Adult",
+  gambling: "Gambling",
+  social: "Social media",
+  "crypto-mining": "Crypto mining",
+  piracy: "Piracy",
+  drugs: "Drugs",
+  "fake-news": "Fake news",
+  dating: "Dating",
+  games: "Games",
+};
+
+// For other firewalls, whose screens cannot be shown here.
+const rules: Field[] = [
+  {
+    key: "categories",
+    label: "Categories",
+    type: "items",
+    fresh: { for: "everyone" },
+    fields: [
+      { key: "name", label: "Kind of sites", type: "choice", options: () => Object.entries(kinds).map(([value, label]) => ({ value, label })) },
+      {
+        key: "for",
+        label: "Block for",
+        type: "choice",
+        options: () => [
+          { value: "everyone", label: "Everyone" },
+          { value: "groups", label: "Groups that name it" },
+        ],
+      },
+    ],
+  },
+  {
+    key: "lists",
+    label: "Your own lists",
+    type: "items",
+    fresh: { kind: "block" },
+    fields: [
+      { key: "name", label: "Name" },
+      {
+        key: "kind",
+        label: "Names in it",
+        type: "choice",
+        options: () => [
+          { value: "block", label: "Block" },
+          { value: "allow", label: "Allow" },
+        ],
+      },
+      { key: "url", label: "Web address" },
+    ],
+  },
+  { key: "allow", label: "Never block", type: "list", placeholder: "example.com" },
+];
+
 // The screens of Nexora that make sense here. The rest is set by the firewall.
 const screens = "dashboard,query-log,filtering,filter-categories,policies,rewrites";
 
@@ -28,7 +86,8 @@ export function DnsFilter() {
   const draft = useDraft();
   const cache = useQueryClient();
   const version = useStatus().data?.version.version;
-  const live = useQuery({ queryKey: ["dns-filter"], queryFn: () => take(client.GET("/status/dns-filter")), refetchInterval: 3000 });
+  const live = useQuery({ queryKey: ["dns-filter"], queryFn: () => take(client.GET("/status/dns-filter")), refetchInterval: 3000, enabled: scope.kind !== "shared" });
+  const managed = (useCentral().data?.managed ?? []).filter((p) => p[0] === "dnsFilter");
   try {
     localStorage.setItem("nexora-screens", screens);
   } catch {
@@ -44,15 +103,21 @@ export function DnsFilter() {
   return (
     <>
       <PageHead title="DNS filtering" about="Blocks names of advertising, malware and other sites you choose, for every device that asks this firewall.">
-        {s && <Tag tone={s.filtering ? "good" : s.enabled ? "warn" : "plain"}>{s.filtering ? "filtering" : s.enabled ? "not filtering" : "off"}</Tag>}
+        {scope.kind !== "shared" && s && <Tag tone={s.filtering ? "good" : s.enabled ? "warn" : "plain"}>{s.filtering ? "filtering" : s.enabled ? "not filtering" : "off"}</Tag>}
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
+        {scope.kind !== "shared" && managed.length > 0 && <Notice tone="warn">A central server manages part of this. What you change of that here goes back at once.</Notice>}
         {s?.error && <Notice tone="bad">{s.error}</Notice>}
         {s?.enabled && !s.filtering && !s.error && <Notice tone="warn">The filter is starting. Until then, devices get answers without it.</Notice>}
       </div>
       <Section part={{ key: "dnsFilter", title: "Settings", fields: settings }} config={draft.data.config} />
-      {s?.enabled && (
+      {scope.kind !== "own" && (
+        <div className="mt-6">
+          <Section part={{ key: "dnsFilter", title: "Lists and categories", about: "Groups and rewrites are set on the firewall itself, or on the command line.", fields: rules }} config={draft.data.config} look="plain" />
+        </div>
+      )}
+      {scope.kind === "own" && s?.enabled && (
         <Panel title="Lists, categories and questions" className="mt-6">
           <p className="border-b border-line px-5 py-3 text-sm text-soft">A change here works at once, without a commit, and is saved as its own version.</p>
           {s.screens ? (

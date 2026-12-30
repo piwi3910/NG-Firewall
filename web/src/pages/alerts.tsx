@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { client, take, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { choices, type Item } from "../form";
+import { scope } from "../scope";
 import { Button, Cell, Notice, Panel, Table, Tag, when } from "../ui";
 import { disabledField, nameColumn, nameField } from "./collections";
 
@@ -26,7 +27,7 @@ export function Alerts() {
         {
           head: "Test",
           cell: (i) => (
-            <Button className="whitespace-nowrap" disabled={!operate || test.isPending} onClick={() => test.mutate(String(i.name))}>
+            <Button className="whitespace-nowrap" disabled={!operate || test.isPending || scope.kind === "shared"} onClick={() => test.mutate(String(i.name))}>
               Send a test
             </Button>
           ),
@@ -73,22 +74,24 @@ export function Alerts() {
           </Notice>
         )}
       </div>
-      <Panel title="Recent events" className="mt-6">
-        <Table head={["Time", "Event", "What happened"]} empty={recent.error?.message ?? "Nothing has happened since the firewall started."}>
-          {(recent.data ?? []).map((e, i) => (
-            <tr key={i}>
-              <Cell className="whitespace-nowrap">{when(e.time)}</Cell>
-              <Cell>
-                <Tag tone={e.resolved ? "good" : "plain"}>{e.event}</Tag>
-              </Cell>
-              <Cell>
-                {e.message}
-                {e.error && <p className="mt-1 text-xs text-warn">Not sent yet. {e.error}</p>}
-              </Cell>
-            </tr>
-          ))}
-        </Table>
-      </Panel>
+      {scope.kind !== "shared" && (
+        <Panel title="Recent events" className="mt-6">
+          <Table head={["Time", "Event", "What happened"]} empty={recent.error?.message ?? "Nothing has happened since the firewall started."}>
+            {(recent.data ?? []).map((e, i) => (
+              <tr key={i}>
+                <Cell className="whitespace-nowrap">{when(e.time)}</Cell>
+                <Cell>
+                  <Tag tone={e.resolved ? "good" : "plain"}>{e.event}</Tag>
+                </Cell>
+                <Cell>
+                  {e.message}
+                  {e.error && <p className="mt-1 text-xs text-warn">Not sent yet. {e.error}</p>}
+                </Cell>
+              </tr>
+            ))}
+          </Table>
+        </Panel>
+      )}
     </CollectionPage>
   );
 }

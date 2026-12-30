@@ -2,11 +2,13 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -22,9 +24,28 @@ func (s *Server) UseFilter(m *dnsfilter.Manager) {
 		return ""
 	}
 	m.Change = func(ctx context.Context, user, comment string, change func(*model.Config) error) error {
-		v, err := s.engine.Change(ctx, user, comment, time.Duration(0), change)
+		v, err := s.engine.Change(ctx, user, comment, time.Duration(0), guarded(change, s.managed))
 		if err == nil {
 			s.audit.Add(api.AuditEntry{User: user, Action: comment, Detail: model.Ptr(fmt.Sprintf("version %d", v.Version)), Ok: true})
+		}
+		return err
+	}
+}
+
+// guarded is change, unless guard refuses what it does. The filter then gets
+// its earlier settings back, like after any change that cannot be saved.
+func guarded(change func(*model.Config) error, guard engine.Guard) func(*model.Config) error {
+	return func(c *model.Config) error {
+		old := model.Clone(*c)
+		if err := change(c); err != nil {
+			return err
+		}
+		next := model.Clone(*c)
+		model.Normalize(&next)
+		err := guard(old, next)
+		var m *central.Managed
+		if errors.As(err, &m) {
+			return engine.Problems{{Path: m.Path, Message: sentence(m.Error())}}
 		}
 		return err
 	}

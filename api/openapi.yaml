@@ -11,7 +11,11 @@ info:
 
     The Config schema also defines the command line. `x-cli-name` is the word used there,
     `x-cli-key` is the property that identifies an entry in a list, and `x-ref` names the
-    collections whose keys are offered as completions.
+    collections whose keys are offered as completions. `x-cli-omit` leaves out properties where
+    a schema is used again, such as `zones` or `routing.routerId`.
+
+    A central management server passes on requests to the firewalls it manages: the API of
+    firewall `branch` is below `/central/firewalls/branch/api`.
 servers:
   - url: /api/v1
 security:
@@ -21,6 +25,7 @@ tags:
   - name: access
   - name: configuration
   - name: status
+  - name: central
 paths:
   /setup:
     get:
@@ -669,6 +674,75 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/central:
+    get:
+      operationId: getCentralStatus
+      tags: [status]
+      summary: The firewalls this one manages, or the server it follows
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CentralStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /central/invitations:
+    post:
+      operationId: inviteFirewall
+      tags: [central]
+      summary: Make a code with which a firewall joins this server
+      description: The code works once, for 24 hours. The firewall is added when it joins, without a commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CentralInvitation' }
+      responses:
+        '200':
+          description: The code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CentralCode' }
+        default: { $ref: '#/components/responses/Error' }
+  /central/join:
+    post:
+      operationId: joinCentral
+      tags: [central]
+      summary: Let a server manage this firewall
+      description: Works at once, without a commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CentralJoin' }
+      responses:
+        '204': { description: Joined }
+        default: { $ref: '#/components/responses/Error' }
+  /central/leave:
+    post:
+      operationId: leaveCentral
+      tags: [central]
+      summary: Stop following the server
+      description: |
+        Works at once, without a commit and without the server. The shared configurations stay as
+        this firewall's own, and can be changed here from then on.
+      responses:
+        '204': { description: Left }
+        default: { $ref: '#/components/responses/Error' }
+  /central/preview:
+    get:
+      operationId: previewCentral
+      tags: [central]
+      summary: What committing the draft would change on the managed firewalls
+      responses:
+        '200':
+          description: One entry for each firewall that gets a different configuration
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CentralPreview' }
         default: { $ref: '#/components/responses/Error' }
   /status/bastion:
     get:
@@ -1906,6 +1980,153 @@ components:
           x-cli-key: name
           description: Servers that users reach through the SSH bastion
           items: { $ref: '#/components/schemas/SshServer' }
+        central: { $ref: '#/components/schemas/Central' }
+    Central:
+      type: object
+      description: Central management. A server gives shared configurations to other firewalls, a client follows a server
+      properties:
+        role:
+          type: string
+          enum: [server, client]
+          description: Whether this firewall manages others or is managed. Empty turns central management off. Join a server with the join command or in the web interface
+        addresses:
+          type: array
+          x-cli-name: address
+          description: 'Where the firewalls reach the server, such as central.example.com or 203.0.113.5:8444. Several are tried in turn'
+          items: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535, description: Server - TCP port to answer on. Empty means 8444. Give the zone of the firewalls access to central }
+        firewalls:
+          type: array
+          x-cli-name: firewall
+          x-cli-key: name
+          description: Server - firewalls that joined. Add one with the invite command or in the web interface
+          items: { $ref: '#/components/schemas/ManagedFirewall' }
+        shared:
+          type: array
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Server - configurations for several firewalls. When two say something different, the first one counts
+          items: { $ref: '#/components/schemas/SharedConfig' }
+        name: { type: string, description: Client - name of this firewall at the server }
+        serverKey: { type: string, x-cli-name: server-key, description: Client - fingerprint that the server proves to have }
+        serverRole:
+          type: string
+          enum: [admin, operator, viewer]
+          x-cli-name: server-role
+          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+    ManagedFirewall:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Do not talk to this firewall. It keeps working with what it has }
+        key: { type: string, description: Fingerprint that the firewall proves to have. Set when it joins }
+    SharedConfig:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Take this away from the firewalls }
+        all: { type: boolean, description: Every firewall gets this }
+        firewalls:
+          type: array
+          x-cli-name: firewall
+          x-ref: [central.firewalls]
+          description: Firewalls that get this
+          items: { type: string }
+        onConflict:
+          type: string
+          enum: [central, local]
+          x-cli-name: on-conflict
+          description: |
+            Who wins when a firewall has its own entry with the same name or its own value. Empty means
+            central. With central these parts cannot be changed on the firewall and shared policies come
+            before its own. With local they are only defaults, and shared policies come after its own
+        config:
+          x-cli-omit: [system, interfaces, zones, users, vrfs, routing.routerId, central]
+          $ref: '#/components/schemas/Config'
+    CentralInvitation:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name for the firewall. The name of one that joined before replaces that one }
+    CentralCode:
+      type: object
+      required: [code, expires]
+      properties:
+        code: { type: string, description: Works once }
+        expires: { type: string, format: date-time }
+    CentralJoin:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: The code that the server made }
+    CentralStatus:
+      type: object
+      required: [firewalls, managed]
+      properties:
+        role: { type: string, enum: [server, client] }
+        firewalls:
+          type: array
+          description: On a server, the firewalls it manages
+          items: { $ref: '#/components/schemas/ManagedFirewallStatus' }
+        server: { $ref: '#/components/schemas/CentralLink' }
+        managed:
+          type: array
+          description: On a client, the parts of the configuration that only the server can change
+          items:
+            type: array
+            items: { type: string }
+    CentralLink:
+      type: object
+      description: On a client, its server
+      required: [connected, trying, shared]
+      properties:
+        connected: { type: boolean }
+        address: { type: string, description: The address that answered last }
+        lastContact: { type: string, format: date-time }
+        error: { type: string, description: Why the server cannot be reached }
+        shared:
+          type: array
+          description: Names of the shared configurations in force
+          items: { type: string }
+        version: { type: integer, description: Version of the server's configuration that they come from }
+        issued: { type: string, format: date-time, description: When the server signed them }
+        trying: { type: boolean, description: New ones are in force and are kept once the server is reached with them }
+        refused: { type: string, description: Why newer ones are not in force }
+    ManagedFirewallStatus:
+      type: object
+      required: [name, connected, inSync]
+      properties:
+        name: { type: string }
+        connected: { type: boolean }
+        address: { type: string, description: Where it connects from }
+        lastContact: { type: string, format: date-time, description: Since the last restart of the server }
+        inSync: { type: boolean, description: Has its shared configurations in force }
+        refused: { type: string, description: Why the firewall does not use the latest shared configurations }
+        hostname: { type: string }
+        softwareVersion: { type: string }
+        zones:
+          type: array
+          description: Zones it has, for policies in shared configurations
+          items: { type: string }
+        version: { type: integer, description: Version of its own configuration }
+        fault: { type: string, description: What is wrong on the firewall }
+    CentralPreview:
+      type: object
+      required: [firewall, changes, problems]
+      properties:
+        firewall: { type: string }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/Change' }
+        problems:
+          type: array
+          description: Why the firewall would refuse it
+          items: { $ref: '#/components/schemas/Problem' }
+        error: { type: string, description: Why the firewall could not be asked }
     Role:
       type: string
       enum: [admin, operator, viewer, updater]
@@ -2299,7 +2520,7 @@ components:
         access:
           type: array
           description: Services of the firewall itself that this zone may use
-          items: { type: string, enum: [https, ssh, ping, dns, ntp] }
+          items: { type: string, enum: [https, ssh, ping, dns, ntp, central] }
     Address:
       type: object
       description: |

@@ -86,6 +86,11 @@ func Normalize(c *Config) {
 	for i := range c.Zones {
 		filled(&c.Zones[i].Interfaces)
 	}
+	for _, s := range SharedConfigs(*c) {
+		if s.Config != nil {
+			Normalize(s.Config)
+		}
+	}
 }
 
 // MaskSecrets hides stored secrets.

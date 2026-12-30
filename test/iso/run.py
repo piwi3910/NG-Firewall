@@ -48,8 +48,12 @@ def log():
     return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", b)
 
 
+# Without hardware support for virtual machines, programs run many times slower.
+SLOW = 1 if os.access("/dev/kvm", os.W_OK) else 6
+
+
 def wait(what, f, seconds):
-    end = time.time() + seconds
+    end = time.time() + seconds * SLOW
     while time.time() < end:
         try:
             if r := f():
@@ -63,7 +67,7 @@ def wait(what, f, seconds):
 def api(method, path, body=None, token=None):
     ctx = ssl._create_unverified_context()
     # A commit with several tunnels takes long on an emulated processor.
-    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if os.access("/dev/kvm", os.W_OK) else 180, context=ctx)
+    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if SLOW == 1 else 180, context=ctx)
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = "Bearer " + token
@@ -361,7 +365,7 @@ def main():
                         "ip rule | grep 'fwmark.*blackhole'", "ip rule | grep -c 'fwmark.*lookup' | grep -vx 0", "systemctl is-active frr",
                         "vtysh -c 'show bgp summary json' | grep -c '10.40.0.[23]\"' | grep -x 2", "vtysh -c 'show ip ospf interface site1' | grep -i 'is up'",
                         "ip route show 10.20.0.0/16 | grep vpn0", "ip route show 10.30.0.0/16 | grep site0", "ip route show 10.9.0.0/24 | grep users0"):
-                deadline = time.time() + 60
+                deadline = time.time() + 60 * SLOW
                 while (got := con.run(cmd))[0] != 0:
                     if time.time() > deadline:
                         raise RuntimeError(f"tunnels: {cmd}: {got[1]}\n" + con.run("ip -br link; ip route; journalctl -b --no-pager -n 40 -u ngfwd -u ngfw-ipsec -u systemd-networkd")[1])

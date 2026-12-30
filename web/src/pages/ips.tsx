@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { client, take, useAction, useDraft } from "../api";
+import { scope } from "../scope";
 import type { Field } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
@@ -74,7 +75,7 @@ export function Ips() {
   return (
     <>
       <PageHead title="Intrusion prevention" about="Looks for known attacks in the traffic of the policies you choose, and can stop them.">
-        <Button disabled={engines.length === 0 || update.isPending} onClick={() => update.mutate()}>
+        <Button disabled={engines.length === 0 || update.isPending || scope.kind === "shared"} onClick={() => update.mutate()}>
           <RefreshCw size={16} /> Update signatures
         </Button>
       </PageHead>
@@ -83,38 +84,43 @@ export function Ips() {
         {config.ips?.enabled && !used && <Notice tone="warn">No policy inspects its traffic yet. Edit a policy and choose detect or block.</Notice>}
         {!config.ips?.enabled && used && <Notice tone="warn">Policies ask for inspection, but it is switched off. Their traffic passes without it.</Notice>}
       </div>
-      <Panel title="Engines">
-        <Table head={["Policies that", "State", "Signatures", "Of these block"]} empty="Off. No policy in the running configuration uses inspection.">
-          {engines.map((e) => (
-            <tr key={e.mode}>
-              <Cell className="font-medium">{e.mode}</Cell>
-              <Cell>
-                <Tag tone={e.running ? "good" : "warn"}>{e.running ? "running" : "not running"}</Tag>
-              </Cell>
-              <Cell className="tabular-nums">
-                {e.running ? e.signatures.toLocaleString() : "—"}
-                {e.failed ? <p className="text-xs text-soft">{e.failed.toLocaleString()} not understood</p> : null}
-              </Cell>
-              <Cell className="tabular-nums">{e.running ? e.blocking.toLocaleString() : "—"}</Cell>
-            </tr>
-          ))}
-        </Table>
-      </Panel>
-      {live.data && live.data.sources.length > 0 && (
-        <Panel title="Downloads" className="mt-6">
-          <Table head={["Source", "Signatures", "Last update"]} empty="">
-            {live.data.sources.map((s) => (
-              <tr key={s.name}>
-                <Cell className="font-medium">{s.name}</Cell>
-                <Cell className="tabular-nums">{s.signatures.toLocaleString()}</Cell>
-                <Cell>
-                  {s.updated ? when(s.updated) : "never"}
-                  {s.error && <p className="max-w-sm text-xs text-bad">{s.error}</p>}
-                </Cell>
-              </tr>
-            ))}
-          </Table>
-        </Panel>
+      {/* A shared configuration has no engines of its own. */}
+      {scope.kind !== "shared" && (
+        <>
+          <Panel title="Engines">
+            <Table head={["Policies that", "State", "Signatures", "Of these block"]} empty="Off. No policy in the running configuration uses inspection.">
+              {engines.map((e) => (
+                <tr key={e.mode}>
+                  <Cell className="font-medium">{e.mode}</Cell>
+                  <Cell>
+                    <Tag tone={e.running ? "good" : "warn"}>{e.running ? "running" : "not running"}</Tag>
+                  </Cell>
+                  <Cell className="tabular-nums">
+                    {e.running ? e.signatures.toLocaleString() : "—"}
+                    {e.failed ? <p className="text-xs text-soft">{e.failed.toLocaleString()} not understood</p> : null}
+                  </Cell>
+                  <Cell className="tabular-nums">{e.running ? e.blocking.toLocaleString() : "—"}</Cell>
+                </tr>
+              ))}
+            </Table>
+          </Panel>
+          {live.data && live.data.sources.length > 0 && (
+            <Panel title="Downloads" className="mt-6">
+              <Table head={["Source", "Signatures", "Last update"]} empty="">
+                {live.data.sources.map((s) => (
+                  <tr key={s.name}>
+                    <Cell className="font-medium">{s.name}</Cell>
+                    <Cell className="tabular-nums">{s.signatures.toLocaleString()}</Cell>
+                    <Cell>
+                      {s.updated ? when(s.updated) : "never"}
+                      {s.error && <p className="max-w-sm text-xs text-bad">{s.error}</p>}
+                    </Cell>
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
+          )}
+        </>
       )}
       <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
         <Section part={{ key: "ips", title: "Settings", fields: settings }} config={config} />
