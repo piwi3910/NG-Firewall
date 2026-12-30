@@ -149,7 +149,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 	// tells the two apart by the zone.
 	n.line("  chain clear_zone {")
 	n.line("    type filter hook output priority raw; policy accept;")
-	n.line("    meta mark and 0x%08x != 0 ct zone set 1", decrypt.Mark)
+	n.line("    meta mark and 0x%08x != 0 ct zone set %d", decrypt.Mark, decrypt.Zone)
 	n.line("  }")
 	n.line("  chain clear_in {")
 	n.line("    type filter hook prerouting priority mangle; policy accept;")

@@ -96,7 +96,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
           </IconButton>
         </div>
       ))}
-      <Button onClick={() => onChange([...value, field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, ""]))])}>Add</Button>
+      <Button onClick={() => onChange([...value, field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
     </div>
   );
 }

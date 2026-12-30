@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -221,6 +222,22 @@ func TestLearnsRefusals(t *testing.T) {
 	}
 	if l := w.proxy.Status().Learned; len(l) != 0 {
 		t.Errorf("strict, but learned %+v", l)
+	}
+}
+
+// OpenSSL, which many programs use, refuses in its own way.
+func TestLearnsRefusalsOfOpenSSL(t *testing.T) {
+	bin, err := exec.LookPath("openssl")
+	if err != nil {
+		t.Skip("there is no openssl")
+	}
+	w := newWorld(t, Settings{}, nil, nil)
+	_ = exec.Command(bin, "s_client", "-verify_return_error", "-servername", "site.test", "-connect", w.address).Run()
+	if r := <-w.proxy.reports; r.Reason != reasonRefused {
+		t.Errorf("%+v", r)
+	}
+	if l := w.proxy.Status().Learned; len(l) != 1 {
+		t.Errorf("learned %+v", l)
 	}
 }
 

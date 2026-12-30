@@ -335,3 +335,9 @@ func (s *System) lastUnits(names []string) []string {
 	}
 	return strings.Fields(string(old))
 }
+
+// Nft runs commands of nft as one transaction.
+func Nft(ctx context.Context, script string) error {
+	_, err := run(ctx, script, "nft", "-f", "-")
+	return err
+}

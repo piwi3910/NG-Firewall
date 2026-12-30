@@ -16,6 +16,10 @@ import (
 // of the proxy.
 const Mark = 0x00400000
 
+// Zone keeps that connection apart from the client's in the connection table of
+// the kernel, because both have the same addresses and ports.
+const Zone = 1
+
 // Settings is the configuration file of the proxy.
 type Settings struct {
 	// Detect and Block are the ports for clients, by the way their policy

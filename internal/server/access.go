@@ -70,6 +70,9 @@ var needs = map[string]model.Rights{
 	"GetUsers": 0, "CreateToken": 0, "DeleteToken": 0,
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
+	// A recording can hold passwords and other private data. A question about
+	// the policies changes nothing.
+	"CapturePackets": model.Manage, "TestPolicy": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
 }
 
@@ -137,7 +140,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn") && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets") && op != "TestPolicy" && c.Name != "" {
 			s.record(c, schema.Summary(op), err)
 		}
 		return out, err

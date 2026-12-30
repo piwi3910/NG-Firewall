@@ -24,8 +24,8 @@ func userSet(v4 bool, policy string) string {
 	return "u6_" + policy
 }
 
-// userMACs lists the hardware addresses of the devices of a policy's users.
-func userMACs(c model.Config, p api.Policy) []string {
+// UserMACs lists the hardware addresses of the devices of a policy's users.
+func UserMACs(c model.Config, p api.Policy) []string {
 	var out []string
 	for _, d := range c.Devices {
 		if model.Str(d.User) == "" || !identity.Matches(c, model.List(p.Users), *d.User, nil) {
@@ -51,7 +51,7 @@ func (n *nft) userSets() {
 		}
 		n.line("  set um_%s {", p.Name)
 		n.line("    type ether_addr")
-		if macs := userMACs(n.c, p); len(macs) > 0 {
+		if macs := UserMACs(n.c, p); len(macs) > 0 {
 			n.line("    elements = { %s }", strings.Join(macs, ", "))
 		}
 		n.line("  }")

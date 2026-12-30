@@ -205,13 +205,25 @@ func (p *Proxy) kernel(ctx context.Context, from, to netip.AddrPort, mark uint32
 type replayed struct {
 	*net.TCPConn
 	first *bytes.Reader
+	last  []byte // the end of what was read
 }
 
 func (r *replayed) Read(b []byte) (int, error) {
 	if r.first.Len() > 0 {
 		return r.first.Read(b)
 	}
-	return r.TCPConn.Read(b)
+	n, err := r.TCPConn.Read(b)
+	r.last = append(r.last, b[max(0, n-alertSize):n]...)
+	r.last = append(r.last[:0], r.last[max(0, len(r.last)-alertSize):]...)
+	return n, err
+}
+
+const alertSize = 7
+
+// alerted reports whether the last that was read is an alert in the clear.
+// OpenSSL refuses a certificate that way, also where TLS 1.3 wants it encrypted.
+func (r *replayed) alerted() bool {
+	return len(r.last) == alertSize && bytes.HasPrefix(r.last, []byte{21, 3}) && bytes.Equal(r.last[3:6], []byte{0, 2, 2})
 }
 
 // server is an encrypted connection to a server.
@@ -279,7 +291,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		}
 	}
 	_ = c.SetReadDeadline(time.Time{})
-	client := &replayed{c, bytes.NewReader(first)}
+	client := &replayed{TCPConn: c, first: bytes.NewReader(first)}
 	host := strings.ToLower(strings.TrimSuffix(h.name, "."))
 	report.Host = host
 	if host == "" {
@@ -380,15 +392,16 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	err = t.HandshakeContext(hctx)
 	cancel()
 	if err != nil {
+		refused := saysNo(err) || client.alerted()
 		// A client that refuses a certificate in disorder is right.
 		if s.trusted && !set.StopOnFailure {
-			p.refuses(report.Source, host, saysNo(err))
+			p.refuses(report.Source, host, refused)
 		}
 		report.Result = api.DecryptionResultStopped
 		switch {
 		case !s.trusted:
 			report.Reason = reasonUntrusted
-		case saysNo(err):
+		case refused:
 			report.Reason = reasonRefused
 		default:
 			report.Reason = reasonLeft
