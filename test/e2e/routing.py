@@ -366,7 +366,7 @@ def site(ns, local, n, asn):
         sh(f"ip link set {d} up", ns)
     sh(f"ip addr add 10.50.0.{n}/24 dev stretch", ns)
     sh(f"ip addr add 10.6{n}.0.1/24 dev shop", ns); sh(f"ip addr add 2001:db8:6{n}::1/64 dev shop", ns)
-    sh("ip route add 192.168.1.0/24 via 10.50.0.1", ns, check=False)  # lets this site try
+    sh("ip route replace 192.168.1.0/24 via 10.50.0.1", ns)  # answers, and lets this site try
     config = ("vrf red", " vni 4000", "exit-vrf",
               f"router bgp {asn}", f" bgp router-id 10.0.0.{n}", " no bgp ebgp-requires-policy", " no bgp default ipv4-unicast", " neighbor 10.0.12.1 remote-as 65001", " neighbor 10.0.12.1 timers connect 2",
               " address-family l2vpn evpn", "  neighbor 10.0.12.1 activate", "  advertise-all-vni", "  advertise-svi-ip", " exit-address-family", "exit",
