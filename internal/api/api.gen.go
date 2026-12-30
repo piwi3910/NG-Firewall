@@ -2138,6 +2138,9 @@ type DecryptionAuthority struct {
 
 // DecryptionRefusal defines model for DecryptionRefusal.
 type DecryptionRefusal struct {
+	// Address Address of the server. Missing when it applies to every address
+	Address *string `json:"address,omitempty"`
+
 	// Host Name or address of the server
 	Host   string `json:"host"`
 	Reason string `json:"reason"`
