@@ -19,6 +19,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly problems: Problem[] = [],
+    readonly reason?: Schemas["Error"]["reason"],
   ) {
     super(message);
   }
@@ -35,13 +36,19 @@ export async function take<T>(request: Promise<Answer<T>>): Promise<T> {
     throw new ApiError("The firewall does not answer. Check your connection to it.", 0);
   }
   if (!answer.response.ok) {
-    throw new ApiError(answer.error?.message ?? `The firewall answered ${answer.response.status}`, answer.response.status, answer.error?.problems);
+    throw new ApiError(answer.error?.message ?? `The firewall answered ${answer.response.status}`, answer.response.status, answer.error?.problems, answer.error?.reason);
   }
   return answer.data as T;
 }
 
 export const useSession = () =>
   useQuery({ queryKey: ["session"], queryFn: () => take(client.GET("/session")), retry: false, staleTime: Infinity });
+
+/** What the signed-in user may do. The firewall checks it again. */
+export function useRights() {
+  const role = useSession().data?.role;
+  return { look: role === "admin" || role === "operator" || role === "viewer", operate: role === "admin" || role === "operator", manage: role === "admin" };
+}
 
 export const useStatus = () =>
   useQuery({ queryKey: ["status"], queryFn: () => take(client.GET("/status")), refetchInterval: 5000 });

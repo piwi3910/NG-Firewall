@@ -1,0 +1,125 @@
+package engine
+
+import (
+	"errors"
+	"slices"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/identity"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/passwd"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+// Guard sees a change before it is made and can refuse it.
+type Guard func(old, next model.Config) error
+
+func ask(guards []Guard, old, next model.Config) error {
+	for _, g := range guards {
+		if err := g(old, next); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Identities knows which user is behind an address. Whoever learns that, such
+// as the VPN, reports it there.
+func (e *Engine) Identities() *identity.Manager { return e.identities }
+
+// View returns the configuration in force without copying it. Do not change it.
+func (e *Engine) View() model.Config {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.running.Config
+}
+
+// resolve finds the current contents of all objects, and the addresses of the
+// users in policies.
+func (e *Engine) resolve(c model.Config) objects.Contents {
+	out := e.objects.Resolve(c.Addresses)
+	for _, p := range c.Policies {
+		if len(model.List(p.Users)) > 0 {
+			out[render.PolicyUsers(p.Name)] = e.identities.Resolve(c, p)
+		}
+	}
+	return out
+}
+
+// hashPasswords replaces passwords that someone typed by their hashes.
+func hashPasswords(c *model.Config) (changed bool, err error) {
+	for i := range c.Users {
+		u := &c.Users[i]
+		if s := model.Str(u.Password); s != "" && !passwd.IsHash(s) {
+			h, err := passwd.Hash(s)
+			if err != nil {
+				return changed, Problems{{Path: []string{"users", u.Name, "password"}, Message: err.Error()}}
+			}
+			u.Password, changed = &h, true
+		}
+	}
+	return changed, nil
+}
+
+// EditUsers changes passwords, second factors and tokens. Unlike other
+// settings they are not versioned: a change works at once and stays when an
+// earlier version returns. change runs on the running configuration first, and
+// only its error there counts; then on every other copy that can come back.
+func (e *Engine) EditUsers(change func(users *[]api.User) error) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	edit := func(c model.Config) (model.Config, error) {
+		c = model.Clone(c)
+		return c, change(&c.Users)
+	}
+	run := e.running
+	var err error
+	if run.Config, err = edit(run.Config); err != nil {
+		return err
+	}
+	inFile := run.Config
+	var prev *version
+	if e.state.Pending != nil {
+		p, err := e.readVersion(e.state.Pending.Previous)
+		if err != nil {
+			return err
+		}
+		if c, err := edit(p.Config); err == nil {
+			p.Config = c
+		}
+		prev, inFile = &p, p.Config
+	}
+	d := e.draft.Config
+	if c, err := edit(d); err == nil {
+		d = c
+	}
+	// The file goes first: after a crash in between, the start takes it over.
+	if err := e.writeFile(inFile); err != nil {
+		return err
+	}
+	if prev != nil {
+		if err := e.writeVersion(*prev); err != nil {
+			return err
+		}
+	}
+	if err := e.writeVersion(run); err != nil {
+		return err
+	}
+	e.running = run
+	return e.saveDraft(d)
+}
+
+// ErrNoUser is returned for a user who is not in the running configuration.
+var ErrNoUser = errors.New("there is no such user in the running configuration")
+
+// EditUser changes the credentials of one user.
+func (e *Engine) EditUser(name string, change func(u *api.User) error) error {
+	return e.EditUsers(func(users *[]api.User) error {
+		i := slices.IndexFunc(*users, func(u api.User) bool { return u.Name == name })
+		if i < 0 {
+			return ErrNoUser
+		}
+		return change(&(*users)[i])
+	})
+}

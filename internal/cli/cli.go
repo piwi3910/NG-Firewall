@@ -204,42 +204,16 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 	case "confirm":
 		return c.confirm(ctx)
 	case "password":
-		return c.password(ctx)
+		return c.password(ctx, arg(ws, 1))
+	case "two-factor":
+		return c.twoFactor(ctx, ws[1:])
+	case "token":
+		return c.token(ctx, ws[1:])
 	case "help":
 		fmt.Fprint(c.Out, helpText)
 	case "exit":
 		return errExit
 	}
-	return nil
-}
-
-func (c *CLI) password(ctx context.Context) error {
-	var s api.Session
-	r, err := c.Client.GetSession(ctx)
-	if err := read(r, err, &s); err != nil {
-		return err
-	}
-	var p api.PasswordChange
-	if s.Username != "root" {
-		if p.Current, err = c.ReadPassword("Current password: "); err != nil {
-			return err
-		}
-	}
-	if p.New, err = c.ReadPassword("New password for admin: "); err != nil {
-		return err
-	}
-	again, err := c.ReadPassword("Repeat the new password: ")
-	if err != nil {
-		return err
-	}
-	if again != p.New {
-		return errors.New("the passwords differ")
-	}
-	r, err = c.Client.ChangePassword(ctx, p)
-	if err := read(r, err, nil); err != nil {
-		return err
-	}
-	fmt.Fprintln(c.Out, "Password changed")
 	return nil
 }
 
@@ -398,6 +372,12 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Address, l.Mac, or(l.Hostname, "-"), stamp(l.Expires))
 			}
 		})
+	case "users":
+		return c.showUsers(ctx)
+	case "devices":
+		return c.showDevices(ctx)
+	case "audit":
+		return c.showAudit(ctx, arg(ws, 1))
 	case "history":
 		h, err := c.history(ctx)
 		if err != nil {

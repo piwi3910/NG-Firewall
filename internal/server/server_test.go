@@ -118,3 +118,14 @@ func TestCookieNeedsSameSite(t *testing.T) {
 		t.Errorf("a request from another site got %d", w.Code)
 	}
 }
+
+func jsonOf(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func (s *Server) auditPath() string { return s.audit.Path() }

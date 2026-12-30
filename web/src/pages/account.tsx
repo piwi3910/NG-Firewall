@@ -1,0 +1,202 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import { renderSVG } from "uqr";
+import { type Config, client, take, useAction, useSession } from "../api";
+import { type Field, Input, type Item } from "../form";
+import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, when } from "../ui";
+import { roles } from "./access";
+
+const none = {} as Config;
+const codeField: Field = { key: "code", label: "Code from the app", placeholder: "123456" };
+
+function Password() {
+  const [item, setItem] = useState<Item>({});
+  const [done, setDone] = useState(false);
+  const change = useAction(() => take(client.POST("/password", { body: { current: String(item.current ?? ""), new: String(item.new ?? "") } })));
+  const differ = item.new !== item.again;
+  const fields: Field[] = [
+    { key: "current", label: "Current password", type: "password" },
+    { key: "new", label: "New password", type: "password", help: "At least 10 characters" },
+    { key: "again", label: "Repeat the new password", type: "password" },
+  ];
+  return (
+    <Panel title="Password">
+      <form
+        className="space-y-5 p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          change.mutate(undefined, { onSuccess: () => (setItem({}), setDone(true)) });
+        }}
+      >
+        {change.error && <Notice tone="bad">{change.error.message}</Notice>}
+        {done && <Notice tone="good">Password changed. Other sessions are signed out.</Notice>}
+        {fields.map((f) => (
+          <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setDone(false), setItem({ ...item, [f.key]: v }))} problems={f.key === "again" && item.again && differ ? ["The passwords differ"] : []} />
+        ))}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={!item.current || !item.new || differ || change.isPending}>
+            Change password
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+/** Sets up or turns off the second factor. onDone runs after the user saw the recovery codes. */
+export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) {
+  const [code, setCode] = useState("");
+  const [setup, setSetup] = useState<{ secret: string; url: string } | null>(null);
+  const [recovery, setRecovery] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const off = useAction(() => take(client.DELETE("/two-factor", { body: { code } })));
+  const run = async (f: () => Promise<void>) => {
+    setError("");
+    setBusy(true);
+    await f().catch((e: Error) => setError(e.message));
+    setBusy(false);
+  };
+  const input = <Input field={codeField} item={{ code }} config={none} onChange={(v) => setCode(String(v))} />;
+  return (
+    <Panel title="Second factor">
+      <div className="space-y-5 p-5">
+        {(error || off.error) && <Notice tone="bad">{error || off.error?.message}</Notice>}
+        {recovery ? (
+          <>
+            <Notice tone="good">The second factor is on.</Notice>
+            <p>Keep these codes in a safe place. Each works once if you lose the app. They are not shown again.</p>
+            <pre className="rounded-md bg-raised p-3">{recovery.join("\n")}</pre>
+            <div className="flex justify-end">
+              <Button look="main" onClick={() => (setRecovery(null), setSetup(null), setCode(""), onDone?.())}>
+                I have saved them
+              </Button>
+            </div>
+          </>
+        ) : setup ? (
+          <form
+            className="space-y-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => setRecovery((await take(client.PUT("/two-factor", { body: { code } }))).codes));
+            }}
+          >
+            <p>Scan this with an authenticator app, then enter the code it shows.</p>
+            <img alt="QR code for an authenticator app" className="size-48 rounded-md" src={`data:image/svg+xml,${encodeURIComponent(renderSVG(setup.url, { border: 2 }))}`} />
+            <p className="text-soft">
+              Or type this secret: <code className="break-all">{setup.secret}</code>
+            </p>
+            {input}
+            <div className="flex justify-end">
+              <Button look="main" type="submit" disabled={!code || busy}>
+                Turn on
+              </Button>
+            </div>
+          </form>
+        ) : on ? (
+          <form
+            className="space-y-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              off.mutate(undefined, { onSuccess: () => setCode("") });
+            }}
+          >
+            <p>Signing in with your password also needs a code from your authenticator app.</p>
+            {input}
+            <div className="flex justify-end">
+              <Button look="danger" type="submit" disabled={!code || off.isPending}>
+                Turn off
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <p>With a second factor, a stolen password is not enough to sign in. You need an authenticator app on your phone.</p>
+            <div className="flex justify-end">
+              <Button look="main" disabled={busy} onClick={() => void run(async () => setSetup(await take(client.POST("/two-factor"))))}>
+                Set up
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function Tokens({ user }: { user: string }) {
+  const me = useMe(user);
+  const [item, setItem] = useState<Item>({});
+  const [made, setMade] = useState("");
+  const add = useAction(() =>
+    take(client.POST("/users/{name}/tokens", { params: { path: { name: user } }, body: { name: String(item.name ?? ""), role: (item.role as "viewer" | undefined) || undefined, days: (item.days as number | undefined) || undefined } })),
+  );
+  const drop = useAction((token: string) => take(client.DELETE("/users/{name}/tokens/{token}", { params: { path: { name: user, token } } })));
+  const fields: Field[] = [
+    { key: "name", label: "Name", placeholder: "backup-script" },
+    { key: "role", label: "May do no more than", type: "choice", none: "Everything you may do", options: () => roles },
+    { key: "days", label: "Works for (days)", type: "number", placeholder: "Until you delete it" },
+  ];
+  return (
+    <Panel title="API tokens">
+      <Table head={["Name", "Role", "Expires", "Last used", ""]} empty="None. A token lets a program use the API as you.">
+        {(me.data?.tokens ?? []).map((t) => (
+          <tr key={t.name}>
+            <Cell>{t.name}</Cell>
+            <Cell>{t.role ?? "yours"}</Cell>
+            <Cell>{t.expires ? when(t.expires) : "never"}</Cell>
+            <Cell>{t.lastUsed ? when(t.lastUsed) : "—"}</Cell>
+            <Cell className="w-0 py-1">
+              <IconButton label={`Delete ${t.name}`} disabled={drop.isPending} onClick={() => drop.mutate(t.name)}>
+                <Trash2 size={16} />
+              </IconButton>
+            </Cell>
+          </tr>
+        ))}
+      </Table>
+      <form
+        className="space-y-5 border-t border-line p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate(undefined, { onSuccess: (t) => (setMade(t.token), setItem({})) });
+        }}
+      >
+        {(add.error ?? drop.error) && <Notice tone="bad">{(add.error ?? drop.error)?.message}</Notice>}
+        {made && (
+          <Notice tone="good">
+            Copy the token now. It is not shown again.
+            <code className="mt-1 block break-all">{made}</code>
+          </Notice>
+        )}
+        {fields.map((f) => (
+          <Input key={f.key} field={f} item={item} config={none} onChange={(v) => (setMade(""), setItem({ ...item, [f.key]: v }))} />
+        ))}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={!item.name || add.isPending}>
+            Make token
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+const useMe = (user: string) => useQuery({ queryKey: ["users"], queryFn: () => take(client.GET("/users")), select: (all) => all.find((u) => u.name === user) });
+
+export function Account() {
+  const session = useSession().data;
+  const me = useMe(session?.username ?? "");
+  if (!session) return null;
+  if (!session.account) return <PageHead title={session.username} about="You signed in through an outside service. Your password and second factor are managed there." />;
+  return (
+    <>
+      <PageHead title="Your account" about={session.username} />
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        {me.data?.password && <Password />}
+        {me.data && me.data.password && <TwoFactor on={me.data.twoFactor} />}
+        <Tokens user={session.username} />
+      </div>
+    </>
+  );
+}

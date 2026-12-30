@@ -133,6 +133,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 	for _, p := range c.Policies {
 		n.line("  counter policy_%s { }", p.Name)
 	}
+	n.userSets()
 	for _, p := range LearningPolicies(c) {
 		for _, v4 := range []bool{true, false} {
 			typ := "ipv6_addr"
@@ -187,6 +188,7 @@ func UpdateSets(c model.Config, contents objects.Contents) string {
 			}
 		}
 	}
+	updateUserSets(&b, c, contents)
 	return b.String()
 }
 
@@ -350,7 +352,7 @@ func (n *nft) policies(pairs []pair) {
 			verdict = "goto matched_" + p.Name
 		}
 		verdict = fmt.Sprintf("counter name policy_%s ", p.Name) + verdict
-		n.line("  chain policy_%s {", p.Name)
+		n.line("  chain %s {", n.userGate(p))
 		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict), "\n    "))
 		n.line("  }")
 	}
