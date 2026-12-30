@@ -148,7 +148,7 @@ function Recordings() {
   if (!list.data?.length) return list.error ? <Notice tone="bad">{list.error.message}</Notice> : null;
   return (
     <Panel title="Recordings">
-      <p className="px-5 pt-4 text-sm text-soft">Play a downloaded file with asciinema. Opening one is noted in the audit record.</p>
+      <p className="px-5 py-4 text-sm text-soft">Play a downloaded file with asciinema. Opening one is noted in the audit record.</p>
       <Table head={["User", "Server", "Command", "Started", "Length", "Size", ""]} empty="">
         {list.data.map((r) => (
           <tr key={r.id}>
