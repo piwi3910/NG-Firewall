@@ -635,6 +635,72 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/bastion:
+    get:
+      operationId: getBastionStatus
+      tags: [status]
+      summary: The SSH bastion, who uses it now and the server keys it remembers
+      responses:
+        '200':
+          description: State of the bastion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BastionStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/bastion/sessions/{id}:
+    delete:
+      operationId: endSshSession
+      tags: [status]
+      summary: End an SSH session
+      description: Takes a few seconds.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: The session will end }
+        default: { $ref: '#/components/responses/Error' }
+  /status/bastion/host-keys/{name}:
+    delete:
+      operationId: forgetSshHostKey
+      tags: [status]
+      summary: Forget the remembered key of an SSH server
+      description: |
+        For administrators, after a server was installed again. The bastion then remembers the key
+        that the server shows at the next connection.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
+  /status/bastion/recordings:
+    get:
+      operationId: getSshRecordings
+      tags: [status]
+      summary: Recorded SSH sessions, newest first
+      description: For administrators. The newest 500.
+      responses:
+        '200':
+          description: Recordings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SshRecording' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/bastion/recordings/{id}:
+    get:
+      operationId: getSshRecording
+      tags: [status]
+      summary: Download an SSH recording
+      description: For administrators. The file is an asciicast, which asciinema and other players show.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Recording
+          content:
+            application/x-asciicast:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Error' }
   /status/vpn:
     get:
       operationId: getVpnStatus
@@ -1266,6 +1332,53 @@ components:
         mac: { type: string }
         hostname: { type: string }
         expires: { type: string, format: date-time }
+    BastionStatus:
+      type: object
+      required: [enabled, running, sessions, hostKeys]
+      properties:
+        enabled: { type: boolean }
+        running: { type: boolean, description: The service answers }
+        publicKey: { type: string, description: 'Key of the bastion. Put it in ~/.ssh/authorized_keys on servers without a password here' }
+        fingerprint: { type: string, description: What users see when they connect to the bastion for the first time }
+        sessions:
+          type: array
+          items: { $ref: '#/components/schemas/SshSession' }
+        hostKeys:
+          type: array
+          description: Keys of servers that were seen at the first connection
+          items: { $ref: '#/components/schemas/SshHostKey' }
+    SshSession:
+      type: object
+      required: [id, user, address, server, kind, started, recorded]
+      properties:
+        id: { type: string }
+        user: { type: string }
+        address: { type: string, description: Where the user is }
+        server: { type: string }
+        kind: { type: string, enum: [shell, command, files, tunnel] }
+        command: { type: string }
+        started: { type: string, format: date-time }
+        recorded: { type: boolean }
+    SshHostKey:
+      type: object
+      required: [server, address, key, fingerprint]
+      properties:
+        server: { type: string }
+        address: { type: string }
+        key: { type: string }
+        fingerprint: { type: string }
+    SshRecording:
+      type: object
+      required: [id, user, address, server, started, seconds, size]
+      properties:
+        id: { type: string }
+        user: { type: string }
+        address: { type: string }
+        server: { type: string }
+        command: { type: string, description: Empty for a shell }
+        started: { type: string, format: date-time }
+        seconds: { type: integer }
+        size: { type: integer, format: int64, description: In bytes }
     ConnectionList:
       type: object
       required: [total, connections]
@@ -1719,12 +1832,19 @@ components:
           description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
         signIn: { $ref: '#/components/schemas/SignIn' }
+        bastion: { $ref: '#/components/schemas/Bastion' }
+        sshServers:
+          type: array
+          x-cli-name: ssh-server
+          x-cli-key: name
+          description: Servers that users reach through the SSH bastion
+          items: { $ref: '#/components/schemas/SshServer' }
     Role:
       type: string
       enum: [admin, operator, viewer, updater]
       description: |
-        What a user may do. admin does everything, operator does everything except users and sign-in,
-        viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+        What a user may do. admin does everything, operator does everything except users, sign-in and
+        the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
         the firewall
     User:
       type: object
@@ -1755,6 +1875,59 @@ components:
           x-cli-key: name
           description: API tokens. Make them with the token command or in the web interface
           items: { $ref: '#/components/schemas/Token' }
+        sshKeys:
+          type: array
+          x-cli-name: ssh-key
+          x-cli-key: name
+          description: Public keys that sign this user in to the SSH bastion. With a second factor, the code is asked too
+          items: { $ref: '#/components/schemas/SshKey' }
+    SshKey:
+      type: object
+      required: [name, key]
+      properties:
+        name: { type: string, description: 'Name of the key, such as laptop' }
+        key: { type: string, default: '', description: 'Public key on one line, such as "ssh-ed25519 AAAA..."' }
+    Bastion:
+      type: object
+      description: |
+        One place to sign in with SSH and go on to the servers inside. Users sign in with their own
+        password, second factor or key, and never see the password or key of a server
+      properties:
+        enabled: { type: boolean, description: Run the bastion }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones that may connect to the bastion. No policy is needed
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects that may connect. Empty means any
+          items: { type: string }
+        port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the bastion. Empty means 2222 }
+        idleMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: idle-minutes, description: End a session without traffic after this time. Empty means never }
+        recordingDays: { type: integer, minimum: 1, maximum: 3650, x-cli-name: recording-days, description: How long recordings are kept. Empty means 90 }
+    SshServer:
+      type: object
+      required: [name, address]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text. Users see it when they choose a server }
+        disabled: { type: boolean, description: Refuse connections to this server }
+        address: { type: string, default: '', description: Host name or IP address }
+        port: { type: integer, minimum: 1, maximum: 65535, description: SSH port of the server. Empty means 22 }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups that may use this server. Empty means nobody
+          items: { type: string }
+        login: { type: string, description: Account on the server. Empty means the same name as the user }
+        password: { type: string, format: password, description: Password of that account. Empty means the key of the bastion }
+        hostKey: { type: string, x-cli-name: host-key, description: 'Public key of the server. Empty means the one it shows at the first connection, which is then remembered' }
+        record: { type: boolean, description: Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not }
+        tunnel: { type: boolean, description: 'Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there' }
     Token:
       type: object
       required: [name]

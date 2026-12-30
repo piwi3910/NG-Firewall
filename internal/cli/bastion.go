@@ -1,0 +1,148 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+)
+
+func (c *CLI) bastion(ctx context.Context) (api.BastionStatus, error) {
+	var s api.BastionStatus
+	r, err := c.Client.GetBastionStatus(ctx)
+	return s, read(r, err, &s)
+}
+
+func (c *CLI) showBastion(ctx context.Context) error {
+	s, err := c.bastion(ctx)
+	if err != nil {
+		return err
+	}
+	if !s.Enabled {
+		fmt.Fprintln(c.Out, "The SSH bastion is off. Turn it on with: set bastion enabled from <zone>")
+		return nil
+	}
+	if !s.Running {
+		fmt.Fprintln(c.Out, "FAULT: the SSH bastion does not answer")
+	}
+	fmt.Fprintf(c.Out, "Fingerprint for users: %s\nKey for authorized_keys on servers:\n  %s\n\n", or(s.Fingerprint, "-"), or(s.PublicKey, "-"))
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SESSION\tUSER\tFROM\tSERVER\tKIND\tSTARTED\tRECORDED")
+		for _, x := range s.Sessions {
+			recorded := "no"
+			if x.Recorded {
+				recorded = "yes"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", x.Id, x.User, x.Address, x.Server, x.Kind, stamp(x.Started), recorded)
+		}
+	})
+	if len(s.HostKeys) > 0 {
+		fmt.Fprintln(c.Out)
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "SERVER\tADDRESS\tREMEMBERED KEY")
+			for _, k := range s.HostKeys {
+				fmt.Fprintf(w, "%s\t%s\t%s\n", k.Server, k.Address, k.Fingerprint)
+			}
+		})
+	}
+	return nil
+}
+
+func (c *CLI) showRecordings(ctx context.Context) error {
+	var rs []api.SshRecording
+	r, err := c.Client.GetSshRecordings(ctx)
+	if err := read(r, err, &rs); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "RECORDING\tUSER\tFROM\tSERVER\tSTARTED\tLENGTH\tSIZE\tCOMMAND")
+		for _, x := range rs {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", x.Id, x.User, x.Address, x.Server, stamp(x.Started), time.Duration(x.Seconds)*time.Second, size(x.Size), or(x.Command, ""))
+		}
+	})
+	return nil
+}
+
+func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
+	if len(ws) != 2 {
+		return errors.New("use: save-recording <recording> <file>")
+	}
+	r, err := c.Client.GetSshRecording(ctx, ws[0])
+	if err != nil || r.StatusCode != 200 {
+		return read(r, err, nil)
+	}
+	defer r.Body.Close()
+	f, err := os.OpenFile(ws[1], os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(f, r.Body)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	fmt.Fprintf(c.Out, "Saved. Play it with: asciinema play %s\n", conf.Quote(filepath.Clean(ws[1])))
+	return nil
+}
+
+func (c *CLI) clear(ctx context.Context, ws []string) error {
+	const use = "use: clear connections, clear decryption, clear ssh-session <session>, or clear ssh-host-key <server>"
+	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key"})
+	if err != nil {
+		return errors.New(use)
+	}
+	if what == "connections" {
+		r, err := c.Client.ClearConnections(ctx)
+		return read(r, err, nil)
+	}
+	if what == "decryption" {
+		r, err := c.Client.ForgetRefusals(ctx)
+		return read(r, err, nil)
+	}
+	if len(ws) != 2 {
+		return errors.New(use)
+	}
+	if what == "ssh-session" {
+		r, err := c.Client.EndSshSession(ctx, ws[1])
+		return read(r, err, nil)
+	}
+	r, err := c.Client.ForgetSshHostKey(ctx, ws[1])
+	return read(r, err, nil)
+}
+
+func bastionOptions(pick func(api.BastionStatus) []Option) func(*CLI, []string) []Option {
+	return func(c *CLI, ws []string) []Option {
+		if len(ws) > 0 {
+			return nil
+		}
+		s, err := c.bastion(context.Background())
+		if err != nil {
+			return nil
+		}
+		return pick(s)
+	}
+}
+
+var clearCommands = []command{
+	leaf("connections", "End all tracked connections"),
+	leaf("decryption", "Try again to decrypt what refused it"),
+	{word: "ssh-session", help: "End a session of the SSH bastion", args: bastionOptions(func(s api.BastionStatus) []Option {
+		var out []Option
+		for _, x := range s.Sessions {
+			out = append(out, Option{x.Id, x.User + " on " + x.Server})
+		}
+		return out
+	})},
+	{word: "ssh-host-key", help: "Forget the key of an SSH server that was installed again", args: bastionOptions(func(s api.BastionStatus) []Option {
+		var out []Option
+		for _, x := range s.HostKeys {
+			out = append(out, Option{x.Server, x.Fingerprint})
+		}
+		return out
+	})},
+}

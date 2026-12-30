@@ -74,6 +74,7 @@ var needs = map[string]model.Rights{
 	// the policies changes nothing.
 	"CapturePackets": model.Manage, "TestPolicy": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
+	"ForgetSshHostKey": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
 }
 
 // Operations that a user without the required second factor can still use.
@@ -140,7 +141,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets") && op != "TestPolicy" && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording") && op != "TestPolicy" && c.Name != "" {
 			s.record(c, schema.Summary(op), err)
 		}
 		return out, err
@@ -184,15 +185,15 @@ func describe(changes []api.Change) string {
 	return strings.Join(out, "; ")
 }
 
-// watch notes what a caller changes, and leaves users and sign-in to
-// administrators.
+// watch notes what a caller changes, and leaves users, sign-in and the SSH
+// bastion to administrators.
 func watch(ctx context.Context) engine.Guard {
 	c := from(ctx)
 	return func(old, next model.Config) error {
 		changes := model.Diff(old, next)
 		c.detail = describe(changes)
 		if c.Rights&model.Manage == 0 && model.AccessChanged(changes) {
-			return fail(http.StatusForbidden, "Only an administrator can change users, groups and sign-in")
+			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in and the SSH bastion")
 		}
 		return nil
 	}

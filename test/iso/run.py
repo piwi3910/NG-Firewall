@@ -170,15 +170,29 @@ def modules(con, token):
     for m in state().values():
         print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
 
+    def decrypt(c):
+        c["policies"][0]["decrypt"] = True
+        c["decryption"] = {"enabled": True}
+    change(token, decrypt)
+    try:
+        wait("decryption", lambda: api("GET", "/status/decryption", token=token)["running"], 60)
+    except RuntimeError:
+        con.run("systemctl status ngfw-decrypt --no-pager; journalctl -u ngfw-decrypt -n 20 --no-pager -o cat")
+        raise
+    code, out = con.run("systemctl is-active ngfw-decrypt && ip rule | grep 'lookup 5310' && ip -6 rule | grep 'lookup 5310'")
+    assert code == 0, out
+    assert api("GET", "/decryption/authority")["name"].startswith("NG Firewall"), "the certificate needs a sign-in"
+    assert pings("192.168.50.10"), "decryption stops other traffic"
+
     con.run("systemctl stop ngfw-platform")
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
     con.run("systemctl start ngfw-platform")
 
     def off(c):
-        c["containers"] = c["ips"] = None
-        c["policies"][0]["ips"] = None
+        c["containers"] = c["ips"] = c["decryption"] = None
+        c["policies"][0].update(ips=None, decrypt=None)
     print(f"switching off took {change(token, off):.1f} seconds", flush=True)
-    code, out = con.run("pgrep -af 'k3s|containerd|/pause|suricata'")
+    code, out = con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt'")
     assert code != 0, "still running after switching it off: " + out
     assert not pings("192.168.50.10")
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")

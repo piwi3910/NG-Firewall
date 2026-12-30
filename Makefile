@@ -22,6 +22,7 @@ test:
 e2e:
 	CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
 	CGO_ENABLED=0 go build -o build/ngfw-decrypt ./cmd/ngfw-decrypt
+	CGO_ENABLED=0 go build -o build/ngfw-bastion ./cmd/ngfw-bastion
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
 	CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
 	CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble

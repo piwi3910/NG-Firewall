@@ -54,6 +54,8 @@ var operational = []command{
 		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
+		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
+		leaf("recordings", "Recorded SSH sessions"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "How many entries, 30 if left out"}}
 		}},
@@ -65,9 +67,9 @@ var operational = []command{
 	{word: "object", help: "Change a dynamic object now, without a commit", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
-	{word: "clear", help: "Reset something", next: []command{
-		leaf("connections", "End all tracked connections"),
-		leaf("decryption", "Try again to decrypt what refused it"),
+	{word: "clear", help: "Reset something", next: clearCommands},
+	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
+		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
 	}},
 	{word: "test", help: "Try something out", next: []command{
 		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},

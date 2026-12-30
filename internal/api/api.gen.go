@@ -910,6 +910,30 @@ func (e ServiceProtocol) Valid() bool {
 	}
 }
 
+// Defines values for SshSessionKind.
+const (
+	SshSessionKindCommand SshSessionKind = "command"
+	SshSessionKindFiles   SshSessionKind = "files"
+	SshSessionKindShell   SshSessionKind = "shell"
+	SshSessionKindTunnel  SshSessionKind = "tunnel"
+)
+
+// Valid indicates whether the value is a known member of the SshSessionKind enum.
+func (e SshSessionKind) Valid() bool {
+	switch e {
+	case SshSessionKindCommand:
+		return true
+	case SshSessionKindFiles:
+		return true
+	case SshSessionKindShell:
+		return true
+	case SshSessionKindTunnel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ZoneAccess.
 const (
 	ZoneAccessDns   ZoneAccess = "dns"
@@ -1148,6 +1172,46 @@ type AuditEntry struct {
 	User  string  `json:"user"`
 }
 
+// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
+// password, second factor or key, and never see the password or key of a server
+type Bastion struct {
+	// Enabled Run the bastion
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones that may connect to the bastion. No policy is needed
+	From *[]string `json:"from,omitempty"`
+
+	// IdleMinutes End a session without traffic after this time. Empty means never
+	IdleMinutes *int `json:"idleMinutes,omitempty"`
+
+	// Port Port of the bastion. Empty means 2222
+	Port *int `json:"port,omitempty"`
+
+	// RecordingDays How long recordings are kept. Empty means 90
+	RecordingDays *int `json:"recordingDays,omitempty"`
+
+	// Sources Address objects that may connect. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+}
+
+// BastionStatus defines model for BastionStatus.
+type BastionStatus struct {
+	Enabled bool `json:"enabled"`
+
+	// Fingerprint What users see when they connect to the bastion for the first time
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// HostKeys Keys of servers that were seen at the first connection
+	HostKeys []SshHostKey `json:"hostKeys"`
+
+	// PublicKey Key of the bastion. Put it in ~/.ssh/authorized_keys on servers without a password here
+	PublicKey *string `json:"publicKey,omitempty"`
+
+	// Running The service answers
+	Running  bool         `json:"running"`
+	Sessions []SshSession `json:"sessions"`
+}
+
 // Certificate defines model for Certificate.
 type Certificate struct {
 	// Challenge How you prove that the names are yours. For http, the authority connects to port 80 of this
@@ -1250,6 +1314,10 @@ type Config struct {
 	// Alerts Where to send a message when something needs attention
 	Alerts *[]AlertTarget `json:"alerts,omitempty"`
 
+	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
+	// password, second factor or key, and never see the password or key of a server
+	Bastion *Bastion `json:"bastion,omitempty"`
+
 	// Certificates Certificates the firewall requests and renews
 	Certificates *[]Certificate `json:"certificates,omitempty"`
 
@@ -1324,6 +1392,9 @@ type Config struct {
 
 	// SourceNat Replace the sender's address, such as to share one internet address
 	SourceNat []SourceNat `json:"sourceNat"`
+
+	// SshServers Servers that users reach through the SSH bastion
+	SshServers *[]SshServer `json:"sshServers,omitempty"`
 
 	// System Settings of the firewall itself
 	System System `json:"system"`
@@ -1848,8 +1919,8 @@ type Group struct {
 	// Name Letters, digits, dot, dash, underscore and @
 	Name string `json:"name"`
 
-	// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-	// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 	// the firewall
 	Role *Role `json:"role,omitempty"`
 }
@@ -2576,8 +2647,8 @@ type Reservation struct {
 	Name string `json:"name"`
 }
 
-// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 // the firewall
 type Role string
 
@@ -2659,8 +2730,8 @@ type Session struct {
 	// NeedsTwoFactor Nothing else works until the second factor is set up
 	NeedsTwoFactor *bool `json:"needsTwoFactor,omitempty"`
 
-	// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-	// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 	// the firewall
 	Role *Role `json:"role,omitempty"`
 
@@ -2747,6 +2818,91 @@ type SourceNat struct {
 	To string `json:"to"`
 }
 
+// SshHostKey defines model for SshHostKey.
+type SshHostKey struct {
+	Address     string `json:"address"`
+	Fingerprint string `json:"fingerprint"`
+	Key         string `json:"key"`
+	Server      string `json:"server"`
+}
+
+// SshKey defines model for SshKey.
+type SshKey struct {
+	// Key Public key on one line, such as "ssh-ed25519 AAAA..."
+	Key string `json:"key"`
+
+	// Name Name of the key, such as laptop
+	Name string `json:"name"`
+}
+
+// SshRecording defines model for SshRecording.
+type SshRecording struct {
+	Address string `json:"address"`
+
+	// Command Empty for a shell
+	Command *string `json:"command,omitempty"`
+	Id      string  `json:"id"`
+	Seconds int     `json:"seconds"`
+	Server  string  `json:"server"`
+
+	// Size In bytes
+	Size    int64     `json:"size"`
+	Started time.Time `json:"started"`
+	User    string    `json:"user"`
+}
+
+// SshServer defines model for SshServer.
+type SshServer struct {
+	// Address Host name or IP address
+	Address string `json:"address"`
+
+	// Description Free text. Users see it when they choose a server
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Refuse connections to this server
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// HostKey Public key of the server. Empty means the one it shows at the first connection, which is then remembered
+	HostKey *string `json:"hostKey,omitempty"`
+
+	// Login Account on the server. Empty means the same name as the user
+	Login *string `json:"login,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Password Password of that account. Empty means the key of the bastion
+	Password *string `json:"password,omitempty"`
+
+	// Port SSH port of the server. Empty means 22
+	Port *int `json:"port,omitempty"`
+
+	// Record Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not
+	Record *bool `json:"record,omitempty"`
+
+	// Tunnel Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there
+	Tunnel *bool `json:"tunnel,omitempty"`
+
+	// Users Users and groups that may use this server. Empty means nobody
+	Users *[]string `json:"users,omitempty"`
+}
+
+// SshSession defines model for SshSession.
+type SshSession struct {
+	// Address Where the user is
+	Address  string         `json:"address"`
+	Command  *string        `json:"command,omitempty"`
+	Id       string         `json:"id"`
+	Kind     SshSessionKind `json:"kind"`
+	Recorded bool           `json:"recorded"`
+	Server   string         `json:"server"`
+	Started  time.Time      `json:"started"`
+	User     string         `json:"user"`
+}
+
+// SshSessionKind defines model for SshSession.Kind.
+type SshSessionKind string
+
 // Status defines model for Status.
 type Status struct {
 	Architecture string `json:"architecture"`
@@ -2810,8 +2966,8 @@ type Token struct {
 	// Name Name of the token
 	Name string `json:"name"`
 
-	// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-	// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 	// the firewall
 	Role *Role `json:"role,omitempty"`
 }
@@ -2822,8 +2978,8 @@ type TokenRequest struct {
 	Days *int   `json:"days,omitempty"`
 	Name string `json:"name"`
 
-	// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-	// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 	// the firewall
 	Role *Role `json:"role,omitempty"`
 }
@@ -2836,8 +2992,8 @@ type TokenStatus struct {
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
 	Name     string     `json:"name"`
 
-	// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-	// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 	// the firewall
 	Role *Role `json:"role,omitempty"`
 }
@@ -2871,10 +3027,13 @@ type User struct {
 	// RecoveryCodes Hashes of the unused recovery codes
 	RecoveryCodes *string `json:"recoveryCodes,omitempty"`
 
-	// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-	// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 	// the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// SshKeys Public keys that sign this user in to the SSH bastion. With a second factor, the code is asked too
+	SshKeys *[]SshKey `json:"sshKeys,omitempty"`
 
 	// Tokens API tokens. Make them with the token command or in the web interface
 	Tokens *[]Token `json:"tokens,omitempty"`
@@ -2894,8 +3053,8 @@ type UserStatus struct {
 	// Password Has a password on this firewall
 	Password *bool `json:"password,omitempty"`
 
-	// Role What a user may do. admin does everything, operator does everything except users and sign-in,
-	// viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+	// Role What a user may do. admin does everything, operator does everything except users, sign-in and
+	// the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
 	// the firewall
 	Role     *Role `json:"role,omitempty"`
 	Sessions int   `json:"sessions"`
@@ -3520,6 +3679,40 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 	GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
+	//
+	// Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
+	GetBastionStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetSshHostKey Forget the remembered key of an SSH server
+	//
+	// For administrators, after a server was installed again. The bastion then remembers the key
+	// that the server shows at the next connection.
+	//
+	// Corresponds with DELETE /status/bastion/host-keys/{name} (the `ForgetSshHostKey` operationId).
+	ForgetSshHostKey(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSshRecordings Recorded SSH sessions, newest first
+	//
+	// For administrators. The newest 500.
+	//
+	// Corresponds with GET /status/bastion/recordings (the `GetSshRecordings` operationId).
+	GetSshRecordings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSshRecording Download an SSH recording
+	//
+	// For administrators. The file is an asciicast, which asciinema and other players show.
+	//
+	// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
+	GetSshRecording(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndSshSession End an SSH session
+	//
+	// Takes a few seconds.
+	//
+	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
+	EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClearConnections End all tracked connections
 	//
@@ -4448,6 +4641,90 @@ func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (
 // Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 func (c *Client) GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAlertsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
+//
+// Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
+func (c *Client) GetBastionStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBastionStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetSshHostKey Forget the remembered key of an SSH server
+//
+// For administrators, after a server was installed again. The bastion then remembers the key
+// that the server shows at the next connection.
+//
+// Corresponds with DELETE /status/bastion/host-keys/{name} (the `ForgetSshHostKey` operationId).
+func (c *Client) ForgetSshHostKey(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetSshHostKeyRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSshRecordings Recorded SSH sessions, newest first
+//
+// For administrators. The newest 500.
+//
+// Corresponds with GET /status/bastion/recordings (the `GetSshRecordings` operationId).
+func (c *Client) GetSshRecordings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSshRecordingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSshRecording Download an SSH recording
+//
+// For administrators. The file is an asciicast, which asciinema and other players show.
+//
+// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
+func (c *Client) GetSshRecording(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSshRecordingRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndSshSession End an SSH session
+//
+// Takes a few seconds.
+//
+// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
+func (c *Client) EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndSshSessionRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -6242,6 +6519,162 @@ func NewGetAlertsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetBastionStatusRequest constructs an http.Request for the GetBastionStatus method
+func NewGetBastionStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewForgetSshHostKeyRequest constructs an http.Request for the ForgetSshHostKey method
+func NewForgetSshHostKeyRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion/host-keys/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSshRecordingsRequest constructs an http.Request for the GetSshRecordings method
+func NewGetSshRecordingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion/recordings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSshRecordingRequest constructs an http.Request for the GetSshRecording method
+func NewGetSshRecordingRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion/recordings/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEndSshSessionRequest constructs an http.Request for the EndSshSession method
+func NewEndSshSessionRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bastion/sessions/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewClearConnectionsRequest constructs an http.Request for the ClearConnections method
 func NewClearConnectionsRequest(server string) (*http.Request, error) {
 	var err error
@@ -7683,6 +8116,50 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 	GetAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAlertsResponse, error)
+
+	// GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
+	GetBastionStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBastionStatusResponse, error)
+
+	// ForgetSshHostKeyWithResponse Forget the remembered key of an SSH server
+	//
+	// For administrators, after a server was installed again. The bastion then remembers the key
+	// that the server shows at the next connection.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/bastion/host-keys/{name} (the `ForgetSshHostKey` operationId).
+	ForgetSshHostKeyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ForgetSshHostKeyResponse, error)
+
+	// GetSshRecordingsWithResponse Recorded SSH sessions, newest first
+	//
+	// For administrators. The newest 500.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/bastion/recordings (the `GetSshRecordings` operationId).
+	GetSshRecordingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSshRecordingsResponse, error)
+
+	// GetSshRecordingWithResponse Download an SSH recording
+	//
+	// For administrators. The file is an asciicast, which asciinema and other players show.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
+	GetSshRecordingWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error)
+
+	// EndSshSessionWithResponse End an SSH session
+	//
+	// Takes a few seconds.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
+	EndSshSessionWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*EndSshSessionResponse, error)
 
 	// ClearConnectionsWithResponse End all tracked connections
 	//
@@ -9503,6 +9980,225 @@ func (r GetAlertsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAlertsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBastionStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BastionStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBastionStatusResponse) GetJSON200() *BastionStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBastionStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBastionStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBastionStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBastionStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBastionStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetSshHostKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ForgetSshHostKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetSshHostKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetSshHostKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetSshHostKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetSshHostKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSshRecordingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SshRecording
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSshRecordingsResponse) GetJSON200() *[]SshRecording {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSshRecordingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSshRecordingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSshRecordingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSshRecordingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSshRecordingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSshRecordingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSshRecordingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSshRecordingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSshRecordingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSshRecordingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSshRecordingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndSshSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EndSshSessionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EndSshSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndSshSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndSshSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndSshSessionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11408,6 +12104,80 @@ func (c *ClientWithResponses) GetAlertsWithResponse(ctx context.Context, reqEdit
 	return ParseGetAlertsResponse(rsp)
 }
 
+// GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
+func (c *ClientWithResponses) GetBastionStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBastionStatusResponse, error) {
+	rsp, err := c.GetBastionStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBastionStatusResponse(rsp)
+}
+
+// ForgetSshHostKeyWithResponse Forget the remembered key of an SSH server
+//
+// For administrators, after a server was installed again. The bastion then remembers the key
+// that the server shows at the next connection.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/bastion/host-keys/{name} (the `ForgetSshHostKey` operationId).
+func (c *ClientWithResponses) ForgetSshHostKeyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ForgetSshHostKeyResponse, error) {
+	rsp, err := c.ForgetSshHostKey(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetSshHostKeyResponse(rsp)
+}
+
+// GetSshRecordingsWithResponse Recorded SSH sessions, newest first
+//
+// For administrators. The newest 500.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/bastion/recordings (the `GetSshRecordings` operationId).
+func (c *ClientWithResponses) GetSshRecordingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSshRecordingsResponse, error) {
+	rsp, err := c.GetSshRecordings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSshRecordingsResponse(rsp)
+}
+
+// GetSshRecordingWithResponse Download an SSH recording
+//
+// For administrators. The file is an asciicast, which asciinema and other players show.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/bastion/recordings/{id} (the `GetSshRecording` operationId).
+func (c *ClientWithResponses) GetSshRecordingWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSshRecordingResponse, error) {
+	rsp, err := c.GetSshRecording(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSshRecordingResponse(rsp)
+}
+
+// EndSshSessionWithResponse End an SSH session
+//
+// Takes a few seconds.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
+func (c *ClientWithResponses) EndSshSessionWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*EndSshSessionResponse, error) {
+	rsp, err := c.EndSshSession(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndSshSessionResponse(rsp)
+}
+
 // ClearConnectionsWithResponse End all tracked connections
 //
 // A commit decides about new connections. Connections that were already allowed continue
@@ -12986,6 +13756,156 @@ func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	return response, nil
 }
 
+// ParseGetBastionStatusResponse parses an HTTP response from a GetBastionStatusWithResponse call
+func ParseGetBastionStatusResponse(rsp *http.Response) (*GetBastionStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBastionStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BastionStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetSshHostKeyResponse parses an HTTP response from a ForgetSshHostKeyWithResponse call
+func ParseForgetSshHostKeyResponse(rsp *http.Response) (*ForgetSshHostKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetSshHostKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSshRecordingsResponse parses an HTTP response from a GetSshRecordingsWithResponse call
+func ParseGetSshRecordingsResponse(rsp *http.Response) (*GetSshRecordingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSshRecordingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SshRecording
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSshRecordingResponse parses an HTTP response from a GetSshRecordingWithResponse call
+func ParseGetSshRecordingResponse(rsp *http.Response) (*GetSshRecordingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSshRecordingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndSshSessionResponse parses an HTTP response from a EndSshSessionWithResponse call
+func ParseEndSshSessionResponse(rsp *http.Response) (*EndSshSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndSshSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseClearConnectionsResponse parses an HTTP response from a ClearConnectionsWithResponse call
 func ParseClearConnectionsResponse(rsp *http.Response) (*ClearConnectionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -14002,6 +14922,21 @@ type ServerInterface interface {
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
+	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
+	// (GET /status/bastion)
+	GetBastionStatus(w http.ResponseWriter, r *http.Request)
+	// ForgetSshHostKey Forget the remembered key of an SSH server
+	// (DELETE /status/bastion/host-keys/{name})
+	ForgetSshHostKey(w http.ResponseWriter, r *http.Request, name string)
+	// GetSshRecordings Recorded SSH sessions, newest first
+	// (GET /status/bastion/recordings)
+	GetSshRecordings(w http.ResponseWriter, r *http.Request)
+	// GetSshRecording Download an SSH recording
+	// (GET /status/bastion/recordings/{id})
+	GetSshRecording(w http.ResponseWriter, r *http.Request, id string)
+	// EndSshSession End an SSH session
+	// (DELETE /status/bastion/sessions/{id})
+	EndSshSession(w http.ResponseWriter, r *http.Request, id string)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(w http.ResponseWriter, r *http.Request)
@@ -14764,6 +15699,112 @@ func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAlerts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBastionStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetBastionStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBastionStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetSshHostKey operation middleware
+func (siw *ServerInterfaceWrapper) ForgetSshHostKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetSshHostKey(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSshRecordings operation middleware
+func (siw *ServerInterfaceWrapper) GetSshRecordings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSshRecordings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSshRecording operation middleware
+func (siw *ServerInterfaceWrapper) GetSshRecording(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSshRecording(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndSshSession operation middleware
+func (siw *ServerInterfaceWrapper) EndSshSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndSshSession(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15565,6 +16606,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion", wrapper.GetBastionStatus)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/sessions/{id}", wrapper.EndSshSession)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings", wrapper.GetSshRecordings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings/{id}", wrapper.GetSshRecording)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/vpn", wrapper.GetVpnStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/clients", wrapper.AddVpnClient)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/ca", wrapper.GetVpnCa)
@@ -16905,6 +17951,193 @@ func (response GetAlertsdefaultJSONResponse) VisitGetAlertsResponse(w http.Respo
 	return err
 }
 
+type GetBastionStatusRequestObject struct {
+}
+
+type GetBastionStatusResponseObject interface {
+	VisitGetBastionStatusResponse(w http.ResponseWriter) error
+}
+
+type GetBastionStatus200JSONResponse BastionStatus
+
+func (response GetBastionStatus200JSONResponse) VisitGetBastionStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBastionStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBastionStatusdefaultJSONResponse) VisitGetBastionStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetSshHostKeyRequestObject struct {
+	Name string `json:"name"`
+}
+
+type ForgetSshHostKeyResponseObject interface {
+	VisitForgetSshHostKeyResponse(w http.ResponseWriter) error
+}
+
+type ForgetSshHostKey204Response struct {
+}
+
+func (response ForgetSshHostKey204Response) VisitForgetSshHostKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetSshHostKeydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ForgetSshHostKeydefaultJSONResponse) VisitForgetSshHostKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSshRecordingsRequestObject struct {
+}
+
+type GetSshRecordingsResponseObject interface {
+	VisitGetSshRecordingsResponse(w http.ResponseWriter) error
+}
+
+type GetSshRecordings200JSONResponse []SshRecording
+
+func (response GetSshRecordings200JSONResponse) VisitGetSshRecordingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSshRecordingsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSshRecordingsdefaultJSONResponse) VisitGetSshRecordingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSshRecordingRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetSshRecordingResponseObject interface {
+	VisitGetSshRecordingResponse(w http.ResponseWriter) error
+}
+
+type GetSshRecording200ApplicationxAsciicastResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetSshRecording200ApplicationxAsciicastResponse) VisitGetSshRecordingResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-asciicast")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetSshRecordingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSshRecordingdefaultJSONResponse) VisitGetSshRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndSshSessionRequestObject struct {
+	Id string `json:"id"`
+}
+
+type EndSshSessionResponseObject interface {
+	VisitEndSshSessionResponse(w http.ResponseWriter) error
+}
+
+type EndSshSession204Response struct {
+}
+
+func (response EndSshSession204Response) VisitEndSshSessionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndSshSessiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response EndSshSessiondefaultJSONResponse) VisitEndSshSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ClearConnectionsRequestObject struct {
 }
 
@@ -18104,6 +19337,21 @@ type StrictServerInterface interface {
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
+	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
+	// (GET /status/bastion)
+	GetBastionStatus(ctx context.Context, request GetBastionStatusRequestObject) (GetBastionStatusResponseObject, error)
+	// ForgetSshHostKey Forget the remembered key of an SSH server
+	// (DELETE /status/bastion/host-keys/{name})
+	ForgetSshHostKey(ctx context.Context, request ForgetSshHostKeyRequestObject) (ForgetSshHostKeyResponseObject, error)
+	// GetSshRecordings Recorded SSH sessions, newest first
+	// (GET /status/bastion/recordings)
+	GetSshRecordings(ctx context.Context, request GetSshRecordingsRequestObject) (GetSshRecordingsResponseObject, error)
+	// GetSshRecording Download an SSH recording
+	// (GET /status/bastion/recordings/{id})
+	GetSshRecording(ctx context.Context, request GetSshRecordingRequestObject) (GetSshRecordingResponseObject, error)
+	// EndSshSession End an SSH session
+	// (DELETE /status/bastion/sessions/{id})
+	EndSshSession(ctx context.Context, request EndSshSessionRequestObject) (EndSshSessionResponseObject, error)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(ctx context.Context, request ClearConnectionsRequestObject) (ClearConnectionsResponseObject, error)
@@ -19098,6 +20346,132 @@ func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAlertsResponseObject); ok {
 		if err := validResponse.VisitGetAlertsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBastionStatus operation middleware
+func (sh *strictHandler) GetBastionStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetBastionStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBastionStatus(ctx, request.(GetBastionStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBastionStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBastionStatusResponseObject); ok {
+		if err := validResponse.VisitGetBastionStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetSshHostKey operation middleware
+func (sh *strictHandler) ForgetSshHostKey(w http.ResponseWriter, r *http.Request, name string) {
+	var request ForgetSshHostKeyRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgetSshHostKey(ctx, request.(ForgetSshHostKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetSshHostKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetSshHostKeyResponseObject); ok {
+		if err := validResponse.VisitForgetSshHostKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSshRecordings operation middleware
+func (sh *strictHandler) GetSshRecordings(w http.ResponseWriter, r *http.Request) {
+	var request GetSshRecordingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSshRecordings(ctx, request.(GetSshRecordingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSshRecordings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSshRecordingsResponseObject); ok {
+		if err := validResponse.VisitGetSshRecordingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSshRecording operation middleware
+func (sh *strictHandler) GetSshRecording(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetSshRecordingRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSshRecording(ctx, request.(GetSshRecordingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSshRecording")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSshRecordingResponseObject); ok {
+		if err := validResponse.VisitGetSshRecordingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndSshSession operation middleware
+func (sh *strictHandler) EndSshSession(w http.ResponseWriter, r *http.Request, id string) {
+	var request EndSshSessionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndSshSession(ctx, request.(EndSshSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndSshSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndSshSessionResponseObject); ok {
+		if err := validResponse.VisitEndSshSessionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
