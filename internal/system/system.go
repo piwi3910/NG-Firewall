@@ -4,6 +4,7 @@ package system
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -77,12 +78,19 @@ func (s *System) Check(ctx context.Context, r render.Rendered) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	conf := filepath.Join(dir, "dnsmasq.conf")
-	if err := os.WriteFile(conf, []byte(r.Files[render.DnsmasqFile].Content), 0o600); err != nil {
-		return err
+	for i, u := range r.Units {
+		if len(u.Check) == 0 {
+			continue
+		}
+		copied := filepath.Join(dir, fmt.Sprint(i))
+		if err := os.WriteFile(copied, []byte(r.Files[u.Files[0]].Content), 0o600); err != nil {
+			return err
+		}
+		if _, err := run(ctx, "", u.Check[0], append(slices.Clone(u.Check[1:]), copied)...); err != nil {
+			return err
+		}
 	}
-	_, err = run(ctx, "", "dnsmasq", "--test", "--conf-file="+conf)
-	return err
+	return nil
 }
 
 // Rules loads only the firewall rules. It is safe to call before the network
@@ -99,6 +107,41 @@ func (s *System) UpdateSets(ctx context.Context, script string) error {
 	}
 	_, err := run(ctx, script, "nft", "-f", "-")
 	return err
+}
+
+// Elements returns the addresses in a set of the loaded rules.
+func (s *System) Elements(ctx context.Context, set string) ([]string, error) {
+	out, err := run(ctx, "", "nft", append(append([]string{"-j", "list", "set"}, strings.Fields(render.Table)...), set)...)
+	if err != nil {
+		return nil, err
+	}
+	return elements([]byte(out))
+}
+
+func elements(b []byte) ([]string, error) {
+	var doc struct {
+		Nftables []struct {
+			Set *struct {
+				Elem []struct {
+					Elem struct {
+						Val string `json:"val"`
+					} `json:"elem"`
+				} `json:"elem"`
+			} `json:"set"`
+		} `json:"nftables"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, n := range doc.Nftables {
+		if n.Set != nil {
+			for _, e := range n.Set.Elem {
+				out = append(out, e.Elem.Val)
+			}
+		}
+	}
+	return out, nil
 }
 
 // Apply puts r in force. Rules come first, so a new interface or service is

@@ -19,6 +19,7 @@ The command line and the configuration file follow from the schema:
 | `x-cli-key` | The property that identifies an entry of a list |
 | `x-cli-ordered` | The order of the entries matters |
 | `x-ref` | The lists whose names are allowed, for completion |
+| `x-cli-values` | Other words to offer besides those names |
 | `format: password` | A secret. It is masked in the API, encrypted in the file and kept when a client sends the mask back. No other code is needed |
 
 Refer to addresses through address objects, so dynamic objects work everywhere.
@@ -42,7 +43,8 @@ Write a function that only looks at its input, and add it to `features` in
 - `Files`: below `GeneratedDir`, or with our prefix below `NetworkDir`. Files no
   longer generated are removed. Give files with secrets mode `0600`.
 - `Units`: systemd units with the files they read. They are started, restarted
-  when a file changes and stopped when no longer listed. Do not enable them in
+  when a file changes and stopped when no longer listed. Give a `Check` command when the program can
+  test a configuration file, so a bad one is refused before a commit. Do not enable them in
   the package. Put unit files in `packaging/units` and restrict what they may do.
 
 Rules that let traffic reach the firewall itself go in `inputRules`. Traffic

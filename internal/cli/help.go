@@ -139,6 +139,9 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			out = append(out, c.entryNames(coll, c.tree())...)
 		}
 	}
+	for _, v := range n.Values {
+		out = append(out, Option{v, ""})
+	}
 	return out
 }
 

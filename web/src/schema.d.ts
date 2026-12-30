@@ -611,7 +611,7 @@ export interface components {
              */
             from: string;
             /**
-             * @description Zone where the traffic leaves
+             * @description Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
              * @default
              */
             to: string;
@@ -627,6 +627,10 @@ export interface components {
              * @enum {string}
              */
             action: "allow" | "deny" | "reject";
+            /** @description Dynamic address object that remembers the source of matching traffic, a few seconds later */
+            addSourceTo?: string;
+            /** @description How long the source is remembered after its last matching connection. Empty means 60 */
+            addSourceMinutes?: number;
             /** @description Write a log entry for each new connection */
             log?: boolean;
         };

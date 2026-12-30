@@ -36,6 +36,28 @@ func setName(v4 bool, object string) string {
 	return "a6_" + object
 }
 
+// learnTimeout is how long the kernel keeps a source for us to collect.
+const learnTimeout = "10s"
+
+// LearnSet is the kernel's list of the latest sources that matched a policy.
+func LearnSet(v4 bool, policy string) string {
+	if v4 {
+		return "new4_" + policy
+	}
+	return "new6_" + policy
+}
+
+// LearningPolicies returns the policies that add sources to an object.
+func LearningPolicies(c model.Config) []api.Policy {
+	var out []api.Policy
+	for _, p := range c.Policies {
+		if !model.Bool(p.Disabled) && model.Str(p.AddSourceTo) != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func quoted(names []string) string {
 	q := make([]string, len(names))
 	for i, s := range names {
@@ -106,6 +128,15 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 	}
 	for _, p := range c.Policies {
 		n.line("  counter policy_%s { }", p.Name)
+	}
+	for _, p := range LearningPolicies(c) {
+		for _, v4 := range []bool{true, false} {
+			typ := "ipv6_addr"
+			if v4 {
+				typ = "ipv4_addr"
+			}
+			n.line("  set %s { type %s; flags dynamic,timeout; timeout %s; size 65535; }", LearnSet(v4, p.Name), typ, learnTimeout)
+		}
 	}
 	n.antiSpoof()
 	n.input(zones)
@@ -195,6 +226,10 @@ func (n *nft) input(zones map[string]api.Zone) {
 	if len(servers) > 0 {
 		n.line("    iifname %s udp dport 67 accept", quoted(servers))
 	}
+	pairs := n.pairs(zones, true)
+	for _, k := range pairs {
+		n.line("    iifname %s jump from_%s_to_%s", quoted(zones[k.from].Interfaces), k.from, k.to)
+	}
 	for _, f := range inputRules {
 		for _, l := range f(n.c) {
 			n.line("    %s", l)
@@ -217,19 +252,31 @@ func (n *nft) input(zones map[string]api.Zone) {
 			n.line("  }")
 		}
 	}
+	n.policies(pairs)
 }
 
-func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
-	type pair struct{ from, to string }
-	var pairs []pair
+type pair struct{ from, to string }
+
+// pairs lists the zone pairs that policies are about, either those to the
+// firewall itself or the others.
+func (n *nft) pairs(zones map[string]api.Zone, toFirewall bool) []pair {
+	var out []pair
 	for _, p := range n.c.Policies {
 		k := pair{p.From, p.To}
 		_, okFrom := zones[p.From]
 		_, okTo := zones[p.To]
-		if !model.Bool(p.Disabled) && okFrom && okTo && !slices.Contains(pairs, k) {
-			pairs = append(pairs, k)
+		if toFirewall {
+			okTo = p.To == model.Firewall
+		}
+		if !model.Bool(p.Disabled) && okFrom && okTo && !slices.Contains(out, k) {
+			out = append(out, k)
 		}
 	}
+	return out
+}
+
+func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
+	pairs := n.pairs(zones, false)
 	n.line("  chain forward {")
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
@@ -251,6 +298,11 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	}
 	n.line(`    limit rate 10/second burst 20 packets log prefix "ngfw policy=default action=deny "`)
 	n.line("  }")
+	n.policies(pairs)
+}
+
+// policies writes the chains of the policies between the zones of pairs.
+func (n *nft) policies(pairs []pair) {
 	for _, k := range pairs {
 		n.line("  chain from_%s_to_%s {", k.from, k.to)
 		for _, p := range n.c.Policies {
@@ -264,12 +316,22 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		if model.Bool(p.Disabled) || !slices.Contains(pairs, pair{p.From, p.To}) {
 			continue
 		}
-		n.line("  chain policy_%s {", p.Name)
-		verdict := fmt.Sprintf("counter name policy_%s ", p.Name)
+		verdict := verdicts[p.Action]
 		if model.Bool(p.Log) {
-			verdict += fmt.Sprintf(`log prefix "ngfw policy=%s action=%s " `, p.Name, p.Action)
+			verdict = fmt.Sprintf(`log prefix "ngfw policy=%s action=%s " `, p.Name, p.Action) + verdict
 		}
-		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict+verdicts[p.Action]), "\n    "))
+		if model.Str(p.AddSourceTo) != "" {
+			// A separate chain, so a full set does not stop the verdict.
+			n.line("  chain matched_%s {", p.Name)
+			n.line("    update @%s { ip saddr }", LearnSet(true, p.Name))
+			n.line("    update @%s { ip6 saddr }", LearnSet(false, p.Name))
+			n.line("    %s", verdict)
+			n.line("  }")
+			verdict = "goto matched_" + p.Name
+		}
+		verdict = fmt.Sprintf("counter name policy_%s ", p.Name) + verdict
+		n.line("  chain policy_%s {", p.Name)
+		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict), "\n    "))
 		n.line("  }")
 	}
 }
