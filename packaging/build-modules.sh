@@ -54,7 +54,7 @@ id=$(docker create --platform "linux/$arch" ngfw-k3s)
 for f in k3s runc containerd-shim-runc-v2; do docker cp -q "$id:/bin/$f" "$bin/$f"; done
 docker rm "$id" >/dev/null
 for f in containerd ctr kubectl; do ln -s k3s "$bin/$f"; done
-install -m755 packaging/modules/platform/stop-containers "$bin/"
+install -m755 packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd "$bin/"
 install -m644 packaging/modules/platform/kubelet.yaml "$bin/"
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/modules/platform/*.service
 install -Dm644 -t "$root/etc/cni/net.d" packaging/modules/platform/10-ngfw.conflist

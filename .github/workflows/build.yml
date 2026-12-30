@@ -22,7 +22,7 @@ jobs:
       - run: make web test
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/modules/distroless packaging/modules/platform/stop-containers iso/*.sh
+      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
 
