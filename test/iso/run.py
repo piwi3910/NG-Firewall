@@ -261,9 +261,9 @@ def acceleration(con, token):
         con.run("systemctl status ngfw-accelerate --no-pager; journalctl -u ngfw-accelerate -n 20 --no-pager -o cat")
         raise
     assert status()["sites"] == [{"name": "there", "ready": False}], status()
-    code, out = con.run("systemctl is-active ngfw-accelerate && ip rule | grep 'lookup 531[12]' && ip -o link show sdw0-fast && grep CapEff /proc/$(pidof ngfw-accelerate)/status && sysctl net.ipv4.ip_early_demux && sysctl net.ipv4.tcp_available_congestion_control")
+    code, out = con.run("systemctl is-active ngfw-accelerate && ip rule | grep 'lookup 531[12]' && ip -o link show sdw0-fast && grep CapEff /proc/$(pidof ngfw-accelerate)/status && sysctl net.ipv4.ip_early_demux net.ipv4.tcp_autocorking && sysctl net.ipv4.tcp_available_congestion_control")
     print(out, flush=True)
-    assert code == 0 and "CapEff:\t0000000000001000" in out and "early_demux = 0" in out and "bbr" in out, out
+    assert code == 0 and "CapEff:\t0000000000001000" in out and "early_demux = 0" in out and "autocorking = 0" in out and "bbr" in out, out
     def off(c):
         c["sdwan"] = None
         c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]

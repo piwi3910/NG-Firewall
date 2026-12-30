@@ -398,7 +398,7 @@ serve = ("import os,socketserver\n"
          "class S(socketserver.ThreadingTCPServer): allow_reuse_address=True; daemon_threads=True\n"
          "S(('0.0.0.0',7200),H).serve_forever()\n")
 fetch = ("import socket,sys,time\n"
-         "t=time.time(); s=socket.create_connection((sys.argv[1],7200),10); s.settimeout(100); s.sendall(sys.argv[2].encode()); n=0\n"
+         "s=socket.socket(); s.settimeout(100); t=time.time(); s.connect((sys.argv[1],7200)); s.sendall(sys.argv[2].encode()); n=0\n"
          "while d := s.recv(1<<20): n+=len(d)\n"
          "assert n == int(sys.argv[2]), n\n"
          "print(time.time()-t)\n")
