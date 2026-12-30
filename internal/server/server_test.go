@@ -122,13 +122,17 @@ func TestCookieNeedsSameSite(t *testing.T) {
 			t.Errorf("the screens answered %d, not %d", w.Code, want)
 		}
 	}
-	r = httptest.NewRequest("DELETE", "https://fw/api/v1/config/draft", nil)
-	r.AddCookie(cookies[0])
-	r.Header.Set("Sec-Fetch-Site", "cross-site")
-	w = httptest.NewRecorder()
-	net.h.ServeHTTP(w, r)
-	if w.Code != 403 {
-		t.Errorf("a request from another site got %d", w.Code)
+	for method, path := range map[string]string{"DELETE": "/api/v1/config/draft", "PUT": "/dns-filter/api/v1/allowlist"} {
+		for header, value := range map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://other.example"} {
+			r = httptest.NewRequest(method, "https://fw"+path, strings.NewReader("{}"))
+			r.AddCookie(cookies[0])
+			r.Header.Set(header, value)
+			w = httptest.NewRecorder()
+			net.h.ServeHTTP(w, r)
+			if w.Code != 403 {
+				t.Errorf("a request from another site to %s got %d", path, w.Code)
+			}
+		}
 	}
 }
 

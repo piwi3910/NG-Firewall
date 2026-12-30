@@ -25,6 +25,9 @@ var changeable = regexp.MustCompile(`^/api/v1/(filter-lists(/[^/]+(/refresh)?)?|
 // screensPolicy lets our own pages show the screens.
 const screensPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
 
+// passed are the only headers that go on to the filter.
+var passed = []string{"Accept", "Accept-Encoding", "Accept-Language", "Content-Type", "If-Modified-Since", "If-None-Match", "Range", "User-Agent"}
+
 const maxChange = 4 << 20
 
 func refuse(w http.ResponseWriter, code int, name, message string) {
@@ -98,7 +101,14 @@ func (m *Manager) Screens(w http.ResponseWriter, r *http.Request, user string, o
 		Rewrite: func(q *httputil.ProxyRequest) {
 			q.SetURL(target)
 			q.Out.Host = ""
-			q.Out.Header.Del("Cookie")
+			// Nothing that a browser says about who it is may get through, such as
+			// our own cookie.
+			q.Out.Header = http.Header{}
+			for _, h := range passed {
+				if v := q.In.Header.Get(h); v != "" {
+					q.Out.Header.Set(h, v)
+				}
+			}
 			q.Out.Header.Set("Authorization", "Bearer "+m.token(user, role))
 		},
 		ModifyResponse: func(a *http.Response) error {

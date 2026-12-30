@@ -2,12 +2,14 @@ package dnsfilter
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -150,6 +152,9 @@ func TestScreens(t *testing.T) {
 		r := httptest.NewRequest(method, path, strings.NewReader("[]"))
 		r.Header.Set("Cookie", "__Host-ngfw=secret")
 		r.Header.Set("Authorization", "Bearer mine")
+		for _, h := range []string{"X-Forwarded-User", "X-Remote-User", "Remote-Groups", "X-Forwarded-For", "X-Role"} {
+			r.Header.Set(h, "admin")
+		}
 		m.Screens(w, r, "kim", operate)
 		return w
 	}
@@ -157,8 +162,29 @@ func TestScreens(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Set-Cookie") != "" || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'self'") {
 		t.Error(w.Code, w.Header())
 	}
-	if f.seen.Header.Get("Cookie") != "" || f.seen.Header.Get("Authorization") == "Bearer mine" {
-		t.Error("our own sign-in went to the filter")
+	for h, v := range f.seen.Header {
+		if h != "Authorization" && h != "Content-Length" && !slices.Contains(passed, h) {
+			t.Error("the browser sent the filter", h, v)
+		}
+	}
+	// Only we say who it is.
+	who := func() string {
+		_, rest, _ := strings.Cut(f.seen.Header.Get("Authorization"), ".")
+		claims, _, _ := strings.Cut(rest, ".")
+		b, _ := base64.RawURLEncoding.DecodeString(claims)
+		var c struct {
+			Name string `json:"preferred_username"`
+			Role string `json:"role"`
+		}
+		_ = json.Unmarshal(b, &c)
+		return c.Name + " " + c.Role
+	}
+	if who() != "kim viewer" {
+		t.Error("the filter thinks it is", who())
+	}
+	do("GET", "/dns-filter/", true)
+	if who() != "kim operator" {
+		t.Error("the filter thinks it is", who())
 	}
 	for path, want := range map[string]int{
 		"/dns-filter/api/v1/allowlist": 200, "/dns-filter/api/v1/dns-config": 403, "/dns-filter/api/v1/resolver-settings": 403,
