@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw ngfw-bastion; do
+for cmd in ngfwd ngfw ngfw-bastion ngfw-apps; do
 	case $cmd in
 	ngfwd) dir=usr/sbin ;;
 	ngfw) dir=usr/bin ;;
@@ -44,6 +44,7 @@ install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.con
 install -Dm644 packaging/files/sysusers.conf "$root/usr/lib/sysusers.d/ngfw.conf"
 install -Dm644 api/openapi.yaml "$root/usr/share/doc/ngfw/openapi.yaml"
 install -Dm644 LICENSE "$root/usr/share/doc/ngfw/copyright"
+install -Dm644 internal/apps/LICENSE.domains "$root/usr/share/doc/ngfw/domain-list-community.txt"
 install -Dm644 packaging/files/strongswan.conf "$root/etc/strongswan.d/ngfw.conf"
 ln -s /var/lib/ngfw/ngfw.conf "$root/etc/ngfw/ngfw.conf"
 mkdir "$root/DEBIAN"
@@ -82,6 +83,7 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service
+		systemctl try-restart ngfw-apps.service || true
 	fi
 fi
 POSTINST

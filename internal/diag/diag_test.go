@@ -203,3 +203,31 @@ func TestCaptureNeverRecordsItself(t *testing.T) {
 		t.Error(a)
 	}
 }
+
+func TestPolicyWithApps(t *testing.T) {
+	c := model.Config{
+		Zones: []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Policies: []api.Policy{
+			{Name: "no-video", From: "inside", To: "outside", Action: "deny", Apps: &[]string{"video"}},
+			{Name: "rest", From: "inside", To: "outside", Action: "allow"},
+		},
+	}
+	route := func(a netip.Addr) (Hop, error) {
+		if a.String() == "192.168.1.5" {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	q := Question{Source: netip.MustParseAddr("192.168.1.5"), Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 443}
+	for app, want := range map[string]string{"": "rest", "netflix": "no-video", "ssh": "rest"} {
+		q.App = app
+		r, err := Policy(c, nil, route, q)
+		if err != nil || model.Str(r.Policy) != want {
+			t.Errorf("%q: %+v %v", app, r, err)
+		}
+	}
+	q.App = "nonsense"
+	if _, err := Policy(c, nil, route, q); err == nil {
+		t.Error("an unknown app was accepted")
+	}
+}

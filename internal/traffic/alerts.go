@@ -121,6 +121,7 @@ func (l *Log) explain(e *api.Event, c Conn) bool {
 	o, ok := l.owner(c)
 	if ok {
 		e.Policy, e.In, e.Out = optional(o.policy), optional(o.in), optional(o.out)
+		e.App = optional(o.app)
 	}
 	return ok
 }

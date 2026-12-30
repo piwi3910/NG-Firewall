@@ -1295,6 +1295,40 @@ type AlertTargetSecurity string
 // AlertTargetType How to send the message
 type AlertTargetType string
 
+// App defines model for App.
+type App struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Domains Names of its servers, such as erp.example.com. Names below them count too
+	Domains []string `json:"domains"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
+
+// AppCatalog defines model for AppCatalog.
+type AppCatalog struct {
+	Apps       []AppInfo     `json:"apps"`
+	Categories []AppCategory `json:"categories"`
+}
+
+// AppCategory defines model for AppCategory.
+type AppCategory struct {
+	Name  string `json:"name"`
+	Title string `json:"title"`
+}
+
+// AppInfo defines model for AppInfo.
+type AppInfo struct {
+	Category string `json:"category"`
+	Name     string `json:"name"`
+
+	// Own From the running configuration
+	Own   *bool  `json:"own,omitempty"`
+	Title string `json:"title"`
+}
+
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
 	Action string `json:"action"`
@@ -1526,6 +1560,9 @@ type Config struct {
 
 	// Alerts Where to send a message when something needs attention
 	Alerts *[]AlertTarget `json:"alerts,omitempty"`
+
+	// Apps Your own apps, next to those the firewall knows
+	Apps *[]App `json:"apps,omitempty"`
 
 	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 	// password, second factor or key, and never see the password or key of a server
@@ -1994,6 +2031,9 @@ type ErrorReason string
 type Event struct {
 	// Action What happened to the traffic. An alert lets it pass
 	Action *EventAction `json:"action,omitempty"`
+
+	// App App the connection belongs to
+	App *string `json:"app,omitempty"`
 
 	// Application Protocol the traffic speaks, such as http or tls
 	Application     *string `json:"application,omitempty"`
@@ -2590,6 +2630,9 @@ type Policy struct {
 	// AddSourceTo Dynamic address object that remembers the source of matching traffic, a few seconds later
 	AddSourceTo *string `json:"addSourceTo,omitempty"`
 
+	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
+	Apps *[]string `json:"apps,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -2672,6 +2715,9 @@ type PolicyStatus struct {
 
 // PolicyTest defines model for PolicyTest.
 type PolicyTest struct {
+	// App Name of an app, for policies that decide by app
+	App *string `json:"app,omitempty"`
+
 	// Destination Address the sender asks for
 	Destination string `json:"destination"`
 
@@ -3340,6 +3386,9 @@ type System struct {
 
 	// Hostname Name of this firewall
 	Hostname string `json:"hostname"`
+
+	// IdentifyApps Find out the app of every allowed connection and show it in the log. Policies that name apps work without this
+	IdentifyApps *bool `json:"identifyApps,omitempty"`
 }
 
 // TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
@@ -3861,6 +3910,11 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// GetApps Apps and categories that policies can name
+	//
+	// Corresponds with GET /apps (the `GetApps` operationId).
+	GetApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAudit Who did what, newest first
 	//
@@ -4409,6 +4463,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 	AddVpnClient(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetApps Apps and categories that policies can name
+//
+// Corresponds with GET /apps (the `GetApps` operationId).
+func (c *Client) GetApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAppsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetAudit Who did what, newest first
@@ -5757,6 +5826,33 @@ func (c *Client) AddVpnClient(ctx context.Context, pInterface string, body AddVp
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetAppsRequest constructs an http.Request for the GetApps method
+func NewGetAppsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetAuditRequest constructs an http.Request for the GetAudit method
@@ -8183,6 +8279,13 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetAppsWithResponse Apps and categories that policies can name
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /apps (the `GetApps` operationId).
+	GetAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAppsResponse, error)
+
 	// GetAuditWithResponse Who did what, newest first
 	//
 	// For administrators. Covers sign-ins and every request that changes something.
@@ -8830,6 +8933,54 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 	AddVpnClientWithResponse(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*AddVpnClientResponse, error)
+}
+
+type GetAppsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppCatalog
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAppsResponse) GetJSON200() *AppCatalog {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAppsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAppsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAppsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAppsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAppsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type GetAuditResponse struct {
@@ -11819,6 +11970,19 @@ func (r AddVpnClientResponse) ContentType() string {
 	return ""
 }
 
+// GetAppsWithResponse Apps and categories that policies can name
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /apps (the `GetApps` operationId).
+func (c *ClientWithResponses) GetAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAppsResponse, error) {
+	rsp, err := c.GetApps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAppsResponse(rsp)
+}
+
 // GetAuditWithResponse Who did what, newest first
 //
 // For administrators. Covers sign-ins and every request that changes something.
@@ -12945,6 +13109,39 @@ func (c *ClientWithResponses) AddVpnClientWithResponse(ctx context.Context, pInt
 		return nil, err
 	}
 	return ParseAddVpnClientResponse(rsp)
+}
+
+// ParseGetAppsResponse parses an HTTP response from a GetAppsWithResponse call
+func ParseGetAppsResponse(rsp *http.Response) (*GetAppsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAppsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppCatalog
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetAuditResponse parses an HTTP response from a GetAuditWithResponse call
@@ -15012,6 +15209,9 @@ func ParseAddVpnClientResponse(rsp *http.Response) (*AddVpnClientResponse, error
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetApps Apps and categories that policies can name
+	// (GET /apps)
+	GetApps(w http.ResponseWriter, r *http.Request)
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(w http.ResponseWriter, r *http.Request, params GetAuditParams)
@@ -15217,6 +15417,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetApps operation middleware
+func (siw *ServerInterfaceWrapper) GetApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAudit operation middleware
 func (siw *ServerInterfaceWrapper) GetAudit(w http.ResponseWriter, r *http.Request) {
@@ -16800,6 +17014,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.GetEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
@@ -16809,6 +17024,44 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 }
 
 type ErrorJSONResponse Error
+
+type GetAppsRequestObject struct {
+}
+
+type GetAppsResponseObject interface {
+	VisitGetAppsResponse(w http.ResponseWriter) error
+}
+
+type GetApps200JSONResponse AppCatalog
+
+func (response GetApps200JSONResponse) VisitGetAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAppsdefaultJSONResponse) VisitGetAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetAuditRequestObject struct {
 	Params GetAuditParams
@@ -19261,6 +19514,9 @@ func (response AddVpnClientdefaultJSONResponse) VisitAddVpnClientResponse(w http
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetApps Apps and categories that policies can name
+	// (GET /apps)
+	GetApps(ctx context.Context, request GetAppsRequestObject) (GetAppsResponseObject, error)
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(ctx context.Context, request GetAuditRequestObject) (GetAuditResponseObject, error)
@@ -19498,6 +19754,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetApps operation middleware
+func (sh *strictHandler) GetApps(w http.ResponseWriter, r *http.Request) {
+	var request GetAppsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetApps(ctx, request.(GetAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppsResponseObject); ok {
+		if err := validResponse.VisitGetAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAudit operation middleware

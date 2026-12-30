@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -43,6 +44,7 @@ type Question struct {
 	Port                int
 	Hardware            string // address of the network card of the sender, if known
 	Interface           string // empty follows the route to the source
+	App                 string // empty leaves out the policies that name apps
 }
 
 // services of the firewall itself, as in the access setting of a zone.
@@ -135,6 +137,11 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		break
 	}
 
+	catalog := apps.New(model.OwnApps(c))
+	if _, ok := catalog.Find(q.App); q.App != "" && !ok {
+		return res, fmt.Errorf("there is no app %q", q.App)
+	}
+
 	// policy finds the first policy from here to a zone that matches.
 	policy := func(to string) bool {
 		for _, p := range c.Policies {
@@ -153,6 +160,16 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 			}
 			if users := model.List(p.Users); len(users) > 0 && !isUser(c, contents, p, q) {
 				why = append(why, "user, because this sender is not known as "+strings.Join(users, " or "))
+			}
+			if names := model.List(p.Apps); len(names) > 0 && len(why) == 0 {
+				if q.App == "" {
+					step("Policy %s decides only for these apps: %s. Test again with an app to include it", p.Name, strings.Join(names, ", "))
+					continue
+				}
+				i, _ := catalog.Find(q.App)
+				if found, _ := catalog.Match(names); !slices.Contains(found, i) {
+					why = append(why, "app")
+				}
 			}
 			if len(why) > 0 {
 				step("Policy %s does not match: %s", p.Name, strings.Join(why, ", "))
