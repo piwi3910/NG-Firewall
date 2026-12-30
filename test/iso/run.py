@@ -204,8 +204,26 @@ def main():
             {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": base64.b64encode(json.dumps(
                 {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}}]
         draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ts0", "cf0"], "access": ["dns"]})
+        # Plain tunnels, a VRF, a policy route and routing protocols.
+        far = {"remote": "192.168.1.2", "local": "192.168.1.1"}
+        draft["config"]["interfaces"] += [
+            {"name": "gre0", "type": "gre", "mode": "static", "addresses": ["10.40.0.1/30"], "tunnel": far},
+            {"name": "vx0", "type": "vxlan", "mode": "static", "addresses": ["10.41.0.1/24"], "tunnel": {**far, "id": 41}},
+            {"name": "l2tp0", "type": "l2tp", "mode": "none", "tunnel": {**far, "id": 42}}]
+        draft["config"]["vrfs"] = [{"name": "lab", "interfaces": ["vx0"]}]
+        draft["config"]["addresses"].append({"name": "movers", "type": "static", "values": ["192.168.1.200"]})
+        draft["config"]["policyRoutes"] = [{"name": "over-vpn", "from": "inside", "sources": ["movers"], "interface": "vpn0", "strict": True}]
+        draft["config"]["routing"] = {"bgp": {"as": 65001, "neighbors": [{"address": "10.40.0.2", "as": 65002}]}, "ospf": {"interfaces": [{"interface": "gre0"}]}}
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        # A change reaches the running FRRouting without a restart.
+        code, started = con.run("systemctl show frr -p ExecMainStartTimestampMonotonic")
+        draft = api("GET", "/config/draft", token=token)
+        draft["config"]["routing"]["bgp"]["neighbors"].append({"address": "10.40.0.3", "as": 65003})
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        stamp = lambda s: re.search(r"Monotonic=(\d+)", s)[1]
+        assert stamp(con.run("systemctl show frr -p ExecMainStartTimestampMonotonic")[1]) == stamp(started), "FRRouting restarted"
 
         def tunnels():
             for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
@@ -213,6 +231,9 @@ def main():
                         "networkctl list vpn0 site0 users0 --no-legend --no-pager | grep -vc unmanaged | grep -x 3",
                         "systemctl is-active ngfw-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
                         "ip netns exec ngfw-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u ngfw-cloudflared | grep 'Starting tunnel'",
+                        "ip -d link show gre0 | grep 'gre remote 192.168.1.2'", "ip -d link show vx0 | grep 'master lab'", "ip link show l2tp0",
+                        "ip rule | grep 'fwmark.*blackhole'", "ip rule | grep -c 'fwmark.*lookup' | grep -vx 0", "systemctl is-active frr",
+                        "vtysh -c 'show bgp summary json' | grep -c '10.40.0.[23]\"' | grep -x 2", "vtysh -c 'show ip ospf interface gre0' | grep -i 'is up'",
                         "ip route show 10.20.0.0/16 | grep vpn0", "ip route show 10.30.0.0/16 | grep site0", "ip route show 10.9.0.0/24 | grep users0"):
                 deadline = time.time() + 60
                 while (got := con.run(cmd))[0] != 0:
