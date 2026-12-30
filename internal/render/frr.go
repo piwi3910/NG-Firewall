@@ -44,7 +44,7 @@ func frr(r *Rendered, c model.Config, contents objects.Contents) {
 	r.Files[FrrFile] = File{Content: frrConfig(c, contents), Mode: 0o600}
 	r.Files[FrrDaemonsFile] = File{Content: frrDaemons(c), Mode: 0o644}
 	if Dynamic(c) {
-		r.Units = append(r.Units, Unit{Name: FrrUnit, Files: []string{FrrFile, FrrDaemonsFile}, Check: []string{"vtysh", "-C", "-f"}, Reload: true})
+		r.Units = append(r.Units, Unit{Name: FrrUnit, Files: []string{FrrFile, FrrDaemonsFile}, Check: []string{"vtysh", "-C", "-f"}, Reload: true, Leader: true})
 	}
 }
 

@@ -1,0 +1,104 @@
+#!/usr/bin/python3 -I
+"""What a small ARM board needs besides the firewall itself.
+
+board start         before the firewall: use the whole card, make the SSH keys,
+                    set the root password from the card
+board admin         after it: set the administrator's password from the card
+board device-trees  put the device trees of the running kernel on the card,
+                    where the boot loader looks for them
+"""
+import glob, http.client, json, os, socket, subprocess, sys
+
+BOOT = "/boot/efi"
+SETUP = BOOT + "/ngfw-setup.txt"
+
+
+def run(*cmd, **kw):
+    return subprocess.run(cmd, check=True, **kw)
+
+
+def write(path, data):
+    """Replaces a file so that a power cut leaves the old or the new one."""
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".new", path)
+    os.sync()
+
+
+def setting(name, use):
+    """Hands a value of the setup file to use, then removes it from the file."""
+    try:
+        with open(SETUP, encoding="utf-8-sig", errors="replace") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return
+    for i, line in enumerate(lines):
+        value = line[len(name) + 1:].strip() if line.startswith(name + "=") else ""
+        if value:
+            lines[i] = name + "="
+            try:
+                use(value)
+                lines.insert(i, f"# {name}: set")
+            except Exception as e:
+                lines.insert(i, f"# {name}: not accepted, {e}")
+                print(f"{name}: {e}", file=sys.stderr)
+            write(SETUP, "\r\n".join(lines + [""]).encode())
+            return
+
+
+def grow():
+    """The image is smaller than the card. The system is its last partition."""
+    part = os.path.realpath(run("findmnt", "-nvo", "SOURCE", "/", capture_output=True, text=True).stdout.strip())
+    sys_part = "/sys/class/block/" + os.path.basename(part)
+    number = open(sys_part + "/partition").read().strip()
+    disk = os.path.basename(os.path.dirname(os.path.realpath(sys_part)))
+    size = lambda p: int(open(p).read())
+    end = size(sys_part + "/start") + size(sys_part + "/size")
+    if size(f"/sys/class/block/{disk}/size") - end > 65536:  # 32 MiB
+        run("sfdisk", "--no-reread", "--force", "-N", number, "/dev/" + disk, input=b", +\n")
+        run("partx", "--update", "--nr", number, "/dev/" + disk)
+    run("btrfs", "filesystem", "resize", "max", "/")
+
+
+def root_password(value):
+    run("chpasswd", input=f"root:{value}\n".encode())
+
+
+def admin_password(value):
+    c = http.client.HTTPConnection("ngfw", timeout=180)
+    c.sock = socket.socket(socket.AF_UNIX)
+    c.sock.connect("/run/ngfw/api.sock")
+    # Root on the machine itself may do this without the current password.
+    c.request("POST", "/api/v1/password", json.dumps({"current": "", "new": value}), {"Content-Type": "application/json"})
+    r = c.getresponse()
+    body = r.read()
+    if r.status >= 300:
+        try:
+            raise ValueError(json.loads(body)["message"])
+        except (KeyError, json.JSONDecodeError):
+            raise ValueError(f"error {r.status}")
+
+
+def device_trees():
+    trees = {}
+    for p in glob.glob(f"/usr/lib/linux-image-{os.uname().release}/**/*.dtb", recursive=True):
+        trees[os.path.basename(p)] = p
+    for old in glob.glob(BOOT + "/*.dtb") + glob.glob(BOOT + "/dtb/**/*.dtb", recursive=True):
+        new = trees.get(os.path.basename(old))
+        if new and open(new, "rb").read() != open(old, "rb").read():
+            write(old, open(new, "rb").read())
+            print("updated", old)
+
+
+def start():
+    for step in (grow, lambda: run("ssh-keygen", "-A"), lambda: setting("root-password", root_password)):
+        try:
+            step()
+        except Exception as e:
+            # None of this may keep the firewall from starting.
+            print(e, file=sys.stderr)
+
+
+{"start": start, "admin": lambda: setting("admin-password", admin_password), "device-trees": device_trees}[sys.argv[1]]()

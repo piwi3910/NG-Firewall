@@ -32,6 +32,10 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
+		leaf("lldp", "Switches and other equipment at the ports"),
+		leaf("mobile", "4G and 5G connections"),
+		leaf("ups", "State of the battery backup"),
 		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),
@@ -67,6 +71,8 @@ var operational = []command{
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
 		}},
 		leaf("containers", "Your containers"),
+		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
+		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients must trust"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
@@ -79,6 +85,7 @@ var operational = []command{
 			return []Option{{"<number>", "How many entries, 30 if left out"}}
 		}},
 		leaf("central", "Managed firewalls, or the server that manages this one"),
+		leaf("cluster", "The two firewalls of a cluster, and which of them does what"),
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -136,6 +143,21 @@ var operational = []command{
 		leaf("leave", "Stop following the server, and keep what it shared"),
 		leaf("preview", "On the server: what the draft would change on the firewalls"),
 	}},
+	{word: "cluster", help: "Two firewalls that act as one", next: []command{
+		{word: "create", help: "Make this firewall the first member", args: func(*CLI, []string) []Option {
+			return []Option{{"<name>", "Name for this firewall in the cluster"}, {"<port>", "Network port with the cable to the other one"}}
+		}},
+		{word: "invite", help: "Make a code with which the second firewall joins", args: func(*CLI, []string) []Option {
+			return []Option{{"<name>", "Name for the second firewall"}}
+		}},
+		{word: "join", help: "On the second firewall: join, and take over the configuration", args: func(*CLI, []string) []Option {
+			return []Option{{"<code>", "The code the first firewall made"}}
+		}},
+		{word: "standby", help: "Take the work away from a member, such as before an update", args: (*CLI).memberNames},
+		{word: "active", help: "Let a member on standby work again", args: (*CLI).memberNames},
+		{word: "remove", help: "Take a member out of the cluster", args: (*CLI).memberNames},
+		leaf("leave", "On the last member or a removed one: end the cluster"),
+	}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
 }
@@ -145,14 +167,16 @@ var configuration = []command{
 	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
 	{word: "move", help: "Change the order of policies or NAT rules", args: (*CLI).moveOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
-	{word: "commit", help: "Make the draft the running configuration", next: []command{
+	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: []command{
 		leaf("check", "Look for problems without changing anything"),
-		{word: "confirmed", help: "Go back by itself unless confirmed in time", args: func(*CLI, []string) []Option {
+		{word: "confirmed", help: "Choose how long it waits for confirm", args: func(*CLI, []string) []Option {
 			return []Option{{"<minutes>", "1 to 60"}, {"comment", "Describe the change"}}
 		}},
+		{word: "permanent", help: "Keep it without asking, such as in a script"},
 		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
 	}},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
+	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},
 	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
 		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
 	}},

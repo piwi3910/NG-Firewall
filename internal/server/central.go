@@ -130,7 +130,7 @@ func (s *Server) InviteFirewall(ctx context.Context, r api.InviteFirewallRequest
 	if !model.ObjectName(r.Body.Name) {
 		return nil, fail(http.StatusUnprocessableEntity, "Name the firewall with up to 31 letters, digits, dashes and underscores, starting with a letter")
 	}
-	c, err := s.Central.Invite(r.Body.Name)
+	c, err := s.Central.Invite(ctx, r.Body.Name)
 	return api.InviteFirewall200JSONResponse(c), err
 }
 

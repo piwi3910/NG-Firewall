@@ -99,10 +99,13 @@ func (e AddressType) Valid() bool {
 
 // Defines values for AlertTargetEvents.
 const (
+	AlertTargetEventsAccess   AlertTargetEvents = "access"
 	AlertTargetEventsCommit   AlertTargetEvents = "commit"
 	AlertTargetEventsFault    AlertTargetEvents = "fault"
 	AlertTargetEventsLink     AlertTargetEvents = "link"
+	AlertTargetEventsMobile   AlertTargetEvents = "mobile"
 	AlertTargetEventsMonitor  AlertTargetEvents = "monitor"
+	AlertTargetEventsPower    AlertTargetEvents = "power"
 	AlertTargetEventsSchedule AlertTargetEvents = "schedule"
 	AlertTargetEventsService  AlertTargetEvents = "service"
 	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
@@ -114,13 +117,19 @@ const (
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
 func (e AlertTargetEvents) Valid() bool {
 	switch e {
+	case AlertTargetEventsAccess:
+		return true
 	case AlertTargetEventsCommit:
 		return true
 	case AlertTargetEventsFault:
 		return true
 	case AlertTargetEventsLink:
 		return true
+	case AlertTargetEventsMobile:
+		return true
 	case AlertTargetEventsMonitor:
+		return true
+	case AlertTargetEventsPower:
 		return true
 	case AlertTargetEventsSchedule:
 		return true
@@ -747,6 +756,7 @@ const (
 	InterfaceTypeIpip        InterfaceType = "ipip"
 	InterfaceTypeIpsec       InterfaceType = "ipsec"
 	InterfaceTypeL2tp        InterfaceType = "l2tp"
+	InterfaceTypeMobile      InterfaceType = "mobile"
 	InterfaceTypePppoe       InterfaceType = "pppoe"
 	InterfaceTypeTailscale   InterfaceType = "tailscale"
 	InterfaceTypeVlan        InterfaceType = "vlan"
@@ -774,6 +784,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeIpsec:
 		return true
 	case InterfaceTypeL2tp:
+		return true
+	case InterfaceTypeMobile:
 		return true
 	case InterfaceTypePppoe:
 		return true
@@ -1063,6 +1075,7 @@ const (
 	MonitorTypeHttp MonitorType = "http"
 	MonitorTypePing MonitorType = "ping"
 	MonitorTypeTcp  MonitorType = "tcp"
+	MonitorTypeUps  MonitorType = "ups"
 )
 
 // Valid indicates whether the value is a known member of the MonitorType enum.
@@ -1075,6 +1088,8 @@ func (e MonitorType) Valid() bool {
 	case MonitorTypePing:
 		return true
 	case MonitorTypeTcp:
+		return true
+	case MonitorTypeUps:
 		return true
 	default:
 		return false
@@ -1624,6 +1639,42 @@ func (e UpdateStatusJobStep) Valid() bool {
 	}
 }
 
+// Defines values for UpsConnection.
+const (
+	UpsConnectionNetwork UpsConnection = "network"
+	UpsConnectionUsb     UpsConnection = "usb"
+)
+
+// Valid indicates whether the value is a known member of the UpsConnection enum.
+func (e UpsConnection) Valid() bool {
+	switch e {
+	case UpsConnectionNetwork:
+		return true
+	case UpsConnectionUsb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpsDriver.
+const (
+	UpsDriverNutdrvQx  UpsDriver = "nutdrv_qx"
+	UpsDriverUsbhidUps UpsDriver = "usbhid-ups"
+)
+
+// Valid indicates whether the value is a known member of the UpsDriver enum.
+func (e UpsDriver) Valid() bool {
+	switch e {
+	case UpsDriverNutdrvQx:
+		return true
+	case UpsDriverUsbhidUps:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebFindingPlace.
 const (
 	WebFindingPlaceBody      WebFindingPlace = "body"
@@ -1819,6 +1870,58 @@ func (e InstallUpdateJSONBodySource) Valid() bool {
 	}
 }
 
+// Acceleration Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+// firewalls need it. Policies decide what may pass, as always
+type Acceleration struct {
+	// Enabled Accelerate connections to and from sites that do this too
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// ExceptAddresses Address objects whose connections to leave alone, on either side
+	ExceptAddresses *[]string `json:"exceptAddresses,omitempty"`
+
+	// ExceptServices Services to leave alone
+	ExceptServices *[]string `json:"exceptServices,omitempty"`
+
+	// Services Accelerate only these services. Empty means all TCP connections
+	Services *[]string `json:"services,omitempty"`
+
+	// Uncompressed Do not compress what this site sends. Saves processor time on fast lines
+	Uncompressed *bool `json:"uncompressed,omitempty"`
+}
+
+// AccelerationSite defines model for AccelerationSite.
+type AccelerationSite struct {
+	Name string `json:"name"`
+
+	// Ready False when that firewall does not accelerate or cannot be reached
+	Ready bool `json:"ready"`
+}
+
+// AccelerationStatus defines model for AccelerationStatus.
+type AccelerationStatus struct {
+	// Connections Accelerated now
+	Connections int                 `json:"connections"`
+	Enabled     bool                `json:"enabled"`
+	Received    AccelerationTraffic `json:"received"`
+
+	// Running False means connections pass without acceleration
+	Running bool                `json:"running"`
+	Sent    AccelerationTraffic `json:"sent"`
+	Sites   []AccelerationSite  `json:"sites"`
+
+	// Total Accelerated since the start
+	Total int64 `json:"total"`
+}
+
+// AccelerationTraffic defines model for AccelerationTraffic.
+type AccelerationTraffic struct {
+	// Bytes What programs sent
+	Bytes int64 `json:"bytes"`
+
+	// OnLine What of it went over the line
+	OnLine int64 `json:"onLine"`
+}
+
 // Acme Account at the authority that issues certificates
 type Acme struct {
 	// AcceptTerms You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/
@@ -1839,7 +1942,7 @@ type Action struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Interface PPPoE or DHCP interface to reconnect
+	// Interface PPPoE, mobile or DHCP interface to reconnect
 	Interface *string `json:"interface,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -1919,8 +2022,9 @@ type AlertTarget struct {
 	// a configuration that could not be applied, service is a service that stopped, commit is a new
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
 	// threat is a device inside that tries to reach a dangerous address,
-	// update is a newer version, or how a change to one ended
+	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -1992,6 +2096,22 @@ type AppInfo struct {
 	// Own From the running configuration
 	Own   *bool  `json:"own,omitempty"`
 	Title string `json:"title"`
+}
+
+// AppSetting defines model for AppSetting.
+type AppSetting struct {
+	Help        *string `json:"help,omitempty"`
+	Name        string  `json:"name"`
+	Placeholder *string `json:"placeholder,omitempty"`
+	Required    bool    `json:"required"`
+	Secret      bool    `json:"secret"`
+	Title       string  `json:"title"`
+}
+
+// AppTerms defines model for AppTerms.
+type AppTerms struct {
+	Title string `json:"title"`
+	Url   string `json:"url"`
 }
 
 // ApplyRequest defines model for ApplyRequest.
@@ -2346,6 +2466,111 @@ type CloudflaredSettings struct {
 	Token *string `json:"token,omitempty"`
 }
 
+// Cluster Two firewalls that act as one. Both have this same configuration, and each address of the
+// interfaces is on one of them at a time
+type Cluster struct {
+	// Failback Whether a member takes its work back after it returns. Empty means that it does when both members
+	// have work of their own (active/active), and otherwise does not (active/backup)
+	Failback *bool `json:"failback,omitempty"`
+
+	// Link Network port with a cable to the other member. Use it for nothing else
+	Link *string `json:"link,omitempty"`
+
+	// Members The firewalls. The first one does all work that is not given to the other. Add the second one with the invite command or in the web interface
+	Members *[]ClusterMember `json:"members,omitempty"`
+
+	// Secret With this the members recognise each other. The cluster makes it
+	Secret *string `json:"secret,omitempty"`
+}
+
+// ClusterCode defines model for ClusterCode.
+type ClusterCode struct {
+	// Code Works once
+	Code    string    `json:"code"`
+	Expires time.Time `json:"expires"`
+}
+
+// ClusterCreate defines model for ClusterCreate.
+type ClusterCreate struct {
+	// Link Network port with the cable to the other firewall
+	Link string `json:"link"`
+
+	// Name Name for this firewall in the cluster
+	Name string `json:"name"`
+}
+
+// ClusterInvitation defines model for ClusterInvitation.
+type ClusterInvitation struct {
+	// Name Name for the second firewall. With the name of a member
+	Name string `json:"name"`
+}
+
+// ClusterJoin defines model for ClusterJoin.
+type ClusterJoin struct {
+	// Code The code that the first firewall made
+	Code string `json:"code"`
+}
+
+// ClusterMember defines model for ClusterMember.
+type ClusterMember struct {
+	// Addresses Single addresses that this member has while both work, such as 203.0.113.3/24. They must be on an
+	// interface. With a public address for each member, both use the same internet line
+	Addresses *[]string `json:"addresses,omitempty"`
+
+	// Interfaces Interfaces that this member serves while both work, for active/active. Everything else belongs to the first member
+	Interfaces *[]string `json:"interfaces,omitempty"`
+
+	// Key Fingerprint that the firewall proves to have. Set when it joins
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
+
+// ClusterMemberStatus defines model for ClusterMemberStatus.
+type ClusterMemberStatus struct {
+	// Active Interfaces and single addresses that it serves now
+	Active []string `json:"active"`
+
+	// FailedPorts Network ports without a connection
+	FailedPorts []string `json:"failedPorts"`
+
+	// Fault Why its configuration is not fully in force
+	Fault *string `json:"fault,omitempty"`
+
+	// InSync Has the configuration of the cluster
+	InSync      bool       `json:"inSync"`
+	LastContact *time.Time `json:"lastContact,omitempty"`
+	Name        string     `json:"name"`
+	Online      bool       `json:"online"`
+
+	// Refused Why it does not have it
+	Refused         *string `json:"refused,omitempty"`
+	SoftwareVersion *string `json:"softwareVersion,omitempty"`
+
+	// Standby An administrator took its work away
+	Standby bool `json:"standby"`
+}
+
+// ClusterStandby defines model for ClusterStandby.
+type ClusterStandby struct {
+	Standby bool `json:"standby"`
+}
+
+// ClusterStatus defines model for ClusterStatus.
+type ClusterStatus struct {
+	Members []ClusterMemberStatus `json:"members"`
+
+	// Problem What keeps the cluster from working
+	Problem *string `json:"problem,omitempty"`
+
+	// Removed This firewall was removed from the cluster and has no addresses
+	Removed *bool `json:"removed,omitempty"`
+
+	// Self Name of the member that answers. Missing when there is no cluster or when it was removed from it
+	Self *string `json:"self,omitempty"`
+}
+
 // Code defines model for Code.
 type Code struct {
 	Code string `json:"code"`
@@ -2394,6 +2619,10 @@ type Config struct {
 	// Certificates Certificates the firewall requests and renews
 	Certificates *[]Certificate `json:"certificates,omitempty"`
 
+	// Cluster Two firewalls that act as one. Both have this same configuration, and each address of the
+	// interfaces is on one of them at a time
+	Cluster *Cluster `json:"cluster,omitempty"`
+
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
 	Containers *[]Container `json:"containers,omitempty"`
 
@@ -2402,6 +2631,9 @@ type Config struct {
 
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
 	DestinationNat []DestinationNat `json:"destinationNat"`
+
+	// DeviceLimits Most speed that each device may use. The first match decides
+	DeviceLimits *[]DeviceLimit `json:"deviceLimits,omitempty"`
 
 	// Devices Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
 	Devices []Device `json:"devices"`
@@ -2494,6 +2726,9 @@ type Config struct {
 	// Updates Where newer versions of the software come from
 	Updates *Updates `json:"updates,omitempty"`
 
+	// Ups Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty
+	Ups *Ups `json:"ups,omitempty"`
+
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
 
@@ -2545,6 +2780,9 @@ type Container struct {
 	// Address Free IPv4 address in the network of the bridge
 	Address string `json:"address"`
 
+	// App App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app
+	App *string `json:"app,omitempty"`
+
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
 
@@ -2569,8 +2807,58 @@ type Container struct {
 	// Name Small letters, digits and dashes
 	Name string `json:"name"`
 
+	// User Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall
+	User *int `json:"user,omitempty"`
+
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
+
+	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database
+	WaitFor *string `json:"waitFor,omitempty"`
+}
+
+// ContainerApp defines model for ContainerApp.
+type ContainerApp struct {
+	About string `json:"about"`
+
+	// After What to know or do once it runs
+	After    string `json:"after"`
+	Category string `json:"category"`
+	License  string `json:"license"`
+
+	// MemoryMb Most memory it may use
+	MemoryMb int    `json:"memoryMb"`
+	Name     string `json:"name"`
+
+	// Ports Ports that its users and devices need, such as tcp/443
+	Ports []string `json:"ports"`
+
+	// Problem Why it cannot run on this firewall
+	Problem  *string      `json:"problem,omitempty"`
+	Settings []AppSetting `json:"settings"`
+
+	// Source Who makes the image
+	Source string `json:"source"`
+
+	// Terms What has to be accepted before it is installed
+	Terms   []AppTerms `json:"terms"`
+	Title   string     `json:"title"`
+	Version string     `json:"version"`
+
+	// Warning What could go wrong on this firewall
+	Warning *string `json:"warning,omitempty"`
+	Website string  `json:"website"`
+}
+
+// ContainerData defines model for ContainerData.
+type ContainerData struct {
+	Bytes int64 `json:"bytes"`
+
+	// InUse The container is in the running configuration or in the draft
+	InUse bool `json:"inUse"`
+
+	// Name Name of the container
+	Name string `json:"name"`
 }
 
 // ContainerSetting defines model for ContainerSetting.
@@ -2584,14 +2872,23 @@ type ContainerSetting struct {
 
 // ContainerStatus defines model for ContainerStatus.
 type ContainerStatus struct {
-	Address     *string     `json:"address,omitempty"`
-	CpuPercent  *float64    `json:"cpuPercent,omitempty"`
-	Image       string      `json:"image"`
-	MemoryBytes *int64      `json:"memoryBytes,omitempty"`
-	Message     *string     `json:"message,omitempty"`
-	Name        string      `json:"name"`
-	Restarts    *int        `json:"restarts,omitempty"`
-	State       ModuleState `json:"state"`
+	Address *string `json:"address,omitempty"`
+
+	// App App of the catalogue that it belongs to
+	App         *string  `json:"app,omitempty"`
+	CpuPercent  *float64 `json:"cpuPercent,omitempty"`
+	Image       string   `json:"image"`
+	MemoryBytes *int64   `json:"memoryBytes,omitempty"`
+	Message     *string  `json:"message,omitempty"`
+	Name        string   `json:"name"`
+
+	// Newer Newer version in the catalogue
+	Newer    *string     `json:"newer,omitempty"`
+	Restarts *int        `json:"restarts,omitempty"`
+	State    ModuleState `json:"state"`
+
+	// Web Where to open the app
+	Web *string `json:"web,omitempty"`
 }
 
 // Conversation defines model for Conversation.
@@ -2764,6 +3061,36 @@ type Device struct {
 
 	// User User the device belongs to
 	User *string `json:"user,omitempty"`
+}
+
+// DeviceLimit defines model for DeviceLimit.
+type DeviceLimit struct {
+	// Addresses Address objects whose addresses to limit, each on its own
+	Addresses *[]string `json:"addresses,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Devices Devices to limit. A device in several limits follows the first one
+	Devices *[]string `json:"devices,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// DownloadMbit Speed a device can receive with, in Mbit/s. Empty is not limited
+	DownloadMbit *int `json:"downloadMbit,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// UploadMbit Speed a device can send with, in Mbit/s. Empty is not limited
+	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// With Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall
+	With *[]string `json:"with,omitempty"`
+
+	// Zones Zones where every device is limited, such as a guest network
+	Zones *[]string `json:"zones,omitempty"`
 }
 
 // DeviceStatus defines model for DeviceStatus.
@@ -3258,6 +3585,38 @@ type IgmpProxy struct {
 	Upstream *string `json:"upstream,omitempty"`
 }
 
+// InstallRequest defines model for InstallRequest.
+type InstallRequest struct {
+	// AcceptTerms The person accepts the terms that the app lists
+	AcceptTerms *bool `json:"acceptTerms,omitempty"`
+
+	// Address Address of the app. Empty means a free one
+	Address *string `json:"address,omitempty"`
+
+	// From Zones whose devices may open it. A policy is added for each
+	From *[]string `json:"from,omitempty"`
+
+	// Interface Bridge that connects it. Empty makes a new network for apps, or uses the one made before
+	Interface *string `json:"interface,omitempty"`
+
+	// Name Name of the container. Empty means the name of the app
+	Name     *string             `json:"name,omitempty"`
+	Settings *[]ContainerSetting `json:"settings,omitempty"`
+}
+
+// InstalledApp defines model for InstalledApp.
+type InstalledApp struct {
+	Address string `json:"address"`
+	Draft   Draft  `json:"draft"`
+	Name    string `json:"name"`
+
+	// Notes What to know or do next
+	Notes []string `json:"notes"`
+
+	// Web Where to open it
+	Web *string `json:"web,omitempty"`
+}
+
 // InstalledSystem defines model for InstalledSystem.
 type InstalledSystem struct {
 	Installed time.Time `json:"installed"`
@@ -3293,22 +3652,28 @@ type Interface struct {
 	// Ipsec Settings of an IPsec tunnel with IKEv2
 	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
 
+	// Lldp Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet
+	Lldp *bool `json:"lldp,omitempty"`
+
 	// Members Interfaces joined by this bridge or bond
 	Members *[]string `json:"members,omitempty"`
 
-	// Mode How the interface gets its address. Use none for bridge members and PPPoE
+	// Mobile Settings of a mobile connection (4G or 5G)
+	Mobile *MobileSettings `json:"mobile,omitempty"`
+
+	// Mode How the interface gets its address. Use none for bridge members, PPPoE and mobile
 	Mode InterfaceMode `json:"mode"`
 
 	// Mtu Largest packet size
 	Mtu *int `json:"mtu,omitempty"`
 
-	// Name Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface
+	// Name Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface
 	Name string `json:"name"`
 
 	// Parent Interface that carries this VLAN or PPPoE connection
 	Parent *string `json:"parent,omitempty"`
 
-	// Password PPPoE password. Reads return ******** and sending that back keeps the stored password
+	// Password Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
 	// PrefixFrom Take an IPv6 network from the prefix that this interface got, and announce it to the devices here
@@ -3326,10 +3691,10 @@ type Interface struct {
 	// Tunnel Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
 	Tunnel *Tunnel `json:"tunnel,omitempty"`
 
-	// Type A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+	// Type A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
 	Type InterfaceType `json:"type"`
 
-	// Username PPPoE user name from the internet provider
+	// Username User name from the provider for PPPoE or mobile
 	Username *string `json:"username,omitempty"`
 
 	// VlanId VLAN number
@@ -3342,10 +3707,10 @@ type Interface struct {
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 type InterfaceBondMode string
 
-// InterfaceMode How the interface gets its address. Use none for bridge members and PPPoE
+// InterfaceMode How the interface gets its address. Use none for bridge members, PPPoE and mobile
 type InterfaceMode string
 
-// InterfaceType A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+// InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
 type InterfaceType string
 
 // InterfaceStatus defines model for InterfaceStatus.
@@ -3460,6 +3825,9 @@ type IpsecClient struct {
 	// Disabled Refuse this client without deleting it
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// Expires Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
@@ -3571,6 +3939,26 @@ type Lease struct {
 	Mac      string    `json:"mac"`
 }
 
+// LinkNeighbor defines model for LinkNeighbor.
+type LinkNeighbor struct {
+	// Address What the device calls itself, often its hardware address
+	Address *string `json:"address,omitempty"`
+
+	// Interface Port of this firewall
+	Interface string `json:"interface"`
+
+	// Kinds What it is, such as bridge or router
+	Kinds *[]string `json:"kinds,omitempty"`
+
+	// Port Port at the other end
+	Port            *string `json:"port,omitempty"`
+	PortDescription *string `json:"portDescription,omitempty"`
+
+	// System Name of the switch or device at the other end
+	System            *string `json:"system,omitempty"`
+	SystemDescription *string `json:"systemDescription,omitempty"`
+}
+
 // LoadRequest defines model for LoadRequest.
 type LoadRequest struct {
 	Version int `json:"version"`
@@ -3658,6 +4046,51 @@ type Mdns struct {
 	Interfaces *[]string `json:"interfaces,omitempty"`
 }
 
+// MobileSettings Settings of a mobile connection (4G or 5G)
+type MobileSettings struct {
+	// Apn Access point name from the mobile provider, such as internet. Empty lets the modem choose
+	Apn *string `json:"apn,omitempty"`
+
+	// Monitor Also take over while this monitor is down. Without it, the mobile connection takes over when no other connection has a link
+	Monitor *string `json:"monitor,omitempty"`
+
+	// OnDemand Connect only while the other internet connections are out. Uses no data before, and takes over about half a minute later
+	OnDemand *bool `json:"onDemand,omitempty"`
+
+	// Pin PIN of the SIM card. It is tried only while the card allows three tries
+	Pin *string `json:"pin,omitempty"`
+
+	// Roaming Also connect to other networks abroad. This can be expensive
+	Roaming *bool `json:"roaming,omitempty"`
+}
+
+// MobileStatus defines model for MobileStatus.
+type MobileStatus struct {
+	// Active Internet traffic goes over this connection now
+	Active    bool    `json:"active"`
+	Address   *string `json:"address,omitempty"`
+	Connected bool    `json:"connected"`
+
+	// Error Why it does not work
+	Error *string `json:"error,omitempty"`
+
+	// Model Maker and model of the modem
+	Model *string `json:"model,omitempty"`
+
+	// Name Interface
+	Name string `json:"name"`
+
+	// Operator Mobile network
+	Operator      *string `json:"operator,omitempty"`
+	SignalPercent *int    `json:"signalPercent,omitempty"`
+
+	// State What the modem does, such as connected, waiting or searching
+	State string `json:"state"`
+
+	// Technology Such as 4G or 5G
+	Technology *string `json:"technology,omitempty"`
+}
+
 // ModuleState defines model for ModuleState.
 type ModuleState string
 
@@ -3704,14 +4137,14 @@ type Monitor struct {
 	// Port Port for tcp
 	Port *int `json:"port,omitempty"`
 
-	// Target Host to reach, URL for http, or name to look up for dns
+	// Target Host to reach, URL for http, or name to look up for dns. Not for ups
 	Target string `json:"target"`
 
-	// Type Kind of test
+	// Type Kind of test. Ups is down while the UPS runs on its battery
 	Type MonitorType `json:"type"`
 }
 
-// MonitorType Kind of test
+// MonitorType Kind of test. Ups is down while the UPS runs on its battery
 type MonitorType string
 
 // MonitorStatus defines model for MonitorStatus.
@@ -4473,6 +4906,10 @@ type ScheduleDays string
 
 // Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 type Sdwan struct {
+	// Acceleration Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+	// firewalls need it. Policies decide what may pass, as always
+	Acceleration *Acceleration `json:"acceleration,omitempty"`
+
 	// DefaultLines Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
 	DefaultLines *[]string `json:"defaultLines,omitempty"`
 
@@ -5253,6 +5690,75 @@ type Updates struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// Ups Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty
+type Ups struct {
+	// Connection Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+	Connection *UpsConnection `json:"connection,omitempty"`
+
+	// Driver Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
+	Driver *UpsDriver `json:"driver,omitempty"`
+
+	// KeepOutlets Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too
+	KeepOutlets *bool `json:"keepOutlets,omitempty"`
+
+	// Name Name of the UPS at that machine. Empty means ups
+	Name *string `json:"name,omitempty"`
+
+	// OnlyWarn Never shut down
+	OnlyWarn *bool `json:"onlyWarn,omitempty"`
+
+	// Password Password at that machine
+	Password *string `json:"password,omitempty"`
+
+	// Server Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out
+	Server *string `json:"server,omitempty"`
+
+	// ShutdownMinutes Shut down when the battery lasts this long or shorter. Empty means 5
+	ShutdownMinutes *int `json:"shutdownMinutes,omitempty"`
+
+	// ShutdownPercent Shut down when the battery has this much left or less. Empty means 20
+	ShutdownPercent *int `json:"shutdownPercent,omitempty"`
+
+	// Username User name at that machine. Often not needed
+	Username *string `json:"username,omitempty"`
+}
+
+// UpsConnection Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+type UpsConnection string
+
+// UpsDriver Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
+type UpsDriver string
+
+// UpsStatus defines model for UpsStatus.
+type UpsStatus struct {
+	// Answers The UPS gives its state
+	Answers        bool `json:"answers"`
+	BatteryPercent *int `json:"batteryPercent,omitempty"`
+
+	// Configured False when no UPS is set up
+	Configured bool `json:"configured"`
+
+	// Error Why the UPS does not answer
+	Error        *string  `json:"error,omitempty"`
+	InputVoltage *float64 `json:"inputVoltage,omitempty"`
+	LoadPercent  *int     `json:"loadPercent,omitempty"`
+
+	// Model Maker and model
+	Model *string `json:"model,omitempty"`
+
+	// OnBattery The power is out
+	OnBattery *bool `json:"onBattery,omitempty"`
+
+	// ReplaceBattery The UPS asks for a new battery
+	ReplaceBattery *bool `json:"replaceBattery,omitempty"`
+
+	// RuntimeSeconds How long the battery lasts
+	RuntimeSeconds *int `json:"runtimeSeconds,omitempty"`
+
+	// ShuttingDown The firewall is about to shut down
+	ShuttingDown *bool `json:"shuttingDown,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	// Description Free text
@@ -5263,6 +5769,9 @@ type User struct {
 
 	// Email Address this user has at an outside sign-in service
 	Email *string `json:"email,omitempty"`
+
+	// Expires Last moment this user is let in, such as 2027-12-31T00:00:00Z. After it the user is refused everywhere. Empty means no end
+	Expires *string `json:"expires,omitempty"`
 
 	// Name Name to sign in with. Letters, digits, dot, dash, underscore and @
 	Name string `json:"name"`
@@ -5513,6 +6022,9 @@ type WireguardPeer struct {
 	// Endpoint Where to connect to, such as vpn.example.com:51820. Empty means the peer connects to this firewall
 	Endpoint *string `json:"endpoint,omitempty"`
 
+	// Expires Last moment this peer may connect, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
+
 	// KeepaliveSeconds Send a packet this often to keep the path open through NAT
 	KeepaliveSeconds *int `json:"keepaliveSeconds,omitempty"`
 
@@ -5684,6 +6196,18 @@ type InviteFirewallJSONRequestBody = CentralInvitation
 // JoinCentralJSONRequestBody defines body for JoinCentral for application/json ContentType.
 type JoinCentralJSONRequestBody = CentralJoin
 
+// CreateClusterJSONRequestBody defines body for CreateCluster for application/json ContentType.
+type CreateClusterJSONRequestBody = ClusterCreate
+
+// InviteMemberJSONRequestBody defines body for InviteMember for application/json ContentType.
+type InviteMemberJSONRequestBody = ClusterInvitation
+
+// JoinClusterJSONRequestBody defines body for JoinCluster for application/json ContentType.
+type JoinClusterJSONRequestBody = ClusterJoin
+
+// SetStandbyJSONRequestBody defines body for SetStandby for application/json ContentType.
+type SetStandbyJSONRequestBody = ClusterStandby
+
 // CommitDraftJSONRequestBody defines body for CommitDraft for application/json ContentType.
 type CommitDraftJSONRequestBody = CommitRequest
 
@@ -5692,6 +6216,9 @@ type PutDraftJSONRequestBody = DraftUpdate
 
 // LoadVersionJSONRequestBody defines body for LoadVersion for application/json ContentType.
 type LoadVersionJSONRequestBody = LoadRequest
+
+// InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
+type InstallContainerAppJSONRequestBody = InstallRequest
 
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
@@ -5957,6 +6484,97 @@ type ClientInterface interface {
 	// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
 	RenewCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateClusterWithBody Make this firewall the first member of a cluster
+	//
+	// Works at once, without a commit. The firewall keeps its configuration.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /cluster (the `CreateCluster` operationId).
+	CreateClusterWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCluster Make this firewall the first member of a cluster
+	//
+	// Works at once, without a commit. The firewall keeps its configuration.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /cluster (the `CreateCluster` operationId).
+	CreateCluster(ctx context.Context, body CreateClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InviteMemberWithBody Make a code with which a second firewall joins the cluster
+	//
+	// The code works once, for one hour, and only through the cable between the two.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+	InviteMemberWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InviteMember Make a code with which a second firewall joins the cluster
+	//
+	// The code works once, for one hour, and only through the cable between the two.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+	InviteMember(ctx context.Context, body InviteMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JoinClusterWithBody Join a cluster
+	//
+	// Works at once, without a commit. The configuration of the cluster replaces the one of this
+	// firewall, which stays in the history. Both must have network ports with the same names.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+	JoinClusterWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// JoinCluster Join a cluster
+	//
+	// Works at once, without a commit. The configuration of the cluster replaces the one of this
+	// firewall, which stays in the history. Both must have network ports with the same names.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+	JoinCluster(ctx context.Context, body JoinClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LeaveCluster End the cluster on this firewall
+	//
+	// For the last member, or for one that was removed. A removed one has the same addresses as the
+	// cluster from then on, so disconnect it or change them first.
+	//
+	// Corresponds with POST /cluster/leave (the `LeaveCluster` operationId).
+	LeaveCluster(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveMember Remove a member from the cluster
+	//
+	// Works at once, without a commit. The other member takes over its work first.
+	//
+	// Corresponds with DELETE /cluster/members/{name} (the `RemoveMember` operationId).
+	RemoveMember(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetStandbyWithBody Take all work away from a member, or let it work again
+	//
+	// For an update or repair. It ends when the member restarts. A member on standby still takes
+	// over when the other one fails.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+	SetStandbyWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetStandby Take all work away from a member, or let it work again
+	//
+	// For an update or repair. It ends when the member restarts. A member on standby still takes
+	// over when the other one fails.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+	SetStandby(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommitDraftWithBody Make the draft the running configuration
 	//
 	// Takes any type of body and a specified content type.
@@ -6048,6 +6666,31 @@ type ClientInterface interface {
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
 	GetRunningConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetContainerApps Ready-made apps that can run as containers
+	//
+	// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+	GetContainerApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallContainerAppWithBody Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerAppWithBody(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallContainerApp Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDecryptionAuthority The certificate that devices have to trust
 	//
 	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -6064,6 +6707,19 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEvents(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveInstalledApp Take an app out of the draft
+	//
+	// Removes its containers, and the policies, services and address object that installing it
+	// made, unless something else uses them. Its data stays until it is deleted.
+	//
+	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+	RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+	//
+	// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+	UpdateInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateSignatures Download new signatures now
 	//
@@ -6213,6 +6869,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAccelerationStatus Accelerated connections to other sites
+	//
+	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+	GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -6257,6 +6918,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
 	GetCentralStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetClusterStatus The firewalls of the cluster, and which of them does what
+	//
+	// Corresponds with GET /status/cluster (the `GetClusterStatus` operationId).
+	GetClusterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClearConnections End all tracked connections
 	//
 	// A commit decides about new connections. Connections that were already allowed continue
@@ -6269,6 +6935,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/connections (the `GetConnections` operationId).
 	GetConnections(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetContainerData Data that containers keep on this firewall
+	//
+	// The data of a container stays when the container is deleted.
+	//
+	// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+	GetContainerData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteContainerData Delete the data of a container that is gone
+	//
+	// This cannot be undone. The container must be missing in the running configuration and in the draft.
+	//
+	// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+	DeleteContainerData(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContainers Your containers
 	//
@@ -6314,6 +6994,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/leases (the `GetLeases` operationId).
 	GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+	//
+	// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+	GetLinkNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMobileStatus Mobile connections and their modems
+	//
+	// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+	GetMobileStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetModules Optional features and what they use
 	//
@@ -6372,6 +7062,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
 	GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpsStatus State of the UPS
+	//
+	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+	GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVpnStatus VPN tunnels and who is connected
 	//
@@ -6953,6 +7648,197 @@ func (c *Client) RenewCertificate(ctx context.Context, name string, reqEditors .
 	return c.Client.Do(req)
 }
 
+// CreateClusterWithBody Make this firewall the first member of a cluster
+//
+// Works at once, without a commit. The firewall keeps its configuration.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /cluster (the `CreateCluster` operationId).
+func (c *Client) CreateClusterWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateClusterRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCluster Make this firewall the first member of a cluster
+//
+// Works at once, without a commit. The firewall keeps its configuration.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /cluster (the `CreateCluster` operationId).
+func (c *Client) CreateCluster(ctx context.Context, body CreateClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateClusterRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InviteMemberWithBody Make a code with which a second firewall joins the cluster
+//
+// The code works once, for one hour, and only through the cable between the two.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+func (c *Client) InviteMemberWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInviteMemberRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InviteMember Make a code with which a second firewall joins the cluster
+//
+// The code works once, for one hour, and only through the cable between the two.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+func (c *Client) InviteMember(ctx context.Context, body InviteMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInviteMemberRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// JoinClusterWithBody Join a cluster
+//
+// Works at once, without a commit. The configuration of the cluster replaces the one of this
+// firewall, which stays in the history. Both must have network ports with the same names.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+func (c *Client) JoinClusterWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewJoinClusterRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// JoinCluster Join a cluster
+//
+// Works at once, without a commit. The configuration of the cluster replaces the one of this
+// firewall, which stays in the history. Both must have network ports with the same names.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+func (c *Client) JoinCluster(ctx context.Context, body JoinClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewJoinClusterRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LeaveCluster End the cluster on this firewall
+//
+// For the last member, or for one that was removed. A removed one has the same addresses as the
+// cluster from then on, so disconnect it or change them first.
+//
+// Corresponds with POST /cluster/leave (the `LeaveCluster` operationId).
+func (c *Client) LeaveCluster(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLeaveClusterRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveMember Remove a member from the cluster
+//
+// Works at once, without a commit. The other member takes over its work first.
+//
+// Corresponds with DELETE /cluster/members/{name} (the `RemoveMember` operationId).
+func (c *Client) RemoveMember(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveMemberRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetStandbyWithBody Take all work away from a member, or let it work again
+//
+// For an update or repair. It ends when the member restarts. A member on standby still takes
+// over when the other one fails.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+func (c *Client) SetStandbyWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetStandbyRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetStandby Take all work away from a member, or let it work again
+//
+// For an update or repair. It ends when the member restarts. A member on standby still takes
+// over when the other one fails.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+func (c *Client) SetStandby(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetStandbyRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CommitDraftWithBody Make the draft the running configuration
 //
 // Takes any type of body and a specified content type.
@@ -7174,6 +8060,61 @@ func (c *Client) GetRunningConfig(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// GetContainerApps Ready-made apps that can run as containers
+//
+// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+func (c *Client) GetContainerApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContainerAppsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallContainerAppWithBody Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *Client) InstallContainerAppWithBody(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallContainerAppRequestWithBody(c.Server, app, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallContainerApp Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *Client) InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallContainerAppRequest(c.Server, app, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDecryptionAuthority The certificate that devices have to trust
 //
 // Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -7211,6 +8152,39 @@ func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format Downloa
 // Corresponds with GET /events (the `GetEvents` operationId).
 func (c *Client) GetEvents(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetEventsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveInstalledApp Take an app out of the draft
+//
+// Removes its containers, and the policies, services and address object that installing it
+// made, unless something else uses them. Its data stays until it is deleted.
+//
+// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+func (c *Client) RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveInstalledAppRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+//
+// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+func (c *Client) UpdateInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateInstalledAppRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -7589,6 +8563,21 @@ func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
+// GetAccelerationStatus Accelerated connections to other sites
+//
+// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccelerationStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAlerts Recent events, newest first
 //
 // Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -7703,6 +8692,21 @@ func (c *Client) GetCentralStatus(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// GetClusterStatus The firewalls of the cluster, and which of them does what
+//
+// Corresponds with GET /status/cluster (the `GetClusterStatus` operationId).
+func (c *Client) GetClusterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetClusterStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ClearConnections End all tracked connections
 //
 // A commit decides about new connections. Connections that were already allowed continue
@@ -7726,6 +8730,40 @@ func (c *Client) ClearConnections(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with GET /status/connections (the `GetConnections` operationId).
 func (c *Client) GetConnections(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetConnectionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetContainerData Data that containers keep on this firewall
+//
+// The data of a container stays when the container is deleted.
+//
+// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+func (c *Client) GetContainerData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContainerDataRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteContainerData Delete the data of a container that is gone
+//
+// This cannot be undone. The container must be missing in the running configuration and in the draft.
+//
+// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+func (c *Client) DeleteContainerData(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteContainerDataRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -7861,6 +8899,36 @@ func (c *Client) GetIpsStatus(ctx context.Context, reqEditors ...RequestEditorFn
 // Corresponds with GET /status/leases (the `GetLeases` operationId).
 func (c *Client) GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetLeasesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+//
+// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+func (c *Client) GetLinkNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLinkNeighborsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMobileStatus Mobile connections and their modems
+//
+// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+func (c *Client) GetMobileStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMobileStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -8029,6 +9097,21 @@ func (c *Client) GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/updates (the `GetUpdates` operationId).
 func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpsStatus State of the UPS
+//
+// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+func (c *Client) GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpsStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -9123,6 +10206,234 @@ func NewRenewCertificateRequest(server string, name string) (*http.Request, erro
 	return req, nil
 }
 
+// NewCreateClusterRequest calls the generic CreateCluster builder with application/json body
+func NewCreateClusterRequest(server string, body CreateClusterJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateClusterRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateClusterRequestWithBody constructs an http.Request for the CreateCluster method, with any body, and a specified content type
+func NewCreateClusterRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/cluster"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInviteMemberRequest calls the generic InviteMember builder with application/json body
+func NewInviteMemberRequest(server string, body InviteMemberJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInviteMemberRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewInviteMemberRequestWithBody constructs an http.Request for the InviteMember method, with any body, and a specified content type
+func NewInviteMemberRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/cluster/invitations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewJoinClusterRequest calls the generic JoinCluster builder with application/json body
+func NewJoinClusterRequest(server string, body JoinClusterJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewJoinClusterRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewJoinClusterRequestWithBody constructs an http.Request for the JoinCluster method, with any body, and a specified content type
+func NewJoinClusterRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/cluster/join"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLeaveClusterRequest constructs an http.Request for the LeaveCluster method
+func NewLeaveClusterRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/cluster/leave"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveMemberRequest constructs an http.Request for the RemoveMember method
+func NewRemoveMemberRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/cluster/members/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetStandbyRequest calls the generic SetStandby builder with application/json body
+func NewSetStandbyRequest(server string, name string, body SetStandbyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetStandbyRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewSetStandbyRequestWithBody constructs an http.Request for the SetStandby method, with any body, and a specified content type
+func NewSetStandbyRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/cluster/members/" + pathParam0 + "/standby"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCommitDraftRequest calls the generic CommitDraft builder with application/json body
 func NewCommitDraftRequest(server string, body CommitDraftJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -9439,6 +10750,80 @@ func NewGetRunningConfigRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetContainerAppsRequest constructs an http.Request for the GetContainerApps method
+func NewGetContainerAppsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/container-apps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInstallContainerAppRequest calls the generic InstallContainerApp builder with application/json body
+func NewInstallContainerAppRequest(server string, app string, body InstallContainerAppJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInstallContainerAppRequestWithBody(server, app, "application/json", bodyReader)
+}
+
+// NewInstallContainerAppRequestWithBody constructs an http.Request for the InstallContainerApp method, with any body, and a specified content type
+func NewInstallContainerAppRequestWithBody(server string, app string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "app", app, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/container-apps/" + pathParam0 + "/install"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetDecryptionAuthorityRequest constructs an http.Request for the GetDecryptionAuthority method
 func NewGetDecryptionAuthorityRequest(server string) (*http.Request, error) {
 	var err error
@@ -9583,6 +10968,74 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveInstalledAppRequest constructs an http.Request for the RemoveInstalledApp method
+func NewRemoveInstalledAppRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/installed-apps/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateInstalledAppRequest constructs an http.Request for the UpdateInstalledApp method
+func NewUpdateInstalledAppRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/installed-apps/" + pathParam0 + "/update"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -10156,6 +11609,33 @@ func NewGetStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAccelerationStatusRequest constructs an http.Request for the GetAccelerationStatus method
+func NewGetAccelerationStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/acceleration"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -10366,6 +11846,33 @@ func NewGetCentralStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetClusterStatusRequest constructs an http.Request for the GetClusterStatus method
+func NewGetClusterStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/cluster"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewClearConnectionsRequest constructs an http.Request for the ClearConnections method
 func NewClearConnectionsRequest(server string) (*http.Request, error) {
 	var err error
@@ -10476,6 +11983,67 @@ func NewGetConnectionsRequest(server string, params *GetConnectionsParams) (*htt
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetContainerDataRequest constructs an http.Request for the GetContainerData method
+func NewGetContainerDataRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/container-data"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteContainerDataRequest constructs an http.Request for the DeleteContainerData method
+func NewDeleteContainerDataRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/container-data/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -10709,6 +12277,60 @@ func NewGetLeasesRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/leases"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLinkNeighborsRequest constructs an http.Request for the GetLinkNeighbors method
+func NewGetLinkNeighborsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/lldp"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMobileStatusRequest constructs an http.Request for the GetMobileStatus method
+func NewGetMobileStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/mobile"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -11045,6 +12667,33 @@ func NewGetUpdatesRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUpsStatusRequest constructs an http.Request for the GetUpsStatus method
+func NewGetUpsStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ups"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -12070,6 +13719,101 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
 	RenewCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RenewCertificateResponse, error)
 
+	// CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
+	//
+	// Works at once, without a commit. The firewall keeps its configuration.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cluster (the `CreateCluster` operationId).
+	CreateClusterWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateClusterResponse, error)
+
+	// CreateClusterWithResponse Make this firewall the first member of a cluster
+	//
+	// Works at once, without a commit. The firewall keeps its configuration.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cluster (the `CreateCluster` operationId).
+	CreateClusterWithResponse(ctx context.Context, body CreateClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateClusterResponse, error)
+
+	// InviteMemberWithBodyWithResponse Make a code with which a second firewall joins the cluster
+	//
+	// The code works once, for one hour, and only through the cable between the two.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+	InviteMemberWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteMemberResponse, error)
+
+	// InviteMemberWithResponse Make a code with which a second firewall joins the cluster
+	//
+	// The code works once, for one hour, and only through the cable between the two.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+	InviteMemberWithResponse(ctx context.Context, body InviteMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteMemberResponse, error)
+
+	// JoinClusterWithBodyWithResponse Join a cluster
+	//
+	// Works at once, without a commit. The configuration of the cluster replaces the one of this
+	// firewall, which stays in the history. Both must have network ports with the same names.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+	JoinClusterWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*JoinClusterResponse, error)
+
+	// JoinClusterWithResponse Join a cluster
+	//
+	// Works at once, without a commit. The configuration of the cluster replaces the one of this
+	// firewall, which stays in the history. Both must have network ports with the same names.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+	JoinClusterWithResponse(ctx context.Context, body JoinClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*JoinClusterResponse, error)
+
+	// LeaveClusterWithResponse End the cluster on this firewall
+	//
+	// For the last member, or for one that was removed. A removed one has the same addresses as the
+	// cluster from then on, so disconnect it or change them first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cluster/leave (the `LeaveCluster` operationId).
+	LeaveClusterWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveClusterResponse, error)
+
+	// RemoveMemberWithResponse Remove a member from the cluster
+	//
+	// Works at once, without a commit. The other member takes over its work first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /cluster/members/{name} (the `RemoveMember` operationId).
+	RemoveMemberWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveMemberResponse, error)
+
+	// SetStandbyWithBodyWithResponse Take all work away from a member, or let it work again
+	//
+	// For an update or repair. It ends when the member restarts. A member on standby still takes
+	// over when the other one fails.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+	SetStandbyWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetStandbyResponse, error)
+
+	// SetStandbyWithResponse Take all work away from a member, or let it work again
+	//
+	// For an update or repair. It ends when the member restarts. A member on standby still takes
+	// over when the other one fails.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+	SetStandbyWithResponse(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetStandbyResponse, error)
+
 	// CommitDraftWithBodyWithResponse Make the draft the running configuration
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -12175,6 +13919,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
 	GetRunningConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRunningConfigResponse, error)
 
+	// GetContainerAppsWithResponse Ready-made apps that can run as containers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+	GetContainerAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerAppsResponse, error)
+
+	// InstallContainerAppWithBodyWithResponse Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerAppWithBodyWithResponse(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
+
+	// InstallContainerAppWithResponse Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
+
 	// GetDecryptionAuthorityWithResponse The certificate that devices have to trust
 	//
 	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -12197,6 +13968,23 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEventsWithResponse(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*GetEventsResponse, error)
+
+	// RemoveInstalledAppWithResponse Take an app out of the draft
+	//
+	// Removes its containers, and the policies, services and address object that installing it
+	// made, unless something else uses them. Its data stays until it is deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+	RemoveInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error)
+
+	// UpdateInstalledAppWithResponse Bring an app in the draft to the version of the catalogue
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+	UpdateInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateInstalledAppResponse, error)
 
 	// UpdateSignaturesWithResponse Download new signatures now
 	//
@@ -12370,6 +14158,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error)
 
+	// GetAccelerationStatusWithResponse Accelerated connections to other sites
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+	GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error)
+
 	// GetAlertsWithResponse Recent events, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -12428,6 +14223,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
 	GetCentralStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCentralStatusResponse, error)
 
+	// GetClusterStatusWithResponse The firewalls of the cluster, and which of them does what
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/cluster (the `GetClusterStatus` operationId).
+	GetClusterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetClusterStatusResponse, error)
+
 	// ClearConnectionsWithResponse End all tracked connections
 	//
 	// A commit decides about new connections. Connections that were already allowed continue
@@ -12444,6 +14246,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/connections (the `GetConnections` operationId).
 	GetConnectionsWithResponse(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*GetConnectionsResponse, error)
+
+	// GetContainerDataWithResponse Data that containers keep on this firewall
+	//
+	// The data of a container stays when the container is deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+	GetContainerDataWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerDataResponse, error)
+
+	// DeleteContainerDataWithResponse Delete the data of a container that is gone
+	//
+	// This cannot be undone. The container must be missing in the running configuration and in the draft.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+	DeleteContainerDataWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error)
 
 	// GetContainersWithResponse Your containers
 	//
@@ -12507,6 +14327,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/leases (the `GetLeases` operationId).
 	GetLeasesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLeasesResponse, error)
+
+	// GetLinkNeighborsWithResponse Switches and devices that say who they are on the ports with LLDP
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+	GetLinkNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLinkNeighborsResponse, error)
+
+	// GetMobileStatusWithResponse Mobile connections and their modems
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+	GetMobileStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMobileStatusResponse, error)
 
 	// GetModulesWithResponse Optional features and what they use
 	//
@@ -12587,6 +14421,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
 	GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error)
+
+	// GetUpsStatusWithResponse State of the UPS
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+	GetUpsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpsStatusResponse, error)
 
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
@@ -13539,6 +15380,259 @@ func (r RenewCertificateResponse) ContentType() string {
 	return ""
 }
 
+type CreateClusterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateClusterResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateClusterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateClusterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateClusterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateClusterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InviteMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ClusterCode
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InviteMemberResponse) GetJSON200() *ClusterCode {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InviteMemberResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InviteMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InviteMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InviteMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InviteMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type JoinClusterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r JoinClusterResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r JoinClusterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r JoinClusterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r JoinClusterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r JoinClusterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LeaveClusterResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LeaveClusterResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LeaveClusterResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LeaveClusterResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LeaveClusterResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LeaveClusterResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveMemberResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetStandbyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetStandbyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetStandbyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetStandbyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetStandbyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetStandbyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CommitDraftResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -14019,6 +16113,102 @@ func (r GetRunningConfigResponse) ContentType() string {
 	return ""
 }
 
+type GetContainerAppsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ContainerApp
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContainerAppsResponse) GetJSON200() *[]ContainerApp {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContainerAppsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContainerAppsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContainerAppsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContainerAppsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContainerAppsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallContainerAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstalledApp
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InstallContainerAppResponse) GetJSON200() *InstalledApp {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InstallContainerAppResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallContainerAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallContainerAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallContainerAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallContainerAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDecryptionAuthorityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -14157,6 +16347,102 @@ func (r GetEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveInstalledAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveInstalledAppResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveInstalledAppResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveInstalledAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveInstalledAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveInstalledAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveInstalledAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateInstalledAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateInstalledAppResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateInstalledAppResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateInstalledAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateInstalledAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateInstalledAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateInstalledAppResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14916,6 +17202,54 @@ func (r GetStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetAccelerationStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccelerationStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccelerationStatusResponse) GetJSON200() *AccelerationStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAccelerationStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccelerationStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccelerationStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccelerationStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccelerationStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAlertsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15231,6 +17565,54 @@ func (r GetCentralStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetClusterStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ClusterStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetClusterStatusResponse) GetJSON200() *ClusterStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetClusterStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetClusterStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetClusterStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetClusterStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetClusterStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ClearConnectionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15314,6 +17696,95 @@ func (r GetConnectionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetConnectionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetContainerDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ContainerData
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContainerDataResponse) GetJSON200() *[]ContainerData {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContainerDataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContainerDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContainerDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContainerDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContainerDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteContainerDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteContainerDataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteContainerDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteContainerDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteContainerDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteContainerDataResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15739,6 +18210,102 @@ func (r GetLeasesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetLeasesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLinkNeighborsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]LinkNeighbor
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLinkNeighborsResponse) GetJSON200() *[]LinkNeighbor {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLinkNeighborsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLinkNeighborsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLinkNeighborsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLinkNeighborsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLinkNeighborsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMobileStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]MobileStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMobileStatusResponse) GetJSON200() *[]MobileStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMobileStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMobileStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMobileStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMobileStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMobileStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16267,6 +18834,54 @@ func (r GetUpdatesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpsStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpsStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpsStatusResponse) GetJSON200() *UpsStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpsStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpsStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpsStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpsStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpsStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -17458,6 +20073,161 @@ func (c *ClientWithResponses) RenewCertificateWithResponse(ctx context.Context, 
 	return ParseRenewCertificateResponse(rsp)
 }
 
+// CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
+//
+// Works at once, without a commit. The firewall keeps its configuration.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cluster (the `CreateCluster` operationId).
+func (c *ClientWithResponses) CreateClusterWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateClusterResponse, error) {
+	rsp, err := c.CreateClusterWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateClusterResponse(rsp)
+}
+
+// CreateClusterWithResponse Make this firewall the first member of a cluster
+//
+// Works at once, without a commit. The firewall keeps its configuration.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cluster (the `CreateCluster` operationId).
+func (c *ClientWithResponses) CreateClusterWithResponse(ctx context.Context, body CreateClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateClusterResponse, error) {
+	rsp, err := c.CreateCluster(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateClusterResponse(rsp)
+}
+
+// InviteMemberWithBodyWithResponse Make a code with which a second firewall joins the cluster
+//
+// The code works once, for one hour, and only through the cable between the two.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+func (c *ClientWithResponses) InviteMemberWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteMemberResponse, error) {
+	rsp, err := c.InviteMemberWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInviteMemberResponse(rsp)
+}
+
+// InviteMemberWithResponse Make a code with which a second firewall joins the cluster
+//
+// The code works once, for one hour, and only through the cable between the two.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cluster/invitations (the `InviteMember` operationId).
+func (c *ClientWithResponses) InviteMemberWithResponse(ctx context.Context, body InviteMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteMemberResponse, error) {
+	rsp, err := c.InviteMember(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInviteMemberResponse(rsp)
+}
+
+// JoinClusterWithBodyWithResponse Join a cluster
+//
+// Works at once, without a commit. The configuration of the cluster replaces the one of this
+// firewall, which stays in the history. Both must have network ports with the same names.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+func (c *ClientWithResponses) JoinClusterWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*JoinClusterResponse, error) {
+	rsp, err := c.JoinClusterWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJoinClusterResponse(rsp)
+}
+
+// JoinClusterWithResponse Join a cluster
+//
+// Works at once, without a commit. The configuration of the cluster replaces the one of this
+// firewall, which stays in the history. Both must have network ports with the same names.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cluster/join (the `JoinCluster` operationId).
+func (c *ClientWithResponses) JoinClusterWithResponse(ctx context.Context, body JoinClusterJSONRequestBody, reqEditors ...RequestEditorFn) (*JoinClusterResponse, error) {
+	rsp, err := c.JoinCluster(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseJoinClusterResponse(rsp)
+}
+
+// LeaveClusterWithResponse End the cluster on this firewall
+//
+// For the last member, or for one that was removed. A removed one has the same addresses as the
+// cluster from then on, so disconnect it or change them first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cluster/leave (the `LeaveCluster` operationId).
+func (c *ClientWithResponses) LeaveClusterWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LeaveClusterResponse, error) {
+	rsp, err := c.LeaveCluster(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLeaveClusterResponse(rsp)
+}
+
+// RemoveMemberWithResponse Remove a member from the cluster
+//
+// Works at once, without a commit. The other member takes over its work first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /cluster/members/{name} (the `RemoveMember` operationId).
+func (c *ClientWithResponses) RemoveMemberWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveMemberResponse, error) {
+	rsp, err := c.RemoveMember(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveMemberResponse(rsp)
+}
+
+// SetStandbyWithBodyWithResponse Take all work away from a member, or let it work again
+//
+// For an update or repair. It ends when the member restarts. A member on standby still takes
+// over when the other one fails.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+func (c *ClientWithResponses) SetStandbyWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetStandbyResponse, error) {
+	rsp, err := c.SetStandbyWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetStandbyResponse(rsp)
+}
+
+// SetStandbyWithResponse Take all work away from a member, or let it work again
+//
+// For an update or repair. It ends when the member restarts. A member on standby still takes
+// over when the other one fails.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
+func (c *ClientWithResponses) SetStandbyWithResponse(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetStandbyResponse, error) {
+	rsp, err := c.SetStandby(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetStandbyResponse(rsp)
+}
+
 // CommitDraftWithBodyWithResponse Make the draft the running configuration
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -17641,6 +20411,51 @@ func (c *ClientWithResponses) GetRunningConfigWithResponse(ctx context.Context, 
 	return ParseGetRunningConfigResponse(rsp)
 }
 
+// GetContainerAppsWithResponse Ready-made apps that can run as containers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+func (c *ClientWithResponses) GetContainerAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerAppsResponse, error) {
+	rsp, err := c.GetContainerApps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContainerAppsResponse(rsp)
+}
+
+// InstallContainerAppWithBodyWithResponse Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *ClientWithResponses) InstallContainerAppWithBodyWithResponse(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error) {
+	rsp, err := c.InstallContainerAppWithBody(ctx, app, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallContainerAppResponse(rsp)
+}
+
+// InstallContainerAppWithResponse Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error) {
+	rsp, err := c.InstallContainerApp(ctx, app, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallContainerAppResponse(rsp)
+}
+
 // GetDecryptionAuthorityWithResponse The certificate that devices have to trust
 //
 // Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -17680,6 +20495,35 @@ func (c *ClientWithResponses) GetEventsWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseGetEventsResponse(rsp)
+}
+
+// RemoveInstalledAppWithResponse Take an app out of the draft
+//
+// Removes its containers, and the policies, services and address object that installing it
+// made, unless something else uses them. Its data stays until it is deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+func (c *ClientWithResponses) RemoveInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error) {
+	rsp, err := c.RemoveInstalledApp(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveInstalledAppResponse(rsp)
+}
+
+// UpdateInstalledAppWithResponse Bring an app in the draft to the version of the catalogue
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+func (c *ClientWithResponses) UpdateInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateInstalledAppResponse, error) {
+	rsp, err := c.UpdateInstalledApp(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateInstalledAppResponse(rsp)
 }
 
 // UpdateSignaturesWithResponse Download new signatures now
@@ -17986,6 +20830,19 @@ func (c *ClientWithResponses) GetStatusWithResponse(ctx context.Context, reqEdit
 	return ParseGetStatusResponse(rsp)
 }
 
+// GetAccelerationStatusWithResponse Accelerated connections to other sites
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+func (c *ClientWithResponses) GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error) {
+	rsp, err := c.GetAccelerationStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccelerationStatusResponse(rsp)
+}
+
 // GetAlertsWithResponse Recent events, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -18086,6 +20943,19 @@ func (c *ClientWithResponses) GetCentralStatusWithResponse(ctx context.Context, 
 	return ParseGetCentralStatusResponse(rsp)
 }
 
+// GetClusterStatusWithResponse The firewalls of the cluster, and which of them does what
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/cluster (the `GetClusterStatus` operationId).
+func (c *ClientWithResponses) GetClusterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetClusterStatusResponse, error) {
+	rsp, err := c.GetClusterStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetClusterStatusResponse(rsp)
+}
+
 // ClearConnectionsWithResponse End all tracked connections
 //
 // A commit decides about new connections. Connections that were already allowed continue
@@ -18113,6 +20983,36 @@ func (c *ClientWithResponses) GetConnectionsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseGetConnectionsResponse(rsp)
+}
+
+// GetContainerDataWithResponse Data that containers keep on this firewall
+//
+// The data of a container stays when the container is deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+func (c *ClientWithResponses) GetContainerDataWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerDataResponse, error) {
+	rsp, err := c.GetContainerData(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContainerDataResponse(rsp)
+}
+
+// DeleteContainerDataWithResponse Delete the data of a container that is gone
+//
+// This cannot be undone. The container must be missing in the running configuration and in the draft.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+func (c *ClientWithResponses) DeleteContainerDataWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error) {
+	rsp, err := c.DeleteContainerData(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteContainerDataResponse(rsp)
 }
 
 // GetContainersWithResponse Your containers
@@ -18230,6 +21130,32 @@ func (c *ClientWithResponses) GetLeasesWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetLeasesResponse(rsp)
+}
+
+// GetLinkNeighborsWithResponse Switches and devices that say who they are on the ports with LLDP
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/lldp (the `GetLinkNeighbors` operationId).
+func (c *ClientWithResponses) GetLinkNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLinkNeighborsResponse, error) {
+	rsp, err := c.GetLinkNeighbors(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLinkNeighborsResponse(rsp)
+}
+
+// GetMobileStatusWithResponse Mobile connections and their modems
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/mobile (the `GetMobileStatus` operationId).
+func (c *ClientWithResponses) GetMobileStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMobileStatusResponse, error) {
+	rsp, err := c.GetMobileStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMobileStatusResponse(rsp)
 }
 
 // GetModulesWithResponse Optional features and what they use
@@ -18376,6 +21302,19 @@ func (c *ClientWithResponses) GetUpdatesWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetUpdatesResponse(rsp)
+}
+
+// GetUpsStatusWithResponse State of the UPS
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
+func (c *ClientWithResponses) GetUpsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpsStatusResponse, error) {
+	rsp, err := c.GetUpsStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpsStatusResponse(rsp)
 }
 
 // GetVpnStatusWithResponse VPN tunnels and who is connected
@@ -19286,6 +22225,184 @@ func ParseRenewCertificateResponse(rsp *http.Response) (*RenewCertificateRespons
 	return response, nil
 }
 
+// ParseCreateClusterResponse parses an HTTP response from a CreateClusterWithResponse call
+func ParseCreateClusterResponse(rsp *http.Response) (*CreateClusterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateClusterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInviteMemberResponse parses an HTTP response from a InviteMemberWithResponse call
+func ParseInviteMemberResponse(rsp *http.Response) (*InviteMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InviteMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ClusterCode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseJoinClusterResponse parses an HTTP response from a JoinClusterWithResponse call
+func ParseJoinClusterResponse(rsp *http.Response) (*JoinClusterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &JoinClusterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLeaveClusterResponse parses an HTTP response from a LeaveClusterWithResponse call
+func ParseLeaveClusterResponse(rsp *http.Response) (*LeaveClusterResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LeaveClusterResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveMemberResponse parses an HTTP response from a RemoveMemberWithResponse call
+func ParseRemoveMemberResponse(rsp *http.Response) (*RemoveMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetStandbyResponse parses an HTTP response from a SetStandbyWithResponse call
+func ParseSetStandbyResponse(rsp *http.Response) (*SetStandbyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetStandbyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCommitDraftResponse parses an HTTP response from a CommitDraftWithResponse call
 func ParseCommitDraftResponse(rsp *http.Response) (*CommitDraftResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -19616,6 +22733,72 @@ func ParseGetRunningConfigResponse(rsp *http.Response) (*GetRunningConfigRespons
 	return response, nil
 }
 
+// ParseGetContainerAppsResponse parses an HTTP response from a GetContainerAppsWithResponse call
+func ParseGetContainerAppsResponse(rsp *http.Response) (*GetContainerAppsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContainerAppsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ContainerApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInstallContainerAppResponse parses an HTTP response from a InstallContainerAppWithResponse call
+func ParseInstallContainerAppResponse(rsp *http.Response) (*InstallContainerAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallContainerAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstalledApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDecryptionAuthorityResponse parses an HTTP response from a GetDecryptionAuthorityWithResponse call
 func ParseGetDecryptionAuthorityResponse(rsp *http.Response) (*GetDecryptionAuthorityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -19704,6 +22887,72 @@ func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Event
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveInstalledAppResponse parses an HTTP response from a RemoveInstalledAppWithResponse call
+func ParseRemoveInstalledAppResponse(rsp *http.Response) (*RemoveInstalledAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveInstalledAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateInstalledAppResponse parses an HTTP response from a UpdateInstalledAppWithResponse call
+func ParseUpdateInstalledAppResponse(rsp *http.Response) (*UpdateInstalledAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateInstalledAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -20246,6 +23495,39 @@ func ParseGetStatusResponse(rsp *http.Response) (*GetStatusResponse, error) {
 	return response, nil
 }
 
+// ParseGetAccelerationStatusResponse parses an HTTP response from a GetAccelerationStatusWithResponse call
+func ParseGetAccelerationStatusResponse(rsp *http.Response) (*GetAccelerationStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccelerationStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccelerationStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
 func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -20462,6 +23744,39 @@ func ParseGetCentralStatusResponse(rsp *http.Response) (*GetCentralStatusRespons
 	return response, nil
 }
 
+// ParseGetClusterStatusResponse parses an HTTP response from a GetClusterStatusWithResponse call
+func ParseGetClusterStatusResponse(rsp *http.Response) (*GetClusterStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetClusterStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ClusterStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseClearConnectionsResponse parses an HTTP response from a ClearConnectionsWithResponse call
 func ParseClearConnectionsResponse(rsp *http.Response) (*ClearConnectionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -20511,6 +23826,68 @@ func ParseGetConnectionsResponse(rsp *http.Response) (*GetConnectionsResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetContainerDataResponse parses an HTTP response from a GetContainerDataWithResponse call
+func ParseGetContainerDataResponse(rsp *http.Response) (*GetContainerDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContainerDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ContainerData
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteContainerDataResponse parses an HTTP response from a DeleteContainerDataWithResponse call
+func ParseDeleteContainerDataResponse(rsp *http.Response) (*DeleteContainerDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteContainerDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -20800,6 +24177,72 @@ func ParseGetLeasesResponse(rsp *http.Response) (*GetLeasesResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Lease
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLinkNeighborsResponse parses an HTTP response from a GetLinkNeighborsWithResponse call
+func ParseGetLinkNeighborsResponse(rsp *http.Response) (*GetLinkNeighborsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLinkNeighborsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []LinkNeighbor
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMobileStatusResponse parses an HTTP response from a GetMobileStatusWithResponse call
+func ParseGetMobileStatusResponse(rsp *http.Response) (*GetMobileStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMobileStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []MobileStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -21163,6 +24606,39 @@ func ParseGetUpdatesResponse(rsp *http.Response) (*GetUpdatesResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest UpdateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpsStatusResponse parses an HTTP response from a GetUpsStatusWithResponse call
+func ParseGetUpsStatusResponse(rsp *http.Response) (*GetUpsStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpsStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpsStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -21845,6 +25321,24 @@ type ServerInterface interface {
 	// RenewCertificate Request a certificate again now
 	// (POST /certificates/{name}/renew)
 	RenewCertificate(w http.ResponseWriter, r *http.Request, name string)
+	// CreateCluster Make this firewall the first member of a cluster
+	// (POST /cluster)
+	CreateCluster(w http.ResponseWriter, r *http.Request)
+	// InviteMember Make a code with which a second firewall joins the cluster
+	// (POST /cluster/invitations)
+	InviteMember(w http.ResponseWriter, r *http.Request)
+	// JoinCluster Join a cluster
+	// (POST /cluster/join)
+	JoinCluster(w http.ResponseWriter, r *http.Request)
+	// LeaveCluster End the cluster on this firewall
+	// (POST /cluster/leave)
+	LeaveCluster(w http.ResponseWriter, r *http.Request)
+	// RemoveMember Remove a member from the cluster
+	// (DELETE /cluster/members/{name})
+	RemoveMember(w http.ResponseWriter, r *http.Request, name string)
+	// SetStandby Take all work away from a member, or let it work again
+	// (PUT /cluster/members/{name}/standby)
+	SetStandby(w http.ResponseWriter, r *http.Request, name string)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(w http.ResponseWriter, r *http.Request)
@@ -21875,6 +25369,12 @@ type ServerInterface interface {
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(w http.ResponseWriter, r *http.Request)
+	// GetContainerApps Ready-made apps that can run as containers
+	// (GET /container-apps)
+	GetContainerApps(w http.ResponseWriter, r *http.Request)
+	// InstallContainerApp Add an app to the draft
+	// (POST /container-apps/{app}/install)
+	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(w http.ResponseWriter, r *http.Request)
@@ -21884,6 +25384,12 @@ type ServerInterface interface {
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
+	// RemoveInstalledApp Take an app out of the draft
+	// (DELETE /installed-apps/{name})
+	RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string)
+	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+	// (POST /installed-apps/{name}/update)
+	UpdateInstalledApp(w http.ResponseWriter, r *http.Request, name string)
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(w http.ResponseWriter, r *http.Request)
@@ -21935,6 +25441,9 @@ type ServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
+	// GetAccelerationStatus Accelerated connections to other sites
+	// (GET /status/acceleration)
+	GetAccelerationStatus(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -21956,12 +25465,21 @@ type ServerInterface interface {
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(w http.ResponseWriter, r *http.Request)
+	// GetClusterStatus The firewalls of the cluster, and which of them does what
+	// (GET /status/cluster)
+	GetClusterStatus(w http.ResponseWriter, r *http.Request)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(w http.ResponseWriter, r *http.Request)
 	// GetConnections Tracked connections, the ones with the most traffic first
 	// (GET /status/connections)
 	GetConnections(w http.ResponseWriter, r *http.Request, params GetConnectionsParams)
+	// GetContainerData Data that containers keep on this firewall
+	// (GET /status/container-data)
+	GetContainerData(w http.ResponseWriter, r *http.Request)
+	// DeleteContainerData Delete the data of a container that is gone
+	// (DELETE /status/container-data/{name})
+	DeleteContainerData(w http.ResponseWriter, r *http.Request, name string)
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(w http.ResponseWriter, r *http.Request)
@@ -21989,6 +25507,12 @@ type ServerInterface interface {
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(w http.ResponseWriter, r *http.Request)
+	// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+	// (GET /status/lldp)
+	GetLinkNeighbors(w http.ResponseWriter, r *http.Request)
+	// GetMobileStatus Mobile connections and their modems
+	// (GET /status/mobile)
+	GetMobileStatus(w http.ResponseWriter, r *http.Request)
 	// GetModules Optional features and what they use
 	// (GET /status/modules)
 	GetModules(w http.ResponseWriter, r *http.Request)
@@ -22022,6 +25546,9 @@ type ServerInterface interface {
 	// GetUpdates Versions on this firewall and newer ones
 	// (GET /status/updates)
 	GetUpdates(w http.ResponseWriter, r *http.Request)
+	// GetUpsStatus State of the UPS
+	// (GET /status/ups)
+	GetUpsStatus(w http.ResponseWriter, r *http.Request)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -22417,6 +25944,114 @@ func (siw *ServerInterfaceWrapper) RenewCertificate(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// CreateCluster operation middleware
+func (siw *ServerInterfaceWrapper) CreateCluster(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCluster(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InviteMember operation middleware
+func (siw *ServerInterfaceWrapper) InviteMember(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InviteMember(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// JoinCluster operation middleware
+func (siw *ServerInterfaceWrapper) JoinCluster(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.JoinCluster(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveCluster operation middleware
+func (siw *ServerInterfaceWrapper) LeaveCluster(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LeaveCluster(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMember(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetStandby operation middleware
+func (siw *ServerInterfaceWrapper) SetStandby(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetStandby(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CommitDraft operation middleware
 func (siw *ServerInterfaceWrapper) CommitDraft(w http.ResponseWriter, r *http.Request) {
 
@@ -22569,6 +26204,46 @@ func (siw *ServerInterfaceWrapper) GetRunningConfig(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetContainerApps operation middleware
+func (siw *ServerInterfaceWrapper) GetContainerApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContainerApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallContainerApp operation middleware
+func (siw *ServerInterfaceWrapper) InstallContainerApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "app" -------------
+	var app string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "app", r.PathValue("app"), &app, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "app", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallContainerApp(w, r, app)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDecryptionAuthority operation middleware
 func (siw *ServerInterfaceWrapper) GetDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
 
@@ -22672,6 +26347,58 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveInstalledApp operation middleware
+func (siw *ServerInterfaceWrapper) RemoveInstalledApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveInstalledApp(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateInstalledApp operation middleware
+func (siw *ServerInterfaceWrapper) UpdateInstalledApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateInstalledApp(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22991,6 +26718,20 @@ func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetAccelerationStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAccelerationStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccelerationStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAlerts operation middleware
 func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
 
@@ -23125,6 +26866,20 @@ func (siw *ServerInterfaceWrapper) GetCentralStatus(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetClusterStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClusterStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ClearConnections operation middleware
 func (siw *ServerInterfaceWrapper) ClearConnections(w http.ResponseWriter, r *http.Request) {
 
@@ -23202,6 +26957,46 @@ func (siw *ServerInterfaceWrapper) GetConnections(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetConnections(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContainerData operation middleware
+func (siw *ServerInterfaceWrapper) GetContainerData(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContainerData(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteContainerData operation middleware
+func (siw *ServerInterfaceWrapper) DeleteContainerData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteContainerData(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23328,6 +27123,34 @@ func (siw *ServerInterfaceWrapper) GetLeases(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetLeases(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLinkNeighbors operation middleware
+func (siw *ServerInterfaceWrapper) GetLinkNeighbors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLinkNeighbors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMobileStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMobileStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMobileStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23514,6 +27337,20 @@ func (siw *ServerInterfaceWrapper) GetUpdates(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpsStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetUpsStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpsStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24125,6 +27962,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/acceleration", wrapper.GetAccelerationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -24134,11 +27972,21 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/mobile", wrapper.GetMobileStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ups", wrapper.GetUpsStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/lldp", wrapper.GetLinkNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/central", wrapper.GetCentralStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/invitations", wrapper.InviteFirewall)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/join", wrapper.JoinCentral)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/leave", wrapper.LeaveCentral)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/central/preview", wrapper.PreviewCentral)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/cluster", wrapper.GetClusterStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cluster", wrapper.CreateCluster)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cluster/invitations", wrapper.InviteMember)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cluster/join", wrapper.JoinCluster)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cluster/leave", wrapper.LeaveCluster)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/cluster/members/{name}", wrapper.RemoveMember)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/cluster/members/{name}/standby", wrapper.SetStandby)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion", wrapper.GetBastionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/sessions/{id}", wrapper.EndSshSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
@@ -24166,6 +28014,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/container-data", wrapper.GetContainerData)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/container-data/{name}", wrapper.DeleteContainerData)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
@@ -24753,6 +28607,210 @@ func (response RenewCertificatedefaultJSONResponse) VisitRenewCertificateRespons
 	return err
 }
 
+type CreateClusterRequestObject struct {
+	Body *CreateClusterJSONRequestBody
+}
+
+type CreateClusterResponseObject interface {
+	VisitCreateClusterResponse(w http.ResponseWriter) error
+}
+
+type CreateCluster204Response struct {
+}
+
+func (response CreateCluster204Response) VisitCreateClusterResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CreateClusterdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateClusterdefaultJSONResponse) VisitCreateClusterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteMemberRequestObject struct {
+	Body *InviteMemberJSONRequestBody
+}
+
+type InviteMemberResponseObject interface {
+	VisitInviteMemberResponse(w http.ResponseWriter) error
+}
+
+type InviteMember200JSONResponse ClusterCode
+
+func (response InviteMember200JSONResponse) VisitInviteMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteMemberdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InviteMemberdefaultJSONResponse) VisitInviteMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinClusterRequestObject struct {
+	Body *JoinClusterJSONRequestBody
+}
+
+type JoinClusterResponseObject interface {
+	VisitJoinClusterResponse(w http.ResponseWriter) error
+}
+
+type JoinCluster204Response struct {
+}
+
+func (response JoinCluster204Response) VisitJoinClusterResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type JoinClusterdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response JoinClusterdefaultJSONResponse) VisitJoinClusterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LeaveClusterRequestObject struct {
+}
+
+type LeaveClusterResponseObject interface {
+	VisitLeaveClusterResponse(w http.ResponseWriter) error
+}
+
+type LeaveCluster204Response struct {
+}
+
+func (response LeaveCluster204Response) VisitLeaveClusterResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LeaveClusterdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LeaveClusterdefaultJSONResponse) VisitLeaveClusterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMemberRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RemoveMemberResponseObject interface {
+	VisitRemoveMemberResponse(w http.ResponseWriter) error
+}
+
+type RemoveMember204Response struct {
+}
+
+func (response RemoveMember204Response) VisitRemoveMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMemberdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveMemberdefaultJSONResponse) VisitRemoveMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetStandbyRequestObject struct {
+	Name string `json:"name"`
+	Body *SetStandbyJSONRequestBody
+}
+
+type SetStandbyResponseObject interface {
+	VisitSetStandbyResponse(w http.ResponseWriter) error
+}
+
+type SetStandby204Response struct {
+}
+
+func (response SetStandby204Response) VisitSetStandbyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetStandbydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetStandbydefaultJSONResponse) VisitSetStandbyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CommitDraftRequestObject struct {
 	Body *CommitDraftJSONRequestBody
 }
@@ -25137,6 +29195,84 @@ func (response GetRunningConfigdefaultJSONResponse) VisitGetRunningConfigRespons
 	return err
 }
 
+type GetContainerAppsRequestObject struct {
+}
+
+type GetContainerAppsResponseObject interface {
+	VisitGetContainerAppsResponse(w http.ResponseWriter) error
+}
+
+type GetContainerApps200JSONResponse []ContainerApp
+
+func (response GetContainerApps200JSONResponse) VisitGetContainerAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerAppsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetContainerAppsdefaultJSONResponse) VisitGetContainerAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallContainerAppRequestObject struct {
+	App  string `json:"app"`
+	Body *InstallContainerAppJSONRequestBody
+}
+
+type InstallContainerAppResponseObject interface {
+	VisitInstallContainerAppResponse(w http.ResponseWriter) error
+}
+
+type InstallContainerApp200JSONResponse InstalledApp
+
+func (response InstallContainerApp200JSONResponse) VisitInstallContainerAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallContainerAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDecryptionAuthorityRequestObject struct {
 }
 
@@ -25322,6 +29458,84 @@ type GetEventsdefaultJSONResponse struct {
 }
 
 func (response GetEventsdefaultJSONResponse) VisitGetEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveInstalledAppRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RemoveInstalledAppResponseObject interface {
+	VisitRemoveInstalledAppResponse(w http.ResponseWriter) error
+}
+
+type RemoveInstalledApp200JSONResponse Draft
+
+func (response RemoveInstalledApp200JSONResponse) VisitRemoveInstalledAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveInstalledAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveInstalledAppdefaultJSONResponse) VisitRemoveInstalledAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstalledAppRequestObject struct {
+	Name string `json:"name"`
+}
+
+type UpdateInstalledAppResponseObject interface {
+	VisitUpdateInstalledAppResponse(w http.ResponseWriter) error
+}
+
+type UpdateInstalledApp200JSONResponse Draft
+
+func (response UpdateInstalledApp200JSONResponse) VisitUpdateInstalledAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstalledAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateInstalledAppdefaultJSONResponse) VisitUpdateInstalledAppResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -25948,6 +30162,44 @@ func (response GetStatusdefaultJSONResponse) VisitGetStatusResponse(w http.Respo
 	return err
 }
 
+type GetAccelerationStatusRequestObject struct {
+}
+
+type GetAccelerationStatusResponseObject interface {
+	VisitGetAccelerationStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAccelerationStatus200JSONResponse AccelerationStatus
+
+func (response GetAccelerationStatus200JSONResponse) VisitGetAccelerationStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccelerationStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAccelerationStatusdefaultJSONResponse) VisitGetAccelerationStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAlertsRequestObject struct {
 }
 
@@ -26211,6 +30463,44 @@ func (response GetCentralStatusdefaultJSONResponse) VisitGetCentralStatusRespons
 	return err
 }
 
+type GetClusterStatusRequestObject struct {
+}
+
+type GetClusterStatusResponseObject interface {
+	VisitGetClusterStatusResponse(w http.ResponseWriter) error
+}
+
+type GetClusterStatus200JSONResponse ClusterStatus
+
+func (response GetClusterStatus200JSONResponse) VisitGetClusterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClusterStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetClusterStatusdefaultJSONResponse) VisitGetClusterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ClearConnectionsRequestObject struct {
 }
 
@@ -26271,6 +30561,77 @@ type GetConnectionsdefaultJSONResponse struct {
 }
 
 func (response GetConnectionsdefaultJSONResponse) VisitGetConnectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerDataRequestObject struct {
+}
+
+type GetContainerDataResponseObject interface {
+	VisitGetContainerDataResponse(w http.ResponseWriter) error
+}
+
+type GetContainerData200JSONResponse []ContainerData
+
+func (response GetContainerData200JSONResponse) VisitGetContainerDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerDatadefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetContainerDatadefaultJSONResponse) VisitGetContainerDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContainerDataRequestObject struct {
+	Name string `json:"name"`
+}
+
+type DeleteContainerDataResponseObject interface {
+	VisitDeleteContainerDataResponse(w http.ResponseWriter) error
+}
+
+type DeleteContainerData204Response struct {
+}
+
+func (response DeleteContainerData204Response) VisitDeleteContainerDataResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteContainerDatadefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteContainerDatadefaultJSONResponse) VisitDeleteContainerDataResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -26607,6 +30968,82 @@ type GetLeasesdefaultJSONResponse struct {
 }
 
 func (response GetLeasesdefaultJSONResponse) VisitGetLeasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLinkNeighborsRequestObject struct {
+}
+
+type GetLinkNeighborsResponseObject interface {
+	VisitGetLinkNeighborsResponse(w http.ResponseWriter) error
+}
+
+type GetLinkNeighbors200JSONResponse []LinkNeighbor
+
+func (response GetLinkNeighbors200JSONResponse) VisitGetLinkNeighborsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLinkNeighborsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetLinkNeighborsdefaultJSONResponse) VisitGetLinkNeighborsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMobileStatusRequestObject struct {
+}
+
+type GetMobileStatusResponseObject interface {
+	VisitGetMobileStatusResponse(w http.ResponseWriter) error
+}
+
+type GetMobileStatus200JSONResponse []MobileStatus
+
+func (response GetMobileStatus200JSONResponse) VisitGetMobileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMobileStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMobileStatusdefaultJSONResponse) VisitGetMobileStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -27026,6 +31463,44 @@ type GetUpdatesdefaultJSONResponse struct {
 }
 
 func (response GetUpdatesdefaultJSONResponse) VisitGetUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpsStatusRequestObject struct {
+}
+
+type GetUpsStatusResponseObject interface {
+	VisitGetUpsStatusResponse(w http.ResponseWriter) error
+}
+
+type GetUpsStatus200JSONResponse UpsStatus
+
+func (response GetUpsStatus200JSONResponse) VisitGetUpsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpsStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetUpsStatusdefaultJSONResponse) VisitGetUpsStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -27842,6 +32317,24 @@ type StrictServerInterface interface {
 	// RenewCertificate Request a certificate again now
 	// (POST /certificates/{name}/renew)
 	RenewCertificate(ctx context.Context, request RenewCertificateRequestObject) (RenewCertificateResponseObject, error)
+	// CreateCluster Make this firewall the first member of a cluster
+	// (POST /cluster)
+	CreateCluster(ctx context.Context, request CreateClusterRequestObject) (CreateClusterResponseObject, error)
+	// InviteMember Make a code with which a second firewall joins the cluster
+	// (POST /cluster/invitations)
+	InviteMember(ctx context.Context, request InviteMemberRequestObject) (InviteMemberResponseObject, error)
+	// JoinCluster Join a cluster
+	// (POST /cluster/join)
+	JoinCluster(ctx context.Context, request JoinClusterRequestObject) (JoinClusterResponseObject, error)
+	// LeaveCluster End the cluster on this firewall
+	// (POST /cluster/leave)
+	LeaveCluster(ctx context.Context, request LeaveClusterRequestObject) (LeaveClusterResponseObject, error)
+	// RemoveMember Remove a member from the cluster
+	// (DELETE /cluster/members/{name})
+	RemoveMember(ctx context.Context, request RemoveMemberRequestObject) (RemoveMemberResponseObject, error)
+	// SetStandby Take all work away from a member, or let it work again
+	// (PUT /cluster/members/{name}/standby)
+	SetStandby(ctx context.Context, request SetStandbyRequestObject) (SetStandbyResponseObject, error)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(ctx context.Context, request CommitDraftRequestObject) (CommitDraftResponseObject, error)
@@ -27872,6 +32365,12 @@ type StrictServerInterface interface {
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(ctx context.Context, request GetRunningConfigRequestObject) (GetRunningConfigResponseObject, error)
+	// GetContainerApps Ready-made apps that can run as containers
+	// (GET /container-apps)
+	GetContainerApps(ctx context.Context, request GetContainerAppsRequestObject) (GetContainerAppsResponseObject, error)
+	// InstallContainerApp Add an app to the draft
+	// (POST /container-apps/{app}/install)
+	InstallContainerApp(ctx context.Context, request InstallContainerAppRequestObject) (InstallContainerAppResponseObject, error)
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(ctx context.Context, request GetDecryptionAuthorityRequestObject) (GetDecryptionAuthorityResponseObject, error)
@@ -27881,6 +32380,12 @@ type StrictServerInterface interface {
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
+	// RemoveInstalledApp Take an app out of the draft
+	// (DELETE /installed-apps/{name})
+	RemoveInstalledApp(ctx context.Context, request RemoveInstalledAppRequestObject) (RemoveInstalledAppResponseObject, error)
+	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+	// (POST /installed-apps/{name}/update)
+	UpdateInstalledApp(ctx context.Context, request UpdateInstalledAppRequestObject) (UpdateInstalledAppResponseObject, error)
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(ctx context.Context, request UpdateSignaturesRequestObject) (UpdateSignaturesResponseObject, error)
@@ -27932,6 +32437,9 @@ type StrictServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
+	// GetAccelerationStatus Accelerated connections to other sites
+	// (GET /status/acceleration)
+	GetAccelerationStatus(ctx context.Context, request GetAccelerationStatusRequestObject) (GetAccelerationStatusResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -27953,12 +32461,21 @@ type StrictServerInterface interface {
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(ctx context.Context, request GetCentralStatusRequestObject) (GetCentralStatusResponseObject, error)
+	// GetClusterStatus The firewalls of the cluster, and which of them does what
+	// (GET /status/cluster)
+	GetClusterStatus(ctx context.Context, request GetClusterStatusRequestObject) (GetClusterStatusResponseObject, error)
 	// ClearConnections End all tracked connections
 	// (DELETE /status/connections)
 	ClearConnections(ctx context.Context, request ClearConnectionsRequestObject) (ClearConnectionsResponseObject, error)
 	// GetConnections Tracked connections, the ones with the most traffic first
 	// (GET /status/connections)
 	GetConnections(ctx context.Context, request GetConnectionsRequestObject) (GetConnectionsResponseObject, error)
+	// GetContainerData Data that containers keep on this firewall
+	// (GET /status/container-data)
+	GetContainerData(ctx context.Context, request GetContainerDataRequestObject) (GetContainerDataResponseObject, error)
+	// DeleteContainerData Delete the data of a container that is gone
+	// (DELETE /status/container-data/{name})
+	DeleteContainerData(ctx context.Context, request DeleteContainerDataRequestObject) (DeleteContainerDataResponseObject, error)
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(ctx context.Context, request GetContainersRequestObject) (GetContainersResponseObject, error)
@@ -27986,6 +32503,12 @@ type StrictServerInterface interface {
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(ctx context.Context, request GetLeasesRequestObject) (GetLeasesResponseObject, error)
+	// GetLinkNeighbors Switches and devices that say who they are on the ports with LLDP
+	// (GET /status/lldp)
+	GetLinkNeighbors(ctx context.Context, request GetLinkNeighborsRequestObject) (GetLinkNeighborsResponseObject, error)
+	// GetMobileStatus Mobile connections and their modems
+	// (GET /status/mobile)
+	GetMobileStatus(ctx context.Context, request GetMobileStatusRequestObject) (GetMobileStatusResponseObject, error)
 	// GetModules Optional features and what they use
 	// (GET /status/modules)
 	GetModules(ctx context.Context, request GetModulesRequestObject) (GetModulesResponseObject, error)
@@ -28019,6 +32542,9 @@ type StrictServerInterface interface {
 	// GetUpdates Versions on this firewall and newer ones
 	// (GET /status/updates)
 	GetUpdates(ctx context.Context, request GetUpdatesRequestObject) (GetUpdatesResponseObject, error)
+	// GetUpsStatus State of the UPS
+	// (GET /status/ups)
+	GetUpsStatus(ctx context.Context, request GetUpsStatusRequestObject) (GetUpsStatusResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -28531,6 +33057,182 @@ func (sh *strictHandler) RenewCertificate(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// CreateCluster operation middleware
+func (sh *strictHandler) CreateCluster(w http.ResponseWriter, r *http.Request) {
+	var request CreateClusterRequestObject
+
+	var body CreateClusterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCluster(ctx, request.(CreateClusterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCluster")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateClusterResponseObject); ok {
+		if err := validResponse.VisitCreateClusterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InviteMember operation middleware
+func (sh *strictHandler) InviteMember(w http.ResponseWriter, r *http.Request) {
+	var request InviteMemberRequestObject
+
+	var body InviteMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InviteMember(ctx, request.(InviteMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InviteMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InviteMemberResponseObject); ok {
+		if err := validResponse.VisitInviteMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// JoinCluster operation middleware
+func (sh *strictHandler) JoinCluster(w http.ResponseWriter, r *http.Request) {
+	var request JoinClusterRequestObject
+
+	var body JoinClusterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.JoinCluster(ctx, request.(JoinClusterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "JoinCluster")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(JoinClusterResponseObject); ok {
+		if err := validResponse.VisitJoinClusterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LeaveCluster operation middleware
+func (sh *strictHandler) LeaveCluster(w http.ResponseWriter, r *http.Request) {
+	var request LeaveClusterRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LeaveCluster(ctx, request.(LeaveClusterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LeaveCluster")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LeaveClusterResponseObject); ok {
+		if err := validResponse.VisitLeaveClusterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMember operation middleware
+func (sh *strictHandler) RemoveMember(w http.ResponseWriter, r *http.Request, name string) {
+	var request RemoveMemberRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveMember(ctx, request.(RemoveMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMemberResponseObject); ok {
+		if err := validResponse.VisitRemoveMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetStandby operation middleware
+func (sh *strictHandler) SetStandby(w http.ResponseWriter, r *http.Request, name string) {
+	var request SetStandbyRequestObject
+
+	request.Name = name
+
+	var body SetStandbyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetStandby(ctx, request.(SetStandbyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetStandby")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetStandbyResponseObject); ok {
+		if err := validResponse.VisitSetStandbyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CommitDraft operation middleware
 func (sh *strictHandler) CommitDraft(w http.ResponseWriter, r *http.Request) {
 	var request CommitDraftRequestObject
@@ -28794,6 +33496,63 @@ func (sh *strictHandler) GetRunningConfig(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetContainerApps operation middleware
+func (sh *strictHandler) GetContainerApps(w http.ResponseWriter, r *http.Request) {
+	var request GetContainerAppsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContainerApps(ctx, request.(GetContainerAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContainerApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContainerAppsResponseObject); ok {
+		if err := validResponse.VisitGetContainerAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallContainerApp operation middleware
+func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Request, app string) {
+	var request InstallContainerAppRequestObject
+
+	request.App = app
+
+	var body InstallContainerAppJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallContainerApp(ctx, request.(InstallContainerAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallContainerApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallContainerAppResponseObject); ok {
+		if err := validResponse.VisitInstallContainerAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDecryptionAuthority operation middleware
 func (sh *strictHandler) GetDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
 	var request GetDecryptionAuthorityRequestObject
@@ -28863,6 +33622,58 @@ func (sh *strictHandler) GetEvents(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEventsResponseObject); ok {
 		if err := validResponse.VisitGetEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveInstalledApp operation middleware
+func (sh *strictHandler) RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string) {
+	var request RemoveInstalledAppRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveInstalledApp(ctx, request.(RemoveInstalledAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveInstalledApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveInstalledAppResponseObject); ok {
+		if err := validResponse.VisitRemoveInstalledAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateInstalledApp operation middleware
+func (sh *strictHandler) UpdateInstalledApp(w http.ResponseWriter, r *http.Request, name string) {
+	var request UpdateInstalledAppRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateInstalledApp(ctx, request.(UpdateInstalledAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateInstalledApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateInstalledAppResponseObject); ok {
+		if err := validResponse.VisitUpdateInstalledAppResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -29325,6 +34136,30 @@ func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetAccelerationStatus operation middleware
+func (sh *strictHandler) GetAccelerationStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAccelerationStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAccelerationStatus(ctx, request.(GetAccelerationStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccelerationStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccelerationStatusResponseObject); ok {
+		if err := validResponse.VisitGetAccelerationStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAlerts operation middleware
 func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 	var request GetAlertsRequestObject
@@ -29499,6 +34334,30 @@ func (sh *strictHandler) GetCentralStatus(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetClusterStatus operation middleware
+func (sh *strictHandler) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetClusterStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetClusterStatus(ctx, request.(GetClusterStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetClusterStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetClusterStatusResponseObject); ok {
+		if err := validResponse.VisitGetClusterStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ClearConnections operation middleware
 func (sh *strictHandler) ClearConnections(w http.ResponseWriter, r *http.Request) {
 	var request ClearConnectionsRequestObject
@@ -29542,6 +34401,56 @@ func (sh *strictHandler) GetConnections(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetConnectionsResponseObject); ok {
 		if err := validResponse.VisitGetConnectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetContainerData operation middleware
+func (sh *strictHandler) GetContainerData(w http.ResponseWriter, r *http.Request) {
+	var request GetContainerDataRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContainerData(ctx, request.(GetContainerDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContainerData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContainerDataResponseObject); ok {
+		if err := validResponse.VisitGetContainerDataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteContainerData operation middleware
+func (sh *strictHandler) DeleteContainerData(w http.ResponseWriter, r *http.Request, name string) {
+	var request DeleteContainerDataRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteContainerData(ctx, request.(DeleteContainerDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteContainerData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteContainerDataResponseObject); ok {
+		if err := validResponse.VisitDeleteContainerDataResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -29758,6 +34667,54 @@ func (sh *strictHandler) GetLeases(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetLeasesResponseObject); ok {
 		if err := validResponse.VisitGetLeasesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLinkNeighbors operation middleware
+func (sh *strictHandler) GetLinkNeighbors(w http.ResponseWriter, r *http.Request) {
+	var request GetLinkNeighborsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLinkNeighbors(ctx, request.(GetLinkNeighborsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLinkNeighbors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLinkNeighborsResponseObject); ok {
+		if err := validResponse.VisitGetLinkNeighborsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMobileStatus operation middleware
+func (sh *strictHandler) GetMobileStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetMobileStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMobileStatus(ctx, request.(GetMobileStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMobileStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMobileStatusResponseObject); ok {
+		if err := validResponse.VisitGetMobileStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -30024,6 +34981,30 @@ func (sh *strictHandler) GetUpdates(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUpdatesResponseObject); ok {
 		if err := validResponse.VisitGetUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUpsStatus operation middleware
+func (sh *strictHandler) GetUpsStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetUpsStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUpsStatus(ctx, request.(GetUpsStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUpsStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUpsStatusResponseObject); ok {
+		if err := validResponse.VisitGetUpsStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

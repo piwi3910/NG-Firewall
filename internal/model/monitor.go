@@ -53,6 +53,13 @@ func (v *checker) monitoring() {
 			if !httpURL(m.Target) {
 				v.add(p("target"), "Give a full address, such as https://example.com/")
 			}
+		case api.MonitorTypeUps:
+			if !HasUps(v.c) {
+				v.add(p("type"), "Set up the UPS first")
+			}
+			if m.Target != "" || Str(m.Interface) != "" {
+				v.add(p("target"), "A ups test has no target and no interface. It is down while the power is out")
+			}
 		case api.MonitorTypeDns:
 			if !HostName(m.Target) {
 				v.add(p("target"), "%q is not a name to look up", m.Target)
@@ -88,8 +95,8 @@ func (v *checker) monitoring() {
 			i, ok := ifaces[Str(a.Interface)]
 			if !ok {
 				v.add(p("interface"), "Choose the interface to reconnect")
-			} else if i.Type != api.InterfaceTypePppoe && i.Mode != api.InterfaceModeDhcp {
-				v.add(p("interface"), "%s has neither PPPoE nor DHCP, so there is nothing to reconnect", i.Name)
+			} else if !DialsUp(i.Type) && i.Mode != api.InterfaceModeDhcp {
+				v.add(p("interface"), "%s has neither PPPoE, DHCP nor a modem, so there is nothing to reconnect", i.Name)
 			}
 		case api.ActionTypeAddAddress, api.ActionTypeRemoveAddress:
 			if o, ok := addrs[Str(a.Object)]; !ok || o.Type != api.AddressTypeDynamic {

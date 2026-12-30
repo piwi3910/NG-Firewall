@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, Workflow, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Sun, Tags, Users as UsersIcon, Waypoints, Workflow, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -13,6 +13,7 @@ import { Assistant, AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
+import { Cluster } from "./pages/cluster";
 import { Bastion } from "./pages/bastion";
 import { Alerts } from "./pages/alerts";
 import { DnsFilter } from "./pages/dnsfilter";
@@ -20,6 +21,7 @@ import { Decryption, InstallCertificate } from "./pages/decryption";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
+import { Catalog } from "./pages/catalog";
 import { Containers, Modules } from "./pages/modules";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
@@ -33,6 +35,7 @@ import { TelemetryPage } from "./pages/telemetry";
 import { Threats } from "./pages/threats";
 import { Updates } from "./pages/updates";
 import { scope } from "./scope";
+import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
 import { WebFirewall } from "./pages/webfirewall";
@@ -72,7 +75,8 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true },
-  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, group: "Services" },
+  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services" },
+  { to: "/containers", label: "Containers", icon: Container, page: <Containers /> },
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules /> },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
@@ -82,8 +86,10 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true },
   { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true },
+  { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups /> },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
+  { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster /> },
   { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];

@@ -7,7 +7,7 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, IPv6
 prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
-DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
+4G and 5G backup, battery backup, speed limits per device, DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
 a reverse proxy with automatic certificates and a web application firewall, policies by app, intrusion prevention and
 containers. Do not rely on it to protect a network yet.
@@ -25,6 +25,37 @@ it. **It erases the disk you choose.** Installing needs no internet.
 3. After the restart the screen shows the address of the web interface and a
    setup code for the first sign-in.
 
+### Small ARM boards
+
+Boards without UEFI get a disk image of their own, `ng-firewall-VERSION-BOARD.img.xz`.
+They are meant for low power, not for inspecting a gigabit line. **So far they only ran
+on emulated machines, not on the boards themselves.** Please report how yours does.
+
+| Image | Boards | Ports |
+| --- | --- | --- |
+| `raspberry-pi` | Raspberry Pi 4, 400, Compute Module 4, 3 | 1 |
+| `orangepi-5-plus` | Orange Pi 5 Plus | 2 × 2.5 Gbit/s |
+| `orangepi-r1-plus-lts` | Orange Pi R1 Plus LTS | 2 |
+| `orangepi-zero3` | Orange Pi Zero 3 | 1 |
+| `bananapi-r2-pro` | Banana Pi R2 Pro | 5 |
+| `bananapi-m64` | Banana Pi M64 | 1 |
+
+1. Write the image to a card of 8 GB or more, with Raspberry Pi Imager or balenaEtcher.
+   The system uses the whole card after the first start.
+2. Without a screen on the board, open `ngfw-setup.txt` on the card first and write a
+   password for the web interface and for root in it. They are set at the next start
+   and removed from the file. This also helps when you forget one. Until you
+   set one, root cannot sign in.
+3. With one port, use a managed switch and VLANs to separate inside and outside, or
+   add a USB network adapter **before the first start**. Its port then becomes the inside.
+
+The Raspberry Pi 5 is missing: its network port needs a newer kernel than Debian 13 has.
+The images for the Orange Pi 5 Plus and Banana Pi R2 Pro contain closed programs of
+Rockchip that start the processor and memory, because no free ones are in Debian yet.
+The boot loader itself is not updated together with the firewall.
+
+`iso/board/build.sh` makes the images. `iso/board/boards.sh` says how to add a board.
+
 Sign in on the console as root and type `ngfw` for the command line:
 
 ```
@@ -32,9 +63,13 @@ fw> configure
 fw# set zone guest interface eth2
 fw# set policy guest-web from guest to outside service web action allow
 fw# show | compare
-fw# commit confirmed 5
+fw# commit
 fw# confirm
 ```
+
+`commit` goes back to the previous version after 5 minutes, unless you type `confirm`.
+So a change that cuts off your own connection undoes itself. `commit confirmed 20`
+waits 20 minutes. Scripts use `commit permanent`, which keeps the change without asking.
 
 ## Routing
 
@@ -56,6 +91,37 @@ fw# set vrf lab interface eth3
 - **Tunnels** (`gre`, `ipip`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
   DNS or time.
+
+## Mobile backup, power and devices
+
+```
+fw# set interface wwan0 type mobile mode none mobile apn internet monitor internet-ok
+fw# set zone outside interface wwan0
+fw# set ups connection usb
+fw# set device-limit kids device tablet with outside download-mbit 20 upload-mbit 5
+fw# set interface eth1 lldp
+```
+
+- **4G and 5G** modems that ModemManager supports connect as an interface of the
+  type `mobile`. Put it in the zone of the internet. It takes over when no other
+  connection has a link, or while a monitor is down, which must test something on
+  the internet over the main connection. With `on-demand` it uses no data before
+  that. Connections start again when the line changes. It carries IPv4 only. As a
+  default line of SD-WAN it is always connected, and SD-WAN decides when it is used. USB
+  sticks that behave like a small router are ordinary ports with DHCP.
+- **UPS**: on a USB cable, or shared by another machine with NUT, such as a NAS.
+  The firewall shuts down when the battery has 20 percent or 5 minutes left, and
+  a UPS on a cable then switches its outlets off, and on again with the power. A
+  monitor of the type `ups` runs actions during a power cut.
+- **Speed limits** hold for each device on its own. More than the limit is
+  dropped, so the line can still fill up: use traffic shaping for calls and
+  games. A limit on a zone or an address object counts every address by itself,
+  and a device often has several with IPv6. Name the device to add them up.
+  Limited devices skip the fast path. Decrypted web traffic is not limited.
+- **LLDP** shows which switch and port each interface is connected to. Leave it
+  off towards the internet, because it also tells the name of this firewall.
+
+`show mobile`, `show ups` and `show lldp` tell the state.
 
 ## SD-WAN
 
@@ -105,6 +171,16 @@ fw# set policy to-sites from inside to sites action allow
 - A second hub takes over when the first cannot be reached. Policies at the hub
   decide what may pass from site to site.
 - `site office` in a policy route sends traffic to the internet through that hub.
+- **Acceleration** (`set sdwan acceleration enabled`, on both firewalls) makes TCP
+  connections between sites faster over slow, long or lossy lines. The firewalls
+  take over the connection on the line between them: lost packets do not slow it
+  down, the first data goes along with the first packet, and what can be
+  compressed is. Policies, inspection and the log at both ends see the real
+  addresses, and the rest goes on without it when a proxy stops.
+  `show acceleration` tells what it does. Encrypted data does not get smaller.
+  Some things change: a program is connected before the server has answered, so
+  a closed port shows as a connection that ends at once (`except-service` leaves a
+  service alone), and accelerated connections end when a hub or the proxy fails.
 - Limits: four lines for each site and four hubs. No VRFs. What a policy
   route sends into a tunnel does not use the fast path. IPv6 connections to the internet change to another
   provider only with `strict`, because their addresses belong to one provider.
@@ -229,6 +305,72 @@ without the server.
 The identity of a firewall and of a server is in `/var/lib/ngfw/central.key`.
 Keep a copy of the one of the server: without it every firewall has to join again.
 
+## Cluster of two firewalls
+
+Two firewalls can work as one. When one fails, the other takes over its
+addresses, and connections go on. Connect the same ports of both to the same
+networks, and one spare port of each directly to the other with a cable:
+
+```
+first>  cluster create fw-1 eth3
+first>  cluster invite fw-2
+second> cluster join <the code it prints>
+first>  show cluster
+```
+
+Both have the same configuration from then on, and you can change it on either.
+The addresses of the interfaces belong to the cluster, so devices keep using the
+ones they know. `Cluster` in the web interface does the same.
+
+- **Active/backup** is the start: the first member does all the work and the other
+  waits. After a repair the work stays where it is.
+- **Active/active** gives the second member interfaces of its own. Traffic between
+  interfaces on different members crosses the cable. With a public address for
+  each member, both can use the same internet line:
+
+  ```
+  fw# set cluster member fw-2 interface guest
+  fw# set cluster member fw-2 address 203.0.113.3/24
+  ```
+
+  Each still takes over everything when the other fails, so one must be able to
+  carry all of it. `set cluster failback false` keeps the work where it is after
+  a repair.
+- **Updates**: `cluster standby fw-1` hands its work over first, and `cluster
+  active fw-1` gives it back.
+- A member that loses the connection on a port hands over its work if the other
+  one has more working ports. When only the cable breaks, the members still see
+  each other through the networks, so they do not both take the same address.
+
+If both were changed while they could not reach each other, the one with more
+changes wins, and an event tells you. The other configuration stays in the
+history of its firewall.
+
+Limits: two members, with ports of the same names and the same software version.
+Lines that get their address from the provider (DHCP and PPPoE) reconnect at a
+failover, which ends the connections through them. Connections through a
+published service or the SSH bastion, decrypted connections, and sign-ins to the web interface, start
+again. A draft that is not committed stays on its firewall, and so do logs and
+SSH recordings.
+
+Everything else follows the work:
+
+- **VPN, Tailscale and Cloudflare Tunnels** run on the member that serves their
+  interface and connect again after a failover, which can take half a minute.
+  Give a tunnel to the member that has the internet address it uses.
+- **Routing protocols** run on the first member, or on the one that replaces it.
+  With them, one member does all the work.
+- **VRFs and Tailscale** belong to the first member while both work.
+- **Your own containers** run on the member that serves their network. The other
+  one starts them at a failover, which can take a few minutes, and has its own
+  copy of their data: what a container saved on one is not on the other.
+- **Dynamic DNS, monitors, schedules and device discovery** work on one member
+  at a time. Discovery only joins networks that the same member serves.
+- **IPv6 networks from the provider** reach only interfaces of the member that
+  has the internet line.
+- **Bridges** of several ports use the spanning tree protocol, because both
+  members join the same networks. The switches must let it pass.
+
 ## SSH bastion
 
 One place to sign in with SSH and go on to the servers inside. People use their
@@ -316,7 +458,9 @@ can use them.
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
+| App catalogue | `internal/catalog`, `test/apps` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
+| Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, screens and health | `internal/dnsfilter` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
@@ -363,6 +507,10 @@ fw# commit
 - A device can belong to a user. Policies can then name that user, and a
   disabled user cannot connect. The VPN password of an IPsec device is its own,
   not the one of the user.
+- A user, a WireGuard peer and an IPsec client can have an end, such as
+  `set user anna expires 2027-01-31T18:00:00Z`. Within seconds after it they are
+  refused everywhere, as if turned off. They stay in the configuration, so a
+  later end lets them in again.
 - IPsec devices must trust the certificate of the firewall:
   `show vpn-certificate`, or the button on the VPN page. Windows only offers old
   algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
@@ -487,6 +635,35 @@ fw# set interface apps type bridge mode static address 192.168.50.1/24
 fw# set zone apps interface apps
 fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
 ```
+
+### App catalogue
+
+Ready-made apps need no image name or settings to look up: UniFi Network, Omada
+Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed.
+
+```
+fw> show app-catalog
+fw> show app-catalog unifi
+fw# app install unifi from inside accept-terms
+fw# commit
+fw> show containers
+```
+
+- Installing adds ordinary containers, objects and policies to the draft, so you can see
+  and change all of it before the commit. Without `interface`, the app gets a network and
+  zone called `apps`, which may use the internet. `from` names zones that may open the app.
+- The firewall names the exact image, and downloads it from Docker Hub at the commit. It is
+  not part of NG Firewall and has its own license. UniFi, Omada and the MongoDB they use
+  are not open source, so `accept-terms` says that you agree to their terms.
+- New versions of apps come with new versions of the firewall and wait for `app update`. Going
+  back to an earlier configuration brings the earlier image back, but not earlier data. Make a
+  backup in the app before you update it.
+- `app remove` keeps the data. `show container-data` lists it, and `clear container-data`
+  deletes it.
+- An app has no more rights than your own containers: no USB, no Bluetooth, no Wi-Fi.
+- UniFi and Omada need a processor with AVX, or ARMv8.2 such as in a Raspberry Pi 5.
+
+`internal/catalog/apps.yaml` describes the apps, and says what to check before adding one.
 
 Each module is a Debian package with its image inside, so it can be updated or
 taken back on its own. The packages come from `packaging/build-modules.sh`.

@@ -18,6 +18,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -31,6 +32,9 @@ const keepVersions = 200
 
 // learnEvery must stay well below the time the kernel keeps a learned source.
 const learnEvery = 2 * time.Second
+
+// expireEvery is how long access can outlast its end.
+const expireEvery = 5 * time.Second
 
 // System is what the engine needs from the machine.
 type System interface {
@@ -212,11 +216,18 @@ func (e *Engine) saveDraft(c model.Config) error {
 }
 
 func (e *Engine) render(c model.Config) render.Rendered {
-	r := render.Render(e.routed(c), e.resolve(c))
-	e.addVPNCertificate(c, &r)
+	contents, here := e.resolve(c), e.place(c)
+	r := render.Render(e.routed(here), contents)
+	e.addVPNCertificate(here, &r)
+	if model.Clustered(c) {
+		r.Files[render.ClusterFile] = render.ClusterPlanFile(e.routed(c), contents)
+	}
 	for _, f := range e.follow {
 		if s, ok := f.(Steerer); ok {
-			*r.Steering = s.Steering(c)
+			*r.Steering = s.Steering(here)
+		}
+		if p, ok := f.(Placer); ok {
+			p.Placed(c, &r)
 		}
 	}
 	return r
@@ -225,6 +236,49 @@ func (e *Engine) render(c model.Config) render.Rendered {
 // Steerer is a Follower that chooses between the lines of SD-WAN.
 type Steerer interface {
 	Steering(c model.Config) render.Steering
+}
+
+func (e *Engine) place(c model.Config) model.Config {
+	for _, f := range e.follow {
+		if p, ok := f.(Placer); ok {
+			c = p.Place(c)
+		}
+	}
+	return c
+}
+
+// Here returns the running configuration without what the other member of a
+// cluster does now.
+func (e *Engine) Here() model.Config {
+	return e.place(e.View())
+}
+
+// Units names the units that run here.
+func (e *Engine) Units() []string {
+	c := e.View()
+	r := render.Render(e.place(c), objects.Contents{})
+	for _, f := range e.follow {
+		if p, ok := f.(Placer); ok {
+			p.Placed(c, &r)
+		}
+	}
+	var out []string
+	for _, u := range r.Units {
+		out = append(out, u.Name)
+	}
+	return out
+}
+
+// Local is a Follower that gets the configuration as Here returns it, also when
+// work moves between the members of a cluster.
+type Local interface{ Local() }
+
+// Placer is a Follower that knows what this firewall does in a cluster.
+type Placer interface {
+	// Place returns c for this firewall. It must not change what c refers to.
+	Place(c model.Config) model.Config
+	// Placed takes away what the other member runs with the configuration c.
+	Placed(c model.Config, r *render.Rendered)
 }
 
 // DownJudge is a Follower that knows which monitors are down.
@@ -260,11 +314,17 @@ func (e *Engine) routed(c model.Config) model.Config {
 	return c
 }
 
-// RoutesChanged puts the gateways in force that the monitors call for.
+// RoutesChanged puts in force what a Follower decided, such as the gateways that
+// the monitors call for.
 func (e *Engine) RoutesChanged() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.setFault(e.sys.ApplyFiles(context.Background(), e.render(e.running.Config)))
+	for _, f := range e.follow {
+		if _, ok := f.(Local); ok {
+			f.Running(e.place(e.running.Config))
+		}
+	}
 }
 
 // check prepares and judges a configuration without changing what is in force.
@@ -280,7 +340,11 @@ func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) e
 // tell lets the followers know which configuration is in force now.
 func (e *Engine) tell() {
 	for _, f := range e.follow {
-		f.Running(e.running.Config)
+		c := e.running.Config
+		if _, ok := f.(Local); ok {
+			c = e.place(c)
+		}
+		f.Running(c)
 	}
 }
 
@@ -307,6 +371,34 @@ func (e *Engine) Start(ctx context.Context) {
 	e.mu.Unlock()
 	go e.objects.Run(ctx)
 	go e.learn(ctx)
+	go e.expire(ctx)
+}
+
+// expire takes access away from users and VPN devices whose time has passed. It
+// looks at the clock instead of waiting, because the clock can be set.
+func (e *Engine) expire(ctx context.Context) {
+	last := model.Expired(e.View())
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(expireEvery):
+		}
+		c := e.View()
+		now := model.Expired(c)
+		if slices.Equal(now, last) {
+			continue
+		}
+		if e.Reapply(ctx) != nil {
+			continue // the fault is in the status. Access must end, so try again
+		}
+		for _, x := range now {
+			if !slices.Contains(last, x) {
+				events.Publish("access-expired", x, "The time of the "+x+" is over. It has no access any more")
+			}
+		}
+		last = now
+	}
 }
 
 // learn moves the sources that policies picked up into their objects.
@@ -346,10 +438,12 @@ func (e *Engine) setFault(err error) {
 }
 
 // Reapply loads the rules again, such as after a network port appeared.
-func (e *Engine) Reapply(ctx context.Context) {
+func (e *Engine) Reapply(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
+	err := e.sys.Apply(ctx, e.render(e.running.Config))
+	e.setFault(err)
+	return err
 }
 
 func (e *Engine) objectsChanged() {

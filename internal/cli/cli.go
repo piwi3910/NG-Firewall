@@ -20,6 +20,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // CLI runs commands against the API.
@@ -213,6 +214,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.token(ctx, ws[1:])
 	case "central":
 		return c.central(ctx, ws[1:])
+	case "cluster":
+		return c.cluster(ctx, ws[1:])
 	case "help":
 		fmt.Fprint(c.Out, helpText)
 	case "exit":
@@ -307,6 +310,84 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			fmt.Fprintln(w, "POLICY\tNEW CONNECTIONS")
 			for _, p := range s {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
+			}
+		})
+	case "acceleration":
+		return c.showAcceleration(ctx)
+	case "lldp":
+		var s []api.LinkNeighbor
+		r, err := c.Client.GetLinkNeighbors(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "INTERFACE\tCONNECTED TO\tITS PORT\tKIND\tADDRESS")
+			for _, n := range s {
+				port := model.Str(n.PortDescription)
+				if port == "" {
+					port = model.Str(n.Port)
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", n.Interface, model.Str(n.System), port, strings.Join(model.List(n.Kinds), ", "), model.Str(n.Address))
+			}
+		})
+	case "mobile":
+		var s []api.MobileStatus
+		r, err := c.Client.GetMobileStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "INTERFACE\tSTATE\tIN USE\tNETWORK\tSIGNAL\tADDRESS\tPROBLEM")
+			for _, m := range s {
+				used, signal := "no", ""
+				if m.Active {
+					used = "yes"
+				}
+				if m.SignalPercent != nil {
+					signal = fmt.Sprintf("%d%%", *m.SignalPercent)
+				}
+				network := strings.TrimSpace(model.Str(m.Operator) + " " + model.Str(m.Technology))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m.Name, m.State, used, network, signal, model.Str(m.Address), model.Str(m.Error))
+			}
+		})
+	case "ups":
+		var s api.UpsStatus
+		r, err := c.Client.GetUpsStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		if !s.Configured {
+			fmt.Fprintln(c.Out, "No UPS is set up.")
+			return nil
+		}
+		c.table(func(w io.Writer) {
+			line := func(k string, v any) { fmt.Fprintf(w, "%s\t%v\n", k, v) }
+			if s.Model != nil {
+				line("Model", *s.Model)
+			}
+			if s.Error != nil {
+				line("Problem", *s.Error)
+			}
+			if s.OnBattery != nil {
+				line("Power", map[bool]string{false: "on", true: "out"}[*s.OnBattery])
+			}
+			if s.BatteryPercent != nil {
+				line("Battery", fmt.Sprintf("%d%%", *s.BatteryPercent))
+			}
+			if s.RuntimeSeconds != nil {
+				line("Lasts", fmt.Sprintf("%d minutes", *s.RuntimeSeconds/60))
+			}
+			if s.LoadPercent != nil {
+				line("Load", fmt.Sprintf("%d%%", *s.LoadPercent))
+			}
+			if s.InputVoltage != nil {
+				line("Input", fmt.Sprintf("%g V", *s.InputVoltage))
+			}
+			if model.Bool(s.ReplaceBattery) {
+				line("Battery state", "needs a new battery")
+			}
+			if model.Bool(s.ShuttingDown) {
+				line("Firewall", "shutting down")
 			}
 		})
 	case "sdwan":
@@ -439,6 +520,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showModules(ctx)
 	case "containers":
 		return c.showContainers(ctx)
+	case "container-data":
+		return c.showContainerData(ctx)
+	case "app-catalog":
+		return c.showCatalog(ctx, arg(ws, 1))
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -481,6 +566,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showAudit(ctx, arg(ws, 1))
 	case "central":
 		return c.showCentral(ctx)
+	case "cluster":
+		return c.showCluster(ctx)
 	case "history":
 		h, err := c.history(ctx)
 		if err != nil {
@@ -618,6 +705,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.commit(ctx, rest)
 	case "vpn-client":
 		return c.vpnClient(ctx, rest)
+	case "app":
+		return c.app(ctx, rest)
 	case "rollback":
 		n, err := strconv.Atoi(arg(rest, 0))
 		if err != nil {
@@ -689,17 +778,30 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if err := c.load(ctx); err == nil && len(c.draft.Changes) > 0 {
 			fmt.Fprintf(c.Out, "The draft keeps %d uncommitted change(s)\n", len(c.draft.Changes))
 		}
+		c.remind(ctx)
 	}
 	return nil
+}
+
+// remind tells somebody who leaves that the running version still waits.
+func (c *CLI) remind(ctx context.Context) {
+	var s api.Status
+	r, err := c.Client.GetStatus(ctx)
+	if read(r, err, &s) == nil && s.Version.ConfirmBy != nil {
+		fmt.Fprintf(c.Out, "Version %d is not confirmed. Type confirm before %s, or the previous version returns\n", s.Version.Version, s.Version.ConfirmBy.Local().Format("15:04:05"))
+	}
 }
 
 func (c *CLI) commit(ctx context.Context, ws []string) error {
 	if err := c.load(ctx); err != nil {
 		return err
 	}
-	req := api.CommitRequest{Revision: c.draft.Revision}
+	// A mistake that cuts off the administrator must not last, so going back is
+	// the rule here, as in the web interface.
+	m := 5
+	req := api.CommitRequest{Revision: c.draft.Revision, ConfirmMinutes: &m}
 	for i := 0; i < len(ws); i++ {
-		w, err := conf.Pick(ws[i], []string{"check", "confirmed", "comment"})
+		w, err := conf.Pick(ws[i], []string{"check", "confirmed", "permanent", "comment"})
 		if err != nil {
 			return err
 		}
@@ -711,7 +813,6 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 			fmt.Fprintf(c.Out, "No problems found in %d change(s)\n", len(c.draft.Changes))
 			return nil
 		case "confirmed":
-			m := 10
 			if n, err := strconv.Atoi(arg(ws, i+1)); err == nil {
 				m = n
 				i++
@@ -719,7 +820,8 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 			if m < 1 || m > 60 {
 				return errors.New("confirm within 1 to 60 minutes")
 			}
-			req.ConfirmMinutes = &m
+		case "permanent":
+			m = 0
 		case "comment":
 			if i++; i >= len(ws) {
 				return errors.New("give the comment in quotes")
@@ -745,8 +847,10 @@ Words can be shortened: "sh int" is "show interfaces".
   configure                 start changing the configuration
   set policy web from inside to outside service https action allow
   show | compare            see what would change
-  commit confirmed 5        use the draft, and go back after 5 minutes...
+  commit                    use the draft, and go back after 5 minutes...
   confirm                   ...unless you confirm
+  commit confirmed 20       the same with 20 minutes
+  commit permanent          use the draft for good, such as in a script
   rollback 1                load the previous version into the draft
 `
 

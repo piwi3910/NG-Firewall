@@ -25,6 +25,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/peer"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -61,7 +62,7 @@ type saved struct {
 
 type client struct {
 	m      *Manager
-	id     *identity
+	id     *peer.Identity
 	cfg    api.Central
 	cancel context.CancelFunc
 	ctx    context.Context
@@ -92,7 +93,7 @@ func forget(m *Manager) {
 	}
 }
 
-func startClient(ctx context.Context, m *Manager, id *identity, cfg api.Central) *client {
+func startClient(ctx context.Context, m *Manager, id *peer.Identity, cfg api.Central) *client {
 	c := &client{m: m, id: id, cfg: cfg, wake: make(chan struct{}, 1), redial: make(chan struct{}, 1)}
 	c.ctx, c.cancel = context.WithCancel(ctx)
 	if err := store.ReadJSON(m.path(clientFile), &c.saved); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -361,35 +362,6 @@ func (c *client) repair(cfg model.Config, v api.Version) {
 
 // ---- connection ----
 
-// dial connects to a server and checks that it has the key we expect.
-func dial(ctx context.Context, id *identity, address, key, proto string) (*tls.Conn, error) {
-	ctx, cancel := context.WithTimeout(ctx, handshakeTime)
-	defer cancel()
-	d := &tls.Dialer{
-		NetDialer: &net.Dialer{KeepAlive: 30 * time.Second},
-		Config: &tls.Config{
-			Certificates: []tls.Certificate{id.cert}, MinVersion: tls.VersionTLS13,
-			ServerName: "central.ngfw.internal", NextProtos: []string{proto},
-			// The key is checked instead of a certificate chain.
-			InsecureSkipVerify: true,
-			VerifyConnection: func(s tls.ConnectionState) error {
-				if peer(s) != key {
-					return errors.New("another machine answered: its key is not the one of the server")
-				}
-				if s.NegotiatedProtocol != proto {
-					return errors.New("the server has other software")
-				}
-				return nil
-			},
-		},
-	}
-	c, err := d.DialContext(ctx, "tcp", address)
-	if err != nil {
-		return nil, err
-	}
-	return c.(*tls.Conn), nil
-}
-
 // connect stays connected to one of the addresses of the server.
 func (c *client) connect() {
 	const longest = 30 * time.Second
@@ -400,7 +372,7 @@ func (c *client) connect() {
 		c.mu.Lock()
 		proves := c.trying // only a connection made from now on proves it
 		c.mu.Unlock()
-		t, err := dial(c.ctx, c.id, a, model.Str(c.cfg.ServerKey), protoLink)
+		t, err := peer.Dial(c.ctx, c.id, a, model.Str(c.cfg.ServerKey), protoLink)
 		if err == nil {
 			err = c.serve(t, a, proves)
 		}
@@ -623,7 +595,7 @@ func (m *Manager) Join(ctx context.Context, user, text string) error {
 	var t *tls.Conn
 	var errs []error
 	for _, a := range x.Addresses {
-		if t, err = dial(ctx, id, model.CentralAddress(a), x.Key, protoJoin); err == nil {
+		if t, err = peer.Dial(ctx, id, model.CentralAddress(a), x.Key, protoJoin); err == nil {
 			break
 		}
 		errs = append(errs, fmt.Errorf("%s: %w", a, err))

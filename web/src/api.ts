@@ -73,6 +73,9 @@ export const useWholeDraft = () =>
 /** The other end of central management, or the firewalls this one manages. */
 export const useCentral = () => useQuery({ queryKey: ["central"], queryFn: () => take(client.GET("/status/central")), refetchInterval: 5000 });
 
+/** The firewalls that work as one with this one. */
+export const useCluster = () => useQuery({ queryKey: ["cluster"], queryFn: () => take(client.GET("/status/cluster")), refetchInterval: 2000 });
+
 /** What the pages edit: the draft, or the shared configuration in it. */
 export function useDraft() {
   const whole = useWholeDraft();

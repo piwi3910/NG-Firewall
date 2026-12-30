@@ -527,6 +527,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/acceleration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Accelerated connections to other sites */
+        get: operations["getAccelerationStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/monitors": {
         parameters: {
             query?: never;
@@ -674,6 +691,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/mobile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mobile connections and their modems */
+        get: operations["getMobileStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the UPS */
+        get: operations["getUpsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/lldp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Switches and devices that say who they are on the ports with LLDP */
+        get: operations["getLinkNeighbors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/central": {
         parameters: {
             query?: never;
@@ -762,6 +830,146 @@ export interface paths {
         /** What committing the draft would change on the managed firewalls */
         get: operations["previewCentral"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firewalls of the cluster, and which of them does what */
+        get: operations["getClusterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make this firewall the first member of a cluster
+         * @description Works at once, without a commit. The firewall keeps its configuration.
+         */
+        post: operations["createCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a code with which a second firewall joins the cluster
+         * @description The code works once, for one hour, and only through the cable between the two.
+         */
+        post: operations["inviteMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a cluster
+         * @description Works at once, without a commit. The configuration of the cluster replaces the one of this
+         *     firewall, which stays in the history. Both must have network ports with the same names.
+         */
+        post: operations["joinCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the cluster on this firewall
+         * @description For the last member, or for one that was removed. A removed one has the same addresses as the
+         *     cluster from then on, so disconnect it or change them first.
+         */
+        post: operations["leaveCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/members/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member from the cluster
+         * @description Works at once, without a commit. The other member takes over its work first.
+         */
+        delete: operations["removeMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/members/{name}/standby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take all work away from a member, or let it work again
+         * @description For an update or repair. It ends when the member restarts. A member on standby still takes
+         *     over when the other one fails.
+         */
+        put: operations["setStandby"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1255,6 +1463,122 @@ export interface paths {
         get: operations["getContainers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/container-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data that containers keep on this firewall
+         * @description The data of a container stays when the container is deleted.
+         */
+        get: operations["getContainerData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/container-data/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the data of a container that is gone
+         * @description This cannot be undone. The container must be missing in the running configuration and in the draft.
+         */
+        delete: operations["deleteContainerData"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/container-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ready-made apps that can run as containers */
+        get: operations["getContainerApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/container-apps/{app}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an app to the draft
+         * @description Adds the containers of the app, and what else was asked for, to the draft. The app is
+         *     downloaded and starts once the draft is committed.
+         */
+        post: operations["installContainerApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installed-apps/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take an app out of the draft
+         * @description Removes its containers, and the policies, services and address object that installing it
+         *     made, unless something else uses them. Its data stays until it is deleted.
+         */
+        delete: operations["removeInstalledApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installed-apps/{name}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring an app in the draft to the version of the catalogue */
+        post: operations["updateInstalledApp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2257,6 +2581,78 @@ export interface components {
             memoryBytes?: number;
             /** Format: double */
             cpuPercent?: number;
+            /** @description App of the catalogue that it belongs to */
+            app?: string;
+            /** @description Where to open the app */
+            web?: string;
+            /** @description Newer version in the catalogue */
+            newer?: string;
+        };
+        ContainerData: {
+            /** @description Name of the container */
+            name: string;
+            /** Format: int64 */
+            bytes: number;
+            /** @description The container is in the running configuration or in the draft */
+            inUse: boolean;
+        };
+        ContainerApp: {
+            name: string;
+            title: string;
+            category: string;
+            about: string;
+            website: string;
+            license: string;
+            /** @description Who makes the image */
+            source: string;
+            /** @description What has to be accepted before it is installed */
+            terms: components["schemas"]["AppTerms"][];
+            /** @description What to know or do once it runs */
+            after: string;
+            version: string;
+            /** @description Most memory it may use */
+            memoryMb: number;
+            /** @description Ports that its users and devices need, such as tcp/443 */
+            ports: string[];
+            settings: components["schemas"]["AppSetting"][];
+            /** @description Why it cannot run on this firewall */
+            problem?: string;
+            /** @description What could go wrong on this firewall */
+            warning?: string;
+        };
+        AppTerms: {
+            title: string;
+            url: string;
+        };
+        AppSetting: {
+            name: string;
+            title: string;
+            help?: string;
+            placeholder?: string;
+            required: boolean;
+            secret: boolean;
+        };
+        InstallRequest: {
+            /** @description Name of the container. Empty means the name of the app */
+            name?: string;
+            /** @description Bridge that connects it. Empty makes a new network for apps, or uses the one made before */
+            interface?: string;
+            /** @description Address of the app. Empty means a free one */
+            address?: string;
+            /** @description Zones whose devices may open it. A policy is added for each */
+            from?: string[];
+            settings?: components["schemas"]["ContainerSetting"][];
+            /** @description The person accepts the terms that the app lists */
+            acceptTerms?: boolean;
+        };
+        InstalledApp: {
+            draft: components["schemas"]["Draft"];
+            name: string;
+            address: string;
+            /** @description Where to open it */
+            web?: string;
+            /** @description What to know or do next */
+            notes: string[];
         };
         IpsStatus: {
             engines: components["schemas"]["IpsEngine"][];
@@ -2502,6 +2898,9 @@ export interface components {
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
             /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
             shaping?: components["schemas"]["Shaping"][];
+            /** @description Most speed that each device may use. The first match decides */
+            deviceLimits?: components["schemas"]["DeviceLimit"][];
+            ups?: components["schemas"]["Ups"];
             /** @description Names on the internet that follow the address of this firewall */
             dynamicDns?: components["schemas"]["DynamicDns"][];
             mdns?: components["schemas"]["Mdns"];
@@ -2537,6 +2936,90 @@ export interface components {
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
             central?: components["schemas"]["Central"];
+            cluster?: components["schemas"]["Cluster"];
+        };
+        /**
+         * @description Two firewalls that act as one. Both have this same configuration, and each address of the
+         *     interfaces is on one of them at a time
+         */
+        Cluster: {
+            /** @description Network port with a cable to the other member. Use it for nothing else */
+            link?: string;
+            /**
+             * Format: password
+             * @description With this the members recognise each other. The cluster makes it
+             */
+            secret?: string;
+            /**
+             * @description Whether a member takes its work back after it returns. Empty means that it does when both members
+             *     have work of their own (active/active), and otherwise does not (active/backup)
+             */
+            failback?: boolean;
+            /** @description The firewalls. The first one does all work that is not given to the other. Add the second one with the invite command or in the web interface */
+            members?: components["schemas"]["ClusterMember"][];
+        };
+        ClusterMember: {
+            name: components["schemas"]["Name"];
+            /** @description Fingerprint that the firewall proves to have. Set when it joins */
+            key?: string;
+            /** @description Interfaces that this member serves while both work, for active/active. Everything else belongs to the first member */
+            interfaces?: string[];
+            /**
+             * @description Single addresses that this member has while both work, such as 203.0.113.3/24. They must be on an
+             *     interface. With a public address for each member, both use the same internet line
+             */
+            addresses?: string[];
+        };
+        ClusterCreate: {
+            /** @description Name for this firewall in the cluster */
+            name: string;
+            /** @description Network port with the cable to the other firewall */
+            link: string;
+        };
+        ClusterInvitation: {
+            /** @description Name for the second firewall. With the name of a member */
+            name: string;
+        };
+        ClusterCode: {
+            /** @description Works once */
+            code: string;
+            /** Format: date-time */
+            expires: string;
+        };
+        ClusterJoin: {
+            /** @description The code that the first firewall made */
+            code: string;
+        };
+        ClusterStandby: {
+            standby: boolean;
+        };
+        ClusterStatus: {
+            /** @description Name of the member that answers. Missing when there is no cluster or when it was removed from it */
+            self?: string;
+            /** @description This firewall was removed from the cluster and has no addresses */
+            removed?: boolean;
+            /** @description What keeps the cluster from working */
+            problem?: string;
+            members: components["schemas"]["ClusterMemberStatus"][];
+        };
+        ClusterMemberStatus: {
+            name: string;
+            online: boolean;
+            /** Format: date-time */
+            lastContact?: string;
+            softwareVersion?: string;
+            /** @description Has the configuration of the cluster */
+            inSync: boolean;
+            /** @description Why it does not have it */
+            refused?: string;
+            /** @description Why its configuration is not fully in force */
+            fault?: string;
+            /** @description An administrator took its work away */
+            standby: boolean;
+            /** @description Interfaces and single addresses that it serves now */
+            active: string[];
+            /** @description Network ports without a connection */
+            failedPorts: string[];
         };
         /** @description Central management. A server gives shared configurations to other firewalls, a client follows a server */
         Central: {
@@ -2682,6 +3165,8 @@ export interface components {
             description?: string;
             /** @description Refuse this user everywhere */
             disabled?: boolean;
+            /** @description Last moment this user is let in, such as 2027-12-31T00:00:00Z. After it the user is refused everywhere. Empty means no end */
+            expires?: string;
             role?: components["schemas"]["Role"];
             /** @description Address this user has at an outside sign-in service */
             email?: string;
@@ -2960,37 +3445,40 @@ export interface components {
             identifyApps?: boolean;
         };
         Interface: {
-            /** @description Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface */
+            /** @description Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface */
             name: string;
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "gre" | "ipip" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
             vlanId?: number;
             /** @description Interfaces joined by this bridge or bond */
             members?: string[];
-            /** @description PPPoE user name from the internet provider */
+            /** @description User name from the provider for PPPoE or mobile */
             username?: string;
             /**
              * Format: password
-             * @description PPPoE password. Reads return ******** and sending that back keeps the stored password
+             * @description Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
              */
             password?: string;
             /**
-             * @description How the interface gets its address. Use none for bridge members and PPPoE
+             * @description How the interface gets its address. Use none for bridge members, PPPoE and mobile
              * @default static
              * @enum {string}
              */
             mode: "static" | "dhcp" | "none";
             /** @description Address with prefix length, such as 192.168.1.1/24 */
             addresses?: string[];
+            mobile?: components["schemas"]["MobileSettings"];
+            /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
+            lldp?: boolean;
             tunnel?: components["schemas"]["Tunnel"];
             /** @description Largest packet size */
             mtu?: number;
@@ -3080,6 +3568,8 @@ export interface components {
             description?: string;
             /** @description Refuse this peer without deleting it */
             disabled?: boolean;
+            /** @description Last moment this peer may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
             /** @description User this device belongs to. A disabled user loses access */
             user?: string;
             /**
@@ -3141,6 +3631,8 @@ export interface components {
             description?: string;
             /** @description Refuse this client without deleting it */
             disabled?: boolean;
+            /** @description Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
             /** @description User this client belongs to. A disabled user loses access */
             user?: string;
             /**
@@ -3370,6 +3862,7 @@ export interface components {
             siteQuality?: string;
             /** @description All sites, this one too. The list is the same on every firewall */
             sites?: components["schemas"]["SdwanSite"][];
+            acceleration?: components["schemas"]["Acceleration"];
             /** @description First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 */
             port?: number;
             /** @description Time between two measurements in milliseconds. Empty means 500 */
@@ -3426,6 +3919,54 @@ export interface components {
             number: string;
             /** @description Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address */
             address?: string;
+        };
+        /**
+         * @description Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+         *     firewalls need it. Policies decide what may pass, as always
+         */
+        Acceleration: {
+            /** @description Accelerate connections to and from sites that do this too */
+            enabled?: boolean;
+            /** @description Do not compress what this site sends. Saves processor time on fast lines */
+            uncompressed?: boolean;
+            /** @description Accelerate only these services. Empty means all TCP connections */
+            services?: string[];
+            /** @description Services to leave alone */
+            exceptServices?: string[];
+            /** @description Address objects whose connections to leave alone, on either side */
+            exceptAddresses?: string[];
+        };
+        AccelerationStatus: {
+            enabled: boolean;
+            /** @description False means connections pass without acceleration */
+            running: boolean;
+            sites: components["schemas"]["AccelerationSite"][];
+            /** @description Accelerated now */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Accelerated since the start
+             */
+            total: number;
+            sent: components["schemas"]["AccelerationTraffic"];
+            received: components["schemas"]["AccelerationTraffic"];
+        };
+        AccelerationSite: {
+            name: string;
+            /** @description False when that firewall does not accelerate or cannot be reached */
+            ready: boolean;
+        };
+        AccelerationTraffic: {
+            /**
+             * Format: int64
+             * @description What programs sent
+             */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description What of it went over the line
+             */
+            onLine: number;
         };
         SdwanStatus: {
             /** @description Key that other sites need for this one */
@@ -3665,13 +4206,13 @@ export interface components {
             /** @description Do not test. A disabled monitor counts as up */
             disabled?: boolean;
             /**
-             * @description Kind of test
+             * @description Kind of test. Ups is down while the UPS runs on its battery
              * @default ping
              * @enum {string}
              */
-            type: "ping" | "tcp" | "http" | "dns";
+            type: "ping" | "tcp" | "http" | "dns" | "ups";
             /**
-             * @description Host to reach, URL for http, or name to look up for dns
+             * @description Host to reach, URL for http, or name to look up for dns. Not for ups
              * @default
              */
             target: string;
@@ -3705,7 +4246,7 @@ export interface components {
              * @description Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
              */
             url?: string;
-            /** @description PPPoE or DHCP interface to reconnect */
+            /** @description PPPoE, mobile or DHCP interface to reconnect */
             interface?: string;
             /** @description Dynamic address object to change */
             object?: string;
@@ -3860,6 +4401,129 @@ export interface components {
             /** @description Turn off without deleting */
             disabled?: boolean;
         };
+        DeviceLimit: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+            /** @description Devices to limit. A device in several limits follows the first one */
+            devices?: string[];
+            /** @description Address objects whose addresses to limit, each on its own */
+            addresses?: string[];
+            /** @description Zones where every device is limited, such as a guest network */
+            zones?: string[];
+            /** @description Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall */
+            with?: string[];
+            /** @description Speed a device can receive with, in Mbit/s. Empty is not limited */
+            downloadMbit?: number;
+            /** @description Speed a device can send with, in Mbit/s. Empty is not limited */
+            uploadMbit?: number;
+        };
+        /** @description Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty */
+        Ups: {
+            /**
+             * @description Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+             * @enum {string}
+             */
+            connection?: "usb" | "network";
+            /**
+             * @description Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
+             * @default usbhid-ups
+             * @enum {string}
+             */
+            driver: "usbhid-ups" | "nutdrv_qx";
+            /** @description Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out */
+            server?: string;
+            /** @description Name of the UPS at that machine. Empty means ups */
+            name?: string;
+            /** @description User name at that machine. Often not needed */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password at that machine
+             */
+            password?: string;
+            /** @description Shut down when the battery has this much left or less. Empty means 20 */
+            shutdownPercent?: number;
+            /** @description Shut down when the battery lasts this long or shorter. Empty means 5 */
+            shutdownMinutes?: number;
+            /** @description Never shut down */
+            onlyWarn?: boolean;
+            /** @description Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too */
+            keepOutlets?: boolean;
+        };
+        /** @description Settings of a mobile connection (4G or 5G) */
+        MobileSettings: {
+            /** @description Access point name from the mobile provider, such as internet. Empty lets the modem choose */
+            apn?: string;
+            /**
+             * Format: password
+             * @description PIN of the SIM card. It is tried only while the card allows three tries
+             */
+            pin?: string;
+            /** @description Also connect to other networks abroad. This can be expensive */
+            roaming?: boolean;
+            /** @description Connect only while the other internet connections are out. Uses no data before, and takes over about half a minute later */
+            onDemand?: boolean;
+            /** @description Also take over while this monitor is down. Without it, the mobile connection takes over when no other connection has a link */
+            monitor?: string;
+        };
+        MobileStatus: {
+            /** @description Interface */
+            name: string;
+            /** @description What the modem does, such as connected, waiting or searching */
+            state: string;
+            connected: boolean;
+            /** @description Internet traffic goes over this connection now */
+            active: boolean;
+            /** @description Maker and model of the modem */
+            model?: string;
+            /** @description Mobile network */
+            operator?: string;
+            /** @description Such as 4G or 5G */
+            technology?: string;
+            signalPercent?: number;
+            address?: string;
+            /** @description Why it does not work */
+            error?: string;
+        };
+        UpsStatus: {
+            /** @description False when no UPS is set up */
+            configured: boolean;
+            /** @description The UPS gives its state */
+            answers: boolean;
+            /** @description The power is out */
+            onBattery?: boolean;
+            batteryPercent?: number;
+            /** @description How long the battery lasts */
+            runtimeSeconds?: number;
+            loadPercent?: number;
+            /** Format: double */
+            inputVoltage?: number;
+            /** @description The UPS asks for a new battery */
+            replaceBattery?: boolean;
+            /** @description Maker and model */
+            model?: string;
+            /** @description The firewall is about to shut down */
+            shuttingDown?: boolean;
+            /** @description Why the UPS does not answer */
+            error?: string;
+        };
+        LinkNeighbor: {
+            /** @description Port of this firewall */
+            interface: string;
+            /** @description Name of the switch or device at the other end */
+            system?: string;
+            systemDescription?: string;
+            /** @description Port at the other end */
+            port?: string;
+            portDescription?: string;
+            /** @description What the device calls itself, often its hardware address */
+            address?: string;
+            /** @description What it is, such as bridge or router */
+            kinds?: string[];
+        };
         DynamicDns: {
             /** @description Name to keep up to date, such as home.example.com */
             hostname: string;
@@ -3915,10 +4579,11 @@ export interface components {
              *     a configuration that could not be applied, service is a service that stopped, commit is a new
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+             *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
              *     threat is a device inside that tries to reach a dangerous address,
-             *     update is a newer version, or how a change to one ended
+             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "threat" | "update")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -4158,11 +4823,15 @@ export interface components {
             description?: string;
             /** @description Stop this container. Its data is kept */
             disabled?: boolean;
+            /** @description App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app */
+            app?: string;
             /**
              * @description Image to run, such as docker.io/library/nginx:1.29
              * @default
              */
             image: string;
+            /** @description Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall */
+            user?: number;
             /**
              * @description Bridge that connects the container. A bridge without members keeps containers apart from other devices
              * @default
@@ -4179,6 +4848,8 @@ export interface components {
             volumes?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
+            /** @description Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database */
+            waitFor?: string;
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -5284,6 +5955,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getAccelerationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acceleration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccelerationStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getMonitorStatus: {
         parameters: {
             query?: never;
@@ -5487,6 +6179,69 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getMobileStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mobile connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLinkNeighbors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neighbors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkNeighbor"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getCentralStatus: {
         parameters: {
             query?: never;
@@ -5592,6 +6347,163 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CentralPreview"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getClusterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterCreate"];
+            };
+        };
+        responses: {
+            /** @description Made */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    inviteMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterInvitation"];
+            };
+        };
+        responses: {
+            /** @description The code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterCode"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    joinCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterJoin"];
+            };
+        };
+        responses: {
+            /** @description Joined */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    leaveCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setStandby: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterStandby"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -6221,6 +7133,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContainerStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContainerData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerData"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteContainerData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContainerApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerApp"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installContainerApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft with the app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalledApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeInstalledApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of its main container */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft without the app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateInstalledApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of its main container */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft with the newer version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
                 };
             };
             default: components["responses"]["Error"];

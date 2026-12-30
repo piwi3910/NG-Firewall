@@ -19,6 +19,7 @@ for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update; do
 		-ldflags "-s -w -X main.version=$version" -o "$root/$dir/$cmd" "./cmd/$cmd"
 done
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-decrypt" ./cmd/ngfw-decrypt
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-accelerate" ./cmd/ngfw-accelerate
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-webfirewall" ./cmd/ngfw-webfirewall
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza/v3)/LICENSE" "$root/usr/share/doc/ngfw/coraza.txt"
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza-coreruleset/crs/v4)/LICENSE" "$root/usr/share/doc/ngfw/owasp-crs.txt"
@@ -39,6 +40,7 @@ install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
+install -Dm755 packaging/files/ups-cut "$root/usr/lib/systemd/system-shutdown/ngfw-ups"
 install -Dm755 packaging/files/update-grub "$root/usr/lib/ngfw/update-grub"
 install -Dm755 packaging/files/initramfs-hook "$root/usr/share/initramfs-tools/hooks/ngfw"
 install -Dm755 packaging/files/initramfs-trial "$root/usr/share/initramfs-tools/scripts/init-top/ngfw"
@@ -68,12 +70,12 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, dbus, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, dbus, nut-server, modemmanager, polkitd, usb-modeswitch, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
  Runs a Debian machine as a firewall: zones, policies, shared address objects,
- NAT, VPN, VLANs, bridges, tunnels, PPPoE, routing protocols, DHCP, DNS, time,
+ NAT, VPN, VLANs, bridges, tunnels, PPPoE, mobile connections, routing protocols, DHCP, DNS, time,
  reverse proxy and certificates.
  .
  Installing the package changes nothing on the network of the machine until
@@ -89,9 +91,11 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		for unit in haproxy snmpd unbound igmpproxy; do
-			systemctl disable --now "$unit.service" || true
+		for unit in haproxy.service snmpd.service unbound.service igmpproxy.service conntrackd.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target; do
+			systemctl disable --now "$unit" || true
 		done
+		# ngfwd starts this one again when it has a modem to look after.
+		systemctl disable ModemManager.service || true
 	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service

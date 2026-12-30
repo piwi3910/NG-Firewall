@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/accelerate"
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
@@ -22,6 +23,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
@@ -29,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -38,6 +41,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
+	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -59,8 +63,12 @@ type Server struct {
 	assistant *assistant.Manager
 	// Sdwan measures the internet lines and chooses between them.
 	Sdwan *sdwan.Manager
+	// Acceleration knows the proxy for connections to other sites.
+	Acceleration *accelerate.Manager
 	// Central follows a central server, or is one.
 	Central *central.Manager
+	// Cluster works with a second firewall.
+	Cluster *cluster.Manager
 	// Bastion lets users reach servers with SSH.
 	Bastion *broker.Broker
 	// Traffic is the log of decisions and alerts.
@@ -73,6 +81,10 @@ type Server struct {
 	Ips *ips.Manager
 	// DnsFilter gives the DNS filter its settings and shows its screens.
 	DnsFilter *dnsfilter.Manager
+	// Mobile runs the 4G and 5G connections.
+	Mobile *mobile.Manager
+	// Ups watches the battery backup.
+	Ups *ups.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
 	telemetry  *telemetry.Manager

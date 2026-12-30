@@ -20,6 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ctmark"
 )
 
 const (
@@ -86,7 +87,7 @@ type Proxy struct {
 
 	// These differ in tests, which have no firewall rules.
 	original func(*net.TCPConn) (netip.AddrPort, error)
-	marks    func(from, to netip.AddrPort) (marks, error)
+	marks    func(from, to netip.AddrPort) (ctmark.Marks, error)
 	through  func(ctx context.Context, from, to netip.AddrPort, mark uint32) (client, server *net.TCPConn, err error)
 }
 
@@ -98,7 +99,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	}
 	p := &Proxy{
 		slots: make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
-		reports: make(chan Report, maxReports), original: originalDest, marks: connectionMarks,
+		reports: make(chan Report, maxReports), original: originalDest, marks: ctmark.Of,
 	}
 	p.buffers.New = func() any { b := make([]byte, bufferSize); return &b }
 	p.through = p.kernel
@@ -287,7 +288,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	}
 	set := p.settings.Load()
 	ctx := context.Background()
-	var m marks
+	var m ctmark.Marks
 	if set.WayMask != 0 || len(set.Policies) > 0 {
 		if m, err = p.marks(from, to); err != nil {
 			// Without them the connection could leave the wrong way, or go

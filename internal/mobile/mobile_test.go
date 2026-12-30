@@ -1,0 +1,76 @@
+package mobile
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/godbus/dbus/v5"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+func TestDefaults(t *testing.T) {
+	all, live, err := defaults([]byte(`[{"dst":"default","gateway":"203.0.113.1","dev":"eth0","flags":["linkdown"]},
+		{"dst":"default","dev":"ppp0","flags":[]},{"dst":"default","dev":"wwan0","metric":200000,"flags":[]},
+		{"dst":"default","nexthops":[{"dev":"eth1","flags":["dead","linkdown"]},{"dev":"eth2","flags":[]}]}]`), []string{"wwan0"})
+	if err != nil || !slices.Equal(all, []string{"eth0", "ppp0", "eth1", "eth2"}) || !slices.Equal(live, []string{"ppp0", "eth2"}) {
+		t.Error(all, live, err)
+	}
+	if all, live, err := defaults([]byte("[]"), nil); err != nil || len(all)+len(live) > 0 {
+		t.Error(all, live, err)
+	}
+}
+
+func TestModem(t *testing.T) {
+	m := modem{modem: props{
+		"State":              dbus.MakeVariant(int32(11)),
+		"Ports":              dbus.MakeVariant([][]any{{"cdc-wdm0", uint32(6)}, {"wwan0", uint32(2)}, {"ttyUSB0", uint32(3)}}),
+		"Manufacturer":       dbus.MakeVariant("Quectel"),
+		"Model":              dbus.MakeVariant("RM520N"),
+		"AccessTechnologies": dbus.MakeVariant(uint32(1<<14 | 1<<15)),
+		"SignalQuality":      dbus.MakeVariant([]any{uint32(64), true}),
+	}, gpp: props{"OperatorName": dbus.MakeVariant("du")}}
+	if !m.has("wwan0") || m.has("ttyUSB0") || m.has("wwan1") {
+		t.Error("ports")
+	}
+	var s api.MobileStatus
+	m.describe(&s)
+	if *s.Model != "Quectel RM520N" || *s.Operator != "du" || *s.Technology != "5G" || *s.SignalPercent != 64 {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestBearer(t *testing.T) {
+	ip := func(method uint32) props {
+		return props{"Interface": dbus.MakeVariant("wwan0"), "Ip4Config": dbus.MakeVariant(props{
+			"method": dbus.MakeVariant(method), "address": dbus.MakeVariant("10.1.2.3"), "prefix": dbus.MakeVariant(uint32(29)), "mtu": dbus.MakeVariant(uint32(1500))})}
+	}
+	if b, err := read(ip(methodStatic), "wwan0"); err != nil || b != (bearer{"10.1.2.3/29", 1500}) {
+		t.Error(b, err)
+	}
+	if _, err := read(ip(3), "wwan0"); err == nil {
+		t.Error("DHCP is not supported")
+	}
+	if _, err := read(ip(methodStatic), "wwan1"); err == nil {
+		t.Error("another interface")
+	}
+}
+
+// A card must never lose its last tries to this program.
+func TestPin(t *testing.T) {
+	m := func(lock, tries uint32) modem {
+		return modem{modem: props{"UnlockRequired": dbus.MakeVariant(lock), "UnlockRetries": dbus.MakeVariant(map[uint32]uint32{lockPIN: tries})}}
+	}
+	for name, x := range map[string]struct {
+		m            modem
+		pin, refused string
+	}{
+		"two tries left": {m(lockPIN, 2), "1234", ""}, "refused before": {m(lockPIN, 3), "1234", "1234"},
+		"no PIN": {m(lockPIN, 3), "", ""}, "PUK": {m(lockPUK, 0), "1234", ""},
+	} {
+		// Without a bus, sending would panic.
+		if err := unlock(t.Context(), nil, x.m, x.pin, x.refused); err == nil {
+			t.Error(name)
+		}
+	}
+}

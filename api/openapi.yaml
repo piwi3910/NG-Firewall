@@ -26,6 +26,7 @@ tags:
   - name: configuration
   - name: status
   - name: central
+  - name: cluster
 paths:
   /setup:
     get:
@@ -538,6 +539,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SdwanStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/acceleration:
+    get:
+      operationId: getAccelerationStatus
+      tags: [status]
+      summary: Accelerated connections to other sites
+      responses:
+        '200':
+          description: Acceleration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccelerationStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/monitors:
     get:
       operationId: getMonitorStatus
@@ -687,6 +700,46 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/mobile:
+    get:
+      operationId: getMobileStatus
+      tags: [status]
+      summary: Mobile connections and their modems
+      responses:
+        '200':
+          description: Mobile connections
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MobileStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ups:
+    get:
+      operationId: getUpsStatus
+      tags: [status]
+      summary: State of the UPS
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpsStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/lldp:
+    get:
+      operationId: getLinkNeighbors
+      tags: [status]
+      summary: Switches and devices that say who they are on the ports with LLDP
+      responses:
+        '200':
+          description: Neighbors
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LinkNeighbor' }
+        default: { $ref: '#/components/responses/Error' }
   /status/central:
     get:
       operationId: getCentralStatus
@@ -755,6 +808,106 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/CentralPreview' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/cluster:
+    get:
+      operationId: getClusterStatus
+      tags: [status]
+      summary: The firewalls of the cluster, and which of them does what
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClusterStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster:
+    post:
+      operationId: createCluster
+      tags: [cluster]
+      summary: Make this firewall the first member of a cluster
+      description: Works at once, without a commit. The firewall keeps its configuration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterCreate' }
+      responses:
+        '204': { description: Made }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/invitations:
+    post:
+      operationId: inviteMember
+      tags: [cluster]
+      summary: Make a code with which a second firewall joins the cluster
+      description: The code works once, for one hour, and only through the cable between the two.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterInvitation' }
+      responses:
+        '200':
+          description: The code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClusterCode' }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/join:
+    post:
+      operationId: joinCluster
+      tags: [cluster]
+      summary: Join a cluster
+      description: |
+        Works at once, without a commit. The configuration of the cluster replaces the one of this
+        firewall, which stays in the history. Both must have network ports with the same names.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterJoin' }
+      responses:
+        '204': { description: Joined }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/leave:
+    post:
+      operationId: leaveCluster
+      tags: [cluster]
+      summary: End the cluster on this firewall
+      description: |
+        For the last member, or for one that was removed. A removed one has the same addresses as the
+        cluster from then on, so disconnect it or change them first.
+      responses:
+        '204': { description: Left }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/members/{name}:
+    delete:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      operationId: removeMember
+      tags: [cluster]
+      summary: Remove a member from the cluster
+      description: Works at once, without a commit. The other member takes over its work first.
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/members/{name}/standby:
+    put:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      operationId: setStandby
+      tags: [cluster]
+      summary: Take all work away from a member, or let it work again
+      description: |
+        For an update or repair. It ends when the member restarts. A member on standby still takes
+        over when the other one fails.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterStandby' }
+      responses:
+        '204': { description: Done }
         default: { $ref: '#/components/responses/Error' }
   /status/bastion:
     get:
@@ -1172,6 +1325,99 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/container-data:
+    get:
+      operationId: getContainerData
+      tags: [status]
+      summary: Data that containers keep on this firewall
+      description: The data of a container stays when the container is deleted.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContainerData' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/container-data/{name}:
+    delete:
+      operationId: deleteContainerData
+      tags: [status]
+      summary: Delete the data of a container that is gone
+      description: This cannot be undone. The container must be missing in the running configuration and in the draft.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Error' }
+  /container-apps:
+    get:
+      operationId: getContainerApps
+      tags: [status]
+      summary: Ready-made apps that can run as containers
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContainerApp' }
+        default: { $ref: '#/components/responses/Error' }
+  /container-apps/{app}/install:
+    post:
+      operationId: installContainerApp
+      tags: [configuration]
+      summary: Add an app to the draft
+      description: |
+        Adds the containers of the app, and what else was asked for, to the draft. The app is
+        downloaded and starts once the draft is committed.
+      parameters:
+        - { name: app, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstallRequest' }
+      responses:
+        '200':
+          description: The draft with the app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstalledApp' }
+        default: { $ref: '#/components/responses/Error' }
+  /installed-apps/{name}:
+    delete:
+      operationId: removeInstalledApp
+      tags: [configuration]
+      summary: Take an app out of the draft
+      description: |
+        Removes its containers, and the policies, services and address object that installing it
+        made, unless something else uses them. Its data stays until it is deleted.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
+      responses:
+        '200':
+          description: The draft without the app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /installed-apps/{name}/update:
+    post:
+      operationId: updateInstalledApp
+      tags: [configuration]
+      summary: Bring an app in the draft to the version of the catalogue
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
+      responses:
+        '200':
+          description: The draft with the newer version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
         default: { $ref: '#/components/responses/Error' }
   /threat-feeds:
     get:
@@ -2133,6 +2379,79 @@ components:
         restarts: { type: integer }
         memoryBytes: { type: integer, format: int64 }
         cpuPercent: { type: number, format: double }
+        app: { type: string, description: App of the catalogue that it belongs to }
+        web: { type: string, description: Where to open the app }
+        newer: { type: string, description: Newer version in the catalogue }
+    ContainerData:
+      type: object
+      required: [name, bytes, inUse]
+      properties:
+        name: { type: string, description: Name of the container }
+        bytes: { type: integer, format: int64 }
+        inUse: { type: boolean, description: The container is in the running configuration or in the draft }
+    ContainerApp:
+      type: object
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        category: { type: string }
+        about: { type: string }
+        website: { type: string }
+        license: { type: string }
+        source: { type: string, description: Who makes the image }
+        terms:
+          type: array
+          description: What has to be accepted before it is installed
+          items: { $ref: '#/components/schemas/AppTerms' }
+        after: { type: string, description: What to know or do once it runs }
+        version: { type: string }
+        memoryMb: { type: integer, description: Most memory it may use }
+        ports: { type: array, items: { type: string }, description: 'Ports that its users and devices need, such as tcp/443' }
+        settings:
+          type: array
+          items: { $ref: '#/components/schemas/AppSetting' }
+        problem: { type: string, description: Why it cannot run on this firewall }
+        warning: { type: string, description: What could go wrong on this firewall }
+    AppTerms:
+      type: object
+      required: [title, url]
+      properties:
+        title: { type: string }
+        url: { type: string }
+    AppSetting:
+      type: object
+      required: [name, title, required, secret]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        help: { type: string }
+        placeholder: { type: string }
+        required: { type: boolean }
+        secret: { type: boolean }
+    InstallRequest:
+      type: object
+      properties:
+        name: { type: string, description: Name of the container. Empty means the name of the app }
+        interface: { type: string, description: 'Bridge that connects it. Empty makes a new network for apps, or uses the one made before' }
+        address: { type: string, description: Address of the app. Empty means a free one }
+        from:
+          type: array
+          description: Zones whose devices may open it. A policy is added for each
+          items: { type: string }
+        settings:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerSetting' }
+        acceptTerms: { type: boolean, description: The person accepts the terms that the app lists }
+    InstalledApp:
+      type: object
+      required: [draft, name, address, notes]
+      properties:
+        draft: { $ref: '#/components/schemas/Draft' }
+        name: { type: string }
+        address: { type: string }
+        web: { type: string, description: Where to open it }
+        notes: { type: array, items: { type: string }, description: What to know or do next }
     IpsStatus:
       type: object
       required: [engines, sources]
@@ -2432,6 +2751,14 @@ components:
           x-ref: [interfaces]
           description: Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
           items: { $ref: '#/components/schemas/Shaping' }
+        deviceLimits:
+          type: array
+          x-cli-name: device-limit
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Most speed that each device may use. The first match decides
+          items: { $ref: '#/components/schemas/DeviceLimit' }
+        ups: { $ref: '#/components/schemas/Ups' }
         dynamicDns:
           type: array
           x-cli-name: dynamic-dns
@@ -2511,6 +2838,106 @@ components:
           description: Servers that users reach through the SSH bastion
           items: { $ref: '#/components/schemas/SshServer' }
         central: { $ref: '#/components/schemas/Central' }
+        cluster: { $ref: '#/components/schemas/Cluster' }
+    Cluster:
+      type: object
+      description: |
+        Two firewalls that act as one. Both have this same configuration, and each address of the
+        interfaces is on one of them at a time
+      properties:
+        link:
+          type: string
+          x-ref: [interfaces]
+          description: Network port with a cable to the other member. Use it for nothing else
+        secret: { type: string, format: password, description: With this the members recognise each other. The cluster makes it }
+        failback:
+          type: boolean
+          description: |
+            Whether a member takes its work back after it returns. Empty means that it does when both members
+            have work of their own (active/active), and otherwise does not (active/backup)
+        members:
+          type: array
+          x-cli-name: member
+          x-cli-key: name
+          x-cli-ordered: true
+          description: The firewalls. The first one does all work that is not given to the other. Add the second one with the invite command or in the web interface
+          items: { $ref: '#/components/schemas/ClusterMember' }
+    ClusterMember:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        key: { type: string, description: Fingerprint that the firewall proves to have. Set when it joins }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-ref: [interfaces]
+          description: Interfaces that this member serves while both work, for active/active. Everything else belongs to the first member
+          items: { type: string }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: |
+            Single addresses that this member has while both work, such as 203.0.113.3/24. They must be on an
+            interface. With a public address for each member, both use the same internet line
+          items: { type: string }
+    ClusterCreate:
+      type: object
+      required: [name, link]
+      properties:
+        name: { type: string, description: Name for this firewall in the cluster }
+        link: { type: string, description: Network port with the cable to the other firewall }
+    ClusterInvitation:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name for the second firewall. With the name of a member, the new one takes its place }
+    ClusterCode:
+      type: object
+      required: [code, expires]
+      properties:
+        code: { type: string, description: Works once }
+        expires: { type: string, format: date-time }
+    ClusterJoin:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: The code that the first firewall made }
+    ClusterStandby:
+      type: object
+      required: [standby]
+      properties:
+        standby: { type: boolean }
+    ClusterStatus:
+      type: object
+      required: [members]
+      properties:
+        self: { type: string, description: Name of the member that answers. Missing when there is no cluster or when it was removed from it }
+        removed: { type: boolean, description: This firewall was removed from the cluster and has no addresses }
+        problem: { type: string, description: What keeps the cluster from working }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/ClusterMemberStatus' }
+    ClusterMemberStatus:
+      type: object
+      required: [name, online, inSync, standby, active, failedPorts]
+      properties:
+        name: { type: string }
+        online: { type: boolean }
+        lastContact: { type: string, format: date-time }
+        softwareVersion: { type: string }
+        inSync: { type: boolean, description: Has the configuration of the cluster }
+        refused: { type: string, description: Why it does not have it }
+        fault: { type: string, description: Why its configuration is not fully in force }
+        standby: { type: boolean, description: An administrator took its work away }
+        active:
+          type: array
+          description: Interfaces and single addresses that it serves now
+          items: { type: string }
+        failedPorts:
+          type: array
+          description: Network ports without a connection
+          items: { type: string }
     Central:
       type: object
       description: Central management. A server gives shared configurations to other firewalls, a client follows a server
@@ -2575,7 +3002,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central]
+          x-cli-omit: [system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -2671,6 +3098,7 @@ components:
         name: { type: string, description: 'Name to sign in with. Letters, digits, dot, dash, underscore and @' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this user everywhere }
+        expires: { type: string, description: 'Last moment this user is let in, such as 2027-12-31T00:00:00Z. After it the user is refused everywhere. Empty means no end' }
         role: { $ref: '#/components/schemas/Role' }
         email: { type: string, description: Address this user has at an outside sign-in service }
         password:
@@ -2948,13 +3376,13 @@ components:
       type: object
       required: [name, type, mode]
       properties:
-        name: { type: string, description: 'Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface' }
+        name: { type: string, description: 'Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface' }
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, bond, gre, ipip, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
+          enum: [ethernet, vlan, bridge, pppoe, bond, mobile, gre, ipip, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
           default: ethernet
-          description: 'A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels'
+          description: 'A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels'
         parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
         vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
         members:
@@ -2963,21 +3391,23 @@ components:
           x-ref: [interfaces]
           description: Interfaces joined by this bridge or bond
           items: { type: string }
-        username: { type: string, description: PPPoE user name from the internet provider }
+        username: { type: string, description: User name from the provider for PPPoE or mobile }
         password:
           type: string
           format: password
-          description: PPPoE password. Reads return ******** and sending that back keeps the stored password
+          description: Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
         mode:
           type: string
           enum: [static, dhcp, none]
           default: static
-          description: How the interface gets its address. Use none for bridge members and PPPoE
+          description: How the interface gets its address. Use none for bridge members, PPPoE and mobile
         addresses:
           type: array
           x-cli-name: address
           description: Address with prefix length, such as 192.168.1.1/24
           items: { type: string }
+        mobile: { $ref: '#/components/schemas/MobileSettings' }
+        lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
         tunnel: { $ref: '#/components/schemas/Tunnel' }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
         bondMode:
@@ -3072,6 +3502,7 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this peer without deleting it }
+        expires: { type: string, description: 'Last moment this peer may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
         user: { type: string, x-ref: [users], description: User this device belongs to. A disabled user loses access }
         publicKey: { type: string, default: '', x-cli-name: public-key, description: Public key of the peer }
         presharedKey: { type: string, format: password, x-cli-name: preshared-key, description: Optional secret that both sides share }
@@ -3122,6 +3553,7 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this client without deleting it }
+        expires: { type: string, description: 'Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
         user: { type: string, x-ref: [users], description: User this client belongs to. A disabled user loses access }
         password: { type: string, format: password, description: VPN password. Made by the firewall when empty. Not the password for signing in to the firewall }
     Zone:
@@ -3364,6 +3796,7 @@ components:
           x-cli-key: name
           description: All sites, this one too. The list is the same on every firewall
           items: { $ref: '#/components/schemas/SdwanSite' }
+        acceleration: { $ref: '#/components/schemas/Acceleration' }
         port: { type: integer, minimum: 1024, maximum: 65400, description: First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 }
         intervalMs: { type: integer, minimum: 100, maximum: 60000, x-cli-name: interval-ms, description: Time between two measurements in milliseconds. Empty means 500 }
         failures: { type: integer, minimum: 2, maximum: 100, description: 'Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5' }
@@ -3417,6 +3850,57 @@ components:
       properties:
         number: { type: string, description: 'Number of the line, from 1 to 4' }
         address: { type: string, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
+    Acceleration:
+      type: object
+      description: |
+        Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+        firewalls need it. Policies decide what may pass, as always
+      properties:
+        enabled: { type: boolean, description: Accelerate connections to and from sites that do this too }
+        uncompressed: { type: boolean, description: Do not compress what this site sends. Saves processor time on fast lines }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Accelerate only these services. Empty means all TCP connections
+          items: { type: string }
+        exceptServices:
+          type: array
+          x-cli-name: except-service
+          x-ref: [services]
+          description: Services to leave alone
+          items: { type: string }
+        exceptAddresses:
+          type: array
+          x-cli-name: except-address
+          x-ref: [addresses]
+          description: Address objects whose connections to leave alone, on either side
+          items: { type: string }
+    AccelerationStatus:
+      type: object
+      required: [enabled, running, sites, connections, total, sent, received]
+      properties:
+        enabled: { type: boolean }
+        running: { type: boolean, description: False means connections pass without acceleration }
+        sites:
+          type: array
+          items: { $ref: '#/components/schemas/AccelerationSite' }
+        connections: { type: integer, description: Accelerated now }
+        total: { type: integer, format: int64, description: Accelerated since the start }
+        sent: { $ref: '#/components/schemas/AccelerationTraffic' }
+        received: { $ref: '#/components/schemas/AccelerationTraffic' }
+    AccelerationSite:
+      type: object
+      required: [name, ready]
+      properties:
+        name: { type: string }
+        ready: { type: boolean, description: False when that firewall does not accelerate or cannot be reached }
+    AccelerationTraffic:
+      type: object
+      required: [bytes, onLine]
+      properties:
+        bytes: { type: integer, format: int64, description: What programs sent }
+        onLine: { type: integer, format: int64, description: What of it went over the line }
     SdwanStatus:
       type: object
       required: [lines, tunnels, choices]
@@ -3652,8 +4136,8 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not test. A disabled monitor counts as up }
-        type: { type: string, enum: [ping, tcp, http, dns], default: ping, description: Kind of test }
-        target: { type: string, default: '', description: 'Host to reach, URL for http, or name to look up for dns' }
+        type: { type: string, enum: [ping, tcp, http, dns, ups], default: ping, description: Kind of test. Ups is down while the UPS runs on its battery }
+        target: { type: string, default: '', description: 'Host to reach, URL for http, or name to look up for dns. Not for ups' }
         port: { type: integer, minimum: 1, maximum: 65535, description: Port for tcp }
         interface: { type: string, x-ref: [interfaces], description: Send the test out of this interface. Empty follows the routes }
         intervalSeconds: { type: integer, x-cli-name: interval, minimum: 2, maximum: 86400, description: Time between tests in seconds. Empty means 10 }
@@ -3683,7 +4167,7 @@ components:
           description: What to do
         text: { type: string, description: Extra text for alert and webhook }
         url: { type: string, format: password, description: Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key }
-        interface: { type: string, x-ref: [interfaces], description: PPPoE or DHCP interface to reconnect }
+        interface: { type: string, x-ref: [interfaces], description: 'PPPoE, mobile or DHCP interface to reconnect' }
         object: { type: string, x-ref: [addresses], description: Dynamic address object to change }
         address: { type: string, description: 'Host, network or range to add to or remove from the object' }
     Schedule:
@@ -3842,6 +4326,114 @@ components:
         uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
         overhead: { type: integer, minimum: -64, maximum: 256, description: Bytes the line adds to each packet. The default of 44 is safe for all common lines }
         disabled: { type: boolean, description: Turn off without deleting }
+    DeviceLimit:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Turn off without deleting }
+        devices:
+          type: array
+          x-cli-name: device
+          x-ref: [devices]
+          description: Devices to limit. A device in several limits follows the first one
+          items: { type: string }
+        addresses:
+          type: array
+          x-cli-name: address
+          x-ref: [addresses]
+          description: Address objects whose addresses to limit, each on its own
+          items: { type: string }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones where every device is limited, such as a guest network
+          items: { type: string }
+        with:
+          type: array
+          x-ref: [zones]
+          description: Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall
+          items: { type: string }
+        downloadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: download-mbit, description: 'Speed a device can receive with, in Mbit/s. Empty is not limited' }
+        uploadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: upload-mbit, description: 'Speed a device can send with, in Mbit/s. Empty is not limited' }
+    Ups:
+      type: object
+      description: Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty
+      properties:
+        connection:
+          type: string
+          enum: [usb, network]
+          description: Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+        driver:
+          type: string
+          enum: [usbhid-ups, nutdrv_qx]
+          default: usbhid-ups
+          description: Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
+        server: { type: string, description: 'Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out' }
+        name: { type: string, description: Name of the UPS at that machine. Empty means ups }
+        username: { type: string, description: User name at that machine. Often not needed }
+        password:
+          type: string
+          format: password
+          description: Password at that machine
+        shutdownPercent: { type: integer, minimum: 0, maximum: 95, x-cli-name: shutdown-percent, description: Shut down when the battery has this much left or less. Empty means 20 }
+        shutdownMinutes: { type: integer, minimum: 0, maximum: 1440, x-cli-name: shutdown-minutes, description: Shut down when the battery lasts this long or shorter. Empty means 5 }
+        onlyWarn: { type: boolean, x-cli-name: only-warn, description: Never shut down, only warn }
+        keepOutlets: { type: boolean, x-cli-name: keep-outlets, description: 'Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too' }
+    MobileSettings:
+      type: object
+      description: Settings of a mobile connection (4G or 5G)
+      properties:
+        apn: { type: string, description: 'Access point name from the mobile provider, such as internet. Empty lets the modem choose' }
+        pin: { type: string, format: password, description: PIN of the SIM card. It is tried only while the card allows three tries }
+        roaming: { type: boolean, description: Also connect to other networks abroad. This can be expensive }
+        onDemand: { type: boolean, x-cli-name: on-demand, description: 'Connect only while the other internet connections are out. Uses no data before, and takes over about half a minute later' }
+        monitor: { type: string, x-ref: [monitors], description: 'Also take over while this monitor is down. Without it, the mobile connection takes over when no other connection has a link' }
+    MobileStatus:
+      type: object
+      required: [name, state, connected, active]
+      properties:
+        name: { type: string, description: Interface }
+        state: { type: string, description: 'What the modem does, such as connected, waiting or searching' }
+        connected: { type: boolean }
+        active: { type: boolean, description: Internet traffic goes over this connection now }
+        model: { type: string, description: Maker and model of the modem }
+        operator: { type: string, description: Mobile network }
+        technology: { type: string, description: 'Such as 4G or 5G' }
+        signalPercent: { type: integer }
+        address: { type: string }
+        error: { type: string, description: Why it does not work }
+    UpsStatus:
+      type: object
+      required: [configured, answers]
+      properties:
+        configured: { type: boolean, description: False when no UPS is set up }
+        answers: { type: boolean, description: The UPS gives its state }
+        onBattery: { type: boolean, description: The power is out }
+        batteryPercent: { type: integer }
+        runtimeSeconds: { type: integer, description: How long the battery lasts }
+        loadPercent: { type: integer }
+        inputVoltage: { type: number, format: double }
+        replaceBattery: { type: boolean, description: The UPS asks for a new battery }
+        model: { type: string, description: Maker and model }
+        shuttingDown: { type: boolean, description: The firewall is about to shut down }
+        error: { type: string, description: Why the UPS does not answer }
+    LinkNeighbor:
+      type: object
+      required: [interface]
+      properties:
+        interface: { type: string, description: Port of this firewall }
+        system: { type: string, description: Name of the switch or device at the other end }
+        systemDescription: { type: string }
+        port: { type: string, description: Port at the other end }
+        portDescription: { type: string }
+        address: { type: string, description: 'What the device calls itself, often its hardware address' }
+        kinds:
+          type: array
+          description: What it is, such as bridge or router
+          items: { type: string }
     DynamicDns:
       type: object
       required: [hostname, interface, provider]
@@ -3897,9 +4489,10 @@ components:
             a configuration that could not be applied, service is a service that stopped, commit is a new
             configuration, sign-in is repeated failed sign-ins, storage is a disk that
             fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+            power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
             threat is a device inside that tries to reach a dangerous address,
-            update is a newer version, or how a change to one ended
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, threat, update] }
+            update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, update, access] }
         url:
           type: string
           format: password
@@ -4181,7 +4774,9 @@ components:
         name: { type: string, description: 'Small letters, digits and dashes', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Stop this container. Its data is kept }
+        app: { type: string, description: 'App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app' }
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
+        user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
         address: { type: string, default: '', description: Free IPv4 address in the network of the bridge }
         environment:
@@ -4199,6 +4794,7 @@ components:
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
+        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerSetting:
       type: object

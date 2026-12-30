@@ -1,0 +1,12 @@
+[Unit]
+Description=NG Firewall administrator password from the card
+After=ngfwd.service
+RequiresMountsFor=/boot/efi
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/ngfw/board admin
+
+[Install]
+WantedBy=multi-user.target

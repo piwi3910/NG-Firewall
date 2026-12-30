@@ -339,6 +339,9 @@ func (v *checker) vrfs() {
 			if ifaces[i].Type == api.InterfaceTypePppoe {
 				v.add(p("interfaces"), "%s is a PPPoE connection, which works only in the main routing table", i)
 			}
+			if ifaces[i].Type == api.InterfaceTypeMobile {
+				v.add(p("interfaces"), "%s is a mobile connection, which works only in the main routing table", i)
+			}
 			if t := ifaces[i].Type; t == api.InterfaceTypeTailscale || t == api.InterfaceTypeCloudflared {
 				v.add(p("interfaces"), "%s works only in the main routing table", i)
 			}

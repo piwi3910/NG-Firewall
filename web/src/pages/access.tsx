@@ -3,7 +3,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
-import { Editor, type Field, Input, type Item } from "../form";
+import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 
 export const roles = [
@@ -48,6 +48,7 @@ export function Users() {
           columns={[
             nameColumn,
             roleColumn,
+            { head: "Ends", cell: (i) => (i.expires ? ended(i.expires) ? <Tag tone="warn">expired</Tag> : when(String(i.expires)) : "—") },
             {
               head: "Signs in with",
               cell: (i) => {
@@ -86,6 +87,7 @@ export function Users() {
                 { key: "key", label: "Public key", placeholder: "ssh-ed25519 AAAA…" },
               ],
             },
+            { ...expiresField, help: "For a guest. After this time the user is refused everywhere. Empty means no end" },
             { key: "disabled", label: "Turn off this user", type: "check" },
           ]}
         >

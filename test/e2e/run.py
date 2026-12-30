@@ -68,16 +68,16 @@ def api_text(path):
     return c.getresponse().read().decode()
 
 
-def edit(change):
-    d = api("GET", "/config/draft")
+def edit(change, run="run"):
+    d = api("GET", "/config/draft", run=run)
     change(d["config"])
-    return api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]})
+    return api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]}, run=run)
 
 
-def commit(change, **kw):
-    d = edit(change)
+def commit(change, run="run", **kw):
+    d = edit(change, run)
     assert not d["problems"], d["problems"]
-    return api("POST", "/config/commit", {"revision": d["revision"], **kw})
+    return api("POST", "/config/commit", {"revision": d["revision"], **kw}, run=run)
 
 
 def reaches(ns, addr, port=80, udp=False, timeout=2):
@@ -142,7 +142,7 @@ def has_flowtable():
 
 
 # ---- the network ----
-NS = ["fw", "wan", "lan", "guest", "road", "branch", "office"]
+NS = ["fw", "wan", "lan", "guest", "road", "branch", "office", "m1", "m2", "switch", "net", "pc1", "pc2", "hub"]
 
 
 def setup():
@@ -213,7 +213,15 @@ def t_basic():
     plain.update(api("GET", "/config/running"))
     # The first commit brings the links up, which takes a moment.
     wait(lambda: pings("lan", "203.0.113.1"), "the first connection", 10)
+    # This first connection got no answer now and then, so what happens to it is recorded.
+    dump = spawn(["timeout", "20", "tcpdump", "-lnni", "any", "tcp port 80 or arp"], "fw", "first-connection")
+    time.sleep(0.5)
     seen = seen_as("lan", "203.0.113.1", 80)
+    if seen != "203.0.113.2":
+        print("---- the first connection\n" + sh("conntrack -L", "fw", check=False).stdout, sh("ss -tan", "wan").stdout, "and again:", repr(seen_as("lan", "203.0.113.1", 80)), flush=True)
+        time.sleep(0.5)
+        print(open(f"{tmp}/first-connection.log").read(), flush=True)
+    dump.terminate()
     assert seen == "203.0.113.2", f"no source NAT, the sender is {seen!r}"
     assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
     assert not reaches("wan", "192.168.1.10") and not reaches("wan", "2001:db8:2::10")
@@ -550,8 +558,8 @@ def t_central():
         assert not reaches("branch", "203.0.113.2", 443), "central access opened the web interface too"
         api("POST", "/central/join", {"code": code}, run="run2")
 
-        def branch_state():
-            return api("GET", "/status/central")["firewalls"][0]
+        def branch_state():  # a server that just started has no list yet
+            return (api("GET", "/status/central")["firewalls"] or [{"connected": False, "inSync": False}])[0]
         wait(lambda: branch_state()["inSync"], "the shared policy", 30)
         assert not reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the shared policy is not in force"
         assert reaches("lan", "203.0.113.1"), "it is in force on the server too"
@@ -678,6 +686,264 @@ def t_bastion():
         service.terminate(); host.terminate()
         commit(lambda c: (c.pop("bastion"), c.pop("sshServers")))
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/bastion.env") and not reaches("guest", "192.168.20.1", 2222, timeout=1)
+
+
+class Talk:
+    """A connection that says something now and then."""
+    def __init__(self, ns, addr, port, first=b""):
+        self.p = subprocess.Popen(["ip", "netns", "exec", ns, sys.executable, "-uc",
+            f"import socket,sys\nc=socket.create_connection(('{addr}',{port}));c.settimeout(20)\nc.sendall({first!r});n=0\nwhile n<{len(first)}: n+=len(c.recv(99))\nfor l in sys.stdin:\n c.sendall(b'x')\n try: print(c.recv(1).decode())\n except Exception as e: print('dead',e)"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        procs.append(self.p)
+        self.check()
+
+    def check(self):
+        """Says something and returns how long the answer took."""
+        t = time.time()
+        self.p.stdin.write("\n"); self.p.stdin.flush()
+        r = self.p.stdout.readline().strip()
+        assert r == "x", "the connection broke: " + r
+        return time.time() - t
+
+
+def start_member(m):
+    os.environ["NGFW_CLUSTER_SETTLE"] = "5s"
+    dirs = ["-state", f"{tmp}/state-{m}", "-run", f"{tmp}/run-{m}", "-root", f"{tmp}/root-{m}"]
+    d = spawn([args.ngfwd, *dirs, "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1,x2,c0"], m, "ngfwd-" + m)
+    wait(lambda: ready("run-" + m), m, 60)
+    return d, spawn([args.ngfwd, "-cluster", *dirs], m, "failover-" + m)
+
+
+def cluster_features(talk, power, both, everything, ps):
+    """What the second member does now goes to the first one."""
+    before = api("GET", "/config/running", run="run-m2")
+    private, public = {}, {}
+    for n in ("m", "net"):
+        private[n] = sh("wg genkey").stdout.strip()
+        public[n] = sh(f"echo {private[n]} | wg pubkey").stdout.strip()
+    def f(c):
+        add_tunnel(c, {"name": "wg0", "type": "wireguard", "mode": "static", "addresses": ["10.8.0.1/24"], "wireguard": {
+            "privateKey": private["m"], "listenPort": 51821, "peers": [{"name": "net", "publicKey": public["net"], "networks": ["10.8.0.2/32"]}]}})
+        c["services"] += [{"name": "second-way", "protocol": "tcp", "ports": ["7001"]}, {"name": "any-app", "protocol": "tcp", "ports": ["7002"]}]
+        out = {"from": "inside", "to": "outside", "services": ["any-app"]}
+        c["policies"][:0] = [out | {"name": "ssh-only", "apps": ["ssh"], "action": "allow"}, out | {"name": "no-other-app", "action": "deny"},
+                             {"name": "vpn-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"}]
+        c["policyRoutes"] = [{"name": "another-way", "from": "inside", "services": ["second-way"], "gateway": "192.0.2.9"}]
+    commit(f, "run-m2")
+    for m in ("m1", "m2"):
+        wait(lambda: os.path.exists(f"{tmp}/root-{m}/etc/ngfw/generated/apps.json") and not sh("ip link show wg0", m, check=False).returncode, "the new configuration")
+        sh("ip link set wg0 up", m)  # what networkd does, also with the lookup rules
+        for rule in open(f"{tmp}/root-{m}/etc/systemd/network/10-ngfw-x0.network").read().split("[RoutingPolicyRule]")[1:]:
+            r = dict(l.split("=", 1) for l in rule.split("[")[0].split() if "=" in l)
+            sh(f"ip -4 rule add priority {r['Priority']} table {r['Table']}" + (f" fwmark {r['FirewallMark']}" if "FirewallMark" in r else "")
+               + (f" oif {r['OutgoingInterface']}" if "OutgoingInterface" in r else "") + (f" suppress_prefixlength {r['SuppressPrefixLength']}" if "SuppressPrefixLength" in r else ""), m)
+        ps.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root-{m}/etc/ngfw/generated/apps.json"], m, f"apps-{m}"))
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", m, check=False).stdout.splitlines()) == 2, "the classifier")
+    sh("ip link add wgn type wireguard", "net"); sh("ip addr add 10.8.0.2/24 dev wgn", "net")
+    sh(f"echo {private['net']} >{tmp}/wgn.key; ip netns exec net wg set wgn private-key {tmp}/wgn.key peer {public['m']} endpoint 192.0.2.2:51821 allowed-ips 10.8.0.0/24,192.168.60.0/24")
+    sh("ip link set wgn up", "net"); sh("ip route add 192.168.60.0/24 dev wgn", "net")
+    peers = lambda: [bool(sh("wg show wg0 peers", m).stdout.strip()) for m in ("m1", "m2")]
+    wait(lambda: seen_as("net", "192.168.60.10", 80) == "10.8.0.2", "the tunnel", 20)
+    assert peers() == [False, True], peers()
+    hello = b"SSH-2.0-test\r\n"
+    way = Talk("pc1", "198.51.100.7", 7001)
+    ssh = Talk("pc1", "198.51.100.7", 7002, hello)
+    assert not reaches("pc1", "192.0.2.1", 7001), "the second way is not another one"
+    def other_app():
+        try:
+            Talk("pc1", "198.51.100.7", 7002, b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+        except (AssertionError, BrokenPipeError):
+            return True
+    time.sleep(1)
+    power("m2", False)
+    for what, t in (("a connection with a policy route", way), ("a connection allowed for its app", ssh), ("an older one", talk)):
+        gap = t.check()
+        assert gap < 7, (what, gap)
+    assert reaches("pc1", "198.51.100.7", 7001), "the policy route does not work on the first member"
+    t = time.time()
+    wait(lambda: seen_as("net", "192.168.60.10", 80) == "10.8.0.2", "the tunnel on the first member", 40)
+    print(f"     the tunnel was back {time.time() - t:.0f} s after the connections", flush=True)
+    Talk("pc1", "198.51.100.7", 7002, hello)
+    assert other_app(), "another app got through"
+    power("m2", True)
+    wait(lambda: peers() == [True, False], "the second member to leave the tunnel alone", 30)
+    way.check(); ssh.check()
+    def g(c):
+        for k in ("interfaces", "zones", "services", "policies"):
+            c[k] = before[k]
+        c.pop("policyRoutes")
+    wait(both([*everything, "wg0"], []), "the first member to keep the work")
+    commit(g, "run-m1")
+    wait(lambda: sh("ip link show wg0", "m2", check=False).returncode, "the end of the tunnel on both")
+
+
+def cluster_central(both, everything, ps):
+    """The cluster is one firewall for a central server."""
+    sh("ip link add net-hub netns switch type veth peer name h0 netns hub"); sh("ip link set net-hub master br-x0 up", "switch")
+    sh("ip link add h1 type dummy", "hub"); sh("ip addr add 192.0.2.20/24 dev h0", "hub"); sh("ip link set h0 up", "hub")
+    ps.append(spawn([args.ngfwd, "-state", f"{tmp}/state-hub", "-run", f"{tmp}/run-hub", "-root", f"{tmp}/root-hub", "-listen", ":443", "-services=false", "-fast-path=false", "-ports", "h0,h1"], "hub", "ngfwd-hub"))
+    wait(lambda: ready("run-hub"), "the server", 60)
+    def f(c):
+        named(c["interfaces"], "h0").update(mode="static", addresses=["192.0.2.20/24"])
+        c["zones"][0].update(access=["central"])
+        c["central"] = {"role": "server", "addresses": ["192.0.2.20"], "shared": [{"name": "all", "all": True, "config": {
+            "policies": [{"name": "shared", "from": "inside", "to": "outside", "services": ["ping"], "action": "deny"}]}}]}
+    commit(f, "run-hub")
+    api("POST", "/central/join", {"code": api("POST", "/central/invitations", {"name": "cluster"}, run="run-hub")["code"]}, run="run-m1")
+    has = lambda service: all(any(p["name"] == "shared" and p["services"] == [service] for p in api("GET", "/config/running", run="run-" + m)["policies"]) for m in ("m1", "m2"))
+    versions = lambda: [len(api("GET", "/config/history", run="run-" + m)) for m in ("m1", "m2")]
+    def share(service):
+        n = versions()
+        commit(lambda c: c["central"]["shared"][0]["config"]["policies"][0].update(services=[service]), "run-hub")
+        wait(lambda: has(service), "the shared change on both", 30)
+        time.sleep(4)
+        assert has(service) and versions() == [x + 1 for x in n], (n, versions())
+    wait(lambda: has("ping"), "the shared policy on both", 30)
+    time.sleep(4)
+    share("dns")
+    api("PUT", "/cluster/members/m1/standby", {"standby": True}, run="run-m2")
+    wait(both([], everything), "the first member to hand over")
+    share("ping")
+    api("PUT", "/cluster/members/m1/standby", {"standby": False}, run="run-m2")
+    wait(both(["x0", "x1"], ["x2"]), "the first member to work again", 20)
+    api("POST", "/central/leave", run="run-m1")
+    wait(lambda: not api("GET", "/config/running", run="run-m2").get("central", {}).get("role") == "client", "both to leave the server")
+
+
+def t_cluster():
+    "two firewalls share the work, and connections go on when one fails"
+    # The switch joins the same ports of both members with what is behind them.
+    for port, peer, addrs, gw in [("x0", "net", ["192.0.2.1/24", "198.51.100.7/32"], None), ("x1", "pc1", ["192.168.60.10/24"], "192.168.60.1"),
+                                  ("x2", "pc2", ["192.168.61.10/24"], "192.168.61.1"), ("c0", None, [], None)]:
+        sh(f"ip link add br-{port} type bridge", "switch")
+        sh(f"ip link set br-{port} up", "switch")
+        for ns in ["m1", "m2"] + ([peer] if peer else []):
+            dev = "eth0" if ns == peer else port
+            sh(f"ip link add {ns}-{port} netns switch type veth peer name {dev} netns {ns}")
+            sh(f"ip link set {ns}-{port} master br-{port} up", "switch")
+            sh(f"ip link set {dev} up", ns)
+        for a in addrs:
+            sh(f"ip addr add {a} dev eth0", peer)
+        if gw:
+            sh(f"ip route add default via {gw}", peer)
+    for m in ("m1", "m2"):
+        sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1", m)
+        # Packets from the other member come through the cable, as in packaging/files/sysctl.conf.
+        sh("sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >$f; done'", m)
+    for port in (80, 8080):
+        listen("net", port, f"listen-net-{port}")
+    listen("pc1", 80, "listen-pc1")
+    # The switch itself is a second way to the internet. Port 7001 is only there.
+    sh("ip addr add 192.0.2.9/24 dev br-x0", "switch"); sh("ip addr add 198.51.100.7/32 dev lo", "switch"); sh("ip link set lo up", "switch")
+    for ns, port in [("net", 7000), ("switch", 7001), ("net", 7002)]:
+        spawn([sys.executable, "-c", "import socketserver\nclass H(socketserver.BaseRequestHandler):\n def handle(self):\n  while d:=self.request.recv(99): self.request.sendall(d)\n"
+               f"class S(socketserver.ThreadingTCPServer):\n allow_reuse_address=True; daemon_threads=True\nS(('0.0.0.0',{port}),H).serve_forever()"], ns, "echo")
+    ps = [*start_member("m1"), *start_member("m2")]
+    status = lambda m: api("GET", "/status/cluster", run="run-" + m)
+    work = lambda m: next(x["active"] for x in status(m)["members"] if x["name"] == m)
+    has = lambda m, a: f" {a}/" in sh("ip -4 addr show", m).stdout
+    def both(a, b):  # what each member serves
+        return lambda: work("m1") == a and work("m2") == b and [has(m, "192.168.61.1") for m in ("m1", "m2")] == ["x2" in a, "x2" in b]
+    synced = lambda: all(len(status(m)["members"]) == 2 and all(x["online"] and x["inSync"] for x in status(m)["members"]) for m in ("m1", "m2"))
+    def power(m, on):
+        # All at once, as a power failure does.
+        sh("printf '%s\\n' " + " ".join(f"'link set {m}-{port} {'up' if on else 'down'}'" for port in ("x0", "x1", "x2", "c0")) + " | ip netns exec switch ip -batch -")
+    everything = ["x0", "x1", "x2"]
+    try:
+        def base(c):
+            c["interfaces"] = [{"name": "x0", "type": "ethernet", "mode": "static", "addresses": ["192.0.2.2/24"]},
+                               {"name": "x1", "type": "ethernet", "mode": "static", "addresses": ["192.168.60.1/24"]},
+                               {"name": "x2", "type": "ethernet", "mode": "static", "addresses": ["192.168.61.1/24"]},
+                               {"name": "c0", "type": "ethernet", "mode": "none"}]
+            c["zones"] = [{"name": "outside", "interfaces": ["x0"]}, {"name": "inside", "interfaces": ["x1"], "access": ["https", "ping"]}, {"name": "second", "interfaces": ["x2"]}]
+            c["routes"] = [{"destination": "0.0.0.0/0", "gateway": "192.0.2.1"}]
+            c["dhcp"] = []
+            c["sourceNat"] = [{"name": "internet", "to": "outside"}]
+            c["services"] = (c.get("services") or []) + [{"name": "echo", "protocol": "tcp", "ports": ["7000"]}]
+            c["policies"] = [{"name": "one-out", "from": "inside", "to": "outside", "action": "allow"},
+                             {"name": "two-out", "from": "second", "to": "outside", "services": ["http", "echo"], "action": "allow"},
+                             {"name": "two-one", "from": "second", "to": "inside", "services": ["http"], "action": "allow"}]
+        commit(base, "run-m1")
+        api("POST", "/cluster", {"name": "m1", "link": "c0"}, run="run-m1")
+        wait(lambda: seen_as("pc1", "198.51.100.7", 80) == "192.0.2.2", "the first member", 15)
+        code = api("POST", "/cluster/invitations", {"name": "m2"}, run="run-m1")["code"]
+        api("POST", "/cluster/join", {"code": code}, run="run-m2")
+        api("POST", "/cluster/join", {"code": code}, want=(422,), run="run-m2")
+        wait(synced, "both members", 30)
+        wait(both(everything, []), "the first member to keep the work")
+        assert "serves x0" not in open(f"{tmp}/ngfwd-m2.log").read(), "both worked for a moment"
+        assert reaches("pc1", "192.168.60.1", 443), "the firewall cannot be managed"
+        assert not reaches("pc1", "192.168.60.1", 8445), "the port for members is open to all"
+
+        # A policy forbids new connections, so only a known one goes on.
+        talk = Talk("pc1", "198.51.100.7", 7000)
+        commit(lambda c: c["policies"].insert(0, {"name": "no-echo", "from": "inside", "to": "outside", "services": ["echo"], "action": "deny"}), "run-m2")
+        wait(lambda: api("GET", "/config/running", run="run-m1")["policies"][0]["name"] == "no-echo", "the change to reach the other member")
+        assert not reaches("pc1", "198.51.100.7", 7000)
+        talk.check()
+        time.sleep(1)
+
+        sh("ip link set m1-c0 down", "switch")
+        time.sleep(2.5)
+        assert both(everything, [])(), "a broken cable makes both work"
+        assert "cable" in status("m1").get("problem", ""), status("m1")
+        sh("ip link set m1-c0 up", "switch")
+        wait(synced, "the cable", 30)
+        time.sleep(2)
+
+        power("m1", False)
+        gap = talk.check()
+        print(f"     an idle connection answered {gap:.1f} s after the power failed", flush=True)
+        assert gap < 7, gap
+        wait(lambda: work("m2") == everything, "all of the work to move")
+        assert seen_as("pc1", "198.51.100.7", 80) == "192.0.2.2" and not reaches("pc1", "198.51.100.7", 7000)
+        commit(lambda c: c["system"].update(hostname="changed-apart"), "run-m2")
+        power("m1", True)
+        wait(synced, "the first member to come back", 30)
+        wait(both([], everything), "the first member to stay in reserve")
+        time.sleep(6)
+        assert both([], everything)() and api("GET", "/config/running", run="run-m1")["system"]["hostname"] == "changed-apart"
+        talk.check()
+
+        cluster_features(talk, power, both, everything, ps)
+
+        # Each member has a network now. The first one has the internet.
+        commit(lambda c: c["cluster"]["members"][1].update(interfaces=["x2"]), "run-m1")
+        wait(both(["x0", "x1"], ["x2"]), "both to work", 20)
+        talk.check()
+        assert seen_as("pc2", "198.51.100.7", 80) == "192.0.2.2", "no way across the cable"
+        assert not reaches("pc2", "198.51.100.7", 8080) and seen_as("pc2", "192.168.60.10", 80) == "192.168.61.10"
+        assert not reaches("pc1", "192.168.61.10", 80) and not pings("pc1", "192.168.61.10")
+        across = Talk("pc2", "198.51.100.7", 7000)
+        commit(lambda c: c["policies"][2].update(services=["http"]), "run-m1")
+        wait(lambda: not reaches("pc2", "198.51.100.7", 7000), "the policy")
+        time.sleep(1)
+        power("m2", False)
+        gap = across.check()
+        print(f"     a connection across the cable answered after {gap:.1f} s", flush=True)
+        assert gap < 7, gap
+        wait(lambda: work("m1") == everything, "all of the work to move")
+        # Where work moves between members that both go on, policies decide again.
+        commit(lambda c: c["policies"][2].update(services=["http", "echo"]), "run-m1")
+        power("m2", True)
+        wait(both(["x0", "x1"], ["x2"]), "the second member to take its work back", 30)
+        across.check()
+        api("PUT", "/cluster/members/m1/standby", {"standby": True}, run="run-m2")
+        wait(both([], everything), "the first member to hand over")
+        assert talk.check() < 1.5 and across.check() < 1.5
+        api("PUT", "/cluster/members/m1/standby", {"standby": False}, run="run-m2")
+        wait(both(["x0", "x1"], ["x2"]), "the first member to work again", 20)
+        assert talk.check() < 1.5 and across.check() < 1.5
+
+        cluster_central(both, everything, ps)
+        api("DELETE", "/cluster/members/m2", run="run-m1")
+        wait(lambda: work("m1") == everything and status("m2").get("removed") and not has("m2", "192.168.61.1"), "the second member to go", 20)
+        assert reaches("pc2", "198.51.100.7") and talk.check() < 1.5
+        api("POST", "/cluster/leave", run="run-m1")
+        assert status("m1")["members"] == []
+    finally:
+        for p in reversed(ps):
+            p.terminate()
 
 
 def t_invalid():
@@ -847,8 +1113,12 @@ def t_wireguard():
     assert vpn_peer("wg0", "phone")["since"] == p["since"] and reaches("road", "192.168.1.10")
     saved = open(f"{tmp}/state/ngfw.conf").read()
     assert "private-key sealed:" in saved and "preshared-key sealed:" in saved, saved
-    commit(lambda c: named(named(c["interfaces"], "wg0")["wireguard"]["peers"], "phone").update(disabled=True))
+    phone = lambda **kw: commit(lambda c: named(named(c["interfaces"], "wg0")["wireguard"]["peers"], "phone").update(kw))
+    phone(disabled=True)
     assert not reaches("road", "192.168.1.10"), "a disabled peer"
+    phone(disabled=False, expires=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 25)))
+    wait(lambda: reaches("road", "192.168.1.10"), "a peer whose time is not over", 20)
+    wait(lambda: not reaches("road", "192.168.1.10"), "the end of its time", 40)
     sh(f"wg-quick down {conf}", "road")
     commit(lambda c: drop_tunnel(c, "wg0"))
     assert sh("ip link show wg0", "fw", check=False).returncode, "the interface is still there"
@@ -1494,6 +1764,142 @@ def t_shaping():
     assert speed_mbit("lan") > 35, "still slow"
 
 
+def t_limits():
+    "each device keeps to its own speed limit, in both directions, off the fast path"
+    sh("ip addr add 192.168.1.11/24 dev trunk", "lan")
+    try:
+        mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+        def f(c):
+            c["devices"] = [{"name": "tablet", "macs": [mac]}]
+            c["deviceLimits"] = [{"name": "kids", "devices": ["tablet"], "with": ["outside"], "downloadMbit": 30, "uploadMbit": 10}]
+        commit(f)
+        up, down = speed_mbit("lan"), speed_mbit("lan", "-R")
+        assert 7 < up < 11 and 21 < down < 32, f"up {up:.1f}, down {down:.1f} Mbit/s"
+        # With a limit on the zone each address has its own share.
+        def g(c):
+            c["deviceLimits"] = [{"name": "all", "zones": ["inside"], "downloadMbit": 30, "uploadMbit": 10}]
+        commit(g)
+        got = []
+        for port in (5202, 5203):
+            spawn(["iperf3", "-s", "-1", "-p", str(port)], "wan", f"iperf-{port}")
+            wait(lambda: f":{port}" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+        def run(a, port):
+            r = json.loads(sh(f"iperf3 -c 203.0.113.1 -B {a} -p {port} -t 4 -O 1 -R -J", "lan", timeout=60).stdout)
+            got.append(r["end"]["sum_received"]["bits_per_second"] / 1e6)
+        ts = [threading.Thread(target=run, args=x) for x in (("192.168.1.10", 5202), ("192.168.1.11", 5203))]
+        for t in ts: t.start()
+        for t in ts: t.join()
+        assert len(got) == 2 and all(20 < x < 32 for x in got), got
+    finally:
+        commit(lambda c: c.update(deviceLimits=[], devices=[]))
+        sh("ip addr del 192.168.1.11/24 dev trunk", "lan")
+    assert speed_mbit("lan") > 50, "still slow"
+
+
+def nut(ns, state):
+    """Runs the UPS server from the generated files, with a UPS that is a file."""
+    d = f"{tmp}/nut"
+    if not os.path.exists(d):
+        shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
+        conf = open(f"{d}/ups.conf").read()
+        assert '"usbhid-ups"' in conf, conf
+        open(f"{d}/ups.conf", "w").write(conf.replace("usbhid-ups", "dummy-ups").replace('"auto"', f'"{d}/ups.seq"'))
+    open(f"{d}/new", "w").write("".join(f"{k}: {v}\n" for k, v in state.items()) + "TIMER 1\n")
+    os.rename(f"{d}/new", f"{d}/ups.seq")
+    os.environ.update(NUT_CONFPATH=d, NUT_STATEPATH=d, NUT_ALTPIDPATH=d)
+    return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
+
+
+def t_ups():
+    "a power cut is noticed through the UPS, and the firewall shuts down before the battery is empty"
+    def f(c):
+        c["ups"] = {"connection": "usb", "driver": "usbhid-ups"}
+        c["monitors"] = [{"name": "power", "type": "ups", "target": "", "intervalSeconds": 2, "failures": 1}]
+    commit(f)
+    ups, kinds = lambda: api("GET", "/status/ups"), lambda: [e["event"] for e in api("GET", "/status/alerts")]
+    ps = nut("fw", {"ups.status": "OL", "battery.charge": "90", "battery.runtime": "1800", "device.model": "Test 700"})
+    def change(**new):
+        for p in ps:
+            p.terminate(); p.wait()
+        ps[:] = nut("fw", {"battery.runtime": "1800", "device.model": "Test 700", **{k.replace("_", "."): v for k, v in new.items()}})
+    try:
+        s = wait(lambda: "batteryPercent" in ups() and ups(), "the UPS", 30)  # it comes piece by piece
+        assert s["batteryPercent"] == 90 and s["model"].endswith("Test 700") and not s["onBattery"], s
+        change(ups_status="OB DISCHRG", battery_charge="60")
+        wait(lambda: ups().get("onBattery"), "the power cut", 30)
+        wait(lambda: "power-down" in kinds(), "the alert")
+        wait(lambda: not api("GET", "/status/monitors")[0]["up"], "the monitor", 20)
+        assert "power-shutdown" not in kinds() and not ups().get("shuttingDown")
+        change(ups_status="OB DISCHRG", battery_charge="15")
+        wait(lambda: ups().get("shuttingDown"), "the shutdown", 30)
+        assert "power-shutdown" in kinds()
+        change(ups_status="OL CHRG", battery_charge="16")
+        wait(lambda: "power-up" in kinds() and not ups().get("shuttingDown"), "the return of the power", 30)
+    finally:
+        for p in ps:
+            p.terminate()
+        commit(lambda c: (c.pop("ups", None), c.update(monitors=[])))
+    wait(lambda: not ups()["configured"], "the end of watching")
+
+
+def t_mobile():
+    "a mobile connection takes over when the main one is out, on demand, and gives back"
+    sh("ip link add wwan0 netns fw type veth peer name cell0 netns wan")
+    sh("ip addr add 100.64.9.1/24 dev cell0", "wan"); sh("ip link set cell0 up", "wan")
+    listen("wan", 8112, "main-line")
+    test = listen("wan", 8113, "provider")
+    modem = subprocess.Popen([f"{bins}/fakemodem"], stdout=open(f"{tmp}/fakemodem.log", "ab"), stderr=subprocess.STDOUT); procs.append(modem)
+    said = lambda: open(f"{tmp}/fakemodem.log").read()
+    state, far = lambda: (api("GET", "/status/mobile") or [{"connected": False, "active": False, "state": ""}])[0], "198.51.100.8"  # an earlier test blocks .7
+    def f(c):
+        c["monitors"] = [{"name": "provider", "type": "tcp", "target": "203.0.113.1", "port": 8113, "interface": "wan0", "intervalSeconds": 2, "failures": 2}]
+        c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"apn": "internet", "pin": "1111", "monitor": "provider"}})
+        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("wwan0")
+    commit(f)
+    # A wrong PIN is tried once only.
+    wait(lambda: "refused" in state().get("error", ""), "the refusal", 20)
+    time.sleep(5)
+    assert said().count("pin 1111") == 1 and "protect" in state()["error"], state()
+    m = lambda c: next(i for i in c["interfaces"] if i["name"] == "wwan0")["mobile"]
+    commit(lambda c: m(c).update(pin="1234"))
+    time.sleep(3)
+    assert "pin 1234" not in said(), "a card with two tries left was put at risk"
+    modem.terminate(); modem.wait()
+    modem = subprocess.Popen([f"{bins}/fakemodem"], stdout=open(f"{tmp}/fakemodem.log", "ab"), stderr=subprocess.STDOUT); procs.append(modem)
+    s = wait(lambda: state()["connected"] and state(), "the mobile connection", 40)
+    assert s["technology"] == "4G" and s["operator"] == "Test Mobile" and not s["active"], s
+    assert "connect internet false" in said()
+    assert seen_as("lan", far, 80) == "203.0.113.2", "the mobile connection is used too early"
+    # The provider has trouble, while the link stays.
+    old = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c", f"import socket,time; s=socket.create_connection(('{far}',8112)); time.sleep(300)"]); procs.append(old)
+    test.terminate(); test.wait()
+    wait(lambda: state()["active"] and seen_as("lan", far, 80) == "100.64.9.2", "the takeover", 40)
+    assert not sh(f"conntrack -L -p tcp --dport 8112", "fw", check=False).stdout.strip(), "an old connection hangs"
+    assert "mobile-down" in [e["event"] for e in api("GET", "/status/alerts")]
+    test = listen("wan", 8113, "provider")
+    wait(lambda: seen_as("lan", far, 80) == "203.0.113.2", "the return", 40)
+    # On demand, the modem stays off until the link of the main line goes.
+    commit(lambda c: m(c).update(onDemand=True))
+    wait(lambda: "disconnect" in said() and state()["state"] == "waiting" and not state()["connected"], "the modem to wait", 20)
+    sh("ip link set eth0 down", "wan")
+    try:
+        wait(lambda: seen_as("lan", far, 80) == "100.64.9.2", "the takeover on demand", 60)
+    finally:
+        sh("ip link set eth0 up", "wan")
+        sh("ip -6 addr add 2001:db8:1::1/64 dev eth0", "wan", check=False)
+        sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan", check=False)
+        sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan", check=False)
+    wait(lambda: seen_as("lan", far, 80) == "203.0.113.2", "the return", 40)
+    def g(c):
+        c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "wwan0"]
+        z = next(z for z in c["zones"] if z["name"] == "outside"); z["interfaces"].remove("wwan0")
+        c["monitors"] = []
+    commit(g)
+    wait(lambda: "100.64.9.2" not in sh("ip addr show wwan0", "fw").stdout, "the end of the connection", 20)
+    wait(lambda: not api("GET", "/status/mobile"), "the end of watching")
+    modem.terminate(); modem.wait()  # another test has its own on the same bus
+
+
 MDNS = """
 import socket, struct, sys, time
 me, how = sys.argv[1], sys.argv[2]
@@ -1977,6 +2383,28 @@ def t_prefix():
                 p.terminate()
 
 
+def t_lldp():
+    "the firewall shows which switch is at a port"
+    # After the other tests, because networkd takes over all interfaces.
+    commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").update(lldp=True))
+    n = run_networkd()
+    tlv = lambda kind, d: f"{kind << 9 | len(d):04x}" + d.hex()
+    frame = "0180c200000e" + "020000000001" + "88cc" + tlv(1, b"\x04\x02\0\0\0\0\x01") + tlv(2, b"\x05port7") + tlv(3, b"\0\x78") + tlv(4, b"Office") + tlv(5, b"switch1") + tlv(7, b"\0\x14\0\x04") + "0000"
+    send = f"import socket; s=socket.socket(17,3); s.bind(('trunk',0)); s.send(bytes.fromhex('{frame}').ljust(60,bytes(1)))"
+    try:
+        def there():
+            sh(f'python3 -c "{send}"', "lan")
+            try:
+                return api("GET", "/status/lldp")
+            except RuntimeError:  # networkd is still starting
+                return []
+        l = wait(there, "the switch", 40)
+        assert l[0]["system"] == "switch1" and l[0]["interface"] == "lan0" and l[0]["port"] == "port7" and l[0]["portDescription"] == "Office" and l[0]["kinds"] == ["bridge"], l
+    finally:
+        n.terminate(); n.wait()
+        commit(lambda c: next(i for i in c["interfaces"] if i["name"] == "lan0").pop("lldp"))
+
+
 def t_bond():
     "two ports joined with LACP carry a network and a VLAN, and survive the loss of one"
     for k in (1, 2):
@@ -2286,6 +2714,11 @@ try:
     setup()
     if os.path.exists(args.pebble):
         start_pebble()
+    # Modems are found over D-Bus. The bus of the machine stays out of it.
+    os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={tmp}/bus"
+    open(f"{tmp}/bus.conf", "w").write(f"<busconfig><listen>unix:path={tmp}/bus</listen><auth>EXTERNAL</auth><policy context='default'><allow send_destination='*'/><allow receive_sender='*'/><allow own='*'/></policy></busconfig>")
+    if shutil.which("dbus-daemon"):
+        spawn(["dbus-daemon", "--nofork", f"--config-file={tmp}/bus.conf"], "fw", "dbus")
     fwd = start(fast)
     wait(ready, "ngfwd", 60)
     if args.speed:
@@ -2297,7 +2730,9 @@ try:
         if only and t is not t_basic and name[2:] not in only:
             continue
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
-        missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
+            lacks = "recent networkctl"
+        missing = [b for b in {t_mobile: ("fakemodem",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
@@ -2335,7 +2770,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

@@ -25,12 +25,12 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/peer"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
 const (
 	invitationTime = 24 * time.Hour
-	handshakeTime  = 10 * time.Second
 	askTime        = 15 * time.Second
 	maxMessage     = 32 << 20
 	// Anyone on the internet can start a handshake.
@@ -75,7 +75,7 @@ type link struct {
 
 type server struct {
 	m      *Manager
-	id     *identity
+	id     *peer.Identity
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -88,7 +88,7 @@ type server struct {
 	since time.Time
 }
 
-func startServer(ctx context.Context, m *Manager, id *identity, port int) (*server, error) {
+func startServer(ctx context.Context, m *Manager, id *peer.Identity, port int) (*server, error) {
 	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		return nil, err
@@ -147,12 +147,12 @@ func (s *server) byKey(key string) (api.ManagedFirewall, bool) {
 
 func (s *server) accept(l net.Listener) {
 	cfg := &tls.Config{
-		Certificates: []tls.Certificate{s.id.cert}, MinVersion: tls.VersionTLS13,
+		Certificates: []tls.Certificate{s.id.Certificate}, MinVersion: tls.VersionTLS13,
 		ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true,
 		NextProtos: []string{protoLink, protoJoin},
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			// Joining is proven with a code instead.
-			if _, ok := s.byKey(peer(cs)); !ok && cs.NegotiatedProtocol != protoJoin {
+			if _, ok := s.byKey(peer.Of(cs)); !ok && cs.NegotiatedProtocol != protoJoin {
 				return errors.New("this firewall has not joined")
 			}
 			return nil
@@ -178,7 +178,7 @@ func (s *server) accept(l net.Listener) {
 			defer c.Close()
 			defer context.AfterFunc(s.ctx, func() { c.Close() })()
 			t := tls.Server(c, cfg)
-			_ = c.SetDeadline(time.Now().Add(handshakeTime))
+			_ = c.SetDeadline(time.Now().Add(peer.HandshakeTime))
 			err := t.HandshakeContext(s.ctx)
 			if err == nil && t.ConnectionState().NegotiatedProtocol == protoJoin {
 				s.joining(t)
@@ -197,7 +197,7 @@ func (s *server) accept(l net.Listener) {
 
 // serve keeps one firewall up to date until its connection ends.
 func (s *server) serve(t *tls.Conn) {
-	key := peer(t.ConnectionState())
+	key := peer.Of(t.ConnectionState())
 	f, ok := s.byKey(key)
 	if !ok {
 		return
@@ -299,7 +299,7 @@ func (s *server) sync(l *link) error {
 	if !b.Issued.After(st.Issued) { // the clock went back, or this server was restored
 		b.Issued = st.Issued.Add(time.Millisecond)
 	}
-	signed, err := b.sign(s.id.key)
+	signed, err := b.sign(s.id.Key)
 	if err != nil {
 		return err
 	}
@@ -430,6 +430,8 @@ type joinAnswer struct {
 	Error string `json:"error,omitempty"`
 }
 
+const invitationsFile = "central-invitations.json"
+
 var inviting sync.Mutex
 
 // invitations lets change work on the open invitations, by hash of the secret.
@@ -437,7 +439,7 @@ func (m *Manager) invitations(change func(all map[string]invitation) error) erro
 	inviting.Lock()
 	defer inviting.Unlock()
 	all := map[string]invitation{}
-	_ = store.ReadJSON(m.path("central-invitations.json"), &all)
+	_ = store.ReadJSON(m.path(invitationsFile), &all)
 	for k, i := range all {
 		if time.Now().After(i.Expires) {
 			delete(all, k)
@@ -446,7 +448,7 @@ func (m *Manager) invitations(change func(all map[string]invitation) error) erro
 	if err := change(all); err != nil {
 		return err
 	}
-	return store.WriteJSON(m.path("central-invitations.json"), all)
+	return store.WriteJSON(m.path(invitationsFile), all)
 }
 
 func hashed(secret string) string {
@@ -455,7 +457,7 @@ func hashed(secret string) string {
 }
 
 // Invite makes a code with which a firewall can join once.
-func (m *Manager) Invite(name string) (api.CentralCode, error) {
+func (m *Manager) Invite(ctx context.Context, name string) (api.CentralCode, error) {
 	var out api.CentralCode
 	c := m.engine.View()
 	if !model.IsServer(c) {
@@ -477,6 +479,7 @@ func (m *Manager) Invite(name string) (api.CentralCode, error) {
 		return out, err
 	}
 	out.Code, out.Expires = base64.RawURLEncoding.EncodeToString(j), time.Now().Add(invitationTime)
+	defer m.replicate(ctx)
 	return out, m.invitations(func(all map[string]invitation) error {
 		for k, i := range all {
 			if i.Name == name { // only the newest code for a name works
@@ -494,7 +497,7 @@ func (s *server) joining(t *tls.Conn) {
 		return
 	}
 	var out joinAnswer
-	name, err := s.m.admit(s.ctx, r.Secret, peer(t.ConnectionState()))
+	name, err := s.m.admit(s.ctx, r.Secret, peer.Of(t.ConnectionState()))
 	if err != nil {
 		out.Error = err.Error()
 		slog.Warn("a firewall could not join", "from", t.RemoteAddr(), "error", err)
@@ -502,7 +505,7 @@ func (s *server) joining(t *tls.Conn) {
 		out.Name = name
 		events.Publish("firewall-joined", name, fmt.Sprintf("The firewall %s joined this central server from %s", name, t.RemoteAddr()))
 	}
-	_ = t.SetDeadline(time.Now().Add(handshakeTime))
+	_ = t.SetDeadline(time.Now().Add(peer.HandshakeTime))
 	_ = json.NewEncoder(t).Encode(out)
 	_ = t.CloseWrite()
 }
@@ -532,5 +535,6 @@ func (m *Manager) admit(ctx context.Context, secret, key string) (name string, e
 		}
 		return err
 	})
+	m.replicate(ctx)
 	return name, err
 }

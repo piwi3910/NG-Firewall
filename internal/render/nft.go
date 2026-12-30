@@ -28,7 +28,9 @@ type nft struct {
 	apps     *apps.Catalog   // see catalog
 	vrfOf    map[string]string
 	paths    []path
-	steer    Steering
+	// via has the VLAN to the other member of a cluster, for each interface.
+	via   map[string]string
+	steer Steering
 }
 
 func (n *nft) line(format string, args ...any) {
@@ -150,7 +152,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 }
 
 func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath []string) string {
-	n := &nft{c: c, contents: contents, used: usedObjects(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
+	n := &nft{c: c, contents: contents, used: usedObjects(c), via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -187,7 +189,9 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath
 	n.antiSpoof()
 	n.vrfConnections()
 	n.policyRoutes(zones)
+	n.accelerate()
 	n.input(zones)
+	n.limits(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
 	n.decrypt(zones)
@@ -261,8 +265,14 @@ func (n *nft) antiSpoof() {
 	if len(open) > 0 {
 		n.line("    iifname %s accept", quoted(open))
 	}
+	n.trustLink()
 	if model.Decrypts(n.c) {
 		n.line("    %saccept", clearLeg)
+	}
+	if model.Accelerates(n.c) {
+		// The firewall that sent it here has checked it, and so have we when
+		// it came through the tunnel.
+		n.line(`    iifname "%s" accept`, model.AccelerationInterface)
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	if ways := n.waysBack(); len(ways) == 0 {
@@ -377,14 +387,23 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
 	n.hubLoop()
+	limited := len(model.ActiveLimits(n.c)) > 0
+	if limited {
+		n.line("    jump limit_up")
+		n.line("    jump limit_down")
+	}
 	modes := model.IpsModes(n.c)
 	identify := model.IdentifiesApps(n.c)
-	offload := "ct state established "
+	offload := n.notAcross() + "ct state established "
 	if identify {
 		offload += appSettled
 	}
 	if len(modes) > 0 {
 		offload += notInspected
+	}
+	offload += notAccelerated(n.c)
+	if limited {
+		offload += unlimited
 	}
 	offload += "meta l4proto { tcp, udp } "
 	if fastPath && len(n.paths) == 0 {
@@ -406,6 +425,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	}
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect } drop")
+	n.fromLink()
 	var decide []string
 	if len(pairs) > 0 {
 		m := map[string][]string{}
@@ -415,7 +435,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 				if n.vrfOf[a] != "" {
 					in = "meta sdifname"
 				}
-				for _, b := range zones[k.to].Interfaces {
+				for _, b := range n.outOf(zones[k.to].Interfaces) {
 					m[in] = append(m[in], fmt.Sprintf(`"%s" . "%s" : jump from_%s_to_%s`, a, b, k.from, k.to))
 				}
 			}
@@ -662,12 +682,16 @@ func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  }")
 	n.line("  chain srcnat {")
 	n.line("    type nat hook postrouting priority srcnat; policy accept;")
+	if model.Accelerates(n.c) {
+		n.line("    %saccept", lineSide) // done on the plain side
+	}
+	n.memberNat()
 	for _, r := range n.c.SourceNat {
 		z, ok := zones[r.To]
 		if model.Bool(r.Disabled) || !ok {
 			continue
 		}
-		from := ""
+		from := []string{""}
 		if f := model.Str(r.From); f != "" {
 			fz, ok := zones[f]
 			if !ok {
@@ -683,7 +707,10 @@ func (n *nft) nat(zones map[string]api.Zone) {
 					in = append(in, i)
 				}
 			}
-			from = "iifname " + quoted(in) + " "
+			from = []string{"iifname " + quoted(in) + " "}
+			if l := n.linkSources(fz, z.Interfaces); l != "" {
+				from = append(from, l)
+			}
 		}
 		action := "masquerade"
 		if a := model.Str(r.Address); a != "" {
@@ -696,8 +723,10 @@ func (n *nft) nat(zones map[string]api.Zone) {
 				sources = append(sources, "ip saddr @"+setName(true, o)+" ")
 			}
 		}
-		for _, s := range sources {
-			n.line("    %soifname %s meta nfproto ipv4 %s%s", from, quoted(z.Interfaces), s, action)
+		for _, f := range from {
+			for _, s := range sources {
+				n.line("    %soifname %s meta nfproto ipv4 %s%s", f, quoted(z.Interfaces), s, action)
+			}
 		}
 	}
 	n.line("  }")

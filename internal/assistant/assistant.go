@@ -445,6 +445,7 @@ func (m *Manager) Apply(ctx context.Context, id string, number int, user string,
 		return api.Version{}, ErrApplied
 	}
 	first := true
+	var made model.Config
 	v, err := m.engine.Change(ctx, user, "Assistant: "+title, confirm, func(now *model.Config) error {
 		next, err := apply(*now, commands)
 		if err != nil {
@@ -465,9 +466,14 @@ func (m *Manager) Apply(ctx context.Context, id string, number int, user string,
 			if err := guard(*now, next); err != nil {
 				return err
 			}
-			first = false
+		} else {
+			// Another key in the draft would replace this one at the next commit.
+			model.TakeSecrets(&next, made)
 		}
 		model.MakeSecrets(&next)
+		if first {
+			made, first = model.Clone(next), false
+		}
 		*now = next
 		return nil
 	})

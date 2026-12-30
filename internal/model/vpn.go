@@ -98,16 +98,16 @@ func ForUsers(i api.Interface) bool {
 }
 
 // MayConnect reports whether a VPN client or peer may connect. It may not when
-// it is turned off, or when its user is.
-func MayConnect(c Config, disabled *bool, user *string) bool {
-	if Bool(disabled) {
+// it is turned off or has expired, or when its user has.
+func MayConnect(c Config, disabled *bool, expires, user *string) bool {
+	if Bool(disabled) || Ended(expires) {
 		return false
 	}
 	if Str(user) == "" {
 		return true
 	}
 	u, ok := User(c, *user)
-	return ok && !Bool(u.Disabled)
+	return ok && !Off(u)
 }
 
 // TunnelID is the number that ties IPsec connections to their interface.
@@ -170,6 +170,34 @@ func MakeSecrets(c *Config) bool {
 		made = true
 	}
 	return made
+}
+
+// TakeSecrets fills in what MakeSecrets would make with what another
+// configuration has there.
+func TakeSecrets(c *Config, from Config) {
+	for n := range c.Interfaces {
+		i := &c.Interfaces[n]
+		o, ok := FindInterface(from, i.Name)
+		if !ok || o.Type != i.Type {
+			continue
+		}
+		if k := Wireguard(o).PrivateKey; i.Type == api.InterfaceTypeWireguard && Str(k) != "" && Str(Wireguard(*i).PrivateKey) == "" {
+			if i.Wireguard == nil {
+				i.Wireguard = &api.WireguardSettings{}
+			}
+			i.Wireguard.PrivateKey = Ptr(*k)
+		}
+		for k, cl := range Clients(*i) {
+			for _, x := range Clients(o) {
+				if x.Name == cl.Name && Str(cl.Password) == "" && Str(x.Password) != "" {
+					(*i.Ipsec.Clients)[k].Password = Ptr(*x.Password)
+				}
+			}
+		}
+	}
+	if s, o := c.Sdwan, from.Sdwan; s != nil && o != nil && Str(s.Name) != "" && Str(s.PrivateKey) == "" && Str(o.PrivateKey) != "" {
+		s.PrivateKey = Ptr(*o.PrivateKey)
+	}
 }
 
 func wireguardKey(s string) bool {
@@ -349,6 +377,7 @@ func (v *checker) wireguard(i api.Interface, ports map[int]string, route func(ne
 			v.add(pp("endpoint"), "Neither side can start the connection. Set an endpoint here or a listen port on %s", i.Name)
 		}
 		v.vpnUser(p.User, pp("user"))
+		v.end(p.Expires, pp("expires"))
 		if len(List(p.Networks)) == 0 {
 			v.add(pp("networks"), "Add the networks behind the peer, or its address")
 		}
@@ -468,6 +497,7 @@ func (v *checker) ipsecUsers(i api.Interface, route func(netip.Prefix, api.Inter
 		}
 		names[c.Name] = true
 		v.vpnUser(c.User, at("clients", c.Name, "user"))
+		v.end(c.Expires, at("clients", c.Name, "expires"))
 		if len(Str(c.Password)) < 8 {
 			v.add(at("clients", c.Name, "password"), "Use at least 8 characters, or leave it empty to get a new password")
 		}

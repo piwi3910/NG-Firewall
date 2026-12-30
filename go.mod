@@ -12,6 +12,8 @@ require (
 	github.com/go-acme/lego/v5 v5.10.3
 	github.com/go-asn1-ber/asn1-ber v1.5.8
 	github.com/go-ldap/ldap/v3 v3.4.15
+	github.com/godbus/dbus/v5 v5.2.4
+	github.com/klauspost/compress v1.21.0
 	github.com/oapi-codegen/runtime v1.11.0
 	github.com/strongswan/govici v0.8.2
 	golang.org/x/crypto v0.62.0

@@ -70,6 +70,27 @@ func TunnelMTU(c model.Config, i api.Interface) int {
 	return 1420
 }
 
+// Without takes the VPN of an interface away, because another member of the
+// cluster runs it. A WireGuard interface stays, but talks to nobody.
+func (r *Rendered) Without(name string) {
+	if f, ok := r.Files[WireguardFile(name)]; ok {
+		f.Content, _, _ = strings.Cut(f.Content, "\n[Peer]")
+		r.Files[WireguardFile(name)] = f
+	}
+	if !slices.Contains(r.VPN.IPsec, name) {
+		return
+	}
+	delete(r.Files, IPsecFile(name))
+	r.VPN.IPsec = slices.DeleteFunc(slices.Clone(r.VPN.IPsec), func(n string) bool { return n == name })
+	if r.VPN.Users == name {
+		delete(r.Files, IPsecClients)
+		r.VPN.Users, r.VPN.Clients = "", map[string]string{}
+	}
+	if len(r.VPN.IPsec) == 0 {
+		r.Units = slices.DeleteFunc(r.Units, func(u Unit) bool { return u.Name == IPsecUnit })
+	}
+}
+
 func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 	r.VPN.Clients = map[string]string{}
 	for _, i := range c.Interfaces {
@@ -83,12 +104,12 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 			r.Files[CloudflaredDNS] = File{Content: header + "nameserver " + own.Addr().String() + "\n", Mode: 0o644}
 			r.Files[CloudflaredEnv] = File{Content: fmt.Sprintf("%sINTERFACE=%s\nOWN=%s\nPROGRAM=%s\nSTATE=%s:%d\n", header, i.Name, own, program, program.Addr(), CloudflaredPort), Mode: 0o644}
 			r.Units = append(r.Units,
-				Unit{Name: CloudflaredNet, Files: []string{CloudflaredEnv}},
-				Unit{Name: CloudflaredUnit, Files: []string{CloudflaredToken, CloudflaredDNS, CloudflaredEnv}})
+				Unit{Name: CloudflaredNet, Files: []string{CloudflaredEnv}, Interface: i.Name},
+				Unit{Name: CloudflaredUnit, Files: []string{CloudflaredToken, CloudflaredDNS, CloudflaredEnv}, Interface: i.Name})
 		case i.Type == api.InterfaceTypeTailscale:
 			r.Files[TailscaleFile] = File{Content: tailscale(c, i), Mode: 0o600}
 			r.Files[TailscaleEnv] = File{Content: fmt.Sprintf("%sINTERFACE=%s\nPORT=%d\n", header, i.Name, model.TailscalePort), Mode: 0o644}
-			r.Units = append(r.Units, Unit{Name: TailscaleUnit, Files: []string{TailscaleFile, TailscaleEnv}})
+			r.Units = append(r.Units, Unit{Name: TailscaleUnit, Files: []string{TailscaleFile, TailscaleEnv}, Interface: i.Name})
 		case i.Type == api.InterfaceTypeWireguard:
 			r.VPN.Wireguard = append(r.VPN.Wireguard, i.Name)
 			r.Files[WireguardFile(i.Name)] = File{Content: wireguard(c, i), Mode: 0o600}
@@ -98,7 +119,7 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 			var b strings.Builder
 			b.WriteString(header + "secrets {\n")
 			for _, cl := range model.Clients(i) {
-				if !model.MayConnect(c, cl.Disabled, cl.User) {
+				if !model.MayConnect(c, cl.Disabled, cl.Expires, cl.User) {
 					continue
 				}
 				s := fmt.Sprintf("  eap-%s {\n    id = %s\n    secret = %s\n  }\n", cl.Name, confQuote(cl.Name), confQuote(model.Str(cl.Password)))
@@ -175,7 +196,7 @@ func wireguard(c model.Config, i api.Interface) string {
 		p("FwMark = %#x", LineMark(c, link.Line))
 	}
 	for _, peer := range model.Peers(i) {
-		if !model.MayConnect(c, peer.Disabled, peer.User) {
+		if !model.MayConnect(c, peer.Disabled, peer.Expires, peer.User) {
 			continue
 		}
 		// Every setting is written, so that removing one resets it.
@@ -401,7 +422,7 @@ func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 						words = append(words, x.Address.String()+"/128")
 					}
 				}
-			} else if model.MayConnect(c, p.Disabled, p.User) {
+			} else if model.MayConnect(c, p.Disabled, p.Expires, p.User) {
 				words = append(words, model.List(p.Networks)...)
 			}
 		}
