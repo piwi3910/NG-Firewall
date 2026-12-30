@@ -47,6 +47,7 @@ type Manager struct {
 
 	mu        sync.Mutex
 	c         model.Config
+	version   int // counts the configurations
 	probes    map[aim]running
 	tokens    map[uint64]aim
 	memory    memory
@@ -80,6 +81,7 @@ func used(c model.Config) bool {
 func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
 	m.c = c
+	m.version++
 	next := map[aim]running{}
 	exits := map[exit]bool{}
 	for _, a := range aims(c) {
@@ -235,7 +237,7 @@ func (m *Manager) send() {
 // step draws the conclusions from the measurements and puts them in force.
 func (m *Manager) step(ctx context.Context) {
 	m.mu.Lock()
-	c, now := m.c, time.Now()
+	c, version, now := m.c, m.version, time.Now()
 	for _, r := range m.probes {
 		r.expire(now, answerTime, m.failures())
 	}
@@ -258,7 +260,9 @@ func (m *Manager) step(ctx context.Context) {
 	m.mu.Unlock()
 	if !m.active {
 		m.mu.Lock()
-		m.dirty, m.routesOld = false, false
+		if m.version == version {
+			m.dirty, m.routesOld = false, false
+		}
 		m.mu.Unlock()
 		return
 	}
@@ -298,8 +302,10 @@ func (m *Manager) step(ctx context.Context) {
 		}
 		m.fault = err.Error()
 	}
+	if m.version != version {
+		return // a new configuration came meanwhile, and needs all of this
+	}
 	if load {
-		// A configuration that came meanwhile has set this again.
 		m.dirty = errs != nil && errs[0] != nil && script != ""
 		m.script = script
 	}
