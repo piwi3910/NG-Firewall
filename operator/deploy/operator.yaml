@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ngfw-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ngfw-operator
+rules:
+  - apiGroups: [ng-firewall.io]
+    resources: [firewallobjects]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [ng-firewall.io]
+    resources: [firewallobjects/status, firewallobjects/finalizers]
+    verbs: [patch, update]
+  - apiGroups: [""]
+    resources: [nodes, pods, services, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ngfw-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ngfw-operator
+subjects:
+  - kind: ServiceAccount
+    name: ngfw-operator
+    namespace: ngfw-operator
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ngfw-operator
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # two at once would do everything twice
+  selector:
+    matchLabels: { app.kubernetes.io/name: ngfw-operator }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: ngfw-operator }
+    spec:
+      serviceAccountName: ngfw-operator
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: operator
+          image: ngfw-operator
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8081 }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: firewall, mountPath: /etc/ngfw-operator, readOnly: true }
+      volumes:
+        - name: firewall
+          secret: { secretName: firewall }

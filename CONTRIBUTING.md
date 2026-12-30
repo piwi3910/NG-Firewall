@@ -71,6 +71,9 @@ as a kind of monitor, and what it can do as a kind of action, if that fits.
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
 
+After changing `go.mod`, run `make generate`: the Kubernetes operator in `operator`
+is a module of its own that follows it.
+
 New Debian packages go in `Depends` in `packaging/build-deb.sh`. The ISO picks
 them up from there. Installing must work without internet.
 

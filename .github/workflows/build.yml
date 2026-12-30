@@ -51,6 +51,27 @@ jobs:
           docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --speed | tee speed.md
           grep '^|' speed.md >> "$GITHUB_STEP_SUMMARY"
 
+  # The Kubernetes operator with a real cluster and a real firewall.
+  operator:
+    concurrency: { group: "operator-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q dnsmasq-base nftables
+      - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+      - name: Build the images
+        run: |
+          for arch in amd64 arm64; do
+            docker build -q --platform linux/$arch -f operator/Dockerfile --build-arg VERSION="$VERSION" -t ngfw-operator:$arch .
+            docker save ngfw-operator:$arch | gzip > build/ngfw-operator-$arch.tar.gz
+          done
+      - run: sudo python3 test/operator/run.py --ngfwd build/ngfwd --image ngfw-operator:amd64
+      - uses: actions/upload-artifact@v7
+        with: { name: ngfw-operator, path: build/ngfw-operator-*.tar.gz, compression-level: 0, retention-days: 14 }
+
   iso:
     needs: check
     # An installation test that started is finished, because it takes long.

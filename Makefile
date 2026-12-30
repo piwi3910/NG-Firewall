@@ -1,13 +1,14 @@
 VERSION ?= 0.1.0~dev
 ARCH ?= $(shell dpkg --print-architecture)
 
-.PHONY: all generate web test e2e deb clean
+.PHONY: all generate web test e2e operator-image operator-test deb clean
 
 all: web test deb
 
 generate:
 	go tool oapi-codegen --config internal/api/oapi.yaml api/openapi.yaml
 	cd web && npm run generate
+	cd operator && go mod tidy && go tool controller-gen object crd paths=./v1alpha1 output:object:dir=v1alpha1 output:crd:stdout | sed 1d > deploy/crd.yaml
 
 web:
 	cd web && npm ci && npm run build
@@ -15,6 +16,7 @@ web:
 test:
 	go vet ./...
 	go test ./...
+	cd operator && go vet ./... && go test ./...
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
@@ -23,6 +25,14 @@ e2e:
 	CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
 	CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
 	python3 test/e2e/run.py --ngfwd build/ngfwd
+
+operator-image:
+	docker build -f operator/Dockerfile --build-arg VERSION=$(VERSION) -t ngfw-operator:test .
+
+# The operator in a real cluster, with a real firewall. Needs root and docker.
+operator-test: operator-image
+	CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+	python3 test/operator/run.py --ngfwd build/ngfwd --image ngfw-operator:test
 
 deb:
 	packaging/build-deb.sh $(ARCH) $(VERSION)
