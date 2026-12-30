@@ -115,6 +115,30 @@ func (c *CLI) showIps(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showDnsFilter(ctx context.Context) error {
+	var s api.DnsFilterStatus
+	r, err := c.Client.GetDnsFilterStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	switch {
+	case !s.Enabled:
+		fmt.Fprintln(c.Out, "Off. Turn it on with: set dns-filter enabled")
+		return nil
+	case s.Filtering:
+		fmt.Fprintln(c.Out, "Names are filtered")
+	default:
+		fmt.Fprintln(c.Out, "The filter does not answer yet. Devices get answers without it")
+	}
+	if s.Settled != nil && !*s.Settled {
+		fmt.Fprintln(c.Out, "The latest settings are still on their way to it")
+	}
+	if s.Error != nil {
+		fmt.Fprintln(c.Out, "Problem: "+*s.Error)
+	}
+	return nil
+}
+
 func (c *CLI) showDecryption(ctx context.Context) error {
 	var s api.DecryptionStatus
 	r, err := c.Client.GetDecryptionStatus(ctx)

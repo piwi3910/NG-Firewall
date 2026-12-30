@@ -1211,6 +1211,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/IpsStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter:
+    get:
+      operationId: getDnsFilterStatus
+      tags: [status]
+      summary: What DNS filtering does now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsFilterStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /ips/update:
     post:
       operationId: updateSignatures
@@ -1398,7 +1410,7 @@ paths:
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
-    cookie: { type: apiKey, in: cookie, name: ngfw_session }
+    cookie: { type: apiKey, in: cookie, name: __Host-ngfw }
   responses:
     Error:
       description: The request failed
@@ -2148,6 +2160,15 @@ components:
         signatures: { type: integer }
         updated: { type: string, format: date-time }
         error: { type: string, description: Why the last download failed. The previous signatures stay in use }
+    DnsFilterStatus:
+      type: object
+      required: [enabled, filtering, screens]
+      properties:
+        enabled: { type: boolean, description: Whether the running configuration filters }
+        filtering: { type: boolean, description: 'Whether names are filtered now. Otherwise the firewall answers without a filter' }
+        screens: { type: boolean, description: Whether the screens of the filter answer }
+        settled: { type: boolean, description: Whether the filter uses the settings of the running configuration }
+        error: { type: string, description: What is wrong }
     CertificateStatus:
       type: object
       required: [name, domains, state]
@@ -2426,6 +2447,7 @@ components:
           description: Where to send a message when something needs attention
           items: { $ref: '#/components/schemas/AlertTarget' }
         ips: { $ref: '#/components/schemas/Ips' }
+        dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         decryption: { $ref: '#/components/schemas/Decryption' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         apps:
@@ -4027,6 +4049,131 @@ components:
           default: ignore
           description: Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
         description: { type: string, description: Free text }
+    DnsFilter:
+      type: object
+      x-cli-name: dns-filter
+      description: DNS filtering for the zones with dns access. The screens of the filter change the same settings
+      properties:
+        enabled: { type: boolean, description: 'Filter names. While the filter is down, the firewall answers without it' }
+        intercept: { type: boolean, description: Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS }
+        answer:
+          type: string
+          enum: [no-address, no-such-name, refused]
+          default: no-address
+          description: Answer for a blocked name. Empty means no-address
+        allow:
+          type: array
+          description: Domains that are never blocked
+          items: { type: string }
+        safeSearch: { $ref: '#/components/schemas/SafeSearch' }
+        categories:
+          type: array
+          x-cli-name: category
+          x-cli-key: name
+          description: Kinds of sites to block
+          items: { $ref: '#/components/schemas/DnsCategory' }
+        lists:
+          type: array
+          x-cli-name: list
+          x-cli-key: name
+          description: Block and allow lists of your own
+          items: { $ref: '#/components/schemas/DnsList' }
+        groups:
+          type: array
+          x-cli-name: group
+          x-cli-key: name
+          description: Networks and devices with their own categories and lists in place of those for everyone
+          items: { $ref: '#/components/schemas/DnsGroup' }
+        rewrites:
+          type: array
+          x-cli-name: rewrite
+          x-cli-key: name
+          description: Names that get another answer
+          items: { $ref: '#/components/schemas/DnsRewrite' }
+        acceptTerms:
+          type: boolean
+          x-cli-name: accept-terms
+          description: Accept the terms of lists that are only free for non-commercial use. Some categories need it
+    SafeSearch:
+      type: object
+      x-cli-name: safe-search
+      description: Make search engines leave out explicit results
+      properties:
+        google: { type: boolean, description: Google }
+        bing: { type: boolean, description: Bing }
+        duckduckgo: { type: boolean, description: DuckDuckGo }
+        youtube:
+          type: string
+          enum: [moderate, strict]
+          description: YouTube. Empty means no restriction
+    DnsCategory:
+      type: object
+      required: [name, for]
+      properties:
+        name: { type: string, x-cli-values: [malware, phishing, ads-tracking, adult, gambling, social, crypto-mining, piracy, drugs, fake-news, dating, games], description: Kind of sites }
+        for:
+          type: string
+          enum: [everyone, groups]
+          default: everyone
+          description: Block it for everyone, or only for groups that name it
+        sources:
+          type: array
+          x-cli-name: source
+          description: Lists to use, by the names the filter gives them. Empty means its usual choice
+          items: { type: string }
+    DnsList:
+      type: object
+      required: [name, kind, url]
+      properties:
+        name: { type: string, description: Name of the list }
+        kind:
+          type: string
+          enum: [block, allow]
+          default: block
+          description: What to do with the names in it
+        url: { type: string, default: '', description: Web address of the list }
+        refreshMinutes: { type: integer, minimum: 5, maximum: 43200, x-cli-name: refresh-minutes, description: How often to download it. Empty means once a day }
+        disabled: { type: boolean, description: Turn off without deleting }
+    DnsGroup:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name of the group }
+        description: { type: string, description: Free text }
+        networks:
+          type: array
+          x-cli-name: network
+          description: Addresses and networks of its devices
+          items: { type: string }
+        categories:
+          type: array
+          x-cli-name: category
+          description: Categories to block for it. Only these count for its devices
+          items: { type: string }
+        lists:
+          type: array
+          x-cli-name: list
+          description: Your own lists that count for it. Only these count for its devices
+          items: { type: string }
+        allow:
+          type: array
+          description: 'Domains that are not blocked for it, besides those for everyone'
+          items: { type: string }
+        safeSearch: { $ref: '#/components/schemas/SafeSearch' }
+    DnsRewrite:
+      type: object
+      required: [name, domain, type, value]
+      properties:
+        name: { type: string, description: Name of this entry }
+        domain: { type: string, default: '', description: 'Name to answer, such as nas.example.com' }
+        type:
+          type: string
+          enum: [A, AAAA, CNAME]
+          default: A
+          description: Kind of answer
+        value: { type: string, default: '', description: Address or other name to answer with }
+        ttl: { type: integer, minimum: 0, maximum: 86400, description: Seconds that devices may remember it. Empty means 300 }
+        group: { type: string, description: Only for this group }
     Container:
       type: object
       required: [name, image, interface, address]

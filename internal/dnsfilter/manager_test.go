@@ -1,0 +1,212 @@
+package dnsfilter
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// filter is a stand-in for the API of Nexora.
+type filter struct {
+	config document
+	pushed int
+	seen   *http.Request
+}
+
+func (f *filter) digest() string { b, _ := json.Marshal(f.config); return fmt.Sprintf("%x", b) }
+
+func (f *filter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.seen = r
+	switch strings.TrimPrefix(r.URL.Path, "/dns-filter") {
+	case "/api/v1/dns-config":
+		if r.Method == http.MethodPut {
+			var in struct {
+				Config document `json:"config"`
+				Digest string   `json:"if_digest"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			if in.Digest != f.digest() {
+				refuse(w, http.StatusConflict, "config_changed", "changed")
+				return
+			}
+			f.config = in.Config
+			f.pushed++
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"digest": f.digest(), "config": f.config})
+	case "/api/v1/allowlist":
+		_ = json.NewDecoder(r.Body).Decode(&f.config.Allowlist)
+	default:
+		w.Header().Set("Set-Cookie", "nexora=1")
+		_, _ = io.WriteString(w, "page")
+	}
+}
+
+// start gives a manager with a filter and a configuration that can change.
+func start(t *testing.T) (*Manager, *filter, *model.Config) {
+	t.Helper()
+	f := &filter{}
+	s := httptest.NewServer(f)
+	t.Cleanup(s.Close)
+	m := New(t.TempDir())
+	m.web = s.URL
+	c := &model.Config{DnsFilter: &api.DnsFilter{Enabled: model.Ptr(true), Allow: &[]string{"good.example"}}}
+	m.Change = func(_ context.Context, _, _ string, change func(*model.Config) error) error {
+		n := model.Clone(*c)
+		if err := change(&n); err != nil {
+			return err
+		}
+		*c = n
+		m.Running(n)
+		return nil
+	}
+	m.Running(*c)
+	settle(t, m)
+	return m, f, c
+}
+
+func settle(t *testing.T, m *Manager) {
+	t.Helper()
+	now, err := m.read(t.Context())
+	if err == nil {
+		err = m.sync(t.Context(), now, "Nexora", false)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func allowed(c *model.Config) string { return strings.Join(model.List(c.DnsFilter.Allow), " ") }
+
+func TestSync(t *testing.T) {
+	m, f, c := start(t)
+	if f.pushed != 1 || !f.config.ours() {
+		t.Fatal("the settings were not sent")
+	}
+	settle(t, m)
+	if f.pushed != 1 {
+		t.Error("sent again without a change")
+	}
+	f.config.Allowlist = []string{"other.example"}
+	settle(t, m)
+	if allowed(c) != "other.example" {
+		t.Error("a change in the filter was not saved:", allowed(c))
+	}
+	// If both changed, the configuration counts.
+	c.DnsFilter.Allow = &[]string{"mine.example"}
+	m.Running(*c)
+	f.config.Allowlist = []string{"theirs.example"}
+	settle(t, m)
+	if allowed(c) != "mine.example" || f.config.Allowlist[0] != "mine.example" {
+		t.Error("the configuration did not count:", allowed(c), f.config.Allowlist)
+	}
+}
+
+// A filter that starts again from nothing must not empty the configuration.
+func TestFilterLostItsSettings(t *testing.T) {
+	m, f, c := start(t)
+	f.config = document{}
+	settle(t, m)
+	if allowed(c) != "good.example" || len(f.config.Allowlist) != 1 {
+		t.Fatal("the settings are lost:", allowed(c), f.config.Allowlist)
+	}
+	// The same if somebody uses the screens before we noticed.
+	f.config = document{}
+	w := httptest.NewRecorder()
+	m.Screens(w, httptest.NewRequest(http.MethodPut, "/dns-filter/api/v1/allowlist", strings.NewReader(`["good.example","new.example"]`)), "kim", true)
+	if w.Code != http.StatusOK || allowed(c) != "good.example new.example" || !f.config.ours() {
+		t.Fatal(w.Code, w.Body, allowed(c), f.config)
+	}
+}
+
+func TestUndoneChange(t *testing.T) {
+	m, f, c := start(t)
+	m.Change = func(context.Context, string, string, func(*model.Config) error) error {
+		return engine.Problems{{Path: []string{"dnsFilter"}, Message: "no"}}
+	}
+	w := httptest.NewRecorder()
+	m.Screens(w, httptest.NewRequest(http.MethodPut, "/dns-filter/api/v1/allowlist", strings.NewReader(`["x"]`)), "kim", true)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "cannot be saved") {
+		t.Error(w.Code, w.Body)
+	}
+	if allowed(c) != "good.example" || f.config.Allowlist[0] != "good.example" {
+		t.Error("the change is still there:", allowed(c), f.config.Allowlist)
+	}
+}
+
+func TestScreens(t *testing.T) {
+	m, f, _ := start(t)
+	do := func(method, path string, operate bool) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(method, path, strings.NewReader("[]"))
+		r.Header.Set("Cookie", "__Host-ngfw=secret")
+		r.Header.Set("Authorization", "Bearer mine")
+		for _, h := range []string{"X-Forwarded-User", "X-Remote-User", "Remote-Groups", "X-Forwarded-For", "X-Role"} {
+			r.Header.Set(h, "admin")
+		}
+		m.Screens(w, r, "kim", operate)
+		return w
+	}
+	w := do("GET", "/dns-filter/", false)
+	if w.Code != 200 || w.Header().Get("Set-Cookie") != "" || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'self'") {
+		t.Error(w.Code, w.Header())
+	}
+	for h, v := range f.seen.Header {
+		if h != "Authorization" && h != "Content-Length" && !slices.Contains(passed, h) {
+			t.Error("the browser sent the filter", h, v)
+		}
+	}
+	// Only we say who it is.
+	who := func() string {
+		_, rest, _ := strings.Cut(f.seen.Header.Get("Authorization"), ".")
+		claims, _, _ := strings.Cut(rest, ".")
+		b, _ := base64.RawURLEncoding.DecodeString(claims)
+		var c struct {
+			Name string `json:"preferred_username"`
+			Role string `json:"role"`
+		}
+		_ = json.Unmarshal(b, &c)
+		return c.Name + " " + c.Role
+	}
+	if who() != "kim viewer" {
+		t.Error("the filter thinks it is", who())
+	}
+	do("GET", "/dns-filter/", true)
+	if who() != "kim operator" {
+		t.Error("the filter thinks it is", who())
+	}
+	for path, want := range map[string]int{
+		"/dns-filter/api/v1/allowlist": 200, "/dns-filter/api/v1/dns-config": 403, "/dns-filter/api/v1/resolver-settings": 403,
+		"/dns-filter/api/v1/users": 403, "/dns-filter/api/v1/allowlist/../users": 400, "/dns-filter/api/v1/filter-lists/a%2fb": 400,
+	} {
+		if w := do("PUT", path, true); w.Code != want {
+			t.Error(path, w.Code, w.Body)
+		}
+	}
+	if w := do("PUT", "/dns-filter/api/v1/allowlist", false); w.Code != 403 {
+		t.Error("a reader changed something", w.Code)
+	}
+	m.Blocked = func() string { return "wait" }
+	if w := do("PUT", "/dns-filter/api/v1/allowlist", true); w.Code != 409 {
+		t.Error("changed while a commit waits", w.Code)
+	}
+	m.Running(model.Config{})
+	if w := do("GET", "/dns-filter/", true); w.Code != 404 {
+		t.Error("the screens are there while the filter is off", w.Code)
+	}
+	var no undone
+	if !errors.As(fmt.Errorf("x: %w", undone{engine.Problems{{Message: "m"}}}), &no) {
+		t.Error("undone is not found")
+	}
+}

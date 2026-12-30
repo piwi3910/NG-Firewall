@@ -110,3 +110,28 @@ package ngfw-ips "ngfw-platform" "intrusion prevention for NG Firewall" <<'TEXT'
  Suricata in a container, for policies that look for attacks in the traffic
  they allow. It only runs while a policy uses it.
 TEXT
+
+# ---- DNS filter ----
+filter() { # stage more...
+	docker build --platform "linux/$arch" -f packaging/modules/dnsfilter/Dockerfile --target "$1" "${@:2}" packaging/modules
+}
+nexora=build/nexora-$arch
+if [ ! -x "$nexora/nexora-mgmt" ]; then
+	filter nexora -o "type=local,dest=$nexora"
+	chmod 755 "$nexora"/nexora-*
+fi
+filter filter -q --build-context "nexora=$nexora" -t ngfw-dns-filter >/dev/null
+# Running them also shows that no library is missing.
+run() { docker run --rm --platform "linux/$arch" --entrypoint "$1" ngfw-dns-filter "${@:2}"; }
+run /usr/bin/nexora-engine --version
+run /usr/bin/nexora-mgmt version
+postgres=$(run /usr/lib/postgresql/17/bin/postgres --version)
+echo "$postgres"
+commit=$(sed -n 's/.*nexora\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/modules/dnsfilter/Dockerfile)
+[ -n "$commit" ]
+docker tag ngfw-dns-filter "ngfw.local/dns-filter:$commit-${version//[^A-Za-z0-9._-]/-}"
+module ngfw-dns-filter dns-filter "$commit" "ngfw.local/dns-filter:$commit-${version//[^A-Za-z0-9._-]/-}"
+package ngfw-dns-filter "ngfw-platform" "DNS filtering for NG Firewall" <<'TEXT'
+ Nexora in a container, which blocks names of advertising, malware and other
+ sites. It only runs while DNS filtering is on.
+TEXT

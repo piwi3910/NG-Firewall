@@ -102,6 +102,9 @@ jobs:
           CGO_ENABLED=0 go build -o build/ngfw-update ./cmd/ngfw-update
           if [ -n "$KEY" ]; then (umask 077; echo "$KEY" > build/update.key); else build/ngfw-update key build/update.key; fi
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
+      # Compiling the DNS filter takes long, and changes rarely.
+      - uses: actions/cache@v5
+        with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
       - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
       - name: Build the ISO
         run: |

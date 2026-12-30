@@ -26,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -112,10 +113,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	tele := telemetry.New()
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
+	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
+	filter.Nft, filter.Placed = system.Nft, mods.Again
+	mods.Ready["dns-filter"] = filter.Ready
 	helper := assistant.New(o.state)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, names, cen, tele, helper, updates)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, tele, helper, updates)
 	if err != nil {
 		return err
 	}
@@ -150,6 +154,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.OnAdd = tele.Event
 	decisions.App = names.Name
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
+	s.UseFilter(filter)
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
@@ -205,6 +210,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go decryption.Run(ctx, decisions.Decrypted)
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
+	go filter.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
