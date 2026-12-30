@@ -215,8 +215,8 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 		byKey[p.key()] = p
 	}
 	steering := n.steering(n.steer)
-	moved := steering[len(steering)-1]
-	for _, ch := range steering[:len(steering)-1] {
+	last := len(steering) - 1 // it jumps to route_new
+	for _, ch := range steering[:last] {
 		n.chain(ch)
 	}
 	const only4, only6 = "meta nfproto ipv4 ", "meta nfproto ipv6 "
@@ -256,7 +256,7 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 		}
 	}
 	n.line("  }")
-	n.chain(moved)
+	n.chain(steering[last])
 	restore := func(when string, directions ...string) {
 		for _, p := range n.paths {
 			for _, d := range directions {
@@ -284,11 +284,12 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 	n.line("    ct state new ct direction original fib daddr type unicast fib daddr . iif type != local jump route_new")
 	n.followTunnels()
 	n.line("    jump %s", movedChain)
+	n.line("    jump %s", deadChain)
 	restore("", "original", "reply")
 	n.line("  }")
 	n.line("  chain route_output {")
 	n.line("    type route hook output priority mangle; policy accept;")
-	n.line("    jump %s", movedChain)
+	n.line("    jump %s", deadChain)
 	// The packets of a tunnel between sites are marked already.
 	restore(fmt.Sprintf("meta mark and %#x == 0 ", uint32(pathMask)), "reply")
 	n.line("  }")

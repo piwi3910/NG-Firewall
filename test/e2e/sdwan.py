@@ -27,8 +27,11 @@ class Firewall:
         shutil.copy(here + "/../../packaging/files/networkd.conf", f"{self.dir}/conf.d/")
         os.makedirs("/etc/systemd/networkd.conf.d", exist_ok=True)
         os.makedirs("/etc/systemd/network", exist_ok=True)
-        ports = ",".join([*LINES[name], "lan"])
-        spawn([args.ngfwd, "-state", f"{self.dir}/state", "-run", f"{self.dir}/run", "-log", f"{self.dir}/log", "-root", f"{self.dir}/root",
+        self.start()
+
+    def start(self):
+        name, ports = self.name, ",".join([*LINES[self.name], "lan"])
+        self.process = spawn([args.ngfwd, "-state", f"{self.dir}/state", "-run", f"{self.dir}/run", "-log", f"{self.dir}/log", "-root", f"{self.dir}/root",
                "-services=false", "-tunnels", f"-fast-path={'true' if has_flowtable() else 'false'}", "-ports", ports], name, f"ngfwd-{name}")
         wait(self.ready, f"ngfwd at {name}", 60)
 
@@ -125,6 +128,7 @@ def start():
             c["sdwan"] = {"name": s, "zone": "sites", "intervalMs": 200, "defaultLines": [*LINES[s]], "lines": [
                 {"name": l, "interface": l, "gateway": f"{net}.1", "number": n + 1, "targets": ["198.51.100.9"]} for n, (l, net) in enumerate(LINES[s].items())]}
         return f
+    print("  three firewalls run", flush=True)
     for s in fw:
         fw[s].commit(basic(s))
     keys = {s: fw[s].status()["publicKey"] for s in fw}
@@ -137,6 +141,7 @@ def start():
         fw[s].commit(lambda c: c["sdwan"].update(sites=sites))
     wait(lambda: all(t["measure"]["state"] == "up" for s in fw for t in fw[s].status()["tunnels"]), "the tunnels", 60)
     wait(lambda: reaches("hq-in", "10.2.0.10") and reaches("west-in", "10.1.0.10"), "the sites", 30)
+    print("  they reach each other", flush=True)
 
 
 def explain(e):
@@ -296,7 +301,19 @@ def t_share():
     wait(lambda: west.line("lte")["state"] == "down", "the line to fail", 15)
     time.sleep(1)
     assert seen() == {"198.18.3.2"}
+    # Traffic that may only use this line does not take the other one, also
+    # while the service starts again.
+    def g(c):
+        c["addresses"].append({"name": "only-lte", "type": "static", "values": ["198.51.100.8"]})
+        c["policyRoutes"] = [{"name": "only", "from": "inside", "destinations": ["only-lte"], "lines": ["lte"], "strict": True}]
+    west.commit(g)
+    assert not reaches("west-in", "198.51.100.8") and reaches("west-in", "198.51.100.7")
+    west.process.terminate(); west.process.wait()
+    assert not reaches("west-in", "198.51.100.8")
+    west.start()
+    assert not reaches("west-in", "198.51.100.8") and reaches("west-in", "198.51.100.7")
     cut("west-lte", False)
+    wait(lambda: seen_as("west-in", "198.51.100.8", 80) == "198.18.4.2", "the only line to return", 15)
     wait(lambda: west.line("lte")["state"] == "up", "the line to return", 15)
 
 

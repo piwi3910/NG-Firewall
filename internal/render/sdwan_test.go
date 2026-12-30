@@ -119,6 +119,20 @@ func TestSteering(t *testing.T) {
 	loads(t, rules, script)
 }
 
+// Without a choice, nothing of a strict policy route may take another line.
+func TestStrictWithoutChoice(t *testing.T) {
+	c := config(t, sites("dubai")+"route-policy safe from inside line fiber strict\nroute-policy easy from inside line fiber\n")
+	r := render.Render(c, objects.Contents{})
+	rules := r.Ruleset(nil)
+	chain := func(name string) string {
+		s := rules[strings.Index(rules, "chain "+name+" {"):]
+		return s[:strings.Index(s, "\n  }\n")]
+	}
+	has(t, chain("steer_safe"), "ip daddr { 10.1.0.0/16", "} drop", "meta nfproto ipv4 fib daddr oifname", "meta nfproto ipv6 fib daddr oifname")
+	lacks(t, chain("steer_easy"), "drop", "ct mark set")
+	loads(t, rules)
+}
+
 func TestSdwanProblems(t *testing.T) {
 	good := sites("dubai")
 	for commands, want := range map[string]string{

@@ -277,7 +277,7 @@ func (h *chooser) decide(c model.Config) decision {
 		x := render.Choice{Sites: map[string][]render.Way{}}
 		for _, w := range sites {
 			pick, good := h.tunnels(r.Name+"/"+w.Site, w, lines, prefer, quality)
-			if ts := order(w.Direct, lines); len(pick) == 0 && model.Bool(r.Strict) {
+			if ts := append(order(w.Direct, lines), order(w.Through, lines)...); len(pick) == 0 && model.Bool(r.Strict) {
 				pick = ts[:min(len(ts), 1)]
 			}
 			x.Sites[w.Site] = ways(pick)

@@ -152,7 +152,10 @@ func (n *nft) followTunnels() {
 	}
 }
 
-const movedChain = "route_moved"
+const (
+	movedChain = "route_moved" // picks another way for connections
+	deadChain  = "route_dead"  // answers that a tunnel cannot carry now
+)
 
 func steerChain(route string) string { return "steer_" + route }
 
@@ -173,6 +176,12 @@ func (n *nft) steering(s Steering) []ruleChain {
 	networks := map[string][]netip.Prefix{}
 	for _, w := range sites {
 		networks[w.Site] = w.Networks
+	}
+	var uplinks []string
+	for _, l := range model.SdwanLines(n.c) {
+		if !slices.Contains(uplinks, l.Interface) {
+			uplinks = append(uplinks, l.Interface)
+		}
 	}
 	stale := map[uint32]bool{}
 	for _, r := range model.List(n.c.PolicyRoutes) {
@@ -200,8 +209,20 @@ func (n *nft) steering(s Steering) []ruleChain {
 		}
 		c := ruleChain{name: steerChain(r.Name)}
 		choice := s.Routes[r.Name]
+		// Where the lines of a strict policy route cannot carry something,
+		// such as IPv6, no other line may either. The rest is not going to the
+		// internet.
+		strict := func(match string, ways []string) []string {
+			if len(ways) == 0 && model.Bool(r.Strict) && len(uplinks) > 0 {
+				return []string{fmt.Sprintf("%sfib daddr oifname %s drop", match, quoted(uplinks))}
+			}
+			for i := range ways {
+				ways[i] = match + ways[i]
+			}
+			return ways
+		}
 		if model.Str(r.Site) != "" {
-			c.rules = ways(choice.Everything, all)
+			c.rules = strict("", ways(choice.Everything, all))
 		} else {
 			// Networks with the same answer share a rule.
 			type group struct {
@@ -213,6 +234,9 @@ func (n *nft) steering(s Steering) []ruleChain {
 				v := ways(choice.Sites[w.Site], true)
 				if len(v) == 0 {
 					v = []string{"return"} // to the site after all, not to the internet
+					if model.Bool(r.Strict) {
+						v = []string{"drop"}
+					}
 				}
 				i := slices.IndexFunc(groups, func(g *group) bool { return slices.Equal(g.verdicts, v) })
 				if i < 0 {
@@ -235,12 +259,8 @@ func (n *nft) steering(s Steering) []ruleChain {
 					}
 				}
 			}
-			for _, v := range ways(choice.Internet4, all) {
-				c.rules = append(c.rules, "meta nfproto ipv4 "+v)
-			}
-			for _, v := range ways(choice.Internet6, all) {
-				c.rules = append(c.rules, "meta nfproto ipv6 "+v)
-			}
+			c.rules = append(c.rules, strict("meta nfproto ipv4 ", ways(choice.Internet4, all))...)
+			c.rules = append(c.rules, strict("meta nfproto ipv6 ", ways(choice.Internet6, all))...)
 		}
 		out = append(out, c)
 
@@ -282,6 +302,7 @@ func (n *nft) steering(s Steering) []ruleChain {
 		moved.rules = append(moved.rules, fmt.Sprintf("ct direction original ct state established ct mark and %#x { %s } ct status and snat == 0 ct mark set ct mark and %#x jump route_new",
 			uint32(wayMask), strings.Join(marks, ", "), otherMarks))
 	}
+	dead := ruleChain{name: deadChain}
 	back := map[string]path{}
 	for _, p := range n.waysBack() {
 		back[p.iface] = p.path
@@ -293,7 +314,7 @@ func (n *nft) steering(s Steering) []ruleChain {
 		}
 		m := fmt.Sprintf("ct direction reply ct mark and %#x == %#x ", uint32(wayMask), p.mark()|returnFlag)
 		if d.Site == "" {
-			moved.rules = append(moved.rules, m+"accept")
+			dead.rules = append(dead.rules, m+"accept")
 			continue
 		}
 		for f, ip := range []string{"ip", "ip6"} {
@@ -304,11 +325,11 @@ func (n *nft) steering(s Steering) []ruleChain {
 				}
 			}
 			if len(nets) > 0 {
-				moved.rules = append(moved.rules, fmt.Sprintf("%sct original %s saddr { %s } accept", m, ip, strings.Join(nets, ", ")))
+				dead.rules = append(dead.rules, fmt.Sprintf("%sct original %s saddr { %s } accept", m, ip, strings.Join(nets, ", ")))
 			}
 		}
 	}
-	return append(out, moved)
+	return append(out, dead, moved)
 }
 
 // shared divides connections over ways by their weight. The same connection

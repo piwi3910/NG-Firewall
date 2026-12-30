@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 func filled(rtt ...time.Duration) *probe {
@@ -90,4 +91,29 @@ func TestChoose(t *testing.T) {
 	expect(pick("order", "voice"), "a!", "a bad one is better than none")
 	h.measures[a] = Measure{State: api.SdwanMeasureStateDown}
 	expect(pick("order", ""), "!", "all down")
+}
+
+// Before the first answers, traffic takes the first line it is meant for.
+func TestStart(t *testing.T) {
+	yes, order := true, []string{"b", "a"}
+	c := model.Config{
+		Sdwan:        &api.Sdwan{Lines: &[]api.SdwanLine{{Name: "a", Interface: "eth0"}, {Name: "b", Interface: "eth1"}}},
+		PolicyRoutes: &[]api.PolicyRoute{{Name: "safe", From: "inside", Lines: &order, Strict: &yes}, {Name: "easy", From: "inside", Lines: &order}},
+	}
+	at := func(state api.SdwanMeasureState) map[string]string {
+		h := chooser{now: time.Unix(1000, 0), memory: newMemory(), measures: map[target]Measure{{line: "a"}: {State: state}, {line: "b"}: {State: state}}}
+		out := map[string]string{}
+		for name, x := range h.decide(c).steering.Routes {
+			for _, w := range x.Internet4 {
+				out[name] += w.Line
+			}
+		}
+		return out
+	}
+	if got := at(api.SdwanMeasureStateWaiting); got["safe"] != "b" || got["easy"] != "b" {
+		t.Errorf("nothing measured yet: %v", got)
+	}
+	if got := at(api.SdwanMeasureStateDown); got["safe"] != "b" || got["easy"] != "" {
+		t.Errorf("all lines down: %v", got)
+	}
 }
