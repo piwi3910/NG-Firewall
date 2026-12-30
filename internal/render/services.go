@@ -36,6 +36,8 @@ type File struct {
 type Unit struct {
 	Name  string
 	Files []string
+	// Reload lets the unit read a changed file without a restart.
+	Reload bool
 }
 
 // Rendered is everything needed to put a configuration in force.
@@ -78,12 +80,12 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 			r.PPPoEPorts[port] = true
 			peer := PeerDir + "/" + PeerPrefix + i.Name
 			r.Files[peer] = File{Content: pppoe(i, c), Mode: 0o600}
-			r.Units = append(r.Units, Unit{"ngfw-pppoe@" + i.Name + ".service", []string{peer}})
+			r.Units = append(r.Units, Unit{Name: "ngfw-pppoe@" + i.Name + ".service", Files: []string{peer}})
 		}
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
 	r.Files[ChronyFile] = File{Content: chrony(c), Mode: 0o644}
-	r.Units = append(r.Units, Unit{"ngfw-dnsmasq.service", []string{DnsmasqFile}}, Unit{"chrony.service", []string{ChronyFile}})
+	r.Units = append(r.Units, Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}}, Unit{Name: "chrony.service", Files: []string{ChronyFile}})
 	for _, f := range features {
 		f(&r, c, contents)
 	}

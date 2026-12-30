@@ -11,3 +11,10 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){}
 // inputRules give nftables rules that let traffic reach a service on the
 // firewall itself. They run before the access settings of the zones.
 var inputRules = []func(c model.Config) []string{}
+
+// dstnatRules give nftables rules that send traffic to a service on the
+// firewall itself. They run after the port forwards.
+var dstnatRules = []func(c model.Config) []string{}
+
+// objectUsers list the address objects that these rules refer to.
+var objectUsers = []func(c model.Config) []string{}
