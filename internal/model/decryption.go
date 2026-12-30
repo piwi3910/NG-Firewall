@@ -1,0 +1,136 @@
+package model
+
+import (
+	"slices"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+// Local ports of the decrypting proxy. Clients are sent to one of the first
+// two, depending on how their policy inspects traffic.
+const (
+	DecryptPortDetect = 28001
+	DecryptPortBlock  = 28002
+	DecryptPortClear  = 28003
+)
+
+// PolicyDecrypts reports whether encrypted connections of p are opened. There
+// is no point in it when nothing looks inside.
+func PolicyDecrypts(c Config, p api.Policy) bool {
+	return c.Decryption != nil && Bool(c.Decryption.Enabled) && Bool(p.Decrypt) && !Bool(p.Disabled) && PolicyIps(c, p) != ""
+}
+
+// Decrypts reports whether any policy opens encrypted connections.
+func Decrypts(c Config) bool {
+	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) })
+}
+
+// maxDecryptLabels is how many labels the kernel has for a connection.
+const maxDecryptLabels = 128
+
+// DecryptWalk returns the policies that decide which connections between two
+// zones are decrypted, in order. byApp says that the app matters for that. Then
+// the proxy has to decide, which sees the first data of a connection.
+func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
+	last, again := 0, false // again: what no app matches goes on to later policies
+	for _, p := range c.Policies {
+		if p.From != from || p.To != to || Bool(p.Disabled) {
+			continue
+		}
+		ps = append(ps, p)
+		if PolicyDecrypts(c, p) {
+			last, again = len(ps), again || len(List(p.Apps)) > 0
+		}
+	}
+	if !again {
+		ps = ps[:last]
+	}
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return len(List(p.Apps)) > 0 })
+}
+
+// DecryptLabels gives a number to each policy that the proxy may have to
+// choose. The rules put the numbers of all policies that match a connection on
+// it.
+func DecryptLabels(c Config) map[string]int {
+	out := map[string]int{}
+	done := map[[2]string]bool{}
+	for _, p := range c.Policies {
+		k := [2]string{p.From, p.To}
+		if p.To == Firewall || done[k] {
+			continue
+		}
+		done[k] = true
+		if ps, byApp := DecryptWalk(c, p.From, p.To); byApp {
+			for _, p := range ps {
+				out[p.Name] = len(out)
+			}
+		}
+	}
+	return out
+}
+
+// DecryptPorts lists the ports or port ranges with encrypted connections.
+func DecryptPorts(c Config) []string {
+	if c.Decryption != nil {
+		if l := List(c.Decryption.Ports); len(l) > 0 {
+			return l
+		}
+	}
+	return []string{"443", "8443"}
+}
+
+func (v *checker) decryption() {
+	vrfOf := VrfOf(v.c)
+	inVrf := map[string]bool{}
+	for _, z := range v.c.Zones {
+		inVrf[z.Name] = slices.ContainsFunc(z.Interfaces, func(i string) bool { return vrfOf[i] != "" })
+	}
+	for _, p := range v.c.Policies {
+		if !Bool(p.Decrypt) {
+			continue
+		}
+		where := at("policies", p.Name, "decrypt")
+		switch {
+		case p.Action != api.PolicyActionAllow:
+			v.add(where, "Only traffic that is allowed can be decrypted")
+		case p.To == Firewall:
+			v.add(where, "Traffic to the firewall itself cannot be decrypted")
+		case inVrf[p.From] || inVrf[p.To]:
+			v.add(where, "Zones with interfaces in a VRF cannot be decrypted yet")
+		case p.Ips == nil:
+			v.add(where, "Also choose detect or block for intrusion prevention, because nothing else reads what is decrypted")
+		}
+	}
+	d := v.c.Decryption
+	if d == nil {
+		return
+	}
+	if n := len(DecryptLabels(v.c)); n > maxDecryptLabels {
+		v.add(at("decryption"), "%d policies take part in choosing by app what to decrypt. At most %d can", n, maxDecryptLabels)
+	}
+	if d.OnFailure != nil && *d.OnFailure != "" && !d.OnFailure.Valid() {
+		v.add(at("decryption", "onFailure"), "Choose allow or deny")
+	}
+	for _, h := range List(d.ExceptHosts) {
+		if !HostName(h) {
+			v.add(at("decryption", "exceptHosts"), "%q is not a host name. Enter one such as example.com, which includes every name below it", h)
+		}
+	}
+	known := map[string]api.Address{}
+	for _, a := range v.c.Addresses {
+		known[a.Name] = a
+	}
+	refs(v, known, "address object", List(d.ExceptAddresses), at("decryption", "exceptAddresses"))
+	var ports [][2]int
+	for _, p := range List(d.Ports) {
+		from, to, err := PortRange(p)
+		if err != nil {
+			v.add(at("decryption", "ports"), "%v", err)
+			continue
+		}
+		if slices.ContainsFunc(ports, func(o [2]int) bool { return from <= o[1] && o[0] <= to }) {
+			v.add(at("decryption", "ports"), "Port %s is listed twice", p)
+		}
+		ports = append(ports, [2]int{from, to})
+	}
+}

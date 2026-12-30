@@ -715,7 +715,7 @@ def drop_tunnel(c, name):
 
 def t_assistant():
     "a fix from the assistant changes traffic only after somebody applies it"
-    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "telemetry", "central", "events", "dynamic-dns"]
+    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
         [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
          *[("show_status", {"topic": t}) for t in topics],
@@ -1183,6 +1183,124 @@ print(got.count(b"ok"))
     commit(undo)
     assert api("GET", "/status/ips")["engines"] == [] and not os.path.exists(f"{tmp}/root/etc/ngfw/generated/ips-block.yaml")
     for e in engines.values(): e.terminate()
+
+
+def t_decrypt():
+    "chosen policies look into encrypted connections, exceptions stay untouched, and the log tells which is which"
+    run, rules, d = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips", tempfile.mkdtemp(dir=tmp)
+    real, ours, seven, eight, six = f"{d}/real.pem", f"{d}/ours.pem", "198.51.100.7", "198.51.100.8", "2001:db8:1::1"
+    open(d + "/test.rules", "w").write('alert http any any -> any any (msg:"TEST hidden"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000011; rev:1;)\n')
+    sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=real -keyout {d}/ca.key -out {real}")
+    sh(f"openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=site.test -keyout {d}/site.key -out {d}/site.csr")
+    open(d + "/ext", "w").write("subjectAltName=DNS:site.test,DNS:private.test,DNS:other.test")
+    sh(f"openssl x509 -req -in {d}/site.csr -CA {real} -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
+    web = ("import http.server,socket,ssl\nclass H(http.server.BaseHTTPRequestHandler):\n def do_GET(self):\n  b=self.client_address[0].replace('::ffff:','').encode()\n  self.send_response(200)\n"
+           "  self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)\n def log_message(*a): pass\n"
+           "class S(http.server.ThreadingHTTPServer): address_family=socket.AF_INET6\n"
+           f"s=S(('::',443),H)\nc=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain('{d}/site.pem','{d}/site.key')\ns.socket=c.wrap_socket(s.socket,server_side=True,do_handshake_on_connect=False)\ns.serve_forever()\n")
+    mine = [spawn([sys.executable, "-c", web], "wan", "secure-web"), spawn([sys.executable, "-m", "http.server", "8097", "-d", d], "fw", "signatures")]
+    listen("wan", 8443, "speaks-first")
+    mine.append(procs[-1])
+    wait(lambda: reaches("fw", "127.0.0.1", 8097) and reaches("fw", seven, 443) and reaches("fw", seven, 8443), "the web servers", 30)
+    policy = {"from": "inside", "to": "outside", "action": "allow", "ips": "block", "decrypt": True, "log": True}
+    def f(c):
+        c["ips"] = {"enabled": True, "sources": [{"name": "test", "url": "http://127.0.0.1:8097/test.rules"}]}
+        c["decryption"] = {"enabled": True, "exceptHosts": ["private.test"]}
+        c["addresses"] += [{"name": "eight", "type": "static", "values": [eight]}, {"name": "me", "type": "static", "values": ["192.168.1.10"]}]
+        c["policies"][:0] = [{"name": "plain", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow"}, {**policy, "name": "open"}]
+    commit(f)
+    os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+    mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/ngfw-decrypt", "-config", f"{tmp}/root/etc/ngfw/generated/decrypt.json",
+                       "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+    proxy = mine[-1]
+    wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+    sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {ours} http://ngfw/api/v1/decryption/authority/pem")
+    conf = open(f"{tmp}/root/etc/ngfw/generated/ips-block.yaml").read().replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+    open(f"{tmp}/ips-decrypt.yaml", "w").write(conf)
+    wait(lambda: os.path.exists(rules + "/block.rules") and "9000011" in open(rules + "/block.rules").read(), "the signatures", 30)
+    n = min(os.cpu_count(), 32)
+    mine.append(spawn(["suricata", "-c", f"{tmp}/ips-decrypt.yaml", "-q", f"100:{100 + n - 1}" if n > 1 else "100", "--runmode", "workers"], "fw", "suricata-block"))
+    wait(lambda: (e := api("GET", "/status/ips")["engines"]) and e[0]["running"] and e[0]["signatures"] == 1, "the engine", 90)
+
+    def get(trust, path="/", host="site.test", a=seven, ns="lan", more=""):
+        at = f"[{a}]" if ":" in a else a
+        return sh(f"curl -s -m 5 {more} --cacert {trust} --resolve {host}:443:{at} https://{host}{path}", ns, check=False).stdout
+    log = lambda **q: api("GET", "/events?" + "&".join(f"{k}={v}" for k, v in q.items()))
+    def last(result):
+        return wait(lambda: next((e for e in log(kind="policy", search="open") if e.get("decryption") == result), None), f"a log entry that says {result}")
+    try:
+        assert get(ours) == "203.0.113.2", "not decrypted, or not passed on"
+        assert get(real) == "", "the client got the certificate of the server"
+        api("DELETE", "/status/decryption/learned")
+        e = last("decrypted")
+        assert (e["policy"], e["in"], e["out"], e["source"], e["destination"], e["serverName"]) == ("open", "lan0", "wan0", "192.168.1.10", seven, "site.test"), e
+        assert get(ours, "/attack") == "", "an attack inside an encrypted connection got through"
+        e = wait(lambda: log(kind="ips", search="hidden"), "the alert")[0]
+        assert (e["policy"], e["action"], e["source"], e["destination"], e["destinationPort"], e.get("decryption"), e.get("in"), e.get("out")) == ("open", "block", "192.168.1.10", seven, 443, "decrypted", "lan0", "wan0"), e
+        assert get(ours, a=six) != "" and get(ours, "/attack", a=six) == "", "IPv6"
+        # Much more than fits in a packet, both ways, while the engine looks.
+        assert len(set(get(ours, more="-H 'X: " + "a" * 30000 + "'") for _ in range(5))) == 1
+
+        # What is not to be decrypted, or by another policy.
+        assert get(real, "/attack", host="private.test") == "203.0.113.2"
+        assert last("passed")["serverName"] == "private.test"
+        assert get(real, a=eight) == "203.0.113.2", "a policy that comes first was ignored"
+        assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2"
+        assert sh("nc -w 6 203.0.113.1 8443", "lan", check=False).stdout.endswith("203.0.113.2"), "a server that speaks first"
+        assert not any(reaches(ns, a, p, timeout=1) for ns, a in (("lan", "192.168.1.1"), ("wan", "203.0.113.2")) for p in (28001, 28002, 28003)), "the proxy is open to everyone"
+
+        # An app that does not accept the certificate is left alone from then on.
+        assert get(real) == "" and get(real) == "203.0.113.2"
+        assert [(x["source"], x["host"]) for x in api("GET", "/status/decryption")["learned"]] == [("192.168.1.10", "site.test")]
+        api("DELETE", "/status/decryption/learned")
+        assert get(ours) == "203.0.113.2"
+
+        # Browsers use QUIC unless it is refused.
+        code = "import socket; s=socket.socket(2,2); s.settimeout(2); s.connect(('%s',443)); s.send(b'x')\ntry: s.recv(1)\nexcept ConnectionRefusedError: print('refused')\nexcept TimeoutError: print('silence')"
+        udp = lambda a: sh(f'{sys.executable} -c "{code % a}"', "lan").stdout.strip()
+        assert udp(seven) == "refused"
+
+        commit(lambda c: c["decryption"].update(exceptAddresses=["me"], exceptHosts=[]))
+        proxy.send_signal(signal.SIGHUP)
+        assert get(real) == "203.0.113.2", "an exception for a device was ignored"
+
+        # The app decides: one is denied, one decrypted, and the rest stays closed.
+        def by_app(c):
+            c["decryption"]["exceptAddresses"] = []
+            c["apps"] = [{"name": "secret", "domains": ["private.test"]}, {"name": "site", "domains": ["site.test"]}]
+            i = next(i for i, p in enumerate(c["policies"]) if p["name"] == "open")
+            c["policies"][i:i + 1] = [{**policy, "name": "no-secret", "apps": ["secret"], "action": "deny", "ips": None, "decrypt": None},
+                                      {**policy, "name": "open", "apps": ["site"]},
+                                      {**policy, "name": "rest", "ips": None, "decrypt": None}]
+        commit(by_app)
+        proxy.send_signal(signal.SIGHUP)
+        time.sleep(1)
+        assert get(ours) == "203.0.113.2", "the app was not decrypted"
+        assert get(ours, "/attack") == "", "an attack got through"
+        assert get(real, "/attack", host="other.test") == "203.0.113.2", "another app was decrypted"
+        assert get(real, host="private.test") == "", "a denied app got through"
+        found = lambda: {(e.get("policy"), e.get("action"), e.get("app"), e.get("decryption")) for e in log(limit=50)}
+        want = {("open", "allow", "site", "decrypted"), ("open", "block", "site", "decrypted"), ("rest", "allow", "web", None), ("no-secret", "deny", "secret", None)}
+        wait(lambda: want <= found(), "the policies in the log, not " + str(found()))
+        counts = {p["name"]: p["matches"] for p in api("GET", "/status/policies")}
+        assert counts["no-secret"] == 1 and counts["rest"] == 1 and counts["open"] == 2, counts
+        def as_before(c):
+            c["apps"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("no-secret", "rest")]
+            next(p for p in c["policies"] if p["name"] == "open")["apps"] = None
+        commit(as_before)
+        commit(lambda c: c["decryption"].update(enabled=False))
+        assert get(real) == "203.0.113.2" and get(real, "/attack") == "203.0.113.2"
+        assert not api("GET", "/status/decryption")["running"] and not os.path.exists(f"{tmp}/root/etc/ngfw/generated/decrypt.json")
+    finally:
+        for p in mine: p.terminate()
+        for p in mine: p.wait()
+        def undo(c):
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "open", "no-secret", "rest")]
+            c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("eight", "me")]
+            c["ips"] = c["decryption"] = c["apps"] = None
+        commit(undo)
+    assert "5310" not in sh("ip rule", "fw").stdout, "the proxy left its routes"
 
 
 def client_hello(name):
@@ -1927,7 +2045,7 @@ try:
         if only and t is not t_basic and name[2:] not in only:
             continue
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
-        missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
@@ -1953,7 +2071,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "echo", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "echo", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

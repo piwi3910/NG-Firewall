@@ -37,6 +37,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"modules":      {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
 		"containers":   {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
 		"ips":          {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
+		"decryption":   {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
 		"telemetry":    {About: "Whether log servers and collectors receive what is sent", Read: source(s.GetTelemetryStatus, api.GetTelemetryStatusRequestObject{})},
 		"central":      {About: "Central management: managed firewalls, or the connection to the server", Read: source(s.GetCentralStatus, api.GetCentralStatusRequestObject{})},
 		"events":       {About: "Recent events that can raise an alert", Log: true, Read: source(s.GetAlerts, api.GetAlertsRequestObject{})},

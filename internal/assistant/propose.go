@@ -147,6 +147,12 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if was != nil && was.Ips != nil && is != nil && (is.Ips == nil || *was.Ips == api.IpsModeBlock && *is.Ips != api.IpsModeBlock) {
 				add("Policy %s no longer stops attacks, or no longer looks for them.", name)
 			}
+			if is != nil && model.Bool(is.Decrypt) && (was == nil || !model.Bool(was.Decrypt)) {
+				add("Policy %s opens encrypted connections. Check whose, and that they may be read.", name)
+			}
+			if was != nil && model.Bool(was.Decrypt) && is != nil && !model.Bool(is.Decrypt) {
+				add("Policy %s no longer looks inside encrypted connections.", name)
+			}
 			if was != nil && was.Action != api.PolicyActionAllow && (is == nil || is.Action == api.PolicyActionAllow) {
 				add("Policy %s no longer blocks traffic.", name)
 			}

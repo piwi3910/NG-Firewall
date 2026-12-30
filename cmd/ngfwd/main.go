@@ -25,6 +25,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -96,9 +97,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
+	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
 	helper := assistant.New(o.state)
 	names := &classify.Names{}
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, names, cen, tele, helper)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names, cen, tele, helper)
 	if err != nil {
 		return err
 	}
@@ -132,7 +134,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	decisions.OnAdd = tele.Event
 	decisions.App = names.Name
-	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
+	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption = mon, mods, signatures, decisions, ssh, decryption
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	cert, err := certificate(o.state)
@@ -175,12 +177,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.VPN.Tailscale = sys.Root + "/run/ngfw-tailscale/tailscaled.sock"
 	// Applying starts units that wait for this service, so it must count as
 	// started first. ngfw-rules has loaded the rules long before.
-	notify("READY=1")
+	store.Notify("READY=1")
 	e.Start(ctx)
 	go cen.Run(ctx)
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
+	go decryption.Run(ctx, decisions.Decrypted)
 	go mods.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
@@ -267,20 +270,6 @@ func console(ctx context.Context, e *engine.Engine, code string) {
 		return
 	}
 	_ = exec.CommandContext(ctx, "agetty", "--reload").Run()
-}
-
-// notify tells systemd about the state of the service.
-func notify(msg string) {
-	addr := os.Getenv("NOTIFY_SOCKET")
-	if addr == "" {
-		return
-	}
-	c, err := net.Dial("unixgram", addr)
-	if err != nil {
-		return
-	}
-	defer c.Close()
-	_, _ = c.Write([]byte(msg))
 }
 
 // certificate loads the certificate of the web interface, or makes a

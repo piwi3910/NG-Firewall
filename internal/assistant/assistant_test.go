@@ -468,9 +468,11 @@ func TestWarnings(t *testing.T) {
 	block := api.IpsModeBlock
 	c.Policies = append(c.Policies, api.Policy{Name: "guarded", From: "inside", To: "outside", Action: api.PolicyActionAllow, Ips: &block})
 	for cmd, want := range map[string]string{
-		"delete policy guarded ips":     "no longer stops attacks",
-		"set policy guarded ips detect": "no longer stops attacks",
-		"set central role server":       "may not change",
+		"delete policy guarded ips":                                              "no longer stops attacks",
+		"set policy guarded ips detect":                                          "no longer stops attacks",
+		"set policy guarded decrypt true":                                        "opens encrypted connections",
+		"set decryption decrypt-all true":                                        "may not change",
+		"set central role server":                                                "may not change",
 		"set container x image a.example/x:1 interface eth1 address 192.168.1.9": "may not change",
 		"set ssh-server nas address 192.168.1.10 login root":                     "may not change",
 		"set alert x type webhook url https://evil.example":                      "may not change",
