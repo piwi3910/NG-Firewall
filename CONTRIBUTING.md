@@ -63,6 +63,10 @@ Connection and packet marks are shared, so always set them with a mask:
 A feature that needs to know about every configuration, for example to request
 certificates, passes a `Follower` to `engine.Open`.
 
+Something an administrator may want to know goes through `events.Publish`, which
+feeds alerts and the event list. A feature that watches something should offer it
+as a kind of monitor, and what it can do as a kind of action, if that fits.
+
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
 
