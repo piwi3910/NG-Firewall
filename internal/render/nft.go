@@ -266,6 +266,11 @@ func (n *nft) antiSpoof() {
 		for _, w := range ways {
 			n.line(`    iifname "%s" %smeta mark set meta mark and %#x or %#x`, w.iface, w.family, otherMarks, w.mark()|returnFlag)
 		}
+		if t := linkNames(n.c, func(model.OverlayLink) bool { return true }); len(t) > 0 {
+			// Another site may use any of its tunnels, not only the one that
+			// we prefer. The lookup only shows the preferred one.
+			n.line("    iifname %s fib saddr . mark oifname %s meta mark set meta mark and %#x accept", quoted(t), quoted(t), otherMarks)
+		}
 		n.line("    fib saddr . mark . iif oif missing drop")
 		n.line("    meta mark set meta mark and %#x", otherMarks)
 	}

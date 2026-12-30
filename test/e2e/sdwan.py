@@ -215,6 +215,10 @@ def t_sites():
     assert seen_as("west-in", "10.3.0.10", 80) == "10.2.0.10", "through the hub"
     assert west.uses("south") == ["fiber (sdw1-1-1) through hq"], west.uses("south")
     assert not reaches("west-in", "10.1.0.1", 443), "the firewall itself is not open to other sites"
+    # The hub cannot pretend to be a machine inside the site.
+    sh("ip addr add 10.2.0.99/32 dev lo", "hq")
+    assert sh("ping -c 1 -W 1 -I 10.2.0.99 10.2.0.10", "hq", check=False).returncode != 0
+    sh("ip addr del 10.2.0.99/32 dev lo", "hq")
     # Turned off at the hub, nothing passes.
     def off(c): named(c["policies"], "sites-sites").update(disabled=True)
     hq.commit(off)
