@@ -46,7 +46,7 @@ type Devices struct {
 func NewDevices() *Devices { return &Devices{flows: flows} }
 
 // Read returns the last measurement and keeps measuring for a while.
-func (d *Devices) Read(inside []Inside) []api.Device {
+func (d *Devices) Read(inside []Inside) []api.DeviceTraffic {
 	d.mu.Lock()
 	d.wanted, d.inside = time.Now(), inside
 	start := !d.running
@@ -59,11 +59,11 @@ func (d *Devices) Read(inside []Inside) []api.Device {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	out := []api.Device{}
+	out := []api.DeviceTraffic{}
 	for a, u := range d.now {
-		out = append(out, api.Device{Address: a.String(), Interface: u.iface, Connections: u.connections, ReceiveBitsPerSecond: u.receive, SendBitsPerSecond: u.send})
+		out = append(out, api.DeviceTraffic{Address: a.String(), Interface: u.iface, Connections: u.connections, ReceiveBitsPerSecond: u.receive, SendBitsPerSecond: u.send})
 	}
-	slices.SortFunc(out, func(a, b api.Device) int {
+	slices.SortFunc(out, func(a, b api.DeviceTraffic) int {
 		return cmp.Or(cmp.Compare(b.ReceiveBitsPerSecond+b.SendBitsPerSecond, a.ReceiveBitsPerSecond+a.SendBitsPerSecond),
 			netip.MustParseAddr(a.Address).Compare(netip.MustParseAddr(b.Address)))
 	})

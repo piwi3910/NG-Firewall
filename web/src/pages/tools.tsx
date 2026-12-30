@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { client, take, useDraft } from "../api";
+import { client, take, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
 import { Button, bits, bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { names } from "./collections";
@@ -11,7 +11,7 @@ const numbers = "whitespace-nowrap tabular-nums";
 export function LiveTraffic() {
   const [filter, setFilter] = useState<Item>({});
   const query = { address: String(filter.address ?? "").trim() || undefined, port: filter.port as number | undefined, protocol: String(filter.protocol ?? "") || undefined };
-  const devices = useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 2000 });
+  const devices = useQuery({ queryKey: ["traffic"], queryFn: () => take(client.GET("/status/traffic")), refetchInterval: 2000 });
   const list = useQuery({
     queryKey: ["connections", query],
     queryFn: () => take(client.GET("/status/connections", { params: { query } })),
@@ -266,12 +266,15 @@ function Capture() {
   );
 }
 
-export const Troubleshoot = () => (
+export function Troubleshoot() {
+  const { manage } = useRights();
+  return (
   <>
     <PageHead title="Troubleshoot" about="Find out why something does not work." />
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <WhichPolicy />
-      <Capture />
+      {manage && <Capture />}
     </div>
   </>
-);
+  );
+}

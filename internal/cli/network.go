@@ -176,9 +176,9 @@ func (c *CLI) showConnections(ctx context.Context, ws []string) error {
 
 func speed(bits int64) string { return fmt.Sprintf("%.2f Mbit/s", float64(bits)/1e6) }
 
-func (c *CLI) showDevices(ctx context.Context) error {
-	var l []api.Device
-	r, err := c.Client.GetDevices(ctx)
+func (c *CLI) showTraffic(ctx context.Context) error {
+	var l []api.DeviceTraffic
+	r, err := c.Client.GetTraffic(ctx)
 	if err := read(r, err, &l); err != nil {
 		return err
 	}

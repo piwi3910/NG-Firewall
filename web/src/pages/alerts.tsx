@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { client, take } from "../api";
+import { client, take, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { choices, type Item } from "../form";
 import { Button, Cell, Notice, Panel, Table, Tag, when } from "../ui";
@@ -9,6 +9,7 @@ const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 
 export function Alerts() {
   const recent = useQuery({ queryKey: ["alerts"], queryFn: () => take(client.GET("/status/alerts")), refetchInterval: 5000 });
+  const { operate } = useRights();
   const test = useMutation({ mutationFn: (name: string) => take(client.POST("/tools/alert-test", { body: { name } })) });
   return (
     <CollectionPage
@@ -25,7 +26,7 @@ export function Alerts() {
         {
           head: "Test",
           cell: (i) => (
-            <Button className="whitespace-nowrap" disabled={test.isPending} onClick={() => test.mutate(String(i.name))}>
+            <Button className="whitespace-nowrap" disabled={!operate || test.isPending} onClick={() => test.mutate(String(i.name))}>
               Send a test
             </Button>
           ),

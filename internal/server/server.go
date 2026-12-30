@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/audit"
+	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -29,36 +32,58 @@ const maxBody = 16 << 20
 // Server implements the API.
 type Server struct {
 	engine  *engine.Engine
-	auth    *auth
+	auth    *auth.Auth
+	audit   *audit.Log
 	web     fs.FS
 	version string
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
-	// OnSetup runs after the first password was set.
+	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.
 	FastPath bool
 	network  network
 }
 
-// New creates a server that keeps users in usersPath and serves web.
+// New creates a server that serves web. The audit record goes next to
+// usersPath, which is where earlier versions kept users.
 func New(e *engine.Engine, usersPath, version string, web fs.FS) (*Server, error) {
-	a, err := newAuth(usersPath)
-	if err != nil {
+	if err := takeOver(e, usersPath); err != nil {
 		return nil, err
 	}
-	s := &Server{engine: e, auth: a, web: web, version: version, OnSetup: func() {}}
+	s := &Server{
+		engine: e, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
+		web: web, version: version, OnSetup: func() {},
+	}
+	e.OnReturn = func(v int) {
+		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
+		s.auth.Sweep()
+	}
+	s.auth.OnBlocked = func(addr string) {
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+	}
 	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
 	s.network.alerts = alert.New()
 	s.network.devices = diag.NewDevices()
-	a.onBlocked = func(addr string) {
-		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
-	}
 	return s, nil
 }
 
+// Auth checks passwords for other services, such as the VPN.
+func (s *Server) Auth() *auth.Auth { return s.auth }
+
+type statusError struct {
+	code int
+	msg  string
+}
+
+func (e *statusError) Error() string { return e.msg }
+
+func fail(code int, format string, args ...any) error {
+	return &statusError{code, fmt.Sprintf(format, args...)}
+}
+
 // SetupCode returns the code for the first sign-in, or nothing when done.
-func (s *Server) SetupCode() string { return s.auth.code() }
+func (s *Server) SetupCode() string { return s.auth.SetupCode() }
 
 func writeError(w http.ResponseWriter, err error) {
 	body := api.Error{Message: sentence(err.Error())}
@@ -66,7 +91,13 @@ func writeError(w http.ResponseWriter, err error) {
 	var se *statusError
 	var problems engine.Problems
 	var tooBig *http.MaxBytesError
+	known, isAuth := auth.HTTPStatus(err)
+	if errors.Is(err, auth.ErrCodeNeeded) {
+		body.Reason = model.Ptr(api.ErrorReasonCodeNeeded)
+	}
 	switch {
+	case isAuth:
+		code = known
 	case errors.As(err, &se):
 		code = se.code
 	case errors.As(err, &problems):
@@ -95,7 +126,7 @@ func sentence(s string) string {
 
 // Handler returns the handler for HTTPS, or for the local socket.
 func (s *Server) Handler(local bool) http.Handler {
-	strict := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(s, []api.StrictMiddlewareFunc{s.guard}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
 		},
@@ -108,7 +139,7 @@ func (s *Server) Handler(local bool) http.Handler {
 		},
 	})
 	mux := http.NewServeMux()
-	mux.Handle("/api/v1/", s.authenticate(local, http.MaxBytesHandler(routes, maxBody)))
+	mux.Handle("/api/v1/", s.identify(local, http.MaxBytesHandler(routes, maxBody)))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
@@ -117,7 +148,11 @@ func (s *Server) Handler(local bool) http.Handler {
 	}
 	// Browsers send the cookie by themselves, so refuse requests that another
 	// site started.
-	return headers(http.NewCrossOriginProtection().Handler(mux))
+	// SAML services answer with a form from their own site. The answer is
+	// signed and tied to the browser.
+	cross := http.NewCrossOriginProtection()
+	cross.AddInsecureBypassPattern("POST /api/v1/sign-in/{provider}/acs")
+	return headers(cross.Handler(mux))
 }
 
 func headers(next http.Handler) http.Handler {
@@ -152,65 +187,6 @@ func (s *Server) static() http.Handler {
 	})
 }
 
-// ---- access ----
-
-func (s *Server) GetSetup(context.Context, api.GetSetupRequestObject) (api.GetSetupResponseObject, error) {
-	return api.GetSetup200JSONResponse{Required: s.auth.code() != ""}, nil
-}
-
-func (s *Server) CompleteSetup(ctx context.Context, r api.CompleteSetupRequestObject) (api.CompleteSetupResponseObject, error) {
-	if err := s.auth.setup(from(ctx).addr, r.Body.Code, r.Body.Password); err != nil {
-		return nil, err
-	}
-	s.OnSetup()
-	return api.CompleteSetup204Response{}, nil
-}
-
-func (s *Server) CreateSession(ctx context.Context, r api.CreateSessionRequestObject) (api.CreateSessionResponseObject, error) {
-	if err := s.auth.check(from(ctx).addr, r.Body.Username, r.Body.Password); err != nil {
-		slog.Warn("sign-in failed", "address", from(ctx).addr)
-		return nil, err
-	}
-	slog.Info("signed in", "user", r.Body.Username, "address", from(ctx).addr)
-	token, expires := s.auth.open(r.Body.Username)
-	c := http.Cookie{Name: cookieName, Value: token, Path: "/api", Expires: expires, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode}
-	return api.CreateSession200JSONResponse{
-		Body:    api.Session{Username: r.Body.Username, Token: &token, Expires: &expires},
-		Headers: api.CreateSession200ResponseHeaders{SetCookie: c.String()},
-	}, nil
-}
-
-func (s *Server) GetSession(ctx context.Context, _ api.GetSessionRequestObject) (api.GetSessionResponseObject, error) {
-	c := from(ctx)
-	out := api.GetSession200JSONResponse{Username: c.user}
-	if !c.expires.IsZero() {
-		out.Expires = &c.expires
-	}
-	return out, nil
-}
-
-func (s *Server) DeleteSession(ctx context.Context, _ api.DeleteSessionRequestObject) (api.DeleteSessionResponseObject, error) {
-	s.auth.close(from(ctx).token)
-	return api.DeleteSession204Response{}, nil
-}
-
-func (s *Server) ChangePassword(ctx context.Context, r api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {
-	c := from(ctx)
-	name := c.user
-	if name == "root" {
-		// Root on the console can always set a new administrator password.
-		name = adminUser
-	} else if err := s.auth.check(c.addr, name, r.Body.Current); err != nil {
-		return nil, err
-	}
-	if err := s.auth.setPassword(name, r.Body.New); err != nil {
-		return nil, err
-	}
-	s.auth.closeOthers(name, c.token)
-	s.OnSetup()
-	return api.ChangePassword204Response{}, nil
-}
-
 // ---- configuration ----
 
 func (s *Server) GetRunningConfig(context.Context, api.GetRunningConfigRequestObject) (api.GetRunningConfigResponseObject, error) {
@@ -222,8 +198,8 @@ func (s *Server) GetDraft(context.Context, api.GetDraftRequestObject) (api.GetDr
 	return api.GetDraft200JSONResponse(s.engine.Draft()), nil
 }
 
-func (s *Server) PutDraft(_ context.Context, r api.PutDraftRequestObject) (api.PutDraftResponseObject, error) {
-	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config)
+func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api.PutDraftResponseObject, error) {
+	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, watch(ctx))
 	return api.PutDraft200JSONResponse(d), err
 }
 
@@ -232,8 +208,8 @@ func (s *Server) DiscardDraft(context.Context, api.DiscardDraftRequestObject) (a
 	return api.DiscardDraft200JSONResponse(d), err
 }
 
-func (s *Server) LoadVersion(_ context.Context, r api.LoadVersionRequestObject) (api.LoadVersionResponseObject, error) {
-	d, err := s.engine.Load(r.Body.Version)
+func (s *Server) LoadVersion(ctx context.Context, r api.LoadVersionRequestObject) (api.LoadVersionResponseObject, error) {
+	d, err := s.engine.Load(r.Body.Version, watch(ctx))
 	return api.LoadVersion200JSONResponse(d), err
 }
 
@@ -245,7 +221,11 @@ func (s *Server) CommitDraft(ctx context.Context, r api.CommitDraftRequestObject
 	if len(comment) > 500 {
 		return nil, fail(http.StatusUnprocessableEntity, "The comment is too long")
 	}
-	v, err := s.engine.Commit(ctx, from(ctx).user, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes))
+	v, err := s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes), watch(ctx))
+	if err == nil {
+		s.auth.Sweep()
+		s.OnSetup()
+	}
 	return api.CommitDraft200JSONResponse(v), err
 }
 
@@ -275,13 +255,15 @@ func (s *Server) GetObjects(context.Context, api.GetObjectsRequestObject) (api.G
 	return api.GetObjects200JSONResponse(s.engine.Objects().Status("")), nil
 }
 
-func (s *Server) UpdateObject(_ context.Context, r api.UpdateObjectRequestObject) (api.UpdateObjectResponseObject, error) {
+func (s *Server) UpdateObject(ctx context.Context, r api.UpdateObjectRequestObject) (api.UpdateObjectResponseObject, error) {
+	from(ctx).detail = strings.TrimSpace(r.Name + " added " + strings.Join(model.List(r.Body.Add), " ") + " removed " + strings.Join(model.List(r.Body.Remove), " "))
 	err := s.engine.Objects().Update(r.Name, model.List(r.Body.Add), model.List(r.Body.Remove), minutes(r.Body.TtlMinutes))
 	st, err := s.object(r.Name, err)
 	return api.UpdateObject200JSONResponse(st), err
 }
 
-func (s *Server) ReplaceObject(_ context.Context, r api.ReplaceObjectRequestObject) (api.ReplaceObjectResponseObject, error) {
+func (s *Server) ReplaceObject(ctx context.Context, r api.ReplaceObjectRequestObject) (api.ReplaceObjectResponseObject, error) {
+	from(ctx).detail = fmt.Sprintf("%s, %d entries", r.Name, len(r.Body.Entries))
 	err := s.engine.Objects().Replace(r.Name, r.Body.Entries, minutes(r.Body.TtlMinutes))
 	st, err := s.object(r.Name, err)
 	return api.ReplaceObject200JSONResponse(st), err
@@ -317,6 +299,18 @@ func (s *Server) Serve(ctx context.Context, socket, tls net.Listener) error {
 	}
 	a, aDone := serve(socket, true)
 	b, bDone := serve(tls, false)
+	go func() {
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				s.auth.Sweep()
+			}
+		}
+	}()
 	var err error
 	select {
 	case <-ctx.Done():

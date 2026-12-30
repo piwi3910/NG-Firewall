@@ -13,6 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 const table = `ipv4     2 tcp      6 431999 ESTABLISHED src=192.168.1.10 dst=203.0.113.1 sport=50000 dport=443 packets=10 bytes=1000 src=203.0.113.1 dst=198.51.100.2 sport=443 dport=50000 packets=20 bytes=90000 [ASSURED] mark=0 use=1
@@ -137,6 +138,42 @@ func TestPolicy(t *testing.T) {
 		r, err := Policy(c, contents, route, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: x.proto, Port: x.port})
 		if err != nil || r.Action != x.action || model.Str(r.Policy) != x.policy || r.Reason == "" {
 			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+	}
+}
+
+func TestPolicyWithUsers(t *testing.T) {
+	c := model.Config{
+		Zones:   []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Users:   []api.User{{Name: "kid"}, {Name: "gone", Disabled: model.Ptr(true)}},
+		Groups:  []api.Group{{Name: "children", Members: &[]string{"kid", "gone"}}},
+		Devices: []api.Device{{Name: "tablet", User: model.Ptr("kid"), Macs: &[]string{"02-00-00-00-00-0A"}}, {Name: "old", User: model.Ptr("gone"), Macs: &[]string{"02:00:00:00:00:0b"}}},
+		Policies: []api.Policy{
+			{Name: "bedtime", From: "inside", To: "outside", Users: &[]string{"children"}, Action: "reject"},
+			{Name: "rest", From: "inside", To: "outside", Action: "allow"},
+		},
+	}
+	signedIn, _ := ipset.Parse("192.168.1.8")
+	contents := objects.Contents{render.PolicyUsers("bedtime"): {signedIn}}
+	route := func(a netip.Addr) (Hop, error) {
+		if strings.HasPrefix(a.String(), "192.168.1.") {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	for _, x := range []struct{ from, mac, policy string }{
+		{"192.168.1.5", "", "rest"},
+		{"192.168.1.5", "02:00:00:00:00:0c", "rest"},
+		{"192.168.1.5", "02:00:00:00:00:0b", "rest"}, // the user is disabled
+		{"192.168.1.5", "02:00:00:00:00:0a", "bedtime"},
+		{"192.168.1.8", "", "bedtime"},
+	} {
+		r, err := Policy(c, contents, route, Question{Source: netip.MustParseAddr(x.from), Hardware: x.mac, Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 80})
+		if err != nil || model.Str(r.Policy) != x.policy {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+		if x.policy == "rest" && !strings.Contains(strings.Join(r.Steps, "\n"), "not known as children") {
+			t.Errorf("the steps do not say why: %v", r.Steps)
 		}
 	}
 }

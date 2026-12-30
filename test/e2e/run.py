@@ -55,6 +55,12 @@ def api(method, path, body=None, want=(200, 204)):
     return out
 
 
+def api_text(path):
+    c = Unix("ngfw")
+    c.request("GET", "/api/v1" + path)
+    return c.getresponse().read().decode()
+
+
 def edit(change):
     d = api("GET", "/config/draft")
     change(d["config"])
@@ -356,6 +362,38 @@ def t_spoof():
         sh("ip addr del 192.168.1.77/32 dev lo", "wan")
 
 
+def t_users():
+    "a policy for a user follows the user's devices, and an unknown device never matches"
+    mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+    def f(c):
+        c["users"] += [{"name": "kid"}, {"name": "dad"}]
+        c["groups"].append({"name": "children", "members": ["kid"]})
+        c["devices"].append({"name": "tablet", "user": "kid", "macs": ["02:00:00:00:00:99"]})
+        c["policies"].insert(0, {"name": "bedtime", "from": "inside", "to": "outside", "users": ["children"], "action": "reject", "addSourceTo": "caught"})
+        c["addresses"].append({"name": "caught", "type": "dynamic"})
+        c["policies"].insert(0, {"name": "dad-only", "from": "inside", "to": "guest", "users": ["dad"], "services": ["http"], "action": "allow"})
+    commit(f)
+    caught = lambda: next(o for o in api("GET", "/objects") if o["name"] == "caught").get("count", 0)
+    assert reaches("lan", "203.0.113.1"), "matched without a known user"
+    assert not reaches("lan", "192.168.20.10"), "allowed without a known user"
+    assert caught() == 0, "remembered a source that is not a user"
+    def dev(c): c["devices"][0]["macs"] = [mac]
+    commit(dev)
+    assert not reaches("lan", "203.0.113.1") and not reaches("lan", "2001:db8:1::1"), "not matched by hardware address"
+    wait(lambda: caught() > 0, "the source of a matched user to be remembered", 30)
+    assert any(d.get("user") == "kid" and d.get("device") == "tablet" for d in api("GET", "/status/devices"))
+    def moved(c): c["devices"][0].update(user="dad", macs=[], addresses=["192.168.1.10"])
+    commit(moved)
+    assert reaches("lan", "203.0.113.1") and reaches("lan", "192.168.20.10"), "not matched by IP address"
+    def off(c):
+        next(u for u in c["users"] if u["name"] == "dad")["disabled"] = True
+    commit(off)
+    assert not reaches("lan", "192.168.20.10"), "a disabled user still matches"
+    def gone(c):
+        c["policies"] = [p for p in c["policies"] if not p.get("users")]
+    commit(gone)
+
+
 def t_invalid():
     "an invalid draft is refused and traffic goes on"
     d = edit(lambda c: c["policies"].append({"name": "x", "from": "nowhere", "to": "outside", "action": "allow"}))
@@ -614,13 +652,28 @@ def t_tools():
                                ("wan", "203.0.113.1", "203.0.113.2", 443), ("wan", "203.0.113.1", "192.168.1.10", 80), ("lan", "2001:db8:2::10", "2001:db8:1::1", 80)]:
         said = ask(source=src, destination=dst, protocol="tcp", port=port)
         assert (said["action"] == "allow") == reaches(ns, dst, port, timeout=1), f"{src} to {dst}: {said}"
+    # The answer follows the user of the device, like the rules do.
+    mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+    def user(c):
+        c["users"].append({"name": "tester"})
+        c["devices"] = [{"name": "tested", "user": "tester", "macs": [mac]}]
+        c["policies"][:0] = [{"name": "by-user", "from": "inside", "to": "guest", "users": ["tester"], "action": "allow"}]
+    def other(c): c["devices"][0]["macs"] = ["02:00:00:00:00:98"]
+    for change, want in ((user, True), (other, False)):
+        commit(change)
+        said = ask(source="192.168.1.10", destination="192.168.20.10", protocol="tcp", port=80)
+        assert (said["action"] == "allow") == want == reaches("lan", "192.168.20.10"), said
+    def undo(c):
+        c["policies"], c["devices"] = [p for p in c["policies"] if p["name"] != "by-user"], []
+        c["users"] = [u for u in c["users"] if u["name"] != "tester"]
+    commit(undo)
     s = subprocess.Popen(["ip", "netns", "exec", "wan", "iperf3", "-s", "-1", "-p", "5201"], stdout=subprocess.DEVNULL); procs.append(s)
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
     c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "40", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
     try:
         d = {}
         def measured():
-            d.update({x["address"]: x for x in api("GET", "/status/devices")})
+            d.update({x["address"]: x for x in api("GET", "/status/traffic")})
             return 6e6 < d.get("192.168.1.10", {}).get("sendBitsPerSecond", 0) < 11e6
         wait(measured, "the traffic of a device", 25)
         assert "203.0.113.1" not in d, d
@@ -654,6 +707,15 @@ def t_capture_vlan():
     a = count(); time.sleep(1); b = count()
     assert b - a < 50, f"{b - a} packets a second still take the slow way"
     assert p.wait() == 0
+    # A port that is shaped during a recording does not return to the fast path.
+    r = threading.Thread(target=lambda: api_text("/tools/capture?interface=guest20&port=9&seconds=6&format=text"))
+    r.start()
+    wait(lambda: "devices" not in sh("nft list flowtables", "fw").stdout, "the recording")
+    commit(lambda c: c.update(shaping=[{"interface": "wan0", "downloadMbit": 30, "uploadMbit": 10}]))
+    r.join()
+    on = sh("nft list flowtables", "fw").stdout
+    assert "lan0" in on and "wan0" not in on, on
+    commit(lambda c: c.update(shaping=[]))
 
 
 def run_networkd():

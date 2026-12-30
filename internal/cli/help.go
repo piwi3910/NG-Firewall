@@ -33,9 +33,14 @@ var operational = []command{
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
-		leaf("devices", "Traffic of each inside device now"),
+		leaf("traffic", "Traffic of each inside device now"),
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events"),
+		leaf("users", "Users with their role, tokens and last sign-in"),
+		leaf("devices", "Devices on the connected networks and whose they are"),
+		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
+			return []Option{{"<number>", "How many entries, 30 if left out"}}
+		}},
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -58,7 +63,16 @@ var operational = []command{
 		return settingOptions(captureSettings)(c, ws[1:])
 	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
-	leaf("password", "Set the administrator password"),
+	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
+	{word: "two-factor", help: "Second factor for signing in", next: []command{
+		leaf("enable", "Set up an authenticator app for yourself"),
+		leaf("disable", "Turn off your second factor"),
+		{word: "reset", help: "Turn off the second factor of a user who lost it", args: (*CLI).userNames},
+	}},
+	{word: "token", help: "API tokens for programs", next: []command{
+		{word: "add", help: "Make a token", args: (*CLI).tokenOptions},
+		{word: "delete", help: "Withdraw a token", args: (*CLI).userNames},
+	}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
 }

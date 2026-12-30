@@ -120,7 +120,7 @@ func (v *checker) dnsExtras() {
 	}
 }
 
-func webAddress(s string) bool {
+func updateAddress(s string) bool {
 	u, err := url.Parse(s)
 	return err == nil && u.Host != "" && (u.Scheme == "https" || u.Scheme == "http")
 }
@@ -158,7 +158,7 @@ func (v *checker) dynamicDns() {
 				}
 			}
 		case api.DynamicDnsProviderUrl:
-			if !webAddress(strings.NewReplacer("{", "", "}", "").Replace(Str(d.Url))) {
+			if !updateAddress(strings.NewReplacer("{", "", "}", "").Replace(Str(d.Url))) {
 				v.add(p("url"), "Enter an http or https address")
 			}
 		default:
@@ -258,7 +258,7 @@ func (v *checker) alerts() {
 		}
 		switch a.Type {
 		case api.AlertTargetTypeWebhook:
-			if !webAddress(Str(a.Url)) {
+			if !updateAddress(Str(a.Url)) {
 				v.add(p("url"), "Enter an http or https address")
 			}
 		case api.AlertTargetTypeEmail:

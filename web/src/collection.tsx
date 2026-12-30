@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Config, samePath, useDraft, useEdit } from "./api";
+import { type Config, samePath, useDraft, useEdit, useRights } from "./api";
 import { Editor, type Field, type Item } from "./form";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 
@@ -22,20 +22,23 @@ export type CollectionProps = {
   /** The collection is a section of another page. */
   part?: boolean;
   children?: ReactNode;
+  /** The page already has another main button. */
+  minor?: boolean;
 };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns, fields, fresh, empty, part, children }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns, fields, fresh, empty, part, children, minor }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
+  const { operate } = useRights();
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
   const items = (config[name] ?? []) as unknown as Item[];
   const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
   const move = (from: number, to: number) => change((l) => void l.splice(to, 0, ...l.splice(from, 1)));
-  const add = (
-    <Button look={part ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
+  const add = operate && (
+    <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
       <Plus size={16} /> Add {noun}
     </Button>
   );
@@ -88,7 +91,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                   </Cell>
                 ))}
                 <Cell className="w-0 py-1">
-                  <div className="flex justify-end">
+                  <div className={operate ? "flex justify-end" : "hidden"}>
                     {ordered && (
                       <>
                         <IconButton label={`Move ${key} up`} disabled={i === 0 || edit.isPending} onClick={() => move(i, i - 1)}>

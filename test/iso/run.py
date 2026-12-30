@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, time
+import argparse, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso")
@@ -82,6 +82,12 @@ class Console:
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(W("serial"))
         self.n = 0
+        # The console stops when nobody reads what it sends. The log has it all.
+        threading.Thread(target=self.drain, daemon=True).start()
+
+    def drain(self):
+        while self.s.recv(65536):
+            pass
 
     def login(self):
         # The login screen is drawn again when its text changes, which loses

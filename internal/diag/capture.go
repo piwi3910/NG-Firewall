@@ -35,6 +35,8 @@ type Capture struct {
 	Client, Local netip.Addr
 	// FastPath are the ports to take off the fast path meanwhile.
 	FastPath []string
+	// Allowed returns the ports that may be on the fast path now.
+	Allowed func() []string
 }
 
 func (c Capture) args() []string {
@@ -75,7 +77,8 @@ func (c Capture) args() []string {
 type Recorder struct {
 	mu     sync.Mutex
 	active int
-	paused []string // one entry per recording and port
+	paused []string                                         // one entry per recording and port
+	nft    func(ctx context.Context, commands string) error // replaces system.Nft in tests
 }
 
 // Record writes packets to w until the recording ends. begin is called when
@@ -96,7 +99,7 @@ func (r *Recorder) Record(ctx context.Context, c Capture, w io.Writer, begin fun
 	if err := r.pause(ctx, c.FastPath); err != nil {
 		return err
 	}
-	defer r.resume(c.FastPath)
+	defer r.resume(c.FastPath, c.Allowed)
 
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.Seconds)*time.Second)
 	defer cancel()
@@ -139,7 +142,7 @@ func (r *Recorder) pause(ctx context.Context, ports []string) error {
 		}
 	}
 	if len(fresh) > 0 {
-		if err := system.Nft(ctx, render.FastPathOff(fresh)); err != nil {
+		if err := r.run(ctx, render.FastPathOff(fresh)); err != nil {
 			return fmt.Errorf("turning the fast path off: %w", err)
 		}
 	}
@@ -147,7 +150,17 @@ func (r *Recorder) pause(ctx context.Context, ports []string) error {
 	return nil
 }
 
-func (r *Recorder) resume(ports []string) {
+func (r *Recorder) run(ctx context.Context, commands string) error {
+	if r.nft != nil {
+		return r.nft(ctx, commands)
+	}
+	return system.Nft(ctx, commands)
+}
+
+func (r *Recorder) resume(ports []string, allowed func() []string) {
+	if len(ports) == 0 {
+		return
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var free []string
@@ -160,7 +173,17 @@ func (r *Recorder) resume(ports []string) {
 		}
 	}
 	// One port at a time: a commit meanwhile may have put some back.
+	// It may also have shaped one, which must then stay off. Reading the
+	// configuration waits for a commit in progress, so the second look sees a
+	// commit that came in between.
+	ctx := context.Background()
 	for _, p := range free {
-		_ = system.Nft(context.Background(), render.FastPathOn([]string{p}))
+		if !slices.Contains(allowed(), p) {
+			continue
+		}
+		_ = r.run(ctx, render.FastPathOn([]string{p}))
+		if !slices.Contains(allowed(), p) {
+			_ = r.run(ctx, render.FastPathOff([]string{p}))
+		}
 	}
 }

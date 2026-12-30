@@ -101,9 +101,9 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	return api.GetConnections200JSONResponse(l), err
 }
 
-// GetDevices finds the inside networks from the addresses in force, which
+// GetTraffic finds the inside networks from the addresses in force, which
 // includes networks from the provider's IPv6 prefix.
-func (s *Server) GetDevices(context.Context, api.GetDevicesRequestObject) (api.GetDevicesResponseObject, error) {
+func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
 	c, _ := s.engine.Running()
 	names := map[string]string{} // by hardware address and by address
 	for _, d := range c.Dhcp {
@@ -115,6 +115,16 @@ func (s *Server) GetDevices(context.Context, api.GetDevicesRequestObject) (api.G
 		for _, x := range l {
 			if x.Hostname != nil {
 				names[x.Address], names[strings.ToLower(x.Mac)] = *x.Hostname, *x.Hostname
+			}
+		}
+	}
+	for _, d := range c.Devices {
+		for _, a := range model.List(d.Addresses) {
+			names[a] = d.Name
+		}
+		for _, m := range model.List(d.Macs) {
+			if mac, err := net.ParseMAC(m); err == nil {
+				names[mac.String()] = d.Name
 			}
 		}
 	}
@@ -141,22 +151,25 @@ func (s *Server) GetDevices(context.Context, api.GetDevicesRequestObject) (api.G
 			}
 		}
 	}
-	macs := neighbours()
+	macs := hardware(ctx)
 	out := s.network.devices.Read(inside)
 	for n := range out {
 		d := &out[n]
 		if m := macs[d.Address]; m != "" {
 			d.Mac = &m
 		}
-		name := names[d.Address]
-		if name == "" && d.Mac != nil {
+		name := ""
+		if d.Mac != nil {
 			name = names[*d.Mac]
+		}
+		if name == "" {
+			name = names[d.Address]
 		}
 		if name != "" {
 			d.Name = &name
 		}
 	}
-	return api.GetDevices200JSONResponse(out), nil
+	return api.GetTraffic200JSONResponse(out), nil
 }
 
 // TestPolicy answers which rule decides about some traffic.
@@ -189,11 +202,12 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 	default:
 		return nil, fail(http.StatusUnprocessableEntity, "Choose tcp, udp or icmp")
 	}
+	q.Hardware = hardware(ctx)[q.Source.String()]
 	c, _ := s.engine.Running()
 	if model.Bool(b.Draft) {
 		c = s.engine.DraftConfig()
 	}
-	res, err := diag.Policy(c, s.engine.Objects().Resolve(c.Addresses), func(a netip.Addr) (diag.Hop, error) { return diag.Route(ctx, a) }, q)
+	res, err := diag.Policy(c, s.engine.Contents(c), func(a netip.Addr) (diag.Hop, error) { return diag.Route(ctx, a) }, q)
 	if err != nil {
 		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
 	}
@@ -232,7 +246,12 @@ func (s *Server) CapturePackets(ctx context.Context, r api.CapturePacketsRequest
 	fast := render.FastPathPorts(running)
 	if s.FastPath && !slices.Contains(fast, p.Interface) && !physical(running, p.Interface) {
 		c.FastPath = system.Present(fast)
+		c.Allowed = func() []string {
+			now, _ := s.engine.Running()
+			return render.FastPathPorts(now)
+		}
 	}
+	from(ctx).detail = "on " + p.Interface
 	return recording{ctx, s, c}, nil
 }
 
@@ -275,22 +294,6 @@ func (r recording) VisitCapturePacketsResponse(w http.ResponseWriter) error {
 		return fail(http.StatusTooManyRequests, "%s", sentence(err.Error()))
 	}
 	return err
-}
-
-// neighbours maps addresses to hardware addresses, for devices seen lately.
-func neighbours() map[string]string {
-	out := map[string]string{}
-	f, err := os.Open("/proc/net/arp")
-	if err != nil {
-		return out
-	}
-	defer f.Close()
-	for sc := bufio.NewScanner(f); sc.Scan(); {
-		if w := strings.Fields(sc.Text()); len(w) >= 4 && w[3] != "00:00:00:00:00:00" && w[0] != "IP" {
-			out[w[0]] = strings.ToLower(w[3])
-		}
-	}
-	return out
 }
 
 func leases() ([]api.Lease, error) {

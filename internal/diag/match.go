@@ -14,6 +14,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 // Hop is where the routes send an address.
@@ -40,6 +41,7 @@ type Question struct {
 	Source, Destination netip.Addr
 	Protocol            string
 	Port                int
+	Hardware            string // address of the network card of the sender, if known
 	Interface           string // empty follows the route to the source
 }
 
@@ -149,6 +151,9 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 			if !serves(c, model.List(p.Services), q.Protocol, port) {
 				why = append(why, "service")
 			}
+			if users := model.List(p.Users); len(users) > 0 && !isUser(c, contents, p, q) {
+				why = append(why, "user, because this sender is not known as "+strings.Join(users, " or "))
+			}
 			if len(why) > 0 {
 				step("Policy %s does not match: %s", p.Name, strings.Join(why, ", "))
 				continue
@@ -198,6 +203,15 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		return res, nil
 	}
 	return decide("deny", "No policy from %s to %s matches, so it is denied", from, to)
+}
+
+// isUser reports whether the traffic belongs to the users of p, with the same
+// sets as the rules.
+func isUser(c model.Config, contents objects.Contents, p api.Policy, q Question) bool {
+	return q.Hardware != "" && slices.Contains(render.UserMACs(c, p), q.Hardware) ||
+		slices.ContainsFunc(contents[render.PolicyUsers(p.Name)], func(r ipset.Range) bool {
+			return r.From.Is4() == q.Source.Is4() && !q.Source.Less(r.From) && !r.To.Less(q.Source)
+		})
 }
 
 func sourceNat(c model.Config, within func(*[]string, netip.Addr) bool, step func(string, ...any), from, to string, src netip.Addr) {
