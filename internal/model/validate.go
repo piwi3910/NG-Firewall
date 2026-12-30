@@ -98,12 +98,13 @@ func Validate(c Config) []api.Problem {
 		v.add(at(where), "Line breaks and other control characters are not allowed")
 	}
 	v.interfaces(ifaces)
+	v.vpn()
 	v.zones(ifaces)
 	v.addresses(addrs)
 	v.services(svcs)
 	v.policies(zones, addrs, svcs)
 	v.nat(zones, addrs)
-	v.routes(addrs)
+	v.routes(ifaces, addrs)
 	v.dhcp(ifaces)
 	v.dnsAndNtp()
 	return v.problems
@@ -186,6 +187,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 			ref(v, ifaces, "parent interface", Str(i.Parent), p("parent"))
 			if ifaces[Str(i.Parent)].Type == api.Pppoe {
 				v.add(p("parent"), "A PPPoE interface cannot carry other interfaces")
+			} else if Tunnel(ifaces[Str(i.Parent)].Type) {
+				v.add(p("parent"), "A VPN tunnel cannot carry other interfaces")
 			}
 		} else if Str(i.Parent) != "" {
 			v.add(p("parent"), "Only VLAN and PPPoE interfaces have a parent")
@@ -219,13 +222,17 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				bridgeOf[m] = i.Name
 				if mi, ok := ifaces[m]; ok {
-					if mi.Type == api.Pppoe || mi.Type == api.Bridge {
+					if mi.Type == api.Pppoe || mi.Type == api.Bridge || Tunnel(mi.Type) {
 						v.add(p("members"), "%s cannot be a bridge member", m)
 					}
 					if mi.Mode != api.InterfaceModeNone {
 						v.add(p("members"), "Set the mode of %s to none. The bridge holds the address", m)
 					}
 				}
+			}
+		case api.Wireguard, api.Ipsec:
+			if i.Mode == api.InterfaceModeDhcp {
+				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}
 		case api.Pppoe:
 			if i.Mode != api.InterfaceModeNone {
@@ -487,11 +494,19 @@ func GatewayInterface(c Config, gateway netip.Addr) string {
 	return ""
 }
 
-func (v *checker) routes(addrs map[string]api.Address) {
+func (v *checker) routes(ifaces map[string]api.Interface, addrs map[string]api.Address) {
 	for _, r := range v.c.Routes {
 		p := func(f string) []string { return at("routes", r.Destination, f) }
 		gw, err := netip.ParseAddr(r.Gateway)
-		if err != nil || gw.Zone() != "" || gw.Is4In6() {
+		if out := Str(r.Interface); out != "" {
+			ref(v, ifaces, "interface", out, p("interface"))
+			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) {
+				v.add(p("interface"), "Only a VPN tunnel can be used without a gateway")
+			}
+			if r.Gateway != "" {
+				v.add(p("gateway"), "Give a gateway or an interface, not both")
+			}
+		} else if err != nil || gw.Zone() != "" || gw.Is4In6() {
 			v.add(p("gateway"), "%q is not an IP address", r.Gateway)
 		} else if GatewayInterface(v.c, gw) == "" {
 			v.add(p("gateway"), "%s is not in the network of an interface with a static address", gw)

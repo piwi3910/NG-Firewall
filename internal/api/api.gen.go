@@ -110,10 +110,12 @@ func (e InterfaceMode) Valid() bool {
 
 // Defines values for InterfaceType.
 const (
-	Bridge   InterfaceType = "bridge"
-	Ethernet InterfaceType = "ethernet"
-	Pppoe    InterfaceType = "pppoe"
-	Vlan     InterfaceType = "vlan"
+	Bridge    InterfaceType = "bridge"
+	Ethernet  InterfaceType = "ethernet"
+	Ipsec     InterfaceType = "ipsec"
+	Pppoe     InterfaceType = "pppoe"
+	Vlan      InterfaceType = "vlan"
+	Wireguard InterfaceType = "wireguard"
 )
 
 // Valid indicates whether the value is a known member of the InterfaceType enum.
@@ -123,9 +125,49 @@ func (e InterfaceType) Valid() bool {
 		return true
 	case Ethernet:
 		return true
+	case Ipsec:
+		return true
 	case Pppoe:
 		return true
 	case Vlan:
+		return true
+	case Wireguard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IpsecSettingsEncryption.
+const (
+	IpsecCompatible IpsecSettingsEncryption = "compatible"
+	IpsecModern     IpsecSettingsEncryption = "modern"
+)
+
+// Valid indicates whether the value is a known member of the IpsecSettingsEncryption enum.
+func (e IpsecSettingsEncryption) Valid() bool {
+	switch e {
+	case IpsecCompatible:
+		return true
+	case IpsecModern:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IpsecSettingsRole.
+const (
+	IpsecSite  IpsecSettingsRole = "site"
+	IpsecUsers IpsecSettingsRole = "users"
+)
+
+// Valid indicates whether the value is a known member of the IpsecSettingsRole enum.
+func (e IpsecSettingsRole) Valid() bool {
+	switch e {
+	case IpsecSite:
+		return true
+	case IpsecUsers:
 		return true
 	default:
 		return false
@@ -410,6 +452,9 @@ type Interface struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Ipsec Settings of an IPsec tunnel with IKEv2
+	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
+
 	// Members Interfaces joined by this bridge
 	Members *[]string `json:"members,omitempty"`
 
@@ -428,7 +473,7 @@ type Interface struct {
 	// Password PPPoE password. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
-	// Type A physical port, or an interface built on top of others
+	// Type A physical port, an interface built on top of others, or a VPN tunnel
 	Type InterfaceType `json:"type"`
 
 	// Username PPPoE user name from the internet provider
@@ -436,12 +481,15 @@ type Interface struct {
 
 	// VlanId VLAN number
 	VlanId *int `json:"vlanId,omitempty"`
+
+	// Wireguard Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
+	Wireguard *WireguardSettings `json:"wireguard,omitempty"`
 }
 
 // InterfaceMode How the interface gets its address. Use none for bridge members and PPPoE
 type InterfaceMode string
 
-// InterfaceType A physical port, or an interface built on top of others
+// InterfaceType A physical port, an interface built on top of others, or a VPN tunnel
 type InterfaceType string
 
 // InterfaceStatus defines model for InterfaceStatus.
@@ -456,6 +504,69 @@ type InterfaceStatus struct {
 	// Up Link is connected
 	Up bool `json:"up"`
 }
+
+// IpsecClient defines model for IpsecClient.
+type IpsecClient struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Refuse this client without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Password VPN password. Made by the firewall when empty. Not the password for signing in to the firewall
+	Password *string `json:"password,omitempty"`
+
+	// User User this client belongs to. A disabled user loses access
+	User *string `json:"user,omitempty"`
+}
+
+// IpsecSettings Settings of an IPsec tunnel with IKEv2
+type IpsecSettings struct {
+	// AddressPool Network that users get an address from, such as 10.9.0.0/24
+	AddressPool *string `json:"addressPool,omitempty"`
+
+	// ClientDns DNS servers for users. Empty means they keep their own
+	ClientDns *[]string `json:"clientDns,omitempty"`
+
+	// Clients Who can connect. The name is the user name in the VPN client
+	Clients *[]IpsecClient `json:"clients,omitempty"`
+
+	// Encryption Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users
+	Encryption *IpsecSettingsEncryption `json:"encryption,omitempty"`
+
+	// LocalId Name this firewall gives itself. Empty means its address
+	LocalId *string `json:"localId,omitempty"`
+
+	// LocalNetworks Networks on this side. Empty means all, for a tunnel that follows routes
+	LocalNetworks *[]string `json:"localNetworks,omitempty"`
+
+	// PresharedKey Secret that both firewalls share
+	PresharedKey *string `json:"presharedKey,omitempty"`
+
+	// RemoteAddress Name or address of the other firewall. Empty means it connects to this one
+	RemoteAddress *string `json:"remoteAddress,omitempty"`
+
+	// RemoteId Name the other firewall gives itself. Empty means its address
+	RemoteId *string `json:"remoteId,omitempty"`
+
+	// RemoteNetworks Networks on the other side. The firewall makes routes to them. Empty means all, add static routes then
+	RemoteNetworks *[]string `json:"remoteNetworks,omitempty"`
+
+	// Role Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system
+	Role *IpsecSettingsRole `json:"role,omitempty"`
+
+	// ServerName Internet name of this firewall that users connect to
+	ServerName *string `json:"serverName,omitempty"`
+}
+
+// IpsecSettingsEncryption Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users
+type IpsecSettingsEncryption string
+
+// IpsecSettingsRole Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system
+type IpsecSettingsRole string
 
 // Lease defines model for Lease.
 type Lease struct {
@@ -588,6 +699,9 @@ type Route struct {
 	// Gateway Next router
 	Gateway string `json:"gateway"`
 
+	// Interface Send the traffic into this interface instead of to a gateway. For VPN tunnels
+	Interface *string `json:"interface,omitempty"`
+
 	// Metric Lower wins when routes compete
 	Metric *int `json:"metric,omitempty"`
 }
@@ -707,6 +821,112 @@ type VersionDetail struct {
 	Info    Version  `json:"info"`
 }
 
+// VpnClient defines model for VpnClient.
+type VpnClient struct {
+	// Address Address inside the tunnel
+	Address *string `json:"address,omitempty"`
+
+	// Config Configuration file for the WireGuard app. It holds the private key
+	Config   *string `json:"config,omitempty"`
+	Name     string  `json:"name"`
+	Password *string `json:"password,omitempty"`
+
+	// Server Server name to enter in the VPN client
+	Server   *string `json:"server,omitempty"`
+	Username *string `json:"username,omitempty"`
+}
+
+// VpnClientRequest defines model for VpnClientRequest.
+type VpnClientRequest struct {
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// User User the client belongs to
+	User *string `json:"user,omitempty"`
+}
+
+// VpnPeerStatus defines model for VpnPeerStatus.
+type VpnPeerStatus struct {
+	// Addresses Networks or addresses inside the tunnel
+	Addresses []string `json:"addresses"`
+	Connected bool     `json:"connected"`
+
+	// Endpoint Where the peer connects from
+	Endpoint *string `json:"endpoint,omitempty"`
+	Name     string  `json:"name"`
+	RxBytes  int64   `json:"rxBytes"`
+
+	// Since Last handshake of WireGuard
+	Since   *time.Time `json:"since,omitempty"`
+	TxBytes int64      `json:"txBytes"`
+	User    *string    `json:"user,omitempty"`
+}
+
+// VpnStatus defines model for VpnStatus.
+type VpnStatus struct {
+	// Error Why the state is not known
+	Error     *string         `json:"error,omitempty"`
+	Interface string          `json:"interface"`
+	Peers     []VpnPeerStatus `json:"peers"`
+
+	// PublicKey Key that WireGuard peers need for this firewall
+	PublicKey *string `json:"publicKey,omitempty"`
+
+	// Type wireguard or ipsec
+	Type string `json:"type"`
+}
+
+// WireguardPeer defines model for WireguardPeer.
+type WireguardPeer struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Refuse this peer without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Endpoint Where to connect to, such as vpn.example.com:51820. Empty means the peer connects to this firewall
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// KeepaliveSeconds Send a packet this often to keep the path open through NAT
+	KeepaliveSeconds *int `json:"keepaliveSeconds,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Networks Networks behind the peer, or the address of a device, such as 10.8.0.2/32. The firewall makes routes to them, except to 0.0.0.0/0 and ::/0
+	Networks *[]string `json:"networks,omitempty"`
+
+	// PresharedKey Optional secret that both sides share
+	PresharedKey *string `json:"presharedKey,omitempty"`
+
+	// PublicKey Public key of the peer
+	PublicKey string `json:"publicKey"`
+
+	// User User this device belongs to. A disabled user loses access
+	User *string `json:"user,omitempty"`
+}
+
+// WireguardSettings Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
+type WireguardSettings struct {
+	// ClientDns DNS servers for new clients. Empty means this firewall, if the zone may use its DNS
+	ClientDns *[]string `json:"clientDns,omitempty"`
+
+	// ClientNetworks Networks that new clients reach through the tunnel. Empty means all their traffic
+	ClientNetworks *[]string `json:"clientNetworks,omitempty"`
+
+	// ListenPort UDP port that peers connect to. It is open in every zone. Empty means the firewall only connects to others
+	ListenPort *int `json:"listenPort,omitempty"`
+
+	// Peers Other firewalls and devices on this tunnel
+	Peers *[]WireguardPeer `json:"peers,omitempty"`
+
+	// PrivateKey Made by the firewall when empty
+	PrivateKey *string `json:"privateKey,omitempty"`
+
+	// PublicAddress Internet name or address of this firewall. Goes into the configuration of new clients
+	PublicAddress *string `json:"publicAddress,omitempty"`
+}
+
 // Zone defines model for Zone.
 type Zone struct {
 	// Access Services of the firewall itself that this zone may use
@@ -748,6 +968,9 @@ type CreateSessionJSONRequestBody = Credentials
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
+
+// AddVpnClientJSONRequestBody defines body for AddVpnClient for application/json ContentType.
+type AddVpnClientJSONRequestBody = VpnClientRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1047,6 +1270,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVpnStatus VPN tunnels and who is connected
+	//
+	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
+	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVpnCa Certificate that IPsec clients must trust
+	//
+	// Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
+	GetVpnCa(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddVpnClientWithBody Add a client to a VPN interface in the draft
+	//
+	// Picks a free address, makes the keys or the password, and returns what the device needs. The
+	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// The client can connect after the next commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+	AddVpnClientWithBody(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddVpnClient Add a client to a VPN interface in the draft
+	//
+	// Picks a free address, makes the keys or the password, and returns what the device needs. The
+	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// The client can connect after the next commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+	AddVpnClient(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // CommitDraftWithBody Make the draft the running configuration
@@ -1584,6 +1839,78 @@ func (c *Client) GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (
 // Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPolicyStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVpnStatus VPN tunnels and who is connected
+//
+// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
+func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVpnCa Certificate that IPsec clients must trust
+//
+// Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
+func (c *Client) GetVpnCa(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVpnCaRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddVpnClientWithBody Add a client to a VPN interface in the draft
+//
+// Picks a free address, makes the keys or the password, and returns what the device needs. The
+// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// The client can connect after the next commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+func (c *Client) AddVpnClientWithBody(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddVpnClientRequestWithBody(c.Server, pInterface, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddVpnClient Add a client to a VPN interface in the draft
+//
+// Picks a free address, makes the keys or the password, and returns what the device needs. The
+// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// The client can connect after the next commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+func (c *Client) AddVpnClient(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddVpnClientRequest(c.Server, pInterface, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2367,6 +2694,107 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetVpnStatusRequest constructs an http.Request for the GetVpnStatus method
+func NewGetVpnStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/vpn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetVpnCaRequest constructs an http.Request for the GetVpnCa method
+func NewGetVpnCaRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vpn/ca"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddVpnClientRequest calls the generic AddVpnClient builder with application/json body
+func NewAddVpnClientRequest(server string, pInterface string, body AddVpnClientJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddVpnClientRequestWithBody(server, pInterface, "application/json", bodyReader)
+}
+
+// NewAddVpnClientRequestWithBody constructs an http.Request for the AddVpnClient method, with any body, and a specified content type
+func NewAddVpnClientRequestWithBody(server string, pInterface string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interface", pInterface, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vpn/" + pathParam0 + "/clients"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2667,6 +3095,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
+
+	// GetVpnStatusWithResponse VPN tunnels and who is connected
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
+	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetVpnCaWithResponse Certificate that IPsec clients must trust
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
+	GetVpnCaWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnCaResponse, error)
+
+	// AddVpnClientWithBodyWithResponse Add a client to a VPN interface in the draft
+	//
+	// Picks a free address, makes the keys or the password, and returns what the device needs. The
+	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// The client can connect after the next commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+	AddVpnClientWithBodyWithResponse(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddVpnClientResponse, error)
+
+	// AddVpnClientWithResponse Add a client to a VPN interface in the draft
+	//
+	// Picks a free address, makes the keys or the password, and returns what the device needs. The
+	// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+	// The client can connect after the next commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+	AddVpnClientWithResponse(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*AddVpnClientResponse, error)
 }
 
 type CommitDraftResponse struct {
@@ -3793,6 +4257,143 @@ func (r GetPolicyStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetVpnStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]VpnStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVpnStatusResponse) GetJSON200() *[]VpnStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetVpnStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVpnStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVpnStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVpnStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVpnStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetVpnCaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetVpnCaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVpnCaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVpnCaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVpnCaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVpnCaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddVpnClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VpnClient
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddVpnClientResponse) GetJSON200() *VpnClient {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddVpnClientResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddVpnClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddVpnClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddVpnClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddVpnClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // CommitDraftWithBodyWithResponse Make the draft the running configuration
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4240,6 +4841,66 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseGetPolicyStatusResponse(rsp)
+}
+
+// GetVpnStatusWithResponse VPN tunnels and who is connected
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
+func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error) {
+	rsp, err := c.GetVpnStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetVpnCaWithResponse Certificate that IPsec clients must trust
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
+func (c *ClientWithResponses) GetVpnCaWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnCaResponse, error) {
+	rsp, err := c.GetVpnCa(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVpnCaResponse(rsp)
+}
+
+// AddVpnClientWithBodyWithResponse Add a client to a VPN interface in the draft
+//
+// Picks a free address, makes the keys or the password, and returns what the device needs. The
+// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// The client can connect after the next commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+func (c *ClientWithResponses) AddVpnClientWithBodyWithResponse(ctx context.Context, pInterface string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddVpnClientResponse, error) {
+	rsp, err := c.AddVpnClientWithBody(ctx, pInterface, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddVpnClientResponse(rsp)
+}
+
+// AddVpnClientWithResponse Add a client to a VPN interface in the draft
+//
+// Picks a free address, makes the keys or the password, and returns what the device needs. The
+// firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+// The client can connect after the next commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
+func (c *ClientWithResponses) AddVpnClientWithResponse(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*AddVpnClientResponse, error) {
+	rsp, err := c.AddVpnClient(ctx, pInterface, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddVpnClientResponse(rsp)
 }
 
 // ParseCommitDraftResponse parses an HTTP response from a CommitDraftWithResponse call
@@ -5024,6 +5685,98 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseGetVpnStatusResponse parses an HTTP response from a GetVpnStatusWithResponse call
+func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVpnStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []VpnStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetVpnCaResponse parses an HTTP response from a GetVpnCaWithResponse call
+func ParseGetVpnCaResponse(rsp *http.Response) (*GetVpnCaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVpnCaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddVpnClientResponse parses an HTTP response from a AddVpnClientWithResponse call
+func ParseAddVpnClientResponse(rsp *http.Response) (*AddVpnClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddVpnClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VpnClient
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// CommitDraft Make the draft the running configuration
@@ -5098,6 +5851,15 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// GetVpnStatus VPN tunnels and who is connected
+	// (GET /status/vpn)
+	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetVpnCa Certificate that IPsec clients must trust
+	// (GET /vpn/ca)
+	GetVpnCa(w http.ResponseWriter, r *http.Request)
+	// AddVpnClient Add a client to a VPN interface in the draft
+	// (POST /vpn/{interface}/clients)
+	AddVpnClient(w http.ResponseWriter, r *http.Request, pInterface string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -5481,6 +6243,60 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetVpnStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVpnStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVpnCa operation middleware
+func (siw *ServerInterfaceWrapper) GetVpnCa(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVpnCa(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddVpnClient operation middleware
+func (siw *ServerInterfaceWrapper) AddVpnClient(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "interface" -------------
+	var pInterface string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "interface", r.PathValue("interface"), &pInterface, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interface", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddVpnClient(w, r, pInterface)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -5624,6 +6440,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{name}/entries", wrapper.ReplaceObject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/vpn", wrapper.GetVpnStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/clients", wrapper.AddVpnClient)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/ca", wrapper.GetVpnCa)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 
 	return m
@@ -6527,6 +7346,128 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type GetVpnStatusRequestObject struct {
+}
+
+type GetVpnStatusResponseObject interface {
+	VisitGetVpnStatusResponse(w http.ResponseWriter) error
+}
+
+type GetVpnStatus200JSONResponse []VpnStatus
+
+func (response GetVpnStatus200JSONResponse) VisitGetVpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVpnStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVpnCaRequestObject struct {
+}
+
+type GetVpnCaResponseObject interface {
+	VisitGetVpnCaResponse(w http.ResponseWriter) error
+}
+
+type GetVpnCa200ApplicationxPemFileResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetVpnCa200ApplicationxPemFileResponse) VisitGetVpnCaResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-pem-file")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetVpnCadefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVpnCadefaultJSONResponse) VisitGetVpnCaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddVpnClientRequestObject struct {
+	Interface string `json:"interface"`
+	Body      *AddVpnClientJSONRequestBody
+}
+
+type AddVpnClientResponseObject interface {
+	VisitAddVpnClientResponse(w http.ResponseWriter) error
+}
+
+type AddVpnClient200JSONResponse VpnClient
+
+func (response AddVpnClient200JSONResponse) VisitAddVpnClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddVpnClientdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddVpnClientdefaultJSONResponse) VisitAddVpnClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// CommitDraft Make the draft the running configuration
@@ -6601,6 +7542,15 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// GetVpnStatus VPN tunnels and who is connected
+	// (GET /status/vpn)
+	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetVpnCa Certificate that IPsec clients must trust
+	// (GET /vpn/ca)
+	GetVpnCa(ctx context.Context, request GetVpnCaRequestObject) (GetVpnCaResponseObject, error)
+	// AddVpnClient Add a client to a VPN interface in the draft
+	// (POST /vpn/{interface}/clients)
+	AddVpnClient(ctx context.Context, request AddVpnClientRequestObject) (AddVpnClientResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -7276,6 +8226,87 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPolicyStatusResponseObject); ok {
 		if err := validResponse.VisitGetPolicyStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVpnStatus operation middleware
+func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetVpnStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVpnStatus(ctx, request.(GetVpnStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVpnStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
+		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVpnCa operation middleware
+func (sh *strictHandler) GetVpnCa(w http.ResponseWriter, r *http.Request) {
+	var request GetVpnCaRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVpnCa(ctx, request.(GetVpnCaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVpnCa")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVpnCaResponseObject); ok {
+		if err := validResponse.VisitGetVpnCaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddVpnClient operation middleware
+func (sh *strictHandler) AddVpnClient(w http.ResponseWriter, r *http.Request, pInterface string) {
+	var request AddVpnClientRequestObject
+
+	request.Interface = pInterface
+
+	var body AddVpnClientJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddVpnClient(ctx, request.(AddVpnClientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddVpnClient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddVpnClientResponseObject); ok {
+		if err := validResponse.VisitAddVpnClientResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

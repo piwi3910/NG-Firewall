@@ -306,6 +306,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/vpn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** VPN tunnels and who is connected */
+        get: operations["getVpnStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vpn/{interface}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a client to a VPN interface in the draft
+         * @description Picks a free address, makes the keys or the password, and returns what the device needs. The
+         *     firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+         *     The client can connect after the next commit.
+         */
+        post: operations["addVpnClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vpn/ca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Certificate that IPsec clients must trust */
+        get: operations["getVpnCa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/connections": {
         parameters: {
             query?: never;
@@ -485,6 +541,50 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        VpnStatus: {
+            interface: string;
+            /** @description wireguard or ipsec */
+            type: string;
+            /** @description Key that WireGuard peers need for this firewall */
+            publicKey?: string;
+            /** @description Why the state is not known */
+            error?: string;
+            peers: components["schemas"]["VpnPeerStatus"][];
+        };
+        VpnPeerStatus: {
+            name: string;
+            user?: string;
+            connected: boolean;
+            /** @description Where the peer connects from */
+            endpoint?: string;
+            /** @description Networks or addresses inside the tunnel */
+            addresses: string[];
+            /**
+             * Format: date-time
+             * @description Last handshake of WireGuard
+             */
+            since?: string;
+            /** Format: int64 */
+            rxBytes: number;
+            /** Format: int64 */
+            txBytes: number;
+        };
+        VpnClientRequest: {
+            name: components["schemas"]["Name"];
+            /** @description User the client belongs to */
+            user?: string;
+        };
+        VpnClient: {
+            name: string;
+            /** @description Address inside the tunnel */
+            address?: string;
+            /** @description Configuration file for the WireGuard app. It holds the private key */
+            config?: string;
+            /** @description Server name to enter in the VPN client */
+            server?: string;
+            username?: string;
+            password?: string;
+        };
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
         Config: {
@@ -521,11 +621,11 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, or an interface built on top of others
+             * @description A physical port, an interface built on top of others, or a VPN tunnel
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "wireguard" | "ipsec";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
@@ -549,6 +649,101 @@ export interface components {
             addresses?: string[];
             /** @description Largest packet size */
             mtu?: number;
+            wireguard?: components["schemas"]["WireguardSettings"];
+            ipsec?: components["schemas"]["IpsecSettings"];
+        };
+        /** @description Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel */
+        WireguardSettings: {
+            /**
+             * Format: password
+             * @description Made by the firewall when empty
+             */
+            privateKey?: string;
+            /** @description UDP port that peers connect to. It is open in every zone. Empty means the firewall only connects to others */
+            listenPort?: number;
+            /** @description Internet name or address of this firewall. Goes into the configuration of new clients */
+            publicAddress?: string;
+            /** @description Networks that new clients reach through the tunnel. Empty means all their traffic */
+            clientNetworks?: string[];
+            /** @description DNS servers for new clients. Empty means this firewall, if the zone may use its DNS */
+            clientDns?: string[];
+            /** @description Other firewalls and devices on this tunnel */
+            peers?: components["schemas"]["WireguardPeer"][];
+        };
+        WireguardPeer: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Refuse this peer without deleting it */
+            disabled?: boolean;
+            /** @description User this device belongs to. A disabled user loses access */
+            user?: string;
+            /**
+             * @description Public key of the peer
+             * @default
+             */
+            publicKey: string;
+            /**
+             * Format: password
+             * @description Optional secret that both sides share
+             */
+            presharedKey?: string;
+            /** @description Networks behind the peer, or the address of a device, such as 10.8.0.2/32. The firewall makes routes to them, except to 0.0.0.0/0 and ::/0 */
+            networks?: string[];
+            /** @description Where to connect to, such as vpn.example.com:51820. Empty means the peer connects to this firewall */
+            endpoint?: string;
+            /** @description Send a packet this often to keep the path open through NAT */
+            keepaliveSeconds?: number;
+        };
+        /** @description Settings of an IPsec tunnel with IKEv2 */
+        IpsecSettings: {
+            /**
+             * @description Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system
+             * @enum {string}
+             */
+            role?: "site" | "users";
+            /**
+             * @description Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users
+             * @enum {string}
+             */
+            encryption?: "modern" | "compatible";
+            /** @description Name or address of the other firewall. Empty means it connects to this one */
+            remoteAddress?: string;
+            /** @description Name this firewall gives itself. Empty means its address */
+            localId?: string;
+            /** @description Name the other firewall gives itself. Empty means its address */
+            remoteId?: string;
+            /**
+             * Format: password
+             * @description Secret that both firewalls share
+             */
+            presharedKey?: string;
+            /** @description Networks on this side. Empty means all, for a tunnel that follows routes */
+            localNetworks?: string[];
+            /** @description Networks on the other side. The firewall makes routes to them. Empty means all, add static routes then */
+            remoteNetworks?: string[];
+            /** @description Internet name of this firewall that users connect to */
+            serverName?: string;
+            /** @description Network that users get an address from, such as 10.9.0.0/24 */
+            addressPool?: string;
+            /** @description DNS servers for users. Empty means they keep their own */
+            clientDns?: string[];
+            /** @description Who can connect. The name is the user name in the VPN client */
+            clients?: components["schemas"]["IpsecClient"][];
+        };
+        IpsecClient: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Refuse this client without deleting it */
+            disabled?: boolean;
+            /** @description User this client belongs to. A disabled user loses access */
+            user?: string;
+            /**
+             * Format: password
+             * @description VPN password. Made by the firewall when empty. Not the password for signing in to the firewall
+             */
+            password?: string;
         };
         Zone: {
             name: components["schemas"]["Name"];
@@ -683,6 +878,8 @@ export interface components {
         Route: {
             /** @description Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object */
             destination: string;
+            /** @description Send the traffic into this interface instead of to a gateway. For VPN tunnels */
+            interface?: string;
             /**
              * @description Next router
              * @default
@@ -1277,6 +1474,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Lease"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVpnStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tunnels in the running configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addVpnClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interface: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VpnClientRequest"];
+            };
+        };
+        responses: {
+            /** @description Settings for the device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnClient"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVpnCa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Certificate in PEM format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-pem-file": string;
                 };
             };
             default: components["responses"]["Error"];
