@@ -189,6 +189,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath
 	n.antiSpoof()
 	n.vrfConnections()
 	n.policyRoutes(zones)
+	n.accelerate()
 	n.input(zones)
 	n.limits(zones)
 	n.forward(zones, len(fastPath) > 0)
@@ -267,6 +268,11 @@ func (n *nft) antiSpoof() {
 	n.trustLink()
 	if model.Decrypts(n.c) {
 		n.line("    %saccept", clearLeg)
+	}
+	if model.Accelerates(n.c) {
+		// The firewall that sent it here has checked it, and so have we when
+		// it came through the tunnel.
+		n.line(`    iifname "%s" accept`, model.AccelerationInterface)
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	if ways := n.waysBack(); len(ways) == 0 {
@@ -395,6 +401,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	if len(modes) > 0 {
 		offload += notInspected
 	}
+	offload += notAccelerated(n.c)
 	if limited {
 		offload += unlimited
 	}
@@ -675,6 +682,9 @@ func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  }")
 	n.line("  chain srcnat {")
 	n.line("    type nat hook postrouting priority srcnat; policy accept;")
+	if model.Accelerates(n.c) {
+		n.line("    %saccept", lineSide) // done on the plain side
+	}
 	n.memberNat()
 	for _, r := range n.c.SourceNat {
 		z, ok := zones[r.To]

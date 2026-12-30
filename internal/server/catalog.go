@@ -1,0 +1,127 @@
+package server
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"io/fs"
+	"net/http"
+	"net/netip"
+	"slices"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/catalog"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+// editDraft changes the draft. It tries again when somebody else was faster.
+func (s *Server) editDraft(ctx context.Context, change func(*model.Config) error) (api.Draft, error) {
+	for try := 0; ; try++ {
+		d := s.engine.Draft()
+		c := model.Clone(d.Config)
+		if err := change(&c); err != nil {
+			return api.Draft{}, err
+		}
+		next, err := s.engine.SetDraft(d.Revision, c, s.guards(ctx)...)
+		if !errors.Is(err, engine.ErrConflict) || try == 4 {
+			return next, err
+		}
+	}
+}
+
+func catalogError(err error) error {
+	if errors.Is(err, catalog.ErrNotInstalled) {
+		return fail(http.StatusNotFound, "%s", err)
+	}
+	return fail(http.StatusUnprocessableEntity, "%s", err)
+}
+
+func (s *Server) GetContainerApps(context.Context, api.GetContainerAppsRequestObject) (api.GetContainerAppsResponseObject, error) {
+	m := catalog.ThisMachine()
+	out := api.GetContainerApps200JSONResponse{}
+	for _, a := range catalog.All {
+		out = append(out, a.Info(m))
+	}
+	return out, nil
+}
+
+func (s *Server) InstallContainerApp(ctx context.Context, r api.InstallContainerAppRequestObject) (api.InstallContainerAppResponseObject, error) {
+	a, ok := catalog.Find(r.App)
+	if !ok {
+		return nil, fail(http.StatusNotFound, "There is no app %q in the catalogue", r.App)
+	}
+	// Addresses that devices use without telling the DHCP server.
+	seen := hardware(ctx)
+	around := catalog.Surroundings{Machine: catalog.ThisMachine(), Seen: func(a netip.Addr) bool { return seen[a.String()] != "" }, HasData: platform.HasData}
+	var done catalog.Installed
+	d, err := s.editDraft(ctx, func(c *model.Config) error {
+		var err error
+		if done, err = catalog.Install(c, a, *r.Body, around); err != nil {
+			return catalogError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := api.InstalledApp{Draft: d, Name: done.Name, Address: done.Address, Notes: append([]string{}, done.Notes...)}
+	if done.Web != "" {
+		out.Web = &done.Web
+	}
+	return api.InstallContainerApp200JSONResponse(out), nil
+}
+
+func (s *Server) UpdateInstalledApp(ctx context.Context, r api.UpdateInstalledAppRequestObject) (api.UpdateInstalledAppResponseObject, error) {
+	d, err := s.editDraft(ctx, func(c *model.Config) error {
+		if err := catalog.Update(c, r.Name); err != nil {
+			return catalogError(err)
+		}
+		return nil
+	})
+	return api.UpdateInstalledApp200JSONResponse(d), err
+}
+
+func (s *Server) RemoveInstalledApp(ctx context.Context, r api.RemoveInstalledAppRequestObject) (api.RemoveInstalledAppResponseObject, error) {
+	d, err := s.editDraft(ctx, func(c *model.Config) error {
+		if err := catalog.Remove(c, r.Name); err != nil {
+			return catalogError(err)
+		}
+		return nil
+	})
+	return api.RemoveInstalledApp200JSONResponse(d), err
+}
+
+// hasContainer reports whether the running configuration or the draft has a
+// container called name.
+func (s *Server) hasContainer(name string) bool {
+	return slices.ContainsFunc(append(slices.Clone(model.Containers(s.engine.View())), model.Containers(s.engine.DraftConfig())...),
+		func(x api.Container) bool { return x.Name == name })
+}
+
+func (s *Server) GetContainerData(context.Context, api.GetContainerDataRequestObject) (api.GetContainerDataResponseObject, error) {
+	data, err := platform.Data(render.VolumesDir)
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetContainerData200JSONResponse{}
+	for n, b := range data {
+		out = append(out, api.ContainerData{Name: n, Bytes: b, InUse: s.hasContainer(n)})
+	}
+	slices.SortFunc(out, func(a, b api.ContainerData) int { return cmp.Compare(b.Bytes, a.Bytes) })
+	return out, nil
+}
+
+func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerDataRequestObject) (api.DeleteContainerDataResponseObject, error) {
+	from(ctx).detail = r.Name
+	if s.hasContainer(r.Name) {
+		return nil, fail(http.StatusConflict, "The container %s still exists. Delete it and commit first", r.Name)
+	}
+	err := platform.DeleteData(render.VolumesDir, r.Name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fail(http.StatusNotFound, "No container named %q kept data", r.Name)
+	}
+	return api.DeleteContainerData204Response{}, err
+}

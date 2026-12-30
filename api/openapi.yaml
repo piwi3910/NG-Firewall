@@ -539,6 +539,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SdwanStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/acceleration:
+    get:
+      operationId: getAccelerationStatus
+      tags: [status]
+      summary: Accelerated connections to other sites
+      responses:
+        '200':
+          description: Acceleration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccelerationStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/monitors:
     get:
       operationId: getMonitorStatus
@@ -1357,6 +1369,99 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/container-data:
+    get:
+      operationId: getContainerData
+      tags: [status]
+      summary: Data that containers keep on this firewall
+      description: The data of a container stays when the container is deleted.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContainerData' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/container-data/{name}:
+    delete:
+      operationId: deleteContainerData
+      tags: [status]
+      summary: Delete the data of a container that is gone
+      description: This cannot be undone. The container must be missing in the running configuration and in the draft.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Error' }
+  /container-apps:
+    get:
+      operationId: getContainerApps
+      tags: [status]
+      summary: Ready-made apps that can run as containers
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContainerApp' }
+        default: { $ref: '#/components/responses/Error' }
+  /container-apps/{app}/install:
+    post:
+      operationId: installContainerApp
+      tags: [configuration]
+      summary: Add an app to the draft
+      description: |
+        Adds the containers of the app, and what else was asked for, to the draft. The app is
+        downloaded and starts once the draft is committed.
+      parameters:
+        - { name: app, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstallRequest' }
+      responses:
+        '200':
+          description: The draft with the app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstalledApp' }
+        default: { $ref: '#/components/responses/Error' }
+  /installed-apps/{name}:
+    delete:
+      operationId: removeInstalledApp
+      tags: [configuration]
+      summary: Take an app out of the draft
+      description: |
+        Removes its containers, and the policies, services and address object that installing it
+        made, unless something else uses them. Its data stays until it is deleted.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
+      responses:
+        '200':
+          description: The draft without the app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /installed-apps/{name}/update:
+    post:
+      operationId: updateInstalledApp
+      tags: [configuration]
+      summary: Bring an app in the draft to the version of the catalogue
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
+      responses:
+        '200':
+          description: The draft with the newer version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
         default: { $ref: '#/components/responses/Error' }
   /threat-feeds:
     get:
@@ -2356,6 +2461,79 @@ components:
         restarts: { type: integer }
         memoryBytes: { type: integer, format: int64 }
         cpuPercent: { type: number, format: double }
+        app: { type: string, description: App of the catalogue that it belongs to }
+        web: { type: string, description: Where to open the app }
+        newer: { type: string, description: Newer version in the catalogue }
+    ContainerData:
+      type: object
+      required: [name, bytes, inUse]
+      properties:
+        name: { type: string, description: Name of the container }
+        bytes: { type: integer, format: int64 }
+        inUse: { type: boolean, description: The container is in the running configuration or in the draft }
+    ContainerApp:
+      type: object
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        category: { type: string }
+        about: { type: string }
+        website: { type: string }
+        license: { type: string }
+        source: { type: string, description: Who makes the image }
+        terms:
+          type: array
+          description: What has to be accepted before it is installed
+          items: { $ref: '#/components/schemas/AppTerms' }
+        after: { type: string, description: What to know or do once it runs }
+        version: { type: string }
+        memoryMb: { type: integer, description: Most memory it may use }
+        ports: { type: array, items: { type: string }, description: 'Ports that its users and devices need, such as tcp/443' }
+        settings:
+          type: array
+          items: { $ref: '#/components/schemas/AppSetting' }
+        problem: { type: string, description: Why it cannot run on this firewall }
+        warning: { type: string, description: What could go wrong on this firewall }
+    AppTerms:
+      type: object
+      required: [title, url]
+      properties:
+        title: { type: string }
+        url: { type: string }
+    AppSetting:
+      type: object
+      required: [name, title, required, secret]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        help: { type: string }
+        placeholder: { type: string }
+        required: { type: boolean }
+        secret: { type: boolean }
+    InstallRequest:
+      type: object
+      properties:
+        name: { type: string, description: Name of the container. Empty means the name of the app }
+        interface: { type: string, description: 'Bridge that connects it. Empty makes a new network for apps, or uses the one made before' }
+        address: { type: string, description: Address of the app. Empty means a free one }
+        from:
+          type: array
+          description: Zones whose devices may open it. A policy is added for each
+          items: { type: string }
+        settings:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerSetting' }
+        acceptTerms: { type: boolean, description: The person accepts the terms that the app lists }
+    InstalledApp:
+      type: object
+      required: [draft, name, address, notes]
+      properties:
+        draft: { $ref: '#/components/schemas/Draft' }
+        name: { type: string }
+        address: { type: string }
+        web: { type: string, description: Where to open it }
+        notes: { type: array, items: { type: string }, description: What to know or do next }
     IpsStatus:
       type: object
       required: [engines, sources]
@@ -3771,6 +3949,7 @@ components:
           x-cli-key: name
           description: All sites, this one too. The list is the same on every firewall
           items: { $ref: '#/components/schemas/SdwanSite' }
+        acceleration: { $ref: '#/components/schemas/Acceleration' }
         port: { type: integer, minimum: 1024, maximum: 65400, description: First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 }
         intervalMs: { type: integer, minimum: 100, maximum: 60000, x-cli-name: interval-ms, description: Time between two measurements in milliseconds. Empty means 500 }
         failures: { type: integer, minimum: 2, maximum: 100, description: 'Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5' }
@@ -3824,6 +4003,57 @@ components:
       properties:
         number: { type: string, description: 'Number of the line, from 1 to 4' }
         address: { type: string, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
+    Acceleration:
+      type: object
+      description: |
+        Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+        firewalls need it. Policies decide what may pass, as always
+      properties:
+        enabled: { type: boolean, description: Accelerate connections to and from sites that do this too }
+        uncompressed: { type: boolean, description: Do not compress what this site sends. Saves processor time on fast lines }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Accelerate only these services. Empty means all TCP connections
+          items: { type: string }
+        exceptServices:
+          type: array
+          x-cli-name: except-service
+          x-ref: [services]
+          description: Services to leave alone
+          items: { type: string }
+        exceptAddresses:
+          type: array
+          x-cli-name: except-address
+          x-ref: [addresses]
+          description: Address objects whose connections to leave alone, on either side
+          items: { type: string }
+    AccelerationStatus:
+      type: object
+      required: [enabled, running, sites, connections, total, sent, received]
+      properties:
+        enabled: { type: boolean }
+        running: { type: boolean, description: False means connections pass without acceleration }
+        sites:
+          type: array
+          items: { $ref: '#/components/schemas/AccelerationSite' }
+        connections: { type: integer, description: Accelerated now }
+        total: { type: integer, format: int64, description: Accelerated since the start }
+        sent: { $ref: '#/components/schemas/AccelerationTraffic' }
+        received: { $ref: '#/components/schemas/AccelerationTraffic' }
+    AccelerationSite:
+      type: object
+      required: [name, ready]
+      properties:
+        name: { type: string }
+        ready: { type: boolean, description: False when that firewall does not accelerate or cannot be reached }
+    AccelerationTraffic:
+      type: object
+      required: [bytes, onLine]
+      properties:
+        bytes: { type: integer, format: int64, description: What programs sent }
+        onLine: { type: integer, format: int64, description: What of it went over the line }
     SdwanStatus:
       type: object
       required: [lines, tunnels, choices]
@@ -4697,7 +4927,9 @@ components:
         name: { type: string, description: 'Small letters, digits and dashes', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Stop this container. Its data is kept }
+        app: { type: string, description: 'App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app' }
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
+        user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
         address: { type: string, default: '', description: Free IPv4 address in the network of the bridge }
         environment:
@@ -4715,6 +4947,7 @@ components:
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
+        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database' }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerSetting:
       type: object

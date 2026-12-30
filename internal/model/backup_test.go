@@ -44,11 +44,15 @@ func TestBackupMistakes(t *testing.T) {
 		"pin":             {func(c *Config) { c.Interfaces[2].Mobile.Pin = Ptr("12") }, "interfaces/wwan0/mobile/pin"},
 		"free monitor":    {func(c *Config) { c.Interfaces[2].Mobile.Monitor = Ptr("any") }, "interfaces/wwan0/mobile/monitor"},
 		"unknown monitor": {func(c *Config) { c.Interfaces[2].Mobile.Monitor = Ptr("x") }, "interfaces/wwan0/mobile/monitor"},
-		"not mobile":      {func(c *Config) { c.Interfaces[1].Mobile = &api.MobileSettings{Apn: Ptr("x")} }, "interfaces/eth1/mobile"},
-		"lldp":            {func(c *Config) { c.Interfaces[2].Lldp = Ptr(true) }, "interfaces/wwan0/lldp"},
-		"no UPS":          {func(c *Config) { c.Ups = nil }, "monitors/power/type"},
-		"UPS server":      {func(c *Config) { c.Ups.Connection = Ptr(api.UpsConnectionNetwork) }, "ups/server"},
-		"UPS port":        {func(c *Config) { c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionNetwork), Server: Ptr("nas:99999")} }, "ups/server"},
+		"line on demand": {func(c *Config) {
+			c.Interfaces[2].Mobile.OnDemand = Ptr(true)
+			c.Sdwan = &api.Sdwan{Lines: &[]api.SdwanLine{{Name: "lte", Interface: "wwan0", Number: Ptr(1)}}}
+		}, "sdwan/lines/lte/interface"},
+		"not mobile": {func(c *Config) { c.Interfaces[1].Mobile = &api.MobileSettings{Apn: Ptr("x")} }, "interfaces/eth1/mobile"},
+		"lldp":       {func(c *Config) { c.Interfaces[2].Lldp = Ptr(true) }, "interfaces/wwan0/lldp"},
+		"no UPS":     {func(c *Config) { c.Ups = nil }, "monitors/power/type"},
+		"UPS server": {func(c *Config) { c.Ups.Connection = Ptr(api.UpsConnectionNetwork) }, "ups/server"},
+		"UPS port":   {func(c *Config) { c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionNetwork), Server: Ptr("nas:99999")} }, "ups/server"},
 		"UPS password": {func(c *Config) {
 			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionNetwork), Server: Ptr("nas"), Username: Ptr("u")}
 		}, "ups/username"},

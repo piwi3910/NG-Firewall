@@ -12,7 +12,7 @@ import (
 func TestContainersStayInTheirPlace(t *testing.T) {
 	bridge := api.Interface{Name: "apps", Type: api.InterfaceTypeBridge, Addresses: &[]string{"192.168.50.1/24"}}
 	c := model.Config{Interfaces: []api.Interface{bridge}, Containers: &[]api.Container{
-		{Name: "one", Image: "x:1", Interface: "apps", Address: "192.168.50.10", Volumes: &[]string{"/data"}, Arguments: &[]string{"$(HOME)"}},
+		{Name: "one", Image: "x:1", Interface: "apps", Address: "192.168.50.10", Volumes: &[]string{"/data"}, Arguments: &[]string{"$(HOME)"}, User: model.Ptr(0), WaitFor: model.Ptr("192.168.50.12:5432")},
 		{Name: "two", Image: "x:1", Interface: "apps", Address: "192.168.50.11", Disabled: model.Ptr(true)}}}
 	hash := func() string {
 		w := workloads(c, nil)
@@ -26,7 +26,7 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 	}
 	first := hash()
 	b, _ := json.Marshal(workloads(c, nil))
-	for _, want := range []string{`"hostUsers":false`, `"automountServiceAccountToken":false`, `"path":"/var/lib/ngfw-volumes/one/data"`, `"$$(HOME)"`} {
+	for _, want := range []string{`"hostUsers":false`, `"automountServiceAccountToken":false`, `"path":"/var/lib/ngfw-volumes/one/data"`, `"$$(HOME)"`, `"runAsUser":0`, `"args":["wait","192.168.50.12","5432"]`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("no %s in %s", want, b)
 		}

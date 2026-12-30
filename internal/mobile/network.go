@@ -14,9 +14,15 @@ import (
 // only when nothing else is there.
 const metric = "200000"
 
-// halves together cover all addresses. As the more specific routes they win
-// from a default route that still exists but leads nowhere.
-var halves = []string{"0.0.0.0/1", "128.0.0.0/1"}
+// A mobile connection that took over has its default route in a table of its
+// own, which wins from the default route of the main table but not from its other
+// routes. The rules come after those of policy routes, so that traffic which must
+// use one way, such as a VPN, never leaves here. They come before SD-WAN's.
+const (
+	takenTable   = "19998"
+	ruleSpecific = "32698"
+	ruleTaken    = "32699"
+)
 
 func ip(ctx context.Context, args ...string) ([]byte, error) {
 	out, err := exec.CommandContext(ctx, "ip", args...).Output()
@@ -70,13 +76,30 @@ func tearDown(ctx context.Context, dev string) {
 // take sends all internet traffic over dev, also while another default route
 // exists, or stops doing so.
 func take(ctx context.Context, dev string, on bool) error {
-	for _, n := range halves {
-		if on {
-			if _, err := ip(ctx, "route", "replace", n, "dev", dev, "metric", metric); err != nil {
-				return err
-			}
-		} else if _, err := ip(ctx, "route", "del", n, "dev", dev, "metric", metric); err != nil {
+	if !on {
+		// It fails when the interface went down, which removes the route too.
+		if _, err := ip(ctx, "-4", "route", "del", "default", "dev", dev, "table", takenTable); err != nil {
 			slog.Debug("returning from a mobile connection", "error", err)
+		}
+		return nil
+	}
+	if _, err := ip(ctx, "-4", "route", "replace", "default", "dev", dev, "table", takenTable); err != nil {
+		return err
+	}
+	// Without the route, these rules change nothing, so they can stay.
+	for _, r := range [][]string{
+		{"priority", ruleSpecific, "lookup", "main", "suppress_prefixlength", "0"},
+		{"priority", ruleTaken, "lookup", takenTable},
+	} {
+		have, err := ip(ctx, "-4", "rule", "show", "priority", r[1])
+		if err != nil {
+			return err
+		}
+		if len(have) > 0 {
+			continue
+		}
+		if _, err := ip(ctx, append([]string{"-4", "rule", "add"}, r...)...); err != nil {
+			return err
 		}
 	}
 	return nil

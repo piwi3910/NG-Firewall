@@ -1,0 +1,295 @@
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUp, Download, ExternalLink, Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { client, take, useAction, useDraft, useRights } from "../api";
+import { type Field, Input, type Item } from "../form";
+import type { components } from "../schema";
+import { bytes, Button, Cell, Check, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { names } from "./collections";
+import { State } from "./modules";
+
+type App = components["schemas"]["ContainerApp"];
+type Installed = components["schemas"]["InstalledApp"];
+
+const Away = ({ to, children }: { to: string; children: ReactNode }) => (
+  <a href={to} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 break-all text-link">
+    {children} <ExternalLink size={13} aria-hidden className="shrink-0" />
+  </a>
+);
+
+const memory = (mb: number) => (mb < 1024 ? `${mb} MB` : `${(mb / 1024).toFixed(1)} GB`);
+
+function Install({ app, onClose }: { app: App; onClose: () => void }) {
+  const draft = useDraft();
+  const [item, setItem] = useState<Item>({ from: [] });
+  const [accepted, setAccepted] = useState(false);
+  const [done, setDone] = useState<Installed | null>(null);
+  const install = useAction(() =>
+    take(
+      client.POST("/container-apps/{app}/install", {
+        params: { path: { app: app.name } },
+        body: {
+          name: (item.name as string) || undefined,
+          interface: (item.interface as string) || undefined,
+          address: (item.address as string) || undefined,
+          from: item.from as string[],
+          settings: app.settings.filter((s) => item[`setting ${s.name}`]).map((s) => ({ name: s.name, value: String(item[`setting ${s.name}`]) })),
+          acceptTerms: accepted,
+        },
+      }),
+    ),
+  );
+  if (!draft.data) return null;
+  const { config } = draft.data;
+  const fields: Field[] = [
+    ...app.settings.map((s): Field => ({ key: `setting ${s.name}`, label: s.title, type: s.secret ? "password" : "text", placeholder: s.placeholder, help: s.help })),
+    { key: "from", label: "Who may open it", type: "list", only: true, options: names("zones"), help: "Zones whose devices reach the app. A policy is added for each. Devices in the network of the app always do" },
+    {
+      key: "interface",
+      label: "Network",
+      type: "choice",
+      none: "A network of its own for apps",
+      options: (c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static" && i.name !== "apps").map((i) => ({ value: i.name })),
+      help: "Apart from your devices, or in the network of one of your bridges",
+    },
+    { key: "address", label: "Address", placeholder: "A free one" },
+    { key: "name", label: "Name", placeholder: app.name, help: "Small letters, digits and dashes" },
+  ];
+  if (done) {
+    return (
+      <Dialog title={`${app.title} is in the draft`} onClose={onClose}>
+        <div className="space-y-4 text-sm">
+          <p>Commit the draft to download and start it. The first start can take some minutes.</p>
+          {done.web && (
+            <p>
+              Then open it at <Away to={done.web}>{done.web}</Away>
+            </p>
+          )}
+          {done.notes.map((n) => (
+            <p key={n} className="text-soft">
+              {n}
+            </p>
+          ))}
+          <div className="flex justify-end border-t border-line pt-5">
+            <Button look="main" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog title={`Install ${app.title}`} onClose={onClose}>
+      <form
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          install.mutate(undefined, { onSuccess: setDone });
+        }}
+      >
+        {install.error && <Notice tone="bad">{install.error.message}</Notice>}
+        {app.warning && <Notice tone="warn">{app.warning}</Notice>}
+        <p className="text-sm text-soft">
+          Version {app.version}, up to {memory(app.memoryMb)} of memory. License: {app.license}. {app.source}
+        </p>
+        {fields.map((f) => (
+          <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />
+        ))}
+        {app.terms.length > 0 && (
+          <div className="space-y-3 border-t border-line pt-5 text-sm">
+            <p>This app is not open source. Its makers ask you to agree to:</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {app.terms.map((t) => (
+                <li key={t.url}>
+                  <Away to={t.url}>{t.title}</Away>
+                </li>
+              ))}
+            </ul>
+            <Check checked={accepted} onChange={(e) => setAccepted(e.target.checked)}>
+              I read these terms and accept them
+            </Check>
+          </div>
+        )}
+        <div className="flex justify-end gap-2 border-t border-line pt-5">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="main" type="submit" disabled={install.isPending || (app.terms.length > 0 && !accepted)}>
+            Add to draft
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Confirm({ title, action, busy, error, onConfirm, onClose, children }: { title: string; action: string; busy: boolean; error?: Error | null; onConfirm: () => void; onClose: () => void; children: ReactNode }) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <div className="space-y-5 text-sm">
+        {error && <Notice tone="bad">{error.message}</Notice>}
+        <p>{children}</p>
+        <div className="flex justify-end gap-2 border-t border-line pt-5">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="danger" disabled={busy} onClick={onConfirm}>
+            {action}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+export function Catalog() {
+  const { operate } = useRights();
+  const draft = useDraft();
+  const catalog = useQuery({ queryKey: ["container-apps"], queryFn: () => take(client.GET("/container-apps")), staleTime: 60000 });
+  const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000 });
+  const data = useQuery({ queryKey: ["container-data"], queryFn: () => take(client.GET("/status/container-data")), refetchInterval: 30000 });
+  const update = useAction((name: string) => take(client.POST("/installed-apps/{name}/update", { params: { path: { name } } })));
+  const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name } } })));
+  const erase = useAction((name: string) => take(client.DELETE("/status/container-data/{name}", { params: { path: { name } } })));
+  const [chosen, setChosen] = useState<App | null>(null);
+  const [asked, setAsked] = useState<{ kind: "remove" | "erase"; name: string } | null>(null);
+
+  const apps = catalog.data ?? [];
+  const containers = draft.data?.config.containers ?? [];
+  const installed = containers.filter((c) => c.app && !c.app.includes("/"));
+  const parts = (name: string) => containers.filter((c) => c.name === name || (c.app?.includes("/") && c.name === `${name}-${c.app.split("/")[1]}`));
+  const title = (app?: string) => apps.find((a) => a.name === app)?.title ?? app;
+  const left = (data.data ?? []).filter((d) => !d.inUse);
+  const failed = draft.error ?? catalog.error ?? live.error ?? update.error;
+  return (
+    <>
+      <PageHead title="App catalogue" about="Ready-made apps that run in containers on this firewall, apart from the firewall itself. Each one is downloaded from the internet when you commit." />
+      <div className="space-y-8">
+        {failed && <Notice tone="bad">{failed.message}</Notice>}
+        <Panel title="Your apps">
+          <Table head={["App", "State", "Version", "Memory", ""]} empty="Nothing is installed yet. Choose an app below.">
+            {installed.map((c) => {
+              const s = live.data?.find((x) => x.name === c.name);
+              const others = parts(c.name).map((p) => live.data?.find((x) => x.name === p.name));
+              // The app works when all its parts do.
+              const worst = others.find((x) => x?.state === "fault") ?? others.find((x) => x?.state === "starting") ?? s;
+              const used = others.reduce((n, x) => n + (x?.memoryBytes ?? 0), 0);
+              // An update that is in the draft already is not offered again.
+              const newer = s?.image === c.image ? s?.newer : undefined;
+              return (
+                <tr key={c.name}>
+                  <Cell className="min-w-56">
+                    <span className="font-medium">{title(c.app)}</span>
+                    <p className="text-xs text-soft">
+                      {c.name}
+                      {s?.web && (
+                        <>
+                          {", "}
+                          <Away to={s.web}>{s.web}</Away>
+                        </>
+                      )}
+                    </p>
+                  </Cell>
+                  <Cell>{worst ? <State state={worst.state} message={worst.message} /> : <span className="text-soft">not committed</span>}</Cell>
+                  <Cell>
+                    <span className="font-mono text-xs">{c.image.split("@")[0]?.split(":").pop()}</span>
+                    {newer && (
+                      <div className="mt-1.5">
+                        <Tag tone="warn">{newer} is available</Tag>
+                      </div>
+                    )}
+                  </Cell>
+                  <Cell className="tabular-nums">{used ? bytes(used) : "—"}</Cell>
+                  <Cell className="w-0 py-1">
+                    {operate && (
+                      <div className="flex justify-end">
+                        {newer && (
+                          <IconButton label={`Update ${c.name}`} disabled={update.isPending} onClick={() => update.mutate(c.name)}>
+                            <ArrowUp size={16} />
+                          </IconButton>
+                        )}
+                        <IconButton
+                          label={`Remove ${c.name}`}
+                          onClick={() => {
+                            remove.reset();
+                            setAsked({ kind: "remove", name: c.name });
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </IconButton>
+                      </div>
+                    )}
+                  </Cell>
+                </tr>
+              );
+            })}
+          </Table>
+        </Panel>
+        <section>
+          <h2 className="mb-4 text-lg font-semibold">Available apps</h2>
+          {catalog.isPending && <p className="text-soft">Loading…</p>}
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {apps.map((a) => (
+              <li key={a.name} className="contents">
+                <Panel className="flex flex-col p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="font-semibold">{a.title}</h3>
+                    <Tag>{a.category}</Tag>
+                  </div>
+                  <p className="mt-2 text-sm text-ink-2">{a.about}</p>
+                  <p className="mt-2 mb-4 text-xs text-soft">
+                    Version {a.version}, up to {memory(a.memoryMb)} of memory. License: {a.license}.
+                  </p>
+                  {a.problem && <p className="mb-4 text-xs text-warn">Not on this firewall: {a.problem}</p>}
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-sm">
+                      <Away to={a.website}>Website</Away>
+                    </span>
+                    {operate && (
+                      <Button aria-label={`Install ${a.title}`} disabled={!!a.problem || !draft.data} onClick={() => setChosen(a)}>
+                        <Download size={16} /> Install
+                      </Button>
+                    )}
+                  </div>
+                </Panel>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {left.length > 0 && (
+          <Panel title="Data left behind">
+            <Table head={["Container", "Size", ""]} empty="">
+              {left.map((d) => (
+                <tr key={d.name}>
+                  <Cell>{d.name}</Cell>
+                  <Cell className="tabular-nums">{bytes(d.bytes)}</Cell>
+                  <Cell className="w-0 py-1">
+                    {operate && (
+                      <IconButton
+                        label={`Delete the data of ${d.name}`}
+                        onClick={() => {
+                          erase.reset();
+                          setAsked({ kind: "erase", name: d.name });
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </IconButton>
+                    )}
+                  </Cell>
+                </tr>
+              ))}
+            </Table>
+          </Panel>
+        )}
+      </div>
+      {chosen && <Install app={chosen} onClose={() => setChosen(null)} />}
+      {asked?.kind === "remove" && (
+        <Confirm title={`Remove ${asked.name}`} action="Remove from draft" busy={remove.isPending} error={remove.error} onClose={() => setAsked(null)} onConfirm={() => remove.mutate(asked.name, { onSuccess: () => setAsked(null) })}>
+          It stops with the next commit, and the policies that were made for it go too. Its data stays on this firewall until you delete it.
+        </Confirm>
+      )}
+      {asked?.kind === "erase" && (
+        <Confirm title={`Delete the data of ${asked.name}`} action="Delete for good" busy={erase.isPending} error={erase.error} onClose={() => setAsked(null)} onConfirm={() => erase.mutate(asked.name, { onSuccess: () => setAsked(null) })}>
+          This cannot be undone, also not by going back to an earlier version of the configuration.
+        </Confirm>
+      )}
+    </>
+  );
+}

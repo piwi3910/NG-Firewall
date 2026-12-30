@@ -305,6 +305,22 @@ func TestApply(t *testing.T) {
 	}
 }
 
+// A key that differs in the draft would replace the one in use at the next commit.
+func TestApplyMakesOneKey(t *testing.T) {
+	m, e, _ := open(t, nil, []call{fix("set interface wg0 type wireguard address 10.9.0.1/24 wireguard listen-port 51820")}, "Done.")
+	id := ask(t, m, "Add a VPN").Info.Id
+	if _, err := m.Apply(t.Context(), id, 1, "ann", 0, fine); err != nil {
+		t.Fatal(err)
+	}
+	run, _ := e.Running()
+	if i, _ := model.FindInterface(run, "wg0"); model.Str(model.Wireguard(i).PrivateKey) == "" {
+		t.Error("no key was made")
+	}
+	if ch := e.Draft().Changes; len(ch) != 0 {
+		t.Errorf("the draft differs from what runs: %+v", ch)
+	}
+}
+
 func TestAnUndoneFixCanBeAppliedAgain(t *testing.T) {
 	m, e, _ := open(t, nil, []call{fix("set policy web from inside to outside service https action allow")}, "Done.")
 	id := ask(t, m, "Allow web").Info.Id
