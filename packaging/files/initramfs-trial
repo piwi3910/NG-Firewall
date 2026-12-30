@@ -10,7 +10,7 @@ for word in $(cat /proc/cmdline); do
 	ngfw.trial=*)
 		# The initramfs makes modprobe quiet and obey blacklists, which some
 		# kernels have for watchdogs.
-		MODPROBE_OPTIONS='' modprobe softdog soft_margin="${word#*=}" nowayout=0
+		(unset MODPROBE_OPTIONS; modprobe softdog soft_margin="${word#*=}" nowayout=0)
 		armed=
 		for dog in /sys/class/watchdog/watchdog*; do
 			if [ "$(cat "$dog/identity" 2>/dev/null)" = "Software Watchdog" ]; then
