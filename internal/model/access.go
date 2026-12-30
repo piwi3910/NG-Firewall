@@ -95,7 +95,7 @@ func GroupsOf(c Config, user string) []string {
 func UserRights(c Config, user string, groups []string) Rights {
 	var r Rights
 	if u, ok := User(c, user); ok {
-		if Bool(u.Disabled) {
+		if Off(u) {
 			return 0
 		}
 		r = RightsOf(u.Role)
@@ -185,7 +185,8 @@ func (v *checker) access() {
 			v.add(p(), "A group has the same name")
 		}
 		v.role(u.Role, p("role"))
-		admins = admins || UserRights(c, u.Name, GroupsOf(c, u.Name))&Manage != 0
+		v.end(u.Expires, p("expires"))
+		admins = admins || Str(u.Expires) == "" && UserRights(c, u.Name, GroupsOf(c, u.Name))&Manage != 0
 		if m := strings.ToLower(Str(u.Email)); m != "" {
 			if !strings.Contains(m, "@") {
 				v.add(p("email"), "%q is not a mail address", m)
@@ -228,7 +229,7 @@ func (v *checker) access() {
 		v.role(g.Role, p("role"))
 	}
 	if len(c.Users) > 0 && !admins {
-		v.add(at("users"), "No user is an administrator. Give one the role admin")
+		v.add(at("users"), "No user is an administrator for good. Give one the role admin, and no end")
 	} else if len(Providers(c)) > 0 && NeedsAdmin(c) {
 		v.add(at("users"), "Keep an administrator with a password on this firewall, for when outside sign-in services are down")
 	}

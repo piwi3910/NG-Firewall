@@ -6,13 +6,25 @@ import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
 export type Item = Record<string, unknown>;
 
+/** A moment as the browser's input for dates wants it, in the time zone of the user. */
+const localTime = (iso: unknown) => {
+  const t = new Date(String(iso ?? ""));
+  if (Number.isNaN(t.getTime())) return "";
+  return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+/** An end time that has passed. */
+export const ended = (iso: unknown) => Boolean(iso) && !(new Date(String(iso)).getTime() > Date.now());
+
+export const expiresField: Field = { key: "expires", label: "Ends", type: "time", help: "Refused after this time. Empty means no end" };
+
 /** Describes one input of an editor. */
 export type Field = {
   /** The property. In an Editor, "tunnel.remote" is a property of a property. */
   key: string;
   label: string;
   help?: string;
-  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs";
+  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time";
   placeholder?: string;
   /** Choices, or suggestions for a list that also takes typed values. */
   options?: (config: Config, item: Item) => { value: string; label?: string }[];
@@ -153,6 +165,16 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
     case "paragraphs":
       // Each line is an entry. Empty ones stay while typing, and Section drops them.
       input = <textarea {...common} rows={6} value={((value as string[]) ?? []).join("\n")} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value.split("\n"))} />;
+      break;
+    case "time":
+      input = (
+        <input
+          {...common}
+          type="datetime-local"
+          value={localTime(value)}
+          onChange={(e) => onChange(e.target.value ? `${new Date(e.target.value).toISOString().slice(0, 19)}Z` : undefined)}
+        />
+      );
       break;
     default: {
       const number = field.type === "number";

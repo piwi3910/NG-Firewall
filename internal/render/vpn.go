@@ -119,7 +119,7 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 			var b strings.Builder
 			b.WriteString(header + "secrets {\n")
 			for _, cl := range model.Clients(i) {
-				if !model.MayConnect(c, cl.Disabled, cl.User) {
+				if !model.MayConnect(c, cl.Disabled, cl.Expires, cl.User) {
 					continue
 				}
 				s := fmt.Sprintf("  eap-%s {\n    id = %s\n    secret = %s\n  }\n", cl.Name, confQuote(cl.Name), confQuote(model.Str(cl.Password)))
@@ -196,7 +196,7 @@ func wireguard(c model.Config, i api.Interface) string {
 		p("FwMark = %#x", LineMark(c, link.Line))
 	}
 	for _, peer := range model.Peers(i) {
-		if !model.MayConnect(c, peer.Disabled, peer.User) {
+		if !model.MayConnect(c, peer.Disabled, peer.Expires, peer.User) {
 			continue
 		}
 		// Every setting is written, so that removing one resets it.
@@ -422,7 +422,7 @@ func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 						words = append(words, x.Address.String()+"/128")
 					}
 				}
-			} else if model.MayConnect(c, p.Disabled, p.User) {
+			} else if model.MayConnect(c, p.Disabled, p.Expires, p.User) {
 				words = append(words, model.List(p.Networks)...)
 			}
 		}

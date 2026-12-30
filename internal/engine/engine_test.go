@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
@@ -168,6 +169,47 @@ func TestTimedConfirm(t *testing.T) {
 		if sys.last() != "edge" {
 			t.Errorf("undone although confirmed: %v", sys.applied)
 		}
+	})
+}
+
+func TestExpiry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		sys := &fakeSystem{}
+		e := open(t, t.TempDir(), sys)
+		if _, err := e.Change(ctx, "admin", "", 0, func(c *model.Config) error {
+			c.Users = append(c.Users, api.User{Name: "visitor", Expires: model.Ptr(time.Now().Add(time.Hour).Format(time.RFC3339))})
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		e.Start(ctx)
+		allowed := func() bool {
+			c := e.View()
+			return identity.Matches(c, []string{"visitor"}, "visitor", nil)
+		}
+		time.Sleep(59 * time.Minute)
+		synctest.Wait()
+		before := len(sys.applied)
+		if !allowed() {
+			t.Error("refused too early")
+		}
+		sys.failApply = "ngfw"
+		time.Sleep(time.Minute + 2*expireEvery + time.Second)
+		synctest.Wait()
+		tries := len(sys.applied) - before
+		if allowed() || tries < 2 || e.Fault() == "" {
+			t.Errorf("allowed: %v, tried %d times, fault %q", allowed(), tries, e.Fault())
+		}
+		sys.failApply = ""
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if len(sys.applied) != before+tries+1 || e.Fault() != "" {
+			t.Errorf("applied %d times after %d failures, fault %q", len(sys.applied)-before, tries, e.Fault())
+		}
+		stop()
+		synctest.Wait()
 	})
 }
 

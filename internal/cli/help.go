@@ -170,11 +170,12 @@ var configuration = []command{
 	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
 	{word: "move", help: "Change the order of policies or NAT rules", args: (*CLI).moveOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
-	{word: "commit", help: "Make the draft the running configuration", next: []command{
+	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: []command{
 		leaf("check", "Look for problems without changing anything"),
-		{word: "confirmed", help: "Go back by itself unless confirmed in time", args: func(*CLI, []string) []Option {
+		{word: "confirmed", help: "Choose how long it waits for confirm", args: func(*CLI, []string) []Option {
 			return []Option{{"<minutes>", "1 to 60"}, {"comment", "Describe the change"}}
 		}},
+		{word: "permanent", help: "Keep it without asking, such as in a script"},
 		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
 	}},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},

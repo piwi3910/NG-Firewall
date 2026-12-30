@@ -776,17 +776,30 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if err := c.load(ctx); err == nil && len(c.draft.Changes) > 0 {
 			fmt.Fprintf(c.Out, "The draft keeps %d uncommitted change(s)\n", len(c.draft.Changes))
 		}
+		c.remind(ctx)
 	}
 	return nil
+}
+
+// remind tells somebody who leaves that the running version still waits.
+func (c *CLI) remind(ctx context.Context) {
+	var s api.Status
+	r, err := c.Client.GetStatus(ctx)
+	if read(r, err, &s) == nil && s.Version.ConfirmBy != nil {
+		fmt.Fprintf(c.Out, "Version %d is not confirmed. Type confirm before %s, or the previous version returns\n", s.Version.Version, s.Version.ConfirmBy.Local().Format("15:04:05"))
+	}
 }
 
 func (c *CLI) commit(ctx context.Context, ws []string) error {
 	if err := c.load(ctx); err != nil {
 		return err
 	}
-	req := api.CommitRequest{Revision: c.draft.Revision}
+	// A mistake that cuts off the administrator must not last, so going back is
+	// the rule here, as in the web interface.
+	m := 5
+	req := api.CommitRequest{Revision: c.draft.Revision, ConfirmMinutes: &m}
 	for i := 0; i < len(ws); i++ {
-		w, err := conf.Pick(ws[i], []string{"check", "confirmed", "comment"})
+		w, err := conf.Pick(ws[i], []string{"check", "confirmed", "permanent", "comment"})
 		if err != nil {
 			return err
 		}
@@ -798,7 +811,6 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 			fmt.Fprintf(c.Out, "No problems found in %d change(s)\n", len(c.draft.Changes))
 			return nil
 		case "confirmed":
-			m := 10
 			if n, err := strconv.Atoi(arg(ws, i+1)); err == nil {
 				m = n
 				i++
@@ -806,7 +818,8 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 			if m < 1 || m > 60 {
 				return errors.New("confirm within 1 to 60 minutes")
 			}
-			req.ConfirmMinutes = &m
+		case "permanent":
+			m = 0
 		case "comment":
 			if i++; i >= len(ws) {
 				return errors.New("give the comment in quotes")
@@ -832,8 +845,10 @@ Words can be shortened: "sh int" is "show interfaces".
   configure                 start changing the configuration
   set policy web from inside to outside service https action allow
   show | compare            see what would change
-  commit confirmed 5        use the draft, and go back after 5 minutes...
+  commit                    use the draft, and go back after 5 minutes...
   confirm                   ...unless you confirm
+  commit confirmed 20       the same with 20 minutes
+  commit permanent          use the draft for good, such as in a script
   rollback 1                load the previous version into the draft
 `
 

@@ -98,16 +98,16 @@ func ForUsers(i api.Interface) bool {
 }
 
 // MayConnect reports whether a VPN client or peer may connect. It may not when
-// it is turned off, or when its user is.
-func MayConnect(c Config, disabled *bool, user *string) bool {
-	if Bool(disabled) {
+// it is turned off or has expired, or when its user has.
+func MayConnect(c Config, disabled *bool, expires, user *string) bool {
+	if Bool(disabled) || Ended(expires) {
 		return false
 	}
 	if Str(user) == "" {
 		return true
 	}
 	u, ok := User(c, *user)
-	return ok && !Bool(u.Disabled)
+	return ok && !Off(u)
 }
 
 // TunnelID is the number that ties IPsec connections to their interface.
@@ -349,6 +349,7 @@ func (v *checker) wireguard(i api.Interface, ports map[int]string, route func(ne
 			v.add(pp("endpoint"), "Neither side can start the connection. Set an endpoint here or a listen port on %s", i.Name)
 		}
 		v.vpnUser(p.User, pp("user"))
+		v.end(p.Expires, pp("expires"))
 		if len(List(p.Networks)) == 0 {
 			v.add(pp("networks"), "Add the networks behind the peer, or its address")
 		}
@@ -468,6 +469,7 @@ func (v *checker) ipsecUsers(i api.Interface, route func(netip.Prefix, api.Inter
 		}
 		names[c.Name] = true
 		v.vpnUser(c.User, at("clients", c.Name, "user"))
+		v.end(c.Expires, at("clients", c.Name, "expires"))
 		if len(Str(c.Password)) < 8 {
 			v.add(at("clients", c.Name, "password"), "Use at least 8 characters, or leave it empty to get a new password")
 		}

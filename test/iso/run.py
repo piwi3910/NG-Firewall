@@ -401,7 +401,7 @@ def main():
         code, out = con.run("ngfw show configuration")
         assert code == 0 and "from-api" in out, out
         # And the reverse.
-        code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit\\n' | ngfw")
+        code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit permanent\\n' | ngfw")
         assert code == 0, out
         assert "from-cli" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]]
 

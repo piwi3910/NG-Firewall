@@ -3042,6 +3042,8 @@ export interface components {
             description?: string;
             /** @description Refuse this user everywhere */
             disabled?: boolean;
+            /** @description Last moment this user is let in, such as 2027-12-31T00:00:00Z. After it the user is refused everywhere. Empty means no end */
+            expires?: string;
             role?: components["schemas"]["Role"];
             /** @description Address this user has at an outside sign-in service */
             email?: string;
@@ -3443,6 +3445,8 @@ export interface components {
             description?: string;
             /** @description Refuse this peer without deleting it */
             disabled?: boolean;
+            /** @description Last moment this peer may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
             /** @description User this device belongs to. A disabled user loses access */
             user?: string;
             /**
@@ -3504,6 +3508,8 @@ export interface components {
             description?: string;
             /** @description Refuse this client without deleting it */
             disabled?: boolean;
+            /** @description Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
             /** @description User this client belongs to. A disabled user loses access */
             user?: string;
             /**
@@ -4403,9 +4409,9 @@ export interface components {
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
              *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
              *     threat is a device inside that tries to reach a dangerous address,
-             *     update is a newer version, or how a change to one ended
+             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
