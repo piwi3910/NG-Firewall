@@ -26,7 +26,7 @@ func TestBackup(t *testing.T) {
 			t.Errorf("%s runs without a need", u)
 		}
 	}
-	if strings.Contains(before.Ruleset(nil), "limit_") || strings.Contains(before.Ruleset(nil), "0x00800000") {
+	if strings.Contains(before.Ruleset(nil), "limit_") || strings.Contains(before.Ruleset(nil), "0x00200000") {
 		t.Error("rules for limits without limits")
 	}
 	c.Interfaces[0].Lldp = model.Ptr(true)
@@ -50,7 +50,7 @@ func TestBackup(t *testing.T) {
 	rules := r.Ruleset([]string{"eth0"})
 	contains(t, rules, "limit limit_down_slow.tv { rate over 1000000 bytes/second burst 262144 bytes; }",
 		"ip daddr @at4_tv goto limit_down_slow.tv", "ip daddr 192.168.1.30 goto limit_down_slow.tv", "ip6 daddr @at6_tv goto limit_down_slow.tv",
-		"update @limit_up_all.4 { ip saddr limit rate over 12500000 bytes/second burst 3125000 bytes } drop", "meta mark and 0x00800000 == 0")
+		"update @limit_up_all.4 { ip saddr limit rate over 12500000 bytes/second burst 3125000 bytes } drop", "meta mark and 0x00200000 == 0")
 	if strings.Contains(rules, "_off") {
 		t.Error("a limit that is off has rules")
 	}

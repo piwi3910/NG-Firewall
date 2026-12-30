@@ -6,6 +6,11 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
+// GetAccelerationStatus tells what is accelerated.
+func (s *Server) GetAccelerationStatus(context.Context, api.GetAccelerationStatusRequestObject) (api.GetAccelerationStatusResponseObject, error) {
+	return api.GetAccelerationStatus200JSONResponse(s.Acceleration.Status()), nil
+}
+
 func (s *Server) GetSdwanStatus(context.Context, api.GetSdwanStatusRequestObject) (api.GetSdwanStatusResponseObject, error) {
 	return api.GetSdwanStatus200JSONResponse(s.Sdwan.Status()), nil
 }

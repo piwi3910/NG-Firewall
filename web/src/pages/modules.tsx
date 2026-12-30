@@ -55,7 +55,7 @@ export function Containers() {
       name="containers"
       noun="container"
       title="Containers"
-      about="Your own programs, such as a UniFi controller. Each is a device with its own address, and the zone of its bridge decides what it may do."
+      about="Your own programs, such as one that is not in the app catalogue. Each is a device with its own address, and the zone of its bridge decides what it may do."
       empty="No containers yet. Kubernetes stays off until a container or module needs it."
       fresh={() => ({ name: "", image: "", interface: "", address: "" })}
       columns={[
@@ -67,7 +67,7 @@ export function Containers() {
             return s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>;
           },
         },
-        { head: "Image", cell: (i) => <span className="inline-block min-w-44 font-mono text-xs break-all">{String(i.image)}</span> },
+        { head: "Image", cell: (i) => <span className="inline-block min-w-44 font-mono text-xs break-all">{String(i.image).split("@")[0]}</span> },
         { head: "Address", cell: (i) => (i.address ? <Tag mono>{String(i.address)}</Tag> : null) },
         { head: "On", cell: text("interface") },
         { head: "Memory", cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
@@ -97,6 +97,8 @@ export function Containers() {
         },
         { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data", help: "Where the program stores its data. It stays on this firewall when the container is replaced" },
         { key: "arguments", label: "Arguments", type: "list", help: "Only when the instructions of the image ask for them" },
+        { key: "user", label: "Run as user number", type: "number", placeholder: "What the image says", help: "Only when the program may not write to its directories. 0 is root in the container, and nobody special on the firewall" },
+        { key: "waitFor", label: "Wait for", placeholder: "192.168.50.11:5432", help: "Address and port of a database that has to answer first" },
         { key: "memoryMb", label: "Most memory (MB)", type: "number", placeholder: "No limit" },
         { ...disabledField, label: "Stop without deleting" },
       ]}

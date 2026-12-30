@@ -1,0 +1,226 @@
+package catalog
+
+import (
+	"net/netip"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+func around() Surroundings {
+	return Surroundings{Machine: Machine{Arch: "amd64", Features: []string{"avx"}, Memory: 16 << 30},
+		Seen: func(netip.Addr) bool { return false }, HasData: func(string) bool { return false }}
+}
+
+func request(a App) api.InstallRequest {
+	var s []api.ContainerSetting
+	for _, x := range a.Settings {
+		s = append(s, api.ContainerSetting{Name: x.Name, Value: "https://vault.example.com"})
+	}
+	return api.InstallRequest{From: &[]string{"inside"}, Settings: &s, AcceptTerms: model.Ptr(true)}
+}
+
+func mustInstall(t *testing.T, c *model.Config, app string, r api.InstallRequest) Installed {
+	t.Helper()
+	a, ok := Find(app)
+	if !ok {
+		t.Fatalf("no app %s", app)
+	}
+	out, err := Install(c, a, r, around())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := model.Validate(*c); len(p) > 0 {
+		t.Fatalf("%s: %v", app, p)
+	}
+	return out
+}
+
+func TestEveryAppIsComplete(t *testing.T) {
+	pinned := regexp.MustCompile(`^(docker\.io|ghcr\.io|quay\.io)/[^:]+:[^:@]+@sha256:[0-9a-f]{64}$`)
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	for _, a := range All {
+		if a.Title == "" || a.About == "" || a.License == "" || a.Source == "" || a.Website == "" || len(a.Ports) == 0 || a.Parts[0].Name != "" {
+			t.Errorf("%s misses something", a.Name)
+		}
+		if strings.Contains(a.License, "Proprietary") && len(a.Terms) == 0 {
+			t.Errorf("%s has no terms to accept", a.Name)
+		}
+		for _, p := range a.Parts {
+			if !pinned.MatchString(p.Image) {
+				t.Errorf("%s: the image %s can change by itself", a.Name, p.Image)
+			}
+			if _, tag := split(p.Image); !regexp.MustCompile("^(?:"+p.Tags+")$").MatchString(tag) || p.Tags == "" {
+				t.Errorf("%s: the tag %s does not match %s", a.Name, tag, p.Tags)
+			}
+			if p.MemoryMb == 0 {
+				t.Errorf("%s has no limit for its memory", a.Name)
+			}
+		}
+		out := mustInstall(t, &c, a.Name, request(a))
+		if strings.ContainsAny(out.Web, "{}") || !strings.HasPrefix(out.Web, "http") {
+			t.Errorf("%s opens at %q", a.Name, out.Web)
+		}
+	}
+	for _, x := range model.Containers(c) {
+		for _, e := range model.List(x.Environment) {
+			if strings.ContainsAny(e.Value, "{}") || e.Value == "" {
+				t.Errorf("%s: %s is %q", x.Name, e.Name, e.Value)
+			}
+		}
+	}
+	// All of them share one new network, which reaches the internet.
+	if n := slices.IndexFunc(c.Interfaces, func(i api.Interface) bool { return i.Name == "apps-2" }); n >= 0 {
+		t.Error("a second network was made")
+	}
+	if !slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
+		return p.From == "apps" && p.To == "outside" && p.Action == api.PolicyActionAllow
+	}) {
+		t.Error("apps do not reach the internet")
+	}
+}
+
+func TestPartsFindEachOther(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	out := mustInstall(t, &c, "unifi", api.InstallRequest{Name: model.Ptr("wifi"), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
+	l := model.Containers(c)
+	if len(l) != 2 || l[0].Name != "wifi" || l[1].Name != "wifi-db" || *l[1].App != "unifi/db" {
+		t.Fatalf("containers: %+v", l)
+	}
+	get := func(x api.Container, name string) string {
+		for _, e := range *x.Environment {
+			if e.Name == name {
+				return e.Value
+			}
+		}
+		return ""
+	}
+	if get(l[0], "MONGO_HOST") != l[1].Address || *l[0].WaitFor != l[1].Address+":27017" {
+		t.Error("the app does not know its database")
+	}
+	if p := get(l[0], "MONGO_PASS"); len(p) != 32 || p != get(l[1], "MONGO_INITDB_ROOT_PASSWORD") {
+		t.Errorf("password %q", p)
+	}
+	if out.Web != "https://"+l[0].Address+":8443" {
+		t.Error(out.Web)
+	}
+	// Only the main part is open to others.
+	if v := *c.Addresses[0].Values; !slices.Equal(v, []string{l[0].Address}) {
+		t.Errorf("open: %v", v)
+	}
+}
+
+func TestRemoveLeavesNothingButWhatIsUsed(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	mustInstall(t, &c, "ntfy", api.InstallRequest{})
+	before := model.Clone(c)
+	mustInstall(t, &c, "unifi", api.InstallRequest{From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
+	other := model.Clone(c)
+	if err := Remove(&c, "unifi-db"); err != ErrNotInstalled {
+		t.Errorf("removing a part: %v", err)
+	}
+	if err := Remove(&c, "unifi"); err != nil {
+		t.Fatal(err)
+	}
+	if d := model.Diff(before, c); len(d) > 0 {
+		t.Errorf("left: %+v", d)
+	}
+	other.Policies = append(other.Policies, api.Policy{Name: "mine", From: "apps", To: "inside", Action: api.PolicyActionDeny, Sources: &[]string{"unifi"}})
+	if err := Remove(&other, "unifi"); err != nil {
+		t.Fatal(err)
+	}
+	if p := model.Validate(other); len(p) > 0 {
+		t.Errorf("a policy lost its object: %v", p)
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	mustInstall(t, &c, "ntfy", api.InstallRequest{})
+	if err := Update(&c, "ntfy"); err == nil {
+		t.Error("the same version counts as newer")
+	}
+	x := &(*c.Containers)[0]
+	now := x.Image
+	x.Image = "docker.io/binwiederhier/ntfy:v2.9.0"
+	var s api.ContainerStatus
+	if Describe(&s, *x, c); s.Newer == nil || *s.Web != "http://"+x.Address {
+		t.Errorf("%+v", s)
+	}
+	if err := Update(&c, "ntfy"); err != nil || (*c.Containers)[0].Image != now {
+		t.Errorf("%v %s", err, (*c.Containers)[0].Image)
+	}
+	for _, own := range []string{"docker.io/binwiederhier/ntfy:v99.0.0", "docker.io/binwiederhier/ntfy:latest", "docker.io/me/ntfy:v1.0.0"} {
+		(*c.Containers)[0].Image = own
+		if err := Update(&c, "ntfy"); err == nil {
+			t.Errorf("%s was replaced", own)
+		}
+	}
+}
+
+func TestInstallRefuses(t *testing.T) {
+	for want, f := range map[string]func(*model.Config, *api.InstallRequest, *Surroundings){
+		"accept the terms": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.AcceptTerms = nil },
+		"with AVX":         func(_ *model.Config, _ *api.InstallRequest, s *Surroundings) { s.Features = nil },
+		"another password": func(_ *model.Config, _ *api.InstallRequest, s *Surroundings) {
+			s.HasData = func(n string) bool { return n == "unifi-db" }
+		},
+		"is not a bridge":     func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth1") },
+		"no zone \"nowhere\"": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.From = &[]string{"nowhere"} },
+		"cannot be the name":  func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Name = model.Ptr("Wi Fi") },
+		"no setting": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
+			r.Settings = &[]api.ContainerSetting{{Name: "X"}}
+		},
+	} {
+		c := engine.FirstConfig([]string{"eth0", "eth1"})
+		r, s := api.InstallRequest{AcceptTerms: model.Ptr(true)}, around()
+		f(&c, &r, &s)
+		a, _ := Find("unifi")
+		if _, err := Install(&c, a, r, s); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+}
+
+func TestAddressesInUseAreLeftAlone(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	c.Interfaces[1].Mode, c.Interfaces[1].Addresses = api.InterfaceModeNone, nil
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "lan", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Members: &[]string{"eth1"}, Addresses: &[]string{"192.168.1.1/24"}})
+	c.Zones[1].Interfaces = []string{"lan"}
+	c.Dhcp = []api.DhcpServer{{Interface: "lan", Start: "192.168.1.11", End: "192.168.1.249"}}
+	s := around()
+	s.Seen = func(a netip.Addr) bool { return a.String() == "192.168.1.10" }
+	a, _ := Find("ntfy")
+	out, err := Install(&c, a, api.InstallRequest{Interface: model.Ptr("lan"), From: &[]string{"inside"}}, s)
+	if err != nil || out.Address != "192.168.1.250" {
+		t.Errorf("%+v %v", out, err)
+	}
+	// Its zone is that of the devices, so nothing has to be allowed.
+	if len(c.Policies) != 1 || len(c.Addresses) != 0 {
+		t.Errorf("%+v", c.Policies)
+	}
+	if p := model.Validate(c); len(p) > 0 {
+		t.Error(p)
+	}
+}
+
+func TestNewPolicyComesBeforeOneThatStopsAll(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	mustInstall(t, &c, "ntfy", api.InstallRequest{})
+	c.Policies = append(c.Policies,
+		api.Policy{Name: "not-ssh", From: "inside", To: "apps", Action: api.PolicyActionDeny, Services: &[]string{"ssh"}},
+		api.Policy{Name: "nothing", From: "inside", To: "apps", Action: api.PolicyActionDeny})
+	mustInstall(t, &c, "librespeed", api.InstallRequest{From: &[]string{"inside"}})
+	var names []string
+	for _, p := range c.Policies {
+		names = append(names, p.Name)
+	}
+	if got := strings.Join(names, " "); !strings.HasSuffix(got, "not-ssh inside-to-librespeed nothing") {
+		t.Error(got)
+	}
+}
