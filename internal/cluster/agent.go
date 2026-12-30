@@ -76,7 +76,8 @@ type Agent struct {
 	id     *peer.Identity
 	radio  *radio
 	run    string
-	began  time.Time
+	began  time.Time // looking for the other member
+	speaks bool      // sent something since it is a member
 	settle time.Duration
 
 	plan     render.ClusterPlan
@@ -193,11 +194,11 @@ func (a *Agent) read() error {
 		a.self = self
 		a.removed = false
 		if joined {
-			a.began = time.Now()
+			a.speaks = false
 		}
 		if len(p.Members) == 1 && self == 0 {
 			// Alone, there is nobody to wait for.
-			a.began = time.Now().Add(-listenFirst)
+			a.began, a.speaks = time.Now().Add(-listenFirst), true
 		}
 	}
 	if old.Link != p.Link || !reflect.DeepEqual(old.Ifaces, p.Ifaces) {
@@ -212,6 +213,9 @@ func (a *Agent) alive() bool {
 
 // starting reports whether this member still looks for the other one.
 func (a *Agent) starting() bool {
+	if !a.speaks {
+		return true
+	}
 	t := time.Since(a.began)
 	return t < listenFirst || t < answerFirst && a.other.run != "" && a.other.last.IsZero()
 }
@@ -310,6 +314,11 @@ func (a *Agent) say(now, leaving bool) {
 	if a.self < 0 {
 		a.radio.quiet()
 		return
+	}
+	if !a.speaks {
+		// The first step can take seconds on a busy machine. Nobody can answer
+		// before this.
+		a.speaks, a.began = true, time.Now()
 	}
 	b := beat{Key: a.id.Fingerprint, Run: a.run, Heard: a.other.run, Leaving: leaving, View: a.view()}
 	if b.Heard == "" {
