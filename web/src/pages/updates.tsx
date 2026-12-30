@@ -1,0 +1,212 @@
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCw, Upload } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import { ApiError, base, client, take, useAction, useDraft, useRights } from "../api";
+import type { components } from "../schema";
+import { scope } from "../scope";
+import { bytes, Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Section } from "./system";
+
+type System = components["schemas"]["InstalledSystem"];
+type File = components["schemas"]["UpdateFile"];
+
+const states: Record<System["state"], { label: string; tone: "good" | "warn" | "bad" | "plain" }> = {
+  running: { label: "running", tone: "good" },
+  trial: { label: "on trial", tone: "warn" },
+  ready: { label: "installed, not used yet", tone: "plain" },
+  previous: { label: "previous", tone: "plain" },
+  failed: { label: "did not work", tone: "bad" },
+};
+
+const steps = { downloading: "Downloading", installing: "Installing next to the running version", restarting: "Restarting" };
+
+/** Sends a large file and tells how far it is, which fetch cannot do. */
+function send(file: Blob, progress: (percent: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", `${base}/updates/file`);
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = (e) => progress(Math.round((e.loaded / e.total) * 100));
+    x.onerror = () => reject(new ApiError("The upload was interrupted. Check your connection and choose the file again.", 0));
+    x.onload = () => {
+      if (x.status === 200) return resolve();
+      let message = `The firewall answered ${x.status}`;
+      try {
+        message = JSON.parse(x.responseText).message ?? message;
+      } catch {
+        // Not from the firewall itself.
+      }
+      reject(new ApiError(message, x.status));
+    };
+    x.send(file);
+  });
+}
+
+function Offer({ file, from, busy, children }: { file: File; from: string; busy: boolean; children: ReactNode }) {
+  return (
+    <Panel title={`Version ${file.version}`}>
+      <div className="space-y-4 p-5">
+        <p className="text-sm text-soft">
+          {from}, made {when(file.built)}, {bytes(file.size)}
+        </p>
+        {file.notes && <p className="text-sm whitespace-pre-line">{file.notes}</p>}
+        {!busy && <div className="flex flex-wrap gap-2">{children}</div>}
+      </div>
+    </Panel>
+  );
+}
+
+export function Updates() {
+  const { manage, operate } = useRights();
+  const draft = useDraft();
+  const live = useQuery({ queryKey: ["updates"], queryFn: () => take(client.GET("/status/updates")), refetchInterval: 2000, enabled: scope.kind !== "shared" });
+  const check = useAction(() => take(client.POST("/updates/check")));
+  const install = useAction((source: "uploaded" | "online") => take(client.POST("/updates/install", { body: { source } })));
+  const start = useAction((system: string) => take(client.POST("/updates/start", { body: { system } })));
+  const [percent, setPercent] = useState(0);
+  const upload = useAction((f: Blob) => send(f, setPercent));
+  const [chosen, setChosen] = useState<System | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const settings = draft.data && (
+    <Section
+      look="plain"
+      part={{
+        key: "updates",
+        title: "Look for new versions",
+        fields: [
+          { key: "disabled", label: "Do not look once a day", type: "check", help: "The firewall only tells you about a new version. It installs nothing without you" },
+          { key: "url", label: "Web address of the update", placeholder: "Releases of NG Firewall", help: "Only for a server of your own" },
+        ],
+      }}
+      config={draft.data.config}
+    />
+  );
+  if (scope.kind === "shared") {
+    return (
+      <>
+        <PageHead title="Updates" about="Where firewalls look for new versions of their software." />
+        {settings}
+      </>
+    );
+  }
+  const s = live.data;
+  const job = s?.job;
+  const busy = (job && !job.error) || upload.isPending || install.isPending || start.isPending;
+  const running = s?.systems.find((x) => x.state === "running" || x.state === "trial");
+  const failed = check.error ?? install.error ?? start.error ?? upload.error;
+  const online = s?.online?.newer ? s.online : undefined;
+  const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
+  return (
+    <>
+      <PageHead title="Updates" about="A new version is installed next to the running one. If it does not work after the restart, the old one returns by itself.">
+        <Button disabled={!s?.supported || !operate || check.isPending} onClick={() => check.mutate()}>
+          <RefreshCw size={16} /> Look for updates
+        </Button>
+        {/* A central server only passes on small requests. */}
+        {scope.kind === "own" && (
+          <Button disabled={!s?.supported || !manage || !!busy} onClick={() => input.current?.click()}>
+            <Upload size={16} /> Upload an update
+          </Button>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept=".update"
+          aria-label="Update file"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            setPercent(0);
+            if (f) upload.mutate(f);
+          }}
+        />
+      </PageHead>
+      <div className="space-y-5">
+        {live.error && job?.step !== "restarting" && <Notice tone="bad">{live.error.message}</Notice>}
+        {failed && <Notice tone="bad">{failed.message}</Notice>}
+        {s && !s.supported && <Notice tone="warn">This firewall was not installed from the NG Firewall image, so it cannot update itself. Update its Debian packages instead.</Notice>}
+        {upload.isPending && <Notice tone="warn">{percent < 100 ? `Uploading, ${percent} %` : "Checking the update"}</Notice>}
+        {job && !job.error && (
+          <Notice tone="warn">
+            {steps[job.step]}
+            {job.step !== "restarting" && `, ${job.percent} %. Traffic goes on meanwhile.`}
+            {job.step === "restarting" && ". This page works again in a few minutes."}
+          </Notice>
+        )}
+        {job?.error && (
+          <Notice tone="bad">
+            The update was not installed, and nothing changed. {job.error}
+          </Notice>
+        )}
+        {running?.state === "trial" && <Notice tone="warn">Version {running.version} is on trial. It stays once everything that worked before works again.</Notice>}
+        {s?.last?.undone && (
+          <Notice tone="bad">
+            Version {s.last.version} did not work on {when(s.last.time)}, so version {s.last.from} is back. {s.last.reason}
+          </Notice>
+        )}
+        {s?.checkError && <Notice tone="warn">Looking for a new version did not work: {s.checkError}.</Notice>}
+        {s?.supported && s.checked && !s.checkError && !online && !uploaded && <Notice tone="good">There is no newer version. Last looked {when(s.checked)}.</Notice>}
+        {online && (
+          <Offer file={online} from="Found online" busy={!!busy}>
+            <Button look="main" disabled={!manage} onClick={() => install.mutate("online")}>
+              Download and install
+            </Button>
+          </Offer>
+        )}
+        {uploaded && (
+          <Offer file={uploaded} from="Uploaded" busy={!!busy}>
+            <Button look={online ? "plain" : "main"} disabled={!manage} onClick={() => install.mutate("uploaded")}>
+              Install
+            </Button>
+          </Offer>
+        )}
+        {s?.supported && (
+          <Panel title="Versions on this firewall">
+            <Table head={["Version", "State", "Installed", ""]} empty="Loading…">
+              {s.systems.map((x) => (
+                <tr key={x.name}>
+                  <Cell className="font-mono text-xs">{x.version}</Cell>
+                  <Cell>
+                    <Tag tone={states[x.state].tone}>{states[x.state].label}</Tag>
+                  </Cell>
+                  <Cell>{when(x.installed)}</Cell>
+                  <Cell className="text-right">
+                    {x !== running && (
+                      <Button look={x.state === "ready" ? "main" : "plain"} disabled={!manage || !!busy || running?.state === "trial"} onClick={() => setChosen(x)}>
+                        {x.state === "ready" ? "Restart into it" : x.state === "previous" ? "Go back to it" : "Try it again"}
+                      </Button>
+                    )}
+                  </Cell>
+                </tr>
+              ))}
+            </Table>
+          </Panel>
+        )}
+        {settings}
+      </div>
+      {chosen && (
+        <Dialog title={`Restart into version ${chosen.version}?`} onClose={() => setChosen(null)}>
+          <div className="space-y-4 text-sm">
+            <p>Nobody has a connection while the firewall restarts. That usually takes one or two minutes.</p>
+            <p>If something that works now does not work afterwards, the firewall restarts once more and version {running?.version} is back, with its configuration.</p>
+            {chosen.state !== "ready" && <p>If version {chosen.version} cannot read the configuration of today, it uses the one it had last.</p>}
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setChosen(null)}>Cancel</Button>
+              <Button
+                look="main"
+                onClick={() => {
+                  start.mutate(chosen.name);
+                  setChosen(null);
+                }}
+              >
+                Restart
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}

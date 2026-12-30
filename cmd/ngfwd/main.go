@@ -35,6 +35,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -51,11 +52,19 @@ func main() {
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
 	tunnels := flag.Bool("tunnels", false, "with -services=false, manage VPN tunnels all the same")
 	rulesOnly := flag.Bool("rules-only", false, "load the firewall rules and exit")
+	check := flag.Bool("check", false, "say whether this version understands the configuration, and exit")
 	ports := flag.String("ports", "", "comma-separated network ports for the first configuration, instead of all")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
+		return
+	}
+	if *check {
+		if err := engine.CheckFile(*stateDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	first := func() model.Config {
@@ -94,7 +103,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
 	names := &classify.Names{}
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, names, cen)
+	updates := update.NewManager(sys.Services)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, names, updates, cen)
 	if err != nil {
 		return err
 	}
@@ -121,7 +131,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	defer decisions.Flush()
 	decisions.App = names.Name
-	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
+	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Updates = mon, mods, signatures, decisions, ssh, updates
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -175,6 +185,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
+	go updates.Run(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue

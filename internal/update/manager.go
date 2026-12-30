@@ -1,0 +1,468 @@
+package update
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/store"
+)
+
+const (
+	defaultURL = "https://github.com/piwi3910/NG-Firewall/releases/latest/download/ng-firewall-%s.update"
+	checkEvery = 24 * time.Hour
+	unit       = "ngfw-update.service"
+)
+
+var (
+	// ErrBusy is returned while an update is being installed.
+	ErrBusy = errors.New("an update is in progress already")
+	// ErrUnsupported is returned on a machine that was not set up for it.
+	ErrUnsupported = errors.New("this firewall was not installed from the NG Firewall image, so it cannot update itself")
+)
+
+// Manager offers updates in the control service. The work itself happens in
+// another program, because this one stops in between.
+type Manager struct {
+	client *http.Client
+	system string // the running subvolume, or empty if updates do not work
+
+	mu         sync.Mutex
+	url        string
+	check      bool
+	checked    time.Time
+	checkError string
+	online     *Manifest
+	uploaded   *Manifest
+	download   *Job // while downloading, or when that failed
+	announced  time.Time
+	wake       chan struct{}
+}
+
+// NewManager finds out whether this machine can update itself.
+func NewManager(services bool) *Manager {
+	m := &Manager{wake: make(chan struct{}, 1), client: &http.Client{Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 30 * time.Second, TLSHandshakeTimeout: 15 * time.Second,
+	}}}
+	if _, err := os.Stat(filepath.Join(grubDir, "grub.cfg")); err != nil || !services {
+		return m
+	}
+	if r, err := findRoot(); err == nil {
+		m.system = r.system
+	}
+	return m
+}
+
+// Prepare is part of engine.Follower.
+func (m *Manager) Prepare(model.Config) error { return nil }
+
+// Running is part of engine.Follower.
+func (m *Manager) Running(c model.Config) {
+	var u api.Updates
+	if c.Updates != nil {
+		u = *c.Updates
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	url := model.Str(u.Url)
+	if url == "" {
+		url = fmt.Sprintf(defaultURL, runtime.GOARCH)
+	}
+	if url != m.url {
+		m.url, m.online, m.checked, m.checkError = url, nil, time.Time{}, ""
+	}
+	m.check = !model.Bool(u.Disabled)
+	select {
+	case m.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Run looks for newer versions and tells how changes ended.
+func (m *Manager) Run(ctx context.Context) {
+	if m.system == "" {
+		return
+	}
+	if x, err := m.readUploaded(); err == nil {
+		m.mu.Lock()
+		m.uploaded = &x
+		m.mu.Unlock()
+	}
+	_ = store.ReadJSON(filepath.Join(Dir, "announced.json"), &m.announced)
+	t := time.NewTicker(10 * time.Second)
+	defer t.Stop()
+	for {
+		m.announce()
+		m.mu.Lock()
+		due := m.check && m.url != "" && time.Since(m.checked) > checkEvery && uptime() > 2*time.Minute
+		m.mu.Unlock()
+		if due {
+			m.Check(ctx)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-m.wake:
+		}
+	}
+}
+
+func (m *Manager) announce() {
+	s, err := readState()
+	if err != nil || s.Last == nil || !s.Last.Time.After(m.announced) {
+		return
+	}
+	m.announced = s.Last.Time
+	if err := store.WriteJSON(filepath.Join(Dir, "announced.json"), m.announced); err != nil {
+		slog.Error("remembering what was announced", "error", err)
+	}
+	if s.Last.Undone {
+		events.Publish("update-undone", s.Last.Version, fmt.Sprintf("Version %s did not work, so version %s is back. %s", s.Last.Version, s.Last.From, s.Last.Reason))
+	} else {
+		events.Publish("update-done", s.Last.Version, fmt.Sprintf("Version %s works and replaces version %s", s.Last.Version, s.Last.From))
+	}
+}
+
+func (m *Manager) get(ctx context.Context, url string) (*http.Response, error) {
+	q, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	a, err := m.client.Do(q)
+	if err != nil {
+		return nil, err
+	}
+	if a.StatusCode != http.StatusOK {
+		_ = a.Body.Close()
+		if a.StatusCode == http.StatusNotFound {
+			return nil, errors.New("no version was published there")
+		}
+		return nil, fmt.Errorf("the server answered %s", a.Status)
+	}
+	return a, nil
+}
+
+// Check looks for a newer version. The start of the file tells enough.
+func (m *Manager) Check(ctx context.Context) {
+	m.mu.Lock()
+	url, before := m.url, m.online
+	m.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	x, err := func() (Manifest, error) {
+		keys, err := Keys(KeyDir)
+		if err != nil {
+			return Manifest{}, err
+		}
+		a, err := m.get(ctx, url)
+		if err != nil {
+			return Manifest{}, err
+		}
+		defer a.Body.Close()
+		return ReadManifest(a.Body, keys)
+	}()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.url != url {
+		return
+	}
+	m.checked, m.checkError = time.Now(), ""
+	if err != nil {
+		m.checkError = err.Error()
+		return
+	}
+	m.online = &x
+	if (before == nil || before.Version != x.Version) && m.newest(x) {
+		go events.Publish("update-available", x.Version, "Version "+x.Version+" of NG Firewall is available")
+	}
+}
+
+// newest says whether no system on the disk is as new as x.
+func (m *Manager) newest(x Manifest) bool {
+	s, err := readState()
+	return err == nil && x.Architecture == runtime.GOARCH && !slices.ContainsFunc(s.Systems, func(y System) bool { return !newer(x.Version, y.Version) })
+}
+
+// Upload keeps an update for a later installation.
+func (m *Manager) Upload(r io.Reader) (api.UpdateFile, error) {
+	if m.busy() {
+		return api.UpdateFile{}, ErrBusy
+	}
+	x, err := m.receive(r)
+	if err != nil {
+		return api.UpdateFile{}, err
+	}
+	return m.describe(x), nil
+}
+
+func (m *Manager) receive(r io.Reader) (Manifest, error) {
+	var x Manifest
+	if m.system == "" {
+		return x, ErrUnsupported
+	}
+	keys, err := Keys(KeyDir)
+	if err != nil {
+		return x, err
+	}
+	f, err := os.CreateTemp(Dir, "receiving.*")
+	if err != nil {
+		return x, err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	// Checked on the way to the disk, so a wrong file ends early.
+	if x, err = Unpack(io.TeeReader(r, f), keys, "", nil); err != nil {
+		return x, err
+	}
+	if x.Architecture != runtime.GOARCH {
+		return x, fmt.Errorf("the update is for %s, but this firewall is %s", x.Architecture, runtime.GOARCH)
+	}
+	if err := f.Sync(); err != nil {
+		return x, err
+	}
+	if m.busyUnit() {
+		return x, ErrBusy
+	}
+	if err := os.Rename(f.Name(), filepath.Join(Dir, UpdateFile)); err != nil {
+		return x, err
+	}
+	m.mu.Lock()
+	m.uploaded = &x
+	m.mu.Unlock()
+	return x, nil
+}
+
+func (m *Manager) readUploaded() (Manifest, error) {
+	keys, err := Keys(KeyDir)
+	if err != nil {
+		return Manifest{}, err
+	}
+	f, err := os.Open(filepath.Join(Dir, UpdateFile))
+	if err != nil {
+		return Manifest{}, err
+	}
+	defer f.Close()
+	return ReadManifest(f, keys)
+}
+
+func (m *Manager) busyUnit() bool {
+	out, _ := exec.Command("systemctl", "show", "-P", "ActiveState", unit).Output()
+	s := strings.TrimSpace(string(out))
+	return s == "active" || s == "activating" || s == "deactivating"
+}
+
+func (m *Manager) busy() bool {
+	m.mu.Lock()
+	downloading := m.download != nil && m.download.Error == ""
+	m.mu.Unlock()
+	return downloading || m.busyUnit()
+}
+
+// Install installs the uploaded update, or downloads the newer version first.
+func (m *Manager) Install(online, restart bool) error {
+	if m.system == "" {
+		return ErrUnsupported
+	}
+	if m.busy() {
+		return ErrBusy
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !online {
+		if m.uploaded == nil {
+			return errors.New("upload an update first")
+		}
+		m.download = nil
+		return m.work("install", fmt.Sprintf("-start=%v", restart))
+	}
+	if m.online == nil || !m.newest(*m.online) {
+		return errors.New("there is no newer version online")
+	}
+	if m.uploaded != nil && m.uploaded.Version == m.online.Version {
+		m.download = nil
+		return m.work("install", fmt.Sprintf("-start=%v", restart))
+	}
+	m.download = &Job{Step: StepDownload}
+	_ = os.Remove(jobFile)
+	url, size := m.url, m.online.Size()
+	go func() {
+		err := m.fetch(url, size)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if err == nil {
+			m.download = nil
+			err = m.work("install", fmt.Sprintf("-start=%v", restart))
+		}
+		if err != nil {
+			slog.Error("the update could not be downloaded", "error", err)
+			m.download = &Job{Step: StepDownload, Error: err.Error()}
+		}
+	}()
+	return nil
+}
+
+type counting struct {
+	r    io.Reader
+	done func(int)
+}
+
+func (c counting) Read(b []byte) (int, error) {
+	n, err := c.r.Read(b)
+	c.done(n)
+	return n, err
+}
+
+func (m *Manager) fetch(url string, size int64) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+	defer cancel()
+	// A connection that hangs ends, a slow one does not.
+	idle := time.AfterFunc(2*time.Minute, cancel)
+	defer idle.Stop()
+	a, err := m.get(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer a.Body.Close()
+	var got int64
+	body := counting{io.LimitReader(a.Body, MaxSize+maxManifest), func(n int) {
+		idle.Reset(2 * time.Minute)
+		got += int64(n)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.download != nil {
+			m.download.Percent = int(min(got*100/max(size, 1), 100))
+		}
+	}}
+	_, err = m.receive(body)
+	return err
+}
+
+// Start restarts the machine into another system.
+func (m *Manager) Start(name string) error {
+	if m.system == "" {
+		return ErrUnsupported
+	}
+	if m.busy() {
+		return ErrBusy
+	}
+	s, err := readState()
+	if err != nil {
+		return err
+	}
+	switch {
+	case s.find(name) == nil:
+		return errors.New("there is no such system on this firewall")
+	case name == m.system:
+		return errors.New("this version runs already")
+	case s.Trial != nil:
+		return errors.New("the running version has not proven itself yet. Try again in a few minutes")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.download = nil
+	return m.work("start", name)
+}
+
+// work runs the program that does the work as a unit of its own. Traffic comes
+// first, so it only gets what is left of the processor and the disk.
+func (m *Manager) work(args ...string) error {
+	_ = os.Remove(jobFile)
+	if err := os.MkdirAll(filepath.Dir(logFile), 0o750); err != nil {
+		return err
+	}
+	_, err := run("systemd-run", append([]string{"--quiet", "--collect", "--unit=" + unit, "--description=NG Firewall update",
+		"-p", "PrivateMounts=yes", "-p", "Nice=10", "-p", "CPUWeight=20", "-p", "IOSchedulingClass=idle",
+		"-p", "StandardOutput=append:" + logFile, "-p", "StandardError=append:" + logFile, Command}, args...)...)
+	return err
+}
+
+func (m *Manager) describe(x Manifest) api.UpdateFile {
+	out := api.UpdateFile{Version: x.Version, Built: x.Built, Size: x.Size(), Newer: m.newest(x)}
+	if x.Notes != "" {
+		out.Notes = &x.Notes
+	}
+	return out
+}
+
+// Status is what to show.
+func (m *Manager) Status() api.UpdateStatus {
+	out := api.UpdateStatus{Supported: m.system != "", Systems: []api.InstalledSystem{}}
+	if m.system == "" {
+		return out
+	}
+	s, err := readState()
+	if err != nil {
+		slog.Error("the list of systems is unreadable", "error", err)
+	}
+	for _, x := range s.Systems {
+		st := api.InstalledSystemStateReady
+		switch {
+		case x.Name == m.system && s.Trial != nil:
+			st = api.InstalledSystemStateTrial
+		case x.Name == m.system:
+			st = api.InstalledSystemStateRunning
+		case x.Failed:
+			st = api.InstalledSystemStateFailed
+		case x.Started:
+			st = api.InstalledSystemStatePrevious
+		}
+		out.Systems = append(out.Systems, api.InstalledSystem{Name: x.Name, Version: x.Version, Installed: x.Installed, State: st})
+	}
+	slices.SortStableFunc(out.Systems, func(a, b api.InstalledSystem) int { return b.Installed.Compare(a.Installed) })
+	if l := s.Last; l != nil {
+		out.Last = &struct {
+			From    string    `json:"from"`
+			Reason  *string   `json:"reason,omitempty"`
+			Time    time.Time `json:"time"`
+			Undone  bool      `json:"undone"`
+			Version string    `json:"version"`
+		}{From: l.From, Time: l.Time, Undone: l.Undone, Version: l.Version}
+		if l.Reason != "" {
+			out.Last.Reason = &l.Reason
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	j := readJob()
+	if m.download != nil {
+		j = *m.download
+	}
+	if j.Step != "" {
+		out.Job = &struct {
+			Error   *string                 `json:"error,omitempty"`
+			Percent int                     `json:"percent"`
+			Step    api.UpdateStatusJobStep `json:"step"`
+		}{Percent: j.Percent, Step: api.UpdateStatusJobStep(j.Step)}
+		if j.Error != "" {
+			out.Job.Error = &j.Error
+		}
+	}
+	if m.uploaded != nil {
+		out.Uploaded = model.Ptr(m.describe(*m.uploaded))
+	}
+	if m.online != nil {
+		out.Online = model.Ptr(m.describe(*m.online))
+	}
+	if !m.checked.IsZero() {
+		out.Checked = &m.checked
+	}
+	if m.checkError != "" {
+		out.CheckError = &m.checkError
+	}
+	return out
+}

@@ -194,15 +194,7 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 	case "capture":
 		return c.capture(ctx, ws[1:])
 	case "update":
-		if _, err := conf.Pick(arg(ws, 1), []string{"signatures"}); err != nil {
-			return errors.New("use: update signatures")
-		}
-		r, err := c.Client.UpdateSignatures(ctx)
-		if err := read(r, err, nil); err != nil {
-			return err
-		}
-		fmt.Fprintln(c.Out, "The download has started. See the result with: show ips")
-		return nil
+		return c.update(ctx, ws[1:])
 	case "renew":
 		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
 			return errors.New("use: renew certificate <name>")
@@ -424,6 +416,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
+	case "updates":
+		return c.showUpdates(ctx)
 	case "modules":
 		return c.showModules(ctx)
 	case "containers":

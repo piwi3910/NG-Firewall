@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -25,6 +25,7 @@ import { Certificates, PublishedServices } from "./pages/publish";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
+import { Updates } from "./pages/updates";
 import { scope } from "./scope";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
@@ -67,6 +68,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true },
+  { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];

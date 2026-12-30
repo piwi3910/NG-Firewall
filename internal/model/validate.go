@@ -101,6 +101,7 @@ var features = []func(v *checker){
 	(*checker).policyRoutes,
 	(*checker).routing,
 	(*checker).central,
+	(*checker).updates,
 }
 
 // Validate lists everything that prevents c from being committed.

@@ -31,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -56,6 +57,8 @@ type Server struct {
 	Traffic *traffic.Log
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
+	// Updates brings new versions of the software.
+	Updates *update.Manager
 	// Ips feeds the intrusion prevention engines.
 	Ips *ips.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
@@ -166,7 +169,7 @@ func (s *Server) routes() http.Handler {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
 		},
 	})
-	return http.MaxBytesHandler(routes, maxBody)
+	return withUploads(routes, http.MaxBytesHandler(routes, maxBody))
 }
 
 // Handler returns the handler for HTTPS, or for the local socket.

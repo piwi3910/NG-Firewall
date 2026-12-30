@@ -1075,6 +1075,85 @@ paths:
       responses:
         '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
+  /status/updates:
+    get:
+      operationId: getUpdates
+      tags: [updates]
+      summary: Versions on this firewall and newer ones
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/file:
+    put:
+      operationId: uploadUpdate
+      tags: [updates]
+      summary: Upload an update
+      description: The firewall checks the signature and keeps the file. Install it with another request
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: What was uploaded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateFile' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/check:
+    post:
+      operationId: checkUpdates
+      tags: [updates]
+      summary: Look for a newer version now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/install:
+    post:
+      operationId: installUpdate
+      tags: [updates]
+      summary: Install an update next to the running version
+      description: Traffic goes on meanwhile. The new version is only used after a restart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { type: string, enum: [uploaded, online], description: The uploaded file or the newer version found online }
+                restart: { type: boolean, description: Restart into the new version when it is installed }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/start:
+    post:
+      operationId: startSystem
+      tags: [updates]
+      summary: Restart the firewall into another installed version
+      description: If that version does not work, the firewall restarts again and this one returns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [system]
+              properties:
+                system: { type: string, description: Name of the system }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
@@ -1775,11 +1854,66 @@ components:
       type: string
       description: Letters, digits, dash and underscore, starting with a letter
       pattern: '^[A-Za-z][A-Za-z0-9_-]{0,30}$'
+    UpdateFile:
+      type: object
+      required: [version, built, size, newer]
+      properties:
+        version: { type: string }
+        built: { type: string, format: date-time }
+        size: { type: integer, format: int64, description: Bytes to download or upload }
+        notes: { type: string, description: What is new }
+        newer: { type: boolean, description: It is newer than every version on this firewall }
+    InstalledSystem:
+      type: object
+      required: [name, version, installed, state]
+      properties:
+        name: { type: string, description: Name on the disk }
+        version: { type: string }
+        installed: { type: string, format: date-time }
+        state:
+          type: string
+          enum: [running, trial, ready, previous, failed]
+          description: 'Running now, running on trial, installed but not used yet, the one from before, or one that did not work'
+    UpdateStatus:
+      type: object
+      required: [supported, systems]
+      properties:
+        supported: { type: boolean, description: This firewall can update itself }
+        systems:
+          type: array
+          items: { $ref: '#/components/schemas/InstalledSystem' }
+        uploaded: { $ref: '#/components/schemas/UpdateFile' }
+        online: { $ref: '#/components/schemas/UpdateFile' }
+        checked: { type: string, format: date-time, description: When the firewall last looked for a newer version }
+        checkError: { type: string, description: Why that did not work }
+        job:
+          type: object
+          required: [step, percent]
+          properties:
+            step: { type: string, enum: [downloading, installing, restarting] }
+            percent: { type: integer }
+            error: { type: string, description: The work ended with this error }
+        last:
+          type: object
+          description: How the last change of the version ended
+          required: [version, from, undone, time]
+          properties:
+            version: { type: string, description: The version that was started }
+            from: { type: string, description: The version before }
+            undone: { type: boolean, description: It did not work and the version before is back }
+            reason: { type: string }
+            time: { type: string, format: date-time }
+    Updates:
+      type: object
+      properties:
+        disabled: { type: boolean, description: Do not look for a newer version once a day }
+        url: { type: string, description: Web address of the latest update file. Empty means the releases of NG Firewall }
     Config:
       type: object
       required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]
       properties:
         system: { $ref: '#/components/schemas/System' }
+        updates: { $ref: '#/components/schemas/Updates', description: Where newer versions of the software come from }
         interfaces:
           type: array
           x-cli-name: interface
@@ -3105,8 +3239,9 @@ components:
             What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
             a configuration that could not be applied, service is a service that stopped, commit is a new
             configuration, sign-in is repeated failed sign-ins, storage is a disk that
-            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule] }
+            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+            update is a newer version, or how a change to one ended
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, update] }
         url:
           type: string
           format: password

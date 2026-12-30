@@ -1147,6 +1147,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions on this firewall and newer ones */
+        get: operations["getUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload an update
+         * @description The firewall checks the signature and keeps the file. Install it with another request
+         */
+        put: operations["uploadUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look for a newer version now */
+        post: operations["checkUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install an update next to the running version
+         * @description Traffic goes on meanwhile. The new version is only used after a restart
+         */
+        post: operations["installUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the firewall into another installed version
+         * @description If that version does not work, the firewall restarts again and this one returns
+         */
+        post: operations["startSystem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1804,8 +1898,75 @@ export interface components {
         };
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
+        UpdateFile: {
+            version: string;
+            /** Format: date-time */
+            built: string;
+            /**
+             * Format: int64
+             * @description Bytes to download or upload
+             */
+            size: number;
+            /** @description What is new */
+            notes?: string;
+            /** @description It is newer than every version on this firewall */
+            newer: boolean;
+        };
+        InstalledSystem: {
+            /** @description Name on the disk */
+            name: string;
+            version: string;
+            /** Format: date-time */
+            installed: string;
+            /**
+             * @description Running now, running on trial, installed but not used yet, the one from before, or one that did not work
+             * @enum {string}
+             */
+            state: "running" | "trial" | "ready" | "previous" | "failed";
+        };
+        UpdateStatus: {
+            /** @description This firewall can update itself */
+            supported: boolean;
+            systems: components["schemas"]["InstalledSystem"][];
+            uploaded?: components["schemas"]["UpdateFile"];
+            online?: components["schemas"]["UpdateFile"];
+            /**
+             * Format: date-time
+             * @description When the firewall last looked for a newer version
+             */
+            checked?: string;
+            /** @description Why that did not work */
+            checkError?: string;
+            job?: {
+                /** @enum {string} */
+                step: "downloading" | "installing" | "restarting";
+                percent: number;
+                /** @description The work ended with this error */
+                error?: string;
+            };
+            /** @description How the last change of the version ended */
+            last?: {
+                /** @description The version that was started */
+                version: string;
+                /** @description The version before */
+                from: string;
+                /** @description It did not work and the version before is back */
+                undone: boolean;
+                reason?: string;
+                /** Format: date-time */
+                time: string;
+            };
+        };
+        Updates: {
+            /** @description Do not look for a newer version once a day */
+            disabled?: boolean;
+            /** @description Web address of the latest update file. Empty means the releases of NG Firewall */
+            url?: string;
+        };
         Config: {
             system: components["schemas"]["System"];
+            /** @description Where newer versions of the software come from */
+            updates?: components["schemas"]["Updates"];
             /** @description Network ports */
             interfaces: components["schemas"]["Interface"][];
             /** @description Groups of interfaces with the same level of trust */
@@ -3011,9 +3172,10 @@ export interface components {
              * @description What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
              *     a configuration that could not be applied, service is a service that stopped, commit is a new
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
-             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+             *     update is a newer version, or how a change to one ended
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "update")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -4873,6 +5035,130 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description What was uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateFile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The uploaded file or the newer version found online
+                     * @enum {string}
+                     */
+                    source: "uploaded" | "online";
+                    /** @description Restart into the new version when it is installed */
+                    restart?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the system */
+                    system: string;
+                };
+            };
+        };
         responses: {
             /** @description Started */
             202: {
