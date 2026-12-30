@@ -41,7 +41,7 @@ function Shell({ user }: { user: string }) {
   const shown = menu.filter((m) => look && (manage || !m.manage));
   const leave = async () => {
     await take(client.DELETE("/session")).catch(() => {});
-    cache.clear();
+    await cache.resetQueries();
   };
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false); // the menu, on a small screen

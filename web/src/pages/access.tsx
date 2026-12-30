@@ -132,6 +132,7 @@ export function Devices() {
     { key: "addresses", label: "IP addresses", type: "list", help: "Only for a device behind another router" },
   ];
   const have = draft.data?.config.devices.map((d) => d.name) ?? [];
+  const listed = new Set(draft.data?.config.devices.flatMap((d) => d.macs ?? []).map((m) => m.toLowerCase().replaceAll("-", ":")));
   return (
     <>
       <CollectionPage
@@ -159,7 +160,7 @@ export function Devices() {
                 </Cell>
                 <Cell className="font-mono">{d.mac ?? "—"}</Cell>
                 <Cell className="w-0 py-1">
-                  {operate && d.mac && !d.device && (
+                  {operate && d.mac && !d.device && !listed.has(d.mac) && (
                     <Button look="quiet" onClick={() => setAdding({ name: (d.hostname ?? "").replace(/[^A-Za-z0-9_-]/g, "-").replace(/^[^A-Za-z]+/, "").slice(0, 31), macs: [d.mac] })}>
                       <Plus size={16} /> Add
                     </Button>
@@ -336,7 +337,7 @@ export function Audit() {
                 {e.user} {e.token && <Tag>token {e.token}</Tag>}
               </Cell>
               <Cell className={e.address ? "font-mono" : ""}>{e.address ?? "console"}</Cell>
-              <Cell>
+              <Cell className="min-w-64">
                 {e.action} {!e.ok && <Tag tone="bad">refused</Tag>}
                 {e.detail && <p className="text-xs break-words text-soft">{e.detail}</p>}
               </Cell>
