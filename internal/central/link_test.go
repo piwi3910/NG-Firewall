@@ -41,10 +41,17 @@ type box struct {
 	stop func()
 }
 
+var quick = timings{50 * time.Millisecond, 700 * time.Millisecond, 200 * time.Millisecond, time.Hour}
+
 func start(t *testing.T, dir string, sys engine.System) *box {
 	t.Helper()
+	return startWith(t, dir, sys, quick)
+}
+
+func startWith(t *testing.T, dir string, sys engine.System, tm timings) *box {
+	t.Helper()
 	m := New(dir, "test")
-	m.time = timings{50 * time.Millisecond, 700 * time.Millisecond, 200 * time.Millisecond, time.Hour}
+	m.time = tm
 	e, err := engine.Open(dir, sys, func() model.Config { return engine.FirstConfig([]string{"a0", "b0"}) }, m)
 	if err != nil {
 		t.Fatal(err)
@@ -262,34 +269,7 @@ func TestBundleThatCutsTheConnectionIsUndone(t *testing.T) {
 	hub, port := newHub(t)
 	// The firewall reaches the server through a relay that a domain can break.
 	var cut atomic.Bool
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	go func() {
-		for {
-			c, err := l.Accept()
-			if err != nil {
-				return
-			}
-			if cut.Load() {
-				c.Close()
-				continue
-			}
-			go func() {
-				d, err := net.Dial("tcp", "127.0.0.1:"+port)
-				if err != nil {
-					c.Close()
-					return
-				}
-				go func() { _, _ = c.(*net.TCPConn).ReadFrom(d); c.Close() }()
-				_, _ = d.(*net.TCPConn).ReadFrom(c)
-				d.Close()
-			}()
-		}
-	}()
-	hub.set("delete central address 127.0.0.1:"+port, "central address "+l.Addr().String())
+	hub.set("delete central address 127.0.0.1:"+port, "central address "+relay(t, port, &cut))
 	sys := &machine{}
 	a := start(t, t.TempDir(), sys)
 	a.join(hub, "a")
@@ -403,5 +383,90 @@ func TestOnlyNewerBundlesForThisFirewallAreTaken(t *testing.T) {
 	try("older", key, func(b *Bundle) { b.Issued = a.client.heldB.Issued.Add(-time.Second) })
 	if a.client.saved.Candidate != nil || model.Str(a.config().Dns.Domain) != "one.example" {
 		t.Error("something of it was taken")
+	}
+}
+
+// relay passes connections on to port, until cut is set.
+func relay(t *testing.T, port string, cut *atomic.Bool) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			if cut.Load() {
+				c.Close()
+				continue
+			}
+			go func() {
+				d, err := net.Dial("tcp", "127.0.0.1:"+port)
+				if err != nil {
+					c.Close()
+					return
+				}
+				go func() { _, _ = c.(*net.TCPConn).ReadFrom(d); c.Close() }()
+				_, _ = d.(*net.TCPConn).ReadFrom(c)
+				d.Close()
+			}()
+		}
+	}()
+	return l.Addr().String()
+}
+
+func TestRestartWhileABundleIsOnTrial(t *testing.T) {
+	hub, port := newHub(t)
+	var cut atomic.Bool
+	hub.set("delete central address 127.0.0.1:"+port, "central address "+relay(t, port, &cut))
+	dir := t.TempDir()
+	slow := quick
+	slow.confirm = time.Hour // the restart ends the trial, not the timer
+	a := startWith(t, dir, &machine{applied: func(r render.Rendered) {
+		for _, f := range r.Files {
+			if strings.Contains(f.Content, "one.example") {
+				cut.Store(true)
+			}
+		}
+	}}, slow)
+	a.join(hub, "a")
+	a.set("delete dns domain")
+	d := a.engine.Draft()
+	d.Config.System.Hostname = "edited"
+	if _, err := a.engine.SetDraft(d.Revision, d.Config); err != nil {
+		t.Fatal(err)
+	}
+	// A default, because Guard does not bring it back if the draft lacks it.
+	hub.set("central shared all all on-conflict local config dns domain one.example")
+	eventually(t, "on trial", func() bool { _, v := a.engine.Running(); return v.ConfirmBy != nil })
+	if a.engine.Draft().Config.Dns.Domain != nil {
+		t.Error("the draft has a change that is only on trial")
+	}
+	a.stop()
+
+	e, err := engine.Open(dir, &machine{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.View().Dns.Domain != nil || e.Draft().Config.Dns.Domain != nil {
+		t.Error("a bundle that was not confirmed survived the restart")
+	}
+	cut.Store(false)
+	a = start(t, dir, &machine{})
+	a.domain("one.example")
+	a.kept()
+	d = a.engine.Draft()
+	if model.Str(d.Config.Dns.Domain) != "one.example" || d.Config.System.Hostname != "edited" {
+		t.Errorf("draft: domain %q, name %q", model.Str(d.Config.Dns.Domain), d.Config.System.Hostname)
+	}
+	if _, err := a.engine.Commit(context.Background(), "ann", d.Revision, "", 0, a.Guard); err != nil {
+		t.Fatal(err)
+	}
+	if model.Str(a.config().Dns.Domain) != "one.example" {
+		t.Error("the commit of the draft took the shared default away")
 	}
 }
