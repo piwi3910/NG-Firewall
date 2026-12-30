@@ -148,11 +148,16 @@ igmp-proxy upstream eth0 downstream eth1 ipv6 true`)
 
 // Guests who did not sign in must not get out by way of the translation.
 func TestGuestsBeforeTranslation(t *testing.T) {
-	r := result(t, `
+	c := config(t, `
 nat64 enabled true zone outside ipv6-only-network eth2
 address shop type static value 198.51.100.8
 zone core access dns
 guest-access enabled true zone core method terms allow shop`)
+	c.Interfaces[3].Addresses = &[]string{"192.0.2.2/24"} // the translator needs the other network
+	if p := model.Validate(c); len(p) > 0 {
+		t.Fatalf("%+v", p)
+	}
+	r := render.Render(c, objects.Contents{})
 	rules := r.Ruleset(nil)
 	gate, way := strings.Index(rules, "jump guest_forward"), strings.Index(rules, `iifname "nat64" oifname`)
 	if gate < 0 || way < 0 || gate > way {

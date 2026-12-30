@@ -319,6 +319,7 @@ def t_guest_login():
         wait(over, "the end of the time in the kernel")
 
         # The same with IPv6, and for IPv4 servers behind the translation.
+        api("DELETE", f"/status/guests/devices/{mac}")
         four = lambda a: "2001:db8:64::" + ipaddress.ip_address(a).packed.hex(":", 2)
         for ns, x in (("fw", "ip addr add 2001:db8:20::1/64 dev guest20 nodad"), ("guest", "ip addr add 2001:db8:20::10/64 dev v20 nodad"),
                       ("guest", "ip -6 route replace default via 2001:db8:20::1"), ("wan", "ip -6 route add 2001:db8:20::/64 via 2001:db8:1::2")):
