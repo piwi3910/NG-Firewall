@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import createClient from "openapi-fetch";
+import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type Config, client, samePath, take, useDraft, useEdit } from "../api";
+import { type Config, client, home, samePath, take, useDraft, useEdit, useEditWhole } from "../api";
 import { type Column, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
-import type { components } from "../schema";
+import type { components, paths } from "../schema";
+import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameField, names } from "./collections";
 import { mono } from "./live";
@@ -114,12 +116,17 @@ const settings: Field[] = [
   { key: "failures", label: "Lost measurements in a row until a line counts as down", type: "number", placeholder: "5" },
 ];
 
+// What belongs to one firewall is not part of a shared configuration.
+const shared = scope.kind === "shared";
+const shownLists = lists.filter((l) => !shared || l.key !== "lines");
+const shownSettings = settings.filter((f) => !shared || (f.key !== "defaultLines" && f.key !== "name")).map((f) => (shared ? { ...f, show: undefined } : f));
+
 type Open = { title: string; list?: List; item: Item; old?: string };
 
 export function Sdwan() {
   const draft = useDraft();
   const edit = useEdit();
-  const live = useQuery({ queryKey: ["sdwan"], queryFn: () => take(client.GET("/status/sdwan")), refetchInterval: 2000 });
+  const live = useQuery({ queryKey: ["sdwan"], queryFn: () => take(client.GET("/status/sdwan")), refetchInterval: 2000, enabled: !shared });
   const [open, setOpen] = useState<Open | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems } = draft.data;
@@ -135,7 +142,7 @@ export function Sdwan() {
   const changeList = (list: List, f: (l: Item[]) => Item[]) => change((s) => void (s[list.key] = f([...((s[list.key] as Item[]) ?? [])])));
   const save = (item: Item) => {
     const { list, old } = open as Open;
-    if (!list) return change((s) => settings.forEach((f) => void (s[f.key] = item[f.key])));
+    if (!list) return change((s) => shownSettings.forEach((f) => void (s[f.key] = item[f.key])));
     return changeList(list, (l) => {
       const i = l.findIndex((x) => x.name === old);
       if (i < 0) l.push(item);
@@ -170,16 +177,17 @@ export function Sdwan() {
       <div className="space-y-6">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
-        {settings.flatMap((f) => wrong([f.key]))}
+        {shownSettings.flatMap((f) => wrong([f.key]))}
         {live.data && <Now status={live.data} />}
-        {lists.map((list) => (
+        {shownLists.map((list) => (
           <Panel key={list.key}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div>
                 <h2 className="font-semibold">{list.title}</h2>
                 <p className="text-sm text-soft">{list.about}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-start gap-2">
+                {list.key === "sites" && shared && <Collect />}
                 {list.key === "sites" && own && (
                   <Button onClick={() => setOpen({ title: "Add this firewall", list, item: ownSite() })}>
                     <Plus size={16} /> Add this firewall
@@ -221,7 +229,7 @@ export function Sdwan() {
       {open && (
         <Editor
           title={open.title}
-          fields={open.list?.fields ?? settings}
+          fields={open.list?.fields ?? shownSettings}
           initial={open.item}
           config={config}
           problems={problems}
@@ -233,6 +241,89 @@ export function Sdwan() {
         />
       )}
     </>
+  );
+}
+
+type Site = components["schemas"]["SdwanSite"];
+
+const numbers = (address: string) => address.split(".").map(Number);
+const isPrivate = (address: string) => {
+  const [a = 0, b = 0] = numbers(address);
+  return a === 10 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b < 128) || a === 169;
+};
+
+/** The IPv4 network of an address such as 10.1.0.1/24. */
+function network(address: string) {
+  const [ip = "", length = "32"] = address.split("/");
+  const n = numbers(ip).map((v, i) => v & (0xff00 >> Math.min(8, Math.max(0, Number(length) - 8 * i))) & 0xff);
+  return `${n.join(".")}/${length}`;
+}
+
+/** The entry of a firewall in the list of sites, as far as it can be known. */
+async function describe(api: typeof home): Promise<Site | null> {
+  const [status, config] = await Promise.all([take(api.GET("/status/sdwan")), take(api.GET("/config/running"))]);
+  const own = config.sdwan;
+  if (!own?.name || !status.publicKey) return null;
+  const lines = (own.lines ?? []).filter((l) => l.number);
+  const fixed = (name: string) => (config.interfaces.find((i) => i.name === name)?.addresses ?? []).filter((a) => /^[\d.]+\//.test(a));
+  const ways = new Set([...(own.lines ?? []).map((l) => l.interface)]);
+  return {
+    name: own.name,
+    publicKey: status.publicKey,
+    networks: [...new Set(config.interfaces.filter((i) => !ways.has(i.name)).flatMap((i) => fixed(i.name)).filter((a) => isPrivate(a)).map(network))],
+    lines: lines.map((l) => ({ number: String(l.number), address: fixed(l.interface).map((a) => a.split("/")[0] ?? "").find((a) => !isPrivate(a)) ?? "" })),
+  };
+}
+
+/** Fills the list of sites from the firewalls that this server manages. */
+function Collect() {
+  const edit = useEditWhole();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const collect = async () => {
+    setBusy(true);
+    setNote("");
+    try {
+      const { firewalls } = await take(home.GET("/status/central"));
+      const from = [
+        { name: "this server", api: home, connected: true },
+        ...(firewalls ?? []).map((f) => ({ name: f.name, connected: f.connected, api: createClient<paths>({ baseUrl: `/api/v1/central/firewalls/${encodeURIComponent(f.name)}/api` }) })),
+      ];
+      const found = await Promise.all(from.map((f) => (f.connected ? describe(f.api).catch(() => null) : null)));
+      const missing = from.filter((_, i) => !found[i]).map((f) => f.name);
+      await edit.mutateAsync((c) => {
+        const target = c.central?.shared?.find((s) => scope.kind === "shared" && s.name === scope.name)?.config;
+        if (!target) throw new Error("Somebody deleted this shared configuration.");
+        const before = target.sdwan?.sites ?? [];
+        const sites = [...before, ...(c.sdwan?.sites ?? []).filter((s) => !before.some((b) => b.name === s.name))];
+        for (const site of found) {
+          if (!site) continue;
+          const i = sites.findIndex((s) => s.name === site.name);
+          // What was entered by hand stays. Only the key must be the right one.
+          if (i < 0) sites.push(site);
+          else sites[i] = { ...sites[i], name: site.name, publicKey: site.publicKey };
+        }
+        target.sdwan = { ...target.sdwan, sites };
+        // The server does not follow its own shared configurations.
+        if (c.sdwan?.name) c.sdwan = { ...c.sdwan, sites: structuredClone(sites) };
+      });
+      setNote(missing.length ? `Left out, because they are offline or have no name in their SD-WAN settings: ${missing.join(", ")}` : "All firewalls are in the list.");
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <div>
+      <Button onClick={() => void collect()} disabled={busy} title="Adds missing firewalls and corrects the keys. The server gets the same list">
+        <Download size={16} /> Collect from the firewalls
+      </Button>
+      {note && (
+        <p role="status" className="mt-2 max-w-sm text-xs text-soft">
+          {note}
+        </p>
+      )}
+    </div>
   );
 }
 

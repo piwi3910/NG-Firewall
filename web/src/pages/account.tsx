@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { renderSVG } from "uqr";
-import { type Config, client, take, useAction, useSession } from "../api";
+import { type Config, home, take, useAction, useSession } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, when } from "../ui";
 import { roles } from "./access";
@@ -13,7 +13,7 @@ const codeField: Field = { key: "code", label: "Code from the app", placeholder:
 function Password() {
   const [item, setItem] = useState<Item>({});
   const [done, setDone] = useState(false);
-  const change = useAction(() => take(client.POST("/password", { body: { current: String(item.current ?? ""), new: String(item.new ?? "") } })));
+  const change = useAction(() => take(home.POST("/password", { body: { current: String(item.current ?? ""), new: String(item.new ?? "") } })));
   const differ = item.new !== item.again;
   const fields: Field[] = [
     { key: "current", label: "Current password", type: "password" },
@@ -51,7 +51,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
   const [recovery, setRecovery] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const off = useAction(() => take(client.DELETE("/two-factor", { body: { code } })));
+  const off = useAction(() => take(home.DELETE("/two-factor", { body: { code } })));
   const run = async (f: () => Promise<void>) => {
     setError("");
     setBusy(true);
@@ -79,7 +79,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
             className="space-y-5"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(async () => setRecovery((await take(client.PUT("/two-factor", { body: { code } }))).codes));
+              void run(async () => setRecovery((await take(home.PUT("/two-factor", { body: { code } }))).codes));
             }}
           >
             <p>Scan this with an authenticator app, then enter the code it shows.</p>
@@ -114,7 +114,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
           <>
             <p>With a second factor, a stolen password is not enough to sign in. You need an authenticator app on your phone.</p>
             <div className="flex justify-end">
-              <Button look="main" disabled={busy} onClick={() => void run(async () => setSetup(await take(client.POST("/two-factor"))))}>
+              <Button look="main" disabled={busy} onClick={() => void run(async () => setSetup(await take(home.POST("/two-factor"))))}>
                 Set up
               </Button>
             </div>
@@ -130,9 +130,9 @@ function Tokens({ user }: { user: string }) {
   const [item, setItem] = useState<Item>({});
   const [made, setMade] = useState("");
   const add = useAction(() =>
-    take(client.POST("/users/{name}/tokens", { params: { path: { name: user } }, body: { name: String(item.name ?? ""), role: (item.role as "viewer" | undefined) || undefined, days: (item.days as number | undefined) || undefined } })),
+    take(home.POST("/users/{name}/tokens", { params: { path: { name: user } }, body: { name: String(item.name ?? ""), role: (item.role as "viewer" | undefined) || undefined, days: (item.days as number | undefined) || undefined } })),
   );
-  const drop = useAction((token: string) => take(client.DELETE("/users/{name}/tokens/{token}", { params: { path: { name: user, token } } })));
+  const drop = useAction((token: string) => take(home.DELETE("/users/{name}/tokens/{token}", { params: { path: { name: user, token } } })));
   const fields: Field[] = [
     { key: "name", label: "Name", placeholder: "backup-script" },
     { key: "role", label: "May do no more than", type: "choice", none: "Everything you may do", options: () => roles },
@@ -182,7 +182,7 @@ function Tokens({ user }: { user: string }) {
   );
 }
 
-const useMe = (user: string) => useQuery({ queryKey: ["users"], queryFn: () => take(client.GET("/users")), select: (all) => all.find((u) => u.name === user) });
+const useMe = (user: string) => useQuery({ queryKey: ["users"], queryFn: () => take(home.GET("/users")), select: (all) => all.find((u) => u.name === user) });
 
 export function Account() {
   const session = useSession().data;

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { client, take, useDraft, useRights } from "../api";
+import { base, client, take, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
 import { Button, bits, bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { appChoices, useApps } from "./apps";
@@ -169,7 +169,7 @@ const shownLines = 500;
 async function record(query: Item, signal: AbortSignal, each: (part: Uint8Array<ArrayBuffer>) => void) {
   const words = Object.entries(query).flatMap(([k, v]) => (v === undefined || v === "" ? [] : [[k, String(v).trim()]]));
   try {
-    const answer = await fetch(`/api/v1/tools/capture?${new URLSearchParams(words)}`, { signal });
+    const answer = await fetch(`${base}/tools/capture?${new URLSearchParams(words)}`, { signal });
     if (!answer.ok || !answer.body) throw new Error((await answer.json().catch(() => null))?.message ?? `The firewall answered ${answer.status}`);
     const reader = answer.body.getReader();
     for (;;) {
