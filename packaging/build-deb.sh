@@ -8,8 +8,8 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw; do
-	dir=usr/bin; [ "$cmd" = ngfwd ] && dir=usr/sbin
+for cmd in ngfwd ngfw-apps ngfw; do
+	dir=usr/sbin; [ "$cmd" = ngfw ] && dir=usr/bin
 	mkdir -p "$root/$dir"
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
 		-ldflags "-s -w -X main.version=$version" -o "$root/$dir/$cmd" "./cmd/$cmd"
@@ -38,6 +38,7 @@ install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.con
 install -Dm644 packaging/files/modules.conf "$root/usr/lib/modules-load.d/ngfw.conf"
 install -Dm644 api/openapi.yaml "$root/usr/share/doc/ngfw/openapi.yaml"
 install -Dm644 LICENSE "$root/usr/share/doc/ngfw/copyright"
+install -Dm644 internal/apps/LICENSE.domains "$root/usr/share/doc/ngfw/domain-list-community.txt"
 install -Dm644 packaging/files/strongswan.conf "$root/etc/strongswan.d/ngfw.conf"
 ln -s /var/lib/ngfw/ngfw.conf "$root/etc/ngfw/ngfw.conf"
 mkdir "$root/DEBIAN"
@@ -70,6 +71,7 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service
+		systemctl try-restart ngfw-apps.service || true
 	fi
 fi
 POSTINST

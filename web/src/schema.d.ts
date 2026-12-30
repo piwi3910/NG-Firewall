@@ -717,6 +717,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps and categories that policies can name */
+        get: operations["getApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/modules": {
         parameters: {
             query?: never;
@@ -1042,6 +1059,21 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        AppCatalog: {
+            categories: components["schemas"]["AppCategory"][];
+            apps: components["schemas"]["AppInfo"][];
+        };
+        AppCategory: {
+            name: string;
+            title: string;
+        };
+        AppInfo: {
+            name: string;
+            title: string;
+            category: string;
+            /** @description From the running configuration */
+            own?: boolean;
+        };
         /**
          * @description Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
          * @enum {string}
@@ -1071,6 +1103,8 @@ export interface components {
             destinationPort?: number;
             /** @description Protocol the traffic speaks, such as http or tls */
             application?: string;
+            /** @description App the connection belongs to */
+            app?: string;
             /** @description What the signature found */
             signature?: string;
             signatureId?: string;
@@ -1268,6 +1302,8 @@ export interface components {
             dns: components["schemas"]["Dns"];
             ntp: components["schemas"]["Ntp"];
             ips?: components["schemas"]["Ips"];
+            /** @description Your own apps, next to those the firewall knows */
+            apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             acme?: components["schemas"]["Acme"];
@@ -1429,6 +1465,8 @@ export interface components {
             hostname: string;
             /** @description Certificate of the web interface. Empty uses one the firewall made itself */
             certificate?: string;
+            /** @description Find out the app of every allowed connection and show it in the log. Policies that name apps work without this */
+            identifyApps?: boolean;
         };
         Interface: {
             /** @description Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface */
@@ -1661,6 +1699,8 @@ export interface components {
             destinations?: string[];
             /** @description Service objects. Empty means any */
             services?: string[];
+            /** @description Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app */
+            apps?: string[];
             /**
              * @description Deny drops silently, reject tells the sender
              * @default deny
@@ -1893,6 +1933,13 @@ export interface components {
          * @enum {string}
          */
         IpsMode: "detect" | "block";
+        App: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Names of its servers, such as erp.example.com. Names below them count too */
+            domains: string[];
+        };
         /** @description Intrusion prevention. Policies choose which traffic it looks at */
         Ips: {
             /** @description Run the engine. When off */
@@ -3177,6 +3224,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Event"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppCatalog"];
                 };
             };
             default: components["responses"]["Error"];

@@ -1,0 +1,152 @@
+# Apps that policies can name. One per line:
+#
+#   name | title | category | lists | more domains
+#
+# "lists" are files of https://github.com/v2fly/domain-list-community, whose
+# domains generate/main.go copies into domains.txt. Apps without domains are
+# recognized by how they speak, see detect.go. When two apps have the same
+# domain, the first line wins, so put a part of a service before the whole.
+
+web | Other websites | general | |
+dns | DNS | network | |
+dns-encrypted | Encrypted DNS | network | category-doh |
+ntp | Time | network | |
+ping | Ping | network | |
+ssh | SSH | remote-access | |
+rdp | Windows remote desktop | remote-access | |
+vnc | VNC | remote-access | |
+telnet | Telnet | remote-access | |
+smb | Windows file sharing | file-transfer | |
+ftp | FTP | file-transfer | |
+smtp | Sending mail | mail | |
+imap | Reading mail (IMAP) | mail | |
+pop3 | Reading mail (POP3) | mail | |
+sip | SIP phones | calls | |
+stun | Calls and direct connections | calls | category-stun |
+mqtt | MQTT | network | |
+rtsp | Cameras and streams (RTSP) | video | |
+rtmp | Live video (RTMP) | video | |
+bittorrent | BitTorrent | file-sharing | category-public-tracker, piratebay, rarbg, 1337x |
+wireguard | WireGuard | vpn | |
+openvpn | OpenVPN | vpn | |
+ipsec | IPsec | vpn | |
+tailscale | Tailscale | vpn | tailscale |
+nordvpn | NordVPN | vpn | nordvpn |
+vpn-services | Other VPN services | vpn | category-vpnservices | expressvpn.com, surfshark.com, protonvpn.com, protonvpn.ch, mullvad.net, windscribe.com, privateinternetaccess.com, cyberghostvpn.com, ipvanish.com, tunnelbear.com, hide.me
+icloud-private-relay | iCloud Private Relay | vpn | icloudprivaterelay |
+tor | Tor | vpn | torproject, tor |
+teamviewer | TeamViewer | remote-access | teamviewer |
+anydesk | AnyDesk | remote-access | | anydesk.com
+rustdesk | RustDesk | remote-access | | rustdesk.com
+parsec | Parsec | remote-access | | parsec.app, parsecgaming.com
+teams | Microsoft Teams | calls | | teams.microsoft.com, teams.live.com, teams.cloud.microsoft, teams.office.com, teams.office.net, teams.microsoft.us, teams.static.microsoft, lync.com
+skype | Skype | calls | | skype.com, skypeassets.com, skypeforbusiness.com
+zoom | Zoom | calls | zoom | zoomgov.com
+webex | Webex | calls | webex | wbx2.com, ciscospark.com
+google-meet | Google Meet | calls | | meet.google.com, meetings.googleapis.com
+facetime | FaceTime and iMessage | calls | | ess.apple.com, identity.apple.com, facetime.apple.com
+whatsapp | WhatsApp | messaging | whatsapp |
+telegram | Telegram | messaging | telegram |
+signal | Signal | messaging | signal |
+messenger | Messenger | messaging | messenger |
+discord | Discord | messaging | discord |
+slack | Slack | messaging | slack |
+viber | Viber | messaging | viber |
+line | LINE | messaging | line |
+wechat | WeChat | messaging | | wechat.com, weixin.qq.com, wx.qq.com, weixin.com, weixinbridge.com, servicewechat.com
+matrix | Matrix and Element | messaging | matrix | element.io
+teamspeak | TeamSpeak | messaging | teamspeak |
+snapchat | Snapchat | social | snap |
+instagram | Instagram | social | instagram |
+threads | Threads | social | threads |
+facebook | Facebook | social | facebook |
+twitter | X (Twitter) | social | twitter |
+tiktok | TikTok | social | tiktok |
+reddit | Reddit | social | reddit |
+linkedin | LinkedIn | social | linkedin |
+pinterest | Pinterest | social | pinterest |
+tumblr | Tumblr | social | tumblr |
+bluesky | Bluesky | social | bluesky |
+vk | VK | social | vk |
+youtube | YouTube | video | youtube |
+netflix | Netflix | video | netflix |
+prime-video | Prime Video | video | primevideo |
+disney-plus | Disney+ | video | | disneyplus.com, disney-plus.net, dssott.com, bamgrid.com, disneystreaming.com
+hbo-max | HBO Max | video | hbo |
+hulu | Hulu | video | hulu |
+apple-tv | Apple TV+ | video | apple-tvplus |
+twitch | Twitch | video | twitch |
+vimeo | Vimeo | video | vimeo |
+dailymotion | Dailymotion | video | dailymotion |
+kick | Kick | video | kick |
+plex | Plex | video | plex |
+dazn | DAZN | video | dazn |
+spotify | Spotify | music | spotify |
+apple-music | Apple Music | music | apple-music |
+soundcloud | SoundCloud | music | soundcloud |
+deezer | Deezer | music | deezer |
+tidal | TIDAL | music | tidal |
+steam | Steam | games | steam |
+epic-games | Epic Games and Fortnite | games | epicgames |
+playstation | PlayStation Network | games | playstation |
+xbox | Xbox Live | games | xbox |
+nintendo | Nintendo | games | nintendo |
+roblox | Roblox | games | roblox |
+minecraft | Minecraft | games | mojang |
+riot-games | Riot Games | games | riot |
+ea | EA Games | games | ea |
+ubisoft | Ubisoft | games | ubisoft |
+blizzard | Battle.net | games | blizzard |
+activision | Activision and Call of Duty | games | activision |
+chatgpt | ChatGPT and OpenAI | ai | openai |
+claude | Claude | ai | anthropic |
+gemini | Google Gemini | ai | google-gemini |
+copilot | Microsoft Copilot | ai | | copilot.microsoft.com, copilot.cloud.microsoft
+github-copilot | GitHub Copilot | ai | github-copilot |
+perplexity | Perplexity | ai | perplexity |
+grok | Grok | ai | xai |
+deepseek | DeepSeek | ai | deepseek |
+mistral | Mistral | ai | | mistral.ai
+google-drive | Google Drive | file-transfer | | drive.google.com, docs.google.com, drive.usercontent.google.com
+onedrive | OneDrive and SharePoint | file-transfer | onedrive | sharepoint.com, sharepointonline.com
+dropbox | Dropbox | file-transfer | dropbox |
+icloud | iCloud | file-transfer | icloud |
+box | Box | file-transfer | | box.com, boxcdn.net, boxcloud.com
+wetransfer | WeTransfer | file-transfer | | wetransfer.com, wetransfer.net, we.tl
+mega | MEGA | file-transfer | mega |
+gmail | Gmail | mail | | mail.google.com, gmail.com, googlemail.com
+outlook | Outlook and Exchange Online | mail | | outlook.com, outlook.office.com, outlook.office365.com, outlook.live.com, hotmail.com
+proton | Proton Mail | mail | protonmail |
+github | GitHub | work | github |
+gitlab | GitLab | work | gitlab |
+docker-hub | Docker Hub | work | docker |
+atlassian | Jira, Confluence and Trello | work | atlassian, trello |
+notion | Notion | work | notion |
+salesforce | Salesforce | work | salesforce |
+figma | Figma | work | figma |
+adobe | Adobe | work | adobe |
+canva | Canva | work | canva |
+microsoft-365 | Microsoft 365 | work | | office.com, office365.com, office.net, cloud.microsoft, microsoft365.com, microsoftonline.com, officeapps.live.com, onenote.com
+google-workspace | Google Workspace | work | | workspace.google.com, calendar.google.com, chat.google.com, admin.google.com
+paypal | PayPal | finance | paypal |
+wise | Wise | finance | wise |
+stripe | Stripe | finance | stripe |
+crypto-exchanges | Crypto exchanges | finance | binance, bybit, okx, kucoin | coinbase.com, kraken.com
+amazon | Amazon shopping | shopping | | amazon.com, amazon.ae, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.nl, amazon.com.be, amazon.ca, amazon.in, amazon.co.jp, amazon.sa, media-amazon.com, ssl-images-amazon.com
+ebay | eBay | shopping | ebay |
+aliexpress | AliExpress | shopping | | aliexpress.com, aliexpress-media.com, aliexpress.us, aliexpress.ru
+noon | noon | shopping | | noon.com, noon.partners, nooncdn.com
+windows-update | Windows Update | updates | | windowsupdate.com, update.microsoft.com, delivery.mp.microsoft.com, dl.delivery.mp.microsoft.com
+apple-updates | Apple updates | updates | apple-update |
+google-play | Google Play | updates | google-play |
+debian-ubuntu | Debian and Ubuntu updates | updates | debian, ubuntu |
+apple | Other Apple services | general | apple |
+google | Other Google services | general | google |
+microsoft | Other Microsoft services | general | microsoft |
+aws | Amazon Web Services | general | aws |
+cloudflare | Cloudflare | general | cloudflare |
+unifi | UniFi | network | ubiquiti |
+speedtest | Speed tests | network | ookla-speedtest, category-speedtest |
+gambling | Gambling | adult | category-betting-ru | bet365.com, pokerstars.com, betfair.com, williamhill.com, unibet.com, bwin.com, 888casino.com, draftkings.com, fanduel.com, stake.com, 1xbet.com
+adult | Adult sites | adult | category-porn |
+ads | Ads and tracking | ads | category-ads-all |

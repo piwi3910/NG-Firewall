@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, BadgeCheck, Boxes, Bug, Cable, CalendarClock, Clock, Container, Globe, HeartPulse, KeyRound, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, BadgeCheck, Boxes, Bug, Cable, CalendarClock, Clock, Container, Globe, HeartPulse, KeyRound, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -8,6 +8,7 @@ import { CommitBar } from "./commit";
 import "./index.css";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
+import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
@@ -28,6 +29,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat /> },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses /> },
   { to: "/services", label: "Services", icon: Plug, page: <Services /> },
+  { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps /> },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips /> },
   { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },

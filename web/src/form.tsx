@@ -28,7 +28,7 @@ export type Field = {
 
 export const choices = (...values: string[]) => () => values.map((value) => ({ value }));
 
-function List({ field, value, onChange, options, id, invalid }: { field: Field; value: string[]; onChange: (v: string[]) => void; options: { value: string }[]; id: string; invalid: boolean }) {
+function List({ field, value, onChange, options, id, invalid }: { field: Field; value: string[]; onChange: (v: string[]) => void; options: { value: string; label?: string }[]; id: string; invalid: boolean }) {
   const [text, setText] = useState("");
   const left = options.filter((o) => !value.includes(o.value));
   const add = (raw: string) => {
@@ -54,7 +54,9 @@ function List({ field, value, onChange, options, id, invalid }: { field: Field; 
         <select id={id} aria-invalid={invalid} className="field" value="" disabled={left.length === 0} onChange={(e) => onChange([...value, e.target.value])}>
           <option value="">{left.length ? "Add…" : "Nothing left to add"}</option>
           {left.map((o) => (
-            <option key={o.value}>{o.value}</option>
+            <option key={o.value} value={o.value}>
+              {o.label ?? o.value}
+            </option>
           ))}
         </select>
       ) : (

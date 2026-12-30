@@ -1,0 +1,57 @@
+// Command ngfw-apps tells the firewall rules which app a new connection
+// belongs to. It runs apart from ngfwd, so that a restart of one does not
+// disturb the other.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/piwi3910/NG-Firewall/internal/classify"
+)
+
+func load(file string) (*apps.Catalog, error) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var own []apps.App
+	if err := json.Unmarshal(b, &own); err != nil {
+		return nil, err
+	}
+	return apps.New(own), nil
+}
+
+func main() {
+	file := flag.String("apps", "/etc/ngfw/generated/apps.json", "apps of the configuration")
+	flag.Parse()
+	catalog, err := load(*file)
+	if err != nil {
+		slog.Error("cannot read the apps", "error", err)
+		os.Exit(1)
+	}
+	c := classify.New(catalog)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	reload := make(chan os.Signal, 1)
+	signal.Notify(reload, syscall.SIGHUP)
+	go func() {
+		for range reload {
+			if catalog, err := load(*file); err != nil {
+				slog.Error("keeping the apps from before", "error", err)
+			} else {
+				c.Use(catalog)
+			}
+		}
+	}()
+	if err := c.Run(ctx); err != nil {
+		slog.Error("stopped", "error", err)
+		os.Exit(1)
+	}
+}

@@ -6,7 +6,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, http.client, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import argparse, base64, http.client, json, os, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -831,6 +831,123 @@ def t_ips():
     for e in engines.values(): e.terminate()
 
 
+def client_hello(name):
+    """What a browser sends first to a server with this name."""
+    c = ssl.create_default_context()
+    c.check_hostname = False; c.verify_mode = ssl.CERT_NONE
+    out = ssl.MemoryBIO()
+    o = c.wrap_bio(ssl.MemoryBIO(), out, server_hostname=name)
+    try:
+        o.do_handshake()
+    except ssl.SSLWantReadError:
+        pass
+    return out.read()
+
+
+def t_apps():
+    "policies recognize apps on any port, before any of their data gets out, and act as chosen without the classifier"
+    # Echoes what it gets, so an answer shows that data passed both ways.
+    spawn([sys.executable, "-uc", """
+import socketserver
+class T(socketserver.BaseRequestHandler):
+    def handle(self):
+        while d := self.request.recv(65536): print("got", len(d)); self.request.sendall(b"ok")
+class U(socketserver.BaseRequestHandler):
+    def handle(self): print("got", len(self.request[0])); self.request[1].sendto(b"ok", self.client_address)
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+import threading
+threading.Thread(target=socketserver.ThreadingUDPServer(("0.0.0.0", 7071), U).serve_forever).start()
+socketserver.ThreadingTCPServer(("0.0.0.0", 7070), T).serve_forever()
+"""], "wan", "echo")
+    got = lambda: open(f"{tmp}/echo.log").read().count("got")
+    wait(lambda: reaches("fw", "203.0.113.1", 7070), "the echo server")
+
+    def say(address, *parts, udp=False):
+        code = f"""
+import socket, time
+s = socket.socket(socket.AF_INET, socket.{'SOCK_DGRAM' if udp else 'SOCK_STREAM'}); s.settimeout(2)
+try:
+    s.connect(("{address}", {7071 if udp else 7070}))
+except Exception: print("no connection"); raise SystemExit
+try:
+    for p in {parts!r}: s.sendall(p); time.sleep(0.1)
+    print(s.recv(100).decode())
+except ConnectionResetError: print("reset")
+except TimeoutError: print("silence")
+"""
+        return sh(f"{sys.executable} -c {shlex.quote(code)}", "lan").stdout.strip()
+
+    def f(c):
+        c["apps"] = [{"name": "erp", "domains": ["erp.example.com"]}]
+        c["addresses"] += [{"name": "app-seven", "type": "static", "values": ["198.51.100.7"]}, {"name": "app-eight", "type": "static", "values": ["198.51.100.8"]}]
+        base = {"from": "inside", "to": "outside", "log": True}
+        c["policies"][:0] = [base | {"name": "ssh-only", "destinations": ["app-seven"], "apps": ["ssh", "erp"], "action": "allow"},
+                             base | {"name": "seven-rest", "destinations": ["app-seven"], "action": "deny"},
+                             base | {"name": "no-video", "destinations": ["app-eight"], "apps": ["video", "stun"], "action": "deny"},
+                             base | {"name": "no-social", "destinations": ["app-eight"], "apps": ["social"], "action": "reject"},
+                             base | {"name": "eight-rest", "destinations": ["app-eight"], "action": "allow"}]
+    seven, eight = "198.51.100.7", "198.51.100.8"
+    netflix, other, reddit, erp = (client_hello(n) for n in ("www.netflix.com", "www.example.org", "www.reddit.com", "a.erp.example.com"))
+    commit(f)
+
+    # Without the classifier nothing is recognized: what needs an app stops.
+    assert say(seven, b"SSH-2.0-test\r\n") == "silence"
+    assert say(eight, netflix) == "ok"
+
+    start_apps = lambda: spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+    p = start_apps()
+    queues = lambda: sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout
+    wait(lambda: len(queues().splitlines()) == 2, "the classifier")
+    before = got()
+    assert say(eight, netflix) == "silence"
+    assert say(seven, b"GET / HTTP/1.1\r\nHost: x\r\n\r\n") == "silence"
+    assert say(eight, reddit) == "reset"
+    assert got() == before, "data of a forbidden app got out"
+    assert say(eight, netflix[:200], netflix[200:]) == "ok" and got() == before + 1, "the end of a forbidden request got out"
+    assert say(eight, other) == "ok"
+    assert say(eight, b"nobody knows this") == "ok"
+    assert say(seven, b"SSH-2.0-test\r\n") == "ok" and say(seven, erp) == "ok"
+    stun = b"\x00\x01\x00\x00\x21\x12\xa4\x42" + b"123456789012"
+    assert say(eight, stun, udp=True) == "silence"
+    assert say(eight, b"something else", udp=True) == "ok"
+
+    want = {("no-video", "deny", "netflix"), ("no-video", "deny", "stun"), ("no-social", "reject", "reddit"), ("eight-rest", "allow", "web"),
+            ("ssh-only", "allow", "ssh"), ("ssh-only", "allow", "erp"), ("seven-rest", "deny", "web")}
+    found = lambda: {(e.get("policy"), e.get("action"), e.get("app")) for e in api("GET", "/events?kind=policy&limit=200")}
+    wait(lambda: want <= found(), "the apps in the log")
+    assert api("GET", "/status/policies"), "no counters"
+
+    # Once allowed, a connection takes the fast path and needs no classifier.
+    s = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc",
+        f"import socket,sys\ns=socket.create_connection(('{seven}',7070),3)\nfor l in sys.stdin:\n s.sendall(b'SSH-2.0-'+l.encode())\n print(s.recv(9).decode())"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    procs.append(s)
+    def more():
+        s.stdin.write("x\n"); s.stdin.flush(); return s.stdout.readline().strip()
+    assert more() == "ok"
+    p.kill(); p.wait()
+    assert [more() for _ in range(4)] == ["ok"] * 4
+    if fast:
+        assert "OFFLOAD" in sh(f"conntrack -L -p tcp --dst {seven}", "fw").stdout
+
+    # Recognize everything, without a policy that names an app.
+    p = start_apps()
+    wait(lambda: len(queues().splitlines()) == 2, "the classifier")
+    def g(c):
+        c["policies"] = [x for x in c["policies"] if not x.get("apps")]
+        c["system"]["identifyApps"] = True
+    commit(g)
+    assert say(eight, netflix) == "ok"
+    wait(lambda: ("eight-rest", "allow", "netflix") in found(), "the app of a plain policy")
+    def h(c):
+        c["policies"] = [x for x in c["policies"] if x["name"] not in ("seven-rest", "eight-rest")]
+        c["addresses"] = [x for x in c["addresses"] if not x["name"].startswith("app-")]
+        c["apps"] = None; c["system"].pop("identifyApps")
+    commit(h)
+    p.terminate()
+    assert say(eight, netflix) == "ok"
+
+
 def t_fast():
     "allowed connections move to the fast path, also from a VLAN"
     for ns, port in (("lan", 5201), ("guest", 80)):
@@ -1073,7 +1190,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "dnsmasq", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "echo", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

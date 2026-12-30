@@ -5,6 +5,7 @@ import { client, take, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Cell, Panel, Table, Tag, when } from "../ui";
+import { appChoices, useApps } from "./apps";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
   c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
@@ -136,6 +137,7 @@ export const Zones = () => (
 );
 
 export function Policies() {
+  const apps = useApps();
   const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000 });
   const tone = { allow: "good", deny: "bad", reject: "bad" } as const;
   return (
@@ -161,6 +163,7 @@ export function Policies() {
         { head: "User", cell: (i) => <Words of={i.users} any="any" /> },
         { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
         { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
+        { head: "App", cell: (i) => <Words of={i.apps} any="any" /> },
         {
           head: "Action",
           cell: (i, c) => (
@@ -194,6 +197,15 @@ export function Policies() {
         },
         { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
         { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
+        {
+          key: "apps",
+          label: "Apps",
+          type: "list",
+          only: true,
+          options: (c) => appChoices(apps.data, c),
+          show: (i) => i.to !== "firewall",
+          help: "On any port. Empty means any app. The app shows in the first data of a connection, which waits until the policies have decided",
+        },
         {
           key: "action",
           label: "Action",
