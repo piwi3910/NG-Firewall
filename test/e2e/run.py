@@ -42,14 +42,17 @@ def spawn(cmd, ns, name):
 
 
 class Unix(http.client.HTTPConnection):
+    run = "run"
+
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.settimeout(60)
-        self.sock.connect(f"{tmp}/run/api.sock")
+        self.sock.connect(f"{tmp}/{self.run}/api.sock")
 
 
-def api(method, path, body=None, want=(200, 204)):
+def api(method, path, body=None, want=(200, 204), run="run"):
     c = Unix("ngfw")
+    c.run = run
     c.request(method, "/api/v1" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
     r = c.getresponse()
     data = r.read()
@@ -139,7 +142,7 @@ def has_flowtable():
 
 
 # ---- the network ----
-NS = ["fw", "wan", "lan", "guest", "road"]
+NS = ["fw", "wan", "lan", "guest", "road", "branch", "office"]
 
 
 def setup():
@@ -175,6 +178,13 @@ def setup():
     sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.netfilter.nf_conntrack_acct=1", "fw")
     for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
         listen(ns, port, f"listen-{ns}-{port}")
+
+
+def start_branch():
+    p = spawn([args.ngfwd, "-state", f"{tmp}/state2", "-run", f"{tmp}/run2", "-root", f"{tmp}/root2", "-listen", ":443",
+               "-services=false", "-fast-path=false", "-ports", "bwan,blan"], "branch", "ngfwd-branch")
+    wait(lambda: ready("run2"), "the branch", 60)
+    return p
 
 
 def start(fast):
@@ -405,6 +415,64 @@ def t_users():
     commit(gone)
 
 
+def t_central():
+    "a server manages another firewall, which keeps working without it"
+    global fwd
+    sh("ip link add bwan netns branch type veth peer name tobranch netns wan")
+    sh("ip link add blan netns branch type veth peer name eth0 netns office")
+    for ns, dev, addr in [("wan", "tobranch", "192.0.2.1/24"), ("branch", "bwan", "192.0.2.2/24"), ("branch", "blan", "192.168.50.1/24"), ("office", "eth0", "192.168.50.10/24")]:
+        sh(f"ip addr add {addr} dev {dev}", ns)
+        sh(f"ip link set {dev} up", ns)
+    sh("ip route add default via 192.0.2.1", "branch")
+    sh("ip route add default via 192.168.50.1", "office")
+    for ns in ("wan", "branch"):
+        sh("sysctl -qw net.ipv4.ip_forward=1", ns)
+    branch = start_branch()
+    try:
+        assert reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the branch does not work by itself"
+
+        def serve(c):
+            c["central"] = {"role": "server", "addresses": ["203.0.113.2"], "shared": [{"name": "all", "all": True, "config": {
+                "policies": [{"name": "no-web", "from": "inside", "to": "outside", "services": ["http"], "action": "reject"}]}}]}
+        commit(serve)
+        code = api("POST", "/central/invitations", {"name": "branch"})["code"]
+        api("POST", "/central/join", {"code": code}, want=(422,), run="run2")  # the zone does not let it in yet
+        commit(lambda c: c["zones"][0].update(access=(c["zones"][0].get("access") or []) + ["central"]))
+        wait(lambda: reaches("branch", "203.0.113.2", 8444), "the server")
+        assert not reaches("branch", "203.0.113.2", 443), "central access opened the web interface too"
+        api("POST", "/central/join", {"code": code}, run="run2")
+
+        def branch_state():
+            return api("GET", "/status/central")["firewalls"][0]
+        wait(lambda: branch_state()["inSync"], "the shared policy", 30)
+        assert not reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the shared policy is not in force"
+        assert reaches("lan", "203.0.113.1"), "it is in force on the server too"
+        there = api("GET", "/central/firewalls/branch/api/config/running")
+        assert there["central"]["name"] == "branch" and there["policies"][0]["name"] == "no-web", there["policies"]
+
+        # Nothing depends on the server.
+        fwd.kill()
+        fwd.wait()
+        branch.kill()
+        branch.wait()
+        sh("nft flush ruleset", "branch")
+        branch = start_branch()
+        assert not reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the branch needs the server"
+        d = api("GET", "/config/draft", run="run2")
+        d["config"]["policies"].pop(0)
+        api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]}, want=(409,), run="run2")
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        wait(lambda: branch_state()["connected"], "the branch to come back", 60)
+        commit(lambda c: c["central"]["shared"][0]["config"]["policies"][0].update(services=["ping"]))
+        wait(lambda: reaches("office", "198.51.100.7") and not pings("office", "198.51.100.7"), "the new policy", 30)
+    finally:
+        branch.terminate()
+
+        def undo(c):
+            c.pop("central", None)
+            c["zones"][0]["access"] = [a for a in c["zones"][0].get("access") or [] if a != "central"]
+        commit(undo)
 def t_bastion():
     "users sign in to the SSH bastion and reach only their servers, which are recorded"
     d = f"{tmp}/ssh"
@@ -1685,9 +1753,9 @@ def speed():
     print("\n" + sh("suricata --build-info | grep -E 'Hyperscan|^Features|version'").stdout)
 
 
-def ready():
+def ready(run="run"):
     try:
-        api("GET", "/status")
+        api("GET", "/status", run=run)
         return True
     except Exception:
         return False
@@ -1735,7 +1803,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "echo", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "echo", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

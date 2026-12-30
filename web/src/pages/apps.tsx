@@ -3,6 +3,7 @@ import { useState } from "react";
 import { client, type Config, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Field } from "../form";
+import { scope } from "../scope";
 import { Cell, Panel, Table } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
 import { Section } from "./system";
@@ -49,7 +50,8 @@ export function Apps() {
           { key: "domains", label: "Domains", type: "list", placeholder: "erp.example.com", help: "Names of its servers. Names below them count too" },
         ]}
       />
-      {data && (
+      {/* Each firewall decides this for itself, because it costs time for every connection. */}
+      {data && scope.kind !== "shared" && (
         <div className="mt-6">
           <Section part={{ key: "system", title: "Recognition", fields: always }} config={data.config} look="plain" />
         </div>

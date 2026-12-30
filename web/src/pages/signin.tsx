@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, type Config, client, take } from "../api";
+import { ApiError, type Config, home, take } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice } from "../ui";
 
@@ -19,11 +19,11 @@ function refusal() {
 
 export function SignIn() {
   const cache = useQueryClient();
-  const setup = useQuery({ queryKey: ["setup"], queryFn: () => take(client.GET("/setup")), retry: 2 });
+  const setup = useQuery({ queryKey: ["setup"], queryFn: () => take(home.GET("/setup")), retry: 2 });
   const [item, setItem] = useState<Item>({ username: "admin" });
   const [error, setError] = useState(refusal);
   const [needsCode, setNeedsCode] = useState(false);
-  const outside = useQuery({ queryKey: ["sign-in"], queryFn: () => take(client.GET("/sign-in")) });
+  const outside = useQuery({ queryKey: ["sign-in"], queryFn: () => take(home.GET("/sign-in")) });
   const [busy, setBusy] = useState(false);
   const first = setup.data?.required === true;
   const fields: Field[] = first
@@ -43,8 +43,8 @@ export function SignIn() {
     if (first && value("password") !== value("again")) return setError("The passwords differ");
     setBusy(true);
     try {
-      if (first) await take(client.POST("/setup", { body: { code: value("code"), password: value("password") } }));
-      const session = await take(client.POST("/session", { body: { username: first ? "admin" : value("username"), password: value("password"), code: value("code") || undefined } }));
+      if (first) await take(home.POST("/setup", { body: { code: value("code"), password: value("password") } }));
+      const session = await take(home.POST("/session", { body: { username: first ? "admin" : value("username"), password: value("password"), code: value("code") || undefined } }));
       const { token: _, ...rest } = session;
       history.replaceState(null, "", location.pathname);
       cache.setQueryData(["session"], rest);

@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -247,5 +249,53 @@ func TestFollowersSeeWhatIsInForce(t *testing.T) {
 	d = rename(t, e, "other")
 	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); !errors.Is(err, f.err) {
 		t.Errorf("got %v", err)
+	}
+}
+
+// A draft that misses a change would undo it with the next commit.
+func TestDraftKeepsUpWithChangeAfterAStop(t *testing.T) {
+	domain := func(c *model.Config) error { c.Dns.Domain = model.Ptr("new.example"); return nil }
+	for _, confirm := range []time.Duration{0, time.Hour} {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "draft.json")
+		e := open(t, dir, &fakeSystem{})
+		rename(t, e, "edge")
+		before, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := e.Change(t.Context(), "server", "", confirm, domain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if confirm > 0 {
+			if _, err := e.ConfirmVersion(v.Version); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The power went after the state was saved, but before the draft was.
+		if err := os.WriteFile(file, before, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 { // and once more, to see that it is not done twice
+			e = open(t, dir, &fakeSystem{})
+			d := e.Draft()
+			if model.Str(d.Config.Dns.Domain) != "new.example" || d.Config.System.Hostname != "edge" {
+				t.Errorf("confirm %v: the draft has domain %q, name %q", confirm, model.Str(d.Config.Dns.Domain), d.Config.System.Hostname)
+			}
+			d.Config.Dns.Domain = model.Ptr("later.example")
+			if _, err := e.SetDraft(d.Revision, d.Config); err != nil {
+				t.Fatal(err)
+			}
+			e = open(t, dir, &fakeSystem{})
+			if got := model.Str(e.Draft().Config.Dns.Domain); got != "later.example" {
+				t.Errorf("an old draft came back: %q", got)
+			}
+			d = e.Draft()
+			d.Config.Dns.Domain = model.Ptr("new.example")
+			if _, err := e.SetDraft(d.Revision, d.Config); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }

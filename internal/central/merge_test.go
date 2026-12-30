@@ -1,0 +1,193 @@
+package central
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// written makes a configuration from text, on top of a new firewall.
+func written(t *testing.T, commands ...string) model.Config {
+	t.Helper()
+	tr, err := conf.ToTree(engine.FirstConfig([]string{"a0", "b0"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range commands {
+		ws, err := conf.Split(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := conf.Set(tr, ws); err != nil {
+			t.Fatalf("%s: %v", c, err)
+		}
+	}
+	c, err := conf.FromTree(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return model.Clone(c)
+}
+
+func names(ps []api.Policy) string {
+	var out []string
+	for _, p := range ps {
+		out = append(out, p.Name)
+	}
+	return strings.Join(out, " ")
+}
+
+func bundle(t *testing.T, commands ...string) Bundle {
+	t.Helper()
+	b, err := build(written(t, commands...), 7, "dubai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As it arrives.
+	j, _ := json.Marshal(b)
+	var out Bundle
+	if err := json.Unmarshal(j, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func put(t *testing.T, b Bundle, c model.Config, old []Placed) (model.Config, []Placed) {
+	t.Helper()
+	out, placed, err := b.put(c, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, _ := json.Marshal(placed) // as it is stored
+	var stored []Placed
+	if err := json.Unmarshal(j, &stored); err != nil {
+		t.Fatal(err)
+	}
+	return out, stored
+}
+
+func same(t *testing.T, what string, a, b model.Config) {
+	t.Helper()
+	if d := model.Diff(a, b); len(d) > 0 {
+		t.Errorf("%s: %+v", what, d)
+	}
+}
+
+const (
+	shared   = "central shared all all config "
+	second   = "central shared second firewall dubai config "
+	defaults = "central shared soft all on-conflict local config "
+)
+
+func TestCentralWinsAndLeavesNoTrace(t *testing.T) {
+	local := written(t, "policy web from inside to outside action deny", "policy late from inside to outside action deny",
+		"dns domain old.example", "address office value 10.0.0.1")
+	b := bundle(t, shared+"policy web from inside to outside action allow", shared+"policy first from inside to outside action deny",
+		shared+"dns domain new.example", shared+"address office value 10.9.9.9", shared+"address extra value 10.1.1.1",
+		"central shared other config dns domain other.example")
+	got, placed := put(t, b, local, nil)
+	if n := names(got.Policies); n != "web first inside-to-internet late" {
+		t.Errorf("order: %s", n)
+	}
+	if got.Policies[0].Action != api.PolicyActionAllow || *got.Dns.Domain != "new.example" || (*got.Addresses[0].Values)[0] != "10.9.9.9" {
+		t.Errorf("the server did not win: %+v", got)
+	}
+	if len(got.Dns.Forwarders) != 2 {
+		t.Error("something the server does not mention is gone")
+	}
+	again, _ := put(t, b, got, placed)
+	same(t, "doing it twice", got, again)
+	back, _ := put(t, bundle(t), got, placed)
+	same(t, "taking it away", local, back)
+	if n := names(back.Policies); n != "inside-to-internet web late" {
+		t.Errorf("order after taking it away: %s", n)
+	}
+
+	if d, _ := b.broken(got, placed); len(d) > 0 {
+		t.Errorf("untouched, yet %+v", d)
+	}
+	for _, change := range []func(c *model.Config){
+		func(c *model.Config) { c.Policies[0].Action = api.PolicyActionDeny },
+		func(c *model.Config) { c.Policies = c.Policies[1:] },
+		func(c *model.Config) {
+			c.Policies = slices.Insert(c.Policies, 0, api.Policy{Name: "sneaky", From: "inside", To: "outside", Action: "allow"})
+		},
+		func(c *model.Config) { c.Dns.Domain = nil },
+	} {
+		c := model.Clone(got)
+		change(&c)
+		if d, _ := b.broken(c, placed); len(d) == 0 {
+			t.Errorf("a change of what the server insists on was not noticed: %s", names(c.Policies))
+		}
+	}
+	c := model.Clone(got)
+	c.Policies = append(c.Policies, api.Policy{Name: "own", From: "inside", To: "outside", Action: "allow"})
+	c.Dns.Forwarders = []string{"8.8.8.8"}
+	if d, _ := b.broken(c, placed); len(d) > 0 {
+		t.Errorf("own settings are refused: %+v", d)
+	}
+}
+
+func TestDefaultsGiveWay(t *testing.T) {
+	local := written(t, "policy web from inside to outside action deny")
+	b := bundle(t, defaults+"policy web from inside to outside action allow", defaults+"policy last from inside to outside action deny", defaults+"dns domain soft.example", defaults+"address office value 10.0.0.1")
+	got, placed := put(t, b, local, nil)
+	if n := names(got.Policies); n != "inside-to-internet web last" || got.Policies[1].Action != api.PolicyActionDeny {
+		t.Errorf("order: %s", n)
+	}
+	if *got.Dns.Domain != "home.arpa" {
+		t.Error("a default replaced a setting of the firewall")
+	}
+	got.Addresses[0].Values = &[]string{"10.5.5.5"}
+	if d, _ := b.broken(got, placed); len(d) > 0 {
+		t.Errorf("a default cannot be changed: %+v", d)
+	}
+	next, _ := put(t, bundle(t), got, placed)
+	if len(next.Addresses) != 1 || (*next.Addresses[0].Values)[0] != "10.5.5.5" || names(next.Policies) != "inside-to-internet web" {
+		t.Errorf("after taking the defaults away: %+v", next)
+	}
+}
+
+func TestFirstSharedConfigurationCounts(t *testing.T) {
+	b := bundle(t, shared+"policy a from x to y action allow", shared+"address n value 10.0.0.1", second+"policy b from x to y action allow", second+"address n value 10.0.0.2", second+"dns domain second.example")
+	got, _ := put(t, b, written(t), nil)
+	if names(got.Policies) != "a b inside-to-internet" || (*got.Addresses[0].Values)[0] != "10.0.0.1" || *got.Dns.Domain != "second.example" {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestSignature(t *testing.T) {
+	id, err := loadIdentity(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _ := loadIdentity(t.TempDir())
+	s, err := bundle(t, shared+"dns domain x.example").sign(id.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.open(id.Fingerprint, "dubai"); err != nil {
+		t.Error(err)
+	}
+	if _, err := s.open(other.Fingerprint, "dubai"); err == nil {
+		t.Error("another key was accepted")
+	}
+	if _, err := s.open(id.Fingerprint, "paris"); err == nil {
+		t.Error("the bundle of another firewall was accepted")
+	}
+	s.Payload = []byte(strings.Replace(string(s.Payload), "x.example", "y.example", 1))
+	if _, err := s.open(id.Fingerprint, "dubai"); err == nil {
+		t.Error("a changed bundle was accepted")
+	}
+	newer := bundle(t)
+	newer.Enforced["dns"] = conf.Tree{"magic": true}
+	if err := newer.known(); err == nil {
+		t.Error("a setting this software does not know was ignored")
+	}
+}
