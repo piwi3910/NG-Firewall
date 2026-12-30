@@ -32,6 +32,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
+	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
@@ -63,6 +64,8 @@ type Server struct {
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
 	telemetry  *telemetry.Manager
+	// Threats keeps what threat blocking stopped.
+	Threats *threats.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.

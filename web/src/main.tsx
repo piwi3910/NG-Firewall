@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldBan, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -27,6 +27,7 @@ import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
+import { Threats } from "./pages/threats";
 import { scope } from "./scope";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
@@ -42,6 +43,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true },
   { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true },
+  { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true },
   { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates /> },

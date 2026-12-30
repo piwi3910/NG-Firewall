@@ -14,6 +14,8 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 // The parts of linux/netfilter/nfnetlink_log.h that are needed here.
@@ -188,6 +190,18 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	w := strings.Fields(prefix)
 	c, ok := parse(payload)
 	if len(w) != 3 || !ok {
+		return
+	}
+	if w[0] == render.ThreatPrefix {
+		e := event(api.EventKindThreat, api.EventActionBlock, time.Now(), c)
+		e.In, e.List, e.Listed = optional(in), optional(w[1]), model.Ptr(api.EventListedSource)
+		if w[2] == "out" {
+			e.Listed = model.Ptr(api.EventListedDestination)
+		}
+		l.Add(e)
+		if l.Threat != nil {
+			l.Threat(e)
+		}
 		return
 	}
 	policy := w[1]

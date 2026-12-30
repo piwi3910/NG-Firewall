@@ -199,6 +199,7 @@ can use them.
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
@@ -285,6 +286,41 @@ the connection takes the fast path like any other.
 The list is in `internal/apps`. The domains come from
 [domain-list-community](https://github.com/v2fly/domain-list-community) (MIT). To
 bring them up to date, run `internal/apps/update.sh`.
+
+## Threat blocking
+
+Drops traffic from and to addresses on lists of attackers and criminals, before
+any policy looks at it. It is off until you choose lists:
+
+```
+fw# set address drop type feed catalog spamhaus-drop
+fw# set address attackers type feed catalog dshield
+fw# set threat-blocking enabled zone outside list drop list attackers
+fw# commit
+fw> show threats
+fw> show log threat
+```
+
+- `show threat-feeds` describes the ready-made lists, who makes them and their
+  terms. The firewall downloads them from their makers, not more often than they
+  allow. Any other list with one address per line works too, with `url` instead of
+  `catalog`, and so do dynamic objects.
+- A list is an address object, so policies can use it as well. `tor-exits` is
+  meant for that: it is not dangerous as such.
+- Senders are judged in the zones you name, where the internet comes in.
+  Elsewhere the destination counts. A device inside that tries to reach a listed
+  address shows up in `show threats` and raises an alert, because it may be
+  infected.
+- Private addresses are never blocked here, whatever a list says. Use
+  `exception` for other addresses to leave alone.
+- When a list gains an address, connections with it end.
+- The driver of the network card drops listed senders before the kernel spends
+  time on them (XDP), if the driver can and everything on that port is in the
+  zones you named. Otherwise the firewall rules do it. `show threats` tells
+  which. A card may lose its link for a moment when this starts.
+  `set threat-blocking early-drop off` avoids the driver.
+- Each sender and each pair of device and destination is logged once a minute at
+  most. The counts have every packet.
 
 ## Intrusion prevention, modules and containers
 

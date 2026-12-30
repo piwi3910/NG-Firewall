@@ -3,6 +3,7 @@ module github.com/piwi3910/NG-Firewall
 go 1.27.5
 
 require (
+	github.com/cilium/ebpf v0.22.0
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/crewjam/saml v0.6.5
 	github.com/go-acme/lego/v5 v5.10.3

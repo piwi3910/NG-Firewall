@@ -1150,6 +1150,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/threat-feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ready-made lists of dangerous addresses that feed objects can name */
+        get: operations["getThreatFeeds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/threats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What threat blocking stopped */
+        get: operations["getThreatStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/ips": {
         parameters: {
             query?: never;
@@ -1738,10 +1772,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+         * @description Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "system";
+        EventKind: "policy" | "ips" | "threat" | "system";
         Event: {
             /** Format: int64 */
             id: number;
@@ -1778,6 +1812,13 @@ export interface components {
             decryption?: components["schemas"]["DecryptionResult"];
             /** @description Why the connection was not decrypted */
             decryptionReason?: string;
+            /** @description Address object of threat blocking that has the address */
+            list?: string;
+            /**
+             * @description Which of the two addresses is on the list
+             * @enum {string}
+             */
+            listed?: "source" | "destination";
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
@@ -1829,6 +1870,73 @@ export interface components {
             fingerprint: string;
             /** Format: date-time */
             expires: string;
+        };
+        ThreatFeed: {
+            /** @description What a feed object calls it */
+            name: string;
+            title: string;
+            description: string;
+            /** @description Web page with the terms of use */
+            terms: string;
+            /** @description Whose work it is and how it may be used */
+            credit: string;
+            /** @description The shortest time between downloads that its maker allows */
+            updateMinutes: number;
+            /** @description Suited for blocking on most networks */
+            advised?: boolean;
+        };
+        ThreatStatus: {
+            active: boolean;
+            lists: components["schemas"]["ThreatListStatus"][];
+            /** @description The last 24 hours, oldest first */
+            hours: components["schemas"]["ThreatHour"][];
+            /** @description Devices inside that tried to reach a listed address in the last seven days, the latest first */
+            devices: components["schemas"]["ThreatDevice"][];
+            /** @description Physical ports of the zones where the internet comes in */
+            ports: components["schemas"]["ThreatPort"][];
+        };
+        ThreatListStatus: {
+            name: string;
+            entries: number;
+            /** Format: date-time */
+            updated?: string;
+            /** @description Why the last download failed */
+            error?: string;
+            /**
+             * Format: int64
+             * @description Packets from listed addresses stopped in the last seven days
+             */
+            packetsIn: number;
+            /**
+             * Format: int64
+             * @description Packets to listed addresses stopped in the last seven days
+             */
+            packetsOut: number;
+        };
+        ThreatHour: {
+            /** Format: date-time */
+            time: string;
+            /** Format: int64 */
+            packetsIn: number;
+            /** Format: int64 */
+            packetsOut: number;
+        };
+        ThreatDevice: {
+            address: string;
+            /** @description Listed address it tried last */
+            destination: string;
+            list: string;
+            /** @description Attempts that were logged. Each destination counts once a minute at most */
+            attempts: number;
+            /** Format: date-time */
+            last: string;
+        };
+        ThreatPort: {
+            name: string;
+            /** @description The driver of the network card drops the packets */
+            early: boolean;
+            /** @description Why the firewall rules drop them instead */
+            reason?: string;
         };
         /** @enum {string} */
         IpsSeverity: "critical" | "major" | "minor" | "informational";
@@ -2033,6 +2141,7 @@ export interface components {
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
             decryption?: components["schemas"]["Decryption"];
+            threatBlocking?: components["schemas"]["ThreatBlocking"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -2613,6 +2722,11 @@ export interface components {
             members?: string[];
             /** @description Address of a feed. One host, network or range per line */
             url?: string;
+            /**
+             * @description Ready-made feed to use instead of a url. The command show threat-feeds describes them
+             * @enum {string}
+             */
+            catalog?: "spamhaus-drop" | "dshield" | "ipsum" | "tor-exits";
             /** @description How often to update a dns or feed object */
             refreshMinutes?: number;
         };
@@ -3199,9 +3313,10 @@ export interface components {
              * @description What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
              *     a configuration that could not be applied, service is a service that stopped, commit is a new
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
-             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+             *     threat is a device inside that tries to reach a dangerous address
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "threat")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -3228,6 +3343,25 @@ export interface components {
             password?: string;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        /**
+         * @description Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+         *     never blocked here
+         */
+        ThreatBlocking: {
+            /** @description Block the lists */
+            enabled?: boolean;
+            /** @description Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses */
+            zones?: string[];
+            /** @description Address objects to block, such as feeds */
+            lists?: string[];
+            /** @description Address objects that are never blocked here, also when a list has them. Policies still decide about them */
+            exceptions?: string[];
+            /**
+             * @description Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+             * @enum {string}
+             */
+            earlyDrop?: "auto" | "off";
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
@@ -5190,6 +5324,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContainerStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getThreatFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatFeed"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getThreatStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatStatus"];
                 };
             };
             default: components["responses"]["Error"];

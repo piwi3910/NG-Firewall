@@ -159,6 +159,14 @@ func line(e api.Event) string {
 	if e.Kind == api.EventKindSystem {
 		return at + " " + or(e.Text, "")
 	}
+	if e.Kind == api.EventKindThreat {
+		listed := ""
+		if e.Listed != nil {
+			listed = string(*e.Listed)
+		}
+		return fmt.Sprintf("%s %-6s %s %s > %s list=%s listed=%s %s", at, "block", or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort),
+			or(e.List, "?"), listed, or(e.In, "-"))
+	}
 	action := ""
 	if e.Action != nil {
 		action = string(*e.Action)
@@ -195,10 +203,10 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "system"})
+		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "system"})
 		switch {
 		case err != nil && q.Search != nil:
-			return errors.New("use: show log [follow] [ips|policy|system] [<text>]")
+			return errors.New("use: show log [follow] [ips|policy|threat|system] [<text>]")
 		case err != nil:
 			q.Search = &w
 		case k == "follow":
