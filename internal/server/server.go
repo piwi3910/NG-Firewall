@@ -37,6 +37,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
 
 const maxBody = 16 << 20
@@ -71,6 +72,8 @@ type Server struct {
 	telemetry  *telemetry.Manager
 	// Threats keeps what threat blocking stopped.
 	Threats *threats.Manager
+	// WebFirewall knows what happens to requests for published services.
+	WebFirewall *webfirewall.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.

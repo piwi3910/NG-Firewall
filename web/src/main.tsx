@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -33,6 +33,7 @@ import { Updates } from "./pages/updates";
 import { scope } from "./scope";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
+import { WebFirewall } from "./pages/webfirewall";
 import { applyTheme, useTheme } from "./theme";
 import { Button, IconButton, PageHead } from "./ui";
 
@@ -48,6 +49,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true },
   { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },
+  { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall /> },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates /> },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },

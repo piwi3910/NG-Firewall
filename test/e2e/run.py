@@ -1996,6 +1996,74 @@ def t_published():
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
 
+def t_webfirewall():
+    "attacks on a published service are stopped, normal requests arrive, and the service survives without the inspection"
+    web = web_server("lan", 8081, "one")
+    base = {"mode": "http", "from": ["outside"], "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}
+    def publish(c):
+        c["publishedServices"] = [
+            {**base, "name": "shop", "port": 80, "hostNames": ["shop.test"], "protection": {"mode": "block"}},
+            {**base, "name": "watched", "port": 80, "hostNames": ["watched.test"], "protection": {"mode": "detect"}},
+            {**base, "name": "open", "port": 80, "hostNames": ["open.test"]}]
+    commit(publish)
+    os.makedirs(f"{tmp}/root/run/ngfw-webfirewall", exist_ok=True)
+    def inspect():
+        p = spawn([f"{bins}/ngfw-webfirewall", "-config", f"{tmp}/root/etc/ngfw/generated/webfirewall.json", "-socket", f"{tmp}/root/run/ngfw-webfirewall/control.sock"], "fw", "webfirewall")
+        wait(lambda: api("GET", "/status/web-firewall")["running"], "the inspection", 30)
+        return p
+    inspection = inspect()
+    proxy, _ = start_proxy()
+    get = lambda host, path="/", **h: fetch("wan", "http://80" + path, host, "203.0.113.2", h)
+    attack = "/item?id=1%27%20UNION%20SELECT%20password%20FROM%20users%20--%20"
+    count = lambda n: next(x for x in api("GET", "/status/web-firewall")["services"] if x["name"] == n)
+    try:
+        # The server sees the same as without the inspection. A visitor cannot
+        # choose the service or the address.
+        for host in ("shop.test", "open.test"):
+            status, _, body = get(host, "/a%2Fb?x=1&y", **{"X-Ngfw-Service": "open", "X-Ngfw-Source": "6.6.6.6", "X-Forwarded-For": "6.6.6.6"})
+            assert status == 200, (host, status, body)
+            got = json.loads(body); h = {k.lower(): v for k, v in got["headers"].items()}
+            assert got["path"] == "/a%2Fb?x=1&y" and h["host"] == host and h["x-forwarded-for"] == "203.0.113.1" and h["x-forwarded-proto"] == "http" and not [k for k in h if "ngfw" in k], got
+        assert get("open.test", attack)[0] == 200 and get("watched.test", attack)[0] == 200
+        status, _, body = get("shop.test", attack)
+        assert status == 403 and "Reference: " in body, (status, body)
+        e = wait(lambda: next(iter(api("GET", "/events?kind=web&search=" + body.split()[-1])), None), "the log entry")
+        assert (e["action"], e["service"], e["source"], e["request"], e["serverName"]) == ("block", "shop", "203.0.113.1", "GET /item", "shop.test"), e
+        assert "id" in [f.get("field") for f in e["findings"]] and "password" not in json.dumps(e), e
+        assert wait(lambda: [x["action"] for x in api("GET", "/events?kind=web&search=watched")], "an alert") == ["alert"]
+        assert (count("shop")["blocked"], count("watched")["blocked"], count("watched")["suspicious"]) == (1, 0, 1)
+        assert not any(reaches("wan", "203.0.113.2", p, timeout=1) for p in (28004, 28005)), "the inspection is open to everyone"
+
+        # An exception for this field lets the request through, without a restart.
+        def allow(c):
+            c["publishedServices"][0]["protection"]["exceptions"] = [{"name": "id", "field": "id", "path": "/item"}]
+        commit(allow)
+        inspection.send_signal(signal.SIGHUP)
+        wait(lambda: get("shop.test", attack)[0] == 200, "the exception")
+        assert get("shop.test", attack.replace("/item", "/other"))[0] == 403
+        assert count("watched")["inspected"] == 1, "the other service started again"
+
+        # Without the inspection visitors still get their answers, unless that
+        # is not wanted.
+        inspection.kill(); inspection.wait()
+        for _ in range(5):
+            assert get("shop.test")[0] == 200, "the service is gone too"
+        inspection = inspect()
+        wait(lambda: get("shop.test", attack.replace("/item", "/other"))[0] == 403, "the inspection to come back")
+        commit(lambda c: c.update(webFirewall={"onFailure": "deny"}))
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        wait(lambda: get("shop.test")[0] == 200, "the inspection")
+        inspection.kill(); inspection.wait()
+        assert get("shop.test")[0] in (502, 503) and get("open.test")[0] == 200
+    finally:
+        proxy.terminate(); proxy.wait(); web.terminate()
+        if inspection.poll() is None:
+            inspection.terminate()
+    commit(lambda c: (c.pop("publishedServices"), c.pop("webFirewall")))
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/webfirewall.json")
+    assert not api("GET", "/status/web-firewall")["running"]
+
+
 def measure(what, streams=(1, 8), seconds=5, engine=None):
     """Prints the speed, and with an engine what it did for that."""
     row = [what]
@@ -2088,7 +2156,7 @@ try:
         if only and t is not t_basic and name[2:] not in only:
             continue
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
-        missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
@@ -2114,7 +2182,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "echo", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "ngfwd-branch", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

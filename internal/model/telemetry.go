@@ -19,7 +19,7 @@ func LogKinds(d api.LogServer) []api.LogKind {
 	if k := List(d.Kinds); len(k) > 0 {
 		return k
 	}
-	return []api.LogKind{api.LogKindPolicy, api.LogKindIps, api.LogKindSystem, api.LogKindAudit}
+	return []api.LogKind{api.LogKindPolicy, api.LogKindIps, api.LogKindWeb, api.LogKindSystem, api.LogKindAudit}
 }
 
 // LogPort is the port of a log server.

@@ -41,6 +41,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
 
 var version = "development"
@@ -108,10 +109,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	helper := assistant.New(o.state)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names, cen, tele, helper, updates)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, web, names, cen, tele, helper, updates)
 	if err != nil {
 		return err
 	}
@@ -145,7 +147,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	decisions.OnAdd = tele.Event
 	decisions.App = names.Name
-	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption = mon, mods, signatures, decisions, ssh, decryption
+	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, mods, signatures, decisions, ssh, decryption, web
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
@@ -199,6 +201,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
+	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {

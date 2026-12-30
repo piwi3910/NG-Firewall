@@ -97,6 +97,7 @@ var features = []func(v *checker){
 	(*checker).containers,
 	(*checker).published,
 	(*checker).assistant,
+	(*checker).webFirewall,
 	(*checker).telemetry,
 	(*checker).vrfs,
 	(*checker).vrfNat,

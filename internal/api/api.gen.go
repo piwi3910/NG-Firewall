@@ -571,6 +571,7 @@ const (
 	EventKindPolicy EventKind = "policy"
 	EventKindSystem EventKind = "system"
 	EventKindThreat EventKind = "threat"
+	EventKindWeb    EventKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
@@ -583,6 +584,8 @@ func (e EventKind) Valid() bool {
 	case EventKindSystem:
 		return true
 	case EventKindThreat:
+		return true
+	case EventKindWeb:
 		return true
 	default:
 		return false
@@ -905,6 +908,7 @@ const (
 	LogKindIps        LogKind = "ips"
 	LogKindPolicy     LogKind = "policy"
 	LogKindSystem     LogKind = "system"
+	LogKindWeb        LogKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the LogKind enum.
@@ -919,6 +923,8 @@ func (e LogKind) Valid() bool {
 	case LogKindPolicy:
 		return true
 	case LogKindSystem:
+		return true
+	case LogKindWeb:
 		return true
 	default:
 		return false
@@ -1462,6 +1468,90 @@ func (e UpdateStatusJobStep) Valid() bool {
 	case UpdateStatusJobStepInstalling:
 		return true
 	case UpdateStatusJobStepRestarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFindingPlace.
+const (
+	WebFindingPlaceBody      WebFindingPlace = "body"
+	WebFindingPlaceCookie    WebFindingPlace = "cookie"
+	WebFindingPlaceHeader    WebFindingPlace = "header"
+	WebFindingPlaceParameter WebFindingPlace = "parameter"
+	WebFindingPlacePath      WebFindingPlace = "path"
+	WebFindingPlaceRequest   WebFindingPlace = "request"
+)
+
+// Valid indicates whether the value is a known member of the WebFindingPlace enum.
+func (e WebFindingPlace) Valid() bool {
+	switch e {
+	case WebFindingPlaceBody:
+		return true
+	case WebFindingPlaceCookie:
+		return true
+	case WebFindingPlaceHeader:
+		return true
+	case WebFindingPlaceParameter:
+		return true
+	case WebFindingPlacePath:
+		return true
+	case WebFindingPlaceRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallOnFailure.
+const (
+	WebFirewallOnFailureAllow WebFirewallOnFailure = "allow"
+	WebFirewallOnFailureDeny  WebFirewallOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallOnFailure enum.
+func (e WebFirewallOnFailure) Valid() bool {
+	switch e {
+	case WebFirewallOnFailureAllow:
+		return true
+	case WebFirewallOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallApp.
+const (
+	WebFirewallAppNextcloud WebFirewallApp = "nextcloud"
+	WebFirewallAppWordpress WebFirewallApp = "wordpress"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallApp enum.
+func (e WebFirewallApp) Valid() bool {
+	switch e {
+	case WebFirewallAppNextcloud:
+		return true
+	case WebFirewallAppWordpress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallMode.
+const (
+	WebFirewallModeBlock  WebFirewallMode = "block"
+	WebFirewallModeDetect WebFirewallMode = "detect"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallMode enum.
+func (e WebFirewallMode) Valid() bool {
+	switch e {
+	case WebFirewallModeBlock:
+		return true
+	case WebFirewallModeDetect:
 		return true
 	default:
 		return false
@@ -2254,6 +2344,9 @@ type Config struct {
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
 
+	// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+	WebFirewall *WebFirewall `json:"webFirewall,omitempty"`
+
 	// Zones Groups of interfaces with the same level of trust
 	Zones []Zone `json:"zones"`
 }
@@ -2755,12 +2848,15 @@ type Event struct {
 	DecryptionReason *string `json:"decryptionReason,omitempty"`
 	Destination      *string `json:"destination,omitempty"`
 	DestinationPort  *int    `json:"destinationPort,omitempty"`
-	Id               int64   `json:"id"`
+
+	// Findings Everything suspicious in the request, the worst first. The first is also the signature
+	Findings *[]WebFinding `json:"findings,omitempty"`
+	Id       int64         `json:"id"`
 
 	// In Interface where the traffic came in
 	In *string `json:"in,omitempty"`
 
-	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
+	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
 
 	// List Address object of threat blocking that has the address
@@ -2779,9 +2875,18 @@ type Event struct {
 	Policy   *string `json:"policy,omitempty"`
 	Protocol *string `json:"protocol,omitempty"`
 
+	// Reference Shown to the visitor whose request was stopped, to find it here
+	Reference *string `json:"reference,omitempty"`
+
+	// Request Method and path of the request, without what comes after the question mark
+	Request *string `json:"request,omitempty"`
+
 	// ServerName Name of the server the client asked for
-	ServerName *string      `json:"serverName,omitempty"`
-	Severity   *IpsSeverity `json:"severity,omitempty"`
+	ServerName *string `json:"serverName,omitempty"`
+
+	// Service Published service that the request was for
+	Service  *string      `json:"service,omitempty"`
+	Severity *IpsSeverity `json:"severity,omitempty"`
 
 	// Signature What the signature found
 	Signature   *string `json:"signature,omitempty"`
@@ -2800,7 +2905,7 @@ type EventAction string
 // EventListed Which of the two addresses is on the list
 type EventListed string
 
-// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
+// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 type EventKind string
 
 // FlowCollector defines model for FlowCollector.
@@ -3797,6 +3902,9 @@ type PublishedService struct {
 
 	// Port Port it is offered on
 	Port int `json:"port"`
+
+	// Protection Look for attacks in the requests, such as SQL injection, for https and http
+	Protection *WebFirewallProtection `json:"protection,omitempty"`
 
 	// RedirectHttp Also listen on port 80 and send visitors to https
 	RedirectHttp *bool `json:"redirectHttp,omitempty"`
@@ -4800,6 +4908,97 @@ type Vrf struct {
 	Routing *Routing `json:"routing,omitempty"`
 }
 
+// WebFinding defines model for WebFinding.
+type WebFinding struct {
+	// Category Kind of attack, such as SQL injection
+	Category *string `json:"category,omitempty"`
+
+	// Field Name of the parameter, cookie or header. Its value is never kept, because it can be a password
+	Field   *string `json:"field,omitempty"`
+	Message string  `json:"message"`
+
+	// Place Where in the request
+	Place *WebFindingPlace `json:"place,omitempty"`
+
+	// Rule Number of the rule
+	Rule     int         `json:"rule"`
+	Severity IpsSeverity `json:"severity"`
+}
+
+// WebFindingPlace Where in the request
+type WebFindingPlace string
+
+// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+type WebFirewall struct {
+	// OnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+	OnFailure *WebFirewallOnFailure `json:"onFailure,omitempty"`
+}
+
+// WebFirewallOnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+type WebFirewallOnFailure string
+
+// WebFirewallApp An application whose normal requests look like attacks, and that has ready-made exceptions
+type WebFirewallApp string
+
+// WebFirewallMode Detect only writes to the log what it would stop, block stops it
+type WebFirewallMode string
+
+// WebFirewallProtection Look for attacks in the requests, such as SQL injection, for https and http
+type WebFirewallProtection struct {
+	// Apps Applications that run there, for their ready-made exceptions
+	Apps *[]WebFirewallApp `json:"apps,omitempty"`
+
+	// Exceptions Normal requests that were taken for an attack
+	Exceptions *[]WebFirewallRuleException `json:"exceptions,omitempty"`
+
+	// Level How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1
+	Level *int `json:"level,omitempty"`
+
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode *WebFirewallMode `json:"mode,omitempty"`
+}
+
+// WebFirewallRuleException What to leave alone. Each setting makes the exception smaller, and at least one is needed
+type WebFirewallRuleException struct {
+	// Field Only this parameter, cookie or header. Empty means the whole request
+	Field *string `json:"field,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Only requests below this path, such as /admin. Empty means all
+	Path *string `json:"path,omitempty"`
+
+	// Rule Number of the rule, from the log. Empty means every rule
+	Rule *int `json:"rule,omitempty"`
+}
+
+// WebFirewallServiceStatus defines model for WebFirewallServiceStatus.
+type WebFirewallServiceStatus struct {
+	// Blocked Requests that were stopped
+	Blocked int64 `json:"blocked"`
+
+	// Inspected Requests since the inspection started
+	Inspected int64 `json:"inspected"`
+
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode WebFirewallMode `json:"mode"`
+	Name string          `json:"name"`
+
+	// Suspicious Requests that looked like an attack
+	Suspicious int64 `json:"suspicious"`
+}
+
+// WebFirewallStatus defines model for WebFirewallStatus.
+type WebFirewallStatus struct {
+	// Rules Version of the OWASP Core Rule Set
+	Rules *string `json:"rules,omitempty"`
+
+	// Running False while no published service in the running configuration uses it
+	Running  bool                       `json:"running"`
+	Services []WebFirewallServiceStatus `json:"services"`
+}
+
 // WireguardPeer defines model for WireguardPeer.
 type WireguardPeer struct {
 	// Description Free text
@@ -5665,6 +5864,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	//
+	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+	GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -7297,6 +7501,21 @@ func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWebFirewallStatus What the web application firewall inspected and stopped
+//
+// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+func (c *Client) GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWebFirewallStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -10273,6 +10492,33 @@ func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetWebFirewallStatusRequest constructs an http.Request for the GetWebFirewallStatus method
+func NewGetWebFirewallStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/web-firewall"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetThreatFeedsRequest constructs an http.Request for the GetThreatFeeds method
 func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
 	var err error
@@ -11737,6 +11983,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+	GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error)
 
 	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -15361,6 +15614,54 @@ func (r GetVpnStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetWebFirewallStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebFirewallStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWebFirewallStatusResponse) GetJSON200() *WebFirewallStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWebFirewallStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWebFirewallStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWebFirewallStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWebFirewallStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWebFirewallStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetThreatFeedsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17355,6 +17656,19 @@ func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+func (c *ClientWithResponses) GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error) {
+	rsp, err := c.GetWebFirewallStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWebFirewallStatusResponse(rsp)
 }
 
 // GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
@@ -20100,6 +20414,39 @@ func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error
 	return response, nil
 }
 
+// ParseGetWebFirewallStatusResponse parses an HTTP response from a GetWebFirewallStatusWithResponse call
+func ParseGetWebFirewallStatusResponse(rsp *http.Response) (*GetWebFirewallStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWebFirewallStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebFirewallStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetThreatFeedsResponse parses an HTTP response from a GetThreatFeedsWithResponse call
 func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -20873,6 +21220,9 @@ type ServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	// (GET /status/web-firewall)
+	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
@@ -22354,6 +22704,20 @@ func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetWebFirewallStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetWebFirewallStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWebFirewallStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetThreatFeeds operation middleware
 func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
 
@@ -22979,6 +23343,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.GetConversation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.ContinueConversation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations/{id}/proposals/{number}/apply", wrapper.ApplyProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/web-firewall", wrapper.GetWebFirewallStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
@@ -25799,6 +26164,44 @@ func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http
 	return err
 }
 
+type GetWebFirewallStatusRequestObject struct {
+}
+
+type GetWebFirewallStatusResponseObject interface {
+	VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error
+}
+
+type GetWebFirewallStatus200JSONResponse WebFirewallStatus
+
+func (response GetWebFirewallStatus200JSONResponse) VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebFirewallStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWebFirewallStatusdefaultJSONResponse) VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetThreatFeedsRequestObject struct {
 }
 
@@ -26702,6 +27105,9 @@ type StrictServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	// (GET /status/web-firewall)
+	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
@@ -28677,6 +29083,30 @@ func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWebFirewallStatus operation middleware
+func (sh *strictHandler) GetWebFirewallStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetWebFirewallStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWebFirewallStatus(ctx, request.(GetWebFirewallStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWebFirewallStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWebFirewallStatusResponseObject); ok {
+		if err := validResponse.VisitGetWebFirewallStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
