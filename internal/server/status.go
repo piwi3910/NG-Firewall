@@ -106,7 +106,11 @@ func (s *Server) GetPolicyStatus(ctx context.Context, _ api.GetPolicyStatusReque
 	c, _ := s.engine.Running()
 	out := api.GetPolicyStatus200JSONResponse{}
 	for _, p := range c.Policies {
-		out = append(out, api.PolicyStatus{Name: p.Name, Matches: matches["policy_"+p.Name]})
+		n := matches["policy_"+p.Name]
+		if s.Decryption != nil {
+			n += s.Decryption.Matches(p.Name)
+		}
+		out = append(out, api.PolicyStatus{Name: p.Name, Matches: n})
 	}
 	return out, nil
 }

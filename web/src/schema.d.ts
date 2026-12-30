@@ -1062,6 +1062,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Measurements in the text format of Prometheus
+         * @description Works with an API token. The role metrics allows this and nothing else.
+         */
+        get: operations["getMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether log servers, flow collectors and OpenTelemetry receive what is sent */
+        get: operations["getTelemetryStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apps": {
         parameters: {
             query?: never;
@@ -1175,6 +1212,77 @@ export interface paths {
         put?: never;
         /** Download new signatures now */
         post: operations["updateSignatures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/decryption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is decrypted, and what refused it */
+        get: operations["getDecryptionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/decryption/learned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget what refused to be decrypted, and try again */
+        delete: operations["forgetRefusals"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decryption/authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The certificate that devices have to trust
+         * @description Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+         */
+        get: operations["getDecryptionAuthority"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decryption/authority/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The certificate as a file for a device */
+        get: operations["downloadDecryptionAuthority"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1485,6 +1593,30 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        TelemetryStatus: {
+            name: string;
+            /** @enum {string} */
+            type: "log-server" | "flow-collector" | "open-telemetry";
+            /**
+             * @description Waiting until there is something to send
+             * @enum {string}
+             */
+            state: "waiting" | "working" | "fault";
+            /**
+             * Format: int64
+             * @description Log entries, flow records or measurements sent since the start of the firewall or the last change of this destination
+             */
+            sent: number;
+            /**
+             * Format: int64
+             * @description Not sent because the destination was away for too long or refused them
+             */
+            lost: number;
+            /** Format: date-time */
+            lastSent?: string;
+            /** @description Why sending fails now */
+            error?: string;
+        };
         AppCatalog: {
             categories: components["schemas"]["AppCategory"][];
             apps: components["schemas"]["AppInfo"][];
@@ -1682,6 +1814,11 @@ export interface components {
              * @enum {string}
              */
             listed?: "source" | "destination";
+            /** @description Name of the server the client asked for */
+            serverName?: string;
+            decryption?: components["schemas"]["DecryptionResult"];
+            /** @description Why the connection was not decrypted */
+            decryptionReason?: string;
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
@@ -1753,6 +1890,51 @@ export interface components {
             early: boolean;
             /** @description Why the firewall rules drop them instead */
             reason?: string;
+        };
+        /**
+         * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+         * @enum {string}
+         */
+        DecryptionResult: "decrypted" | "passed" | "stopped";
+        DecryptionStatus: {
+            /** @description False while no policy in the running configuration decrypts */
+            running: boolean;
+            /** @description Open connections */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Connections decrypted since the start
+             */
+            decrypted: number;
+            /**
+             * Format: int64
+             * @description Connections passed on without being decrypted
+             */
+            passed: number;
+            /**
+             * Format: int64
+             * @description Connections stopped because they could not be decrypted
+             */
+            stopped: number;
+            /** @description What refused to be decrypted, and is left alone for a day */
+            learned: components["schemas"]["DecryptionRefusal"][];
+            authority?: components["schemas"]["DecryptionAuthority"];
+        };
+        DecryptionRefusal: {
+            /** @description Address of the device. Missing when it applies to every device */
+            source?: string;
+            /** @description Name or address of the server */
+            host: string;
+            reason: string;
+            /** Format: date-time */
+            until: string;
+        };
+        DecryptionAuthority: {
+            name: string;
+            /** @description SHA-256 fingerprint of the certificate */
+            fingerprint: string;
+            /** Format: date-time */
+            expires: string;
         };
         /** @enum {string} */
         IpsSeverity: "critical" | "major" | "minor" | "informational";
@@ -1957,6 +2139,7 @@ export interface components {
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
+            decryption?: components["schemas"]["Decryption"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -1975,6 +2158,7 @@ export interface components {
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
+            telemetry?: components["schemas"]["Telemetry"];
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
@@ -2112,11 +2296,11 @@ export interface components {
         };
         /**
          * @description What a user may do. admin does everything, operator does everything except users, sign-in and
-         *     the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-         *     the firewall
+         *     the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+         *     the measurements. Without a role a user cannot manage the firewall
          * @enum {string}
          */
-        Role: "admin" | "operator" | "viewer" | "updater";
+        Role: "admin" | "operator" | "viewer" | "updater" | "metrics";
         User: {
             /** @description Name to sign in with. Letters, digits, dot, dash, underscore and @ */
             name: string;
@@ -2598,6 +2782,8 @@ export interface components {
             /** @description Write a log entry for each new connection */
             log?: boolean;
             ips?: components["schemas"]["IpsMode"];
+            /** @description Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall */
+            decrypt?: boolean;
         };
         SourceNat: {
             name: components["schemas"]["Name"];
@@ -3212,6 +3398,25 @@ export interface components {
             /** @description Signatures to treat differently */
             exceptions?: components["schemas"]["IpsException"][];
         };
+        /** @description Opens encrypted connections for inspection. Policies choose which traffic */
+        Decryption: {
+            /** @description Decrypt the traffic of policies that ask for it. When off, it is inspected as it is */
+            enabled?: boolean;
+            /** @description Sites that are never decrypted. example.com includes every name below it */
+            exceptHosts?: string[];
+            /** @description Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall */
+            exceptAddresses?: string[];
+            /** @description Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have */
+            decryptAll?: boolean;
+            /**
+             * @description What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+            /** @description Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443 */
+            ports?: string[];
+        };
         IpsSource: {
             name: components["schemas"]["Name"];
             /**
@@ -3397,6 +3602,108 @@ export interface components {
             backup?: boolean;
             /** @description Send it no traffic */
             disabled?: boolean;
+        };
+        /** @description Send logs, measurements and flow records to monitoring tools, and answer SNMP */
+        Telemetry: {
+            /** @description Syslog servers that get log entries */
+            logServers?: components["schemas"]["LogServer"][];
+            /** @description Programs that analyse traffic from IPFIX flow records */
+            flowCollectors?: components["schemas"]["FlowCollector"][];
+            openTelemetry?: components["schemas"]["OpenTelemetry"];
+            snmp?: components["schemas"]["Snmp"];
+        };
+        /** @enum {string} */
+        LogKind: "policy" | "ips" | "threat" | "system" | "audit" | "connection";
+        LogServer: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Send nothing */
+            disabled?: boolean;
+            /**
+             * @description Host name or address of the server
+             * @default
+             */
+            host: string;
+            /**
+             * @description Only tls hides the log from others on the way
+             * @default tls
+             * @enum {string}
+             */
+            protocol: "tls" | "tcp" | "udp";
+            /** @description Empty means 6514 for tls, 601 for tcp and 514 for udp */
+            port?: number;
+            /** @description Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
+            certificate?: string;
+            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
+            kinds?: components["schemas"]["LogKind"][];
+        };
+        FlowCollector: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Send nothing */
+            disabled?: boolean;
+            /**
+             * @description Host name or address of the collector
+             * @default
+             */
+            host: string;
+            /** @description UDP port. Empty means 4739 */
+            port?: number;
+        };
+        /** @description Send measurements and logs to an OpenTelemetry collector or a cloud service */
+        OpenTelemetry: {
+            /** @description Send */
+            enabled?: boolean;
+            /** @description Address for OTLP over HTTP without /v1/metrics, such as https://collector.example.com:4318 */
+            url?: string;
+            /**
+             * Format: password
+             * @description Value of the Authorization header, such as Bearer and a key
+             */
+            authorization?: string;
+            /** @description Certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
+            certificate?: string;
+            /** @description Time between measurements in seconds. Empty means 60 */
+            intervalSeconds?: number;
+            /** @description Do not send measurements */
+            noMetrics?: boolean;
+            /** @description Kinds of log entries to send. Empty means none */
+            logs?: components["schemas"]["LogKind"][];
+        };
+        /** @description Answer monitoring programs over SNMP. They can only read */
+        Snmp: {
+            /** @description Answer SNMP */
+            enabled?: boolean;
+            /** @description Zones that may ask */
+            zones?: string[];
+            /** @description Address objects that may ask. Empty means everyone in these zones */
+            sources?: string[];
+            /** @description Users of SNMP version 3, which encrypts */
+            users?: components["schemas"]["SnmpUser"][];
+            /**
+             * Format: password
+             * @description Password for SNMP version 2c. It travels unencrypted, so use version 3 users where you can. Empty turns version 2c off
+             */
+            community?: string;
+            /** @description Where this firewall is */
+            location?: string;
+            /** @description Who looks after it */
+            contact?: string;
+        };
+        SnmpUser: {
+            name: components["schemas"]["Name"];
+            /**
+             * Format: password
+             * @description Password for authentication with SHA-256, at least 8 characters
+             */
+            password?: string;
+            /**
+             * Format: password
+             * @description Password for encryption with AES-128. Empty means the same password
+             */
+            encryptionPassword?: string;
         };
     };
     responses: {
@@ -4915,6 +5222,48 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measurements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTelemetryStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Destinations in use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getApps: {
         parameters: {
             query?: never;
@@ -5056,6 +5405,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDecryptionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecryptionStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetRefusals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDecryptionAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecryptionAuthority"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadDecryptionAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad */
+                format: "crt" | "pem" | "mobileconfig";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-x509-ca-cert": string;
+                    "application/x-pem-file": string;
+                    "application/x-apple-aspen-config": string;
+                };
             };
             default: components["responses"]["Error"];
         };

@@ -1015,6 +1015,33 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Event' }
         default: { $ref: '#/components/responses/Error' }
+  /metrics:
+    get:
+      operationId: getMetrics
+      tags: [status]
+      summary: Measurements in the text format of Prometheus
+      description: Works with an API token. The role metrics allows this and nothing else.
+      responses:
+        '200':
+          description: Measurements
+          content:
+            text/plain:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+  /status/telemetry:
+    get:
+      operationId: getTelemetryStatus
+      tags: [status]
+      summary: Whether log servers, flow collectors and OpenTelemetry receive what is sent
+      responses:
+        '200':
+          description: Destinations in use
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TelemetryStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /apps:
     get:
       operationId: getApps
@@ -1100,6 +1127,62 @@ paths:
       summary: Download new signatures now
       responses:
         '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /status/decryption:
+    get:
+      operationId: getDecryptionStatus
+      tags: [status]
+      summary: What is decrypted, and what refused it
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecryptionStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/decryption/learned:
+    delete:
+      operationId: forgetRefusals
+      tags: [status]
+      summary: Forget what refused to be decrypted, and try again
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
+  /decryption/authority:
+    get:
+      operationId: getDecryptionAuthority
+      tags: [status]
+      security: []
+      summary: The certificate that devices have to trust
+      description: Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecryptionAuthority' }
+        default: { $ref: '#/components/responses/Error' }
+  /decryption/authority/{format}:
+    get:
+      operationId: downloadDecryptionAuthority
+      tags: [status]
+      security: []
+      summary: The certificate as a file for a device
+      parameters:
+        - name: format
+          in: path
+          required: true
+          description: 'crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad'
+          schema: { type: string, enum: [crt, pem, mobileconfig] }
+      responses:
+        '200':
+          description: The file
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/x-x509-ca-cert: { schema: { type: string, format: binary } }
+            application/x-pem-file: { schema: { type: string, format: binary } }
+            application/x-apple-aspen-config: { schema: { type: string, format: binary } }
         default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
@@ -1468,6 +1551,17 @@ components:
         mac: { type: string }
         hostname: { type: string }
         expires: { type: string, format: date-time }
+    TelemetryStatus:
+      type: object
+      required: [name, type, state, sent, lost]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [log-server, flow-collector, open-telemetry] }
+        state: { type: string, enum: [waiting, working, fault], description: Waiting until there is something to send }
+        sent: { type: integer, format: int64, description: 'Log entries, flow records or measurements sent since the start of the firewall or the last change of this destination' }
+        lost: { type: integer, format: int64, description: Not sent because the destination was away for too long or refused them }
+        lastSent: { type: string, format: date-time }
+        error: { type: string, description: Why sending fails now }
     AppCatalog:
       type: object
       required: [apps, categories]
@@ -1649,6 +1743,9 @@ components:
         category: { type: string }
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
+        serverName: { type: string, description: Name of the server the client asked for }
+        decryption: { $ref: '#/components/schemas/DecryptionResult' }
+        decryptionReason: { type: string, description: Why the connection was not decrypted }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
     ThreatFeed:
@@ -1715,6 +1812,39 @@ components:
         name: { type: string }
         early: { type: boolean, description: The driver of the network card drops the packets }
         reason: { type: string, description: Why the firewall rules drop them instead }
+    DecryptionResult:
+      type: string
+      enum: [decrypted, passed, stopped]
+      description: 'What happened to a connection of a policy that decrypts. Passed went on without being decrypted'
+    DecryptionStatus:
+      type: object
+      required: [running, connections, decrypted, passed, stopped, learned]
+      properties:
+        running: { type: boolean, description: False while no policy in the running configuration decrypts }
+        connections: { type: integer, description: Open connections }
+        decrypted: { type: integer, format: int64, description: Connections decrypted since the start }
+        passed: { type: integer, format: int64, description: Connections passed on without being decrypted }
+        stopped: { type: integer, format: int64, description: Connections stopped because they could not be decrypted }
+        learned:
+          type: array
+          description: What refused to be decrypted, and is left alone for a day
+          items: { $ref: '#/components/schemas/DecryptionRefusal' }
+        authority: { $ref: '#/components/schemas/DecryptionAuthority' }
+    DecryptionRefusal:
+      type: object
+      required: [host, reason, until]
+      properties:
+        source: { type: string, description: Address of the device. Missing when it applies to every device }
+        host: { type: string, description: Name or address of the server }
+        reason: { type: string }
+        until: { type: string, format: date-time }
+    DecryptionAuthority:
+      type: object
+      required: [name, fingerprint, expires]
+      properties:
+        name: { type: string }
+        fingerprint: { type: string, description: SHA-256 fingerprint of the certificate }
+        expires: { type: string, format: date-time }
     IpsSeverity:
       type: string
       enum: [critical, major, minor, informational]
@@ -1994,6 +2124,7 @@ components:
           items: { $ref: '#/components/schemas/AlertTarget' }
         ips: { $ref: '#/components/schemas/Ips' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
+        decryption: { $ref: '#/components/schemas/Decryption' }
         apps:
           type: array
           x-cli-name: app
@@ -2044,6 +2175,7 @@ components:
           description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
         signIn: { $ref: '#/components/schemas/SignIn' }
+        telemetry: { $ref: '#/components/schemas/Telemetry' }
         bastion: { $ref: '#/components/schemas/Bastion' }
         sshServers:
           type: array
@@ -2200,11 +2332,11 @@ components:
         error: { type: string, description: Why the firewall could not be asked }
     Role:
       type: string
-      enum: [admin, operator, viewer, updater]
+      enum: [admin, operator, viewer, updater, metrics]
       description: |
         What a user may do. admin does everything, operator does everything except users, sign-in and
-        the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-        the firewall
+        the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+        the measurements. Without a role a user cannot manage the firewall
     User:
       type: object
       required: [name]
@@ -2705,6 +2837,7 @@ components:
           description: How long the source is remembered after its last matching connection. Empty means 60
         log: { type: boolean, description: Write a log entry for each new connection }
         ips: { $ref: '#/components/schemas/IpsMode' }
+        decrypt: { type: boolean, description: 'Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall' }
     SourceNat:
       type: object
       required: [name, to]
@@ -3309,6 +3442,34 @@ components:
           x-cli-key: signature
           description: Signatures to treat differently
           items: { $ref: '#/components/schemas/IpsException' }
+    Decryption:
+      type: object
+      description: Opens encrypted connections for inspection. Policies choose which traffic
+      properties:
+        enabled: { type: boolean, description: 'Decrypt the traffic of policies that ask for it. When off, it is inspected as it is' }
+        exceptHosts:
+          type: array
+          x-cli-name: except-host
+          description: 'Sites that are never decrypted. example.com includes every name below it'
+          items: { type: string }
+        exceptAddresses:
+          type: array
+          x-cli-name: except-address
+          x-ref: [addresses]
+          description: Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall
+          items: { type: string }
+        decryptAll: { type: boolean, x-cli-name: decrypt-all, description: 'Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have' }
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: 'What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow'
+        ports:
+          type: array
+          x-cli-name: port
+          description: Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443
+          items: { type: string }
     IpsSource:
       type: object
       required: [name, url]
@@ -3472,3 +3633,97 @@ components:
         weight: { type: integer, minimum: 1, maximum: 256, description: Share of the work compared with the others. Empty means 1 }
         backup: { type: boolean, description: Only use it when all others are down }
         disabled: { type: boolean, description: Send it no traffic }
+    Telemetry:
+      type: object
+      description: Send logs, measurements and flow records to monitoring tools, and answer SNMP
+      properties:
+        logServers:
+          type: array
+          x-cli-name: log-server
+          x-cli-key: name
+          description: Syslog servers that get log entries
+          items: { $ref: '#/components/schemas/LogServer' }
+        flowCollectors:
+          type: array
+          x-cli-name: flow-collector
+          x-cli-key: name
+          description: Programs that analyse traffic from IPFIX flow records
+          items: { $ref: '#/components/schemas/FlowCollector' }
+        openTelemetry: { $ref: '#/components/schemas/OpenTelemetry' }
+        snmp: { $ref: '#/components/schemas/Snmp' }
+    LogKind:
+      type: string
+      enum: [policy, ips, threat, system, audit, connection]
+    LogServer:
+      type: object
+      required: [name, host, protocol]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Send nothing }
+        host: { type: string, default: '', description: Host name or address of the server }
+        protocol: { type: string, enum: [tls, tcp, udp], default: tls, description: Only tls hides the log from others on the way }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Empty means 6514 for tls, 601 for tcp and 514 for udp' }
+        certificate: { type: string, description: 'Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities' }
+        kinds:
+          type: array
+          x-cli-name: kind
+          description: 'What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
+          items: { $ref: '#/components/schemas/LogKind' }
+    FlowCollector:
+      type: object
+      required: [name, host]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Send nothing }
+        host: { type: string, default: '', description: Host name or address of the collector }
+        port: { type: integer, minimum: 1, maximum: 65535, description: UDP port. Empty means 4739 }
+    OpenTelemetry:
+      type: object
+      description: Send measurements and logs to an OpenTelemetry collector or a cloud service
+      properties:
+        enabled: { type: boolean, description: Send }
+        url: { type: string, description: 'Address for OTLP over HTTP without /v1/metrics, such as https://collector.example.com:4318' }
+        authorization: { type: string, format: password, description: 'Value of the Authorization header, such as Bearer and a key' }
+        certificate: { type: string, description: 'Certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities' }
+        intervalSeconds: { type: integer, x-cli-name: interval, minimum: 10, maximum: 3600, description: Time between measurements in seconds. Empty means 60 }
+        noMetrics: { type: boolean, x-cli-name: no-metrics, description: Do not send measurements }
+        logs:
+          type: array
+          x-cli-name: log
+          description: Kinds of log entries to send. Empty means none
+          items: { $ref: '#/components/schemas/LogKind' }
+    Snmp:
+      type: object
+      description: Answer monitoring programs over SNMP. They can only read
+      properties:
+        enabled: { type: boolean, description: Answer SNMP }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones that may ask
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects that may ask. Empty means everyone in these zones
+          items: { type: string }
+        users:
+          type: array
+          x-cli-name: user
+          x-cli-key: name
+          description: Users of SNMP version 3, which encrypts
+          items: { $ref: '#/components/schemas/SnmpUser' }
+        community: { type: string, format: password, description: 'Password for SNMP version 2c. It travels unencrypted, so use version 3 users where you can. Empty turns version 2c off' }
+        location: { type: string, description: Where this firewall is }
+        contact: { type: string, description: Who looks after it }
+    SnmpUser:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        password: { type: string, format: password, description: 'Password for authentication with SHA-256, at least 8 characters' }
+        encryptionPassword: { type: string, format: password, x-cli-name: encryption-password, description: Password for encryption with AES-128. Empty means the same password }

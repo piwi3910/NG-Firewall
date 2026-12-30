@@ -58,17 +58,25 @@ func inspectedBy(m api.IpsMode) string {
 	return fmt.Sprintf("ct mark and 0x%08x == 0x%08x ", markMode, marks[m])
 }
 
-func queueRange(m api.IpsMode, sep string) string {
+func queueRange(m api.IpsMode) string {
 	from := firstQueue[m]
 	if Queues == 1 {
 		return fmt.Sprint(from)
 	}
-	return fmt.Sprintf("%d%s%d", from, sep, from+Queues-1)
+	return fmt.Sprintf("%d:%d", from, from+Queues-1)
 }
 
-// inspect writes the chains that hand packets to the engines. The kernel
-// spreads connections over the queues so that both directions of one stay
-// together.
+// toQueue picks the queue for a packet. Both directions of a connection come
+// to the same one. A plain range of queues would only look at the addresses, so
+// all connections between two hosts would share one processor.
+func toQueue(m api.IpsMode) string {
+	if Queues == 1 {
+		return fmt.Sprintf("to %d", firstQueue[m])
+	}
+	return fmt.Sprintf("to symhash mod %d offset %d", Queues, firstQueue[m])
+}
+
+// inspect writes the chains that hand packets to the engines.
 func (n *nft) inspect(modes []api.IpsMode) {
 	if len(modes) == 0 {
 		return
@@ -79,7 +87,7 @@ func (n *nft) inspect(modes []api.IpsMode) {
 			bypass = ""
 		}
 		n.line("  chain inspect_%s {", m)
-		n.line("    queue %sto %s", bypass, queueRange(m, "-"))
+		n.line("    queue %s%s", bypass, toQueue(m))
 		n.line("  }")
 	}
 	n.line("  chain inspected {")
@@ -268,5 +276,5 @@ app-layer:
 
 // IpsArguments start the engine for m.
 func IpsArguments(m api.IpsMode) []string {
-	return []string{"-c", IpsConfigFile(m), "-q", queueRange(m, ":"), "--runmode", "workers"}
+	return []string{"-c", IpsConfigFile(m), "-q", queueRange(m), "--runmode", "workers"}
 }

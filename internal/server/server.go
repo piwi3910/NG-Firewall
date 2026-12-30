@@ -22,6 +22,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
@@ -30,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
@@ -59,6 +61,9 @@ type Server struct {
 	Platform *platform.Manager
 	// Ips feeds the intrusion prevention engines.
 	Ips *ips.Manager
+	// Decryption knows the authority and the proxy that decrypts.
+	Decryption *decrypt.Manager
+	telemetry  *telemetry.Manager
 	// Threats keeps what threat blocking stopped.
 	Threats *threats.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.

@@ -13,6 +13,7 @@ const kinds = [
 ] as const;
 
 const tones = { allow: "good", deny: "bad", reject: "bad", alert: "warn", block: "bad" } as const;
+const results = { decrypted: "decrypted", passed: "not decrypted", stopped: "stopped" };
 const time = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" });
 const end = (address?: string, port?: number) => (address ? (port ? (address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`) : address) : "—");
 
@@ -33,6 +34,11 @@ function What({ e }: { e: Event }) {
       {e.list && (
         <p className="text-xs text-soft">
           The {e.listed} is on the list {e.list}
+        </p>
+      )}
+      {(e.serverName || e.decryption) && (
+        <p className="max-w-md text-xs break-words text-soft">
+          {[e.serverName, e.decryption && results[e.decryption] + (e.decryptionReason ? ` because ${e.decryptionReason}` : "")].filter(Boolean).join(", ")}
         </p>
       )}
       {e.signature && (
