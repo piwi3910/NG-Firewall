@@ -2081,7 +2081,8 @@ def t_ipv6_nat():
         c["addresses"].append({"name": "six-server", "type": "static", "values": ["2001:db8:2::10", "fd00:1::10"]})
         c["services"].append({"name": "six-web", "protocol": "tcp", "ports": ["80"]})
         c["policies"].append({"name": "six-publish", "from": "outside", "to": "inside", "destinations": ["six-server"], "services": ["six-web"], "action": "allow"})
-    assert seen_as("lan", "2001:db8:1::1", 80) == "2001:db8:2::10", "translated without a rule"
+    # An earlier test can have left the device another address, from an announcement.
+    assert sh("nc -s 2001:db8:2::10 -w 2 2001:db8:1::1 80", "lan", check=False).stdout.strip() == "2001:db8:2::10", "translated without a rule"
     sh("ip addr add fd00:1::1/64 dev lan0", "fw", check=False)
     sh("ip addr add fd00:1::10/64 dev trunk", "lan")
     sh("ip -6 route add 2001:db8:77::/64 via 2001:db8:1::2", "wan")
