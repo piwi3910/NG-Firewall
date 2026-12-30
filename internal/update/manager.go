@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -78,12 +79,12 @@ func (m *Manager) Running(c model.Config) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	url := model.Str(u.Url)
-	if url == "" {
-		url = fmt.Sprintf(defaultURL, runtime.GOARCH)
+	address := model.Str(u.Url)
+	if address == "" {
+		address = fmt.Sprintf(defaultURL, runtime.GOARCH)
 	}
-	if url != m.url {
-		m.url, m.online, m.checked, m.checkError = url, nil, time.Time{}, ""
+	if address != m.url {
+		m.url, m.online, m.checked, m.checkError = address, nil, time.Time{}, ""
 	}
 	m.check = !model.Bool(u.Disabled)
 	select {
@@ -138,12 +139,16 @@ func (m *Manager) announce() {
 	}
 }
 
-func (m *Manager) get(ctx context.Context, url string) (*http.Response, error) {
-	q, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func (m *Manager) get(ctx context.Context, address string) (*http.Response, error) {
+	q, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
 	a, err := m.client.Do(q)
+	var where *url.Error
+	if errors.As(err, &where) {
+		err = where.Err // the address is known
+	}
 	if err != nil {
 		return nil, err
 	}

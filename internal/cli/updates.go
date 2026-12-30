@@ -50,7 +50,7 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 		fmt.Fprintf(c.Out, "\nVersion %s was started on %s but did not work, so version %s is back. %s\n", l.Version, stamp(l.Time), l.From, or(l.Reason, ""))
 	}
 	for from, f := range map[string]*api.UpdateFile{"online": s.Online, "uploaded": s.Uploaded} {
-		if f != nil && f.Newer {
+		if f != nil && f.Newer && (s.Job == nil || s.Job.Error != nil) {
 			fmt.Fprintf(c.Out, "\nVersion %s is available (%s, %s). Install it with: update install\n", f.Version, from, size(f.Size))
 			if f.Notes != nil {
 				fmt.Fprintln(c.Out, *f.Notes)

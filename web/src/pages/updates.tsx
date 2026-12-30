@@ -174,7 +174,7 @@ export function Updates() {
                   <Cell>{when(x.installed)}</Cell>
                   <Cell className="text-right">
                     {x !== running && (
-                      <Button look={x.state === "ready" ? "main" : "plain"} disabled={!manage || !!busy || running?.state === "trial"} onClick={() => setChosen(x)}>
+                      <Button look={x.state === "ready" && !online && !uploaded ? "main" : "plain"} disabled={!manage || !!busy || running?.state === "trial"} onClick={() => setChosen(x)}>
                         {x.state === "ready" ? "Restart into it" : x.state === "previous" ? "Go back to it" : "Try it again"}
                       </Button>
                     )}
