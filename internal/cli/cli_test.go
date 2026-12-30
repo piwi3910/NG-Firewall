@@ -68,7 +68,7 @@ func TestSetMakesTunnels(t *testing.T) {
 	do(t, x,
 		"set interface wg0 type wireguard mode static address 10.8.0.1/24 wireguard listen-port 51820",
 		"set interface wg0 wireguard peer branch public-key "+key+" network 10.20.0.0/16 endpoint branch.example.com:51820",
-		"set interface site0 type ipsec ipsec remote-address 198.51.100.7 preshared-key long-enough remote-network 10.30.0.0/16",
+		"set interface site0 type ipsec mode none ipsec remote-address 198.51.100.7 preshared-key long-enough remote-network 10.30.0.0/16",
 		"set zone vpn interface wg0 interface site0",
 	)
 	c, err := conf.FromTree(x)

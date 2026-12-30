@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Copy, Download, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { components } from "../schema";
-import { type Config, type Problem, client, samePath, take, useAction, useDraft, useEdit } from "../api";
+import { type Config, type Problem, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, type Field, Input, type Item } from "../form";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
@@ -210,6 +210,7 @@ type Open = { what: "tunnel"; tunnel?: Interface } | { what: "peer"; tunnel: Int
 export function Vpn() {
   const draft = useDraft();
   const edit = useEdit();
+  const { operate } = useRights();
   const live = useQuery({ queryKey: ["vpn"], queryFn: () => take(client.GET("/status/vpn")), refetchInterval: 5000 });
   const [open, setOpen] = useState<Open | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
@@ -230,9 +231,11 @@ export function Vpn() {
   return (
     <>
       <PageHead title="VPN" about="Tunnels to other firewalls and to your own devices. A tunnel belongs to a zone, and only policies let its traffic through.">
-        <Button look="main" onClick={() => setOpen({ what: "tunnel" })}>
-          <Plus size={16} /> Add tunnel
-        </Button>
+        {operate && (
+          <Button look="main" onClick={() => setOpen({ what: "tunnel" })}>
+            <Plus size={16} /> Add tunnel
+          </Button>
+        )}
       </PageHead>
       {edit.error && (
         <div className="mb-4">
@@ -251,6 +254,7 @@ export function Vpn() {
           const zone = config.zones.find((z) => z.interfaces.includes(t.name))?.name;
           const path = ["interfaces", t.name];
           const settings = t.type;
+          const row = operate && kind !== "site";
           const inner = kind === "wireguard" ? "peers" : "clients";
           const entries = (kind === "wireguard" ? t.wireguard?.peers : kind === "users" ? t.ipsec?.clients : [{ name: t.ipsec?.remoteId || t.ipsec?.remoteAddress || "Other firewall", networks: t.ipsec?.remoteNetworks }]) as Item[] | undefined;
           const own = problems.filter((p) => samePath(p.path, path) && p.path[3] !== inner);
@@ -269,22 +273,26 @@ export function Vpn() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {kind === "users" && <Certificate />}
-                  {kind === "wireguard" && (
+                  {operate && kind === "wireguard" && (
                     <Button onClick={() => setOpen({ what: "peer", tunnel: t })}>
                       <Plus size={16} /> Add firewall
                     </Button>
                   )}
-                  {kind !== "site" && (
+                  {operate && kind !== "site" && (
                     <Button onClick={() => setOpen({ what: "device", tunnel: t })}>
                       <Plus size={16} /> Add device
                     </Button>
                   )}
-                  <IconButton label={`Edit ${t.name}`} onClick={() => setOpen({ what: "tunnel", tunnel: t })}>
-                    <Pencil size={16} />
-                  </IconButton>
-                  <IconButton label={`Delete ${t.name}`} disabled={edit.isPending} onClick={() => void remove(t).catch(() => {})}>
-                    <Trash2 size={16} />
-                  </IconButton>
+                  {operate && (
+                    <>
+                      <IconButton label={`Edit ${t.name}`} onClick={() => setOpen({ what: "tunnel", tunnel: t })}>
+                        <Pencil size={16} />
+                      </IconButton>
+                      <IconButton label={`Delete ${t.name}`} disabled={edit.isPending} onClick={() => void remove(t).catch(() => {})}>
+                        <Trash2 size={16} />
+                      </IconButton>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="space-y-3 px-5 py-4 empty:hidden">
@@ -300,7 +308,7 @@ export function Vpn() {
                   </p>
                 )}
               </div>
-              <Table head={["Name", "State", "User", "Addresses", "Connects from", "Last seen", "Received", "Sent", ...(kind === "site" ? [] : [""])]} empty="Nobody can connect yet.">
+              <Table head={["Name", "State", "User", "Addresses", "Connects from", "Last seen", "Received", "Sent", ...(row ? [""] : [])]} empty="Nobody can connect yet.">
                 {(entries ?? []).map((e, n) => {
                   const name = String(e.name);
                   const s = kind === "site" ? now?.peers[0] : now?.peers.find((p) => p.name === name);
@@ -327,7 +335,7 @@ export function Vpn() {
                       <Cell>{s?.since ? when(s.since) : "—"}</Cell>
                       <Cell className="whitespace-nowrap tabular-nums">{s ? bytes(s.rxBytes) : "—"}</Cell>
                       <Cell className="whitespace-nowrap tabular-nums">{s ? bytes(s.txBytes) : "—"}</Cell>
-                      {kind !== "site" && (
+                      {row && (
                         <Cell className="w-0 py-1">
                           <div className="flex justify-end">
                             <IconButton label={`Edit ${name}`} onClick={() => setOpen({ what: "peer", tunnel: t, peer: e })}>

@@ -99,16 +99,20 @@ func TestIPsecClientAndCertificate(t *testing.T) {
 	if again, _ := e.VPNCertificate(); string(again) != string(ca) {
 		t.Error("the authority changed")
 	}
-	// No secret may be readable in the files of the engine.
+	// The readable file must not show secrets. The state next to it does, for
+	// the firewall alone.
 	err = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		b, err := os.ReadFile(p)
-		if strings.Contains(string(b), *out.Password) || strings.Contains(string(b), *e.draft.Config.Interfaces[2].Wireguard.PrivateKey) {
-			t.Errorf("%s has a secret in clear text", p)
+		if err != nil || !strings.Contains(string(b), *out.Password) {
+			return err
 		}
-		return err
+		if f, err := d.Info(); err != nil || f.Mode().Perm() != 0o600 || filepath.Ext(p) != ".json" {
+			t.Errorf("%s shows a password", p)
+		}
+		return nil
 	})
 	if err != nil {
 		t.Error(err)

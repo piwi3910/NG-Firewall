@@ -11,8 +11,8 @@ import (
 func vpnConfig() Config {
 	c := Config{
 		System: api.System{Hostname: "fw"},
-		Users:  []api.User{{Name: "admin", Role: Ptr(api.Role("admin"))}, {Name: "anna"}, {Name: "bob", Disabled: Ptr(true)}},
-		Zones:  []api.Zone{{Name: "in", Interfaces: []string{"wg0"}, Access: &[]api.ZoneAccess{"https"}}},
+		Users:  []api.User{{Name: "admin", Role: Ptr(api.RoleAdmin)}, {Name: "anna"}, {Name: "bob", Disabled: Ptr(true)}},
+		Zones:  []api.Zone{{Name: "in", Interfaces: []string{"wg0"}, Access: &[]api.ZoneAccess{api.ZoneAccessHttps}}},
 		Interfaces: []api.Interface{
 			{Name: "wg0", Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.8.0.1/24"}, Wireguard: &api.WireguardSettings{
 				ListenPort: Ptr(51820),

@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { client, take, useAction, useHistory } from "../api";
+import { client, take, useAction, useHistory, useRights } from "../api";
 import { Changes } from "../commit";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 
 function Detail({ version, onClose }: { version: number; onClose: () => void }) {
   const d = useQuery({ queryKey: ["version", version], queryFn: () => take(client.GET("/config/history/{version}", { params: { path: { version } } })) });
+  const { operate } = useRights();
   const load = useAction(() => take(client.POST("/config/draft/load", { body: { version } })));
   return (
     <Dialog side title={`Version ${version}`} onClose={onClose}>
@@ -17,7 +18,7 @@ function Detail({ version, onClose }: { version: number; onClose: () => void }) 
           {d.data.info.comment && <p>{d.data.info.comment}</p>}
           {load.error && <Notice tone="bad">{load.error.message}</Notice>}
           <Changes list={d.data.changes} none="This version has no recorded changes." />
-          {!d.data.info.current && (
+          {operate && !d.data.info.current && (
             <div className="space-y-2 border-t border-line pt-4">
               <p className="text-soft">Loading this version replaces the draft. Nothing changes until you commit it.</p>
               <Button look="main" disabled={load.isPending} onClick={() => load.mutate(undefined, { onSuccess: onClose })}>

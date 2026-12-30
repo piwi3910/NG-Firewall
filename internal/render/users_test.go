@@ -26,6 +26,7 @@ func withUsers() model.Config {
 		Policies: []api.Policy{
 			{Name: "games", From: "in", To: "out", Users: &[]string{"children"}, Action: api.PolicyActionReject},
 			{Name: "nobody", From: "in", To: "out", Users: &[]string{"guest"}, Action: api.PolicyActionAllow},
+			{Name: "trap", From: "in", To: "out", Users: &[]string{"children"}, Action: api.PolicyActionReject, AddSourceTo: model.Ptr("caught")},
 			{Name: "rest", From: "in", To: "out", Action: api.PolicyActionAllow},
 		},
 	}
@@ -64,6 +65,10 @@ func TestPoliciesByUser(t *testing.T) {
 		"set u6_games":       "{ 2001:db8::3 }",
 		"chain users_games":  "reject",
 		"chain policy_rest ": "accept",
+		// Only the sources of these users are remembered.
+		"chain policy_trap ": "goto users_trap",
+		"chain users_trap ":  "goto matched_trap",
+		"chain matched_trap": "update @new4_trap { ip saddr }",
 	} {
 		if p := part(r, start); !strings.Contains(p, want) {
 			t.Errorf("%s lacks %s:\n%s", start, want, p)
