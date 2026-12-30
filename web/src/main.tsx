@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, Boxes, Cable, Clock, KeyRound, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X } from "lucide-react";
+import { type LucideIcon, Activity, ArrowLeftRight, Boxes, Cable, CalendarClock, Clock, HeartPulse, KeyRound, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -10,6 +10,7 @@ import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { History } from "./pages/history";
+import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Overview } from "./pages/overview";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
@@ -26,6 +27,9 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
+  { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
+  { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },
+  { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules /> },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true },

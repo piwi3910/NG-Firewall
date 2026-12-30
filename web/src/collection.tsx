@@ -4,7 +4,7 @@ import { type Config, samePath, useDraft, useEdit, useRights } from "./api";
 import { Editor, type Field, type Item } from "./form";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 
-type Name = { [K in keyof Config]: Config[K] extends unknown[] ? K : never }[keyof Config];
+type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config];
 
 export type Column = { head: string; cell: (item: Item, config: Config) => ReactNode };
 
@@ -32,8 +32,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
-  const items = config[name] as unknown as Item[];
-  const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(c[name] as unknown as Item[]));
+  const items = (config[name] ?? []) as unknown as Item[];
+  const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
   const move = (from: number, to: number) => change((l) => void l.splice(to, 0, ...l.splice(from, 1)));
   const general = problems.filter((p) => p.path[0] === name && p.path.length === 1);
   return (

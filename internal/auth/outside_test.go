@@ -45,8 +45,8 @@ func start(t *testing.T, p api.Provider, change func(c *model.Config)) *Auth {
 	e, err := engine.Open(t.TempDir(), nothing{}, func() model.Config {
 		c := engine.FirstConfig([]string{"a0", "b0"})
 		c.Users[0].Password = &hash
-		c.Users = append(c.Users, api.User{Name: "pascal", Role: model.Ptr(api.Operator), Email: model.Ptr("Pascal@example.com")})
-		c.Groups = []api.Group{{Name: "family"}, {Name: "helpers", Role: model.Ptr(api.Viewer), External: &[]string{"it"}}}
+		c.Users = append(c.Users, api.User{Name: "pascal", Role: model.Ptr(api.RoleOperator), Email: model.Ptr("Pascal@example.com")})
+		c.Groups = []api.Group{{Name: "family"}, {Name: "helpers", Role: model.Ptr(api.RoleViewer), External: &[]string{"it"}}}
 		c.SignIn.Url = model.Ptr("https://fw.example.com")
 		c.SignIn.Providers = &[]api.Provider{p}
 		if change != nil {
@@ -148,7 +148,7 @@ func TestOIDC(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := oidcService(t, c.claims)
-			p := api.Provider{Name: "test", Type: api.Oidc, Issuer: &srv.URL, ClientId: model.Ptr("fw"), ClientSecret: model.Ptr("s")}
+			p := api.Provider{Name: "test", Type: api.ProviderTypeOidc, Issuer: &srv.URL, ClientId: model.Ptr("fw"), ClientSecret: model.Ptr("s")}
 			if c.change != nil {
 				c.change(&p)
 			}
@@ -217,7 +217,7 @@ func TestSAML(t *testing.T) {
 	}
 	cert, _ := x509.ParseCertificate(der)
 	other, _ := rsa.GenerateKey(rand.Reader, 2048)
-	p := api.Provider{Name: "corp", Type: api.Saml, EntityId: model.Ptr("https://idp.example.com/meta"), SsoUrl: model.Ptr("https://idp.example.com/sso"), Certificate: model.Ptr(base64.StdEncoding.EncodeToString(der))}
+	p := api.Provider{Name: "corp", Type: api.ProviderTypeSaml, EntityId: model.Ptr("https://idp.example.com/meta"), SsoUrl: model.Ptr("https://idp.example.com/sso"), Certificate: model.Ptr(base64.StdEncoding.EncodeToString(der))}
 	for name, c := range map[string]struct {
 		key    *rsa.PrivateKey
 		email  string
@@ -293,7 +293,7 @@ func TestSAML(t *testing.T) {
 func TestOutsideNeedsALocalAdministrator(t *testing.T) {
 	c := engine.FirstConfig([]string{"a0", "b0"})
 	c.SignIn.Url = model.Ptr("https://fw.example.com")
-	c.SignIn.Providers = &[]api.Provider{{Name: "google", Type: api.Oidc, Issuer: model.Ptr("https://accounts.google.com"), ClientId: model.Ptr("x"), ClientSecret: model.Ptr("y")}}
+	c.SignIn.Providers = &[]api.Provider{{Name: "google", Type: api.ProviderTypeOidc, Issuer: model.Ptr("https://accounts.google.com"), ClientId: model.Ptr("x"), ClientSecret: model.Ptr("y")}}
 	if ps := model.Validate(c); len(ps) != 1 || !strings.Contains(ps[0].Message, "Keep an administrator") {
 		t.Errorf("problems %+v", ps)
 	}

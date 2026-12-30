@@ -1,0 +1,150 @@
+package model
+
+import (
+	"net/netip"
+	"net/url"
+	"slices"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ipset"
+)
+
+func httpURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != ""
+}
+
+func within(v *checker, path []string, n *int, from, to int) {
+	if n != nil && (*n < from || *n > to) {
+		v.add(path, "Use a number from %d to %d", from, to)
+	}
+}
+
+// monitoring checks monitors, actions, schedules and the routes that use them.
+func (v *checker) monitoring() {
+	ifaces := map[string]api.Interface{}
+	for _, i := range v.c.Interfaces {
+		ifaces[i.Name] = i
+	}
+	addrs := map[string]api.Address{}
+	for _, a := range v.c.Addresses {
+		addrs[a.Name] = a
+	}
+	monitors := keys(v, "monitors", List(v.c.Monitors), func(m api.Monitor) string { return m.Name }, nameRE, nameRule)
+	actions := keys(v, "actions", List(v.c.Actions), func(a api.Action) string { return a.Name }, nameRE, nameRule)
+	keys(v, "schedules", List(v.c.Schedules), func(s api.Schedule) string { return s.Name }, nameRE, nameRule)
+
+	for _, m := range List(v.c.Monitors) {
+		p := func(f string) []string { return at("monitors", m.Name, f) }
+		host := func() bool {
+			_, err := netip.ParseAddr(m.Target)
+			return err == nil || HostName(m.Target)
+		}
+		switch m.Type {
+		case api.MonitorTypePing, api.MonitorTypeTcp:
+			if !host() {
+				v.add(p("target"), "%q is not a host name or IP address", m.Target)
+			}
+			if m.Type == api.MonitorTypeTcp && m.Port == nil {
+				v.add(p("port"), "A tcp test needs a port")
+			}
+		case api.MonitorTypeHttp:
+			if !httpURL(m.Target) {
+				v.add(p("target"), "Give a full address, such as https://example.com/")
+			}
+		case api.MonitorTypeDns:
+			if !HostName(m.Target) {
+				v.add(p("target"), "%q is not a name to look up", m.Target)
+			}
+		default:
+			v.add(p("type"), "%q is not a kind of test", m.Type)
+		}
+		if m.Port != nil && m.Type != api.MonitorTypeTcp {
+			v.add(p("port"), "Only a tcp test has a port")
+		}
+		within(v, p("port"), m.Port, 1, 65535)
+		within(v, p("intervalSeconds"), m.IntervalSeconds, 2, 86400)
+		within(v, p("failures"), m.Failures, 1, 100)
+		if i := Str(m.Interface); i != "" {
+			ref(v, ifaces, "interface", i, p("interface"))
+			if m.Type == api.MonitorTypeDns {
+				v.add(p("interface"), "A dns test uses the DNS settings of the firewall and cannot choose an interface")
+			}
+		}
+		refs(v, actions, "action", List(m.OnDown), p("onDown"))
+		refs(v, actions, "action", List(m.OnUp), p("onUp"))
+	}
+
+	for _, a := range List(v.c.Actions) {
+		p := func(f string) []string { return at("actions", a.Name, f) }
+		switch a.Type {
+		case api.ActionTypeAlert:
+		case api.ActionTypeWebhook:
+			if !httpURL(Str(a.Url)) {
+				v.add(p("url"), "Give the full address to call, starting with https://")
+			}
+		case api.ActionTypeReconnect:
+			i, ok := ifaces[Str(a.Interface)]
+			if !ok {
+				v.add(p("interface"), "Choose the interface to reconnect")
+			} else if i.Type != api.InterfaceTypePppoe && i.Mode != api.InterfaceModeDhcp {
+				v.add(p("interface"), "%s has neither PPPoE nor DHCP, so there is nothing to reconnect", i.Name)
+			}
+		case api.ActionTypeAddAddress, api.ActionTypeRemoveAddress:
+			if o, ok := addrs[Str(a.Object)]; !ok || o.Type != api.AddressTypeDynamic {
+				v.add(p("object"), "Choose a dynamic address object")
+			}
+			if _, err := ipset.Parse(Str(a.Address)); err != nil {
+				v.add(p("address"), "%q is not a host, network or range", Str(a.Address))
+			}
+		default:
+			v.add(p("type"), "%q is not an action", a.Type)
+		}
+	}
+
+	days := []api.ScheduleDays{api.ScheduleDaysMonday, api.ScheduleDaysTuesday, api.ScheduleDaysWednesday, api.ScheduleDaysThursday, api.ScheduleDaysFriday, api.ScheduleDaysSaturday, api.ScheduleDaysSunday}
+	for _, s := range List(v.c.Schedules) {
+		p := func(f string) []string { return at("schedules", s.Name, f) }
+		for _, d := range List(s.Days) {
+			if !slices.Contains(days, d) {
+				v.add(p("days"), "%q is not a day", d)
+			}
+		}
+		if (Str(s.Time) == "") == (s.EveryMinutes == nil) {
+			v.add(p("time"), "Set either a time or a number of minutes")
+		} else if t := Str(s.Time); t != "" {
+			if _, err := time.Parse("15:04", t); err != nil || len(t) != 5 {
+				v.add(p("time"), "%q is not a time, such as 04:30", t)
+			}
+		}
+		within(v, p("everyMinutes"), s.EveryMinutes, 1, 1440)
+		if len(s.Actions) == 0 {
+			v.add(p("actions"), "Choose what to do")
+		}
+		refs(v, actions, "action", s.Actions, p("actions"))
+	}
+
+	for _, r := range v.c.Routes {
+		p := func(f string) []string { return at("routes", r.Destination, f) }
+		mon, backup := Str(r.Monitor), Str(r.BackupGateway)
+		if (mon == "") != (backup == "") {
+			v.add(p("monitor"), "A monitor and a backup gateway only work together")
+			continue
+		}
+		if mon == "" {
+			continue
+		}
+		ref(v, monitors, "monitor", mon, p("monitor"))
+		b, err := netip.ParseAddr(backup)
+		gw, gerr := netip.ParseAddr(r.Gateway)
+		switch {
+		case err != nil || b.Zone() != "" || b.Is4In6():
+			v.add(p("backupGateway"), "%q is not an IP address", backup)
+		case GatewayInterface(v.c, b) == "":
+			v.add(p("backupGateway"), "%s is not in the network of an interface with a static address", b)
+		case gerr == nil && (b == gw || b.Is4() != gw.Is4()):
+			v.add(p("backupGateway"), "Use another gateway of the same kind, IPv4 or IPv6")
+		}
+	}
+}

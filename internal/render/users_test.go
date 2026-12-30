@@ -24,10 +24,10 @@ func withUsers() model.Config {
 			{Name: "laptop", User: model.Ptr("dad"), Macs: &[]string{"02:00:00:00:00:0c"}},
 		},
 		Policies: []api.Policy{
-			{Name: "games", From: "in", To: "out", Users: &[]string{"children"}, Action: api.Reject},
-			{Name: "nobody", From: "in", To: "out", Users: &[]string{"guest"}, Action: api.Allow},
-			{Name: "trap", From: "in", To: "out", Users: &[]string{"children"}, Action: api.Reject, AddSourceTo: model.Ptr("caught")},
-			{Name: "rest", From: "in", To: "out", Action: api.Allow},
+			{Name: "games", From: "in", To: "out", Users: &[]string{"children"}, Action: api.PolicyActionReject},
+			{Name: "nobody", From: "in", To: "out", Users: &[]string{"guest"}, Action: api.PolicyActionAllow},
+			{Name: "trap", From: "in", To: "out", Users: &[]string{"children"}, Action: api.PolicyActionReject, AddSourceTo: model.Ptr("caught")},
+			{Name: "rest", From: "in", To: "out", Action: api.PolicyActionAllow},
 		},
 	}
 	model.Normalize(&c)

@@ -292,6 +292,30 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
 			}
 		})
+	case "monitors":
+		var s []api.MonitorStatus
+		r, err := c.Client.GetMonitorStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "MONITOR\tSTATE\tSINCE\tLAST RESULT")
+			for _, m := range s {
+				state, since, last := "up", "", "not tested yet"
+				if !m.Up {
+					state = "down"
+				}
+				if m.Since != nil {
+					since = m.Since.Local().Format(time.DateTime)
+				}
+				if m.Error != nil {
+					last = *m.Error
+				} else if m.Milliseconds != nil {
+					last = fmt.Sprintf("%.1f ms", *m.Milliseconds)
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", m.Name, state, since, last)
+			}
+		})
 	case "objects":
 		var s []api.ObjectStatus
 		r, err := c.Client.GetObjects(ctx)
@@ -408,12 +432,12 @@ func (c *CLI) compare(changes []api.Change) {
 	for _, x := range changes {
 		p := conf.PathWords(x.Path)
 		switch x.Kind {
-		case api.Moved:
+		case api.ChangeKindMoved:
 			fmt.Fprintf(c.Out, "~ %s order: %s\n", p, or(x.After, ""))
 		default:
 			if x.Before == nil && x.After == nil {
 				sign := "+"
-				if x.Kind == api.Removed {
+				if x.Kind == api.ChangeKindRemoved {
 					sign = "-"
 				}
 				fmt.Fprintf(c.Out, "%s %s\n", sign, p)

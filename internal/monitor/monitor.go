@@ -1,0 +1,399 @@
+// Package monitor tests hosts and services, and runs actions when a result
+// changes or at set times.
+package monitor
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"math/rand/v2"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+)
+
+// testTimeout is the longest a test may take. Tests with a shorter interval
+// get that instead.
+const testTimeout = 5 * time.Second
+
+type state struct {
+	def     api.Monitor
+	cancel  context.CancelFunc
+	down    bool
+	streak  int // results in a row that disagree with down
+	tested  time.Time
+	since   time.Time
+	latency time.Duration
+	err     error
+}
+
+// Manager runs the monitors and schedules of the running configuration.
+type Manager struct {
+	services bool // whether we may touch interfaces of this machine
+
+	mu     sync.Mutex
+	ctx    context.Context // nil until Run
+	c      model.Config
+	states map[string]*state
+
+	objects *objects.Manager
+	routes  func()
+	client  *http.Client
+	test    func(ctx context.Context, m api.Monitor) error
+}
+
+// New returns a manager that does nothing until Run.
+func New(services bool) *Manager {
+	return &Manager{
+		services: services,
+		states:   map[string]*state{},
+		client:   &http.Client{Timeout: 30 * time.Second},
+		test:     test,
+	}
+}
+
+// Prepare has nothing to do.
+func (m *Manager) Prepare(model.Config) error { return nil }
+
+// Running follows a new configuration. Monitors that did not change keep
+// their state.
+func (m *Manager) Running(c model.Config) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.c = c
+	next := map[string]*state{}
+	for _, d := range model.List(c.Monitors) {
+		if model.Bool(d.Disabled) {
+			continue
+		}
+		s := m.states[d.Name]
+		if s == nil || !sameTest(s.def, d) {
+			s = &state{}
+		}
+		s.def = d
+		next[d.Name] = s
+	}
+	for name, s := range m.states {
+		if next[name] != s && s.cancel != nil {
+			s.cancel()
+		}
+	}
+	m.states = next
+	m.launch()
+}
+
+// sameTest tells whether only the actions or texts of a monitor changed.
+func sameTest(a, b api.Monitor) bool {
+	a.OnDown, a.OnUp, a.Description = b.OnDown, b.OnUp, b.Description
+	return reflect.DeepEqual(a, b)
+}
+
+// launch starts the monitors that do not run yet. The caller holds mu.
+func (m *Manager) launch() {
+	if m.ctx == nil {
+		return
+	}
+	for name, s := range m.states {
+		if s.cancel == nil {
+			ctx, cancel := context.WithCancel(m.ctx)
+			s.cancel = cancel
+			go m.watch(ctx, name, s)
+		}
+	}
+}
+
+// Run tests and acts until ctx ends. routes is called when a monitor that a
+// route depends on changes.
+func (m *Manager) Run(ctx context.Context, objs *objects.Manager, routes func()) {
+	m.mu.Lock()
+	m.ctx, m.objects, m.routes = ctx, objs, routes
+	m.launch()
+	m.mu.Unlock()
+	for {
+		now := time.Now()
+		next := now.Truncate(time.Minute).Add(time.Minute)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Until(next)):
+		}
+		m.mu.Lock()
+		c := m.c
+		m.mu.Unlock()
+		for _, s := range model.List(c.Schedules) {
+			if due(s, next.Local()) {
+				m.act(s.Actions, "schedule", s.Name, "Schedule "+s.Name+" ran")
+			}
+		}
+	}
+}
+
+// due tells whether s runs in the minute that starts at t.
+func due(s api.Schedule, t time.Time) bool {
+	if model.Bool(s.Disabled) {
+		return false
+	}
+	day := api.ScheduleDays(strings.ToLower(t.Weekday().String()))
+	if d := model.List(s.Days); len(d) > 0 && !slices.Contains(d, day) {
+		return false
+	}
+	if n := model.Int(s.EveryMinutes); n > 0 {
+		return (t.Hour()*60+t.Minute())%n == 0
+	}
+	return model.Str(s.Time) == t.Format("15:04")
+}
+
+// Down tells whether a monitor found its target unreachable. Unknown and
+// untested monitors are up.
+func (m *Manager) Down(name string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := m.states[name]
+	return s != nil && s.down
+}
+
+// Status describes the monitors in the order of the configuration.
+func (m *Manager) Status() []api.MonitorStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []api.MonitorStatus{}
+	for _, d := range model.List(m.c.Monitors) {
+		s := m.states[d.Name]
+		if s == nil {
+			continue
+		}
+		st := api.MonitorStatus{Name: d.Name, Up: !s.down, Tested: !s.tested.IsZero()}
+		if st.Tested {
+			st.LastTest, st.Since = model.Ptr(s.tested), model.Ptr(s.since)
+			if s.err != nil {
+				st.Error = model.Ptr(s.err.Error())
+			} else {
+				st.Milliseconds = model.Ptr(float64(s.latency.Microseconds()) / 1000)
+			}
+		}
+		out = append(out, st)
+	}
+	return out
+}
+
+func (m *Manager) watch(ctx context.Context, name string, s *state) {
+	every := 10 * time.Second
+	if n := model.Int(s.def.IntervalSeconds); n > 0 {
+		every = time.Duration(n) * time.Second
+	}
+	// Spread the first tests, so many monitors do not work in step.
+	wait := time.Duration(rand.Int64N(int64(min(every, time.Second))))
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		began := time.Now()
+		tctx, cancel := context.WithTimeout(ctx, min(testTimeout, every))
+		err := m.test(tctx, s.def)
+		cancel()
+		if ctx.Err() != nil {
+			return
+		}
+		m.result(name, s, time.Since(began), err)
+		wait = max(every-time.Since(began), 0)
+	}
+}
+
+// result records one test and acts when the state changes.
+func (m *Manager) result(name string, s *state, took time.Duration, err error) {
+	m.mu.Lock()
+	if m.states[name] != s {
+		m.mu.Unlock()
+		return
+	}
+	now := time.Now()
+	if s.tested.IsZero() {
+		s.since = now
+	}
+	s.tested, s.latency, s.err = now, took, err
+	if (err != nil) == s.down {
+		s.streak = 0
+		m.mu.Unlock()
+		return
+	}
+	s.streak++
+	need := 3
+	if n := model.Int(s.def.Failures); n > 0 {
+		need = n
+	}
+	if s.streak < need {
+		m.mu.Unlock()
+		return
+	}
+	s.down, s.streak, s.since = !s.down, 0, now
+	kind, text, actions := "monitor-up", "Monitor "+name+" is up again", model.List(s.def.OnUp)
+	if s.down {
+		kind, text, actions = "monitor-down", fmt.Sprintf("Monitor %s is down: %v", name, err), model.List(s.def.OnDown)
+	}
+	switches := slices.ContainsFunc(m.c.Routes, func(r api.Route) bool { return model.Str(r.Monitor) == name })
+	routes := m.routes
+	m.mu.Unlock()
+	slog.Info("monitor changed", "monitor", name, "down", kind == "monitor-down")
+	if switches {
+		routes()
+	}
+	m.act(actions, kind, name, text)
+}
+
+// act runs actions one after another, without making the caller wait.
+func (m *Manager) act(names []string, kind, name, text string) {
+	if len(names) == 0 {
+		return
+	}
+	m.mu.Lock()
+	byName := map[string]api.Action{}
+	for _, a := range model.List(m.c.Actions) {
+		byName[a.Name] = a
+	}
+	host, ctx := m.c.System.Hostname, m.ctx
+	m.mu.Unlock()
+	go func() {
+		for _, n := range names {
+			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			err := m.do(ctx, byName[n], host, kind, name, text)
+			cancel()
+			if err != nil {
+				slog.Error("action failed", "action", n, "because", name, "error", err)
+			}
+		}
+	}()
+}
+
+func (m *Manager) do(ctx context.Context, a api.Action, host, kind, name, text string) error {
+	if extra := model.Str(a.Text); extra != "" {
+		text += ". " + extra
+	}
+	switch a.Type {
+	case api.ActionTypeAlert:
+		events.Publish(kind, name, text)
+	case api.ActionTypeWebhook:
+		// "text" is the field that common chat services show.
+		body, err := json.Marshal(map[string]string{"text": host + ": " + text, "firewall": host, "kind": kind, "name": name, "time": time.Now().Format(time.RFC3339)})
+		if err != nil {
+			return err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, model.Str(a.Url), bytes.NewReader(body))
+		if err != nil {
+			return errors.New("the address is not valid") // err would show the secret address
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := m.client.Do(req)
+		if err != nil {
+			var u *url.Error
+			if errors.As(err, &u) {
+				err = u.Err // u itself would show the secret address
+			}
+			return fmt.Errorf("calling failed: %w", err)
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 300 {
+			return fmt.Errorf("the service answered %s", resp.Status)
+		}
+	case api.ActionTypeReconnect:
+		if !m.services {
+			return nil
+		}
+		i := model.Str(a.Interface)
+		args := []string{"networkctl", "renew", i}
+		m.mu.Lock()
+		pppoe := slices.ContainsFunc(m.c.Interfaces, func(x api.Interface) bool { return x.Name == i && x.Type == api.InterfaceTypePppoe })
+		m.mu.Unlock()
+		if pppoe {
+			args = []string{"systemctl", "restart", "ngfw-pppoe@" + i + ".service"}
+		}
+		if out, err := exec.CommandContext(ctx, args[0], args[1:]...).CombinedOutput(); err != nil {
+			return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
+		}
+	case api.ActionTypeAddAddress:
+		return m.objects.Update(model.Str(a.Object), []string{model.Str(a.Address)}, nil, 0)
+	case api.ActionTypeRemoveAddress:
+		return m.objects.Update(model.Str(a.Object), nil, []string{model.Str(a.Address)}, 0)
+	}
+	return nil
+}
+
+// test tries one monitor. It returns nil when the target works.
+func test(ctx context.Context, m api.Monitor) error {
+	dev := model.Str(m.Interface)
+	dialer := &net.Dialer{Control: func(_, _ string, c syscall.RawConn) error {
+		if dev == "" {
+			return nil
+		}
+		var err error
+		if cerr := c.Control(func(fd uintptr) { err = syscall.BindToDevice(int(fd), dev) }); cerr != nil {
+			return cerr
+		}
+		return os.NewSyscallError("bind to interface", err)
+	}}
+	switch m.Type {
+	case api.MonitorTypePing:
+		args := []string{"-n", "-q", "-c", "1"}
+		if t, ok := ctx.Deadline(); ok {
+			args = append(args, "-W", strconv.Itoa(max(int(time.Until(t).Seconds()), 1)))
+		}
+		if dev != "" {
+			args = append(args, "-I", dev)
+		}
+		if err := exec.CommandContext(ctx, "ping", append(args, "--", m.Target)...).Run(); err != nil {
+			if errors.Is(err, exec.ErrNotFound) {
+				return err
+			}
+			return errors.New("no answer")
+		}
+		return nil
+	case api.MonitorTypeTcp:
+		c, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(m.Target, strconv.Itoa(model.Int(m.Port))))
+		if err != nil {
+			return errors.New("cannot connect")
+		}
+		return c.Close()
+	case api.MonitorTypeHttp:
+		tr := &http.Transport{DialContext: dialer.DialContext, DisableKeepAlives: true}
+		defer tr.CloseIdleConnections()
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.Target, nil)
+		if err != nil {
+			return err
+		}
+		resp, err := (&http.Client{Transport: tr}).Do(req)
+		if err != nil {
+			return errors.Unwrap(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 400 {
+			return fmt.Errorf("the server answered %s", resp.Status)
+		}
+		return nil
+	case api.MonitorTypeDns:
+		if _, err := net.DefaultResolver.LookupNetIP(ctx, "ip", m.Target); err != nil {
+			return errors.New("the name cannot be looked up")
+		}
+		return nil
+	}
+	return fmt.Errorf("unknown test %q", m.Type)
+}
