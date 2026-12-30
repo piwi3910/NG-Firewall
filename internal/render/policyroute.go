@@ -196,7 +196,7 @@ func (n *nft) waysBack() []wayBack {
 	return out
 }
 
-func (n *nft) chain(c chain) {
+func (n *nft) chain(c ruleChain) {
 	n.line("  chain %s {", c.name)
 	for _, r := range c.rules {
 		n.line("    %s", r)

@@ -58,7 +58,8 @@ type Manager struct {
 	routesOld bool
 	looked    time.Time
 	script    string
-	fault     string
+	fault     string    // what has gone wrong for a while
+	faulty    time.Time // since when something goes wrong
 }
 
 // New returns a manager that does nothing until Run.
@@ -285,14 +286,18 @@ func (m *Manager) step(ctx context.Context) {
 	err := errors.Join(errs...)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	fault := ""
-	if err != nil && ctx.Err() == nil {
-		fault = err.Error()
+	switch {
+	case err == nil || ctx.Err() != nil:
+		m.fault, m.faulty = "", time.Time{}
+	case m.faulty.IsZero():
+		// Right after a commit the interfaces and rules may not be there yet.
+		m.faulty = now
+	case now.Sub(m.faulty) > lookAgain:
+		if m.fault != err.Error() {
+			slog.Warn("the choice of lines is not fully in force", "error", err)
+		}
+		m.fault = err.Error()
 	}
-	if fault != "" && fault != m.fault {
-		slog.Warn("the choice of lines is not fully in force", "error", err)
-	}
-	m.fault = fault
 	if load {
 		// A configuration that came meanwhile has set this again.
 		m.dirty = errs != nil && errs[0] != nil && script != ""

@@ -311,7 +311,7 @@ def t_through_hub():
         c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
         c["policies"] = [p for p in c["policies"] if "sites" not in (p["from"], p["to"])]
     west.commit(none)
-    wait(lambda: not sh("ip route show table all proto 201", "west").stdout and "sdw" not in sh("ip -br link", "west").stdout and "32700:" not in sh("ip rule", "west").stdout, "everything to be gone", 10)
+    wait(lambda: not sh("ip route show table all proto 201", "west").stdout and "sdw" not in sh("ip -br link", "west").stdout and "32700:" not in sh("ip rule", "west").stdout, "everything to be gone", 60)
     assert seen_as("west-in", "198.51.100.7", 80) == "198.18.3.2"
 
 

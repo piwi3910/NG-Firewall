@@ -156,15 +156,15 @@ const movedChain = "route_moved"
 
 func steerChain(route string) string { return "steer_" + route }
 
-type chain struct {
+type ruleChain struct {
 	name  string
 	rules []string
 }
 
 // steering writes the chains that depend on measurements: one for each policy
 // route that chooses between lines, and one for connections that have to move.
-func (n *nft) steering(s Steering) []chain {
-	var out []chain
+func (n *nft) steering(s Steering) []ruleChain {
+	var out []ruleChain
 	byKey := map[string]path{}
 	for _, p := range n.paths {
 		byKey[p.key()] = p
@@ -198,7 +198,7 @@ func (n *nft) steering(s Steering) []chain {
 			}
 			return shared(marks, weights)
 		}
-		c := chain{name: steerChain(r.Name)}
+		c := ruleChain{name: steerChain(r.Name)}
 		choice := s.Routes[r.Name]
 		if model.Str(r.Site) != "" {
 			c.rules = ways(choice.Everything, all)
@@ -270,7 +270,7 @@ func (n *nft) steering(s Steering) []chain {
 			}
 		}
 	}
-	moved := chain{name: movedChain}
+	moved := ruleChain{name: movedChain}
 	delete(stale, 0)
 	if len(stale) > 0 {
 		var marks []string
