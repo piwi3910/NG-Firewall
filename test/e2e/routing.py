@@ -383,17 +383,16 @@ def site(ns, local, n, asn):
     sh(f"ip addr add 10.50.0.{n}/24 dev stretch", ns)
     sh(f"ip addr add 10.6{n}.0.1/24 dev shop", ns); sh(f"ip addr add 2001:db8:6{n}::1/64 dev shop", ns)
     sh("ip route replace 192.168.1.0/24 via 10.50.0.1", ns)  # answers, and lets this site try
-    # The interfaces of t_protocols stay in the file, or FRRouting refuses to forget them.
-    config = ("interface eth0", "exit", "interface isis", "exit", "vrf red", " vni 4000", "exit-vrf",
+    config = ("vrf red", " vni 4000", "exit-vrf",
               f"router bgp {asn}", f" bgp router-id 10.0.0.{n}", " no bgp ebgp-requires-policy", " no bgp default ipv4-unicast", " neighbor 10.0.12.1 remote-as 65001", " neighbor 10.0.12.1 timers connect 2",
               " address-family l2vpn evpn", "  neighbor 10.0.12.1 activate", "  advertise-all-vni", "  advertise-svi-ip", " exit-address-family", "exit",
               f"router bgp {asn} vrf red", f" bgp router-id 10.0.0.{n}", " address-family ipv4 unicast", "  redistribute connected", " exit-address-family", " address-family ipv6 unicast", "  redistribute connected", " exit-address-family",
               " address-family l2vpn evpn", "  advertise ipv4 unicast", "  advertise ipv6 unicast", " exit-address-family", "exit")
     if os.path.exists(f"/etc/frr/{ns}/daemons"):
-        open(f"/etc/frr/{ns}/frr.conf", "w").write("\n".join(config) + "\n")
-    else:
-        frr(ns, *config)
-        time.sleep(3)
+        # It starts afresh: a reload reports an error when IS-IS with a hello interval leaves an interface.
+        sh(f"{FRR}frrinit.sh stop {ns} > /dev/null 2>&1 < /dev/null", ns, timeout=60)
+    frr(ns, *config)
+    time.sleep(3)
     reload(ns)
 
 
