@@ -124,9 +124,10 @@ func PathTables(c model.Config) map[int]string {
 // dropped when the policy route is strict.
 func wayRoutes(c model.Config) map[string]string {
 	out := map[string]string{}
-	dialled := map[string]bool{}
+	dialled, mobile := map[string]bool{}, map[string]bool{}
 	for _, i := range c.Interfaces {
 		dialled[i.Name] = model.DialsUp(i.Type)
+		mobile[i.Name] = i.Type == api.InterfaceTypeMobile
 	}
 	clustered := model.Clustered(c)
 	for _, w := range paths(c) {
@@ -151,7 +152,9 @@ func wayRoutes(c model.Config) map[string]string {
 			p("\n[Route]\nGateway=_ipv6ra\nTable=%d", table)
 		default:
 			p("\n[Route]\nDestination=0.0.0.0/0\nScope=link\nTable=%d", table)
-			p("\n[Route]\nDestination=::/0\nTable=%d", table)
+			if !mobile[w.iface] { // which carries IPv4 only
+				p("\n[Route]\nDestination=::/0\nTable=%d", table)
+			}
 		}
 		rule := func(priority int, more string) {
 			fmt.Fprintf(&rules, "\n[RoutingPolicyRule]\nFamily=%s\nPriority=%d\n%s\n", family, priority, more)

@@ -102,7 +102,8 @@ fw# set interface eth1 lldp
   type `mobile`. Put it in the zone of the internet. It takes over when no other
   connection has a link, or while a monitor is down, which must test something on
   the internet over the main connection. With `on-demand` it uses no data before
-  that. Connections start again when the line changes. It carries IPv4 only. USB
+  that. Connections start again when the line changes. It carries IPv4 only. As a
+  default line of SD-WAN it is always connected, and SD-WAN decides when it is used. USB
   sticks that behave like a small router are ordinary ports with DHCP.
 - **UPS**: on a USB cable, or shared by another machine with NUT, such as a NAS.
   The firewall shuts down when the battery has 20 percent or 5 minutes left, and

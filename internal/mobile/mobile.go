@@ -30,6 +30,7 @@ type Manager struct {
 	mu    sync.Mutex
 	names []string
 	lines map[string]*line
+	sdwan map[string]bool // interfaces that SD-WAN gives the internet traffic
 }
 
 // New returns a manager that is idle until Follow gets a mobile interface.
@@ -77,7 +78,10 @@ const (
 func (m *Manager) Follow(ctx context.Context, c model.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.names = nil
+	m.names, m.sdwan = nil, map[string]bool{}
+	for _, l := range model.DefaultLines(c) {
+		m.sdwan[l.Interface] = true
+	}
 	for _, i := range c.Interfaces {
 		if i.Type == api.InterfaceTypeMobile {
 			m.names = append(m.names, i.Name)
@@ -241,7 +245,7 @@ func (l *line) step(ctx context.Context) {
 	}
 	s.Connected = l.up
 	l.steer(ctx)
-	s.Active = l.up && (l.taken || !l.needed.IsZero())
+	s.Active = l.up && (l.taken || !l.needed.IsZero() && !l.bySdwan())
 	if !l.up {
 		s.Address = nil
 	}
@@ -255,8 +259,22 @@ func (l *line) set(s api.MobileStatus) {
 	l.status = s
 }
 
+// bySdwan tells whether SD-WAN decides when internet traffic goes here.
+func (l *line) bySdwan() bool {
+	l.m.mu.Lock()
+	defer l.m.mu.Unlock()
+	return l.m.sdwan[l.i.Name]
+}
+
 // steer moves the internet traffic to the mobile connection and back.
 func (l *line) steer(ctx context.Context) {
+	if l.bySdwan() {
+		if l.taken {
+			_ = take(ctx, l.i.Name, false)
+		}
+		l.taken, l.news = false, false
+		return
+	}
 	if l.up && !l.taken && since(l.needed, settle) {
 		if err := take(ctx, l.i.Name, true); err != nil {
 			slog.Error("the mobile connection cannot take over", "error", err)
