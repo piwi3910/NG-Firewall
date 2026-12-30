@@ -1108,6 +1108,7 @@ components:
           items: { type: string }
     SignIn:
       type: object
+      x-cli-name: sign-in
       description: How users sign in
       properties:
         requireTwoFactor:
