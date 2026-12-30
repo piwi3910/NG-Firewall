@@ -366,6 +366,7 @@ func (a *Agent) step(ctx context.Context) {
 	for _, x := range extra {
 		a.now.addresses[x] = true // so that it is taken away
 	}
+	moved := false
 	if !reflect.DeepEqual(want.addresses, a.now.addresses) || !reflect.DeepEqual(want.routes, a.now.routes) || time.Since(a.checked) > checkEvery && !routesThere(want) {
 		var fresh []address
 		for x := range want.addresses {
@@ -377,9 +378,7 @@ func (a *Agent) step(ctx context.Context) {
 			a.conntrak.hush()
 		}
 		batch(commands(a.now, want))
-		if !reflect.DeepEqual(want.addresses, a.now.addresses) {
-			forget(a.plan, want)
-		}
+		moved = !reflect.DeepEqual(want.addresses, a.now.addresses)
 		a.now = want
 		if len(fresh) > 0 {
 			a.fresh = fresh
@@ -400,6 +399,9 @@ func (a *Agent) step(ctx context.Context) {
 		a.beat(true) // the other one waits for this
 	}
 	a.tell(want, me)
+	if moved {
+		forget(a.plan, want)
+	}
 }
 
 // link gives the cable its addresses, and a VLAN for each interface.
