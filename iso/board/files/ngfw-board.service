@@ -1,0 +1,13 @@
+[Unit]
+Description=NG Firewall preparation of the board
+After=local-fs.target
+Before=ngfwd.service ssh.service
+RequiresMountsFor=/boot/efi
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/ngfw/board start
+
+[Install]
+WantedBy=multi-user.target

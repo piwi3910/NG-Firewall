@@ -24,6 +24,7 @@ jobs:
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
       - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
+      - run: shellcheck -x iso/board/build.sh
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
 
@@ -146,10 +147,45 @@ jobs:
         if: always()
         with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }
 
+  # Disk images for small ARM boards, from the packages of the arm64 ISO.
+  boards:
+    needs: iso
+    concurrency: { group: "boards-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: ng-firewall-arm64, path: build }
+      # Pull requests build every image too, but do not keep them.
+      - name: Build the images
+        run: |
+          docker run --rm --privileged -v "$PWD:/src" -w /src debian:trixie sh -c "
+            sed -i 's/^Types: deb$/Types: deb deb-src/; s/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources &&
+            apt-get update -q &&
+            apt-get install -y -q --no-install-recommends arm-trusted-firmware bc bison btrfs-progs ca-certificates curl device-tree-compiler \
+              dosfstools dpkg-dev e2fsprogs fdisk flex gcc libc6-dev libgnutls28-dev libssl-dev make mmdebstrap mtools python3-dev \
+              python3-pyelftools python3-setuptools swig u-boot-qemu u-boot-rpi uuid-dev xz-utils &&
+            COMPRESS=${{ github.event_name != 'pull_request' && 'yes' || '' }} iso/board/build.sh $VERSION &&
+            cp /usr/lib/u-boot/qemu_arm64/u-boot.bin build/boards/"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with: { name: ng-firewall-boards, path: "build/*.img.xz*", compression-level: 0, retention-days: 14 }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q qemu-system-arm mtools
+      - name: Start the system through U-Boot and test it
+        run: sudo python3 test/iso/board.py build/boards/system.img --uboot build/boards/u-boot.bin
+      - name: Start the image of the Raspberry Pi
+        run: |
+          [ -f build/ng-firewall-"$VERSION"-raspberry-pi.img ] || sudo xz -d build/*-raspberry-pi.img.xz
+          sudo python3 test/iso/board.py build/ng-firewall-"$VERSION"-raspberry-pi.img --raspberry-pi
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: console-boards, path: build/board-test/serial.log, if-no-files-found: ignore }
+
   # Firewalls look for the file without a version in its name.
   release:
     if: github.ref_type == 'tag'
-    needs: [check, traffic, operator, iso]
+    needs: [check, traffic, operator, iso, boards]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     env:
@@ -161,4 +197,4 @@ jobs:
         with: { pattern: 'ng-firewall-*', merge-multiple: true, path: files }
       - run: |
           for arch in amd64 arm64; do cp files/ng-firewall-*-"$arch".update "files/ng-firewall-$arch.update"; done
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes files/*.iso files/*.iso.sha256 files/ng-firewall-amd64.update files/ng-firewall-arm64.update
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256 files/ng-firewall-amd64.update files/ng-firewall-arm64.update
