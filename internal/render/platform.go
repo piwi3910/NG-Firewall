@@ -1,0 +1,107 @@
+package render
+
+import (
+	"encoding/json"
+	"net/netip"
+
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+)
+
+const (
+	// PlatformDir is where Kubernetes keeps its state. It can be deleted:
+	// everything in it is made from the configuration again.
+	PlatformDir = "/var/lib/ngfw-platform"
+	// VolumesDir has the data of the user's containers.
+	VolumesDir = "/var/lib/ngfw-volumes"
+	// PlatformBin has Kubernetes and what it calls.
+	PlatformBin = "/usr/lib/ngfw/platform"
+	// PlatformFile is the configuration of Kubernetes.
+	PlatformFile = GeneratedDir + "/k3s.yaml"
+	// NetworksFile tells which bridge and address each container has.
+	NetworksFile = GeneratedDir + "/container-networks.json"
+	// PauseImage holds the network of a container. It comes with the package.
+	PauseImage = "ngfw.local/pause:1"
+
+	platformAddress = "198.18.0.1"
+)
+
+// Attachment is the place of a container in the network.
+type Attachment struct {
+	Bridge  string `json:"bridge"`
+	Address string `json:"address"` // with prefix length
+	Gateway string `json:"gateway"`
+}
+
+// PodName is the name that Kubernetes gives the only copy of a container.
+func PodName(container string) string { return container + "-0" }
+
+// NeedsPlatform reports whether c has anything that runs on Kubernetes.
+func NeedsPlatform(c model.Config) bool {
+	if len(model.IpsModes(c)) > 0 {
+		return true
+	}
+	for _, x := range model.Containers(c) {
+		if !model.Bool(x.Disabled) {
+			return true
+		}
+	}
+	return false
+}
+
+// Attachments returns the place of each container by the name of its pod.
+func Attachments(c model.Config) map[string]Attachment {
+	out := map[string]Attachment{}
+	for _, x := range model.Containers(c) {
+		if n, ok := model.ContainerNetwork(c, x); ok {
+			a, _ := netip.ParseAddr(x.Address)
+			out[PodName(x.Name)] = Attachment{x.Interface, netip.PrefixFrom(a, n.Bits()).String(), n.Addr().String()}
+		}
+	}
+	return out
+}
+
+// ContainerNetworks is the content of NetworksFile.
+func ContainerNetworks(c model.Config) string {
+	b, _ := json.MarshalIndent(Attachments(c), "", "  ")
+	return string(b) + "\n"
+}
+
+// platform runs Kubernetes while something needs it. It only starts and
+// watches containers: it gets no say in addresses, routes or firewall rules.
+func platform(r *Rendered, c model.Config, _ objects.Contents) {
+	if !NeedsPlatform(c) {
+		return
+	}
+	r.Files[NetworksFile] = File{Content: ContainerNetworks(c), Mode: 0o644}
+	r.Files[PlatformFile] = File{Content: header + k3s, Mode: 0o600}
+	base := NetworkDir + "/" + FilePrefix + model.PlatformInterface
+	r.Files[base+".netdev"] = File{Content: header + "[NetDev]\nName=" + model.PlatformInterface + "\nKind=dummy\n", Mode: 0o644}
+	r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + model.PlatformInterface + "\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nAddress=" + platformAddress + "/32\n", Mode: 0o644}
+	// The second unit removes the containers when it stops, so the order
+	// matters: Kubernetes would start them again.
+	r.Units = append(r.Units, Unit{Name: "ngfw-platform.service", Files: []string{PlatformFile}}, Unit{Name: "ngfw-containers.service"})
+}
+
+// The addresses are only used on the firewall itself. Nothing is reachable from
+// the network, also because the rules do not allow it.
+const k3s = `data-dir: ` + PlatformDir + `
+write-kubeconfig: ` + PlatformDir + `/admin.yaml
+write-kubeconfig-mode: "0600"
+bind-address: ` + platformAddress + `
+node-ip: ` + platformAddress + `
+node-name: ngfw
+cluster-cidr: 198.18.2.0/24
+service-cidr: 198.18.1.0/24
+pause-image: ` + PauseImage + `
+# Containers get their network from the firewall, not from Kubernetes.
+flannel-backend: none
+egress-selector-mode: disabled
+disable-network-policy: true
+disable-kube-proxy: true
+disable-cloud-controller: true
+disable-helm-controller: true
+disable: [coredns, servicelb, traefik, local-storage, metrics-server, runtimes]
+kubelet-arg:
+  - config=` + PlatformBin + `/kubelet.yaml
+`

@@ -1,0 +1,135 @@
+// Command ngfw-cni connects a container to the network of the firewall.
+// Kubernetes calls it for each container. The bridge and address come from the
+// configuration of the firewall, so a container is a device like any other: the
+// zone of its bridge decides what it may do.
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+const networksDir = "/run/netns"
+
+func main() {
+	version, err := run()
+	if err != nil {
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"cniVersion": version, "code": 100, "msg": err.Error()})
+		os.Exit(1)
+	}
+}
+
+func ip(args ...string) error {
+	out, err := exec.Command("/usr/sbin/ip", args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("ip %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// podName reads the name from the arguments that containerd passes.
+func podName(args string) string {
+	for a := range strings.SplitSeq(args, ";") {
+		if v, ok := strings.CutPrefix(a, "K8S_POD_NAME="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+func run() (string, error) {
+	var in struct {
+		CNIVersion string `json:"cniVersion"`
+	}
+	b, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return "1.0.0", err
+	}
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &in); err != nil {
+			return "1.0.0", err
+		}
+	}
+	if in.CNIVersion == "" {
+		in.CNIVersion = "1.0.0"
+	}
+	pod := podName(os.Getenv("CNI_ARGS"))
+	link := platform.LinkName(pod)
+	switch cmd := os.Getenv("CNI_COMMAND"); cmd {
+	case "VERSION":
+		return in.CNIVersion, json.NewEncoder(os.Stdout).Encode(map[string]any{"cniVersion": in.CNIVersion, "supportedVersions": []string{"0.4.0", "1.0.0", "1.1.0"}})
+	case "ADD":
+		return in.CNIVersion, add(in.CNIVersion, pod, link)
+	case "DEL":
+		// It may be gone already, together with the container.
+		if _, err := os.Stat(filepath.Join("/sys/class/net", link)); err == nil {
+			return in.CNIVersion, ip("link", "del", link)
+		}
+		return in.CNIVersion, nil
+	case "CHECK", "STATUS", "GC":
+		return in.CNIVersion, nil
+	default:
+		return in.CNIVersion, fmt.Errorf("unknown command %q", cmd)
+	}
+}
+
+func add(version, pod, link string) error {
+	b, err := os.ReadFile(render.NetworksFile)
+	if err != nil {
+		return err
+	}
+	var all map[string]render.Attachment
+	if err := json.Unmarshal(b, &all); err != nil {
+		return err
+	}
+	a, ok := all[pod]
+	if !ok {
+		return fmt.Errorf("%q is not a container in the configuration", pod)
+	}
+	path := os.Getenv("CNI_NETNS")
+	ns := filepath.Base(path)
+	if filepath.Dir(strings.Replace(path, "/var/run/", "/run/", 1)) != networksDir {
+		return fmt.Errorf("unexpected network namespace %q", path)
+	}
+	inside := os.Getenv("CNI_IFNAME")
+	if _, err := os.Stat(filepath.Join("/sys/class/net", link)); err == nil {
+		if err := ip("link", "del", link); err != nil {
+			return err
+		}
+	}
+	// The same hardware address each time, so other devices find it at once.
+	h := sha256.Sum256([]byte(pod))
+	mac := fmt.Sprintf("02:%02x:%02x:%02x:%02x:%02x", h[0], h[1], h[2], h[3], h[4])
+	err = ip("link", "add", link, "type", "veth", "peer", "name", inside, "address", mac, "netns", ns)
+	for _, args := range [][]string{
+		{"link", "set", link, "master", a.Bridge},
+		{"link", "set", link, "up"},
+		{"-n", ns, "link", "set", "lo", "up"},
+		{"-n", ns, "addr", "add", a.Address, "dev", inside},
+		{"-n", ns, "link", "set", inside, "up"},
+		{"-n", ns, "route", "add", "default", "via", a.Gateway},
+	} {
+		if err == nil {
+			err = ip(args...)
+		}
+	}
+	if err != nil {
+		return errors.Join(err, ip("link", "del", link))
+	}
+	return json.NewEncoder(os.Stdout).Encode(map[string]any{
+		"cniVersion": version,
+		"interfaces": []any{map[string]any{"name": inside, "mac": mac, "sandbox": path}},
+		"ips":        []any{map[string]any{"address": a.Address, "gateway": a.Gateway, "interface": 0}},
+		"routes":     []any{map[string]any{"dst": "0.0.0.0/0", "gw": a.Gateway}},
+	})
+}

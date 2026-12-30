@@ -1,0 +1,561 @@
+package platform
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+const (
+	// modulesDir has a description and the image of each installed module.
+	modulesDir = "/usr/share/ngfw/modules"
+	cgroup     = "/sys/fs/cgroup/system.slice/ngfw-platform.service"
+	tick       = 5 * time.Second
+	// repeat is how often everything is applied again without a change.
+	repeat = 10 * time.Minute
+	// slow is how long a start may take before it counts as a fault.
+	slow = 5 * time.Minute
+	// watched is how long usage is measured after somebody looked at it.
+	watched = time.Minute
+)
+
+// module describes an optional feature that runs in containers. Its package
+// brings the image, so nothing is downloaded when it is switched on.
+type module struct {
+	Image   string `json:"image"`
+	Version string `json:"version"`
+	Archive string `json:"archive"`
+}
+
+var packages = []struct{ module, name, purpose string }{
+	{"platform", "ngfw-platform", "Runs the modules and your own containers"},
+	{"ips", "ngfw-ips", "Looks for attacks in the traffic of policies that ask for it"},
+}
+
+// Manager makes Kubernetes run what the configuration says. It never changes
+// addresses, routes or firewall rules, and nothing waits for it.
+type Manager struct {
+	enabled bool
+	wake    chan struct{}
+	// Ready asks a module whether it does its work. An error is a fault.
+	Ready map[string]func(context.Context) (bool, error)
+
+	mu         sync.Mutex
+	config     model.Config
+	since      time.Time // when the configuration last changed
+	looked     time.Time
+	modules    map[string]api.ModuleStatus
+	containers map[string]api.ContainerStatus
+
+	// Only Run uses these.
+	client  *client
+	applied string
+	when    time.Time
+	images  map[string]bool
+	used    map[string]usage
+	cpuTime float64
+	cpuAt   time.Time
+}
+
+// New creates a manager. When enabled is false, it only remembers what it was
+// told, for tests without systemd.
+func New(enabled bool) *Manager {
+	return &Manager{enabled: enabled, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
+		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{}}
+}
+
+func readModule(name string) (module, error) {
+	var m module
+	b, err := os.ReadFile(filepath.Join(modulesDir, name+".json"))
+	if err != nil {
+		return m, err
+	}
+	return m, json.Unmarshal(b, &m)
+}
+
+// needs lists the modules that c uses.
+func needs(c model.Config) []string {
+	var out []string
+	if render.NeedsPlatform(c) {
+		out = append(out, "platform")
+	}
+	if len(model.IpsModes(c)) > 0 {
+		out = append(out, "ips")
+	}
+	return out
+}
+
+// Prepare is part of engine.Follower.
+func (m *Manager) Prepare(c model.Config) error {
+	if !m.enabled {
+		return nil
+	}
+	var missing engine.Problems
+	for _, n := range needs(c) {
+		if _, err := readModule(n); err != nil {
+			i := slices.IndexFunc(packages, func(p struct{ module, name, purpose string }) bool { return p.module == n })
+			missing = append(missing, api.Problem{Path: []string{"ips"}, Message: "The package " + packages[i].name + " is not installed"})
+			if n == "platform" && len(model.IpsModes(c)) == 0 {
+				missing[len(missing)-1].Path = []string{"containers"}
+			}
+		}
+	}
+	if len(missing) > 0 {
+		return missing
+	}
+	return nil
+}
+
+// Running is part of engine.Follower.
+func (m *Manager) Running(c model.Config) {
+	m.mu.Lock()
+	m.config, m.since = c, time.Now()
+	m.mu.Unlock()
+	m.poke()
+}
+
+func (m *Manager) poke() {
+	select {
+	case m.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Run works until ctx ends.
+func (m *Manager) Run(ctx context.Context) {
+	if !m.enabled {
+		return
+	}
+	t := time.NewTicker(tick)
+	defer t.Stop()
+	for {
+		m.mu.Lock()
+		c := m.config
+		m.mu.Unlock()
+		m.step(ctx, c)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-m.wake:
+		}
+	}
+}
+
+func (m *Manager) step(ctx context.Context, c model.Config) {
+	if !render.NeedsPlatform(c) {
+		m.client, m.applied, m.used, m.images = nil, "", nil, map[string]bool{}
+		m.report(map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{})
+		return
+	}
+	m.reconnect(c)
+	pods, err := m.reconcile(ctx, c)
+	if ctx.Err() != nil {
+		return
+	}
+	m.measure(ctx)
+	m.judge(ctx, c, pods, err)
+}
+
+// reconnect puts the cables of containers back after their bridge was made
+// again.
+func (m *Manager) reconnect(c model.Config) {
+	for p, a := range render.Attachments(c) {
+		sys := filepath.Join("/sys/class/net", LinkName(p))
+		if _, err := os.Stat(sys); err != nil {
+			continue
+		}
+		if master, _ := os.Readlink(sys + "/master"); filepath.Base(master) == a.Bridge {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join("/sys/class/net", a.Bridge)); err != nil {
+			continue
+		}
+		if out, err := exec.Command("ip", "link", "set", LinkName(p), "master", a.Bridge).CombinedOutput(); err != nil {
+			slog.Warn("cannot connect a container", "container", p, "error", err, "output", string(out))
+		}
+	}
+}
+
+var errStarting = errors.New("Kubernetes is starting")
+
+// reconcile makes Kubernetes match c and returns the pods of each namespace.
+func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]pod, error) {
+	if b, _ := os.ReadFile(render.NetworksFile); string(b) != render.ContainerNetworks(c) {
+		return nil, errStarting // the files of this configuration come first
+	}
+	if m.client == nil {
+		cl, err := newClient(filepath.Join(render.PlatformDir, "admin.yaml"))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, errStarting
+		} else if err != nil {
+			return nil, err
+		}
+		m.client = cl
+	}
+	if _, err := m.client.names(ctx, "Namespace", ""); err != nil {
+		m.client = nil // it can come back with other keys
+		slog.Debug("Kubernetes does not answer", "error", err)
+		return nil, errStarting
+	}
+	images := map[string]string{}
+	for _, n := range needs(c) {
+		mod, err := readModule(n)
+		if err != nil {
+			return nil, err
+		}
+		if err := m.image(ctx, mod); err != nil {
+			return nil, err
+		}
+		images[n] = mod.Image
+	}
+	want := workloads(c, func(n string) string { return images[n] })
+	b, err := json.Marshal(want)
+	if err != nil {
+		return nil, err
+	}
+	if m.applied != string(b) || time.Since(m.when) > repeat {
+		if err := m.apply(ctx, want); err != nil {
+			return nil, err
+		}
+		m.applied, m.when = string(b), time.Now()
+	}
+	pods := map[string][]pod{}
+	for _, ns := range []string{SystemNamespace, UserNamespace} {
+		if pods[ns], err = m.client.pods(ctx, ns); err != nil {
+			return nil, err
+		}
+	}
+	// StatefulSets leave it to us to replace what is out of date.
+	for _, o := range want {
+		kind, ns, name := place(o)
+		if kind != "StatefulSet" {
+			continue
+		}
+		now := o["spec"].(object)["template"].(object)["metadata"].(object)["annotations"].(object)[hashNote]
+		for _, p := range pods[ns] {
+			if p.Metadata.Labels[appLabel] == name && p.Metadata.Deleting == nil && p.Metadata.Notes[hashNote] != now {
+				if err := m.client.remove(ctx, "Pod", ns, p.Metadata.Name); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	return pods, nil
+}
+
+func (m *Manager) apply(ctx context.Context, want []object) error {
+	keep := map[string]bool{}
+	for _, o := range append(base(), want...) {
+		if err := m.client.apply(ctx, o); err != nil {
+			return err
+		}
+		kind, ns, name := place(o)
+		keep[kind+"/"+ns+"/"+name] = true
+	}
+	for ns, kind := range map[string]string{SystemNamespace: "Deployment", UserNamespace: "StatefulSet"} {
+		names, err := m.client.names(ctx, kind, ns)
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			if !keep[kind+"/"+ns+"/"+n] {
+				if err := m.client.remove(ctx, kind, ns, n); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// image loads the image of a module from its package.
+func (m *Manager) image(ctx context.Context, mod module) error {
+	if m.images[mod.Image] && time.Since(m.when) < repeat {
+		return nil
+	}
+	ctr := func(args ...string) ([]byte, error) {
+		args = append([]string{"ctr", "-a", "/run/k3s/containerd/containerd.sock", "-n", "k8s.io", "images"}, args...)
+		var bad bytes.Buffer
+		cmd := exec.CommandContext(ctx, render.PlatformBin+"/k3s", args...)
+		cmd.Stderr = &bad
+		out, err := cmd.Output()
+		if err != nil {
+			err = fmt.Errorf("%w: %s", err, strings.TrimSpace(bad.String()))
+		}
+		return out, err
+	}
+	have, err := ctr("ls", "-q")
+	if err != nil {
+		return errStarting
+	}
+	if !slices.Contains(strings.Fields(string(have)), mod.Image) {
+		if _, err := ctr("import", filepath.Join(modulesDir, filepath.Base(mod.Archive))); err != nil {
+			return fmt.Errorf("the image %s cannot be loaded: %w", mod.Image, err)
+		}
+	}
+	m.images[mod.Image] = true
+	return nil
+}
+
+// measure finds what everything uses, but only while somebody looks.
+func (m *Manager) measure(ctx context.Context) {
+	m.mu.Lock()
+	idle := time.Since(m.looked) > watched
+	m.mu.Unlock()
+	if idle {
+		m.used, m.cpuAt = nil, time.Time{}
+		return
+	}
+	used := map[string]usage{}
+	if m.client != nil {
+		if u, err := m.client.usage(ctx); err == nil {
+			used = u
+		}
+	}
+	number := func(file, key string) float64 {
+		b, _ := os.ReadFile(filepath.Join(cgroup, file))
+		for l := range strings.Lines(string(b)) {
+			f := strings.Fields(l)
+			if len(f) == 1 && key == "" || len(f) == 2 && f[0] == key {
+				n, _ := strconv.ParseFloat(f[len(f)-1], 64)
+				return n
+			}
+		}
+		return 0
+	}
+	now, cpu := time.Now(), number("cpu.stat", "usage_usec")/1e6
+	own := usage{memory: int64(number("memory.current", "") - number("memory.stat", "inactive_file"))}
+	if !m.cpuAt.IsZero() {
+		if s := now.Sub(m.cpuAt).Seconds(); s > 0 {
+			own.cpu = max(cpu-m.cpuTime, 0) / s * 100
+		}
+	}
+	m.cpuTime, m.cpuAt = cpu, now
+	used["platform"] = own
+	m.used = used
+}
+
+// condition turns the state of a pod into ours.
+func condition(p pod) (state api.ModuleState, message string, restarts int) {
+	state = api.ModuleStateStarting
+	for _, c := range p.Status.Conditions {
+		if c.Type == "PodScheduled" && c.Status == "False" {
+			return api.ModuleStateFault, c.Message, 0
+		}
+	}
+	for _, c := range p.Status.Containers {
+		restarts += c.Restarts
+		switch {
+		case c.State.Running != nil:
+			state = api.ModuleStateRunning
+		case c.State.Waiting != nil:
+			switch c.State.Waiting.Reason {
+			case "ContainerCreating", "PodInitializing", "":
+			case "CrashLoopBackOff":
+				state, message = api.ModuleStateFault, "It stops right after it starts"
+				if t := c.Last.Terminated; t != nil {
+					message = fmt.Sprintf("It stops right after it starts, with code %d (%s)", t.ExitCode, t.Reason)
+				}
+			default:
+				state, message = api.ModuleStateFault, c.State.Waiting.Message
+				if message == "" {
+					message = c.State.Waiting.Reason
+				}
+			}
+		}
+	}
+	return state, message, restarts
+}
+
+func find(pods []pod, app string) (pod, bool) {
+	i := slices.IndexFunc(pods, func(p pod) bool { return p.Metadata.Labels[appLabel] == app && p.Metadata.Deleting == nil })
+	if i < 0 {
+		return pod{}, false
+	}
+	return pods[i], true
+}
+
+// judge works out the state of each module and container.
+func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]pod, err error) {
+	m.mu.Lock()
+	late := time.Since(m.since) > slow
+	m.mu.Unlock()
+	modules, containers := map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{}
+
+	k := api.ModuleStatus{State: api.ModuleStateRunning}
+	if err != nil {
+		k.State, k.Message = api.ModuleStateFault, model.Ptr(err.Error())
+		if errors.Is(err, errStarting) && !late {
+			k.State = api.ModuleStateStarting
+		}
+	}
+	if u, ok := m.used["platform"]; ok {
+		k.MemoryBytes, k.CpuPercent = &u.memory, &u.cpu
+	}
+	modules["platform"] = k
+
+	if modes := model.IpsModes(c); len(modes) > 0 {
+		s := api.ModuleStatus{State: api.ModuleStateRunning}
+		var memory int64
+		var cpu float64
+		for _, mode := range modes {
+			p, ok := find(pods[SystemNamespace], "ips-"+string(mode))
+			state, message := api.ModuleStateStarting, ""
+			if ok {
+				state, message, _ = condition(p)
+				u := m.used[SystemNamespace+"/"+p.Metadata.Name]
+				memory, cpu = memory+u.memory, cpu+u.cpu
+			}
+			if state != api.ModuleStateRunning && s.State != api.ModuleStateFault {
+				s.State = state
+				if message != "" {
+					s.Message = &message
+				}
+			}
+		}
+		if m.used != nil {
+			s.MemoryBytes, s.CpuPercent = &memory, &cpu
+		}
+		// The engines work without Kubernetes, so what they say counts most.
+		if f := m.Ready["ips"]; f != nil {
+			ready, err := f(ctx)
+			switch {
+			case err != nil:
+				s.State, s.Message = api.ModuleStateFault, model.Ptr(err.Error())
+			case ready:
+				s.State, s.Message = api.ModuleStateRunning, nil
+			case s.State == api.ModuleStateRunning:
+				s.State, s.Message = api.ModuleStateStarting, model.Ptr("Loading signatures")
+			}
+		}
+		if s.State == api.ModuleStateStarting && late {
+			s.State = api.ModuleStateFault
+			if s.Message == nil {
+				s.Message = model.Ptr("It does not start")
+			}
+		}
+		modules["ips"] = s
+	}
+
+	for _, x := range model.Containers(c) {
+		if model.Bool(x.Disabled) {
+			continue
+		}
+		s := api.ContainerStatus{State: api.ModuleStateStarting}
+		if p, ok := find(pods[UserNamespace], x.Name); ok {
+			state, message, restarts := condition(p)
+			s.State, s.Restarts = state, &restarts
+			if message != "" {
+				s.Message = &message
+			}
+			if u, ok := m.used[UserNamespace+"/"+p.Metadata.Name]; ok {
+				s.MemoryBytes, s.CpuPercent = &u.memory, &u.cpu
+			}
+		} else if err != nil {
+			s.Message = model.Ptr(err.Error())
+			if k.State == api.ModuleStateFault {
+				s.State = k.State
+			}
+		}
+		containers[x.Name] = s
+	}
+	m.report(modules, containers)
+}
+
+// report keeps the states and tells about those that went wrong or recovered.
+func (m *Manager) report(modules map[string]api.ModuleStatus, containers map[string]api.ContainerStatus) {
+	m.mu.Lock()
+	oldModules, oldContainers := m.modules, m.containers
+	m.modules, m.containers = modules, containers
+	m.mu.Unlock()
+	tell := func(kind, name string, old, now api.ModuleState, message *string) {
+		switch {
+		case now == api.ModuleStateFault && old != now:
+			events.Publish(kind+"-fault", name, fmt.Sprintf("%s does not work: %s", name, model.Str(message)))
+		case now == api.ModuleStateRunning && old == api.ModuleStateFault:
+			events.Publish(kind+"-running", name, name+" works again")
+		}
+	}
+	for n, s := range modules {
+		tell("module", n, oldModules[n].State, s.State, s.Message)
+	}
+	for n, s := range containers {
+		tell("container", n, oldContainers[n].State, s.State, s.Message)
+	}
+}
+
+// look says that somebody wants to know what everything uses.
+func (m *Manager) look() {
+	if time.Since(m.looked) > watched {
+		m.poke()
+	}
+	m.looked = time.Now()
+}
+
+// Modules lists all optional features, also those that are off.
+func (m *Manager) Modules() []api.ModuleStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.look()
+	needed := needs(m.config)
+	out := []api.ModuleStatus{}
+	for _, p := range packages {
+		s, ok := m.modules[p.module]
+		if !ok {
+			s = api.ModuleStatus{State: api.ModuleStateOff}
+			if slices.Contains(needed, p.module) {
+				s.State = api.ModuleStateStarting
+			}
+		}
+		s.Name, s.Description = p.module, p.purpose
+		if mod, err := readModule(p.module); err == nil {
+			s.Version = &mod.Version
+		} else if s.State == api.ModuleStateOff {
+			s.Message = model.Ptr("Not installed")
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// Containers lists the containers of the user.
+func (m *Manager) Containers() []api.ContainerStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.look()
+	out := []api.ContainerStatus{}
+	for _, x := range model.Containers(m.config) {
+		s, ok := m.containers[x.Name]
+		if !ok {
+			s.State = api.ModuleStateStarting
+		}
+		if model.Bool(x.Disabled) {
+			s.State = api.ModuleStateOff
+		}
+		s.Name, s.Image = x.Name, x.Image
+		if x.Address != "" {
+			s.Address = &x.Address
+		}
+		out = append(out, s)
+	}
+	return out
+}

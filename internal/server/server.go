@@ -14,9 +14,12 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
 const maxBody = 16 << 20
@@ -29,6 +32,12 @@ type Server struct {
 	version string
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
+	// Traffic is the log of decisions and alerts.
+	Traffic *traffic.Log
+	// Platform runs the modules and containers.
+	Platform *platform.Manager
+	// Ips feeds the intrusion prevention engines.
+	Ips *ips.Manager
 	// OnSetup runs after the first password was set.
 	OnSetup func()
 }
