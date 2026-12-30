@@ -372,7 +372,7 @@ def t_threats():
     commit(f)
     from_evil = lambda ip="198.51.100.8": pings("wan", f"-I {ip} 203.0.113.2")
     assert reaches("lan", "198.51.100.8") and from_evil()
-    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+    server = spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
     p = spawn(["iperf3", "-c", "198.51.100.8", "-t", "60", "-b", "10M"], "lan", "iperf-client")
     wait(lambda: "dport=5201" in sh("conntrack -L -p tcp --dport 5201", "fw").stdout, "a connection", 30)
@@ -397,7 +397,7 @@ def t_threats():
         wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
         assert not from_evil() and from_evil("198.51.100.7")
     finally:
-        p.terminate()
+        p.terminate(); server.terminate()
         commit(lambda c: (c.pop("threatBlocking"), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
                           next(z for z in c["zones"] if z["name"] == "outside").update(access=[])))
     assert from_evil() is False and reaches("lan", "198.51.100.8")
