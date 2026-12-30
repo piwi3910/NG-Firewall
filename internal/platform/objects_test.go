@@ -42,3 +42,11 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 		t.Error("another address does not replace the container")
 	}
 }
+
+func TestGivesUp(t *testing.T) {
+	for shown, want := range map[string]bool{"0\nactive\n": false, "2\nactivating\n": false, "3\nactivating\n": true, "0\nfailed\n": true, "": false} {
+		if got := givesUp(shown); got != want {
+			t.Errorf("%q: %v", shown, got)
+		}
+	}
+}
