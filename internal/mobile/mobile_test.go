@@ -1,7 +1,11 @@
 package mobile
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
@@ -72,5 +76,27 @@ func TestPin(t *testing.T) {
 		if err := unlock(t.Context(), nil, x.m, x.pin, x.refused); err == nil {
 			t.Error(name)
 		}
+	}
+}
+
+func TestCleanupAfterTheEnd(t *testing.T) {
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls")
+	if err := os.WriteFile(filepath.Join(dir, "ip"), []byte("#!/bin/sh\necho \"$@\" >>"+calls+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	l := &line{i: api.Interface{Name: "wwan0"}, up: true, taken: true}
+	l.hangUp(ctx)
+	got, _ := os.ReadFile(calls)
+	for _, want := range []string{"route del default dev wwan0 table 19998", "address flush dev wwan0", "link set wwan0 down"} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("%q is missing in\n%s", want, got)
+		}
+	}
+	if l.up || l.taken {
+		t.Error("the line still counts as in use")
 	}
 }

@@ -161,31 +161,38 @@ func (l *line) run(ctx context.Context, before chan struct{}) {
 // end cleans up. When only this program stops, the connection stays, and the
 // next start takes it over.
 func (l *line) end() {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
 	l.m.mu.Lock()
 	replaced := l.m.lines[l.i.Name] != l
 	l.m.mu.Unlock()
 	if replaced {
-		l.hangUp(ctx)
+		l.hangUp(context.Background())
 	}
 	if l.bus != nil {
 		l.bus.Close()
 	}
 }
 
-// hangUp ends the data connection.
+// cleaning is how long each part of the cleanup may take.
+const cleaning = 10 * time.Second
+
+// hangUp ends the data connection, like drop also when ctx has ended.
 func (l *line) hangUp(ctx context.Context) {
 	if l.up && l.bus != nil && l.path != "" {
-		if err := disconnect(ctx, l.bus, l.path); err != nil {
+		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleaning)
+		if err := disconnect(c, l.bus, l.path); err != nil {
 			slog.Warn("the modem does not disconnect", "interface", l.i.Name, "error", err)
 		}
+		cancel()
 	}
 	l.drop(ctx)
 }
 
-// drop stops using the interface.
+// drop stops using the interface. It does so also when ctx has ended, such as
+// after a commit without this connection: a route left behind would take all
+// internet traffic.
 func (l *line) drop(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleaning)
+	defer cancel()
 	if l.taken {
 		_ = take(ctx, l.i.Name, false)
 	}
@@ -322,6 +329,9 @@ func (l *line) modem(ctx context.Context, s *api.MobileStatus) error {
 	quick, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	m, err := find(quick, l.bus, l.i.Name)
+	if ctx.Err() != nil {
+		return ctx.Err() // this says nothing about the modem. end cleans up
+	}
 	if err != nil {
 		s.State = "no modem"
 		l.path = ""
