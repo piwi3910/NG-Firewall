@@ -23,7 +23,8 @@ import (
 )
 
 const (
-	cookieName = "ngfw_session"
+	// With this prefix, browsers only take the cookie from this very host.
+	cookieName = "__Host-ngfw"
 	flowCookie = "ngfw_signin"
 	rootUser   = "root"
 )
@@ -236,7 +237,7 @@ func (s *Server) CompleteSetup(ctx context.Context, r api.CompleteSetupRequestOb
 }
 
 func sessionCookie(token string, expires time.Time) *http.Cookie {
-	return &http.Cookie{Name: cookieName, Value: token, Path: "/api", Expires: expires, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode}
+	return &http.Cookie{Name: cookieName, Value: token, Path: "/", Expires: expires, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode}
 }
 
 func describeSession(c auth.Caller) api.Session {

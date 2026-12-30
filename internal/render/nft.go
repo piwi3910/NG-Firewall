@@ -23,6 +23,7 @@ type nft struct {
 	c        model.Config
 	contents objects.Contents
 	used     map[string]bool // objects that need sets
+	filtered bool            // questions about names may have gone to the filter
 	vrfOf    map[string]string
 	paths    []path
 }
@@ -165,6 +166,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 		n.line("  counter policy_%s { }", p.Name)
 	}
 	n.userSets()
+	n.dnsFilterSet()
 	for _, p := range LearningPolicies(c) {
 		for _, v4 := range []bool{true, false} {
 			typ := "ipv6_addr"
@@ -413,6 +415,7 @@ func (n *nft) policies(pairs []pair) {
 		if model.Bool(p.Disabled) || !slices.Contains(pairs, pair{p.From, p.To}) {
 			continue
 		}
+		n.filtered = p.To == model.Firewall && model.DnsFiltering(n.c)
 		verdict := n.verdict(p)
 		if model.Str(p.AddSourceTo) != "" {
 			// A separate chain, so a full set does not stop the verdict.
@@ -547,6 +550,11 @@ func (n *nft) services(names []string) []string {
 				}
 			}
 			out = append(out, fmt.Sprintf("%s dport { %s } ", proto, strings.Join(ps, ", ")))
+			// The filter answers questions on another port. Policies about DNS
+			// have to match all the same.
+			if n.filtered && slices.ContainsFunc(ports[proto], func(r ipset.Range) bool { return portOf(r.From) <= 53 && portOf(r.To) >= 53 }) {
+				out = append(out, fmt.Sprintf("%s dport %d ct original proto-dst 53 ", proto, DnsFilterPort))
+			}
 		}
 	}
 	if icmp {

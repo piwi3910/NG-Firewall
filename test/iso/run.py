@@ -31,7 +31,7 @@ def qemu(*extra, wan=True):
     if not os.path.exists(W("vars.fd")):
         shutil.copy(vars_, W("vars.fd"))
     cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35",
-           "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "2048", "-display", "none",
+           "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "3072", "-display", "none",
            "-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}",
            "-drive", f"file={W('disk.qcow2')},if=virtio",
            "-netdev", "user,id=wan" + ("" if wan else ",restrict=on"), "-device", "virtio-net-pci,netdev=wan,addr=10",
@@ -131,8 +131,8 @@ def pings(address):
 
 
 def modules(con, token):
-    """Intrusion prevention and a container of the user start on demand, leave
-    the network of the firewall alone, and go away completely."""
+    """Intrusion prevention, the DNS filter and a container of the user start on
+    demand, leave the network of the firewall alone, and go away completely."""
     state = lambda: {m["name"]: m for m in api("GET", "/status/modules", token=token)}
     assert {m["state"] for m in state().values()} == {"off"}, state()
     code, out = con.run("pgrep -f 'k3s|containerd'")
@@ -144,8 +144,14 @@ def modules(con, token):
         c["zones"].append({"name": "apps", "interfaces": ["ctr0"]})
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
+        c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:1", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
+    os.makedirs(W("list"), exist_ok=True)
+    with open(W("list/list.txt"), "w") as f:
+        f.write("ads.example\n")
+    lists = subprocess.Popen([sys.executable, "-m", "http.server", "8099", "-b", "192.168.1.2", "-d", W("list")], stderr=subprocess.DEVNULL)
+    name = lambda n: subprocess.run(["dig", "+short", "+time=2", "+tries=1", "@192.168.1.1", n], capture_output=True, text=True).stdout.strip()
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
     sh("ip", "route", "replace", "192.168.50.0/24", "via", "192.168.1.1")
@@ -155,9 +161,13 @@ def modules(con, token):
         wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
+        wait("a blocked name", lambda: name("ads.example") == "0.0.0.0", 120)
+        assert api("GET", "/status/dns-filter", token=token)["filtering"]
+        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
+        assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
     except RuntimeError:
-        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token))
+        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token))
         con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
         con.run("journalctl -u ngfw-platform -u ngfwd -n 40 --no-pager -o cat | cut -c1-300")
         raise
@@ -173,17 +183,23 @@ def modules(con, token):
     # What stays in memory whatever happens, and files that can leave it.
     print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*ngfw-platform.service/memory.stat')")[1], flush=True)
 
+    # The engine alone goes on filtering. Without it, names still work.
+    lists.terminate()
     con.run("systemctl stop ngfw-platform")
+    assert name("ads.example") == "0.0.0.0", "the filter stops together with Kubernetes"
+    con.run("pkill -9 nexora-engine")
+    wait("answers without the filter", lambda: not api("GET", "/status/dns-filter", token=token)["filtering"], 20)
+    assert name("ads.example") != "0.0.0.0" and name("dns-filter.ngfw.internal"), "no answers without the filter"
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
     con.run("systemctl start ngfw-platform")
 
     def off(c):
-        c["containers"] = c["ips"] = None
+        c["containers"] = c["ips"] = c["dnsFilter"] = None
         c["policies"][0]["ips"] = None
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.
-    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|nexora|postgres'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
     assert took < 5, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")

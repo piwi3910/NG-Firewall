@@ -420,6 +420,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.log(ctx, ws[1:])
 	case "ips":
 		return c.showIps(ctx)
+	case "dns-filter":
+		return c.showDnsFilter(ctx)
 	case "modules":
 		return c.showModules(ctx)
 	case "containers":

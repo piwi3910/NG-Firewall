@@ -22,6 +22,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -90,7 +91,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh)
+	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
+	filter.Nft, filter.Placed = system.Nft, mods.Again
+	mods.Ready["dns-filter"] = filter.Ready
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, filter)
 	if err != nil {
 		return err
 	}
@@ -114,6 +118,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	defer decisions.Flush()
 	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
+	s.UseFilter(filter)
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -160,6 +165,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go mods.Run(ctx)
+	go filter.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
 	}

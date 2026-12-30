@@ -50,3 +50,18 @@ func TestGivesUp(t *testing.T) {
 		}
 	}
 }
+
+// The filter shares the network of the firewall, so it must have no rights.
+func TestDnsFilterHasNoRights(t *testing.T) {
+	c := model.Config{DnsFilter: &api.DnsFilter{Enabled: model.Ptr(true)}}
+	b, _ := json.Marshal(workloads(c, func(string) string { return "filter:1" }))
+	s := string(b)
+	for _, want := range []string{`"runAsNonRoot":true`, `"readOnlyRootFilesystem":true`, `"drop":["ALL"]`, `"127.0.0.1:5302"`, `"imagePullPolicy":"Never"`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %s in %s", want, s)
+		}
+	}
+	if strings.Contains(s, "privileged") || strings.Contains(s, `"add"`) {
+		t.Error("the filter has rights:", s)
+	}
+}

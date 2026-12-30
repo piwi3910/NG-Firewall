@@ -1131,6 +1131,145 @@ def t_encrypted_dns():
         other.terminate()
 
 
+def start_filter(state):
+    """Starts the DNS filter: Nexora if it is next to ngfwd, or else a stand-in."""
+    if not os.path.exists(f"{bins}/nexora-engine"):
+        return [spawn([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/filter.py", state], "fw", "filter")]
+    for d in (tmp, f"{tmp}/root", f"{tmp}/root/var", f"{tmp}/root/var/lib"):
+        os.chmod(d, 0o755)  # these do not run as root
+    pg = "/usr/lib/postgresql/" + sorted(os.listdir("/usr/lib/postgresql"))[-1] + "/bin"
+    # The database wants its user to have a name.
+    open(f"{tmp}/passwd", "w").write(open("/etc/passwd").read() + "nexora:x:65532:65532::/:/bin/false\n")
+    own = ["unshare", "-m", "sh", "-c", f'mount --bind {tmp}/passwd /etc/passwd && exec setpriv --reuid=65532 --regid=65532 --clear-groups "$@"', "sh"]
+    run, db = f"{state}/manager/run", f"{state}/manager/db"
+    if not os.path.exists(db):
+        subprocess.run(own + [f"{pg}/initdb", "-D", db, "-U", "nexora", "-A", "trust", "--locale=C.UTF-8", "-E", "UTF8"], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(own + [f"{pg}/postgres", "--single", "-D", db, "postgres"], input=b"create database nexora\n", check=True, capture_output=True)
+        subprocess.run(own + ["mkdir", run], check=True)
+    out = [spawn(own + [f"{pg}/postgres", "-D", db, "-c", "listen_addresses=", "-c", f"unix_socket_directories={run}"], "fw", "postgres")]
+    wait(lambda: os.path.exists(f"{run}/.s.PGSQL.5432"), "the database", 60)
+    subprocess.run(own + [f"{bins}/nexora-mgmt", "ca", "init", "--if-missing", "--out", f"{state}/manager/ca"], check=True, capture_output=True)
+    env = {"DATABASE_URL": f"postgres://nexora@/nexora?host={run}", "CA_CERT_FILE": f"{state}/manager/ca/ca.crt", "CA_KEY_FILE": f"{state}/manager/ca/ca.key",
+           "HTTP_LISTEN": "127.0.0.1:5302", "GRPC_LISTEN": "127.0.0.1:5303", "GRPC_SERVER_NAMES": "127.0.0.1", "PUBLIC_URL": "https://firewall/dns-filter/",
+           "PROXY_AUTH_PUBLIC_KEY_FILE": f"{state}/keys/proxy.pub"}
+    out.append(spawn(["env"] + [f"NEXORA_{k}={v}" for k, v in env.items()] + own + [f"{bins}/nexora-mgmt", "serve"], "fw", "nexora-mgmt"))
+    wait(lambda: os.path.exists(f"{state}/engine/join-token"), "the token of the engine", 90)
+    conf = open(f"{tmp}/root/etc/ngfw/generated/dns-engine.toml").read().replace("/var/lib/ngfw-dns", state)
+    open(f"{tmp}/dns-engine.toml", "w").write(conf)
+    return out + [spawn([f"{bins}/nexora-engine", "--config", f"{tmp}/dns-engine.toml"], "fw", "nexora-engine")]
+
+
+def t_dns_filter():
+    "DNS is filtered, a change in the screens of the filter is saved, and names still work without it"
+    d = tempfile.mkdtemp(dir=tmp)
+    os.chmod(d, 0o755)
+    open(d + "/list.txt", "w").write("ads.example\ntracker.example\n")
+    running = [spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "list")]
+    running.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", "--user=root", "--pid-file=", "--listen-address=203.0.113.1", "--bind-interfaces",
+                          "--address=/ads.example/9.9.9.1", "--address=/shop.example/9.9.9.2", "--address=/tracker.example/9.9.9.3"], "wan", "dns-outside"))
+    def ask(n, ns="lan", at="192.168.1.1"):
+        r = sh(f"dig +short +time=2 +tries=1 @{at} {n}", ns, check=False)
+        return "" if r.returncode else r.stdout.strip()
+    status = lambda: api("GET", "/status/dns-filter")
+    state = f"{tmp}/root/var/lib/ngfw-dns"
+    def f(c):
+        c["dns"]["forwarders"] = ["203.0.113.1"]
+        c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test list", "kind": "block", "url": "http://127.0.0.1:8099/list.txt"}]}
+    def screen(method, path, body=None):
+        c = Unix("ngfw")
+        c.request(method, "/dns-filter" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json", "Cookie": "__Host-ngfw=secret"})
+        r = c.getresponse()
+        return r.status, r.headers, r.read().decode()
+    def allow(*domains):
+        code, _, got = screen("GET", "/api/v1/allowlist")
+        assert code == 200, got
+        code, _, got = screen("PUT", "/api/v1/allowlist", {"domains": domains, "revision": json.loads(got)["revision"]})
+        return code
+    config = lambda: api("GET", "/config/running")["dnsFilter"]
+    latest = lambda: api("GET", "/config/history")[0]
+    try:
+        commit(f)
+        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/")
+        open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
+        running.append(spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq"))
+        wait(lambda: ask("ads.example") == "9.9.9.1", "answers before the filter runs", 20)
+        assert not status()["filtering"]
+        wait(lambda: os.path.exists(f"{state}/keys/proxy.pub"), "the key of the firewall")
+        filters = start_filter(state)
+        running += filters
+        wait(lambda: status()["filtering"] and status()["settled"], "the filter", 120)
+        wait(lambda: ask("ads.example") == "0.0.0.0", "the list", 60)
+        assert ask("shop.example") == "9.9.9.2" and ask("nas.home.arpa") == "192.168.1.10"
+        assert ask("ads.example", "guest", "192.168.20.1") == "0.0.0.0"
+        assert sh("dig +time=1 +tries=1 -p 5300 @192.168.1.1 shop.example", "lan", check=False).returncode, "the filter answers on its own port"
+        # Policies to the firewall still count, and a group sees its own devices.
+        def g(c):
+            c["services"].append({"name": "names", "protocol": "udp", "ports": ["53"]})
+            c["policies"].insert(0, {"name": "no-names", "from": "guest", "to": "firewall", "services": ["names"], "action": "deny"})
+            c["dnsFilter"]["groups"] = [{"name": "One device", "networks": ["192.168.1.10"]}]
+        commit(g)
+        assert ask("shop.example", "guest", "192.168.20.1") == "", "a policy against DNS does not count with the filter"
+        wait(lambda: ask("ads.example") == "9.9.9.1", "the group", 20)
+        def h(c):
+            c["policies"] = [p for p in c["policies"] if p["name"] != "no-names"]
+            c["services"] = [s for s in c["services"] if s["name"] != "names"]
+            c["dnsFilter"]["groups"] = None
+        commit(h)
+        wait(lambda: ask("ads.example") == "0.0.0.0", "the group to go", 20)
+
+        # The screens: no sign-in, no cookie of ours, and only what the configuration has.
+        code, head, page = screen("GET", "/")
+        assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
+        assert screen("PUT", "/api/v1/resolver-settings", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
+        edit(lambda c: c["system"].update(hostname="unfinished"))
+        before = latest()["version"]
+        assert allow("ads.example") == 200
+        assert config()["allow"] == ["ads.example"] and latest()["version"] == before + 1, (config(), latest())
+        assert latest()["user"] == "root" and api("GET", "/config/running")["system"]["hostname"] != "unfinished"
+        draft = api("GET", "/config/draft")["config"]
+        assert draft["system"]["hostname"] == "unfinished" and draft["dnsFilter"]["allow"] == ["ads.example"], "the draft lost something"
+        wait(lambda: ask("ads.example") == "9.9.9.1", "the change", 20)
+        api("DELETE", "/config/draft")
+        # Going back also changes the filter.
+        d = api("POST", "/config/draft/load", {"version": before})
+        api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 1})
+        wait(lambda: ask("ads.example") == "0.0.0.0", "the earlier version", 20)
+        assert allow("shop.example") == 409, "changed while a commit waits"
+        api("POST", "/config/confirm")
+
+        # A device that asks somebody else, first without and then with interception.
+        assert ask("ads.example", at="203.0.113.1") == "9.9.9.1"
+        commit(lambda c: c["dnsFilter"].update(intercept=True))
+        assert ask("ads.example", at="203.0.113.1") == "0.0.0.0"
+        # Names still work while the filter is down, and are filtered again after it.
+        for p in filters: p.kill(); p.wait()
+        wait(lambda: ask("ads.example") == "9.9.9.1", "answers without the filter", 15)
+        assert not status()["filtering"] and ask("nas.home.arpa", at="203.0.113.1") == "192.168.1.10"
+        # It also comes back from nothing, with the settings it had.
+        for lost in ("manager/db", "manager/run"):
+            shutil.rmtree(f"{state}/{lost}", ignore_errors=True)
+        if os.path.exists(f"{state}/engine/join-token"):
+            os.remove(f"{state}/engine/join-token")
+        kept, at = config(), latest()["version"]
+        filters = start_filter(state)
+        running += filters
+        wait(lambda: ask("ads.example") == "0.0.0.0", "the filter to return", 90)
+        wait(lambda: status()["settled"], "the settings", 30)
+        assert config() == kept and latest()["version"] == at, "the configuration changed because the filter lost its settings"
+    finally:
+        def undo(c):
+            c["dnsFilter"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] != "no-names"]
+            c["services"] = [s for s in c["services"] if s["name"] != "names"]
+            c["dns"]["forwarders"] = ["9.9.9.9"]
+        try:
+            commit(undo)
+        finally:
+            for p in running: p.kill(); p.wait()
+    assert status() == {"enabled": False, "filtering": False, "screens": False, "settled": False}, status()
+    assert "dns_filter" not in sh("nft list ruleset", "fw").stdout
+
+
 def t_alerts():
     "an alert reaches a webhook, also when that was away for a while"
     commit(lambda c: c.update(alerts=[{"name": "phone", "type": "webhook", "url": "http://203.0.113.1:8222/hook", "events": ["commit"]}]))
@@ -1562,7 +1701,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

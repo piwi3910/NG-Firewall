@@ -136,6 +136,37 @@ account on the server, or set a password for the server instead. Then:
 - The firewall itself connects to the servers, so policies between zones do not
   apply to that part. The users of each server decide.
 
+## DNS filtering
+
+Blocks the names of advertising, malware and other sites for every device that
+asks the firewall, so for all zones with `dns` access. It is off until you turn
+it on, and uses nothing until then.
+
+```
+fw# set dns-filter enabled
+fw# set dns-filter category malware for everyone
+fw# set dns-filter list mine url https://example.com/names.txt
+fw# set dns-filter group kids network 192.168.1.32/28 category adult
+fw# commit
+fw# exit
+fw> show dns-filter
+```
+
+- It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Its screens
+  are on the DNS filtering page, with the questions of each device. They need no
+  sign-in of their own.
+- A change in those screens works at once and is saved in the configuration as
+  its own version. A draft that somebody works on keeps its other changes. The
+  screens wait while a commit is not confirmed.
+- While the filter does not answer, devices get answers without it within a few
+  seconds. The filter does not need Kubernetes to go on.
+- Local names, forwarders and encrypted DNS work the same with and without it.
+- `set dns-filter intercept` also catches devices that ask another DNS server.
+  It cannot catch encrypted DNS, such as in some browsers.
+- Some lists are only free for non-commercial use. Categories that use them need
+  `set dns-filter accept-terms`.
+- It keeps the last 50,000 questions in memory, not on disk.
+
 ## Kubernetes
 
 The [operator](operator/README.md) runs in your own cluster and fills dynamic
@@ -152,6 +183,7 @@ can use them.
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
+| DNS filter: its settings, screens and health | `internal/dnsfilter` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |

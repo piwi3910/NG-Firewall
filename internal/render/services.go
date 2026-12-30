@@ -383,6 +383,9 @@ func dnsmasq(c model.Config) string {
 			p("host-record=%s,%s", names, h.Address)
 		}
 	}
+	if model.DnsFiltering(c) {
+		p("host-record=%s,127.0.0.1", DnsFilterProbe)
+	}
 	b.WriteString(relaying(c))
 	if len(c.Dhcp) > 0 {
 		p("dhcp-authoritative\ndhcp-leasefile=%s", LeaseFile)

@@ -48,6 +48,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("modules", "Optional features and what they use"),
 		leaf("containers", "Your containers"),
 		leaf("vpn", "VPN tunnels and who is connected"),

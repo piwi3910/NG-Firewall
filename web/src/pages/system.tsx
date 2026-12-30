@@ -3,7 +3,7 @@ import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "dnsFilter"; title: string; about?: string; fields: Field[] };
 
 const sections: Part[] = [
   {
