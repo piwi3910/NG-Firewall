@@ -1744,6 +1744,7 @@ components:
       properties:
         source: { type: string, description: Address of the device. Missing when it applies to every device }
         host: { type: string, description: Name or address of the server }
+        address: { type: string, description: Address of the server. Missing when it applies to every address }
         reason: { type: string }
         until: { type: string, format: date-time }
     DecryptionAuthority:

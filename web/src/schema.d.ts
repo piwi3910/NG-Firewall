@@ -1817,6 +1817,8 @@ export interface components {
             source?: string;
             /** @description Name or address of the server */
             host: string;
+            /** @description Address of the server. Missing when it applies to every address */
+            address?: string;
             reason: string;
             /** Format: date-time */
             until: string;

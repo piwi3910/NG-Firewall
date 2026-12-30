@@ -136,7 +136,7 @@ func (c *CLI) showDecryption(ctx context.Context) error {
 	c.table(func(w io.Writer) {
 		fmt.Fprintln(w, "LEFT ALONE\tDEVICE\tUNTIL\tREASON")
 		for _, l := range s.Learned {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Host, or(l.Source, "all"), stamp(l.Until), l.Reason)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", learnedHost(l), or(l.Source, "all"), stamp(l.Until), l.Reason)
 		}
 	})
 	return nil
@@ -256,4 +256,12 @@ func (c *CLI) events(ctx context.Context, q *api.GetEventsParams) (int64, error)
 		fmt.Fprintln(c.Out, "Nothing is logged")
 	}
 	return 0, nil
+}
+
+// learnedHost names a server, with its address where the entry is only about that.
+func learnedHost(l api.DecryptionRefusal) string {
+	if a := or(l.Address, ""); a != "" && a != l.Host {
+		return l.Host + " at " + a
+	}
+	return l.Host
 }
