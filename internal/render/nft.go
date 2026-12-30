@@ -315,7 +315,6 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("  chain forward {")
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
-	n.strictPaths()
 	if fastPath && len(n.paths) == 0 {
 		n.line("    ct state established meta l4proto { tcp, udp } flow add @fast")
 	} else if fastPath {

@@ -28,6 +28,7 @@ const (
 	pathTable     = 20000
 	pathDirect    = 500   // known networks first, where only the default route is replaced
 	pathLookup    = 700   // then the table of the way out
+	pathStrict    = 900   // the end for traffic that may not go another way
 	pathInterface = 32770 // last, what is sent through the interface of a way out
 )
 
@@ -116,7 +117,8 @@ func PathTables(c model.Config) map[int]string {
 
 // wayRoutes gives the routes and lookup rules of policy routes, in the format
 // of systemd-networkd, for each interface that is a way out. They exist only
-// while the interface does; without it traffic follows the routing table.
+// while the interface does; without it traffic follows the routing table, or is
+// dropped when the policy route is strict.
 func wayRoutes(c model.Config) map[string]string {
 	out := map[string]string{}
 	for _, w := range paths(c) {
@@ -155,6 +157,16 @@ func wayRoutes(c model.Config) map[string]string {
 		// Lets the source check and the fast path find the way of answers.
 		rule(pathInterface, fmt.Sprintf("OutgoingInterface=%s\nTable=%d", w.iface, table))
 		out[w.iface] += b.String()
+		if w.strict {
+			// This rule must be there also while the way out is not, so all
+			// ports have it.
+			rule := fmt.Sprintf("\n[RoutingPolicyRule]\nFamily=%s\nPriority=%d\nFirewallMark=%#x/%#x\nType=blackhole\n", family, pathStrict, w.mark(), uint32(markMask))
+			for _, i := range c.Interfaces {
+				if i.Type == api.InterfaceTypeEthernet || i.Name == w.iface {
+					out[i.Name] += rule
+				}
+			}
+		}
 	}
 	return out
 }
@@ -251,14 +263,4 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 	n.line("    type route hook output priority mangle; policy accept;")
 	restore("reply")
 	n.line("  }")
-}
-
-// strictPaths drops what would leave another way than a strict policy route
-// says, such as while a tunnel is down.
-func (n *nft) strictPaths() {
-	for _, p := range n.paths {
-		if p.strict {
-			n.line(`    ct direction original ct mark and %#x == %#x oifname != "%s" drop`, uint32(markMask), p.mark(), p.iface)
-		}
-	}
 }

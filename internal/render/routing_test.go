@@ -158,10 +158,11 @@ route-policy work from inside source partners service work gateway 198.18.0.1 st
 `, "192.168.1.50")
 	rules := r.Ruleset([]string{"eth0"})
 	has(t, rules, `iifname { "eth1" } ip daddr @a4_partners return`, "ip saddr @a4_partners tcp dport { 443 } ct mark set ct mark and 0xffffff or 0x",
-		`oifname != "eth3" drop`, "elements = { 192.168.1.50 }")
+		"elements = { 192.168.1.50 }")
 	has(t, rules, "fib saddr . mark . iif oif missing drop")
 	lacks(t, rules, "ip6 saddr @a6_partners tcp", `iifname "eth3" meta nfproto ipv6`)
 	has(t, network(r, "eth3.network"), "Gateway=198.18.0.1\nTable=20", "[RoutingPolicyRule]", "SuppressPrefixLength=0")
+	has(t, network(r, "eth0.network"), "Type=blackhole")
 	if a, b := strings.Index(rules, "ip daddr @a4_partners return"), strings.Index(rules, "ip saddr @a4_partners tcp"); a > b {
 		t.Error("policy routes are out of order")
 	}
