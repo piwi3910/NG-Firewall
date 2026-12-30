@@ -392,7 +392,7 @@ export const Routes = () => (
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the internet" },
       { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
-      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => i.type === "wireguard" || i.type === "ipsec").map((i) => ({ value: i.name })) },
+      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip"].includes(i.type ?? "")).map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
