@@ -691,6 +691,9 @@ type Interface struct {
 	// Addresses Address with prefix length, such as 192.168.1.1/24
 	Addresses *[]string `json:"addresses,omitempty"`
 
+	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
+	AnySource *bool `json:"anySource,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
