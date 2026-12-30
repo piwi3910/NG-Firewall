@@ -1860,7 +1860,8 @@ def t_radius():
     def serve():
         """Runs the server as its unit does, with the files of now."""
         while server:
-            server.pop().terminate()
+            p = server.pop()
+            p.terminate(); p.wait()  # it has the ports
         d = f"{tmp}/radius"
         shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
         unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
@@ -1869,7 +1870,6 @@ def t_radius():
                 name, path = l.split("=", 1)[1].split(":")
                 shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
         command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
-        time.sleep(0.5)  # for the port of the one before
         server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
         wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
     open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
@@ -1890,7 +1890,7 @@ def t_radius():
         r = sh(f"eapol_test -c {conf} -a {server} -s {secret} -M {mac} -t 5", ns, check=False)
         return r.returncode == 0, r.stdout
     status = lambda: api("GET", "/status/radius")
-    last = lambda: status()["recent"][0]
+    last = lambda: (status()["recent"] or [{}])[0]  # follows within seconds
     def f(c):
         c["users"].append({"name": "carla"})
         c["radius"] = {"enabled": True, "from": ["inside"]}
@@ -1909,16 +1909,15 @@ def t_radius():
             ok, out = join("Grüße aus Dubai'", method=method)
             assert ok, out[-3000:]
             assert out.count("Value: 3230") == 1 and "Attribute 27 (Session-Timeout)" in out, out[-3000:]
-        wait(lambda: last()["accepted"], "the answer to show")
+        wait(lambda: len(status()["recent"]) == 2 and last()["accepted"], "the answers to show")
         x = wait(lambda: [x for x in status()["connected"] if x["addresses"]], "the address")[0]
         assert x["mac"] == mac and x["user"] == "carla" and x["client"] == "ap" and x["vlan"] == 20 and "192.168.20.10" in x["addresses"], x
         wait(lambda: reaches("guest", "192.168.1.10"), "the policy for carla", 10)
 
         # What must not work, and why.
-        n = len(status()["recent"])
         assert not join("wrong password")[0]
-        wait(lambda: len(status()["recent"]) > n, "the refusal")
-        assert last()["reason"] == "Wrong password" and not status()["connected"], last()
+        wait(lambda: last().get("reason") == "Wrong password", "the refusal")
+        assert not status()["connected"], status()
         wait(lambda: not reaches("guest", "192.168.1.10", timeout=1), "carla to be forgotten", 10)
         assert not join("x", name="nobody")[0]
         wait(lambda: last().get("account") == "nobody", "the refusal")
@@ -1930,13 +1929,20 @@ def t_radius():
 
         # A device without a password, as access points and switches ask.
         def ask(name, ns="lan", kind="auth", more=""):
-            return sh(f"""sh -c 'echo "User-Name={name},User-Password={name},Calling-Station-Id={name}{more}" | radclient -r 1 -t 3 -x 192.168.1.1 {kind} {secret}'""", ns, check=False).stdout
+            # On a busy machine radclient sometimes ends without showing the
+            # answer that it got, so it may ask again.
+            for _ in range(5):
+                out = sh(f"""sh -c 'echo "User-Name={name},User-Password={name},Calling-Station-Id={name}{more}" | radclient -r 1 -t 3 -x 192.168.1.1 {kind} {secret}'""", ns, check=False).stdout
+                if "Received A" in out:
+                    break
+            return out
         got = ask("00-11-22-33-44-55")
         assert "Received Access-Accept" in got and 'Tunnel-Private-Group-Id:0 = "30"' in got, got
         got = ask("001122334466")
         assert "Received Access-Reject" in got and "Tunnel" not in got.split("Received")[1], got
-        wait(lambda: last().get("reason") == "This device is not known" and last()["mac"] == "00:11:22:33:44:66", "the unknown device")
+        wait(lambda: last().get("reason") == "This device is not known" and last().get("mac") == "00:11:22:33:44:66", "the unknown device")
         assert "Received Access-Reject" in ask("visitor"), "a password without encryption"
+        wait(lambda: last().get("account") == "visitor", "the refusal without encryption")
         assert [x["mac"] for x in status()["connected"]] == ["00:11:22:33:44:55"], status()
         assert "Received Accounting-Response" in ask("00-11-22-33-44-55", kind="acct", more=",Acct-Status-Type=Stop,Acct-Session-Id=1")
         wait(lambda: not status()["connected"], "the printer to leave")
