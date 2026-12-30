@@ -46,9 +46,10 @@ type Manager struct {
 	// Moved is called when connections have to take other lines.
 	Accelerated func() []string
 	Moved       func(context.Context)
-
-	wake chan struct{}
-	ping *pinger
+	// Leads tells whether this member of a cluster serves the lines.
+	Leads func() bool
+	wake  chan struct{}
+	ping  *pinger
 
 	mu        sync.Mutex
 	c         model.Config
@@ -70,7 +71,7 @@ type Manager struct {
 
 // New returns a manager that does nothing until Run.
 func New(active bool) *Manager {
-	return &Manager{active: active, wake: make(chan struct{}, 1), ping: newPinger(), probes: map[aim]running{}, tokens: map[uint64]aim{},
+	return &Manager{active: active, Leads: func() bool { return true }, wake: make(chan struct{}, 1), ping: newPinger(), probes: map[aim]running{}, tokens: map[uint64]aim{},
 		memory: newMemory(), siteUp: map[string]bool{}, lineUp: map[string]bool{}, routesOld: true}
 }
 
@@ -81,9 +82,18 @@ func used(c model.Config) bool {
 	return len(model.SdwanLines(c)) > 0
 }
 
+// Local is part of engine.Local.
+func (m *Manager) Local() {}
+
 // Running follows a new configuration. What was measured is kept where the
 // line or tunnel is still the same.
 func (m *Manager) Running(c model.Config) {
+	if c.Sdwan != nil && !m.Leads() {
+		// The other member of the cluster has the lines, so there is nothing
+		// to measure or choose here.
+		s := *c.Sdwan
+		s.Lines, c.Sdwan = nil, &s
+	}
 	m.mu.Lock()
 	m.c = c
 	m.version++
