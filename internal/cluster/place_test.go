@@ -222,3 +222,18 @@ func TestSdwanBelongsToOneMember(t *testing.T) {
 	has(t, place(p, 0, []bool{true, true}, -1), "addr replace "+model.Overlay(c)[0].Address.String()+"/128 dev sdw0-1-1", "dev sdw0-1-1 proto", "not metric 100000")
 	has(t, place(p, 1, []bool{false, false}, 0), "not addr replace", "not dev sdw0-1-1", fmt.Sprintf("0.0.0.0/0 metric 100000 via inet6 fe80::77:1 dev ngc%d", line))
 }
+
+func TestPolicyRouteOverMobile(t *testing.T) {
+	c := clustered()
+	(*c.Cluster.Members)[1].Interfaces, (*c.Cluster.Members)[1].Addresses = nil, nil
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "wwan0", Type: api.InterfaceTypeMobile, Mode: api.InterfaceModeNone, Mobile: &api.MobileSettings{Apn: model.Ptr("internet")}})
+	c.Zones[0].Interfaces = append(c.Zones[0].Interfaces, "wwan0")
+	c.PolicyRoutes = &[]api.PolicyRoute{{Name: "backup", From: "inside", Interface: model.Ptr("wwan0")}}
+	table := ""
+	for n := range render.PathTables(c) {
+		table = fmt.Sprint(" table ", n, " ")
+	}
+	p := plan(t, c)
+	has(t, place(p, 1, []bool{false, false}, 0), "0.0.0.0/0"+table+"via inet6 fe80::77:1 dev ngc5", "not ::/0"+table)
+	has(t, place(p, 0, []bool{true, true}, -1), "not"+table) // comes with the connection
+}

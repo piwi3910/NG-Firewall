@@ -191,9 +191,10 @@ func wayRoutes(c model.Config) map[string]string {
 // wayPlan gives the routes of policy routes that the failover service places.
 func wayPlan(c model.Config) []ClusterRoute {
 	var out []ClusterRoute
-	provider := map[string]bool{}
+	provider, mobile := map[string]bool{}, map[string]bool{}
 	for _, i := range c.Interfaces {
 		provider[i.Name] = i.Mode == api.InterfaceModeDhcp || model.DialsUp(i.Type)
+		mobile[i.Name] = i.Type == api.InterfaceTypeMobile
 	}
 	for _, w := range paths(c) {
 		r := ClusterRoute{Destination: "0.0.0.0/0", Interface: w.iface, Table: pathTable + w.id}
@@ -207,8 +208,10 @@ func wayPlan(c model.Config) []ClusterRoute {
 		default:
 			r.Across = provider[w.iface]
 			out = append(out, r)
-			r.Destination = "::/0"
-			out = append(out, r)
+			if !mobile[w.iface] { // which carries IPv4 only
+				r.Destination = "::/0"
+				out = append(out, r)
+			}
 		}
 	}
 	return out
