@@ -191,11 +191,21 @@ func UpdateSets(c model.Config, contents objects.Contents) string {
 }
 
 func (n *nft) antiSpoof() {
-	// IPv4 uses the kernel's own reverse path check, set in the package.
+	// The sender must be reachable through the interface the packet came from.
+	// Any of several routes will do, so more than one internet line works.
 	n.line("  chain antispoof {")
 	n.line("    type filter hook prerouting priority raw; policy accept;")
+	var open []string
+	for _, i := range n.c.Interfaces {
+		if model.Bool(i.AnySource) {
+			open = append(open, i.Name)
+		}
+	}
+	if len(open) > 0 {
+		n.line("    iifname %s accept", quoted(open))
+	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
-	n.line("    meta nfproto ipv6 fib saddr . iif oif missing drop")
+	n.line("    fib saddr . iif oif missing drop")
 	n.line("  }")
 }
 
