@@ -52,6 +52,16 @@ through the firewall is only ever allowed by a policy between zones. Do not add
 a second nftables table that decides about traffic, and do not let another
 program write to the table `inet ngfw`.
 
+Connection and packet marks are shared, so always set them with a mask:
+
+| Bits | Used by |
+| --- | --- |
+| `0xff000000` | Policy routing, with rule priorities 500 to 999 |
+| `0x00070000` | Inspection |
+
+A feature that needs to know about every configuration, for example to request
+certificates, passes a `Follower` to `engine.Open`.
+
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
 

@@ -39,6 +39,8 @@ type Unit struct {
 	// Check is a command that judges the first file before a commit. The path
 	// of a copy is appended. Without it only our own checks apply.
 	Check []string
+	// Reload lets the unit read a changed file without a restart.
+	Reload bool
 }
 
 // Rendered is everything needed to put a configuration in force.

@@ -89,6 +89,10 @@ func usedObjects(c model.Config) map[string]bool {
 	for _, s := range c.SourceNat {
 		mark(s.Sources)
 	}
+	for _, f := range objectUsers {
+		l := f(c)
+		mark(&l)
+	}
 	return used
 }
 
@@ -468,6 +472,11 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			target = net.JoinHostPort(target, p)
 		}
 		n.line("    iifname %s meta nfproto ipv4 %s %s dport %s dnat ip to %s", quoted(z.Interfaces), dst, r.Protocol, r.Port, target)
+	}
+	for _, f := range dstnatRules {
+		for _, l := range f(n.c) {
+			n.line("    %s", l)
+		}
 	}
 	n.line("  }")
 	n.line("  chain srcnat {")

@@ -240,6 +240,9 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		action := "start"
 		if slices.ContainsFunc(u.Files, func(f string) bool { return slices.Contains(changed, f) }) {
 			action = "restart"
+			if u.Reload {
+				action = "reload-or-restart"
+			}
 		}
 		try("systemctl", action, u.Name)
 	}
