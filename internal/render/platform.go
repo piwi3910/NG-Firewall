@@ -80,7 +80,7 @@ func platform(r *Rendered, c model.Config, _ objects.Contents) {
 	r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + model.PlatformInterface + "\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nAddress=" + platformAddress + "/32\n", Mode: 0o644}
 	// The second unit removes the containers when it stops, so the order
 	// matters: Kubernetes would start them again.
-	r.Units = append(r.Units, Unit{Name: "ngfw-platform.service", Files: []string{PlatformFile}}, Unit{Name: "ngfw-containers.service"})
+	r.Units = append(r.Units, Unit{Name: "ngfw-platform.service", Files: []string{PlatformFile}, Optional: true}, Unit{Name: "ngfw-containers.service", Optional: true})
 }
 
 // The addresses are only used on the firewall itself. Nothing is reachable from

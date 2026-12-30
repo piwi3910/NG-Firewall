@@ -394,6 +394,21 @@ func find(pods []pod, app string) (pod, bool) {
 	return pods[i], true
 }
 
+// stops reports whether systemd keeps starting Kubernetes in vain.
+func stops(ctx context.Context) bool {
+	out, err := exec.CommandContext(ctx, "systemctl", "show", "-P", "NRestarts", "-P", "ActiveState", "ngfw-platform.service").Output()
+	return err == nil && givesUp(string(out))
+}
+
+func givesUp(shown string) bool {
+	for _, w := range strings.Fields(shown) {
+		if n, err := strconv.Atoi(w); w == "failed" || err == nil && n >= 3 {
+			return true
+		}
+	}
+	return false
+}
+
 // judge works out the state of each module and container.
 func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]pod, err error) {
 	m.mu.Lock()
@@ -404,8 +419,12 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 	k := api.ModuleStatus{State: api.ModuleStateRunning}
 	if err != nil {
 		k.State, k.Message = api.ModuleStateFault, model.Ptr(err.Error())
-		if errors.Is(err, errStarting) && !late {
-			k.State = api.ModuleStateStarting
+		if errors.Is(err, errStarting) {
+			if stops(ctx) {
+				k.Message = model.Ptr("Kubernetes stops right after it starts. See journalctl -u ngfw-platform")
+			} else if !late {
+				k.State = api.ModuleStateStarting
+			}
 		}
 	}
 	if u, ok := m.used["platform"]; ok {

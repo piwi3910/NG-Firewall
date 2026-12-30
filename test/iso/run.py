@@ -184,9 +184,12 @@ def modules(con, token):
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
 
-    # Switch it on again, broken. The checks after the restart use this.
+    # Switch it on again, broken. That must not keep anybody from changing the
+    # configuration. The checks after the restart use this too.
     con.run("chmod -x /usr/lib/ngfw/platform/k3s")
     change(token, on_again)
+    change(token, lambda c: c["zones"].append({"name": "after-fault"}))
+    wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
 
 
 def on_again(c):
