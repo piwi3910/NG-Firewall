@@ -239,6 +239,38 @@ def modules(con, token):
     wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
 
 
+def acceleration(con, token):
+    """The accelerator starts within the limits of its unit, and leaves nothing
+    behind. Its work between sites is tested in test/e2e."""
+    c = api("GET", "/config/running", token=token)
+    outside = next(z for z in c["zones"] if z["name"] == "outside")["interfaces"][0]
+    def lines(c):
+        c["zones"].append({"name": "sites", "interfaces": []})
+        c["sdwan"] = {"name": "here", "zone": "sites", "lines": [{"name": "line", "interface": outside, "number": 1, "targets": ["10.0.2.2"]}]}
+    change(token, lines)
+    key = api("GET", "/status/sdwan", token=token)["publicKey"]
+    def on(c):
+        c["sdwan"].update(acceleration={"enabled": True}, sites=[
+            {"name": "here", "publicKey": key, "hub": 1, "networks": ["192.168.1.0/24"], "lines": [{"number": "1", "address": "192.0.2.1"}]},
+            {"name": "there", "publicKey": base64.b64encode(os.urandom(32)).decode(), "networks": ["10.99.0.0/24"], "lines": [{"number": "1"}]}])
+    change(token, on)
+    status = lambda: api("GET", "/status/acceleration", token=token)
+    try:
+        wait("the accelerator", lambda: status()["running"], 60)
+    except RuntimeError:
+        con.run("systemctl status ngfw-accelerate --no-pager; journalctl -u ngfw-accelerate -n 20 --no-pager -o cat")
+        raise
+    assert status()["sites"] == [{"name": "there", "ready": False}], status()
+    code, out = con.run("systemctl is-active ngfw-accelerate && ip rule | grep 'lookup 531[12]' && ip -o link show sdw0-fast && grep CapEff /proc/$(pidof ngfw-accelerate)/status && sysctl net.ipv4.ip_early_demux && sysctl net.ipv4.tcp_available_congestion_control")
+    print(out, flush=True)
+    assert code == 0 and "CapEff:\t0000000000001000" in out and "early_demux = 0" in out and "bbr" in out, out
+    def off(c):
+        c["sdwan"] = None
+        c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
+    change(token, off)
+    wait("its end", lambda: con.run("pidof ngfw-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip() == "", 30)
+
+
 def install_update(name, token):
     """Uploads an update and restarts into it. Returns once a system is up that
     is not on trial, with a new session."""
@@ -481,6 +513,7 @@ def main():
         answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
         assert answer.returncode == 0, answer.stdout + answer.stderr
 
+        acceleration(con, token)
         modules(con, token)
 
         # Rules are in force before the service runs, also after a restart.

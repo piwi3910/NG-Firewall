@@ -13,6 +13,7 @@ from __main__ import args, bins, has_flowtable, listen, named, pings, reaches, s
 
 NET = "inet"
 LAN = {"hq": "10.1.0", "west": "10.2.0", "south": "10.3.0"}
+LAN6 = {"hq": "fd00:1:", "west": "fd00:2:", "south": "fd00:3:"}
 LINES = {"hq": {"isp1": "198.18.1", "isp2": "198.18.2"}, "west": {"fiber": "198.18.3", "lte": "198.18.4"}, "south": {"dsl": "198.18.5"}}
 NS = [NET] + [n for s in LAN for n in (s, s + "-in")]
 here = os.path.dirname(os.path.abspath(__file__))
@@ -102,6 +103,7 @@ def start():
         sh(f"ip link add lan netns {s} type veth peer name eth0 netns {s}-in")
         sh(f"ip addr add {LAN[s]}.10/24 dev eth0", s + "-in"); sh("ip link set eth0 up", s + "-in")
         sh(f"ip route add default via {LAN[s]}.1", s + "-in")
+        sh(f"ip addr add {LAN6[s]}:10/64 dev eth0 nodad", s + "-in"); sh(f"ip -6 route add default via {LAN6[s]}:1", s + "-in")
         listen(s + "-in", 80, f"listen-{s}")
         for line in open(here + "/../../packaging/files/sysctl.conf"):
             if "=" in line and not line.startswith("#") and "conntrack_max" not in line and "netdev_max" not in line:
@@ -113,7 +115,7 @@ def start():
         def f(c):
             for i in c["interfaces"]:
                 if i["name"] == "lan":
-                    i.update(mode="static", addresses=[f"{LAN[s]}.1/24"])
+                    i.update(mode="static", addresses=[f"{LAN[s]}.1/24", f"{LAN6[s]}:1/64"])
                 else:
                     i.update(mode="static", addresses=[f"{LINES[s][i['name']]}.2/24"])
             named(c["zones"], "outside")["interfaces"] = [*LINES[s]]
@@ -133,9 +135,9 @@ def start():
         fw[s].commit(basic(s))
     keys = {s: fw[s].status()["publicKey"] for s in fw}
     sites = [
-        {"name": "hq", "publicKey": keys["hq"], "hub": 1, "networks": ["10.1.0.0/24"], "lines": [{"number": "1", "address": "198.18.1.2"}, {"number": "2", "address": "198.18.2.2"}]},
-        {"name": "west", "publicKey": keys["west"], "networks": ["10.2.0.0/24"], "lines": [{"number": "1"}, {"number": "2"}]},
-        {"name": "south", "publicKey": keys["south"], "networks": ["10.3.0.0/24"], "lines": [{"number": "1"}]},
+        {"name": "hq", "publicKey": keys["hq"], "hub": 1, "networks": ["10.1.0.0/24", "fd00:1::/64"], "lines": [{"number": "1", "address": "198.18.1.2"}, {"number": "2", "address": "198.18.2.2"}]},
+        {"name": "west", "publicKey": keys["west"], "networks": ["10.2.0.0/24", "fd00:2::/64"], "lines": [{"number": "1"}, {"number": "2"}]},
+        {"name": "south", "publicKey": keys["south"], "networks": ["10.3.0.0/24", "fd00:3::/64"], "lines": [{"number": "1"}]},
     ]
     for s in fw:
         fw[s].commit(lambda c: c["sdwan"].update(sites=sites))
@@ -422,6 +424,8 @@ def t_acceleration():
         assert grows(["west", "hq"], lambda: seen_as("west-in", "10.1.0.10", 80)) == "10.2.0.10"
         assert grows(["west", "hq"], lambda: seen_as("hq-in", "10.2.0.10", 80)) == "10.1.0.10"
         assert grows(["west", "hq", "south"], lambda: seen_as("west-in", "10.3.0.10", 80)) == "10.2.0.10", "through the hub"
+        assert grows(["west", "hq"], lambda: seen_as("hq-in", "fd00:2::10", 80)) == "fd00:1::10"
+        assert grows(["west", "hq", "south"], lambda: seen_as("west-in", "fd00:3::10", 80)) == "fd00:2::10", "IPv6 through the hub"
         before = a.status("west")
         for n in (1000, 6_000_000):
             grows(["west", "hq"], lambda: python(exchange, "west-in", "10.1.0.10", n))
