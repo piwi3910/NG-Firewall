@@ -395,10 +395,10 @@ def t_existing():
     commit(lambda cf: next(p for p in cf["policies"] if p["name"] == "inside-to-internet").update(action="allow"))
 
 
-def offloaded(client, target):
+def offloaded(client, target, server="wan"):
     """Sends traffic and waits until the connection is in the flow table."""
-    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
-    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    spawn(["iperf3", "-s", "-1", "-p", "5201"], server, "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", server).stdout, "iperf3", 30)
     p = spawn(["iperf3", "-c", target, "-t", "8"], client, "iperf-client")
     seen = ""
     while p.poll() is None and "OFFLOAD" not in seen:
@@ -512,13 +512,25 @@ try:
         test(t_pppoe)
     else:
         skip(t_pppoe.__doc__, "this kernel has no PPPoE")
+    import routing
+    more = [t for t in routing.tests if chosen(t)]
+    if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "vrf", "table", "7"], capture_output=True).returncode:
+        for t in more:
+            skip(t.__doc__, "this kernel has no VRFs")
+    elif more:
+        try:
+            routing.start()
+            for t in more:
+                test(t)
+        finally:
+            routing.stop()
 finally:
     for p in procs:
         if p.poll() is None:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "pppd", "pppoe-server", "dnsmasq", "networkd", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
