@@ -192,9 +192,13 @@ def configure(c):
     c["dns"]["hosts"] = [{"name": "nas", "address": "192.168.1.10"}]
 
 
+plain = {}  # the configuration before any other test changed it
+
+
 def t_basic():
     "inside reaches the outside, the outside does not reach in"
     commit(configure)
+    plain.update(api("GET", "/config/running"))
     seen = seen_as("lan", "203.0.113.1", 80)
     assert seen == "203.0.113.2", f"no source NAT, the sender is {seen!r}"
     assert pings("lan", "203.0.113.1")

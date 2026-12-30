@@ -7,8 +7,8 @@ firewall gets three more networks:
   far    the far end of the tunnels, which only they lead to
   reda, redb   two hosts in the VRF red, with addresses used elsewhere too
 """
-import ctypes, glob, os, subprocess, time
-from __main__ import api, commit, edit, has_flowtable, listen, offloaded, pings, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
+import copy, ctypes, glob, os, subprocess, time
+from __main__ import api, commit, edit, has_flowtable, listen, offloaded, pings, plain, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
 
 NS = ["peer", "line2", "far", "reda", "redb"]
 state = {"networkd": None, "frr": None, "files": {}}
@@ -129,12 +129,8 @@ def start():
     for ns in NS:
         listen(ns, 80, f"listen-{ns}")
     def f(c):
-        # Only the parts these tests are about.
-        c["policies"] = [p for p in c["policies"] if not (p.get("destinations") or p.get("users") or p.get("ips"))]
-        c["routes"] = [r for r in c["routes"] if r["gateway"] == "203.0.113.1"]
-        remove(c, "isp0", "dsl")
-        for z in c["zones"]:
-            z["interfaces"] = [i for i in z["interfaces"] if i not in ("isp0", "dsl")]
+        # Nothing that other tests left behind.
+        c.clear(); c.update(copy.deepcopy(plain))
         c["interfaces"] += networks
         zone(c, "core", "core0"); zone(c, "second", "wan1")
         zone(c, "reda", "red0", access=["ping", "https"]); zone(c, "redb", "red1")
