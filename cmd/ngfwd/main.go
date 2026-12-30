@@ -29,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
+	"github.com/piwi3910/NG-Firewall/internal/dslite"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -268,6 +269,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
+		go dslite.New(func() model.Config { c, _ := e.Running(); return c }).Run(ctx)
 	}
 	go certificates.Run(ctx)
 	go helper.Run(ctx)

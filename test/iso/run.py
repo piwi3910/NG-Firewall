@@ -437,11 +437,13 @@ def main():
         inside = next(i["name"] for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
         c["dns"]["encryptedForwarders"] = [{"name": "dns.quad9.net", "addresses": ["9.9.9.9"]}]
         c["igmpProxy"] = {"upstream": ifs[0]["name"], "downstream": [inside]}
+        next(i for i in c["interfaces"] if i["name"] == inside)["addresses"].append("fd00:77::1/64")
+        c["nat64"] = {"enabled": True, "zone": next(z["name"] for z in c["zones"] if ifs[0]["name"] in z["interfaces"]), "ipv6OnlyNetworks": [inside]}
         c["shaping"] = [{"interface": ifs[0]["name"], "downloadMbit": 100, "uploadMbit": 50}]
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": c}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
         time.sleep(10)
-        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq"):
+        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq", "ngfw-nat64", "ngfw-dns64"):
             code, out = con.run(f"systemctl is-active {unit} && test $(systemctl show -P NRestarts {unit}) = 0")
             assert code == 0, unit + ": " + con.run(f"journalctl -b -u {unit} -n 20 --no-pager")[1]
         code, out = con.run("tc qdisc show | grep cake")

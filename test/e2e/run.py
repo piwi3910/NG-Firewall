@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, http.client, json, os, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, http.client, ipaddress, json, os, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -2047,6 +2047,144 @@ def t_encrypted_dns():
         other.terminate()
 
 
+def t_ipv6_nat():
+    "port forwards, a shared address and a translated network work with IPv6"
+    def f(c):
+        ifs = {i["name"]: i for i in c["interfaces"]}
+        ifs["lan0"]["addresses"].append("fd00:1::1/64")
+        c["destinationNat"].append({"name": "six", "from": "outside", "protocol": "tcp", "port": "9006", "target": "2001:db8:2::10", "targetPort": "80"})
+        c["sourceNat"] += [{"name": "whole", "to": "outside", "insidePrefix": "fd00:1::/64", "outsidePrefix": "2001:db8:77::/64"},
+                           {"name": "shared", "to": "outside", "ipv6": True}]
+        c["addresses"].append({"name": "six-server", "type": "static", "values": ["2001:db8:2::10", "fd00:1::10"]})
+        c["services"].append({"name": "six-web", "protocol": "tcp", "ports": ["80"]})
+        c["policies"].append({"name": "six-publish", "from": "outside", "to": "inside", "destinations": ["six-server"], "services": ["six-web"], "action": "allow"})
+    assert seen_as("lan", "2001:db8:1::1", 80) == "2001:db8:2::10", "translated without a rule"
+    sh("ip addr add fd00:1::1/64 dev lan0", "fw", check=False)
+    sh("ip addr add fd00:1::10/64 dev trunk", "lan")
+    sh("ip -6 route add 2001:db8:77::/64 via 2001:db8:1::2", "wan")
+    try:
+        commit(f)
+        assert seen_as("wan", "2001:db8:1::2", 9006) == "2001:db8:1::1", "the port forward"
+        assert sh("nc -s 2001:db8:2::10 -w 2 2001:db8:1::1 80", "lan", check=False).stdout.strip() == "2001:db8:1::2", "the shared address"
+        assert sh("nc -s fd00:1::10 -w 2 2001:db8:1::1 80", "lan", check=False).stdout.strip() == "2001:db8:77::10", "the translated network"
+        assert seen_as("wan", "2001:db8:77::10", 80) == "2001:db8:1::1", "the translated network from outside"
+        assert not reaches("wan", "2001:db8:77::10", 8443) and not reaches("wan", "2001:db8:1::2", 443)
+    finally:
+        sh("ip addr del fd00:1::10/64 dev trunk", "lan", check=False)
+        sh("ip -6 route del 2001:db8:77::/64", "wan", check=False)
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+        sh("ip addr del fd00:1::1/64 dev lan0", "fw", check=False)
+
+
+def t_interface_object():
+    "an address object follows the network of an interface when the provider changes it"
+    def f(c):
+        c["addresses"].append({"name": "nas-six", "type": "interface", "interfaces": ["lan0"], "hostPart": "::10"})
+        c["policies"].append({"name": "nas-six", "from": "outside", "to": "inside", "destinations": ["nas-six"], "action": "allow"})
+    sh("ip -6 route add 2001:db8:3::/64 via 2001:db8:1::2", "wan")
+    sh("ip addr add 2001:db8:3::10/64 dev trunk", "lan")
+    try:
+        commit(f)
+        wait(lambda: reaches("wan", "2001:db8:2::10", timeout=1), "the device")
+        assert not reaches("wan", "2001:db8:3::10")
+        sh("ip addr add 2001:db8:3::1/64 dev lan0", "fw")
+        sh("ip addr del 2001:db8:2::1/64 dev lan0", "fw")
+        sh("ip -6 route add 2001:db8:2::/64 dev lan0", "fw")
+        wait(lambda: reaches("wan", "2001:db8:3::10", timeout=1), "the device in the new network", 15)
+        assert not reaches("wan", "2001:db8:2::10"), "the old network is still open"
+    finally:
+        sh("ip -6 route del 2001:db8:2::/64 dev lan0", "fw", check=False)
+        sh("ip addr add 2001:db8:2::1/64 dev lan0", "fw", check=False)
+        sh("ip addr del 2001:db8:3::1/64 dev lan0", "fw", check=False)
+        sh("ip addr del 2001:db8:3::10/64 dev trunk", "lan", check=False)
+        sh("ip -6 route del 2001:db8:3::/64", "wan", check=False)
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+
+
+def t_nat64():
+    "devices with only IPv6 reach IPv4 servers by name, and policies about IPv4 addresses hold for them"
+    # tayga refuses the documentation networks of this test below 64:ff9b::/96.
+    four = lambda a: "2001:db8:64::" + ipaddress.ip_address(a).packed.hex(":", 2)
+    def f(c):
+        c["nat64"] = {"enabled": True, "zone": "outside", "prefix": "2001:db8:64::/96", "ipv6OnlyNetworks": ["lan0"]}
+        c["dns"]["domains"] = [{"name": "example", "servers": ["203.0.113.1"]}]  # the only names that may lead to test networks
+        c["addresses"].append({"name": "bad-four", "type": "static", "values": ["198.51.100.7"]})
+        c["policies"].insert(0, {"name": "no-bad-four", "from": "inside", "to": "outside", "destinations": ["bad-four"], "action": "reject"})
+    server = dnsmasq("wan", "no-resolv\nno-hosts\nbind-interfaces\ninterface=eth0\naddress=/four.example/203.0.113.1\naddress=/both.example/203.0.113.1\naddress=/both.example/2001:db8:1::1", "four-dns")
+    running = []
+    ask = lambda name, ns="lan", at="2001:db8:2::1": sh(f"dig +short +time=2 +tries=1 @{at} {name} AAAA", ns, check=False).stdout.strip()
+    try:
+        commit(f)
+        open(f"{tmp}/tayga.conf", "w").write(generated("tayga.conf"))
+        open(f"{tmp}/dns64.conf", "w").write(generated("dns64.conf"))
+        sh(f"tayga --mktun --config {tmp}/tayga.conf", "fw")
+        sh("ip link set nat64 up", "fw")
+        for r in ("2001:db8:64::/96", "198.18.0.0/16", "fd6e:6766:6464::1/128"):
+            sh(f"ip route add {r} dev nat64", "fw")
+        running += [spawn(["tayga", "--nodetach", "-d", "--config", f"{tmp}/tayga.conf"], "fw", "tayga"),
+                    spawn(["unbound", "-d", "-p", "-c", f"{tmp}/dns64.conf"], "fw", "dns64"),
+                    dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")]
+        want = str(ipaddress.ip_address(four("203.0.113.1")))
+        wait(lambda: ask("four.example") == want, "the name of a server with only IPv4")
+        assert ask("both.example") == "2001:db8:1::1", "a server with IPv6 is translated"
+        assert ask("four.example", "guest", "192.168.20.1") == "", "a network with IPv4 gets translated names"
+        wait(lambda: seen_as("lan", want, 80) == "203.0.113.2", "translated traffic")
+        assert pings("lan", want)
+        assert reaches("lan", four("198.51.100.8")) and not reaches("lan", four("198.51.100.7")), "the policy about an IPv4 address"
+        assert not reaches("lan", four("192.168.20.10")), "a way around the policies between zones"
+        big = subprocess.run(["ip", "netns", "exec", "lan", "ping", "-c", "1", "-W", "2", "-s", "3000", want], capture_output=True, text=True)
+        assert big.returncode == 0, "large packets: " + big.stdout
+    finally:
+        for p in running + [server]:
+            p.terminate(); p.wait()
+        sh("ip link del nat64", "fw", check=False)
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+
+
+def t_dslite():
+    "IPv4 goes over a provider that has only IPv6"
+    def f(c):
+        c["interfaces"].append({"name": "four0", "type": "dslite", "mode": "none", "tunnel": {"remote": "2001:db8:1::1"}})
+        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("four0")
+    sh("ip -6 tunnel add aftr mode ipip6 local 2001:db8:1::1 remote 2001:db8:1::2 encaplimit none", "wan")
+    sh("ip addr add 192.0.0.1/29 dev aftr", "wan")
+    sh("ip link set aftr up", "wan")
+    try:
+        commit(f)
+        wait(lambda: "192.0.0.2" in sh("ip addr show four0", "fw", check=False).stdout, "the tunnel", 20)
+        assert seen_as("lan", "198.51.100.7", 80) == "203.0.113.2", "the other way to the internet does not go first"
+        sh("ip route del default via 203.0.113.1", "fw")
+        wait(lambda: seen_as("lan", "198.51.100.7", 80) == "192.0.0.2", "traffic")
+        assert sh("sh -c 'head -c 300000 /dev/zero | nc -N -w 3 198.51.100.7 80'", "lan", check=False).returncode == 0, "large packets do not fit"
+        assert not reaches("wan", "192.0.0.2", 443)
+    finally:
+        sh("ip route replace default via 203.0.113.1", "fw", check=False)
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+        sh("ip link del aftr", "wan", check=False)
+    wait(lambda: "four0" not in sh("ip -br link", "fw").stdout, "the end of the tunnel", 15)
+
+
+def t_dhcpv6():
+    "a device gets the IPv6 address that is set for it"
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    def f(c):
+        d = next(d for d in c["dhcp"] if d["interface"] == "lan0")
+        d.update(ipv6="both", reservations=[{"name": "nas-six", "mac": mac, "address": "192.168.1.77", "hostPart": "::77"}])
+    p = None
+    try:
+        commit(f)
+        p = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+        time.sleep(1)
+        r = subprocess.run(["ip", "netns", "exec", "lan", "timeout", "20", "dhclient", "-6", "-1", "-v", "-sf", "/bin/true", "-lf", f"{tmp}/dhclient6.leases", "-pf", f"{tmp}/dhclient6.pid", "trunk"], capture_output=True, text=True)
+        sh(f"kill $(cat {tmp}/dhclient6.pid)", check=False)
+        got = open(f"{tmp}/dhclient6.leases").read()
+        assert "iaaddr 2001:db8:2::77" in got, got + r.stderr[-600:]
+    finally:
+        if p:
+            p.terminate(); p.wait()
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+
+
 def start_filter(state):
     """Starts the DNS filter: Nexora if it is next to ngfwd, or else a stand-in."""
     if not os.path.exists(f"{bins}/nexora-engine"):
@@ -2765,7 +2903,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "tayga", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

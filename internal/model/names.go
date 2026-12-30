@@ -136,6 +136,7 @@ func (v *checker) dynamicDns() {
 			v.add(at("dynamicDns", d.Hostname), "%q is used twice", d.Hostname)
 		}
 		seen[d.Hostname] = true
+		v.hostPart(d.HostPart, p("hostPart"))
 		if _, ok := v.byName(d.Interface); !ok {
 			v.add(p("interface"), "Choose the interface whose address to publish")
 		}

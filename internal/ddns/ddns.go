@@ -95,6 +95,14 @@ func public(a netip.Addr) bool {
 
 // pick returns the public addresses to publish, IPv4 first.
 func pick(d api.DynamicDns, all []netip.Addr) ([]netip.Addr, error) {
+	if host, ok := model.HostPart(model.Str(d.HostPart)); ok {
+		for _, a := range all {
+			if public(a) && a.Is6() {
+				return []netip.Addr{model.WithHostPart(netip.PrefixFrom(a, 64), host)}, nil
+			}
+		}
+		return nil, fmt.Errorf("%s has no public IPv6 network", d.Interface)
+	}
 	var out []netip.Addr
 	for _, v4 := range []bool{true, false} {
 		if !v4 && !model.Bool(d.Ipv6) {

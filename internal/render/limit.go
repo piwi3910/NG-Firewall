@@ -97,6 +97,9 @@ func (n *nft) interfacesOf(zones map[string]api.Zone, names *[]string) []string 
 	var out []string
 	for _, z := range model.List(names) {
 		out = append(out, zones[z].Interfaces...)
+		if z == Nat64Zone(n.c) {
+			out = append(out, model.Nat64Interface)
+		}
 	}
 	return out
 }

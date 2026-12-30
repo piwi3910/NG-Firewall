@@ -102,8 +102,10 @@ func (v *checker) prefixes() {
 			if *n < 48 || *n > 64 {
 				v.add(p("requestPrefix"), "The prefix length must be between 48 and 64")
 			}
-			if i.Type != api.InterfaceTypePppoe && i.Mode != api.InterfaceModeDhcp {
-				v.add(p("requestPrefix"), "Only PPPoE interfaces and those with the mode dhcp can get a prefix")
+			if Str(i.PrefixFrom) != "" {
+				v.add(p("requestPrefix"), "An interface that has a part of a prefix cannot ask for one itself")
+			} else if i.Type != api.InterfaceTypePppoe && (i.Mode == api.InterfaceModeNone || !CarriesEthernet(i.Type)) {
+				v.add(p("requestPrefix"), "Only the interface with the address of the internet connection can get a prefix. With PPPoE, that is the PPPoE interface")
 			}
 		}
 		from := Str(i.PrefixFrom)

@@ -194,8 +194,14 @@ func (m *Manager) Place(c model.Config) model.Config {
 	}
 	c.Interfaces = slices.Clone(c.Interfaces)
 	for n, i := range c.Interfaces {
-		if i.Mode == api.InterfaceModeDhcp && !m.serves(c, i.Name) {
+		if m.serves(c, i.Name) {
+			continue
+		}
+		if i.Mode == api.InterfaceModeDhcp {
 			c.Interfaces[n].Mode = api.InterfaceModeStatic
+		}
+		if i.Type != api.InterfaceTypePppoe {
+			c.Interfaces[n].RequestPrefix = nil
 		}
 	}
 	away := func(iface string) bool { return !m.serves(c, iface) }

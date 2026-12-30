@@ -72,11 +72,12 @@ func (e AddressCatalog) Valid() bool {
 
 // Defines values for AddressType.
 const (
-	AddressTypeDns     AddressType = "dns"
-	AddressTypeDynamic AddressType = "dynamic"
-	AddressTypeFeed    AddressType = "feed"
-	AddressTypeGroup   AddressType = "group"
-	AddressTypeStatic  AddressType = "static"
+	AddressTypeDns       AddressType = "dns"
+	AddressTypeDynamic   AddressType = "dynamic"
+	AddressTypeFeed      AddressType = "feed"
+	AddressTypeGroup     AddressType = "group"
+	AddressTypeInterface AddressType = "interface"
+	AddressTypeStatic    AddressType = "static"
 )
 
 // Valid indicates whether the value is a known member of the AddressType enum.
@@ -89,6 +90,8 @@ func (e AddressType) Valid() bool {
 	case AddressTypeFeed:
 		return true
 	case AddressTypeGroup:
+		return true
+	case AddressTypeInterface:
 		return true
 	case AddressTypeStatic:
 		return true
@@ -442,6 +445,27 @@ func (e DestinationNatProtocol) Valid() bool {
 	}
 }
 
+// Defines values for DhcpServerIpv6.
+const (
+	DhcpServerIpv6Assigned  DhcpServerIpv6 = "assigned"
+	DhcpServerIpv6Automatic DhcpServerIpv6 = "automatic"
+	DhcpServerIpv6Both      DhcpServerIpv6 = "both"
+)
+
+// Valid indicates whether the value is a known member of the DhcpServerIpv6 enum.
+func (e DhcpServerIpv6) Valid() bool {
+	switch e {
+	case DhcpServerIpv6Assigned:
+		return true
+	case DhcpServerIpv6Automatic:
+		return true
+	case DhcpServerIpv6Both:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DnsAccountKeyAlgorithm.
 const (
 	DnsAccountKeyAlgorithmHmacSha256 DnsAccountKeyAlgorithm = "hmac-sha256"
@@ -747,6 +771,7 @@ const (
 	InterfaceTypeBond        InterfaceType = "bond"
 	InterfaceTypeBridge      InterfaceType = "bridge"
 	InterfaceTypeCloudflared InterfaceType = "cloudflared"
+	InterfaceTypeDslite      InterfaceType = "dslite"
 	InterfaceTypeEthernet    InterfaceType = "ethernet"
 	InterfaceTypeGeneve      InterfaceType = "geneve"
 	InterfaceTypeGre         InterfaceType = "gre"
@@ -755,6 +780,7 @@ const (
 	InterfaceTypeL2tp        InterfaceType = "l2tp"
 	InterfaceTypeMobile      InterfaceType = "mobile"
 	InterfaceTypePppoe       InterfaceType = "pppoe"
+	InterfaceTypeSit         InterfaceType = "sit"
 	InterfaceTypeTailscale   InterfaceType = "tailscale"
 	InterfaceTypeVlan        InterfaceType = "vlan"
 	InterfaceTypeVxlan       InterfaceType = "vxlan"
@@ -769,6 +795,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeBridge:
 		return true
 	case InterfaceTypeCloudflared:
+		return true
+	case InterfaceTypeDslite:
 		return true
 	case InterfaceTypeEthernet:
 		return true
@@ -785,6 +813,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeMobile:
 		return true
 	case InterfaceTypePppoe:
+		return true
+	case InterfaceTypeSit:
 		return true
 	case InterfaceTypeTailscale:
 		return true
@@ -1919,6 +1949,12 @@ type Address struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// HostPart For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes
+	HostPart *string `json:"hostPart,omitempty"`
+
+	// Interfaces Interfaces whose IPv4 and IPv6 networks an interface object holds
+	Interfaces *[]string `json:"interfaces,omitempty"`
+
 	// Members Objects joined by a group
 	Members *[]string `json:"members,omitempty"`
 
@@ -1929,7 +1965,8 @@ type Address struct {
 	RefreshMinutes *int `json:"refreshMinutes,omitempty"`
 
 	// Type static lists addresses, group joins other objects, dns follows host names, feed downloads
-	// a list, dynamic is filled through the API while the firewall runs
+	// a list, dynamic is filled through the API while the firewall runs, interface follows the
+	// networks of interfaces, also when the provider changes the IPv6 prefix
 	Type AddressType `json:"type"`
 
 	// Url Address of a feed. One host, network or range per line
@@ -1943,7 +1980,8 @@ type Address struct {
 type AddressCatalog string
 
 // AddressType static lists addresses, group joins other objects, dns follows host names, feed downloads
-// a list, dynamic is filled through the API while the firewall runs
+// a list, dynamic is filled through the API while the firewall runs, interface follows the
+// networks of interfaces, also when the provider changes the IPv6 prefix
 type AddressType string
 
 // AlertEvent defines model for AlertEvent.
@@ -2603,6 +2641,10 @@ type Config struct {
 	// Monitors Tests of hosts and services that switch routes and run actions
 	Monitors *[]Monitor `json:"monitors,omitempty"`
 
+	// Nat64 Lets devices without an IPv4 address reach the IPv4 internet (NAT64 and DNS64). Policies
+	// decide about this traffic as if it went straight to the zone
+	Nat64 *Nat64 `json:"nat64,omitempty"`
+
 	// Ntp Time service. Zones with ntp access can use this firewall as their time server
 	Ntp Ntp `json:"ntp"`
 
@@ -2881,7 +2923,7 @@ type DecryptionStatus struct {
 
 // DestinationNat defines model for DestinationNat.
 type DestinationNat struct {
-	// Address IPv4 address the traffic is sent to. Empty means any address of the firewall
+	// Address Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall
 	Address *string `json:"address,omitempty"`
 
 	// Description Free text
@@ -2902,7 +2944,7 @@ type DestinationNat struct {
 	// Protocol Protocol
 	Protocol DestinationNatProtocol `json:"protocol"`
 
-	// Target Inside IPv4 address to forward to
+	// Target Inside IPv4 or IPv6 address to forward to
 	Target string `json:"target"`
 
 	// TargetPort Inside port. Empty keeps the original
@@ -3017,14 +3059,17 @@ type DhcpRelay struct {
 
 // DhcpServer defines model for DhcpServer.
 type DhcpServer struct {
-	// DnsServers DNS servers to hand out. Empty means this firewall
+	// DnsServers IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall
 	DnsServers *[]string `json:"dnsServers,omitempty"`
 
-	// End Last address to hand out
+	// End Last IPv4 address to hand out
 	End string `json:"end"`
 
 	// Interface Port to serve
 	Interface string `json:"interface"`
+
+	// Ipv6 How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6
+	Ipv6 *DhcpServerIpv6 `json:"ipv6,omitempty"`
 
 	// LeaseMinutes How long a device keeps its address
 	LeaseMinutes *int `json:"leaseMinutes,omitempty"`
@@ -3035,9 +3080,12 @@ type DhcpServer struct {
 	// Reservations Devices that always get the same address
 	Reservations *[]Reservation `json:"reservations,omitempty"`
 
-	// Start First address to hand out
+	// Start First IPv4 address to hand out. Empty on an interface without IPv4
 	Start string `json:"start"`
 }
+
+// DhcpServerIpv6 How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6
+type DhcpServerIpv6 string
 
 // Dns DNS service of the firewall
 type Dns struct {
@@ -3256,6 +3304,9 @@ type DraftUpdate struct {
 type DynamicDns struct {
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// HostPart Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address
+	HostPart *string `json:"hostPart,omitempty"`
 
 	// Hostname Name to keep up to date, such as home.example.com
 	Hostname string `json:"hostname"`
@@ -3496,7 +3547,7 @@ type Interface struct {
 	// Mobile Settings of a mobile connection (4G or 5G)
 	Mobile *MobileSettings `json:"mobile,omitempty"`
 
-	// Mode How the interface gets its address. Use none for bridge members, PPPoE and mobile
+	// Mode How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
 	Mode InterfaceMode `json:"mode"`
 
 	// Mtu Largest packet size
@@ -3517,16 +3568,16 @@ type Interface struct {
 	// PrefixId Which /64 of the prefix to use here. Empty picks the VLAN number, or a free one
 	PrefixId *int `json:"prefixId,omitempty"`
 
-	// RequestPrefix Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For PPPoE and DHCP
+	// RequestPrefix Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection
 	RequestPrefix *int `json:"requestPrefix,omitempty"`
 
 	// Tailscale Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
 	Tailscale *TailscaleSettings `json:"tailscale,omitempty"`
 
-	// Tunnel Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
+	// Tunnel Far end and numbers of a gre, ipip, sit, dslite, vxlan, geneve or l2tp interface
 	Tunnel *Tunnel `json:"tunnel,omitempty"`
 
-	// Type A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+	// Type A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), dslite carries IPv4 over IPv6 to a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 	Type InterfaceType `json:"type"`
 
 	// Username User name from the provider for PPPoE or mobile
@@ -3542,10 +3593,10 @@ type Interface struct {
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 type InterfaceBondMode string
 
-// InterfaceMode How the interface gets its address. Use none for bridge members, PPPoE and mobile
+// InterfaceMode How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
 type InterfaceMode string
 
-// InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+// InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), dslite carries IPv4 over IPv6 to a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 type InterfaceType string
 
 // InterfaceStatus defines model for InterfaceStatus.
@@ -3768,7 +3819,9 @@ type Lease struct {
 	Address  string    `json:"address"`
 	Expires  time.Time `json:"expires"`
 	Hostname *string   `json:"hostname,omitempty"`
-	Mac      string    `json:"mac"`
+
+	// Mac Empty for an IPv6 address
+	Mac string `json:"mac"`
 }
 
 // LinkNeighbor defines model for LinkNeighbor.
@@ -3999,6 +4052,24 @@ type MonitorStatus struct {
 
 // Name Letters, digits, dash and underscore, starting with a letter
 type Name = string
+
+// Nat64 Lets devices without an IPv4 address reach the IPv4 internet (NAT64 and DNS64). Policies
+// decide about this traffic as if it went straight to the zone
+type Nat64 struct {
+	// Enabled Translate
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Ipv6OnlyNetworks Interfaces whose devices need no IPv4 address. The DNS service of the firewall gives them
+	// IPv6 addresses for names that have only IPv4, and its DHCP server tells phones and
+	// computers that support it to leave out IPv4. Other devices still get an IPv4 address
+	Ipv6OnlyNetworks *[]string `json:"ipv6OnlyNetworks,omitempty"`
+
+	// Prefix IPv6 network of length 96 that stands for all IPv4 addresses. Empty means 64:ff9b::/96
+	Prefix *string `json:"prefix,omitempty"`
+
+	// Zone Zone of the IPv4 internet connection
+	Zone *string `json:"zone,omitempty"`
+}
 
 // NewPassword defines model for NewPassword.
 type NewPassword struct {
@@ -4540,6 +4611,9 @@ type Reservation struct {
 	// Address IPv4 address to give it
 	Address string `json:"address"`
 
+	// HostPart End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both
+	HostPart *string `json:"hostPart,omitempty"`
+
 	// Mac Hardware address of the device
 	Mac string `json:"mac"`
 
@@ -4593,7 +4667,7 @@ type Route struct {
 	// Gateway Next router
 	Gateway string `json:"gateway"`
 
-	// Interface Send the traffic into this interface instead of to a gateway. For VPN, gre and ipip tunnels
+	// Interface Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels
 	Interface *string `json:"interface,omitempty"`
 
 	// Metric Lower wins when routes compete
@@ -5073,7 +5147,7 @@ type SnmpUser struct {
 
 // SourceNat defines model for SourceNat.
 type SourceNat struct {
-	// Address IPv4 address to use. Empty means the address of the outgoing port
+	// Address IPv4 or IPv6 address to use. Empty means the address of the outgoing port
 	Address *string `json:"address,omitempty"`
 
 	// Description Free text
@@ -5085,8 +5159,17 @@ type SourceNat struct {
 	// From Zone where the traffic comes in. Empty means any
 	From *string `json:"from,omitempty"`
 
+	// InsidePrefix Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it
+	InsidePrefix *string `json:"insidePrefix,omitempty"`
+
+	// Ipv6 Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line
+	Ipv6 *bool `json:"ipv6,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// OutsidePrefix Network of the same size that others see instead of the inside prefix
+	OutsidePrefix *string `json:"outsidePrefix,omitempty"`
 
 	// Sources Address objects to translate. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
@@ -5420,7 +5503,7 @@ type TokenStatus struct {
 	Role *Role `json:"role,omitempty"`
 }
 
-// Tunnel Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
+// Tunnel Far end and numbers of a gre, ipip, sit, dslite, vxlan, geneve or l2tp interface
 type Tunnel struct {
 	// Id Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp
 	Id *int `json:"id,omitempty"`
@@ -5437,7 +5520,7 @@ type Tunnel struct {
 	// Port UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set
 	Port *int `json:"port,omitempty"`
 
-	// Remote Address of the far end
+	// Remote Address of the far end. For dslite the name or IPv6 address of the AFTR, which the provider tells
 	Remote *string `json:"remote,omitempty"`
 
 	// SessionId L2TP session number. Empty means the same as id

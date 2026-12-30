@@ -6,7 +6,7 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, IPv6
-prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
+with prefix delegation and translation from and to IPv4, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
 4G and 5G backup, battery backup, speed limits per device, DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
 a reverse proxy with automatic certificates and a web application firewall, policies by app, intrusion prevention and
@@ -84,9 +84,48 @@ fw# set vrf lab interface eth3
 - **BGP, OSPF, IS-IS, RIP and BFD** run in FRRouting, which starts only when one
   of them is configured. `show routing` lists the neighbors, `show routes` all
   routes in force. A neighbor needs no policy to reach the firewall.
-- **Tunnels** (`gre`, `ipip`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
+- **Tunnels** (`gre`, `ipip`, `sit`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
   DNS or time.
+
+## IPv6, and IPv4 beside it
+
+A new firewall asks the provider for an IPv6 prefix and gives a part of it to the
+inside. IPv4 and IPv6 then work side by side, under the same policies.
+
+```
+fw# set interface dsl request-prefix 56
+fw# set interface lan prefix-from dsl
+fw# set address nas type interface interface lan host-part ::10
+fw# set policy publish-nas from outside to inside destination nas service web action allow
+fw# set dhcp lan ipv6 both reservation nas mac 00:11:22:33:44:55 address 192.168.1.10 host-part ::10
+fw# set nat64 enabled true zone outside ipv6-only-network phones
+fw# set interface four type dslite mode none tunnel remote aftr.example.net
+```
+
+- **With PPPoE**, move `request-prefix` from the port to the PPPoE interface, and
+  let the inside take its part from there. It also works next to a fixed IPv4
+  address.
+- **Address objects of the type `interface`** hold the networks of an interface,
+  or with `host-part` one device in them. They follow within seconds when the
+  provider changes the prefix. `dynamic-dns` can publish such a device.
+- **Devices choose their own address** unless `ipv6` of the DHCP server is
+  `assigned` or `both`. Android cannot use assigned addresses.
+- **NAT** is not needed for IPv6. For a line without a prefix, `ipv6 true` in a
+  source NAT rule shares the address of the firewall. `inside-prefix` and
+  `outside-prefix` translate a whole network one to one. Port forwards take IPv6
+  targets as well.
+- **NAT64 and DNS64** let devices without IPv4 reach IPv4 servers. Policies about
+  IPv4 addresses, users and zones hold for them. Phones and computers that
+  support it stop using IPv4 in an `ipv6-only-network`, others keep it. The
+  translator is a normal program and slower than the fast path, does not follow
+  policy routes or SD-WAN, and reaches only the internet, not IPv4 devices inside.
+  With DNS filtering, all devices of such a network count as one.
+- **Providers with only one of the two**: `dslite` carries IPv4 over IPv6, `sit`
+  (6in4) IPv6 over IPv4. There can be one `dslite` interface, not in a VRF or a
+  cluster.
+- **Not there yet**: 6rd, MAP-E and MAP-T, DHCPv6 relay, television over IPv6,
+  and IPv6 for mobile connections, VPN users, containers and Cloudflare Tunnel.
 
 ## Mobile backup, power and devices
 
@@ -771,7 +810,7 @@ nobody keeps.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
+dnsmasq, unbound, tayga, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
 dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```

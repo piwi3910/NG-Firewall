@@ -104,7 +104,7 @@ def start():
     os.makedirs("/run/udev/data")
     for i in range(1, 300):
         open(f"/run/udev/data/n{i}", "w").write("I:1\n")
-    for m in ("vrf", "ip_gre", "ip6_gre", "ipip", "ip6_tunnel", "vxlan", "geneve", "l2tp_eth", "l2tp_ip", "l2tp_ip6", "nft_fib_inet"):
+    for m in ("vrf", "ip_gre", "ip6_gre", "ipip", "ip6_tunnel", "sit", "vxlan", "geneve", "l2tp_eth", "l2tp_ip", "l2tp_ip6", "nft_fib_inet"):
         sh(f"modprobe {m}", check=False)
     for n in NS:
         sh(f"ip netns del {n}", check=False)
@@ -309,8 +309,9 @@ def t_tunnels():
         for i, (k, (t, _)) in enumerate(kinds.items()):
             c["interfaces"].append({"name": f"t-{k}", "type": k, "mode": "static", "addresses": [f"10.200.{i}.1/24"], "tunnel": {"remote": "203.0.113.1", **t}})
             c["routes"].append({"destination": f"10.210.{i}.0/24", "gateway": f"10.200.{i}.2"})
+        c["interfaces"].append({"name": "t-sit", "type": "sit", "mode": "static", "addresses": ["2001:db8:60::1/64"], "tunnel": {"remote": "203.0.113.1", "local": "203.0.113.2"}})
         c["interfaces"].append({"name": "t-gre6", "type": "gre", "mode": "static", "addresses": ["10.200.9.1/24"], "tunnel": {"remote": "2001:db8:1::1", "local": "2001:db8:1::2"}})
-        zone(c, "sites", *[f"t-{k}" for k in kinds], "t-gre6")
+        zone(c, "sites", *[f"t-{k}" for k in kinds], "t-gre6", "t-sit")
         allow(c, "inside", "sites")
     apply(f)
     def far(name, *addrs):
@@ -328,6 +329,9 @@ def t_tunnels():
         far(f"far-{k}", f"10.200.{i}.2/24", f"10.210.{i}.1/24")
     sh("ip link add far-gre6 type ip6gre remote 2001:db8:1::2 local 2001:db8:1::1", "wan")
     far("far-gre6", "10.200.9.2/24")
+    sh("ip link add far-sit type sit remote 203.0.113.2 local 203.0.113.1 ttl 64", "wan")
+    far("far-sit", "2001:db8:60::2/64")
+    sh("ip -6 route replace 2001:db8:2::/64 via 2001:db8:60::1", "far")
     bad = []
     for i, k in enumerate(kinds):
         try:
@@ -342,6 +346,8 @@ def t_tunnels():
     sh("ip route replace 192.168.1.0/24 via 10.200.9.1", "far")
     if not pings("lan", "10.200.9.2"):
         bad.append("GRE over IPv6")
+    if not pings("lan", "2001:db8:60::2") or pings("far", "2001:db8:2::10"):
+        bad.append("6in4")
     assert not bad, bad
     # Without the tunnels nothing of them is left, and they come back.
     def gone(c):

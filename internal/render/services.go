@@ -181,7 +181,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=xfrm\n\n[Xfrm]\nInterfaceId=%d\nIndependent=yes\n", header, i.Name, model.TunnelID(i.Name))
 			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
 		}
-		if i.Type == api.InterfaceTypeTailscale {
+		if i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeDslite {
 			// Without a file, networkd could apply one that is not ours.
 			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name + "\n\n[Link]\nUnmanaged=yes\n", Mode: 0o644}
 			continue
@@ -207,6 +207,8 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 		if i.Mode == api.InterfaceModeDhcp {
 			p("DHCP=yes\nIPv6AcceptRA=yes")
+		} else if asksPrefix(i) {
+			p("DHCP=ipv6\nIPv6AcceptRA=yes")
 		} else {
 			p("DHCP=no\nIPv6AcceptRA=no")
 		}
@@ -242,6 +244,13 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
 			b.WriteString(prefixRequest(i))
 			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
+		} else if asksPrefix(i) {
+			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
+			b.WriteString(prefixRequest(i))
+			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
+			if slices.ContainsFunc(c.Routes, func(r api.Route) bool { return r.Destination == "::/0" }) {
+				p("UseGateway=no")
+			}
 		}
 		if from != "" {
 			// dnsmasq announces the network to the devices.
@@ -422,7 +431,20 @@ func dnsmasq(c model.Config) string {
 	if len(c.Dhcp) > 0 {
 		p("dhcp-authoritative\ndhcp-leasefile=%s", LeaseFile)
 	}
+	if model.DnsFiltering(c) && len(model.Ipv6Only(c)) > 0 {
+		p("listen-address=%s", filteredResolver)
+	}
 	for _, d := range c.Dhcp {
+		for _, r := range model.List(d.Reservations) {
+			who := []string{strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":"))}
+			if r.Address != "" {
+				who = append(who, r.Address)
+			}
+			if h := model.Str(r.HostPart); h != "" {
+				who = append(who, "["+h+"]")
+			}
+			p("dhcp-host=%s,%s", strings.Join(who, ","), r.Name)
+		}
 		start, _ := netip.ParseAddr(d.Start)
 		idx := slices.IndexFunc(c.Interfaces, func(i api.Interface) bool { return i.Name == d.Interface })
 		if idx < 0 {
@@ -432,16 +454,13 @@ func dnsmasq(c model.Config) string {
 		if !ok {
 			continue
 		}
-		lease := 720
-		if d.LeaseMinutes != nil {
-			lease = *d.LeaseMinutes
-		}
+		lease := leaseMinutes(d)
 		tag := "if-" + d.Interface
 		p("dhcp-range=set:%s,%s,%s,%s,%dm", tag, d.Start, d.End, netmask(pre), lease)
 		if !hasOption(d, "3") {
 			p("dhcp-option=tag:%s,option:router,%s", tag, pre.Addr())
 		}
-		if l := model.List(d.DnsServers); len(l) > 0 {
+		if l, _ := model.ByFamily(model.List(d.DnsServers)); len(l) > 0 {
 			p("dhcp-option=tag:%s,option:dns-server,%s", tag, strings.Join(l, ","))
 		} else if slices.Contains(dns, d.Interface) {
 			p("dhcp-option=tag:%s,option:dns-server,%s", tag, pre.Addr())
@@ -451,10 +470,9 @@ func dnsmasq(c model.Config) string {
 		if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), d.Interface) && !hasOption(d, "42") {
 			p("dhcp-option=tag:%s,option:ntp-server,%s", tag, pre.Addr())
 		}
-		if d.Reservations != nil {
-			for _, r := range *d.Reservations {
-				p("dhcp-host=%s,%s,%s", strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":")), r.Address, r.Name)
-			}
+		if slices.Contains(model.Ipv6Only(c), d.Interface) && !hasOption(d, "108") {
+			// Devices that can do without IPv4 leave it off for half an hour.
+			p("dhcp-option=tag:%s,108,00:00:07:08", tag)
 		}
 		for _, o := range model.List(d.Options) {
 			kind := "dhcp-option"
