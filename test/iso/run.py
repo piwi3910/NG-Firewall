@@ -441,9 +441,12 @@ def updates(con, token):
     con.login()
     code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS / | cat; findmnt -no OPTIONS /var/log | cat; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
     print(out, flush=True)
-    assert "c.good" in out and "subvol=/@log" in out
-    code, out = con.run("findmnt -no SOURCE /var/lib/ngfw-platform | cat; cat /var/lib/ngfw/boot/disk.json")
+    assert "subvol=/@log" in out, out
+    running = re.search(r"root=UUID=(\S+)", out)[1]
+    code, out = con.run("findmnt -no SOURCE /var/lib/ngfw-platform | cat")
     assert "@platform-b" in out, out
+    code, out = con.run("cat /var/lib/ngfw/boot/disk.json")
+    assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"]["b"]["fileSystem"] == running, f"{running} is not the second system: {out}"
     if SLOW > 1:
         return token
     # The watchdog of the trial must have stopped.
