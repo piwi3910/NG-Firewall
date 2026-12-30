@@ -251,8 +251,7 @@ func (v *checker) alerts() {
 		seen[a.Name] = true
 		if a.Events != nil {
 			for _, e := range *a.Events {
-				if !slices.Contains([]api.AlertTargetEvents{api.AlertTargetEventsLink, api.AlertTargetEventsFault, api.AlertTargetEventsService,
-					api.AlertTargetEventsCommit, api.AlertTargetEventsSignIn, api.AlertTargetEventsStorage}, e) {
+				if !e.Valid() {
 					v.add(p("events"), "%q is not an event", e)
 				}
 			}
