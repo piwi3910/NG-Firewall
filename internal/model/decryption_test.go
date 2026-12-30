@@ -15,10 +15,13 @@ func TestDecryptionChecks(t *testing.T) {
 		change func(*model.Config, *api.Policy)
 		want   string // empty when it is valid
 	}{
-		"valid":        {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptHosts = &[]string{"example.com"} }, ""},
-		"no ips":       {func(_ *model.Config, p *api.Policy) { p.Ips = nil }, "nothing else reads"},
-		"denied":       {func(_ *model.Config, p *api.Policy) { p.Action = api.PolicyActionDeny }, "allowed can be decrypted"},
-		"to firewall":  {func(_ *model.Config, p *api.Policy) { p.To = model.Firewall }, "firewall itself cannot be decrypted"},
+		"valid":       {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptHosts = &[]string{"example.com"} }, ""},
+		"no ips":      {func(_ *model.Config, p *api.Policy) { p.Ips = nil }, "nothing else reads"},
+		"denied":      {func(_ *model.Config, p *api.Policy) { p.Action = api.PolicyActionDeny }, "allowed can be decrypted"},
+		"to firewall": {func(_ *model.Config, p *api.Policy) { p.To = model.Firewall }, "firewall itself cannot be decrypted"},
+		"vrf": {func(c *model.Config, _ *api.Policy) {
+			c.Vrfs = &[]api.Vrf{{Name: "red", Interfaces: []string{"eth1"}}}
+		}, "in a VRF cannot be decrypted"},
 		"wildcard":     {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptHosts = &[]string{"*.example.com"} }, "not a host name"},
 		"address":      {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptAddresses = &[]string{"nobody"} }, "nobody"},
 		"port":         {func(c *model.Config, _ *api.Policy) { c.Decryption.Ports = &[]string{"https"} }, "not a port"},

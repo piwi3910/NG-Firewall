@@ -31,6 +31,12 @@ type Settings struct {
 	DetectMark uint32 `json:"detectMark"`
 	BlockMark  uint32 `json:"blockMark"`
 
+	// WayMask has the bits of a connection mark with the way out that a policy
+	// route chose, and WayBack the one that says it is only for answers. They
+	// are zero without policy routes.
+	WayMask uint32 `json:"wayMask,omitempty"`
+	WayBack uint32 `json:"wayBack,omitempty"`
+
 	ExceptHosts   []string `json:"exceptHosts"`
 	DecryptAll    bool     `json:"decryptAll"`
 	StopOnFailure bool     `json:"stopOnFailure"`

@@ -120,7 +120,9 @@ def listen(ns, port, name):
         " address_family=10; allow_reuse_address=True; daemon_threads=True\n"
         f"S(('::',{port}),H).serve_forever()\n"
     )
-    return spawn([sys.executable, "-c", code], ns, name)
+    p = spawn([sys.executable, "-c", code], ns, name)
+    wait(lambda: sh(f"ss -Hltn sport = :{port}", ns).stdout, f"{name} to listen")
+    return p
 
 
 def seen_as(ns, addr, port):
@@ -192,10 +194,15 @@ def configure(c):
     c["dns"]["hosts"] = [{"name": "nas", "address": "192.168.1.10"}]
 
 
+plain = {}  # the configuration before any other test changed it
+
+
 def t_basic():
     "inside reaches the outside, the outside does not reach in"
     commit(configure)
-    assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2", "no source NAT"
+    plain.update(api("GET", "/config/running"))
+    seen = seen_as("lan", "203.0.113.1", 80)
+    assert seen == "203.0.113.2", f"no source NAT, the sender is {seen!r}"
     assert pings("lan", "203.0.113.1")
     assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
     assert not reaches("wan", "192.168.1.10") and not reaches("wan", "2001:db8:2::10")
@@ -819,10 +826,10 @@ def t_cloudflared():
     assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
 
 
-def offloaded(client, target):
+def offloaded(client, target, server="wan"):
     """Sends traffic and waits until the connection is in the flow table."""
-    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
-    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    spawn(["iperf3", "-s", "-1", "-p", "5201"], server, "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", server).stdout, "iperf3", 30)
     p = spawn(["iperf3", "-c", target, "-t", "8"], client, "iperf-client")
     seen = ""
     while p.poll() is None and "OFFLOAD" not in seen:
@@ -1629,6 +1636,18 @@ try:
             skip(t.__doc__, why)
         else:
             test(t)
+    import routing
+    more = [t for t in routing.tests if not only or t.__name__[2:] in only]
+    if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "vrf", "table", "7"], capture_output=True).returncode:
+        for t in more:
+            skip(t.__doc__, "this kernel has no VRFs")
+    elif more:
+        try:
+            routing.start()
+            for t in more:
+                test(t)
+        finally:
+            routing.stop()
 finally:
     for p in procs:
         if p.poll() is None:

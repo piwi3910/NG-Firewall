@@ -1,0 +1,18 @@
+{
+  "areas":[
+    {
+      "area":"ngfw",
+      "circuits":[
+        {
+          "circuit":0,
+          "adj":"virtme-ng",
+          "interface":"e0",
+          "level":2,
+          "state":"Up",
+          "expires-in":"29s",
+          "snpa":"2020.2020.2020"
+        }
+      ]
+    }
+  ]
+}

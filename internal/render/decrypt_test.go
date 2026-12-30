@@ -48,6 +48,18 @@ func TestDecryptionRules(t *testing.T) {
 	}
 }
 
+func TestDecryptionFollowsPolicyRoutes(t *testing.T) {
+	c := withDecryption()
+	if f := Render(c, objects.Contents{}).Files[DecryptFile].Content; strings.Contains(f, "wayMask") {
+		t.Errorf("asks for marks without policy routes: %s", f)
+	}
+	c.Interfaces = []api.Interface{{Name: "b0", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeDhcp}}
+	c.PolicyRoutes = &[]api.PolicyRoute{{Name: "r", From: "in", Interface: model.Ptr("b0")}}
+	if f := Render(c, objects.Contents{}).Files[DecryptFile].Content; !strings.Contains(f, `"wayMask": 2130706432`) || !strings.Contains(f, `"wayBack": 2147483648`) {
+		t.Errorf("got %s", f)
+	}
+}
+
 func TestNothingDecryptsWhenOff(t *testing.T) {
 	for name, change := range map[string]func(*model.Config){
 		"decryption off": func(c *model.Config) { c.Decryption.Enabled = nil },

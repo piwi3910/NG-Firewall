@@ -36,6 +36,11 @@ func DecryptPorts(c Config) []string {
 }
 
 func (v *checker) decryption() {
+	vrfOf := VrfOf(v.c)
+	inVrf := map[string]bool{}
+	for _, z := range v.c.Zones {
+		inVrf[z.Name] = slices.ContainsFunc(z.Interfaces, func(i string) bool { return vrfOf[i] != "" })
+	}
 	for _, p := range v.c.Policies {
 		if !Bool(p.Decrypt) {
 			continue
@@ -46,6 +51,8 @@ func (v *checker) decryption() {
 			v.add(where, "Only traffic that is allowed can be decrypted")
 		case p.To == Firewall:
 			v.add(where, "Traffic to the firewall itself cannot be decrypted")
+		case inVrf[p.From] || inVrf[p.To]:
+			v.add(where, "Zones with interfaces in a VRF cannot be decrypted yet")
 		case p.Ips == nil:
 			v.add(where, "Also choose detect or block for intrusion prevention, because nothing else reads what is decrypted")
 		}

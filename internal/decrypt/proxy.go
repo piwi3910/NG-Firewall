@@ -14,7 +14,10 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
@@ -319,8 +322,20 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		}
 	}
 
+	way, err := set.way(from, to)
+	if err != nil {
+		// Without this the connection could leave the wrong way.
+		slog.Error("the way out of a connection is unknown, so it is refused", "error", err)
+		_ = c.SetLinger(0)
+		return
+	}
 	dial := func() *net.TCPConn {
 		d := net.Dialer{Timeout: connectWithin}
+		if way != 0 {
+			d.Control = func(_, _ string, c syscall.RawConn) error {
+				return control(c, func(fd int) error { return unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_MARK, int(way)) })
+			}
+		}
 		d.SetMultipathTCP(false)
 		up, err := d.DialContext(ctx, family(to.Addr()), to.String())
 		if err != nil {

@@ -46,6 +46,9 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 		ExceptHosts: model.List(d.ExceptHosts), DecryptAll: model.Bool(d.DecryptAll),
 		StopOnFailure: d.OnFailure != nil && *d.OnFailure == api.DecryptionOnFailureDeny,
 	}
+	if len(paths(c)) > 0 {
+		s.WayMask, s.WayBack = pathMask, returnFlag
+	}
 	b, _ := json.MarshalIndent(s, "", "  ")
 	r.Files[DecryptFile] = File{Content: string(b) + "\n", Mode: 0o644}
 	r.Units = append(r.Units, Unit{Name: DecryptUnit, Files: []string{DecryptFile}, Reload: true})
