@@ -2,6 +2,7 @@
 Description=Encrypted DNS of NG Firewall
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/unbound.conf
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/sbin/unbound -d -p -c /etc/ngfw/generated/unbound.conf
@@ -13,5 +14,5 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateDevices=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 MemoryDenyWriteExecute=yes
