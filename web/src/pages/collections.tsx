@@ -26,7 +26,7 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 export function Interfaces() {
   const live = useInterfaces();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel" };
+  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", bond: "Joined ports", wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel" };
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
@@ -52,7 +52,7 @@ export function Interfaces() {
               {typeNames[String(i.type)]}
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
-              {i.type === "bridge" && <Words of={i.members} any="no members" />}
+              {is("bridge", "bond")(i) && <Words of={i.members} any="no members" />}
             </>
           ),
         },
@@ -84,7 +84,19 @@ export function Interfaces() {
         descriptionField,
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
-        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge"), help: "Members need the address setting None" },
+        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need the address setting None" },
+        {
+          key: "bondMode",
+          label: "How to use the ports",
+          type: "choice",
+          show: is("bond"),
+          options: () => [
+            { value: "lacp", label: "All together (LACP)" },
+            { value: "active-backup", label: "One, with the others as backup" },
+          ],
+          none: "All together (LACP)",
+          help: "LACP must also be set up on the switch",
+        },
         { key: "username", label: "User name", show: is("pppoe") },
         { key: "password", label: "Password", type: "password", show: is("pppoe") },
         {
@@ -99,6 +111,17 @@ export function Interfaces() {
           help: "PPPoE and bridge members need None",
         },
         { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
+        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp", help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
+        {
+          key: "prefixFrom",
+          label: "IPv6 network from",
+          type: "choice",
+          none: "None",
+          show: (i) => i.type !== "pppoe" && i.mode === "static",
+          options: (c, item) => c.interfaces.filter((x) => x.requestPrefix && x.name !== item.name).map((x) => ({ value: x.name })),
+          help: "Internet connection whose IPv6 prefix devices here use",
+        },
+        { key: "prefixId", label: "IPv6 network number", type: "number", placeholder: "Automatic", show: (i) => Boolean(i.prefixFrom) && i.mode === "static" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
       ]}
@@ -432,6 +455,17 @@ export function Dhcp() {
             { key: "address", label: "Address" },
           ],
         },
+        {
+          key: "options",
+          label: "More options",
+          type: "items",
+          help: "By option number, such as 66 for a TFTP server or 42 for time servers. Separate addresses with commas",
+          fields: [
+            { key: "code", label: "Number" },
+            { key: "value", label: "Value" },
+            { key: "always", label: "Send unasked", type: "check" },
+          ],
+        },
       ]}
     >
       <Panel title="Leases" className="mt-6">
@@ -446,6 +480,24 @@ export function Dhcp() {
           ))}
         </Table>
       </Panel>
+      <CollectionPage
+        part
+        name="dhcpRelay"
+        noun="relay"
+        keyField="interface"
+        title="Relay"
+        about="Passes requests on to a DHCP server in another network, instead of answering them here."
+        empty="No relays."
+        fresh={() => ({ interface: "", servers: [] })}
+        columns={[
+          { head: "Interface", cell: text("interface") },
+          { head: "Servers", cell: (i) => <Words of={i.servers} /> },
+        ]}
+        fields={[
+          { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
+          { key: "servers", label: "DHCP servers", type: "list", placeholder: "192.168.1.10" },
+        ]}
+      />
     </CollectionPage>
   );
 }

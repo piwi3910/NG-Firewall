@@ -1,0 +1,124 @@
+import { useQuery } from "@tanstack/react-query";
+import { client, take, useDraft } from "../api";
+import { CollectionPage, Words } from "../collection";
+import type { Item } from "../form";
+import { PageHead, Tag, when } from "../ui";
+import { disabledField, names } from "./collections";
+import { type Part, Section } from "./system";
+
+export const Shaping = () => (
+  <CollectionPage
+    name="shaping"
+    noun="connection"
+    keyField="interface"
+    title="Traffic shaping"
+    about="Keeps calls and games smooth while the line is full, and shares it fairly between devices."
+    empty="No connection is shaped."
+    fresh={() => ({ interface: "" })}
+    columns={[
+      { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
+      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
+      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
+    ]}
+    fields={[
+      { key: "interface", label: "Internet connection", type: "choice", options: names("interfaces"), help: "A shaped connection does not use the fast path, so a fast line needs more processor power" },
+      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
+      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
+      { key: "overhead", label: "Extra bytes per packet", type: "number", placeholder: "44", help: "What the line adds to each packet. 44 is safe for all common lines" },
+      disabledField,
+    ]}
+  />
+);
+
+const providers = [
+  { value: "cloudflare", label: "Cloudflare" },
+  { value: "dyndns2", label: "DynDNS protocol (No-IP, Dynu and others)" },
+  { value: "url", label: "Own web address" },
+];
+
+export function DynamicDns() {
+  const live = useQuery({ queryKey: ["dynamic-dns"], queryFn: () => take(client.GET("/status/dynamic-dns")), refetchInterval: 5000 });
+  const is = (...t: string[]) => (i: Item) => t.includes(String(i.provider));
+  return (
+    <CollectionPage
+      name="dynamicDns"
+      noun="name"
+      keyField="hostname"
+      title="Dynamic DNS"
+      about="Names on the internet that follow the address your provider gives you."
+      empty="No names yet."
+      fresh={() => ({ hostname: "", interface: "", provider: "cloudflare" })}
+      columns={[
+        { head: "Name", cell: (i) => <span className="font-mono">{String(i.hostname)}</span> },
+        { head: "Follows", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
+        { head: "Provider", cell: (i) => providers.find((p) => p.value === i.provider)?.label },
+        {
+          head: "State",
+          cell: (i) => {
+            const s = live.data?.find((x) => x.hostname === i.hostname);
+            if (!s || i.disabled) return <Tag>not running</Tag>;
+            if (s.error) return <Tag tone="bad">failed</Tag>;
+            return s.updated ? <Tag tone="good">up to date</Tag> : <Tag>waiting</Tag>;
+          },
+        },
+        {
+          head: "Last update",
+          cell: (i) => {
+            const s = live.data?.find((x) => x.hostname === i.hostname);
+            return (
+              <>
+                <Words of={s?.addresses} any="—" />
+                {s?.updated && <p className="mt-1 text-xs text-soft">{when(s.updated)}</p>}
+                {s?.error && <p className="mt-1 max-w-sm text-xs text-bad">{s.error}</p>}
+              </>
+            );
+          },
+        },
+      ]}
+      fields={[
+        { key: "hostname", label: "Name", placeholder: "home.example.com" },
+        { key: "interface", label: "Internet connection", type: "choice", options: names("interfaces") },
+        { key: "provider", label: "Provider", type: "choice", options: () => providers },
+        { key: "server", label: "Server", placeholder: "dynupdate.no-ip.com", show: is("dyndns2") },
+        { key: "url", label: "Web address", show: is("url"), help: "{hostname}, {ip}, {ip6}, {username} and {password} are filled in" },
+        { key: "username", label: "User name", show: is("dyndns2", "url") },
+        { key: "password", label: "Password or API token", type: "password", help: "For Cloudflare, a token that may edit the DNS records of this domain" },
+        { key: "ipv6", label: "Also publish the IPv6 address", type: "check" },
+        disabledField,
+      ]}
+    />
+  );
+}
+
+const parts: Part[] = [
+  {
+    key: "mdns",
+    title: "Device discovery",
+    about: "Lets phones find printers, speakers and televisions in another network. A policy must still allow the connections between them.",
+    fields: [{ key: "interfaces", label: "Between interfaces", type: "list", only: true, options: names("interfaces"), help: "Choose at least two. Empty turns it off" }],
+  },
+  {
+    key: "igmpProxy",
+    title: "Television from the provider",
+    about: "Passes on the channels that receivers ask for. It also needs a policy from the zone of the provider to the zone of the receivers.",
+    fields: [
+      { key: "upstream", label: "Comes in on", type: "choice", none: "Off", options: names("interfaces") },
+      { key: "downstream", label: "Receivers are on", type: "list", only: true, options: names("interfaces") },
+    ],
+  },
+];
+
+export function Discovery() {
+  const { data, error } = useDraft();
+  if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
+  return (
+    <>
+      <PageHead title="Discovery and TV" about="Traffic that is meant for many devices at once and does not cross networks by itself." />
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        {parts.map((p) => (
+          <Section key={p.key} part={p} config={data.config} />
+        ))}
+      </div>
+    </>
+  );
+}

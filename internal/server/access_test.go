@@ -71,6 +71,13 @@ func TestRoles(t *testing.T) {
 	net.do("DELETE", "/config/draft", eye, "", 403)
 	net.do("POST", "/objects/dyn/entries", eye, `{"add":["1.1.1.1"]}`, 403)
 	net.do("GET", "/audit", op, "", 403)
+	// Recordings can hold private data. Asking about policies only reads.
+	net.do("GET", "/tools/capture?interface=none", op, "", 403)
+	net.do("GET", "/tools/capture?interface=none", admin, "", 422)
+	net.do("POST", "/tools/policy-test", eye, `{"source":"x","destination":"y","protocol":"tcp"}`, 422)
+	net.do("POST", "/tools/policy-test", vpn, `{"source":"x","destination":"y","protocol":"tcp"}`, 403)
+	net.do("POST", "/tools/alert-test", eye, `{"name":"x"}`, 403)
+	net.do("GET", "/status/connections", vpn, "", 403)
 	net.do("POST", "/users/admin/password", op, `{"password":"taken over now"}`, 403)
 	net.do("POST", "/users/admin/tokens", op, `{"name":"x"}`, 403)
 
