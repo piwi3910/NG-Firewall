@@ -300,13 +300,14 @@ def main():
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
         # A change reaches the running FRRouting without a restart.
-        code, started = con.run("systemctl show frr -p ExecMainStartTimestampMonotonic")
+        code, out = con.run("pidof bgpd ospfd >/tmp/programs")
+        assert code == 0, "FRRouting does not run: " + out
         draft = api("GET", "/config/draft", token=token)
         draft["config"]["routing"]["bgp"]["neighbors"].append({"address": "10.40.0.3", "as": 65003})
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
-        stamp = lambda s: re.search(r"Monotonic=(\d+)", s)[1]
-        assert stamp(con.run("systemctl show frr -p ExecMainStartTimestampMonotonic")[1]) == stamp(started), "FRRouting restarted"
+        code, out = con.run("pidof bgpd ospfd | diff /tmp/programs -")
+        assert code == 0, "FRRouting restarted: " + out
 
         def tunnels():
             for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
@@ -323,6 +324,9 @@ def main():
                     if time.time() > deadline:
                         raise RuntimeError(f"tunnels: {cmd}: {got[1]}\n" + con.run("ip -br link; ip route; journalctl -b --no-pager -n 40 -u ngfwd -u ngfw-ipsec -u systemd-networkd")[1])
                     time.sleep(3)
+            # At its start FRRouting complains a lot. That has to end.
+            code, out = con.run("sleep 8; test $(journalctl -b -u frr --since -5s -q | wc -l) -lt 10")
+            assert code == 0, "FRRouting fills the log: " + con.run("journalctl -b -u frr --since -5s --no-pager | tail -30")[1]
             st = api("GET", "/status", token=token)
             assert not st.get("fault"), st
 

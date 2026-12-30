@@ -124,7 +124,7 @@ routing rip interface eth2 password rippw
 	has(t, r.Files[render.FrrFile].Content,
 		"router bgp 65001\n bgp router-id 10.0.0.1",
 		" neighbor 10.0.12.2 password s3cret", " neighbor 10.0.12.2 description the other one", " neighbor 10.0.12.2 bfd\n",
-		"ip prefix-list accept-10.0.12.2 seq 5 permit 10.66.0.0/16 le 32", "  neighbor 10.0.12.2 prefix-list accept-10.0.12.2 in",
+		"ip prefix-list accept-10.0.12.2 seq 5 permit 10.66.0.0/16 le 32", "  neighbor 10.0.12.2 route-map accept-10.0.12.2 in",
 		"  redistribute kernel route-map static4", "ip prefix-list static4 seq 5 permit 10.77.0.0/16\n",
 		" ip ospf area 0.0.0.5", " ipv6 ospf6 area 0.0.0.5", " area 0.0.0.5 stub no-summary",
 		" net 49.0001.0100.0000.0001.00", " isis password md5 isispw", " ip rip authentication string rippw")

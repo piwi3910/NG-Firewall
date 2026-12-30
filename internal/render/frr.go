@@ -250,11 +250,19 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 	own := model.Int(t.Bgp.As)
 	for _, n := range model.List(t.Bgp.Neighbors) {
 		v4 := isV4(n.Address)
-		if l := model.List(n.Accept); len(l) > 0 {
-			f.prefixList(named(t, "accept-"+n.Address), v4, model.PrefixesOf(f.contents, l, v4), true)
+		ip := "ipv6"
+		if v4 {
+			ip = "ip"
 		}
-		if l := model.List(n.Announce); len(l) > 0 {
-			f.prefixList(named(t, "announce-"+n.Address), v4, model.PrefixesOf(f.contents, l, v4), true)
+		for i, l := range [][]string{model.List(n.Accept), model.List(n.Announce)} {
+			if len(l) == 0 {
+				continue
+			}
+			// The list is behind a route map, because only then a change to it
+			// counts for routes that are already there.
+			name := named(t, []string{"accept-", "announce-"}[i]+n.Address)
+			f.prefixList(name, v4, model.PrefixesOf(f.contents, l, v4), true)
+			f.line("route-map %s permit 10\n match %s address prefix-list %s\nexit", name, ip, name)
 		}
 	}
 	f.line("router bgp %d%s", own, vrf)
@@ -318,10 +326,10 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 				p("default-originate")
 			}
 			if len(model.List(n.Accept)) > 0 {
-				p("prefix-list %s in", named(t, "accept-"+n.Address))
+				p("route-map %s in", named(t, "accept-"+n.Address))
 			}
 			if len(model.List(n.Announce)) > 0 {
-				p("prefix-list %s out", named(t, "announce-"+n.Address))
+				p("route-map %s out", named(t, "announce-"+n.Address))
 			}
 		}
 		f.line(" exit-address-family")

@@ -130,6 +130,7 @@ def start():
         listen(ns, 80, f"listen-{ns}")
     def f(c):
         # Only the parts these tests are about.
+        c["policies"] = [p for p in c["policies"] if not (p.get("destinations") or p.get("users") or p.get("ips"))]
         c["routes"] = [r for r in c["routes"] if r["gateway"] == "203.0.113.1"]
         remove(c, "isp0", "dsl")
         for z in c["zones"]:
@@ -190,7 +191,11 @@ def t_protocols():
     reload("fw"); reload("peer")
     routes = lambda p: {r["destination"] for r in api("GET", f"/status/routes?protocol={p}")["routes"]}
     for p, net in (("bgp", "10.91.0.0/16"), ("ospf", "10.92.0.0/16"), ("isis", "10.93.0.0/16"), ("rip", "10.94.0.0/16")):
-        wait(lambda: net in routes(p), f"the route from {p}, there are only {routes(p)}", 60)
+        try:
+            wait(lambda: net in routes(p), f"the route from {p}", 60)
+        except RuntimeError as e:
+            show = lambda ns, what: sh(f"vtysh -N {ns} -c 'show {what}'", ns, check=False).stdout
+            raise RuntimeError(f"{e}\n" + "".join(show(ns, w) for ns in ("fw", "peer") for w in ("bgp summary", "bfd peers brief", "ip ospf neighbor", "isis neighbor", "ip rip status", "ip route")) + sh("ip route", "fw").stdout)
         assert reaches("lan", net.replace("0.0/16", "0.1")), f"traffic over {p}"
     assert "10.66.0.0/16" not in routes("bgp"), "a network outside the object was accepted"
     api("POST", "/objects/partner/entries", {"add": ["10.66.0.0/16"]})
@@ -218,7 +223,6 @@ def t_policy_routes():
         c["addresses"] += [{"name": "movers", "type": "dynamic"}, {"name": "exempt", "type": "static", "values": ["198.51.100.8"]}]
         c["policyRoutes"] = [{"name": "exception", "from": "inside", "destinations": ["exempt"], "normal": True},
                              {"name": "over-second", "from": "inside", "sources": ["movers"], "gateway": "198.18.0.1", "strict": True}]
-        c["policies"] = [p for p in c["policies"] if p["name"] != "block"]  # of another test
         c["destinationNat"] = [{"name": "web2", "from": "second", "protocol": "tcp", "port": "8080", "target": "192.168.1.10", "targetPort": "80"}]
         allow(c, "second", "inside", services=["web"])
     apply(f)
