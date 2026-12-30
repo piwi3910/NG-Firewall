@@ -439,10 +439,10 @@ def updates(con, token):
     token, s = install_update("c.good", token)
     assert not s["last"]["undone"] and state(s) == {"running": first + "+c.good", "previous": first}, s
     con.login()
-    code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS /; findmnt -no OPTIONS /var/log; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
+    code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS / | cat; findmnt -no OPTIONS /var/log | cat; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
     print(out, flush=True)
     assert "c.good" in out and "subvol=/@log" in out
-    code, out = con.run("findmnt -no SOURCE /var/lib/ngfw-platform; cat /var/lib/ngfw/boot/disk.json")
+    code, out = con.run("findmnt -no SOURCE /var/lib/ngfw-platform | cat; cat /var/lib/ngfw/boot/disk.json")
     assert "@platform-b" in out, out
     if SLOW > 1:
         return token
