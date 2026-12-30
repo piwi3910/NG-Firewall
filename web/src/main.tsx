@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Boxes, Cable, Clock, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Sun, Tags, X } from "lucide-react";
+import { Activity, ArrowLeftRight, Boxes, Cable, CalendarClock, Clock, HeartPulse, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Sun, Tags, X, Zap } from "lucide-react";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -8,6 +8,7 @@ import { CommitBar } from "./commit";
 import "./index.css";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { History } from "./pages/history";
+import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Overview } from "./pages/overview";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
@@ -24,6 +25,9 @@ const menu = [
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
+  { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
+  { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },
+  { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules /> },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself" },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];

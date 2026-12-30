@@ -22,7 +22,7 @@ const (
 func forwarding(c model.Config) string {
 	var b strings.Builder
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
-	if len(model.All(c.Dns.EncryptedForwarders)) == 0 {
+	if len(model.List(c.Dns.EncryptedForwarders)) == 0 {
 		for _, f := range c.Dns.Forwarders {
 			p("server=%s", f)
 		}
@@ -39,7 +39,7 @@ func forwarding(c model.Config) string {
 			}
 		}
 	}
-	for _, d := range model.All(c.Dns.Domains) {
+	for _, d := range model.List(c.Dns.Domains) {
 		n := strings.TrimSuffix(d.Name, ".")
 		for _, s := range model.List(d.Servers) {
 			p("server=/%s/%s", n, s)
@@ -50,7 +50,7 @@ func forwarding(c model.Config) string {
 }
 
 func encryptedDNS(r *Rendered, c model.Config, _ objects.Contents) {
-	l := model.All(c.Dns.EncryptedForwarders)
+	l := model.List(c.Dns.EncryptedForwarders)
 	if len(l) == 0 {
 		return
 	}
@@ -88,12 +88,12 @@ forward-zone:
 }
 
 func hasOption(d api.DhcpServer, code string) bool {
-	return slices.ContainsFunc(model.All(d.Options), func(o api.DhcpOption) bool { return o.Code == code })
+	return slices.ContainsFunc(model.List(d.Options), func(o api.DhcpOption) bool { return o.Code == code })
 }
 
 func relayed(c model.Config) []string {
 	var out []string
-	for _, r := range model.All(c.DhcpRelay) {
+	for _, r := range model.List(c.DhcpRelay) {
 		out = append(out, r.Interface)
 	}
 	return out
@@ -101,7 +101,7 @@ func relayed(c model.Config) []string {
 
 func relaying(c model.Config) string {
 	var b strings.Builder
-	for _, r := range model.All(c.DhcpRelay) {
+	for _, r := range model.List(c.DhcpRelay) {
 		i, _ := model.FindInterface(c, r.Interface)
 		for _, s := range model.List(r.Servers) {
 			fmt.Fprintf(&b, "dhcp-relay=%s,%s\n", model.FirstIPv4(i), s)
@@ -118,7 +118,7 @@ func relayRules(c model.Config) []string {
 		return nil
 	}
 	var servers []string
-	for _, r := range model.All(c.DhcpRelay) {
+	for _, r := range model.List(c.DhcpRelay) {
 		servers = append(servers, model.List(r.Servers)...)
 	}
 	slices.Sort(servers)

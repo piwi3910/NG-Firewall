@@ -160,7 +160,7 @@ def setup():
     sh("ip route add default via 192.168.20.1", "guest")
     sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan")
     sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan")  # lets the outside try
-    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.conf.all.rp_filter=1", "fw")
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.conf.all.rp_filter=1 net.netfilter.nf_conntrack_acct=1", "fw")
     for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
         listen(ns, port, f"listen-{ns}-{port}")
 
@@ -288,6 +288,38 @@ def t_scanner():
     api("PUT", "/objects/scanners/entries", {"entries": []})
     wait(lambda: admin("guest", "192.168.20.1"), "the block to end", 30)
     commit(lambda c: c.update(policies=[p for p in c["policies"] if p["name"] not in ("drop-scanners", "drop-scanners-out", "trap", "guest-admin", "lan-admin")]))
+
+
+def t_monitor():
+    "a monitor that goes down changes an object and switches a route, and back"
+    def f(c):
+        c["addresses"].append({"name": "alarm", "type": "dynamic"})
+        c["actions"] = [{"name": "raise", "type": "add-address", "object": "alarm", "address": "198.51.100.8"},
+                        {"name": "clear", "type": "remove-address", "object": "alarm", "address": "198.51.100.8"}]
+        c["monitors"] = [{"name": "service", "type": "tcp", "target": "203.0.113.1", "port": 8111, "interface": "wan0", "intervalSeconds": 2,
+                          "failures": 2, "onDown": ["raise"], "onUp": ["clear"]}]
+        c["policies"].insert(0, {"name": "alarmed", "from": "inside", "to": "outside", "destinations": ["alarm"], "action": "reject"})
+        next(r for r in c["routes"] if r["destination"] == "0.0.0.0/0").update(monitor="service", backupGateway="203.0.113.9")
+    listen("wan", 8111, "monitored")
+    service = procs[-1]
+    metric = lambda gw: open(f"{tmp}/root/etc/systemd/network/10-ngfw-wan0.network").read().split(f"Gateway={gw}\n")[1].split("[")[0].strip()
+    up = lambda: api("GET", "/status/monitors")[0]["up"]
+    commit(f)
+    wait(lambda: api("GET", "/status/monitors")[0]["tested"], "the first test", 30)
+    assert up() and reaches("lan", "198.51.100.8") and metric("203.0.113.1") == "" and metric("203.0.113.9").startswith("Metric=100")
+    service.terminate(); service.wait()
+    wait(lambda: not up(), "the monitor to go down", 40)
+    wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the action", 20)
+    assert metric("203.0.113.9") == "" and metric("203.0.113.1").startswith("Metric=100")
+    listen("wan", 8111, "monitored")
+    wait(up, "the monitor to come back", 40)
+    wait(lambda: reaches("lan", "198.51.100.8", timeout=1), "the action that clears it", 20)
+    assert metric("203.0.113.1") == ""
+    def undo(c):
+        next(r for r in c["routes"] if r["destination"] == "0.0.0.0/0").update(monitor=None, backupGateway=None)
+        c["policies"] = [p for p in c["policies"] if p["name"] != "alarmed"]
+        c["monitors"] = c["actions"] = None
+    commit(undo)
 
 
 def t_feed():
@@ -493,6 +525,8 @@ def dnsmasq(ns, conf, name):
 
 
 def lease(ns, dev, script="/bin/true"):
+    if os.path.exists(f"{tmp}/dhclient-{ns}.leases"):
+        os.remove(f"{tmp}/dhclient-{ns}.leases")
     r = subprocess.run(["ip", "netns", "exec", ns, "timeout", "15", "dhclient", "-1", "-v", "-sf", script, "-lf", f"{tmp}/dhclient-{ns}.leases", "-pf", f"{tmp}/dhclient.pid", dev], capture_output=True, text=True)
     sh(f"kill $(cat {tmp}/dhclient.pid)", check=False)
     return r.stderr
@@ -540,7 +574,7 @@ def serve(c):
             q = c.recv(struct.unpack("!H", n)[0])
             end = q.index(b"\\0", 12) + 5
             typ = struct.unpack("!H", q[end-4:end-2])[0]
-            ans = b"\\xc0\\x0c\\0\\x01\\0\\x01\\0\\0\\0\\x3c\\0\\x04\\xc6\\x33\\x64\\x35" if typ == 1 else b""
+            ans = b"\\xc0\\x0c\\0\\x01\\0\\x01\\0\\0\\0\\x3c\\0\\x04\\x5d\\xb8\\xd7\\x0e" if typ == 1 else b""
             r = q[:2] + b"\\x81\\x80\\0\\x01" + (b"\\0\\x01" if ans else b"\\0\\0") + b"\\0\\0\\0\\0" + q[12:end] + ans
             c.sendall(struct.pack("!H", len(r)) + r)
     except Exception as e: print(e, flush=True)
@@ -556,7 +590,7 @@ def t_encrypted_dns():
     other = dnsmasq("lan", "no-resolv\nbind-interfaces\ninterface=trunk\nno-hosts\naddress=/corp.example/192.168.1.99", "corp-dns")
     ask = lambda n: sh(f"dig +short +time=3 +tries=1 @192.168.1.1 {n}", "lan", check=False).stdout.strip()
     try:
-        for name, want in (("dns.test", "198.51.100.53"), ("other.test", "")):
+        for name, want in (("dns.test", "93.184.215.14"), ("other.test", "")):
             def f(c):
                 c["dns"]["encryptedForwarders"] = [{"name": name, "addresses": ["203.0.113.1"]}]
                 c["dns"]["domains"] = [{"name": "corp.example", "servers": ["192.168.1.10"]}]
@@ -569,7 +603,7 @@ def t_encrypted_dns():
             try:
                 wait(lambda: ask("www.corp.example") == "192.168.1.99", "the chosen server")
                 got = ask("www.example.net")
-                assert got == want or (want == "" and "198.51" not in got), f"{name}: {got}"
+                assert got == want or (want == "" and "93.184" not in got), f"{name}: {got}"
             finally:
                 u.terminate(); d.terminate(); u.wait(); d.wait()
     finally:
@@ -753,7 +787,7 @@ try:
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
     chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_feed, t_invalid, t_going_back, t_existing, t_shaping, t_discovery, t_television, t_relay, t_encrypted_dns, t_tools):
+    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_monitor, t_feed, t_invalid, t_going_back, t_existing, t_shaping, t_discovery, t_television, t_relay, t_encrypted_dns, t_tools):
         if chosen(t):
             test(t)
     ppp = fast and os.path.exists("/dev/ppp")

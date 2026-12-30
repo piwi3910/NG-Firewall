@@ -119,7 +119,7 @@ func (u *Updater) Follow(ctx context.Context, c model.Config) {
 	}
 	known := map[string]bool{}
 	var due []api.DynamicDns
-	for _, d := range model.All(c.DynamicDns) {
+	for _, d := range model.List(c.DynamicDns) {
 		if model.Bool(d.Disabled) {
 			continue
 		}
@@ -215,7 +215,7 @@ func (u *Updater) Status(c model.Config) []api.DynamicDnsStatus {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	out := []api.DynamicDnsStatus{}
-	for _, d := range model.All(c.DynamicDns) {
+	for _, d := range model.List(c.DynamicDns) {
 		s := api.DynamicDnsStatus{Hostname: d.Hostname, Addresses: []string{}}
 		if r := u.records[d.Hostname]; r != nil && !model.Bool(d.Disabled) {
 			for _, a := range r.Addresses {
@@ -235,14 +235,14 @@ func (u *Updater) Status(c model.Config) []api.DynamicDnsStatus {
 
 func (u *Updater) publish(ctx context.Context, d api.DynamicDns, ips []netip.Addr) error {
 	switch d.Provider {
-	case api.Cloudflare:
+	case api.DynamicDnsProviderCloudflare:
 		for _, ip := range ips {
 			if err := u.viaCloudflare(ctx, d, ip); err != nil {
 				return err
 			}
 		}
 		return nil
-	case api.Dyndns2:
+	case api.DynamicDnsProviderDyndns2:
 		return u.viaDyndns(ctx, d, ips)
 	}
 	return u.viaURL(ctx, d, ips)

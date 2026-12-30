@@ -287,6 +287,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/PolicyStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/monitors:
+    get:
+      operationId: getMonitorStatus
+      tags: [status]
+      summary: Results of the monitors
+      responses:
+        '200':
+          description: Monitors that are in use
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MonitorStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /objects:
     get:
       operationId: getObjects
@@ -847,6 +861,24 @@ components:
           x-cli-key: destination
           description: Static routes
           items: { $ref: '#/components/schemas/Route' }
+        monitors:
+          type: array
+          x-cli-name: monitor
+          x-cli-key: name
+          description: Tests of hosts and services that switch routes and run actions
+          items: { $ref: '#/components/schemas/Monitor' }
+        actions:
+          type: array
+          x-cli-name: action
+          x-cli-key: name
+          description: What monitors and schedules can do
+          items: { $ref: '#/components/schemas/Action' }
+        schedules:
+          type: array
+          x-cli-name: schedule
+          x-cli-key: name
+          description: Actions at set times
+          items: { $ref: '#/components/schemas/Schedule' }
         dhcp:
           type: array
           x-cli-name: dhcp
@@ -1096,6 +1128,80 @@ components:
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
         gateway: { type: string, default: '', description: Next router }
         metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
+        monitor: { type: string, x-ref: [monitors], description: Monitor that tells whether this gateway works }
+        backupGateway: { type: string, x-cli-name: backup-gateway, description: Next router while the monitor is down }
+    Monitor:
+      type: object
+      required: [name, type, target]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Do not test. A disabled monitor counts as up }
+        type: { type: string, enum: [ping, tcp, http, dns], default: ping, description: Kind of test }
+        target: { type: string, default: '', description: 'Host to reach, URL for http, or name to look up for dns' }
+        port: { type: integer, minimum: 1, maximum: 65535, description: Port for tcp }
+        interface: { type: string, x-ref: [interfaces], description: Send the test out of this interface. Empty follows the routes }
+        intervalSeconds: { type: integer, x-cli-name: interval, minimum: 2, maximum: 86400, description: Time between tests in seconds. Empty means 10 }
+        failures: { type: integer, minimum: 1, maximum: 100, description: 'Tests in a row that must fail before it is down, and succeed before it is up again. Empty means 3' }
+        onDown:
+          type: array
+          x-cli-name: on-down
+          x-ref: [actions]
+          description: Actions to run when it goes down
+          items: { type: string }
+        onUp:
+          type: array
+          x-cli-name: on-up
+          x-ref: [actions]
+          description: Actions to run when it comes back
+          items: { type: string }
+    Action:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [alert, webhook, reconnect, add-address, remove-address]
+          default: alert
+          description: What to do
+        text: { type: string, description: Extra text for alert and webhook }
+        url: { type: string, format: password, description: Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key }
+        interface: { type: string, x-ref: [interfaces], description: PPPoE or DHCP interface to reconnect }
+        object: { type: string, x-ref: [addresses], description: Dynamic address object to change }
+        address: { type: string, description: Host, network or range to add to or remove from the object }
+    Schedule:
+      type: object
+      required: [name, actions]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Do not run }
+        days:
+          type: array
+          x-cli-name: day
+          description: Days to run on. Empty means every day
+          items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        time: { type: string, description: 'Local time of the firewall, such as 04:30' }
+        everyMinutes: { type: integer, x-cli-name: every-minutes, minimum: 1, maximum: 1440, description: 'Run again and again, counted from midnight, instead of once at a time' }
+        actions:
+          type: array
+          x-cli-name: action
+          x-ref: [actions]
+          description: Actions to run
+          items: { type: string }
+    MonitorStatus:
+      type: object
+      required: [name, up, tested]
+      properties:
+        name: { type: string }
+        up: { type: boolean }
+        tested: { type: boolean, description: False until the first result }
+        since: { type: string, format: date-time, description: When it last changed between up and down }
+        lastTest: { type: string, format: date-time }
+        milliseconds: { type: number, format: double, description: Duration of the last successful test }
+        error: { type: string, description: Why the last test failed }
     DhcpServer:
       type: object
       required: [interface, start, end]
@@ -1274,8 +1380,9 @@ components:
           description: |
             What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
             a configuration that could not be applied, service is a service that stopped, commit is a new
-            configuration, sign-in is repeated failed sign-ins, storage is a disk that fills up
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage] }
+            configuration, sign-in is repeated failed sign-ins, storage is a disk that
+            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule] }
         url:
           type: string
           format: password

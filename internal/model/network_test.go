@@ -13,10 +13,10 @@ func TestNetworkMistakes(t *testing.T) {
 		c := Config{
 			System: api.System{Hostname: "fw"},
 			Interfaces: []api.Interface{
-				{Name: "eth0", Type: api.Ethernet, Mode: none}, {Name: "eth1", Type: api.Ethernet, Mode: none},
-				{Name: "dsl", Type: api.Pppoe, Mode: none, Parent: Ptr("eth0"), Username: Ptr("u"), Password: Ptr("p"), RequestPrefix: Ptr(60)},
-				{Name: "lan", Type: api.Bond, Mode: static, Members: &[]string{"eth1"}, Addresses: &[]string{"10.0.0.1/24"}, PrefixFrom: Ptr("dsl")},
-				{Name: "iot", Type: api.Vlan, Mode: static, Parent: Ptr("lan"), VlanId: Ptr(5), PrefixFrom: Ptr("dsl")},
+				{Name: "eth0", Type: api.InterfaceTypeEthernet, Mode: none}, {Name: "eth1", Type: api.InterfaceTypeEthernet, Mode: none},
+				{Name: "dsl", Type: api.InterfaceTypePppoe, Mode: none, Parent: Ptr("eth0"), Username: Ptr("u"), Password: Ptr("p"), RequestPrefix: Ptr(60)},
+				{Name: "lan", Type: api.InterfaceTypeBond, Mode: static, Members: &[]string{"eth1"}, Addresses: &[]string{"10.0.0.1/24"}, PrefixFrom: Ptr("dsl")},
+				{Name: "iot", Type: api.InterfaceTypeVlan, Mode: static, Parent: Ptr("lan"), VlanId: Ptr(5), PrefixFrom: Ptr("dsl")},
 			},
 			Zones: []api.Zone{{Name: "in", Interfaces: []string{"lan"}, Access: &[]api.ZoneAccess{"https"}}},
 			Dhcp:  []api.DhcpServer{{Interface: "lan", Start: "10.0.0.2", End: "10.0.0.9"}},
@@ -64,14 +64,14 @@ func TestNetworkMistakes(t *testing.T) {
 			c.Dns.EncryptedForwarders = &[]api.EncryptedForwarder{{Name: "q.net", Addresses: &[]string{"9.9.9.9 #x"}}}
 		}},
 		"a dynamic name without token": {"dynamicDns a.b password", func(c *Config) {
-			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: api.Cloudflare}}
+			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: api.DynamicDnsProviderCloudflare}}
 		}},
 		"discovery on the internet":  {"mdns interfaces", func(c *Config) { c.Mdns = &api.Mdns{Interfaces: &[]string{"lan", "dsl"}} }},
 		"discovery in one network":   {"mdns interfaces", func(c *Config) { c.Mdns = &api.Mdns{Interfaces: &[]string{"lan"}} }},
 		"television to itself":       {"igmpProxy downstream", func(c *Config) { c.IgmpProxy = &api.IgmpProxy{Upstream: Ptr("lan"), Downstream: &[]string{"lan"}} }},
-		"mail with an open password": {"alerts a security", alert(api.AlertTarget{Type: api.Email, Server: Ptr("m.x"), Sender: Ptr("a@b.c"), Recipients: &[]string{"a@b.c"}, Password: Ptr("p"), Security: Ptr(api.AlertTargetSecurityNone)})},
-		"mail to a header":           {"alerts a recipients", alert(api.AlertTarget{Type: api.Email, Server: Ptr("m.x"), Sender: Ptr("a@b.c"), Recipients: &[]string{"x <a@b.c>"}})},
-		"a webhook to a file":        {"alerts a url", alert(api.AlertTarget{Type: api.Webhook, Url: Ptr("file:///etc/passwd")})},
+		"mail with an open password": {"alerts a security", alert(api.AlertTarget{Type: api.AlertTargetTypeEmail, Server: Ptr("m.x"), Sender: Ptr("a@b.c"), Recipients: &[]string{"a@b.c"}, Password: Ptr("p"), Security: Ptr(api.AlertTargetSecurityNone)})},
+		"mail to a header":           {"alerts a recipients", alert(api.AlertTarget{Type: api.AlertTargetTypeEmail, Server: Ptr("m.x"), Sender: Ptr("a@b.c"), Recipients: &[]string{"x <a@b.c>"}})},
+		"a webhook to a file":        {"alerts a url", alert(api.AlertTarget{Type: api.AlertTargetTypeWebhook, Url: Ptr("file:///etc/passwd")})},
 	} {
 		c := good()
 		x.do(&c)

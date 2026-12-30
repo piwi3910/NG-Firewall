@@ -47,7 +47,7 @@ func (s *Server) GetAlerts(context.Context, api.GetAlertsRequestObject) (api.Get
 
 func (s *Server) TestAlert(ctx context.Context, r api.TestAlertRequestObject) (api.TestAlertResponseObject, error) {
 	d := s.engine.DraftConfig()
-	l := model.All(d.Alerts)
+	l := model.List(d.Alerts)
 	i := slices.IndexFunc(l, func(a api.AlertTarget) bool { return a.Name == r.Body.Name })
 	if i < 0 {
 		return nil, fail(http.StatusNotFound, "There is no alert named %q", r.Body.Name)
@@ -107,7 +107,7 @@ func (s *Server) GetDevices(context.Context, api.GetDevicesRequestObject) (api.G
 	c, _ := s.engine.Running()
 	names := map[string]string{} // by hardware address and by address
 	for _, d := range c.Dhcp {
-		for _, r := range model.All(d.Reservations) {
+		for _, r := range model.List(d.Reservations) {
 			names[r.Address], names[strings.ToLower(r.Mac)] = r.Name, r.Name
 		}
 	}
@@ -238,7 +238,7 @@ func (s *Server) CapturePackets(ctx context.Context, r api.CapturePacketsRequest
 
 func physical(c model.Config, name string) bool {
 	i, ok := model.FindInterface(c, name)
-	return ok && i.Type == api.Ethernet
+	return ok && i.Type == api.InterfaceTypeEthernet
 }
 
 type recording struct {

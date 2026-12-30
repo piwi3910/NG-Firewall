@@ -65,7 +65,7 @@ func TestCloudflare(t *testing.T) {
 	defer s.Close()
 	u := updater(t, "203.0.113.9")
 	u.cloudflare = s.URL
-	d := api.DynamicDns{Hostname: "home.example.com", Interface: "dsl", Provider: api.Cloudflare, Password: model.Ptr("secret")}
+	d := api.DynamicDns{Hostname: "home.example.com", Interface: "dsl", Provider: api.DynamicDnsProviderCloudflare, Password: model.Ptr("secret")}
 	c := model.Config{DynamicDns: &[]api.DynamicDns{d}}
 	if !u.due(d) {
 		t.Fatal("a new name is not due")
@@ -112,7 +112,7 @@ func TestDyndnsAndURL(t *testing.T) {
 	u := updater(t)
 	u.client = s.Client()
 	ips := []netip.Addr{netip.MustParseAddr("203.0.113.9")}
-	d := api.DynamicDns{Hostname: "h.example.com", Provider: api.Dyndns2, Server: model.Ptr(strings.TrimPrefix(s.URL, "https://")), Username: model.Ptr("me"), Password: model.Ptr("pw")}
+	d := api.DynamicDns{Hostname: "h.example.com", Provider: api.DynamicDnsProviderDyndns2, Server: model.Ptr(strings.TrimPrefix(s.URL, "https://")), Username: model.Ptr("me"), Password: model.Ptr("pw")}
 	if err := u.publish(context.Background(), d, ips); err != nil || seen != "/nic/update?hostname=h.example.com&myip=203.0.113.9 me:pw" {
 		t.Errorf("%v, %s", err, seen)
 	}
@@ -120,7 +120,7 @@ func TestDyndnsAndURL(t *testing.T) {
 	if err := u.publish(context.Background(), d, ips); err == nil {
 		t.Error("badauth counts as success")
 	}
-	d = api.DynamicDns{Hostname: "h", Provider: api.Url, Url: model.Ptr(s.URL + "/u?token={password}&ip={ip}"), Password: model.Ptr("a&b")}
+	d = api.DynamicDns{Hostname: "h", Provider: api.DynamicDnsProviderUrl, Url: model.Ptr(s.URL + "/u?token={password}&ip={ip}"), Password: model.Ptr("a&b")}
 	answer = "OK"
 	if err := u.publish(context.Background(), d, ips); err != nil || !strings.HasPrefix(seen, "/u?token=a%26b&ip=203.0.113.9") {
 		t.Errorf("%v, %s", err, seen)

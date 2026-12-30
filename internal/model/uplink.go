@@ -22,7 +22,7 @@ func FindInterface(c Config, name string) (api.Interface, bool) {
 func (v *checker) bonds() {
 	bondOf := map[string]string{}
 	for _, i := range v.c.Interfaces {
-		if i.Type != api.Bond {
+		if i.Type != api.InterfaceTypeBond {
 			if i.BondMode != nil {
 				v.add(at("interfaces", i.Name, "bondMode"), "Only bonds have a bond mode")
 			}
@@ -31,7 +31,7 @@ func (v *checker) bonds() {
 		if len(List(i.Members)) == 0 {
 			v.add(at("interfaces", i.Name, "members"), "Add the ports to join")
 		}
-		if i.BondMode != nil && *i.BondMode != api.Lacp && *i.BondMode != api.ActiveBackup {
+		if i.BondMode != nil && *i.BondMode != api.InterfaceBondModeLacp && *i.BondMode != api.InterfaceBondModeActiveBackup {
 			v.add(at("interfaces", i.Name, "bondMode"), "%q is not a bond mode", *i.BondMode)
 		}
 		for _, m := range List(i.Members) {
@@ -102,7 +102,7 @@ func (v *checker) prefixes() {
 			if *n < 48 || *n > 64 {
 				v.add(p("requestPrefix"), "The prefix length must be between 48 and 64")
 			}
-			if i.Type != api.Pppoe && i.Mode != api.InterfaceModeDhcp {
+			if i.Type != api.InterfaceTypePppoe && i.Mode != api.InterfaceModeDhcp {
 				v.add(p("requestPrefix"), "Only PPPoE interfaces and those with the mode dhcp can get a prefix")
 			}
 		}
@@ -140,11 +140,11 @@ func (v *checker) prefixes() {
 
 func (v *checker) shaping() {
 	seen := map[string]bool{}
-	for _, s := range All(v.c.Shaping) {
+	for _, s := range List(v.c.Shaping) {
 		p := func(f string) []string { return at("shaping", s.Interface, f) }
 		if i, ok := v.byName(s.Interface); !ok {
 			v.add(at("shaping", s.Interface), "There is no interface named %q", s.Interface)
-		} else if i.Mode == api.InterfaceModeNone && i.Type != api.Pppoe {
+		} else if i.Mode == api.InterfaceModeNone && i.Type != api.InterfaceTypePppoe {
 			v.add(at("shaping", s.Interface), "%s has no address. Shape the interface that connects to the internet", s.Interface)
 		}
 		if seen[s.Interface] {

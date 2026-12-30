@@ -23,7 +23,7 @@ func (v *checker) dhcpExtras() {
 	for _, d := range v.c.Dhcp {
 		servers[d.Interface] = true
 		seen := map[int]bool{}
-		for _, o := range All(d.Options) {
+		for _, o := range List(d.Options) {
 			p := at("dhcp", d.Interface, "options", o.Code)
 			n, err := strconv.Atoi(o.Code)
 			if err != nil || strconv.Itoa(n) != o.Code || n < 0 || n > 255 {
@@ -43,7 +43,7 @@ func (v *checker) dhcpExtras() {
 		}
 	}
 	seen := map[string]bool{}
-	for _, r := range All(v.c.DhcpRelay) {
+	for _, r := range List(v.c.DhcpRelay) {
 		p := at("dhcpRelay", r.Interface)
 		i, ok := v.byName(r.Interface)
 		if !ok {
@@ -92,7 +92,7 @@ func (v *checker) serverList(p []string, l *[]string) {
 
 func (v *checker) dnsExtras() {
 	seen := map[string]bool{}
-	for _, f := range All(v.c.Dns.EncryptedForwarders) {
+	for _, f := range List(v.c.Dns.EncryptedForwarders) {
 		p := at("dns", "encryptedForwarders", f.Name)
 		if _, err := netip.ParseAddr(f.Name); err == nil || !HostName(f.Name) {
 			v.add(p, "%q is not a host name. Use the name in the certificate, such as dns.quad9.net", f.Name)
@@ -104,7 +104,7 @@ func (v *checker) dnsExtras() {
 		v.serverList(join(p, "addresses"), f.Addresses)
 	}
 	seen = map[string]bool{}
-	for _, d := range All(v.c.Dns.Domains) {
+	for _, d := range List(v.c.Dns.Domains) {
 		p := at("dns", "domains", d.Name)
 		n := strings.ToLower(strings.TrimSuffix(d.Name, "."))
 		if !HostName(d.Name) {
@@ -127,7 +127,7 @@ func webAddress(s string) bool {
 
 func (v *checker) dynamicDns() {
 	seen := map[string]bool{}
-	for _, d := range All(v.c.DynamicDns) {
+	for _, d := range List(v.c.DynamicDns) {
 		p := func(f string) []string { return at("dynamicDns", d.Hostname, f) }
 		if !HostName(d.Hostname) || !strings.Contains(strings.TrimSuffix(d.Hostname, "."), ".") {
 			v.add(at("dynamicDns", d.Hostname), "%q is not a full name, such as home.example.com", d.Hostname)
@@ -140,11 +140,11 @@ func (v *checker) dynamicDns() {
 			v.add(p("interface"), "Choose the interface whose address to publish")
 		}
 		switch d.Provider {
-		case api.Cloudflare:
+		case api.DynamicDnsProviderCloudflare:
 			if Str(d.Password) == "" {
 				v.add(p("password"), "Enter an API token that can edit the DNS records of the zone")
 			}
-		case api.Dyndns2:
+		case api.DynamicDnsProviderDyndns2:
 			if host, port, err := net.SplitHostPort(Str(d.Server)); err == nil {
 				if _, _, err := PortRange(port); err != nil || strings.Contains(port, "-") || !HostName(host) {
 					v.add(p("server"), "%q is not a host name", Str(d.Server))
@@ -157,7 +157,7 @@ func (v *checker) dynamicDns() {
 					v.add(p(f), "Enter the %s for the service", f)
 				}
 			}
-		case api.Url:
+		case api.DynamicDnsProviderUrl:
 			if !webAddress(strings.NewReplacer("{", "", "}", "").Replace(Str(d.Url))) {
 				v.add(p("url"), "Enter an http or https address")
 			}
@@ -171,7 +171,7 @@ func (v *checker) multicast() {
 	check := func(p []string, name string) {
 		if i, ok := v.byName(name); !ok {
 			v.add(p, "There is no interface named %q", name)
-		} else if i.Mode == api.InterfaceModeNone && i.Type != api.Pppoe {
+		} else if i.Mode == api.InterfaceModeNone && i.Type != api.InterfaceTypePppoe {
 			v.add(p, "%s has no address", name)
 		}
 	}
@@ -183,7 +183,7 @@ func (v *checker) multicast() {
 		}
 		for n, i := range l {
 			check(p, i)
-			if x, _ := v.byName(i); x.Type == api.Pppoe {
+			if x, _ := v.byName(i); x.Type == api.InterfaceTypePppoe {
 				v.add(p, "%s goes to the internet. Devices there must not be announced", i)
 			}
 			if slices.Contains(l[:n], i) {
@@ -239,7 +239,7 @@ func mailAddress(s string) bool {
 
 func (v *checker) alerts() {
 	seen := map[string]bool{}
-	for _, a := range All(v.c.Alerts) {
+	for _, a := range List(v.c.Alerts) {
 		p := func(f string) []string { return at("alerts", a.Name, f) }
 		if !nameRE.MatchString(a.Name) {
 			v.add(at("alerts", a.Name), "%q is not a valid name. %s", a.Name, nameRule)
@@ -257,11 +257,11 @@ func (v *checker) alerts() {
 			}
 		}
 		switch a.Type {
-		case api.Webhook:
+		case api.AlertTargetTypeWebhook:
 			if !webAddress(Str(a.Url)) {
 				v.add(p("url"), "Enter an http or https address")
 			}
-		case api.Email:
+		case api.AlertTargetTypeEmail:
 			host, port := MailServer(a)
 			if _, err := netip.ParseAddr(host); err != nil && !HostName(host) {
 				v.add(p("server"), "Enter the mail server, such as smtp.gmail.com:587")

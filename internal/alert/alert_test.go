@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -36,8 +37,8 @@ func TestFailedMessagesAreSentLater(t *testing.T) {
 		m.Follow(t.Context(), model.Config{Alerts: &[]api.AlertTarget{{Name: "all"}, {Name: "links", Events: &links}, {Name: "off", Disabled: model.Ptr(true)}}})
 		ctx, stop := context.WithCancel(t.Context())
 		go m.Run(ctx)
-		m.Event("link", "dsl", "dsl is down")
-		m.Event("commit", "2", "version 2")
+		m.Receive(events.Event{Time: time.Now(), Kind: "link-down", Name: "dsl", Text: "dsl is down"})
+		m.Receive(events.Event{Time: time.Now(), Kind: "commit", Name: "2", Text: "version 2"})
 		time.Sleep(10 * time.Minute)
 		if e := m.Recent()[1]; len(got) != 0 || !strings.Contains(model.Str(e.Error), "no route") {
 			t.Fatalf("%v %+v", got, e)
@@ -54,7 +55,8 @@ func TestFailedMessagesAreSentLater(t *testing.T) {
 
 func TestWatcherReportsLastingChanges(t *testing.T) {
 	m := New()
-	w := NewWatcher(m)
+	w := NewWatcher()
+	w.publish = func(kind, name, text string) { m.Receive(events.Event{Kind: kind, Name: name, Text: text}) }
 	up, runs := true, true
 	w.up = func(n string) bool { return n == "eth0" && up }
 	w.active = func(context.Context, string) bool { return runs }
@@ -100,7 +102,7 @@ func TestWebhook(t *testing.T) {
 		w.WriteHeader(code)
 	}))
 	defer s.Close()
-	a := api.AlertTarget{Name: "x", Type: api.Webhook, Url: model.Ptr(s.URL + "/secret")}
+	a := api.AlertTarget{Name: "x", Type: api.AlertTargetTypeWebhook, Url: model.Ptr(s.URL + "/secret")}
 	if err := Send(context.Background(), a, api.AlertEvent{Event: "link", Message: "dsl is down"}); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +185,7 @@ func TestMail(t *testing.T) {
 	roots = h.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
 	defer func() { roots = nil }()
 	addr, got := mailServer(t, true, h.TLS.Certificates[0])
-	a := api.AlertTarget{Name: "x", Type: api.Email, Server: &addr, Sender: model.Ptr("fw@example.com"), Recipients: &[]string{"me@example.com"}, Username: model.Ptr("u"), Password: model.Ptr("p")}
+	a := api.AlertTarget{Name: "x", Type: api.AlertTargetTypeEmail, Server: &addr, Sender: model.Ptr("fw@example.com"), Recipients: &[]string{"me@example.com"}, Username: model.Ptr("u"), Password: model.Ptr("p")}
 	if err := Send(context.Background(), a, api.AlertEvent{Event: "link", Message: "Zürich is down"}); err != nil {
 		t.Fatal(err)
 	}

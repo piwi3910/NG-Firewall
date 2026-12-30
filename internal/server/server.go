@@ -18,7 +18,9 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 )
 
@@ -30,6 +32,8 @@ type Server struct {
 	auth    *auth
 	web     fs.FS
 	version string
+	// Monitors gives the results of the monitors.
+	Monitors *monitor.Manager
 	// OnSetup runs after the first password was set.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.
@@ -48,7 +52,7 @@ func New(e *engine.Engine, usersPath, version string, web fs.FS) (*Server, error
 	s.network.alerts = alert.New()
 	s.network.devices = diag.NewDevices()
 	a.onBlocked = func(addr string) {
-		s.network.alerts.Event("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
 	}
 	return s, nil
 }

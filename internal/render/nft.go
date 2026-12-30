@@ -103,7 +103,7 @@ func usedObjects(c model.Config) map[string]bool {
 func FastPathPorts(c model.Config) []string {
 	member := map[string]bool{}
 	for _, i := range c.Interfaces {
-		if i.Type == api.Bond {
+		if i.Type == api.InterfaceTypeBond {
 			for _, m := range model.List(i.Members) {
 				member[m] = true
 			}
@@ -118,7 +118,7 @@ func FastPathPorts(c model.Config) []string {
 		}
 		shaped[name] = true
 		mark(model.Str(i.Parent))
-		if i.Type == api.Bridge {
+		if i.Type == api.InterfaceTypeBridge {
 			for _, m := range model.List(i.Members) {
 				mark(m)
 			}
@@ -129,7 +129,7 @@ func FastPathPorts(c model.Config) []string {
 	}
 	var out []string
 	for _, i := range c.Interfaces {
-		if (i.Type == api.Ethernet || i.Type == api.Bond) && !member[i.Name] && !shaped[i.Name] {
+		if (i.Type == api.InterfaceTypeEthernet || i.Type == api.InterfaceTypeBond) && !member[i.Name] && !shaped[i.Name] {
 			out = append(out, i.Name)
 		}
 	}
@@ -380,9 +380,9 @@ func (n *nft) policies(pairs []pair) {
 }
 
 var verdicts = map[api.PolicyAction]string{
-	api.Allow:  "accept",
-	api.Deny:   "drop",
-	api.Reject: "reject with icmpx type admin-prohibited",
+	api.PolicyActionAllow:  "accept",
+	api.PolicyActionDeny:   "drop",
+	api.PolicyActionReject: "reject with icmpx type admin-prohibited",
 }
 
 // match writes a rule for every combination of source, destination and service.

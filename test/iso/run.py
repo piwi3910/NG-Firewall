@@ -120,6 +120,8 @@ def main():
         # The installer shows what it does. When it goes quiet, it waits for an answer.
         while vm.poll() is None:
             time.sleep(5)
+            if "!! ERROR" in log():
+                raise RuntimeError("the installer reports an error")
             if time.time() - os.path.getmtime(W("serial.log")) > args.quiet_minutes * 60 or time.time() - start > args.install_minutes * 60:
                 raise RuntimeError("the installer does not finish")
         print(f"installed in {(time.time() - start) / 60:.1f} minutes", flush=True)

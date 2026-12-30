@@ -12,9 +12,9 @@ import (
 func full() model.Config {
 	c := model.Config{
 		System:     api.System{Hostname: "fw"},
-		Interfaces: []api.Interface{{Name: "dsl", Type: api.Pppoe, Mode: api.InterfaceModeNone, Parent: model.Ptr("eth0"), Username: model.Ptr("me@isp"), Password: model.Ptr(`a "b" \c; {#}`), Mtu: model.Ptr(1492)}},
+		Interfaces: []api.Interface{{Name: "dsl", Type: api.InterfaceTypePppoe, Mode: api.InterfaceModeNone, Parent: model.Ptr("eth0"), Username: model.Ptr("me@isp"), Password: model.Ptr(`a "b" \c; {#}`), Mtu: model.Ptr(1492)}},
 		Zones:      []api.Zone{{Name: "empty"}, {Name: "outside", Interfaces: []string{"dsl"}, Access: &[]api.ZoneAccess{api.ZoneAccessPing, api.ZoneAccessDns}}},
-		Policies:   []api.Policy{{Name: "b", From: "outside", To: "empty", Action: api.Deny, Log: model.Ptr(true)}, {Name: "a", From: "empty", To: "outside", Action: api.Allow, Description: model.Ptr("two words")}},
+		Policies:   []api.Policy{{Name: "b", From: "outside", To: "empty", Action: api.PolicyActionDeny, Log: model.Ptr(true)}, {Name: "a", From: "empty", To: "outside", Action: api.PolicyActionAllow, Description: model.Ptr("two words")}},
 		Dhcp: []api.DhcpServer{{Interface: "eth1", Start: "10.0.0.2", End: "10.0.0.9",
 			Reservations: &[]api.Reservation{{Name: "nas", Mac: "02:00:00:00:00:01", Address: "10.0.0.3"}}}},
 		Dns: api.Dns{Forwarders: []string{"9.9.9.9"}},

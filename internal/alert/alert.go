@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -55,7 +56,7 @@ func New() *Manager { return &Manager{send: Send, poke: make(chan struct{}, 1)} 
 func (m *Manager) Follow(_ context.Context, c model.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.targets = slices.DeleteFunc(slices.Clone(model.All(c.Alerts)), func(a api.AlertTarget) bool { return model.Bool(a.Disabled) })
+	m.targets = slices.DeleteFunc(slices.Clone(model.List(c.Alerts)), func(a api.AlertTarget) bool { return model.Bool(a.Disabled) })
 	m.queue = slices.DeleteFunc(m.queue, func(d *delivery) bool { return m.target(d.target) == nil })
 }
 
@@ -68,24 +69,30 @@ func (m *Manager) target(name string) *api.AlertTarget {
 	return nil
 }
 
-// Event reports something of the given kind about name, in one sentence.
-func (m *Manager) Event(kind, name, text string) { m.add(kind, name, text, false) }
+// over ends the kinds of events that report the end of a problem.
+var over = []string{"-up", "-over"}
 
-// Resolved reports that a problem is over.
-func (m *Manager) Resolved(kind, name, text string) { m.add(kind, name, text, true) }
+// wants reports whether a target asked for events of the given kind. A target
+// that chose link gets link-down and link-up.
+func wants(t api.AlertTarget, kind string) bool {
+	chosen := model.List(t.Events)
+	return len(chosen) == 0 || slices.ContainsFunc(chosen, func(c api.AlertTargetEvents) bool {
+		return kind == string(c) || strings.HasPrefix(kind, string(c)+"-")
+	})
+}
 
-func (m *Manager) add(kind, name, text string, resolved bool) {
-	e := &event{api.AlertEvent{Time: time.Now(), Event: kind, Message: text}, name}
-	if resolved {
-		e.AlertEvent.Resolved = &resolved
+// Receive takes an event from the package events.
+func (m *Manager) Receive(ev events.Event) {
+	e := &event{api.AlertEvent{Time: ev.Time, Event: ev.Kind, Message: ev.Text}, ev.Name}
+	if slices.ContainsFunc(over, func(s string) bool { return strings.HasSuffix(ev.Kind, s) }) {
+		e.AlertEvent.Resolved = model.Ptr(true)
 	}
-	slog.Info("event", "kind", kind, "name", name, "text", text)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.events = append(m.events, e)
 	m.events = m.events[max(0, len(m.events)-keepEvents):]
 	for _, t := range m.targets {
-		if t.Events == nil || len(*t.Events) == 0 || slices.Contains(*t.Events, api.AlertTargetEvents(kind)) {
+		if wants(t, ev.Kind) {
 			m.queue = append(m.queue, &delivery{target: t.Name, event: e})
 		}
 	}
@@ -171,7 +178,7 @@ func subject(e api.AlertEvent) string {
 func Send(ctx context.Context, a api.AlertTarget, e api.AlertEvent) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	if a.Type == api.Webhook {
+	if a.Type == api.AlertTargetTypeWebhook {
 		return post(ctx, model.Str(a.Url), e)
 	}
 	return mailTo(ctx, a, subject(e), strings.Join([]string{

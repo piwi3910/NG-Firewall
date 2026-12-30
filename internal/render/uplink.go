@@ -12,7 +12,7 @@ import (
 )
 
 func bondOptions(i api.Interface) string {
-	if i.BondMode != nil && *i.BondMode == api.ActiveBackup {
+	if i.BondMode != nil && *i.BondMode == api.InterfaceBondModeActiveBackup {
 		return "\n[Bond]\nMode=active-backup\nMIIMonitorSec=100ms\n"
 	}
 	return "\n[Bond]\nMode=802.3ad\nMIIMonitorSec=100ms\nLACPTransmitRate=fast\nTransmitHashPolicy=layer3+4\n"
@@ -31,7 +31,7 @@ func prefixRequest(i api.Interface) string {
 // pppd keeps the IPv4 address and both default routes.
 func pppoeNetwork(r *Rendered, c model.Config, _ objects.Contents) {
 	for _, i := range c.Interfaces {
-		if i.Type != api.Pppoe || i.RequestPrefix == nil {
+		if i.Type != api.InterfaceTypePppoe || i.RequestPrefix == nil {
 			continue
 		}
 		r.Files[NetworkDir+"/"+FilePrefix+i.Name+".network"] = File{Mode: 0o644, Content: header +
@@ -48,7 +48,7 @@ func pppoeNetwork(r *Rendered, c model.Config, _ objects.Contents) {
 func prefixRules(c model.Config) []string {
 	var up []string
 	for _, i := range c.Interfaces {
-		if i.RequestPrefix != nil && i.Type == api.Pppoe {
+		if i.RequestPrefix != nil && i.Type == api.InterfaceTypePppoe {
 			up = append(up, i.Name)
 		}
 	}
@@ -99,5 +99,5 @@ func announcements(c model.Config, ports, dns []string) string {
 
 // ActiveShaping lists the connections to shape.
 func ActiveShaping(c model.Config) []api.Shaping {
-	return slices.DeleteFunc(slices.Clone(model.All(c.Shaping)), func(s api.Shaping) bool { return model.Bool(s.Disabled) })
+	return slices.DeleteFunc(slices.Clone(model.List(c.Shaping)), func(s api.Shaping) bool { return model.Bool(s.Disabled) })
 }

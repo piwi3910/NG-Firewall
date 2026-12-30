@@ -79,6 +79,7 @@ const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting
 
 // features check the parts of the configuration that have their own file.
 var features = []func(v *checker){
+	(*checker).monitoring,
 	(*checker).bonds,
 	(*checker).prefixes,
 	(*checker).shaping,
@@ -183,7 +184,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		}
 		switch i.Mode {
 		case api.InterfaceModeStatic:
-			if len(List(i.Addresses)) == 0 && i.Type != api.Pppoe && Str(i.PrefixFrom) == "" {
+			if len(List(i.Addresses)) == 0 && i.Type != api.InterfaceTypePppoe && Str(i.PrefixFrom) == "" {
 				v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
 			}
 		case api.InterfaceModeDhcp, api.InterfaceModeNone:
@@ -196,27 +197,27 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if i.Mtu != nil && (*i.Mtu < 1280 || *i.Mtu > 9216) {
 			v.add(p("mtu"), "The MTU must be between 1280 and 9216")
 		}
-		needParent := i.Type == api.Vlan || i.Type == api.Pppoe
+		needParent := i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypePppoe
 		if needParent {
 			ref(v, ifaces, "parent interface", Str(i.Parent), p("parent"))
-			if ifaces[Str(i.Parent)].Type == api.Pppoe {
+			if ifaces[Str(i.Parent)].Type == api.InterfaceTypePppoe {
 				v.add(p("parent"), "A PPPoE interface cannot carry other interfaces")
 			}
 		} else if Str(i.Parent) != "" {
 			v.add(p("parent"), "Only VLAN and PPPoE interfaces have a parent")
 		}
-		if i.Type != api.Vlan && i.VlanId != nil {
+		if i.Type != api.InterfaceTypeVlan && i.VlanId != nil {
 			v.add(p("vlanId"), "Only VLAN interfaces have a VLAN number")
 		}
-		if i.Type != api.Bridge && i.Type != api.Bond && len(List(i.Members)) > 0 {
+		if i.Type != api.InterfaceTypeBridge && i.Type != api.InterfaceTypeBond && len(List(i.Members)) > 0 {
 			v.add(p("members"), "Only bridges and bonds have members")
 		}
-		if i.Type != api.Pppoe && (Str(i.Username) != "" || Str(i.Password) != "") {
+		if i.Type != api.InterfaceTypePppoe && (Str(i.Username) != "" || Str(i.Password) != "") {
 			v.add(p("username"), "Only PPPoE interfaces have a user name and password")
 		}
 		switch i.Type {
-		case api.Ethernet:
-		case api.Vlan:
+		case api.InterfaceTypeEthernet:
+		case api.InterfaceTypeVlan:
 			if id := Int(i.VlanId); id < 1 || id > 4094 {
 				v.add(p("vlanId"), "The VLAN number must be between 1 and 4094")
 			} else {
@@ -226,7 +227,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				vlans[k] = i.Name
 			}
-		case api.Bridge, api.Bond:
+		case api.InterfaceTypeBridge, api.InterfaceTypeBond:
 			refs(v, ifaces, "interface", List(i.Members), p("members"))
 			for _, m := range List(i.Members) {
 				if other, dup := bridgeOf[m]; dup && other != i.Name {
@@ -234,9 +235,9 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				bridgeOf[m] = i.Name
 				if mi, ok := ifaces[m]; ok {
-					if mi.Type == api.Pppoe || mi.Type == api.Bridge {
+					if mi.Type == api.InterfaceTypePppoe || mi.Type == api.InterfaceTypeBridge {
 						v.add(p("members"), "%s cannot be a member", m)
-					} else if i.Type == api.Bond && mi.Type != api.Ethernet {
+					} else if i.Type == api.InterfaceTypeBond && mi.Type != api.InterfaceTypeEthernet {
 						v.add(p("members"), "%s is not a physical port", m)
 					}
 					if mi.Mode != api.InterfaceModeNone {
@@ -244,7 +245,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 				}
 			}
-		case api.Pppoe:
+		case api.InterfaceTypePppoe:
 			if i.Mode != api.InterfaceModeNone {
 				v.add(p("mode"), "Set the mode to none. The provider assigns the address")
 			}
@@ -320,7 +321,7 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 	}
 	zoneOf := map[string]string{}
 	manageable := slices.ContainsFunc(v.c.Policies, func(p api.Policy) bool {
-		return p.To == Firewall && p.Action == api.Allow && !Bool(p.Disabled)
+		return p.To == Firewall && p.Action == api.PolicyActionAllow && !Bool(p.Disabled)
 	})
 	for _, z := range v.c.Zones {
 		if z.Name == Firewall {
@@ -458,7 +459,7 @@ func (v *checker) policies(zones map[string]api.Zone, addrs map[string]api.Addre
 		refs(v, addrs, "address object", List(r.Sources), p("sources"))
 		refs(v, addrs, "address object", List(r.Destinations), p("destinations"))
 		refs(v, svcs, "service", List(r.Services), p("services"))
-		if !slices.Contains([]api.PolicyAction{api.Allow, api.Deny, api.Reject}, r.Action) {
+		if !slices.Contains([]api.PolicyAction{api.PolicyActionAllow, api.PolicyActionDeny, api.PolicyActionReject}, r.Action) {
 			v.add(p("action"), "%q is not an action", r.Action)
 		}
 	}

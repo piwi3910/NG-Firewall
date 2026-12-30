@@ -6,6 +6,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/mdns"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -24,9 +25,10 @@ type follower interface {
 // background runs the services that are part of this program.
 func background(ctx context.Context, e *engine.Engine, s *server.Server, units bool, state string) {
 	alerts := s.Alerts()
+	events.Subscribe(alerts.Receive)
 	go alerts.Run(ctx)
 	fs := []follower{&shape.Shaper{}, &mdns.Repeater{}, s.DynamicDNS(), alerts}
-	watch := alert.NewWatcher(alerts)
+	watch := alert.NewWatcher()
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	for n := 0; ; n++ {

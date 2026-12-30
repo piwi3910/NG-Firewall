@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -41,7 +42,7 @@ type look struct {
 
 // Watcher compares each state with the one before and reports changes.
 type Watcher struct {
-	To      *Manager
+	publish func(kind, name, text string)
 	seen    map[string]*look
 	version int
 	fault   string
@@ -50,9 +51,9 @@ type Watcher struct {
 	used    func(dir string) int
 }
 
-// NewWatcher reports to m.
-func NewWatcher(m *Manager) *Watcher {
-	return &Watcher{To: m, seen: map[string]*look{}, up: linkUp, active: unitActive, used: diskUsed}
+// NewWatcher publishes what changes as events.
+func NewWatcher() *Watcher {
+	return &Watcher{publish: events.Publish, seen: map[string]*look{}, up: linkUp, active: unitActive, used: diskUsed}
 }
 
 func linkUp(name string) bool {
@@ -92,9 +93,9 @@ func (w *Watcher) check(kind, name string, good bool, bad, over string) {
 	if l.fresh {
 		l.fresh = false
 	} else if good {
-		w.To.Resolved(kind, name, over)
+		w.publish(kind+"-up", name, over)
 	} else {
-		w.To.Event(kind, name, bad)
+		w.publish(kind+"-down", name, bad)
 	}
 }
 
@@ -105,15 +106,15 @@ func (w *Watcher) Look(ctx context.Context, s State) {
 		if c := model.Str(s.Version.Comment); c != "" {
 			text += ": " + c
 		}
-		w.To.Event("commit", fmt.Sprint(s.Version.Version), text)
+		w.publish("commit", fmt.Sprint(s.Version.Version), text)
 	}
 	w.version = s.Version.Version
 	if s.Fault != w.fault {
 		if s.Fault != "" {
 			first, _, _ := strings.Cut(s.Fault, "\n")
-			w.To.Event("fault", "configuration", "The running configuration is not fully in force: "+first)
+			w.publish("fault", "configuration", "The running configuration is not fully in force: "+first)
 		} else {
-			w.To.Resolved("fault", "configuration", "The running configuration is in force again")
+			w.publish("fault-over", "configuration", "The running configuration is in force again")
 		}
 		w.fault = s.Fault
 	}
@@ -121,7 +122,7 @@ func (w *Watcher) Look(ctx context.Context, s State) {
 	for _, i := range s.Config.Interfaces {
 		keep["link "+i.Name] = true
 		what := "Interface " + i.Name
-		if i.Type == api.Pppoe {
+		if i.Type == api.InterfaceTypePppoe {
 			what = "Internet connection " + i.Name
 		}
 		if d := model.Str(i.Description); d != "" {

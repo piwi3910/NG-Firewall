@@ -14,13 +14,13 @@ func home() model.Config {
 	none, static := api.InterfaceModeNone, api.InterfaceModeStatic
 	c := model.Config{
 		Interfaces: []api.Interface{
-			{Name: "eth0", Type: api.Ethernet, Mode: none},
-			{Name: "eth1", Type: api.Ethernet, Mode: none},
-			{Name: "eth2", Type: api.Ethernet, Mode: none},
-			{Name: "dsl", Type: api.Pppoe, Mode: none, Parent: model.Ptr("eth0"), Username: model.Ptr("u"), Password: model.Ptr("p"), RequestPrefix: model.Ptr(56)},
-			{Name: "lan", Type: api.Bond, Mode: static, Members: &[]string{"eth1", "eth2"}, Addresses: &[]string{"192.168.1.1/24"}, PrefixFrom: model.Ptr("dsl")},
-			{Name: "iot", Type: api.Vlan, Mode: static, Parent: model.Ptr("lan"), VlanId: model.Ptr(20), Addresses: &[]string{"192.168.20.1/24"}, PrefixFrom: model.Ptr("dsl")},
-			{Name: "far", Type: api.Vlan, Mode: static, Parent: model.Ptr("lan"), VlanId: model.Ptr(300), PrefixFrom: model.Ptr("dsl")},
+			{Name: "eth0", Type: api.InterfaceTypeEthernet, Mode: none},
+			{Name: "eth1", Type: api.InterfaceTypeEthernet, Mode: none},
+			{Name: "eth2", Type: api.InterfaceTypeEthernet, Mode: none},
+			{Name: "dsl", Type: api.InterfaceTypePppoe, Mode: none, Parent: model.Ptr("eth0"), Username: model.Ptr("u"), Password: model.Ptr("p"), RequestPrefix: model.Ptr(56)},
+			{Name: "lan", Type: api.InterfaceTypeBond, Mode: static, Members: &[]string{"eth1", "eth2"}, Addresses: &[]string{"192.168.1.1/24"}, PrefixFrom: model.Ptr("dsl")},
+			{Name: "iot", Type: api.InterfaceTypeVlan, Mode: static, Parent: model.Ptr("lan"), VlanId: model.Ptr(20), Addresses: &[]string{"192.168.20.1/24"}, PrefixFrom: model.Ptr("dsl")},
+			{Name: "far", Type: api.InterfaceTypeVlan, Mode: static, Parent: model.Ptr("lan"), VlanId: model.Ptr(300), PrefixFrom: model.Ptr("dsl")},
 		},
 		Zones: []api.Zone{{Name: "in", Interfaces: []string{"lan"}, Access: &[]api.ZoneAccess{"dns", "https"}}},
 		Dhcp: []api.DhcpServer{{Interface: "lan", Start: "192.168.1.10", End: "192.168.1.20", Options: &[]api.DhcpOption{
