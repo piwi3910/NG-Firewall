@@ -2093,10 +2093,11 @@ def t_radius():
 
         # A device without a password, as access points and switches ask.
         def ask(name, ns="lan", kind="auth", more=""):
-            # On a busy machine radclient sometimes ends without showing the
-            # answer that it got, so it may ask again.
+            # Now and then radclient ends right after sending, without waiting
+            # for the answer, so it may ask again.
             for _ in range(5):
-                out = sh(f"""sh -c 'echo "User-Name={name},User-Password={name},Calling-Station-Id={name}{more}" | radclient -r 1 -t 3 -x 192.168.1.1 {kind} {secret}'""", ns, check=False).stdout
+                r = sh(f"""sh -c 'echo "User-Name={name},User-Password={name},Calling-Station-Id={name}{more}" | radclient -r 1 -t 3 -x 192.168.1.1 {kind} {secret}'""", ns, check=False)
+                out = r.stdout + r.stderr
                 if "Received A" in out:
                     break
             return out
