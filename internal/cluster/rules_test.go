@@ -54,10 +54,10 @@ func TestClusterChecks(t *testing.T) {
 		"members two addresses: No":     func(c *model.Config) { (*c.Cluster.Members)[1].Addresses = &[]string{"203.0.113.9/24"} },
 		"members two key: one has":      func(c *model.Config) { (*c.Cluster.Members)[1].Key = &key },
 		"secret: Make a cluster":        func(c *model.Config) { c.Cluster.Secret = nil },
-		"sdwan lines: SD-WAN does not": func(c *model.Config) {
+		"members two: With SD-WAN, one": func(c *model.Config) {
 			c.Sdwan = &api.Sdwan{Lines: &[]api.SdwanLine{{Name: "a", Interface: "b0"}}}
 		},
-		"interfaces lte0 type: A mobile": func(c *model.Config) {
+		"members two: With a mobile con": func(c *model.Config) {
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "lte0", Type: "mobile", Mode: "none"})
 		},
 		"interfaces ngc9: Names that st": func(c *model.Config) {

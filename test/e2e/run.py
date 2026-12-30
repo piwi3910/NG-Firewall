@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, http.client, ipaddress, json, os, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, hashlib, http.client, ipaddress, json, os, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -714,6 +714,75 @@ def start_member(m):
     return d, spawn([args.ngfwd, "-cluster", *dirs], m, "failover-" + m)
 
 
+def like_networkd(m, iface):
+    """Sets the lookup rules of an interface, which networkd does otherwise."""
+    for rule in open(f"{tmp}/root-{m}/etc/systemd/network/10-ngfw-{iface}.network").read().split("[RoutingPolicyRule]")[1:]:
+        r = dict(l.split("=", 1) for l in rule.split("[")[0].split() if "=" in l)
+        sh(f"ip -4 rule add priority {r['Priority']} {'table ' + r['Table'] if 'Table' in r else r['Type']} protocol 78" + (f" fwmark {r['FirewallMark']}" if "FirewallMark" in r else "")
+           + (f" oif {r['OutgoingInterface']}" if "OutgoingInterface" in r else "") + (f" suppress_prefixlength {r['SuppressPrefixLength']}" if "SuppressPrefixLength" in r else ""), m)
+
+
+def cluster_sdwan(talk, power, both, everything):
+    """The member that does the work also chooses the lines and has the tunnels to other sites."""
+    before = api("GET", "/config/running", run="run-m2")
+    key = {n: sh("wg genkey").stdout.strip() for n in ("m", "net")}
+    public = {n: sh(f"echo {k} | wg pubkey").stdout.strip() for n, k in key.items()}
+    address = lambda n: str(ipaddress.IPv6Address(bytes.fromhex("fd6e676600000101") + hashlib.sha256(public[n].encode()).digest()[:8]))
+    def f(c):
+        c["zones"].append({"name": "sites", "interfaces": []})
+        c["policies"].insert(0, {"name": "to-sites", "from": "inside", "to": "sites", "action": "allow"})
+        c["services"].append({"name": "second-way", "protocol": "tcp", "ports": ["7001"]})
+        c["sdwan"] = {"name": "here", "privateKey": key["m"], "zone": "sites", "defaultLines": ["net", "switch"],
+                      "lines": [{"name": "net", "interface": "x0", "gateway": "192.0.2.1", "targets": ["192.0.2.1"], "number": 1},
+                                {"name": "switch", "interface": "x0", "gateway": "192.0.2.9", "targets": ["192.0.2.9"]}],
+                      "sites": [{"name": "here", "publicKey": public["m"], "networks": ["192.168.60.0/24"], "direct": True, "lines": [{"number": "1", "address": "192.0.2.2"}]},
+                                {"name": "there", "publicKey": public["net"], "networks": ["10.9.0.0/24"], "direct": True, "lines": [{"number": "1", "address": "192.0.2.1"}]}]}
+        c["policyRoutes"] = [{"name": "steered", "from": "inside", "services": ["second-way"], "lines": ["switch"]}]
+    sh("ip link add wgs type wireguard", "net"); sh(f"ip addr add {address('net')}/128 dev wgs", "net"); sh("ip addr add 10.9.0.1/32 dev lo", "net")
+    sh(f"echo {key['net']} >{tmp}/wgs.key; ip netns exec net wg set wgs listen-port 51900 private-key {tmp}/wgs.key peer {public['m']} endpoint 192.0.2.2:51900 allowed-ips {address('m')}/128,192.168.60.0/24")
+    sh("ip link set wgs up", "net"); sh(f"ip route add {address('m')}/128 dev wgs", "net"); sh("ip route add 192.168.60.0/24 dev wgs", "net")
+    commit(f, "run-m2")
+    for m in ("m1", "m2"):
+        wait(lambda: not sh("ip link show sdw0-1-1", m, check=False).returncode, "the tunnel between sites")
+        sh("ip link set sdw0-1-1 up", m)
+        like_networkd(m, "x0"); like_networkd(m, "sdw0-1-1")
+    state = lambda m: api("GET", "/status/sdwan", run="run-" + m)
+    up = lambda m: [l["measure"]["state"] for l in state(m)["lines"]] == ["up", "up"] and [t["measure"]["state"] for t in state(m)["tunnels"]] == ["up"]
+    works = lambda: seen_as("net", "10.9.0.1", 80) and seen_as("pc1", "10.9.0.1", 80) == "192.168.60.10" and reaches("pc1", "198.51.100.7", 7001)
+    # What a member without work sends itself has to go through the other one.
+    online = lambda m: reaches(m, "198.51.100.7", 80)
+    wait(lambda: up("m2"), "the lines and the tunnel", 30)
+    wait(works, "traffic to the other site", 20)
+    assert state("m1")["lines"] == [] and not sh("ip route show table 19999", "m1", check=False).stdout, "the reserve chooses lines"
+    assert online("m2") and online("m1"), "a member cannot reach the internet"
+    way = Talk("pc1", "198.51.100.7", 7001)
+    time.sleep(1)
+    power("m2", False)
+    gap = way.check()
+    assert gap < 7, gap
+    wait(lambda: up("m1") and works(), "the lines and the tunnel on the first member", 60)
+    assert online("m1")
+    power("m2", True)
+    wait(both([*everything, "sdw0-1-1"], []), "the first member to keep the work", 30)
+    wait(lambda: state("m2")["lines"] == [] and not sh("ip route show table 19999", "m2", check=False).stdout, "the second member to leave the lines alone", 30)
+    wait(lambda: online("m2"), "the reserve to reach the internet", 15)
+    way.check()
+    # The rest of the test starts with the second member at work.
+    api("PUT", "/cluster/members/m1/standby", {"standby": True}, run="run-m1")
+    wait(both([], [*everything, "sdw0-1-1"]), "the first member to hand over", 20)
+    way.check(); talk.check()
+    api("PUT", "/cluster/members/m1/standby", {"standby": False}, run="run-m1")
+    def g(c):
+        for k in ("zones", "services", "policies"):
+            c[k] = before[k]
+        c.pop("policyRoutes"); c.pop("sdwan")
+    commit(g, "run-m2")
+    for m in ("m1", "m2"):
+        wait(lambda: sh("ip link show sdw0-1-1", m, check=False).returncode, "the end of the tunnel between sites")
+        sh("ip rule flush protocol 78", m)
+    sh("ip link del wgs", "net"); sh("ip addr del 10.9.0.1/32 dev lo", "net")
+
+
 def cluster_features(talk, power, both, everything, ps):
     """What the second member does now goes to the first one."""
     before = api("GET", "/config/running", run="run-m2")
@@ -733,10 +802,7 @@ def cluster_features(talk, power, both, everything, ps):
     for m in ("m1", "m2"):
         wait(lambda: os.path.exists(f"{tmp}/root-{m}/etc/ngfw/generated/apps.json") and not sh("ip link show wg0", m, check=False).returncode, "the new configuration")
         sh("ip link set wg0 up", m)  # what networkd does, also with the lookup rules
-        for rule in open(f"{tmp}/root-{m}/etc/systemd/network/10-ngfw-x0.network").read().split("[RoutingPolicyRule]")[1:]:
-            r = dict(l.split("=", 1) for l in rule.split("[")[0].split() if "=" in l)
-            sh(f"ip -4 rule add priority {r['Priority']} table {r['Table']}" + (f" fwmark {r['FirewallMark']}" if "FirewallMark" in r else "")
-               + (f" oif {r['OutgoingInterface']}" if "OutgoingInterface" in r else "") + (f" suppress_prefixlength {r['SuppressPrefixLength']}" if "SuppressPrefixLength" in r else ""), m)
+        like_networkd(m, "x0")
         ps.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root-{m}/etc/ngfw/generated/apps.json"], m, f"apps-{m}"))
         wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", m, check=False).stdout.splitlines()) == 2, "the classifier")
     sh("ip link add wgn type wireguard", "net"); sh("ip addr add 10.8.0.2/24 dev wgn", "net")
@@ -883,6 +949,8 @@ def t_cluster():
         talk.check()
         time.sleep(1)
 
+        for m in ("m1", "m2"):
+            assert open(f"{tmp}/failover-{m}.log").read().count("the other member is there") == 1, "the members lost each other during a change"
         sh("ip link set m1-c0 down", "switch")
         time.sleep(2.5)
         assert both(everything, [])(), "a broken cable makes both work"
@@ -905,6 +973,7 @@ def t_cluster():
         assert both([], everything)() and api("GET", "/config/running", run="run-m1")["system"]["hostname"] == "changed-apart"
         talk.check()
 
+        cluster_sdwan(talk, power, both, everything)
         cluster_features(talk, power, both, everything, ps)
 
         # Each member has a network now. The first one has the internet.

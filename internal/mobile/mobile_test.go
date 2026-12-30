@@ -1,12 +1,14 @@
 package mobile
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 func TestDefaults(t *testing.T) {
@@ -81,6 +83,21 @@ func TestPin(t *testing.T) {
 		// Without a bus, sending would panic.
 		if err := unlock(t.Context(), nil, x.m, x.pin, x.refused); err == nil {
 			t.Error(name)
+		}
+	}
+}
+
+func TestModemInReserve(t *testing.T) {
+	active := false
+	m := New(func(string) bool { return false })
+	m.Active = func(string) bool { return active }
+	c := model.Config{Interfaces: []api.Interface{{Name: "wwan0", Type: api.InterfaceTypeMobile}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	for _, active = range []bool{false, true, false} {
+		m.Follow(ctx, c)
+		if s := m.Status(); len(s) != 1 || (s[0].State == "in reserve") == active || (len(m.lines) == 1) != active {
+			t.Errorf("active %v: %+v", active, s)
 		}
 	}
 }

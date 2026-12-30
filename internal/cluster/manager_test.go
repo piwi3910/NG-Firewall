@@ -106,6 +106,9 @@ func two(t *testing.T) (a, b *box) {
 	if err := a.Create(context.Background(), "admin", "one", "c0"); err != nil {
 		t.Fatal(err)
 	}
+	if running, _ := a.engine.Running(); model.Str(running.Cluster.Secret) != model.Str(a.engine.DraftConfig().Cluster.Secret) {
+		t.Fatal("the next commit would change the secret, and the members would not know each other")
+	}
 	a.join(b, "two")
 	return a, b
 }

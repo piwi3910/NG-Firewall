@@ -71,9 +71,19 @@ func ClusterFailback(c Config) bool {
 // rest.
 func (v *checker) secondMember(m api.ClusterMember) {
 	first := List(Cluster(v.c).Members)[0].Name
-	if work := append(slices.Clone(List(m.Interfaces)), List(m.Addresses)...); len(work) > 0 &&
-		slices.ContainsFunc(RoutingTables(v.c), RoutingIn.Dynamic) {
-		v.add(at("cluster", "members", m.Name), "With a routing protocol, one member does all the work. Take %s away from %s", strings.Join(work, ", "), m.Name)
+	if work := append(slices.Clone(List(m.Interfaces)), List(m.Addresses)...); len(work) > 0 {
+		for _, x := range []struct {
+			what string
+			on   bool
+		}{
+			{"a routing protocol", slices.ContainsFunc(RoutingTables(v.c), RoutingIn.Dynamic)},
+			{"SD-WAN", len(SdwanLines(v.c)) > 0},
+			{"a mobile connection", slices.ContainsFunc(v.c.Interfaces, func(i api.Interface) bool { return i.Type == api.InterfaceTypeMobile })},
+		} {
+			if x.on {
+				v.add(at("cluster", "members", m.Name), "With %s, one member does all the work. Take %s away from %s", x.what, strings.Join(work, ", "), m.Name)
+			}
+		}
 	}
 	vrfOf := VrfOf(v.c)
 	for _, i := range v.c.Interfaces {
@@ -174,16 +184,6 @@ func (v *checker) cluster() {
 	}
 	if len(members) > 1 {
 		v.secondMember(members[1])
-		if len(SdwanLines(v.c)) > 0 {
-			// Only one member has a line, and the other would take it for down.
-			v.add(at("sdwan", "lines"), "SD-WAN does not work in a cluster yet. Remove the lines, or the second member")
-		}
-		for _, i := range v.c.Interfaces {
-			if i.Type == api.InterfaceTypeMobile {
-				// Both members would go online with their own modem.
-				v.add(at("interfaces", i.Name, "type"), "A mobile connection does not work in a cluster yet. Remove it, or the second member")
-			}
-		}
 	}
 	if IsServer(v.c) && CentralServerPort(v.c) == ClusterSyncPort {
 		v.add(at("central", "port"), "Port %d is for the cluster", ClusterSyncPort)

@@ -419,6 +419,13 @@ Everything else follows the work:
   Give a tunnel to the member that has the internet address it uses.
 - **Routing protocols** run on the first member, or on the one that replaces it.
   With them, one member does all the work.
+- **SD-WAN** measures and chooses lines, and has the tunnels to other sites, on
+  the member that does the work. `show sdwan` on the other one shows no lines.
+  With SD-WAN, one member does all the work.
+- **Mobile connections** need a modem and a SIM card in each member. Only the
+  member that does the work goes online with its own. With a mobile connection,
+  one member does all the work.
+- **DNS filtering** runs on both members, each with its own log of questions.
 - **VRFs and Tailscale** belong to the first member while both work.
 - **Your own containers** run on the member that serves their network. The other
   one starts them at a failover, which can take a few minutes, and has its own
