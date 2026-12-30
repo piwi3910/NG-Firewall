@@ -193,6 +193,7 @@ func TestRoutingProblems(t *testing.T) {
 		"interface g type gre mode none tunnel remote 2001:db8::9":                                     "tunnel local",
 		"interface g type gre mode dhcp tunnel remote 203.0.113.9":                                     "mode",
 		"interface e1 type vxlan mode none tunnel remote 203.0.113.9":                                  "tunnel id",
+		"interface gre0 type gre mode none tunnel remote 203.0.113.9":                                  "interfaces gre0",
 		"vrf eth0 interface eth3":                                                                      "vrfs eth0",
 		"vrf red interface eth3\nvrf blue interface eth3":                                              "vrfs blue interfaces",
 		"vrf red interface eth1":                                                                       "access",

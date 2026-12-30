@@ -190,6 +190,10 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 	vrfOf := VrfOf(v.c)
 	for _, i := range v.c.Interfaces {
 		p := func(f string) []string { return at("interfaces", i.Name, f) }
+		if slices.Contains([]string{"gre0", "gretap0", "erspan0", "tunl0", "sit0", "ip6gre0", "ip6tnl0", "ip_vti0", "ip6_vti0"}, i.Name) {
+			// These exist as soon as the first tunnel does, and cannot be set up.
+			v.add(at("interfaces", i.Name), "Linux uses the name %q itself. Choose another one, such as %s1", i.Name, strings.TrimSuffix(i.Name, "0"))
+		}
 		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {
 			v.add(at("interfaces", i.Name), "%q is reserved", i.Name)
 		}
