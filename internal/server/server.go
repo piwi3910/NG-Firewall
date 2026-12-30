@@ -19,9 +19,12 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -39,6 +42,12 @@ type Server struct {
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
+	// Traffic is the log of decisions and alerts.
+	Traffic *traffic.Log
+	// Platform runs the modules and containers.
+	Platform *platform.Manager
+	// Ips feeds the intrusion prevention engines.
+	Ips *ips.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }

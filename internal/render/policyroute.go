@@ -19,7 +19,7 @@ const (
 	pathShift  = 24
 	pathMask   = 0x7f000000
 	returnFlag = 0x80000000
-	markMask   = pathMask | returnFlag
+	wayMask   = pathMask | returnFlag
 	otherMarks = 0x00ffffff
 )
 
@@ -150,7 +150,7 @@ func wayRoutes(c model.Config) map[string]string {
 		}
 		mark, mask := w.mark(), uint32(pathMask)
 		if w.all {
-			mark, mask = mark|returnFlag, markMask
+			mark, mask = mark|returnFlag, wayMask
 		}
 		rule(pathDirect+w.id, fmt.Sprintf("FirewallMark=%#x/%#x\nTable=%d\nSuppressPrefixLength=0", mark, mask, base))
 		rule(pathLookup+w.id, fmt.Sprintf("FirewallMark=%#x/%#x\nTable=%d", w.mark(), pathMask, table))
@@ -160,7 +160,7 @@ func wayRoutes(c model.Config) map[string]string {
 		if w.strict {
 			// This rule must be there also while the way out is not, so all
 			// ports have it.
-			rule := fmt.Sprintf("\n[RoutingPolicyRule]\nFamily=%s\nPriority=%d\nFirewallMark=%#x/%#x\nType=blackhole\n", family, pathStrict, w.mark(), uint32(markMask))
+			rule := fmt.Sprintf("\n[RoutingPolicyRule]\nFamily=%s\nPriority=%d\nFirewallMark=%#x/%#x\nType=blackhole\n", family, pathStrict, w.mark(), uint32(wayMask))
 			for _, i := range c.Interfaces {
 				if i.Type == api.InterfaceTypeEthernet || i.Name == w.iface {
 					out[i.Name] += rule
@@ -245,7 +245,7 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 				if d == "reply" {
 					ct |= returnFlag
 				}
-				n.line("    ct direction %s ct mark and %#x == %#x meta mark set meta mark and %#x or %#x", d, uint32(markMask), ct, otherMarks, ct)
+				n.line("    ct direction %s ct mark and %#x == %#x meta mark set meta mark and %#x or %#x", d, uint32(wayMask), ct, otherMarks, ct)
 			}
 		}
 	}

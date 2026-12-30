@@ -1,0 +1,22 @@
+#!/bin/bash
+# Copies files with the libraries they need into an empty directory:
+#   distroless DIRECTORY FILE...
+# It also notes the Debian packages they come from, for security scanners, and
+# their licenses.
+set -euo pipefail
+out=$1
+shift
+mkdir -p "$out/var/lib/dpkg/status.d"
+libraries=$(for f in "$@"; do ldd "$f" 2>/dev/null || true; done | grep -oE '/[^ ]+' | sort -u)
+for f in "$@" $libraries; do
+	mkdir -p "$out$(dirname "$f")"
+	cp -L "$f" "$out$f"
+	# Debian lists /usr/lib/x as /lib/x or the other way around.
+	owner=$(dpkg -S "$(realpath "$f")" 2>/dev/null || dpkg -S "/usr$f" 2>/dev/null || dpkg -S "${f#/usr}" 2>/dev/null || true)
+	[ -n "$owner" ] || { echo "$f is not from a Debian package" >&2; exit 1; }
+	package=${owner%%:*}
+	[ -e "$out/var/lib/dpkg/status.d/$package" ] && continue
+	dpkg -s "$package" >"$out/var/lib/dpkg/status.d/$package"
+	mkdir -p "$out/usr/share/doc/$package"
+	cp -L "/usr/share/doc/$package/copyright" "$out/usr/share/doc/$package/"
+done

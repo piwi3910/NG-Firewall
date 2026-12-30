@@ -1,0 +1,79 @@
+package traffic
+
+import (
+	"encoding/binary"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// packet makes a TCP packet from 10.0.0.2:1000 to 192.0.2.1:80.
+func packet() []byte {
+	b := make([]byte, 24)
+	b[0], b[9] = 0x45, 6
+	copy(b[12:], []byte{10, 0, 0, 2, 192, 0, 2, 1})
+	binary.BigEndian.PutUint16(b[20:], 1000)
+	binary.BigEndian.PutUint16(b[22:], 80)
+	return b
+}
+
+func TestAlertNamesThePolicy(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := func(prefix string) {
+		l.packet(append(attribute(attrPrefix, append([]byte(prefix), 0)), attribute(attrPayload, packet())...), map[uint32]string{})
+	}
+	report("I web allow") // only tells whose connection it is
+	if got := l.Find(Query{Limit: 10}); len(got) != 0 {
+		t.Fatalf("listed: %+v", got)
+	}
+	// The alert is about an answer, so the addresses are the other way around.
+	e, c, ok := l.alert([]byte(`{"timestamp":"2026-12-30T12:00:00.000001+0000","event_type":"alert","src_ip":"192.0.2.1","src_port":80,"dest_ip":"10.0.0.2","dest_port":1000,"proto":"TCP","app_proto":"http",
+		"alert":{"action":"blocked","signature_id":7,"signature":"Bad","category":"Trojan","severity":3,"metadata":{"signature_severity":["Critical"]}}}`))
+	if !ok || !l.explain(&e, c) {
+		t.Fatal("no policy found")
+	}
+	l.Add(e)
+	report("L - deny")
+	got := l.Find(Query{Limit: 10})
+	if len(got) != 2 || got[0].Policy != nil || *got[0].Action != api.EventActionDeny {
+		t.Fatalf("got %+v", got)
+	}
+	a := got[1]
+	if model.Str(a.Policy) != "web" || *a.Action != api.EventActionBlock || *a.Severity != api.IpsSeverityCritical || model.Str(a.SignatureId) != "7" {
+		t.Errorf("alert: %+v", a)
+	}
+	if s := l.Find(Query{Search: "bad", Limit: 10}); len(s) != 1 || s[0].Id != a.Id {
+		t.Errorf("search: %+v", s)
+	}
+	if s := l.Find(Query{After: a.Id, Limit: 10}); len(s) != 1 || s[0].Id != got[0].Id {
+		t.Errorf("after: %+v", s)
+	}
+}
+
+func TestLogContinuesAfterRestart(t *testing.T) {
+	dir := t.TempDir()
+	l, _ := Open(dir)
+	l.Add(api.Event{Kind: api.EventKindSystem, Text: model.Ptr("one")})
+	l.Flush()
+	l, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Add(api.Event{Kind: api.EventKindSystem, Text: model.Ptr("two")})
+	got := l.Find(Query{Limit: 10})
+	if len(got) != 2 || got[0].Id != 2 || model.Str(got[1].Text) != "one" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestParseSurvivesNonsense(t *testing.T) {
+	full := packet()
+	for i := range full {
+		parse(full[:i])
+	}
+	parse([]byte{0x4f, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8})
+}

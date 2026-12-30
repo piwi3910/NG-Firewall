@@ -315,13 +315,22 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("  chain forward {")
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
+	modes := model.IpsModes(n.c)
+	offload := "ct state established "
+	if len(modes) > 0 {
+		offload += notInspected
+	}
+	offload += "meta l4proto { tcp, udp } "
 	if fastPath && len(n.paths) == 0 {
-		n.line("    ct state established meta l4proto { tcp, udp } flow add @fast")
+		n.line("    %sflow add @fast", offload)
 	} else if fastPath {
 		// The kernel finds the way of both directions with the mark of this
 		// packet, so a marked connection waits for a packet with the mark.
-		n.line("    ct state established meta l4proto { tcp, udp } ct mark and %#x == 0 flow add @fast", pathMask)
-		n.line("    ct state established meta l4proto { tcp, udp } meta mark and %#x != 0 flow add @fast", pathMask)
+		n.line("    %sct mark and %#x == 0 flow add @fast", offload, pathMask)
+		n.line("    %smeta mark and %#x != 0 flow add @fast", offload, pathMask)
+	}
+	for _, m := range modes {
+		n.line("    ct state { established, related } %sgoto inspect_%s", inspectedBy(m), m)
 	}
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect } drop")
@@ -344,8 +353,9 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 			}
 		}
 	}
-	n.line(`    limit rate 10/second burst 20 packets log prefix "ngfw policy=default action=deny "`)
+	n.line(`    limit rate 10/second burst 20 packets %s`, logTo(true, "", api.EventActionDeny))
 	n.line("  }")
+	n.inspect(modes)
 	n.policies(pairs)
 }
 
@@ -364,10 +374,7 @@ func (n *nft) policies(pairs []pair) {
 		if model.Bool(p.Disabled) || !slices.Contains(pairs, pair{p.From, p.To}) {
 			continue
 		}
-		verdict := verdicts[p.Action]
-		if model.Bool(p.Log) {
-			verdict = fmt.Sprintf(`log prefix "ngfw policy=%s action=%s " `, p.Name, p.Action) + verdict
-		}
+		verdict := n.verdict(p)
 		if model.Str(p.AddSourceTo) != "" {
 			// A separate chain, so a full set does not stop the verdict.
 			n.line("  chain matched_%s {", p.Name)
@@ -388,6 +395,20 @@ var verdicts = map[api.PolicyAction]string{
 	api.PolicyActionAllow:  "accept",
 	api.PolicyActionDeny:   "drop",
 	api.PolicyActionReject: "reject with icmpx type admin-prohibited",
+}
+
+// verdict writes what happens to a connection that p matches. All ways to match
+// a policy end here.
+func (n *nft) verdict(p api.Policy) string {
+	v := ""
+	mode := model.PolicyIps(n.c, p)
+	if model.Bool(p.Log) || mode != "" {
+		v = logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
+	}
+	if mode != "" {
+		return v + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x goto inspect_%s", ^uint32(markMask), marks[mode], mode)
+	}
+	return v + verdicts[p.Action]
 }
 
 // match writes a rule for every combination of source, destination and service.

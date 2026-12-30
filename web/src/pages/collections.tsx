@@ -178,9 +178,10 @@ export function Policies() {
         { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
         {
           head: "Action",
-          cell: (i) => (
+          cell: (i, c) => (
             <span className="flex gap-1">
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
+              {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
           ),
@@ -217,6 +218,18 @@ export function Policies() {
             { value: "deny", label: "Deny, without an answer" },
             { value: "reject", label: "Reject, and tell the sender" },
           ],
+        },
+        {
+          key: "ips",
+          label: "Attacks in this traffic",
+          type: "choice",
+          none: "Do not look for them",
+          options: () => [
+            { value: "detect", label: "Detect: only raise an alert" },
+            { value: "block", label: "Block: also stop the connection" },
+          ],
+          show: (i) => i.action === "allow" && i.to !== "firewall",
+          help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
         },
         {
           key: "addSourceTo",
