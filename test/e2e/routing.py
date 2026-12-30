@@ -223,7 +223,11 @@ def t_policy_routes():
         allow(c, "second", "inside", services=["web"])
     apply(f)
     line = lambda to="198.51.100.7": seen_as("lan", to, 80)
-    wait(lambda: line() == "203.0.113.2", f"the normal way, got {line()!r}", 20)
+    try:
+        wait(lambda: line() == "203.0.113.2", "the normal way", 20)
+    except RuntimeError as e:
+        raise RuntimeError(f"{e}, got {line()!r}\n" + "\n".join(sh(x, "fw", check=False).stdout for x in (
+            "ip rule", "ip route show table all", "ip -br address", "ip route get 198.51.100.7 from 192.168.1.10 iif lan0")))
     # A connection that came in over the second line is answered there, though
     # the default route is the first.
     sh("ip addr add 192.0.2.50/32 dev lo", "line2")
