@@ -195,10 +195,18 @@ func TestExpiry(t *testing.T) {
 		if !allowed() {
 			t.Error("refused too early")
 		}
-		time.Sleep(2 * time.Minute)
+		sys.failApply = "ngfw"
+		time.Sleep(time.Minute + 2*expireEvery + time.Second)
 		synctest.Wait()
-		if allowed() || len(sys.applied) != before+1 {
-			t.Errorf("allowed: %v, applied %d times", allowed(), len(sys.applied)-before)
+		tries := len(sys.applied) - before
+		if allowed() || tries < 2 || e.Fault() == "" {
+			t.Errorf("allowed: %v, tried %d times, fault %q", allowed(), tries, e.Fault())
+		}
+		sys.failApply = ""
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if len(sys.applied) != before+tries+1 || e.Fault() != "" {
+			t.Errorf("applied %d times after %d failures, fault %q", len(sys.applied)-before, tries, e.Fault())
 		}
 		stop()
 		synctest.Wait()

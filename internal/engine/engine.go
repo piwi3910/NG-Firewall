@@ -389,7 +389,9 @@ func (e *Engine) expire(ctx context.Context) {
 		if slices.Equal(now, last) {
 			continue
 		}
-		e.Reapply(ctx)
+		if e.Reapply(ctx) != nil {
+			continue // the fault is in the status. Access must end, so try again
+		}
 		for _, x := range now {
 			if !slices.Contains(last, x) {
 				events.Publish("access-expired", x, "The time of the "+x+" is over. It has no access any more")
@@ -436,10 +438,12 @@ func (e *Engine) setFault(err error) {
 }
 
 // Reapply loads the rules again, such as after a network port appeared.
-func (e *Engine) Reapply(ctx context.Context) {
+func (e *Engine) Reapply(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
+	err := e.sys.Apply(ctx, e.render(e.running.Config))
+	e.setFault(err)
+	return err
 }
 
 func (e *Engine) objectsChanged() {
