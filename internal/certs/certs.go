@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
@@ -383,9 +384,14 @@ func (m *Manager) request(ctx context.Context, i *item, r Request) {
 		slog.Error("cannot store the state of a certificate", "error", err)
 	}
 	m.setWeb()
+	failures := i.tries.Failures
 	m.mu.Unlock()
 	if err == nil {
 		m.onChange()
+		events.Publish("certificate-received", r.Cert.Name, fmt.Sprintf("The certificate %s was issued for %s", r.Cert.Name, strings.Join(r.Cert.Domains, ", ")))
+	} else if failures == 3 {
+		// One failure often solves itself, and later ones say nothing new.
+		events.Publish("certificate-failed", r.Cert.Name, fmt.Sprintf("The certificate %s cannot be requested: %v", r.Cert.Name, err))
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
@@ -76,7 +77,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			slog.Error("the proxy did not load the new certificate", "error", err)
 		}
 	})
-	e, err := engine.Open(o.state, sys, first, certificates)
+	mon := monitor.New(sys.Services)
+	e, err := engine.Open(o.state, sys, first, mon, certificates)
 	if err != nil {
 		return err
 	}
@@ -92,6 +94,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Monitors = mon
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -123,6 +126,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	e.Start(ctx)
 	go certificates.Run(ctx)
+	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue

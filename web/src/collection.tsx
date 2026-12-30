@@ -30,7 +30,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
   const items = (config[name] ?? []) as unknown as Item[];
-  const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f((c[name] ??= []) as unknown as Item[]));
+  const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
   const move = (from: number, to: number) => change((l) => void l.splice(to, 0, ...l.splice(from, 1)));
   const general = problems.filter((p) => p.path[0] === name && p.path.length === 1);
   return (

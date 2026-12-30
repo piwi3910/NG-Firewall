@@ -186,7 +186,7 @@ func TestPasswordsStayHidden(t *testing.T) {
 	e := open(t, t.TempDir(), &fakeSystem{})
 	d := e.Draft()
 	d.Config.Interfaces[0].Mode = api.InterfaceModeNone
-	d.Config.Interfaces = append(d.Config.Interfaces, api.Interface{Name: "wan", Type: api.Pppoe, Mode: api.InterfaceModeNone,
+	d.Config.Interfaces = append(d.Config.Interfaces, api.Interface{Name: "wan", Type: api.InterfaceTypePppoe, Mode: api.InterfaceModeNone,
 		Parent: model.Ptr("eth0"), Username: model.Ptr("me"), Password: model.Ptr("secret")})
 	d, err := e.SetDraft(d.Revision, d.Config)
 	if err != nil {

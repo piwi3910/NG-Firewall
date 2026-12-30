@@ -18,6 +18,33 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ActionType.
+const (
+	ActionTypeAddAddress    ActionType = "add-address"
+	ActionTypeAlert         ActionType = "alert"
+	ActionTypeReconnect     ActionType = "reconnect"
+	ActionTypeRemoveAddress ActionType = "remove-address"
+	ActionTypeWebhook       ActionType = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the ActionType enum.
+func (e ActionType) Valid() bool {
+	switch e {
+	case ActionTypeAddAddress:
+		return true
+	case ActionTypeAlert:
+		return true
+	case ActionTypeReconnect:
+		return true
+	case ActionTypeRemoveAddress:
+		return true
+	case ActionTypeWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddressType.
 const (
 	AddressTypeDns     AddressType = "dns"
@@ -65,22 +92,22 @@ func (e CertificateChallenge) Valid() bool {
 
 // Defines values for CertificateStatusState.
 const (
-	Failed     CertificateStatusState = "failed"
-	Requesting CertificateStatusState = "requesting"
-	Valid      CertificateStatusState = "valid"
-	Waiting    CertificateStatusState = "waiting"
+	CertificateStatusStateFailed     CertificateStatusState = "failed"
+	CertificateStatusStateRequesting CertificateStatusState = "requesting"
+	CertificateStatusStateValid      CertificateStatusState = "valid"
+	CertificateStatusStateWaiting    CertificateStatusState = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the CertificateStatusState enum.
 func (e CertificateStatusState) Valid() bool {
 	switch e {
-	case Failed:
+	case CertificateStatusStateFailed:
 		return true
-	case Requesting:
+	case CertificateStatusStateRequesting:
 		return true
-	case Valid:
+	case CertificateStatusStateValid:
 		return true
-	case Waiting:
+	case CertificateStatusStateWaiting:
 		return true
 	default:
 		return false
@@ -89,22 +116,22 @@ func (e CertificateStatusState) Valid() bool {
 
 // Defines values for ChangeKind.
 const (
-	Added   ChangeKind = "added"
-	Changed ChangeKind = "changed"
-	Moved   ChangeKind = "moved"
-	Removed ChangeKind = "removed"
+	ChangeKindAdded   ChangeKind = "added"
+	ChangeKindChanged ChangeKind = "changed"
+	ChangeKindMoved   ChangeKind = "moved"
+	ChangeKindRemoved ChangeKind = "removed"
 )
 
 // Valid indicates whether the value is a known member of the ChangeKind enum.
 func (e ChangeKind) Valid() bool {
 	switch e {
-	case Added:
+	case ChangeKindAdded:
 		return true
-	case Changed:
+	case ChangeKindChanged:
 		return true
-	case Moved:
+	case ChangeKindMoved:
 		return true
-	case Removed:
+	case ChangeKindRemoved:
 		return true
 	default:
 		return false
@@ -131,16 +158,16 @@ func (e DestinationNatProtocol) Valid() bool {
 
 // Defines values for DnsAccountKeyAlgorithm.
 const (
-	HmacSha256 DnsAccountKeyAlgorithm = "hmac-sha256"
-	HmacSha512 DnsAccountKeyAlgorithm = "hmac-sha512"
+	DnsAccountKeyAlgorithmHmacSha256 DnsAccountKeyAlgorithm = "hmac-sha256"
+	DnsAccountKeyAlgorithmHmacSha512 DnsAccountKeyAlgorithm = "hmac-sha512"
 )
 
 // Valid indicates whether the value is a known member of the DnsAccountKeyAlgorithm enum.
 func (e DnsAccountKeyAlgorithm) Valid() bool {
 	switch e {
-	case HmacSha256:
+	case DnsAccountKeyAlgorithmHmacSha256:
 		return true
-	case HmacSha512:
+	case DnsAccountKeyAlgorithmHmacSha512:
 		return true
 	default:
 		return false
@@ -149,28 +176,28 @@ func (e DnsAccountKeyAlgorithm) Valid() bool {
 
 // Defines values for DnsAccountProvider.
 const (
-	Cloudflare   DnsAccountProvider = "cloudflare"
-	Digitalocean DnsAccountProvider = "digitalocean"
-	Duckdns      DnsAccountProvider = "duckdns"
-	Gandi        DnsAccountProvider = "gandi"
-	Hetzner      DnsAccountProvider = "hetzner"
-	Rfc2136      DnsAccountProvider = "rfc2136"
+	DnsAccountProviderCloudflare   DnsAccountProvider = "cloudflare"
+	DnsAccountProviderDigitalocean DnsAccountProvider = "digitalocean"
+	DnsAccountProviderDuckdns      DnsAccountProvider = "duckdns"
+	DnsAccountProviderGandi        DnsAccountProvider = "gandi"
+	DnsAccountProviderHetzner      DnsAccountProvider = "hetzner"
+	DnsAccountProviderRfc2136      DnsAccountProvider = "rfc2136"
 )
 
 // Valid indicates whether the value is a known member of the DnsAccountProvider enum.
 func (e DnsAccountProvider) Valid() bool {
 	switch e {
-	case Cloudflare:
+	case DnsAccountProviderCloudflare:
 		return true
-	case Digitalocean:
+	case DnsAccountProviderDigitalocean:
 		return true
-	case Duckdns:
+	case DnsAccountProviderDuckdns:
 		return true
-	case Gandi:
+	case DnsAccountProviderGandi:
 		return true
-	case Hetzner:
+	case DnsAccountProviderHetzner:
 		return true
-	case Rfc2136:
+	case DnsAccountProviderRfc2136:
 		return true
 	default:
 		return false
@@ -200,22 +227,46 @@ func (e InterfaceMode) Valid() bool {
 
 // Defines values for InterfaceType.
 const (
-	Bridge   InterfaceType = "bridge"
-	Ethernet InterfaceType = "ethernet"
-	Pppoe    InterfaceType = "pppoe"
-	Vlan     InterfaceType = "vlan"
+	InterfaceTypeBridge   InterfaceType = "bridge"
+	InterfaceTypeEthernet InterfaceType = "ethernet"
+	InterfaceTypePppoe    InterfaceType = "pppoe"
+	InterfaceTypeVlan     InterfaceType = "vlan"
 )
 
 // Valid indicates whether the value is a known member of the InterfaceType enum.
 func (e InterfaceType) Valid() bool {
 	switch e {
-	case Bridge:
+	case InterfaceTypeBridge:
 		return true
-	case Ethernet:
+	case InterfaceTypeEthernet:
 		return true
-	case Pppoe:
+	case InterfaceTypePppoe:
 		return true
-	case Vlan:
+	case InterfaceTypeVlan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitorType.
+const (
+	MonitorTypeDns  MonitorType = "dns"
+	MonitorTypeHttp MonitorType = "http"
+	MonitorTypePing MonitorType = "ping"
+	MonitorTypeTcp  MonitorType = "tcp"
+)
+
+// Valid indicates whether the value is a known member of the MonitorType enum.
+func (e MonitorType) Valid() bool {
+	switch e {
+	case MonitorTypeDns:
+		return true
+	case MonitorTypeHttp:
+		return true
+	case MonitorTypePing:
+		return true
+	case MonitorTypeTcp:
 		return true
 	default:
 		return false
@@ -224,19 +275,19 @@ func (e InterfaceType) Valid() bool {
 
 // Defines values for PolicyAction.
 const (
-	Allow  PolicyAction = "allow"
-	Deny   PolicyAction = "deny"
-	Reject PolicyAction = "reject"
+	PolicyActionAllow  PolicyAction = "allow"
+	PolicyActionDeny   PolicyAction = "deny"
+	PolicyActionReject PolicyAction = "reject"
 )
 
 // Valid indicates whether the value is a known member of the PolicyAction enum.
 func (e PolicyAction) Valid() bool {
 	switch e {
-	case Allow:
+	case PolicyActionAllow:
 		return true
-	case Deny:
+	case PolicyActionDeny:
 		return true
-	case Reject:
+	case PolicyActionReject:
 		return true
 	default:
 		return false
@@ -245,22 +296,22 @@ func (e PolicyAction) Valid() bool {
 
 // Defines values for PublishedServerStatusState.
 const (
-	Disabled  PublishedServerStatusState = "disabled"
-	Down      PublishedServerStatusState = "down"
-	Unchecked PublishedServerStatusState = "unchecked"
-	Up        PublishedServerStatusState = "up"
+	PublishedServerStatusStateDisabled  PublishedServerStatusState = "disabled"
+	PublishedServerStatusStateDown      PublishedServerStatusState = "down"
+	PublishedServerStatusStateUnchecked PublishedServerStatusState = "unchecked"
+	PublishedServerStatusStateUp        PublishedServerStatusState = "up"
 )
 
 // Valid indicates whether the value is a known member of the PublishedServerStatusState enum.
 func (e PublishedServerStatusState) Valid() bool {
 	switch e {
-	case Disabled:
+	case PublishedServerStatusStateDisabled:
 		return true
-	case Down:
+	case PublishedServerStatusStateDown:
 		return true
-	case Unchecked:
+	case PublishedServerStatusStateUnchecked:
 		return true
-	case Up:
+	case PublishedServerStatusStateUp:
 		return true
 	default:
 		return false
@@ -269,19 +320,19 @@ func (e PublishedServerStatusState) Valid() bool {
 
 // Defines values for PublishedServiceBalance.
 const (
-	LeastConnections PublishedServiceBalance = "least-connections"
-	RoundRobin       PublishedServiceBalance = "round-robin"
-	Source           PublishedServiceBalance = "source"
+	PublishedServiceBalanceLeastConnections PublishedServiceBalance = "least-connections"
+	PublishedServiceBalanceRoundRobin       PublishedServiceBalance = "round-robin"
+	PublishedServiceBalanceSource           PublishedServiceBalance = "source"
 )
 
 // Valid indicates whether the value is a known member of the PublishedServiceBalance enum.
 func (e PublishedServiceBalance) Valid() bool {
 	switch e {
-	case LeastConnections:
+	case PublishedServiceBalanceLeastConnections:
 		return true
-	case RoundRobin:
+	case PublishedServiceBalanceRoundRobin:
 		return true
-	case Source:
+	case PublishedServiceBalanceSource:
 		return true
 	default:
 		return false
@@ -330,6 +381,39 @@ func (e PublishedServiceServerTls) Valid() bool {
 	case PublishedServiceServerTlsNone:
 		return true
 	case PublishedServiceServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduleDays.
+const (
+	ScheduleDaysFriday    ScheduleDays = "friday"
+	ScheduleDaysMonday    ScheduleDays = "monday"
+	ScheduleDaysSaturday  ScheduleDays = "saturday"
+	ScheduleDaysSunday    ScheduleDays = "sunday"
+	ScheduleDaysThursday  ScheduleDays = "thursday"
+	ScheduleDaysTuesday   ScheduleDays = "tuesday"
+	ScheduleDaysWednesday ScheduleDays = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the ScheduleDays enum.
+func (e ScheduleDays) Valid() bool {
+	switch e {
+	case ScheduleDaysFriday:
+		return true
+	case ScheduleDaysMonday:
+		return true
+	case ScheduleDaysSaturday:
+		return true
+	case ScheduleDaysSunday:
+		return true
+	case ScheduleDaysThursday:
+		return true
+	case ScheduleDaysTuesday:
+		return true
+	case ScheduleDaysWednesday:
 		return true
 	default:
 		return false
@@ -398,6 +482,36 @@ type Acme struct {
 	// Email Address for messages about your certificates
 	Email *string `json:"email,omitempty"`
 }
+
+// Action defines model for Action.
+type Action struct {
+	// Address Host
+	Address *string `json:"address,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Interface PPPoE or DHCP interface to reconnect
+	Interface *string `json:"interface,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Object Dynamic address object to change
+	Object *string `json:"object,omitempty"`
+
+	// Text Extra text for alert and webhook
+	Text *string `json:"text,omitempty"`
+
+	// Type What to do
+	Type ActionType `json:"type"`
+
+	// Url Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
+	Url *string `json:"url,omitempty"`
+}
+
+// ActionType What to do
+type ActionType string
 
 // Address A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
 // a change of its contents takes effect everywhere it is used. The contents of dns, feed and
@@ -512,6 +626,9 @@ type Config struct {
 	// Acme Account at the authority that issues certificates
 	Acme *Acme `json:"acme,omitempty"`
 
+	// Actions What monitors and schedules can do
+	Actions *[]Action `json:"actions,omitempty"`
+
 	// Addresses Named hosts and networks
 	Addresses []Address `json:"addresses"`
 
@@ -533,6 +650,9 @@ type Config struct {
 	// Interfaces Network ports
 	Interfaces []Interface `json:"interfaces"`
 
+	// Monitors Tests of hosts and services that switch routes and run actions
+	Monitors *[]Monitor `json:"monitors,omitempty"`
+
 	// Ntp Time service. Zones with ntp access can use this firewall as their time server
 	Ntp Ntp `json:"ntp"`
 
@@ -544,6 +664,9 @@ type Config struct {
 
 	// Routes Static routes
 	Routes []Route `json:"routes"`
+
+	// Schedules Actions at set times
+	Schedules *[]Schedule `json:"schedules,omitempty"`
 
 	// Services Named protocols and ports
 	Services []Service `json:"services"`
@@ -758,6 +881,63 @@ type Lease struct {
 // LoadRequest defines model for LoadRequest.
 type LoadRequest struct {
 	Version int `json:"version"`
+}
+
+// Monitor defines model for Monitor.
+type Monitor struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Do not test. A disabled monitor counts as up
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Failures Tests in a row that must fail before it is down, and succeed before it is up again. Empty means 3
+	Failures *int `json:"failures,omitempty"`
+
+	// Interface Send the test out of this interface. Empty follows the routes
+	Interface *string `json:"interface,omitempty"`
+
+	// IntervalSeconds Time between tests in seconds. Empty means 10
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// OnDown Actions to run when it goes down
+	OnDown *[]string `json:"onDown,omitempty"`
+
+	// OnUp Actions to run when it comes back
+	OnUp *[]string `json:"onUp,omitempty"`
+
+	// Port Port for tcp
+	Port *int `json:"port,omitempty"`
+
+	// Target Host to reach, URL for http, or name to look up for dns
+	Target string `json:"target"`
+
+	// Type Kind of test
+	Type MonitorType `json:"type"`
+}
+
+// MonitorType Kind of test
+type MonitorType string
+
+// MonitorStatus defines model for MonitorStatus.
+type MonitorStatus struct {
+	// Error Why the last test failed
+	Error    *string    `json:"error,omitempty"`
+	LastTest *time.Time `json:"lastTest,omitempty"`
+
+	// Milliseconds Duration of the last successful test
+	Milliseconds *float64 `json:"milliseconds,omitempty"`
+	Name         string   `json:"name"`
+
+	// Since When it last changed between up and down
+	Since *time.Time `json:"since,omitempty"`
+
+	// Tested False until the first result
+	Tested bool `json:"tested"`
+	Up     bool `json:"up"`
 }
 
 // Name Letters, digits, dash and underscore, starting with a letter
@@ -1004,6 +1184,9 @@ type Reservation struct {
 
 // Route defines model for Route.
 type Route struct {
+	// BackupGateway Next router while the monitor is down
+	BackupGateway *string `json:"backupGateway,omitempty"`
+
 	// Destination Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object
 	Destination string `json:"destination"`
 
@@ -1012,7 +1195,37 @@ type Route struct {
 
 	// Metric Lower wins when routes compete
 	Metric *int `json:"metric,omitempty"`
+
+	// Monitor Monitor that tells whether this gateway works
+	Monitor *string `json:"monitor,omitempty"`
 }
+
+// Schedule defines model for Schedule.
+type Schedule struct {
+	// Actions Actions to run
+	Actions []string `json:"actions"`
+
+	// Days Days to run on. Empty means every day
+	Days *[]ScheduleDays `json:"days,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Do not run
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// EveryMinutes Run again and again, counted from midnight, instead of once at a time
+	EveryMinutes *int `json:"everyMinutes,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Time Local time of the firewall, such as 04:30
+	Time *string `json:"time,omitempty"`
+}
+
+// ScheduleDays defines model for Schedule.Days.
+type ScheduleDays string
 
 // Service defines model for Service.
 type Service struct {
@@ -1480,6 +1693,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/leases (the `GetLeases` operationId).
 	GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMonitorStatus Results of the monitors
+	//
+	// Corresponds with GET /status/monitors (the `GetMonitorStatus` operationId).
+	GetMonitorStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPolicyStatus Matches per policy since the last commit
 	//
@@ -2045,6 +2263,21 @@ func (c *Client) GetInterfaceStatus(ctx context.Context, reqEditors ...RequestEd
 // Corresponds with GET /status/leases (the `GetLeases` operationId).
 func (c *Client) GetLeases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetLeasesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMonitorStatus Results of the monitors
+//
+// Corresponds with GET /status/monitors (the `GetMonitorStatus` operationId).
+func (c *Client) GetMonitorStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMonitorStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -2892,6 +3125,33 @@ func NewGetLeasesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetMonitorStatusRequest constructs an http.Request for the GetMonitorStatus method
+func NewGetMonitorStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/monitors"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPolicyStatusRequest constructs an http.Request for the GetPolicyStatus method
 func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -3256,6 +3516,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/leases (the `GetLeases` operationId).
 	GetLeasesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLeasesResponse, error)
+
+	// GetMonitorStatusWithResponse Results of the monitors
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/monitors (the `GetMonitorStatus` operationId).
+	GetMonitorStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMonitorStatusResponse, error)
 
 	// GetPolicyStatusWithResponse Matches per policy since the last commit
 	//
@@ -4444,6 +4711,54 @@ func (r GetLeasesResponse) ContentType() string {
 	return ""
 }
 
+type GetMonitorStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]MonitorStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMonitorStatusResponse) GetJSON200() *[]MonitorStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMonitorStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMonitorStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMonitorStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMonitorStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMonitorStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPolicyStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5003,6 +5318,19 @@ func (c *ClientWithResponses) GetLeasesWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetLeasesResponse(rsp)
+}
+
+// GetMonitorStatusWithResponse Results of the monitors
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/monitors (the `GetMonitorStatus` operationId).
+func (c *ClientWithResponses) GetMonitorStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMonitorStatusResponse, error) {
+	rsp, err := c.GetMonitorStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMonitorStatusResponse(rsp)
 }
 
 // GetPolicyStatusWithResponse Matches per policy since the last commit
@@ -5846,6 +6174,39 @@ func ParseGetLeasesResponse(rsp *http.Response) (*GetLeasesResponse, error) {
 	return response, nil
 }
 
+// ParseGetMonitorStatusResponse parses an HTTP response from a GetMonitorStatusWithResponse call
+func ParseGetMonitorStatusResponse(rsp *http.Response) (*GetMonitorStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMonitorStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []MonitorStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetPolicyStatusResponse parses an HTTP response from a GetPolicyStatusWithResponse call
 func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -5989,6 +6350,9 @@ type ServerInterface interface {
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(w http.ResponseWriter, r *http.Request)
+	// GetMonitorStatus Results of the monitors
+	// (GET /status/monitors)
+	GetMonitorStatus(w http.ResponseWriter, r *http.Request)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
@@ -6404,6 +6768,20 @@ func (siw *ServerInterfaceWrapper) GetLeases(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetMonitorStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitorStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitorStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPolicyStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -6571,6 +6949,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/interfaces", wrapper.GetInterfaceStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{name}/entries", wrapper.ReplaceObject)
@@ -7520,6 +7899,44 @@ func (response GetLeasesdefaultJSONResponse) VisitGetLeasesResponse(w http.Respo
 	return err
 }
 
+type GetMonitorStatusRequestObject struct {
+}
+
+type GetMonitorStatusResponseObject interface {
+	VisitGetMonitorStatusResponse(w http.ResponseWriter) error
+}
+
+type GetMonitorStatus200JSONResponse []MonitorStatus
+
+func (response GetMonitorStatus200JSONResponse) VisitGetMonitorStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMonitorStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMonitorStatusdefaultJSONResponse) VisitGetMonitorStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPolicyStatusRequestObject struct {
 }
 
@@ -7673,6 +8090,9 @@ type StrictServerInterface interface {
 	// GetLeases Addresses handed out by the DHCP server
 	// (GET /status/leases)
 	GetLeases(ctx context.Context, request GetLeasesRequestObject) (GetLeasesResponseObject, error)
+	// GetMonitorStatus Results of the monitors
+	// (GET /status/monitors)
+	GetMonitorStatus(ctx context.Context, request GetMonitorStatusRequestObject) (GetMonitorStatusResponseObject, error)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
@@ -8380,6 +8800,30 @@ func (sh *strictHandler) GetLeases(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetLeasesResponseObject); ok {
 		if err := validResponse.VisitGetLeasesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMonitorStatus operation middleware
+func (sh *strictHandler) GetMonitorStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetMonitorStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMonitorStatus(ctx, request.(GetMonitorStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMonitorStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMonitorStatusResponseObject); ok {
+		if err := validResponse.VisitGetMonitorStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -291,6 +291,38 @@ def t_scanner():
     commit(lambda c: c.update(policies=[p for p in c["policies"] if p["name"] not in ("drop-scanners", "drop-scanners-out", "trap", "guest-admin", "lan-admin")]))
 
 
+def t_monitor():
+    "a monitor that goes down changes an object and switches a route, and back"
+    def f(c):
+        c["addresses"].append({"name": "alarm", "type": "dynamic"})
+        c["actions"] = [{"name": "raise", "type": "add-address", "object": "alarm", "address": "198.51.100.8"},
+                        {"name": "clear", "type": "remove-address", "object": "alarm", "address": "198.51.100.8"}]
+        c["monitors"] = [{"name": "service", "type": "tcp", "target": "203.0.113.1", "port": 8111, "interface": "wan0", "intervalSeconds": 2,
+                          "failures": 2, "onDown": ["raise"], "onUp": ["clear"]}]
+        c["policies"].insert(0, {"name": "alarmed", "from": "inside", "to": "outside", "destinations": ["alarm"], "action": "reject"})
+        next(r for r in c["routes"] if r["destination"] == "0.0.0.0/0").update(monitor="service", backupGateway="203.0.113.9")
+    listen("wan", 8111, "monitored")
+    service = procs[-1]
+    metric = lambda gw: open(f"{tmp}/root/etc/systemd/network/10-ngfw-wan0.network").read().split(f"Gateway={gw}\n")[1].split("[")[0].strip()
+    up = lambda: api("GET", "/status/monitors")[0]["up"]
+    commit(f)
+    wait(lambda: api("GET", "/status/monitors")[0]["tested"], "the first test", 30)
+    assert up() and reaches("lan", "198.51.100.8") and metric("203.0.113.1") == "" and metric("203.0.113.9").startswith("Metric=100")
+    service.terminate(); service.wait()
+    wait(lambda: not up(), "the monitor to go down", 40)
+    wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the action", 20)
+    assert metric("203.0.113.9") == "" and metric("203.0.113.1").startswith("Metric=100")
+    listen("wan", 8111, "monitored")
+    wait(up, "the monitor to come back", 40)
+    wait(lambda: reaches("lan", "198.51.100.8", timeout=1), "the action that clears it", 20)
+    assert metric("203.0.113.1") == ""
+    def undo(c):
+        next(r for r in c["routes"] if r["destination"] == "0.0.0.0/0").update(monitor=None, backupGateway=None)
+        c["policies"] = [p for p in c["policies"] if p["name"] != "alarmed"]
+        c["monitors"] = c["actions"] = None
+    commit(undo)
+
+
 def t_feed():
     "a downloaded list is used in policies"
     d = tempfile.mkdtemp(dir=tmp)
@@ -298,7 +330,7 @@ def t_feed():
     spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "feed")
     wait(lambda: reaches("fw", "127.0.0.1", 8099), "the web server", 30)
     commit(lambda c: (c["addresses"].append({"name": "list", "type": "feed", "url": "http://127.0.0.1:8099/list.txt"}),
-                      c["addresses"][-2]["members"].append("list")))
+                      next(a for a in c["addresses"] if a["name"] == "blocked")["members"].append("list")))
     wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the list", 20)
     st = {o["name"]: o for o in api("GET", "/objects")}
     assert st["list"]["count"] == 2 and st["blocked"]["count"] == 2, st  # neighbours are merged
@@ -583,7 +615,7 @@ try:
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
     chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_feed, t_invalid, t_going_back, t_existing):
+    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_monitor, t_feed, t_invalid, t_going_back, t_existing):
         if chosen(t):
             test(t)
     if not chosen(t_published):

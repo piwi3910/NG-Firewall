@@ -248,6 +248,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results of the monitors */
+        get: operations["getMonitorStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/objects": {
         parameters: {
             query?: never;
@@ -615,6 +632,12 @@ export interface components {
             destinationNat: components["schemas"]["DestinationNat"][];
             /** @description Static routes */
             routes: components["schemas"]["Route"][];
+            /** @description Tests of hosts and services that switch routes and run actions */
+            monitors?: components["schemas"]["Monitor"][];
+            /** @description What monitors and schedules can do */
+            actions?: components["schemas"]["Action"][];
+            /** @description Actions at set times */
+            schedules?: components["schemas"]["Schedule"][];
             /** @description DHCP server, per interface. The firewall answers DHCP there without further settings */
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
@@ -813,6 +836,99 @@ export interface components {
             gateway: string;
             /** @description Lower wins when routes compete */
             metric?: number;
+            /** @description Monitor that tells whether this gateway works */
+            monitor?: string;
+            /** @description Next router while the monitor is down */
+            backupGateway?: string;
+        };
+        Monitor: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Do not test. A disabled monitor counts as up */
+            disabled?: boolean;
+            /**
+             * @description Kind of test
+             * @default ping
+             * @enum {string}
+             */
+            type: "ping" | "tcp" | "http" | "dns";
+            /**
+             * @description Host to reach, URL for http, or name to look up for dns
+             * @default
+             */
+            target: string;
+            /** @description Port for tcp */
+            port?: number;
+            /** @description Send the test out of this interface. Empty follows the routes */
+            interface?: string;
+            /** @description Time between tests in seconds. Empty means 10 */
+            intervalSeconds?: number;
+            /** @description Tests in a row that must fail before it is down, and succeed before it is up again. Empty means 3 */
+            failures?: number;
+            /** @description Actions to run when it goes down */
+            onDown?: string[];
+            /** @description Actions to run when it comes back */
+            onUp?: string[];
+        };
+        Action: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description What to do
+             * @default alert
+             * @enum {string}
+             */
+            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address";
+            /** @description Extra text for alert and webhook */
+            text?: string;
+            /**
+             * Format: password
+             * @description Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
+             */
+            url?: string;
+            /** @description PPPoE or DHCP interface to reconnect */
+            interface?: string;
+            /** @description Dynamic address object to change */
+            object?: string;
+            /** @description Host */
+            address?: string;
+        };
+        Schedule: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Do not run */
+            disabled?: boolean;
+            /** @description Days to run on. Empty means every day */
+            days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Local time of the firewall, such as 04:30 */
+            time?: string;
+            /** @description Run again and again, counted from midnight, instead of once at a time */
+            everyMinutes?: number;
+            /** @description Actions to run */
+            actions: string[];
+        };
+        MonitorStatus: {
+            name: string;
+            up: boolean;
+            /** @description False until the first result */
+            tested: boolean;
+            /**
+             * Format: date-time
+             * @description When it last changed between up and down
+             */
+            since?: string;
+            /** Format: date-time */
+            lastTest?: string;
+            /**
+             * Format: double
+             * @description Duration of the last successful test
+             */
+            milliseconds?: number;
+            /** @description Why the last test failed */
+            error?: string;
         };
         DhcpServer: {
             /** @description Port to serve */
@@ -1429,6 +1545,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolicyStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMonitorStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Monitors that are in use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorStatus"][];
                 };
             };
             default: components["responses"]["Error"];

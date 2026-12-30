@@ -69,13 +69,13 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 	}
 	parents := map[string]string{}
 	for _, i := range c.Interfaces {
-		if i.Type == api.Vlan {
+		if i.Type == api.InterfaceTypeVlan {
 			parents[i.Name] = model.Str(i.Parent)
 		}
 	}
 	networkd(&r, c, contents)
 	for _, i := range c.Interfaces {
-		if i.Type == api.Pppoe {
+		if i.Type == api.InterfaceTypePppoe {
 			port := model.Str(i.Parent)
 			if p, ok := parents[port]; ok {
 				port = p
@@ -106,19 +106,19 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		for _, m := range model.List(i.Members) {
 			bridgeOf[m] = i.Name
 		}
-		if i.Type == api.Vlan {
+		if i.Type == api.InterfaceTypeVlan {
 			vlansOn[model.Str(i.Parent)] = append(vlansOn[model.Str(i.Parent)], i.Name)
 		}
 	}
 	routes := routesByInterface(c, contents)
 	for _, i := range c.Interfaces {
-		if i.Type == api.Pppoe {
+		if i.Type == api.InterfaceTypePppoe {
 			continue // pppd owns it
 		}
 		base := NetworkDir + "/" + FilePrefix + i.Name
-		if i.Type == api.Vlan || i.Type == api.Bridge {
+		if i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypeBridge {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=%s\n", header, i.Name, i.Type)
-			if i.Type == api.Vlan {
+			if i.Type == api.InterfaceTypeVlan {
 				dev += fmt.Sprintf("\n[VLAN]\nId=%d\n", model.Int(i.VlanId))
 			}
 			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
@@ -169,6 +169,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 	}
 }
 
+// backupMetric is added to the metric of a gateway that is not in use.
+const backupMetric = 100_000
+
 type route struct {
 	dst    netip.Prefix
 	gw     netip.Addr
@@ -183,6 +186,16 @@ func routesByInterface(c model.Config, contents objects.Contents) map[string][]r
 		if err != nil {
 			continue
 		}
+		type hop struct {
+			gw     netip.Addr
+			metric *int
+		}
+		hops := []hop{{gw, r.Metric}}
+		if b, err := netip.ParseAddr(model.Str(r.BackupGateway)); err == nil {
+			// The route that is not in use stays, less preferred, so a monitor
+			// bound to its interface can still see it come back.
+			hops = append(hops, hop{b, model.Ptr(max(model.Int(r.Metric), 1) + backupMetric)})
+		}
 		var dst []netip.Prefix
 		if p, err := netip.ParsePrefix(r.Destination); err == nil {
 			dst = []netip.Prefix{p}
@@ -193,9 +206,11 @@ func routesByInterface(c model.Config, contents objects.Contents) map[string][]r
 				}
 			}
 		}
-		dev := model.GatewayInterface(c, gw)
-		for _, d := range dst {
-			out[dev] = append(out[dev], route{d, gw, r.Metric})
+		for _, h := range hops {
+			dev := model.GatewayInterface(c, h.gw)
+			for _, d := range dst {
+				out[dev] = append(out[dev], route{d, h.gw, h.metric})
+			}
 		}
 	}
 	return out

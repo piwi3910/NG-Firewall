@@ -16,6 +16,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 )
 
@@ -28,6 +29,8 @@ type Server struct {
 	auth    *auth
 	web     fs.FS
 	version string
+	// Monitors gives the results of the monitors.
+	Monitors *monitor.Manager
 	// OnSetup runs after the first password was set.
 	OnSetup func()
 }
