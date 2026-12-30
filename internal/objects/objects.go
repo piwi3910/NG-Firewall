@@ -56,6 +56,7 @@ type live struct {
 	updated time.Time
 	next    time.Time
 	err     string
+	removed map[string]time.Time // when entries were taken out by hand
 }
 
 // saved is the form kept on disk, so contents survive a restart.
@@ -217,6 +218,11 @@ func (m *Manager) Update(name string, add, remove []string, ttl time.Duration) e
 	return m.edit(name, add, remove, ttl, false)
 }
 
+// forget is how long Learn leaves out an address after somebody removed it. It
+// must be longer than the kernel keeps a learned source, or an address comes
+// back without having sent anything.
+const forget = 15 * time.Second
+
 // Learn adds addresses to a dynamic object for ttl. Addresses that are already
 // there with most of that time left stay as they are, because this is called
 // again and again while traffic goes on.
@@ -224,6 +230,13 @@ func (m *Manager) Learn(name string, addrs []string, ttl time.Duration) error {
 	m.mu.Lock()
 	fresh := map[string]bool{}
 	if l := m.objects[name]; l != nil {
+		for v, t := range l.removed {
+			if time.Since(t) < forget {
+				fresh[v] = true
+			} else {
+				delete(l.removed, v)
+			}
+		}
 		limit := time.Now().Add(ttl * 9 / 10)
 		for _, e := range l.dynamic {
 			fresh[e.Value] = e.Expires == nil || e.Expires.After(limit)
@@ -290,6 +303,18 @@ func (m *Manager) edit(name string, add, remove []string, ttl time.Duration, rep
 	if len(next) > maxDynamicEntries {
 		m.mu.Unlock()
 		return fmt.Errorf("a dynamic object holds at most %d entries", maxDynamicEntries)
+	}
+	keep := map[string]bool{}
+	for _, e := range next {
+		keep[e.Value] = true
+	}
+	for _, e := range l.dynamic {
+		if !keep[e.Value] {
+			if l.removed == nil {
+				l.removed = map[string]time.Time{}
+			}
+			l.removed[e.Value] = time.Now()
+		}
 	}
 	l.dynamic = next
 	l.updated = time.Now()
