@@ -127,8 +127,8 @@ func (c *Classifier) sweep(now time.Time) {
 	}
 }
 
-// Run answers the kernel until ctx ends.
-func (c *Classifier) Run(ctx context.Context) error {
+// Run answers the kernel until ctx ends. It calls ready once packets arrive.
+func (c *Classifier) Run(ctx context.Context, ready func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var queues []*queue
@@ -145,6 +145,7 @@ func (c *Classifier) Run(ctx context.Context) error {
 			errs <- q.run(ctx, func(mark uint32, b []byte) (uint32, uint32) { return c.judge(i == 0, mark, b, time.Now()) })
 		}()
 	}
+	ready()
 	err := <-errs
 	cancel()
 	<-errs

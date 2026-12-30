@@ -1610,14 +1610,27 @@ def t_published():
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
 
-def measure(what, streams=(1, 8), seconds=5):
+def measure(what, streams=(1, 8), seconds=5, engine=None):
+    """Prints the speed, and with an engine what it did for that."""
     row = [what]
     for n in streams:
         spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
         wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
-        r = json.loads(sh(f"iperf3 -c 203.0.113.1 -t {seconds} -P {n} -J", "lan", timeout=60).stdout)
-        row.append(f"{r['end']['sum_received']['bits_per_second'] / 1e9:.2f}")
+        before = engine and work(engine)
+        r = json.loads(sh(f"iperf3 -c 203.0.113.1 -t {seconds} -P {n} -J", "lan", timeout=60).stdout)["end"]
+        row.append(f"{r['sum_received']['bits_per_second'] / 1e9:.2f}")
+        if engine:
+            user, system, packets, lost = (b - a for a, b in zip(before, work(engine)))
+            row.append(f"{packets / 1000:.0f}k packets of {r['sum_received']['bytes'] / max(packets, 1):.0f} bytes, {lost} lost, {user:.1f} s in the engine, {system:.1f} s in the kernel")
     print("| " + " | ".join(row) + " |", flush=True)
+
+
+def work(p):
+    """Seconds in the engine and in the kernel for it, packets, packets lost."""
+    f = open(f"/proc/{p.pid}/stat").read().rsplit(")", 1)[1].split()
+    q = [[int(x) for x in l.split()] for l in sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()]
+    tick = os.sysconf("SC_CLK_TCK")
+    return int(f[11]) / tick, int(f[12]) / tick, sum(x[7] for x in q), sum(x[5] + x[6] for x in q)
 
 
 def speed():
@@ -1629,16 +1642,40 @@ def speed():
     fwd = start(False)
     wait(ready, "ngfwd", 60)
     measure("Rules for every packet")
-    # A trial of the inspected path: all forwarded traffic goes to Suricata.
-    n = os.cpu_count()
-    conf = "/etc/suricata/suricata.yaml"
-    os.makedirs(f"{tmp}/suricata", exist_ok=True)
-    spawn(["suricata", "-c", conf, "-S", args.rules, "-l", f"{tmp}/suricata", "--runmode", "workers"] + [x for q in range(n) for x in ("-q", str(q))], "fw", "suricata")
-    log = f"{tmp}/suricata/suricata.log"
-    wait(lambda: os.path.exists(log) and "Engine started" in open(log).read(), "Suricata", 180)
-    subprocess.run(["ip", "netns", "exec", "fw", "nft", "-f", "-"], check=True, text=True,
-                   input=f"table inet trial {{ chain f {{ type filter hook forward priority 10; queue flags fanout to 0-{n - 1}; }}; }}")
-    measure(f"Inspected by Suricata, {sum(1 for l in open(args.rules) if l.startswith(('alert', 'drop')))} signatures")
+    fwd.terminate(); fwd.wait()
+    fwd = start(fast)
+    wait(ready, "ngfwd", 60)
+
+    # The path of a policy that stops attacks, with the engine as it is installed.
+    spawn([sys.executable, "-m", "http.server", "8098", "-d", os.path.dirname(args.rules)], "fw", "signatures")
+    wait(lambda: reaches("fw", "127.0.0.1", 8098), "the web server", 30)
+    def f(c):
+        c["ips"] = {"enabled": True, "sources": [{"name": "test", "url": "http://127.0.0.1:8098/" + os.path.basename(args.rules)}]}
+        c["policies"].insert(0, {"name": "speed", "from": "inside", "to": "outside", "action": "allow", "ips": "block"})
+    commit(f)
+    run, rules = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips"
+    wait(lambda: os.path.exists(rules + "/block.rules"), "the signatures", 60)
+    count = sum(1 for l in open(rules + "/block.rules") if l.startswith(("alert", "drop")))
+    as_installed = generated("ips-block.yaml").replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+    print("\n| Inspected path | 1 connection | | 8 connections | |\n| --- | --- | --- | --- | --- |")
+    n = min(os.cpu_count(), 32)
+    all_of_it = as_installed.replace("  bypass: yes\n", "  bypass: no\n")
+    assert all_of_it != as_installed
+    for what, conf, more in (
+            (f"As installed, {count} signatures", as_installed, []),
+            ("Everything inspected", all_of_it, []),
+            ("Everything inspected, without Hyperscan", all_of_it.replace("mpm-algo: auto", "mpm-algo: ac"), []),
+            ("Everything inspected, no signatures", all_of_it, ["-S", "/dev/null"]),
+            ("As installed, no signatures", as_installed, ["-S", "/dev/null"])):
+        open(f"{tmp}/speed.yaml", "w").write(conf)
+        p = spawn(["suricata", "-c", f"{tmp}/speed.yaml", "-q", f"100:{99 + n}" if n > 1 else "100", "--runmode", "workers"] + more, "fw", "suricata-block")
+        wait(lambda: any(e["mode"] == "block" and e["running"] for e in api("GET", "/status/ips")["engines"]) and len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) >= n, "Suricata", 180)
+        time.sleep(1)
+        api("DELETE", "/status/connections")
+        measure(what, engine=p)
+        p.terminate(); p.wait()
+        time.sleep(1)
+    print("\n" + sh("suricata --build-info | grep -E 'Hyperscan|^Features|version'").stdout)
 
 
 def ready():

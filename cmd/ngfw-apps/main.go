@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"flag"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
@@ -50,8 +51,18 @@ func main() {
 			}
 		}
 	}()
-	if err := c.Run(ctx); err != nil {
+	if err := c.Run(ctx, ready); err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
 	}
+}
+
+// ready tells systemd, so a commit ends when apps are recognized.
+func ready() {
+	c, err := net.Dial("unixgram", os.Getenv("NOTIFY_SOCKET"))
+	if err != nil {
+		return // not started by systemd
+	}
+	defer c.Close()
+	_, _ = c.Write([]byte("READY=1"))
 }
