@@ -171,6 +171,9 @@ func wireguard(c model.Config, i api.Interface) string {
 	w := model.Wireguard(i)
 	b.WriteString(header)
 	p("[Interface]\nPrivateKey = %s\nListenPort = %d", model.Str(w.PrivateKey), model.Int(w.ListenPort))
+	if link, ok := overlayLink(c, i.Name); ok {
+		p("FwMark = %#x", LineMark(c, link.Line))
+	}
 	for _, peer := range model.Peers(i) {
 		if !model.MayConnect(c, peer.Disabled, peer.User) {
 			continue
@@ -213,6 +216,15 @@ func tailscale(c model.Config, i api.Interface) string {
 	}
 	b, _ := json.MarshalIndent(x, "", "  ")
 	return string(b) + "\n"
+}
+
+func overlayLink(c model.Config, name string) (model.OverlayLink, bool) {
+	for _, l := range model.Overlay(c) {
+		if l.Name == name {
+			return l, true
+		}
+	}
+	return model.OverlayLink{}, false
 }
 
 func confQuote(s string) string {
@@ -382,7 +394,14 @@ func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 	switch {
 	case i.Type == api.InterfaceTypeWireguard:
 		for _, p := range model.Peers(i) {
-			if model.MayConnect(c, p.Disabled, p.User) {
+			if link, ok := overlayLink(c, i.Name); ok {
+				// The rest follows the measurements.
+				for _, x := range link.Peers {
+					if x.Site.Name == p.Name {
+						words = append(words, x.Address.String()+"/128")
+					}
+				}
+			} else if model.MayConnect(c, p.Disabled, p.User) {
 				words = append(words, model.List(p.Networks)...)
 			}
 		}

@@ -32,6 +32,7 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
@@ -257,6 +258,7 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 	for _, r := range n.Refs {
 		if r == "builtinApps" {
 			out = append(out, appOptions()...)
+			continue
 		}
 		at := c.tree()
 		parts := strings.Split(r, ".")

@@ -27,6 +27,7 @@ type nft struct {
 	apps     *apps.Catalog   // see catalog
 	vrfOf    map[string]string
 	paths    []path
+	steer    Steering
 }
 
 func (n *nft) line(format string, args ...any) {
@@ -144,7 +145,11 @@ func FastPathPorts(c model.Config) []string {
 // Ruleset writes the complete nftables ruleset. fastPath lists the ports to
 // put in the flow table; they must exist when the ruleset is loaded.
 func Ruleset(c model.Config, contents objects.Contents, fastPath []string) string {
-	n := &nft{c: c, contents: contents, used: usedObjects(c), vrfOf: model.VrfOf(c), paths: paths(c)}
+	return ruleset(c, contents, Steering{}, fastPath)
+}
+
+func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath []string) string {
+	n := &nft{c: c, contents: contents, used: usedObjects(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -266,6 +271,11 @@ func (n *nft) antiSpoof() {
 		for _, w := range ways {
 			n.line(`    iifname "%s" %smeta mark set meta mark and %#x or %#x`, w.iface, w.family, otherMarks, w.mark()|returnFlag)
 		}
+		if t := linkNames(n.c, func(model.OverlayLink) bool { return true }); len(t) > 0 {
+			// Another site may use any of its tunnels, not only the one that
+			// we prefer. The lookup only shows the preferred one.
+			n.line("    iifname %s fib saddr . mark oifname %s meta mark set meta mark and %#x accept", quoted(t), quoted(t), otherMarks)
+		}
 		n.line("    fib saddr . mark . iif oif missing drop")
 		n.line("    meta mark set meta mark and %#x", otherMarks)
 	}
@@ -364,6 +374,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("  chain forward {")
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
+	n.hubLoop()
 	modes := model.IpsModes(n.c)
 	identify := model.IdentifiesApps(n.c)
 	offload := "ct state established "
@@ -380,7 +391,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		// The kernel finds the way of both directions with the mark of this
 		// packet, so a marked connection waits for a packet with the mark.
 		n.line("    %sct mark and %#x == 0 flow add @fast", offload, pathMask)
-		n.line("    %smeta mark and %#x != 0 flow add @fast", offload, pathMask)
+		n.line("    %s%smeta mark and %#x != 0 flow add @fast", offload, n.slowPath(), pathMask)
 	}
 	if identify {
 		n.identifyFirst()

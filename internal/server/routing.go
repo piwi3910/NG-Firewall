@@ -80,7 +80,7 @@ func (s *Server) GetRoutes(ctx context.Context, r api.GetRoutesRequestObject) (a
 // Numbers the kernel and FRRouting give to the sources of routes.
 var routeProtocols = map[string]string{
 	"2": "connected", "3": "ppp", "4": "static", "9": "ra", "11": "kernel", "16": "dhcp",
-	"186": "bgp", "187": "isis", "188": "ospf", "189": "rip", "190": "ripng", "196": "static",
+	"186": "bgp", "187": "isis", "188": "ospf", "189": "rip", "190": "ripng", "196": "static", "201": "sdwan",
 }
 
 func parseRoutes(b []byte, tables map[int]string, v4 bool) ([]api.RouteStatus, error) {

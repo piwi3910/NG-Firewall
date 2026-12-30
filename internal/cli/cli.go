@@ -309,6 +309,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
 			}
 		})
+	case "sdwan":
+		return c.showSdwan(ctx)
 	case "telemetry":
 		return c.telemetry(ctx)
 	case "monitors":
