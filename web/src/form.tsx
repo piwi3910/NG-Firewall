@@ -12,7 +12,7 @@ export type Field = {
   key: string;
   label: string;
   help?: string;
-  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items";
+  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs";
   placeholder?: string;
   /** Choices, or suggestions for a list that also takes typed values. */
   options?: (config: Config, item: Item) => { value: string; label?: string }[];
@@ -149,6 +149,10 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
       break;
     case "items":
       input = <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />;
+      break;
+    case "paragraphs":
+      // Each line is an entry. Empty ones stay while typing, and Section drops them.
+      input = <textarea {...common} rows={6} value={((value as string[]) ?? []).join("\n")} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value.split("\n"))} />;
       break;
     default: {
       const number = field.type === "number";

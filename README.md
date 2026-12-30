@@ -209,6 +209,43 @@ Somebody from outside can sign in when the configuration has a user for them
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
 
+## Guest Wi-Fi
+
+Devices in the zones you choose see a page of the firewall first. They get
+further once somebody accepts your terms, enters a voucher or signs in as a user.
+It works with any access points, as long as guests have their own zone, such as a
+VLAN. It is off until you turn it on.
+
+```
+fw# set guest-access enabled zone guest method terms method voucher
+fw# set guest-access title "Seaside Guest House" terms "Use this network fairly."
+fw# set policy guest-internet from guest to outside action allow
+fw# commit
+fw# exit
+fw> voucher add count 10 hours 48 for "Room 12"
+fw> show guests
+```
+
+- The zone needs a fixed IPv4 address, `dns` in its access settings, and a policy
+  that says where guests may go. `test policy` tells whether a device waits on
+  the page.
+- **Vouchers** count from the first use. They work at once, without a commit, and
+  the web interface prints them. Deleting one, or `clear guest <hardware
+  address>`, ends its devices and their connections within seconds.
+- **Signing in with a password** works for the users and groups you list, also
+  from LDAP and RADIUS, but not with Google or SAML. The page then needs a
+  `certificate`. The first name in it becomes the address of the page, which the
+  firewall itself answers for guests. Policies can name these users.
+- With a certificate, new phones and laptops also find the page through DHCP
+  (RFC 8910). Without one they find it because pages without TLS lead there.
+- `allow` lists address objects that everybody reaches before signing in, and
+  `devices` lists devices that never sign in, such as a printer.
+
+Limits: a device is known by its hardware address, which can be faked, so this
+keeps honest guests in order and is no lock. Names can be looked up before
+signing in. The buttons of the page are in English. Guests who get their address
+from another router than this firewall cannot use it.
+
 ## Assistant
 
 An outside language model can explain the firewall, look for problems in the
@@ -442,6 +479,7 @@ can use them.
 | Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
+| Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
 | Signatures of intrusion prevention | `internal/ips` |

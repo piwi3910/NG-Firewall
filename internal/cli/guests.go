@@ -32,7 +32,7 @@ func (c *CLI) showGuests(ctx context.Context) error {
 		return err
 	}
 	if !s.Enabled {
-		fmt.Fprintln(c.Out, "Guests do not have to sign in. Turn it on with: set guest-access enabled zones <zone> methods terms")
+		fmt.Fprintln(c.Out, "Guests do not have to sign in. Turn it on with: set guest-access enabled zone <zone> method terms")
 		return nil
 	}
 	if s.Error != nil {

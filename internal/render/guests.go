@@ -104,7 +104,7 @@ func (n *nft) guestChains(in []SignedIn) {
 	}
 	n.line("  }")
 	n.waiting("guest_forward", "meta l4proto tcp reject with tcp reset", "reject with icmpx type admin-prohibited")
-	n.waiting("guest_page", fmt.Sprintf("redirect to :%d", model.GuestPort))
+	n.waiting("guest_page", fmt.Sprintf("meta l4proto tcp redirect to :%d", model.GuestPort))
 	if model.Decrypts(n.c) {
 		// They must not get further through the proxy that decrypts.
 		n.waiting("guest_decrypt", "accept")
