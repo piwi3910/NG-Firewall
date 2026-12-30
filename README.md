@@ -19,7 +19,7 @@ ISO for both processors. Write it to a USB stick or start a virtual machine with
 it. **It erases the disk you choose.** Installing needs no internet.
 
 1. The machine needs UEFI or BIOS (amd64), two network ports, 2 GB of memory and
-   an 8 GB disk.
+   an 8 GB disk. Installing updates needs a 16 GB disk.
 2. The first port faces the internet and uses DHCP. The second serves
    192.168.1.0/24. With one port, that port is the inside.
 3. After the restart the screen shows the address of the web interface and a
@@ -95,6 +95,41 @@ Somebody from outside can sign in when the configuration has a user for them
 (same mail address, or for LDAP and RADIUS the same name and no password), or a
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
+
+## Assistant
+
+An outside language model can explain the firewall, look for problems in the
+configuration and the logs, and propose fixes. It is off until you turn it on.
+It needs a key for the Claude API, which you pay for:
+
+```
+fw# set assistant enabled api-key <key>
+fw# commit
+fw> assistant check
+fw> assistant ask "Why can the TV not reach the NAS?"
+fw> assistant apply 1
+fw> confirm
+```
+
+- **It only reads.** A fix is a proposal until an administrator applies it. The
+  list of changes and the warnings come from the firewall, not from the model, and
+  applying does exactly that or nothing. Unless you say otherwise, it goes back by
+  itself when nobody confirms it within 5 minutes.
+- **It cannot be talked into more.** Outsiders can write text into logs and host
+  names to mislead it. So it has no function that changes something, and a proposal
+  about users, groups, devices, sign-in, secrets, webhooks, decryption, containers,
+  telemetry, the SSH bastion, central management or the assistant itself is refused. A
+  misled model can still propose something unwise, so read the changes.
+- **What leaves the firewall:** your questions and the parts of the configuration,
+  status and logs that it asks for, each listed in the conversation. That includes
+  addresses and names. Stored passwords and keys are replaced first, and so is what
+  looks like one in a log. `without-logs` keeps the logs and the audit record here.
+- `check-hours 24` looks for problems every day and reports an event when it finds
+  some. `daily-tokens` limits the cost.
+
+Only administrators can use it. Conversations are kept in memory and are gone
+after a restart. It works with one Claude model at a time, `claude-opus-5-6` unless
+you set another.
 
 ## Central management
 
@@ -269,6 +304,7 @@ can use them.
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
+| Updates, and which system starts | `internal/update`, `cmd/ngfw-update` |
 | Web interface | `web` |
 | Kubernetes operator | `operator` |
 | Debian package and ISO | `packaging`, `iso` |
@@ -502,6 +538,45 @@ fw> show telemetry
 
 A destination that is away never slows the firewall down. Entries wait in memory,
 up to a limit, and `show telemetry` counts what was lost.
+
+## Updates
+
+An update is one signed file with our packages, the kernel and everything else of
+Debian that a firewall has. Upload it on the page Updates, or let the firewall find
+the latest release. It looks once a day and installs nothing without you:
+
+```
+fw> update check
+fw> update install                    # what was found online
+fw> update install /root/new.update   # or a file, which needs no internet
+fw> show updates
+fw> update start 0.2.0                # restart into it
+```
+
+The new version is installed in a copy of the system, so the running one is not
+touched and traffic goes on. After the restart, the new version is on trial. It
+stays once everything that worked before works again: the control service, the web
+interface, the configuration, interfaces with their addresses, services and
+modules. Otherwise the firewall restarts again after at most 10 minutes, and the
+old version is back with its configuration. A new version that hangs is restarted
+by a watchdog after 15 minutes. If it hangs before Linux itself runs, switch the
+machine off and on, and the old version starts.
+
+The version before stays on the disk. Go back to it with `update start`, or choose
+it in the boot menu. It uses the configuration of today, or the one it had last if
+it cannot read that. Logs, recordings and the data of containers are shared by all
+versions. The root password and other changes made by hand in `/etc` belong to one
+version.
+
+A slow machine can get more time: write the seconds for a trial to
+`/etc/ngfw/trial-seconds`. Kernel arguments go in `/etc/ngfw/cmdline`, followed by
+`/usr/lib/ngfw/ngfw-update entry`.
+
+Pushing a tag such as `0.2.0` publishes a release, once all tests passed. Releases
+and builds from `main` are signed with the repository secret `UPDATE_KEY`, made with
+`ngfw-update key`. A firewall accepts the key of the build it was installed from, so
+losing that key means installing from an ISO again. Other builds use a key that
+nobody keeps.
 
 ## Development
 

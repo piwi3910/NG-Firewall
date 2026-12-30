@@ -7,12 +7,14 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/piwi3910/NG-Firewall/internal/seal"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -42,6 +44,17 @@ func (e *Engine) writeFile(c model.Config) error {
 		return err
 	}
 	return store.Write(e.path(ConfigFile), []byte(fileHeader+text), 0o600)
+}
+
+// CheckFile says whether this version understands the configuration in dir. It
+// changes nothing.
+func CheckFile(dir string) error {
+	key, err := seal.Load(filepath.Join(dir, "secret.key"))
+	if err != nil {
+		return err
+	}
+	_, err = (&Engine{dir: dir, key: key}).readFile()
+	return err
 }
 
 // readFile also makes missing keys, so the file has to be written afterwards.

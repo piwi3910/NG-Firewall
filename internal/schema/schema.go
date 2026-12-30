@@ -141,6 +141,7 @@ func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
 			n.Kind = List
 			n.Type = text(item, "type")
 			n.Enum = list(item, "enum")
+			n.Secret = text(item, "format") == "password"
 		}
 	default:
 		n.Kind = Leaf

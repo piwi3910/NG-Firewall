@@ -116,10 +116,23 @@ is a module of its own that follows it.
 New Debian packages go in `Depends` in `packaging/build-deb.sh`. The ISO picks
 them up from there. Installing must work without internet.
 
+An update installs the package in a copy of the system that does not run, without
+network and disks. Maintainer scripts must work there: check for
+`/run/systemd/system` before talking to systemd. After an undone update an older
+version runs again, so everything outside `/var/lib/ngfw` goes back too. Data of the
+user that must not go back, such as recordings, gets an entry in `shared` in
+`internal/update/disk.go`.
+
 ## 4. State: `api/openapi.yaml` and `internal/server/<feature>.go`
 
 What is happening now, such as connected peers, is a `GET` below `/status`. It is
 never part of the configuration. Add a `show` command in `internal/cli`.
+
+If the assistant should be able to look at it, add it to `UseAssistant` in
+`internal/server/assistant.go`. The assistant may only propose changes to the
+parts listed in `changeable` in `internal/assistant/propose.go`. Leave out what
+decides who manages the firewall or where secrets go. Never give the assistant a
+function that changes or sends something.
 
 ## 5. Web interface: `web/src/pages/<feature>.tsx`
 

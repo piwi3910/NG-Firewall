@@ -2,19 +2,22 @@
 # Hands the network of this machine to NG Firewall. The installer runs it.
 # On an existing Debian it replaces the network setup at the next start.
 set -e
-if [ "$1" != "--yes" ]; then
+# With --services it only settles which services start. An update does that,
+# because Debian enables the services of new packages.
+if [ "$1" != "--yes" ] && [ "$1" != "--services" ]; then
 	echo "This replaces the network setup of this machine. Run: $0 --yes" >&2
 	exit 1
 fi
 for unit in networking NetworkManager systemd-resolved nftables dnsmasq unbound igmpproxy strongswan haproxy snmpd conntrackd frr; do
 	systemctl disable "$unit.service" 2>/dev/null || true
 done
+systemctl enable systemd-networkd.service ngfw-boot.service ngfw-trial.service ngfw-rules.service ngfwd.service
+systemctl disable systemd-networkd-wait-online.service 2>/dev/null || true
+if [ "$1" = "--services" ]; then exit 0; fi
 if [ -f /etc/network/interfaces ]; then
 	mv /etc/network/interfaces /etc/network/interfaces.before-ngfw
 	printf '# NG Firewall manages the network.\nauto lo\niface lo inet loopback\n' >/etc/network/interfaces
 fi
-systemctl enable systemd-networkd.service ngfw-rules.service ngfwd.service
-systemctl disable systemd-networkd-wait-online.service 2>/dev/null || true
 rm -f /etc/resolv.conf
 echo 'nameserver 127.0.0.1' >/etc/resolv.conf
 echo "Done. Restart the machine to start NG Firewall."

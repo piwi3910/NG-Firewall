@@ -1,0 +1,290 @@
+package update
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/piwi3910/NG-Firewall/internal/store"
+)
+
+// GRUB decides which system starts, and notes that it tried a new one before
+// it hands over. It can write to a file on ext4, but not on Btrfs, so its files
+// are on the partition of the configuration. Variables in its environment:
+//
+//	good   the system to start
+//	trial  the system to start once instead
+//	tried  1 when that start has happened
+const (
+	envGood, envTrial, envTried = "good", "trial", "tried"
+	envHeader                   = "# GRUB Environment Block\n"
+	envSize                     = 1024
+)
+
+// A trial has this many seconds before the kernel restarts the machine,
+// whatever hangs. The health check gives up earlier. A slow machine can have
+// another number in the file.
+const (
+	trialSeconds     = 900
+	trialSecondsFile = "/etc/ngfw/trial-seconds"
+)
+
+func secondsForTrial() int {
+	b, _ := os.ReadFile(trialSecondsFile)
+	if n, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && n >= 60 && n <= 65535 {
+		return n
+	}
+	return trialSeconds
+}
+
+type grubEnv map[string]string
+
+func parseEnv(b []byte) grubEnv {
+	e := grubEnv{}
+	for l := range strings.Lines(string(b)) {
+		if k, v, ok := strings.Cut(strings.TrimRight(l, "\n"), "="); ok && !strings.HasPrefix(l, "#") {
+			e[k] = v
+		}
+	}
+	return e
+}
+
+func (e grubEnv) bytes() ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteString(envHeader)
+	keys := make([]string, 0, len(e))
+	for k := range e {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		if e[k] != "" {
+			fmt.Fprintf(&b, "%s=%s\n", k, e[k])
+		}
+	}
+	if b.Len() > envSize {
+		return nil, errors.New("the environment of the boot loader is full")
+	}
+	return append(b.Bytes(), bytes.Repeat([]byte("#"), envSize-b.Len())...), nil
+}
+
+func readEnv() (grubEnv, error) {
+	b, err := os.ReadFile(filepath.Join(grubDir, "grubenv"))
+	return parseEnv(b), err
+}
+
+func (e grubEnv) save() error {
+	b, err := e.bytes()
+	if err != nil {
+		return err
+	}
+	if err := store.Write(filepath.Join(grubDir, "grubenv"), b, 0o600); err != nil {
+		return err
+	}
+	return settle(grubDir)
+}
+
+// settle writes everything of the file system with path to its final place. The
+// boot loader cannot read what is only in the journal.
+func settle(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if err := unix.Syncfs(int(f.Fd())); err != nil {
+		return err
+	}
+	const freeze, thaw = 0xC0045877, 0xC0045878
+	if err := unix.IoctlSetInt(int(f.Fd()), freeze, 0); err != nil {
+		return fmt.Errorf("flushing the journal: %w", err)
+	}
+	return unix.IoctlSetInt(int(f.Fd()), thaw, 0)
+}
+
+const menuHead = `# Written by ngfw-update. Each system has its kernel in /boot/ngfw.cfg.
+insmod part_gpt
+insmod part_msdos
+insmod ext2
+insmod btrfs
+insmod loadenv
+insmod search_fs_uuid
+insmod linux
+insmod gzio
+if [ "$grub_platform" = efi ]; then insmod all_video; fi
+%s
+search --no-floppy --fs-uuid --set=disk %s
+good=%s
+load_env good trial tried
+timeout=3
+default="$good"
+fallback=0
+# A new system starts once. Without the note that it did, it does not start.
+if [ -n "$trial" -a "$tried" != 1 ]; then
+	tried=1
+	if save_env tried; then
+		default="$trial"
+		fallback="$good"
+		on_trial="$trial"
+	fi
+fi
+function start_system {
+	system="$1"
+	extra=
+	if [ "$system" = "$on_trial" ]; then
+		extra="ngfw.trial=%d panic=30 oops=panic softlockup_panic=1"
+	fi
+	source ($disk)/$system/boot/ngfw.cfg
+}
+`
+
+// menu returns the boot menu. The first entry is the running system.
+func menu(diskID, running, serial string, systems []System) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, menuHead, serial, diskID, running, secondsForTrial())
+	sorted := slices.Clone(systems)
+	slices.SortStableFunc(sorted, func(a, b System) int {
+		if a.Name == running {
+			return -1
+		} else if b.Name == running {
+			return 1
+		}
+		return b.Installed.Compare(a.Installed)
+	})
+	for _, s := range sorted {
+		note := ""
+		if s.Failed {
+			note = " (did not work)"
+		}
+		fmt.Fprintf(&b, "menuentry 'NG Firewall %s%s' --id '%s' {\n\tstart_system '%s'\n}\n", s.Version, note, s.Name, s.Name)
+	}
+	return b.String()
+}
+
+var serialRE = regexp.MustCompile(`console=ttyS([0-9]),([0-9]+)`)
+
+// serialMenu shows the menu on the serial console that the kernel uses. UEFI
+// firmware does that itself.
+func serialMenu(cmdline string) string {
+	m := serialRE.FindStringSubmatch(cmdline)
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf("if [ \"$grub_platform\" = pc ]; then\n\tinsmod serial\n\tserial --unit=%s --speed=%s\n\tterminal_input console serial\n\tterminal_output console serial\nfi", m[1], m[2])
+}
+
+func writeMenu(r root, systems []System) error {
+	cmdline, _ := os.ReadFile(cmdlineFile)
+	if err := store.Write(filepath.Join(grubDir, "grub.cfg"), []byte(menu(r.id, r.system, serialMenu(string(cmdline)), systems)), 0o600); err != nil {
+		return err
+	}
+	return settle(grubDir)
+}
+
+// cmdlineFile has the kernel arguments of this machine.
+const cmdlineFile = "/etc/ngfw/cmdline"
+
+// Entry writes how the boot loader starts the system it runs in. The kernel
+// arguments that name the disk come from /etc/fstab, because this also runs
+// where the disk is not visible.
+func Entry() error {
+	fstab, err := os.ReadFile("/etc/fstab")
+	if err != nil {
+		return err
+	}
+	id := rootID(string(fstab))
+	if id == "" {
+		return errors.New("/etc/fstab does not name the root file system by its UUID")
+	}
+	kernel, err := newestKernel("/boot")
+	if err != nil {
+		return err
+	}
+	cmdline, err := os.ReadFile(cmdlineFile)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	_, dtb := os.Stat("/boot/ngfw.dtb")
+	if err := store.Write("/boot/ngfw.cfg", []byte(entry(id, kernel, string(cmdline), dtb == nil)), 0o644); err != nil {
+		return err
+	}
+	unix.Sync()
+	return nil
+}
+
+func entry(id, kernel, cmdline string, deviceTree bool) string {
+	var b strings.Builder
+	b.WriteString("# Written by ngfw-update, for the boot loader. Kernel arguments: " + cmdlineFile + "\n")
+	fmt.Fprintf(&b, "linux ($disk)/$system/boot/vmlinuz-%s root=UUID=%s rootflags=subvol=$system ro %s $extra\n", kernel, id, strings.Join(strings.Fields(cmdline), " "))
+	fmt.Fprintf(&b, "initrd ($disk)/$system/boot/initrd.img-%s\n", kernel)
+	if deviceTree {
+		b.WriteString("devicetree ($disk)/$system/boot/ngfw.dtb\n")
+	}
+	return b.String()
+}
+
+// newestKernel returns the version of the newest kernel that can start.
+func newestKernel(dir string) (string, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "vmlinuz-*"))
+	if err != nil {
+		return "", err
+	}
+	best := ""
+	for _, f := range files {
+		v := strings.TrimPrefix(filepath.Base(f), "vmlinuz-")
+		if _, err := os.Stat(filepath.Join(dir, "initrd.img-"+v)); err != nil {
+			continue
+		}
+		if best == "" || newer(v, best) {
+			best = v
+		}
+	}
+	if best == "" {
+		return "", errors.New("there is no kernel")
+	}
+	return best, nil
+}
+
+// newer compares versions the way Debian does.
+func newer(a, b string) bool {
+	return exec.Command("dpkg", "--compare-versions", a, "gt", b).Run() == nil
+}
+
+func rootID(fstab string) string {
+	for l := range strings.Lines(fstab) {
+		if f := strings.Fields(l); len(f) > 3 && f[1] == "/" {
+			if id, ok := strings.CutPrefix(f[0], "UUID="); ok {
+				return strings.Trim(id, `"`)
+			}
+		}
+	}
+	return ""
+}
+
+var subvolRE = regexp.MustCompile(`subvol=[^,\s]+`)
+
+// moveRoot makes fstab mount another system as the root.
+func moveRoot(fstab, system string) string {
+	var b strings.Builder
+	for l := range strings.Lines(fstab) {
+		if f := strings.Fields(l); len(f) > 3 && f[1] == "/" && !strings.HasPrefix(f[0], "#") {
+			if subvolRE.MatchString(l) {
+				l = subvolRE.ReplaceAllString(l, "subvol="+system)
+			} else {
+				f[3] += ",subvol=" + system
+				l = strings.Join(f, " ") + "\n"
+			}
+		}
+		b.WriteString(l)
+	}
+	return b.String()
+}
