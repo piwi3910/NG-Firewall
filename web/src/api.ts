@@ -10,12 +10,17 @@ export type Problem = Schemas["Problem"];
 export type Change = Schemas["Change"];
 export type Policy = Schemas["Policy"];
 export type Version = Schemas["Version"];
+export type Event = Schemas["Event"];
+export type ModuleState = Schemas["ModuleState"];
 
 /** The firewall that serves this page. Signing in and accounts are there. */
 export const home = createClient<paths>({ baseUrl: "/api/v1" });
 
+/** Where the API of the firewall is that the pages work on, for links and downloads. */
+export const base = scope.kind === "firewall" ? `/api/v1/central/firewalls/${encodeURIComponent(scope.name)}/api` : "/api/v1";
+
 /** The firewall that the pages work on. */
-export const client = scope.kind === "firewall" ? createClient<paths>({ baseUrl: `/api/v1/central/firewalls/${encodeURIComponent(scope.name)}/api` }) : home;
+export const client = scope.kind === "firewall" ? createClient<paths>({ baseUrl: base }) : home;
 
 export class ApiError extends Error {
   constructor(

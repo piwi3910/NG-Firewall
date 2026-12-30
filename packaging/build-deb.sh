@@ -8,22 +8,43 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw; do
-	dir=usr/bin; [ "$cmd" = ngfwd ] && dir=usr/sbin
+for cmd in ngfwd ngfw ngfw-bastion; do
+	case $cmd in
+	ngfwd) dir=usr/sbin ;;
+	ngfw) dir=usr/bin ;;
+	*) dir=usr/lib/ngfw ;;
+	esac
 	mkdir -p "$root/$dir"
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
 		-ldflags "-s -w -X main.version=$version" -o "$root/$dir/$cmd" "./cmd/$cmd"
 done
+# What a firewall has no use for stays out.
+omit=
+for t in ace appconnectors aws bird capture cli clientupdate cloud completion debugportmapper doctor drive kube \
+	linuxdnsfight networkmanager outboundproxy peerapiclient posture relayserver resolved serve ssh synology syspolicy \
+	systray taildrop tap tpm wakeonlan webbrowser webclient; do omit=$omit,ts_omit_$t; done
+mkdir -p "$root/usr/lib/ngfw"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C tailscale build -trimpath -buildvcs=false -tags "${omit#,}" \
+	-ldflags "-s -w" -o "$root/usr/lib/ngfw/tailscaled" tailscale.com/cmd/tailscaled
+install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" "$root/usr/share/doc/ngfw/tailscale.txt"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C cloudflared build -trimpath -buildvcs=false \
+	-ldflags "-s -w -X main.Version=ngfw-$version" -o "$root/usr/lib/ngfw/cloudflared" github.com/cloudflare/cloudflared/cmd/cloudflared
+install -Dm644 "$(go -C cloudflared list -m -f '{{.Dir}}' github.com/cloudflare/cloudflared)/LICENSE" "$root/usr/share/doc/ngfw/cloudflared.txt"
 install -d "$root/usr/share/ngfw" "$root/etc/ngfw" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/ngfw/web"
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
+install -Dm755 packaging/files/cloudflared-net "$root/usr/lib/ngfw/cloudflared-net"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
+install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/60-ngfw.conf"
 install -Dm644 packaging/files/modules.conf "$root/usr/lib/modules-load.d/ngfw.conf"
+install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/ngfw.conf"
+install -Dm644 packaging/files/sysusers.conf "$root/usr/lib/sysusers.d/ngfw.conf"
 install -Dm644 api/openapi.yaml "$root/usr/share/doc/ngfw/openapi.yaml"
 install -Dm644 LICENSE "$root/usr/share/doc/ngfw/copyright"
+install -Dm644 packaging/files/strongswan.conf "$root/etc/strongswan.d/ngfw.conf"
 ln -s /var/lib/ngfw/ngfw.conf "$root/etc/ngfw/ngfw.conf"
 mkdir "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<CONTROL
@@ -34,12 +55,13 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, iproute2, udev, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), dbus, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
  Runs a Debian machine as a firewall: zones, policies, shared address objects,
- NAT, VLANs, bridges, PPPoE, DHCP, DNS, time, reverse proxy and certificates.
+ NAT, VPN, VLANs, bridges, tunnels, PPPoE, routing protocols, DHCP, DNS, time,
+ reverse proxy and certificates.
  .
  Installing the package changes nothing on the network of the machine until
  /usr/lib/ngfw/take-over is run.
@@ -47,11 +69,16 @@ CONTROL
 cat >"$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
+if [ "$1" = configure ]; then
+	systemd-sysusers ngfw.conf
+fi
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
-	# Ours runs as ngfw-proxy, only when something is published.
+	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		systemctl disable --now haproxy.service || true
+		for unit in haproxy unbound igmpproxy; do
+			systemctl disable --now "$unit.service" || true
+		done
 	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service

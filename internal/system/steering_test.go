@@ -32,7 +32,7 @@ func TestSteer(t *testing.T) {
 	port("one", "rx-0")
 	port("many", "rx-0", "rx-1")
 	port("dsl", "rx-0", "rx-1")
-	r := render.Rendered{Ports: []string{"one", "many", "dsl", "gone"}, PPPoEPorts: map[string]bool{"dsl": true}}
+	r := render.Rendered{Physical: []string{"one", "many", "dsl", "gone"}, PPPoEPorts: map[string]bool{"dsl": true}}
 	if err := steer(r, sys, 2); err != nil {
 		t.Fatal(err)
 	}

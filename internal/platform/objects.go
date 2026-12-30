@@ -1,0 +1,197 @@
+package platform
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"net/netip"
+	"os"
+	"path"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+// Our modules are in a namespace of their own. Nothing in the configuration
+// can name it, and only ngfwd and root on the firewall have access to
+// Kubernetes at all.
+const (
+	SystemNamespace = "ngfw-system"
+	UserNamespace   = "containers"
+	managedBy       = "app.kubernetes.io/managed-by"
+	appLabel        = "app.kubernetes.io/name"
+	owner           = "ngfwd"
+	hashNote        = "ngfw.local/configuration"
+)
+
+type object = map[string]any
+
+func meta(name, namespace string) object {
+	m := object{"name": name, "labels": object{managedBy: owner, appLabel: name}}
+	if namespace != "" {
+		m["namespace"] = namespace
+	}
+	return m
+}
+
+// base are the objects that everything else needs.
+func base() []object {
+	return []object{
+		{"apiVersion": "v1", "kind": "Namespace", "metadata": meta(SystemNamespace, "")},
+		{"apiVersion": "v1", "kind": "Namespace", "metadata": meta(UserNamespace, "")},
+		{"apiVersion": "scheduling.k8s.io/v1", "kind": "PriorityClass", "metadata": meta("ngfw-module", ""), "value": 1000000,
+			"description": "Modules of the firewall stay when memory runs out, user containers go first"},
+	}
+}
+
+// fileHash changes when one of the files does, so that a container that only
+// reads them at its start is replaced.
+func fileHash(paths ...string) string {
+	h := sha256.New()
+	for _, p := range paths {
+		b, _ := os.ReadFile(p)
+		fmt.Fprintf(h, "%s %d\n", p, len(b))
+		h.Write(b)
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))[:16]
+}
+
+// workload runs one copy of pod. extra changes when the pod has to be replaced
+// for a reason that its own description does not show.
+func workload(kind, name, namespace, extra string, spec object, pod object) object {
+	labels := object{appLabel: name, managedBy: owner}
+	b, _ := json.Marshal(pod)
+	hash := fmt.Sprintf("%x", sha256.Sum256(append(b, extra...)))[:16]
+	all := object{
+		"replicas": 1,
+		"selector": object{"matchLabels": object{appLabel: name}},
+		"template": object{
+			"metadata": object{"labels": labels, "annotations": object{hashNote: hash}},
+			"spec":     pod,
+		},
+	}
+	for k, v := range spec {
+		all[k] = v
+	}
+	return object{"apiVersion": "apps/v1", "kind": kind, "metadata": meta(name, namespace), "spec": all}
+}
+
+// always lets a container run while Kubernetes has doubts about the machine.
+var always = []object{{"operator": "Exists"}}
+
+func ips(m api.IpsMode, image string) object {
+	config := render.IpsConfigFile(m)
+	mount := func(name, p string, readOnly bool) object {
+		return object{"name": name, "mountPath": p, "readOnly": readOnly}
+	}
+	host := func(name, p, kind string) object {
+		return object{"name": name, "hostPath": object{"path": p, "type": kind}}
+	}
+	return workload("Deployment", "ips-"+string(m), SystemNamespace, fileHash(config), object{
+		// Only one engine can read from a queue.
+		"strategy": object{"type": "Recreate"},
+	}, object{
+		"hostNetwork":                   true,
+		"automountServiceAccountToken":  false,
+		"enableServiceLinks":            false,
+		"priorityClassName":             "ngfw-module",
+		"tolerations":                   always,
+		"terminationGracePeriodSeconds": 10,
+		"containers": []object{{
+			"name":            "suricata",
+			"image":           image,
+			"imagePullPolicy": "Never",
+			"args":            render.IpsArguments(m),
+			"resources":       object{"requests": object{"memory": "64Mi", "cpu": "10m"}},
+			"securityContext": object{
+				"readOnlyRootFilesystem":   true,
+				"allowPrivilegeEscalation": false,
+				"capabilities":             object{"drop": []string{"ALL"}, "add": []string{"NET_ADMIN"}},
+				"seccompProfile":           object{"type": "RuntimeDefault"},
+			},
+			"volumeMounts": []object{mount("config", config, true), mount("rules", render.IpsRulesDir, true), mount("run", render.IpsRunDir, false)},
+		}},
+		"volumes": []object{host("config", config, "File"), host("rules", render.IpsRulesDir, "Directory"), host("run", render.IpsRunDir, "Directory")},
+	})
+}
+
+// userContainer runs a container of the user. Its root is an unprivileged user
+// on the firewall, and it has no way to reach Kubernetes.
+func userContainer(c model.Config, x api.Container) object {
+	env := []object{}
+	if x.Environment != nil {
+		for _, e := range *x.Environment {
+			env = append(env, object{"name": e.Name, "value": e.Value})
+		}
+	}
+	volumes, mounts := []object{}, []object{}
+	for i, d := range model.List(x.Volumes) {
+		name := fmt.Sprintf("volume-%d", i)
+		dir := path.Join(render.VolumesDir, x.Name, strings.ReplaceAll(strings.Trim(d, "/"), "/", "_"))
+		volumes = append(volumes, object{"name": name, "hostPath": object{"path": dir, "type": "DirectoryOrCreate"}})
+		mounts = append(mounts, object{"name": name, "mountPath": d})
+	}
+	container := object{
+		"name":         x.Name,
+		"image":        x.Image,
+		"env":          env,
+		"volumeMounts": mounts,
+		"securityContext": object{
+			"privileged":     false,
+			"seccompProfile": object{"type": "RuntimeDefault"},
+			// Without it, a container cannot pretend to be another device.
+			"capabilities": object{"drop": []string{"NET_RAW"}},
+		},
+	}
+	if l := model.List(x.Arguments); len(l) > 0 {
+		// Kubernetes replaces $(NAME) in arguments, others do not.
+		args := make([]string, len(l))
+		for i, a := range l {
+			args[i] = strings.ReplaceAll(a, "$(", "$$(")
+		}
+		container["args"] = args
+	}
+	if x.MemoryMb != nil {
+		m := fmt.Sprintf("%dMi", *x.MemoryMb)
+		container["resources"] = object{"limits": object{"memory": m}, "requests": object{"memory": "16Mi"}}
+	}
+	gateway := ""
+	where := ""
+	if n, ok := model.ContainerNetwork(c, x); ok {
+		gateway = n.Addr().String()
+		a, _ := netip.ParseAddr(x.Address)
+		where = fmt.Sprintf("%s %s %s", x.Interface, netip.PrefixFrom(a, n.Bits()), gateway)
+	}
+	return workload("StatefulSet", x.Name, UserNamespace, where, object{
+		"serviceName": x.Name,
+		// The manager removes a pod that is out of date. Kubernetes itself would
+		// wait forever for a pod that never became ready.
+		"updateStrategy":      object{"type": "OnDelete"},
+		"podManagementPolicy": "Parallel",
+	}, object{
+		"hostUsers":                    false,
+		"automountServiceAccountToken": false,
+		"enableServiceLinks":           false,
+		"tolerations":                  always,
+		"dnsPolicy":                    "None",
+		"dnsConfig":                    object{"nameservers": []string{gateway}},
+		"containers":                   []object{container},
+		"volumes":                      volumes,
+	})
+}
+
+// workloads lists what has to run for c. image finds the image of a module.
+func workloads(c model.Config, image func(module string) string) []object {
+	var out []object
+	for _, m := range model.IpsModes(c) {
+		out = append(out, ips(m, image("ips")))
+	}
+	for _, x := range model.Containers(c) {
+		if !model.Bool(x.Disabled) {
+			out = append(out, userContainer(c, x))
+		}
+	}
+	return out
+}

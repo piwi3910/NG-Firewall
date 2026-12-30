@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the installer ISO from Debian's own netinst ISO, our package and the
-# packages it needs. Runs in Debian 13 on the same architecture, as root:
+# Builds the installer ISO from Debian's own netinst ISO, our packages and what
+# they need. Runs in Debian 13 on the same architecture, as root:
 #   iso/build.sh VERSION
 # Needs: apt-utils ca-certificates curl debian-keyring gpgv xorriso
 set -euo pipefail
@@ -22,13 +22,15 @@ netinst=build/cache/$name
 echo "$sum  $netinst" | sha512sum -c
 
 # Everything our package needs, so installing works without internet.
-cp "build/ngfw_${version}_$arch.deb" "$work/packages/"
+debs=()
+for p in ngfw ngfw-platform ngfw-ips; do debs+=("./build/${p}_${version}_$arch.deb"); done
+cp "${debs[@]}" "$work/packages/"
 touch "$work/status"
 apt-get update -q
 apt-get install -y -q --download-only --no-install-recommends \
 	-o Dir::State::status="$PWD/$work/status" -o Dir::Cache::archives="$PWD/$work/packages" \
 	-o APT::Sandbox::User=root \
-	"./build/ngfw_${version}_$arch.deb" openssh-server
+	"${debs[@]}" openssh-server
 rm -rf "$work/packages/partial" "$work/packages/lock"
 (cd "$work/packages" && apt-ftparchive packages . >Packages)
 

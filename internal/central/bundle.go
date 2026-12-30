@@ -137,8 +137,10 @@ func (b Bundle) broken(c model.Config, placed []Placed) ([]api.Change, error) {
 // touchesAccess reports whether the bundle says who may do what.
 func (b Bundle) touchesAccess() bool {
 	for _, t := range []conf.Tree{b.Enforced, b.Defaults} {
-		if t["groups"] != nil || t["signIn"] != nil {
-			return true
+		for _, name := range model.AccessParts {
+			if t[name] != nil {
+				return true
+			}
 		}
 	}
 	return false

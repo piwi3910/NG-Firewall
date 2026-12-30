@@ -125,26 +125,38 @@ func (v *checker) monitoring() {
 		refs(v, actions, "action", s.Actions, p("actions"))
 	}
 
-	for _, r := range v.c.Routes {
-		p := func(f string) []string { return at("routes", r.Destination, f) }
-		mon, backup := Str(r.Monitor), Str(r.BackupGateway)
-		if (mon == "") != (backup == "") {
-			v.add(p("monitor"), "A monitor and a backup gateway only work together")
-			continue
+	for _, t := range RoutingTables(v.c) {
+		for _, r := range t.Routes {
+			v.backup(t.Vrf, r, monitors)
 		}
-		if mon == "" {
-			continue
+	}
+}
+
+// backup checks the monitor of a static route.
+func (v *checker) backup(vrf string, r api.Route, monitors map[string]api.Monitor) {
+	p := func(f string) []string {
+		if vrf != "" {
+			return at("vrfs", vrf, "routes", r.Destination, f)
 		}
-		ref(v, monitors, "monitor", mon, p("monitor"))
-		b, err := netip.ParseAddr(backup)
-		gw, gerr := netip.ParseAddr(r.Gateway)
-		switch {
-		case err != nil || b.Zone() != "" || b.Is4In6():
-			v.add(p("backupGateway"), "%q is not an IP address", backup)
-		case GatewayInterface(v.c, b) == "":
-			v.add(p("backupGateway"), "%s is not in the network of an interface with a static address", b)
-		case gerr == nil && (b == gw || b.Is4() != gw.Is4()):
-			v.add(p("backupGateway"), "Use another gateway of the same kind, IPv4 or IPv6")
-		}
+		return at("routes", r.Destination, f)
+	}
+	mon, backup := Str(r.Monitor), Str(r.BackupGateway)
+	if (mon == "") != (backup == "") {
+		v.add(p("monitor"), "A monitor and a backup gateway only work together")
+		return
+	}
+	if mon == "" {
+		return
+	}
+	ref(v, monitors, "monitor", mon, p("monitor"))
+	b, err := netip.ParseAddr(backup)
+	gw, gerr := netip.ParseAddr(r.Gateway)
+	switch {
+	case err != nil || b.Zone() != "" || b.Is4In6():
+		v.add(p("backupGateway"), "%q is not an IP address", backup)
+	case GatewayInterfaceIn(v.c, vrf, b) == "":
+		v.add(p("backupGateway"), "%s is not in the network of an interface with a static address", b)
+	case gerr == nil && (b == gw || b.Is4() != gw.Is4()):
+		v.add(p("backupGateway"), "Use another gateway of the same kind, IPv4 or IPv6")
 	}
 }

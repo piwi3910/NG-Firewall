@@ -1,0 +1,112 @@
+package model
+
+import (
+	"net/netip"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+var (
+	containerRE = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$`)
+	imageRE     = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[0-9a-f]{64})?$`)
+	settingRE   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,254}$`)
+)
+
+// PlatformInterface carries the address that Kubernetes uses on the firewall
+// itself. It is not connected to anything.
+const PlatformInterface = "ngfw-node"
+
+// Containers lists the containers of c.
+func Containers(c Config) []api.Container {
+	if c.Containers == nil {
+		return nil
+	}
+	return *c.Containers
+}
+
+// ContainerNetwork finds the network that a container is in.
+func ContainerNetwork(c Config, x api.Container) (netip.Prefix, bool) {
+	a, err := netip.ParseAddr(x.Address)
+	if err != nil || !a.Is4() {
+		return netip.Prefix{}, false
+	}
+	for _, i := range c.Interfaces {
+		if i.Name == x.Interface {
+			return DHCPNetwork(i, a)
+		}
+	}
+	return netip.Prefix{}, false
+}
+
+func (v *checker) containers() {
+	ifaces := map[string]api.Interface{}
+	for _, i := range v.c.Interfaces {
+		ifaces[i.Name] = i
+		if i.Name == PlatformInterface || strings.HasPrefix(i.Name, "ctr-") {
+			v.add(at("interfaces", i.Name), "%q is reserved", i.Name)
+		}
+	}
+	list := Containers(v.c)
+	keys(v, "containers", list, func(x api.Container) string { return x.Name }, containerRE,
+		"Use up to 31 small letters, digits and dashes, starting with a letter")
+	used := map[string]string{}
+	for _, x := range list {
+		p := func(f ...string) []string { return append(at("containers", x.Name), f...) }
+		if len(x.Image) > 255 || !imageRE.MatchString(x.Image) {
+			v.add(p("image"), "%q is not the name of an image, such as docker.io/library/nginx:1.29", x.Image)
+		}
+		i, ok := ifaces[x.Interface]
+		if ref(v, ifaces, "bridge", x.Interface, p("interface")); ok && i.Type != api.InterfaceTypeBridge {
+			v.add(p("interface"), "%s is not a bridge", x.Interface)
+		}
+		net, inNet := ContainerNetwork(v.c, x)
+		a, err := netip.ParseAddr(x.Address)
+		switch {
+		case err != nil || !a.Is4():
+			v.add(p("address"), "%q is not an IPv4 address", x.Address)
+		case !ok:
+		case !inNet:
+			v.add(p("address"), "%s is not in the network of %s", a, x.Interface)
+		case a == net.Addr():
+			v.add(p("address"), "%s is the address of the firewall", a)
+		case net.Bits() < 31 && (a == net.Masked().Addr() || !net.Contains(a.Next())):
+			v.add(p("address"), "%s is the network or broadcast address of its network", a)
+		}
+		if other, dup := used[x.Address]; dup {
+			v.add(p("address"), "%s is already used by %s", x.Address, other)
+		}
+		used[x.Address] = x.Name
+		for _, d := range v.c.Dhcp {
+			from, err1 := netip.ParseAddr(d.Start)
+			to, err2 := netip.ParseAddr(d.End)
+			if d.Interface == x.Interface && err == nil && err1 == nil && err2 == nil && !a.Less(from) && !to.Less(a) {
+				v.add(p("address"), "The DHCP server hands out %s. Choose an address outside %s to %s", a, from, to)
+			}
+		}
+		if x.Environment != nil {
+			seen := map[string]bool{}
+			for _, e := range *x.Environment {
+				if !settingRE.MatchString(e.Name) || seen[e.Name] {
+					v.add(p("environment", e.Name), "%q is not a valid name or is used twice", e.Name)
+				}
+				seen[e.Name] = true
+			}
+		}
+		for n, d := range List(x.Volumes) {
+			first, _, _ := strings.Cut(strings.TrimPrefix(d, "/"), "/")
+			if !path.IsAbs(d) || path.Clean(d) != d || d == "/" || strings.Contains(d, ":") || len(d) > 200 || slices.Contains([]string{"proc", "sys", "dev"}, first) {
+				v.add(p("volumes"), "%q cannot be a volume. Use a full path, such as /data", d)
+			}
+			if slices.Contains(List(x.Volumes)[:n], d) {
+				v.add(p("volumes"), "%q is listed twice", d)
+			}
+		}
+		if x.MemoryMb != nil && (*x.MemoryMb < 16 || *x.MemoryMb > 1<<20) {
+			v.add(p("memoryMb"), "Use at least 16 MB")
+		}
+	}
+}

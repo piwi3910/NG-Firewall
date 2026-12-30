@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, BadgeCheck, Boxes, Building2, Cable, CalendarClock, Clock, Globe, HeartPulse, KeyRound, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -11,13 +11,22 @@ import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
+import { Bastion } from "./pages/bastion";
+import { Alerts } from "./pages/alerts";
 import { History } from "./pages/history";
+import { Ips } from "./pages/ips";
+import { Log } from "./pages/log";
+import { Containers, Modules } from "./pages/modules";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
+import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { Certificates, PublishedServices } from "./pages/publish";
+import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { scope } from "./scope";
+import { LiveTraffic, Troubleshoot } from "./pages/tools";
+import { Vpn } from "./pages/vpn";
 import { applyTheme, useTheme } from "./theme";
 import { Button, IconButton, PageHead } from "./ui";
 
@@ -27,18 +36,33 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat />, share: true },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true },
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true },
+  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true },
+  { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates /> },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true },
+  { to: "/policy-routes", label: "Policy routes", icon: Split, page: <PolicyRoutes />, share: true },
+  { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols /> },
+  { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
+  { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },
+  { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping /> },
+  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns /> },
+  { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery /> },
+  { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Diagnosis" },
+  { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot /> },
+  { to: "/alerts", label: "Alerts", icon: Bell, page: <Alerts />, share: true },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true },
+  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, group: "Services" },
+  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules /> },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true },
+  { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },

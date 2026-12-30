@@ -1,0 +1,14 @@
+[Unit]
+Description=IPsec tunnels of NG Firewall
+After=systemd-networkd.service network.target
+Conflicts=strongswan.service
+
+[Service]
+Type=notify
+ExecStart=/usr/sbin/charon-systemd
+ExecStartPost=/usr/sbin/swanctl --load-all --noprompt
+Restart=always
+RestartSec=2
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes

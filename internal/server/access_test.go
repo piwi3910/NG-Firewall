@@ -71,6 +71,13 @@ func TestRoles(t *testing.T) {
 	net.do("DELETE", "/config/draft", eye, "", 403)
 	net.do("POST", "/objects/dyn/entries", eye, `{"add":["1.1.1.1"]}`, 403)
 	net.do("GET", "/audit", op, "", 403)
+	// Recordings can hold private data. Asking about policies only reads.
+	net.do("GET", "/tools/capture?interface=none", op, "", 403)
+	net.do("GET", "/tools/capture?interface=none", admin, "", 422)
+	net.do("POST", "/tools/policy-test", eye, `{"source":"x","destination":"y","protocol":"tcp"}`, 422)
+	net.do("POST", "/tools/policy-test", vpn, `{"source":"x","destination":"y","protocol":"tcp"}`, 403)
+	net.do("POST", "/tools/alert-test", eye, `{"name":"x"}`, 403)
+	net.do("GET", "/status/connections", vpn, "", 403)
 	net.do("POST", "/users/admin/password", op, `{"password":"taken over now"}`, 403)
 	net.do("POST", "/users/admin/tokens", op, `{"name":"x"}`, 403)
 
@@ -139,16 +146,17 @@ func TestCredentialsStayAfterRollback(t *testing.T) {
 
 func TestTwoFactor(t *testing.T) {
 	_, net, _, admin := ready(t)
+	now := time.Now() // once, because a new code starts every 30 seconds
 	secret := net.do("POST", "/two-factor", admin, "", 200)["secret"].(string)
 	net.do("PUT", "/two-factor", admin, `{"code":"000000"}`, 401)
-	codes := net.do("PUT", "/two-factor", admin, `{"code":"`+passwd.Code(secret, time.Now())+`"}`, 200)["codes"].([]any)
+	codes := net.do("PUT", "/two-factor", admin, `{"code":"`+passwd.Code(secret, now)+`"}`, 200)["codes"].([]any)
 	r := net.do("POST", "/session", "", `{"username":"admin","password":"`+pw+`"}`, 401)
 	if r["reason"] != "code-needed" {
 		t.Errorf("answer %v", r)
 	}
 	// The code that turned it on is used up. The next one works once.
-	net.signIn("admin", pw, `,"code":"`+passwd.Code(secret, time.Now())+`"`, 401)
-	next := `,"code":"` + passwd.Code(secret, time.Now().Add(30*time.Second)) + `"`
+	net.signIn("admin", pw, `,"code":"`+passwd.Code(secret, now)+`"`, 401)
+	next := `,"code":"` + passwd.Code(secret, now.Add(30*time.Second)) + `"`
 	net.signIn("admin", pw, next, 200)
 	net.signIn("admin", pw, next, 401)
 	recovery := fmt.Sprintf(`,"code":%q`, codes[0])
