@@ -63,7 +63,12 @@ func tunnel(i api.Interface) string {
 		}
 	case api.InterfaceTypeVxlan:
 		p("\n[VXLAN]\nVNI=%d\nDestinationPort=%d", model.Int(t.Id), or(t.Port, 4789))
-		ends()
+		if model.IsEvpn(i) {
+			// FRRouting tells the kernel where each device is.
+			p("Local=%s\nTTL=%d\nIndependent=yes\nMacLearning=no", model.Str(t.Local), or(t.Ttl, 64))
+		} else {
+			ends()
+		}
 	case api.InterfaceTypeGeneve:
 		p("\n[GENEVE]\nId=%d\nRemote=%s\nDestinationPort=%d\nTTL=%d", model.Int(t.Id), remote, or(t.Port, 6081), or(t.Ttl, 64))
 	case api.InterfaceTypeL2tp:
@@ -82,9 +87,12 @@ func tunnel(i api.Interface) string {
 
 // tunnelMtu is the size of packets for tunnels where Linux would not leave room
 // for the headers around them, so that every packet went out in two pieces.
-func tunnelMtu(i api.Interface) int {
+func tunnelMtu(c model.Config, i api.Interface) int {
 	if i.Type != api.InterfaceTypeVxlan && i.Type != api.InterfaceTypeGeneve {
 		return 0
+	}
+	if model.IsEvpn(i) {
+		return evpnMtu(c, i)
 	}
 	if remote, err := netip.ParseAddr(model.Str(model.TunnelOf(i).Remote)); err == nil && remote.Is6() {
 		return 1430

@@ -207,6 +207,7 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 	if model.Bool(b.Draft) {
 		c = s.engine.DraftConfig()
 	}
+	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
 	res, err := diag.Policy(c, s.engine.Contents(c), func(a netip.Addr) (diag.Hop, error) { return diag.Route(ctx, a) }, q)
 	if err != nil {
 		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))

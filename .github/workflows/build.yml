@@ -72,7 +72,8 @@ jobs:
             docker build -q --platform linux/$arch -f operator/Dockerfile --build-arg VERSION="$VERSION" -t ngfw-operator:$arch .
             docker save ngfw-operator:$arch | gzip > build/ngfw-operator-$arch.tar.gz
           done
-      - run: sudo python3 test/operator/run.py --ngfwd build/ngfwd --image ngfw-operator:amd64
+      # It takes a minute. When something hangs, this shows what, before the job is over and its log is lost.
+      - run: sudo timeout -s INT -k 30 480 python3 -u test/operator/run.py --ngfwd build/ngfwd --image ngfw-operator:amd64
       - uses: actions/upload-artifact@v7
         with: { name: ngfw-operator, path: build/ngfw-operator-*.tar.gz, compression-level: 0, retention-days: 14 }
 

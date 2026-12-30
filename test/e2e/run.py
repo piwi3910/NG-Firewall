@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end test of the firewall in network namespaces.
 
-Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, ssh, sshd and
-sshpass. It builds an
+Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, ssh, sshd,
+freeradius, eapol_test and sshpass. It builds an
 Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, haproxy and openssl. It builds an
 internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
@@ -234,6 +234,96 @@ def t_guest():
     assert not reaches("guest", "192.168.1.10") and not pings("guest", "192.168.1.10")
     m = {p["name"]: p["matches"] for p in api("GET", "/status/policies")}
     assert m["guest-web"] >= 1, m
+
+
+def echo():
+    # Answers every byte, so a test sees when a connection stops.
+    code = ("import socketserver\n"
+            "class H(socketserver.BaseRequestHandler):\n"
+            " def handle(self):\n"
+            "  while b := self.request.recv(100): self.request.sendall(b)\n"
+            "class S(socketserver.ThreadingTCPServer): allow_reuse_address=True; daemon_threads=True\n"
+            "S(('',5001),H).serve_forever()\n")
+    if not sh("ss -Hltn sport = :5001", "wan").stdout:
+        spawn([sys.executable, "-c", code], "wan", "guest-echo")
+        wait(lambda: sh("ss -Hltn sport = :5001", "wan").stdout, "the echo")
+
+
+def t_guest_login():
+    "guests get no further than a page until they accept, use a voucher or sign in"
+    before = api("GET", "/config/running")
+    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    page = "http://192.168.20.1:28006"
+    def curl(url, *form, more=""):
+        data = " ".join("--data-urlencode " + shlex.quote(f) for f in form)
+        return sh(f"curl -sS -m 5 {more} {data} {url}", "guest", check=False).stdout
+    echo()
+    def talk():
+        "a connection that says when it is open, and ends when nothing answers"
+        p = subprocess.Popen(["ip", "netns", "exec", "guest", sys.executable, "-c",
+            "import socket,time\ns=socket.create_connection(('203.0.113.1',5001),5)\ns.settimeout(4)\nfor n in range(10**6):\n s.sendall(b'x'); assert s.recv(1); n==20 and print('open',flush=True); time.sleep(.02)"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        assert p.stdout.readline() == "open\n"
+        return p
+    def captive():
+        return json.loads(curl(page + "/api"))["captive"]
+    def f(c):
+        c["policies"].append({"name": "guest-more", "from": "guest", "to": "outside", "action": "allow"})
+        c["addresses"].append({"name": "shop", "type": "static", "values": ["198.51.100.8"]})
+        c["guestAccess"] = {"enabled": True, "zones": ["guest"], "methods": ["terms", "voucher"], "terms": ["Be kind."], "allow": ["shop"], "hours": 1}
+    # A connection from before must not go on.
+    commit(lambda c: c["policies"].append({"name": "guest-more", "from": "guest", "to": "outside", "action": "allow"}))
+    old = talk()
+    commit(lambda c: (c["policies"].pop(), f(c)))
+    wait(lambda: captive() is True, "the page")
+    assert old.wait(15) != 0
+    try:
+        assert not reaches("guest", "203.0.113.1", 8080) and not pings("guest", "203.0.113.1") and not reaches("guest", "192.168.1.10", 8443)
+        assert reaches("guest", "198.51.100.8", 80), "an address that needs no sign-in"
+        assert reaches("lan", "203.0.113.1", 80), "the inside is no guest"
+        head = curl("http://203.0.113.1/generate_204", more="-i")
+        assert " 302 " in head and "Location: " + page + "/" in head and "Connection: close" in head, head
+        assert "Be kind." in curl(page + "/")
+        why = api("POST", "/tools/policy-test", {"source": "192.168.20.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 8080})
+        assert why["action"] == "deny" and "sign in" in why["reason"], why
+
+        curl(page + "/", "method=terms")
+        assert captive() is False and reaches("guest", "203.0.113.1", 8080) and reaches("guest", "203.0.113.1", 80)
+        assert not reaches("guest", "192.168.1.10", 80), "policies still decide"
+        d, = api("GET", "/status/guests")["devices"]
+        assert d["mac"] == mac and d["method"] == "terms" and "192.168.20.10" in d["addresses"], d
+
+        # New rules keep who signed in. Signing out ends open connections, also on the fast path.
+        commit(lambda c: c["policies"].append({"name": "another", "from": "guest", "to": "outside", "action": "allow"}))
+        assert reaches("guest", "203.0.113.1", 8080)
+        now = talk()
+        api("DELETE", f"/status/guests/devices/{mac}")
+        assert now.wait(15) != 0
+        assert captive() is True and not reaches("guest", "203.0.113.1", 8080)
+
+        v, = api("POST", "/status/guests/vouchers", {"hours": 2, "description": "Room 1"})
+        assert "not correct" in curl(page + "/", "method=voucher", "voucher=AAAAA-AAAAA")
+        curl(page + "/", "method=voucher", "voucher=" + v["code"].lower().replace("-", " "))
+        assert captive() is False and reaches("guest", "203.0.113.1", 8080)
+        assert api("GET", "/status/guests/vouchers")[0]["used"] == 1
+        api("DELETE", "/status/guests/vouchers/" + v["code"])
+        wait(lambda: captive() is True and not reaches("guest", "203.0.113.1", 8080), "the end of the voucher")
+
+        # The kernel lets nobody through after the time is over.
+        curl(page + "/", "method=terms")
+        def over():
+            # The firewall writes its own list again now and then after a commit.
+            sh(f"nft 'delete element inet ngfw guests {{ {mac} }}; add element inet ngfw guests {{ {mac} timeout 1s }}'", "fw", check=False)
+            time.sleep(1.5)
+            return not reaches("guest", "203.0.113.1", 8080)
+        wait(over, "the end of the time in the kernel")
+    finally:
+        def undo(c):
+            for k in ("policies", "addresses"):
+                c[k] = before[k]
+            c.pop("guestAccess", None)
+        commit(undo)
+    assert reaches("guest", "203.0.113.1", 80), "all is as before"
+    wait(lambda: not sh("ss -Hltn sport = :28006", "fw").stdout, "the page to stop")
 
 
 def t_manage():
@@ -941,6 +1031,11 @@ def t_cluster():
         assert reaches("pc1", "192.168.60.1", 443), "the firewall cannot be managed"
         assert not reaches("pc1", "192.168.60.1", 8445), "the port for members is open to all"
 
+        code = api("POST", "/status/guests/vouchers", {}, run="run-m1")[0]["code"]
+        wait(lambda: [v["code"] for v in api("GET", "/status/guests/vouchers", run="run-m2")] == [code], "the voucher on the other member")
+        api("DELETE", "/status/guests/vouchers/" + code, run="run-m2")
+        wait(lambda: api("GET", "/status/guests/vouchers", run="run-m1") == [], "the voucher to go on both")
+
         # A policy forbids new connections, so only a known one goes on.
         talk = Talk("pc1", "198.51.100.7", 7000)
         commit(lambda c: c["policies"].insert(0, {"name": "no-echo", "from": "inside", "to": "outside", "services": ["echo"], "action": "deny"}), "run-m2")
@@ -1191,6 +1286,47 @@ def t_wireguard():
     sh(f"wg-quick down {conf}", "road")
     commit(lambda c: drop_tunnel(c, "wg0"))
     assert sh("ip link show wg0", "fw", check=False).returncode, "the interface is still there"
+
+
+def t_phones():
+    "a phone joins with one step, and a guest reaches only the internet until the end"
+    setup_road()
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    edit(lambda c: c["system"].update(hostname="not-yet"))  # somebody else is in the middle of something
+    now = api("GET", "/vpn/phones")
+    assert not now["ready"] and now["address"] == "203.0.113.2" and now["zone"] == "inside", now
+
+    def join(name, tunnel, **kw):
+        client = api("POST", "/vpn/phones", {"name": name, **kw})
+        own = named(api("GET", "/config/running")["interfaces"], tunnel)["addresses"][0]
+        sh(f"ip addr replace {own} dev {tunnel}", "fw"); sh(f"ip link set {tunnel} up", "fw")  # what networkd does
+        conf = f"{tmp}/{name}.conf"
+        assert f"DNS = {own[:-3]}\n" in client["config"], client
+        open(conf, "w").write("".join(l for l in client["config"].splitlines(True) if not l.startswith("DNS")))
+        sh(f"wg-quick up {conf}", "road")
+        return conf, client["address"].split("/")[0], own[:-3]
+    try:
+        conf, addr, gateway = join("anna-phone", "phones")
+        wait(lambda: reaches("road", "192.168.1.10"), "the phone at home", 20)
+        assert seen_as("road", "192.168.1.10", 80) == addr
+        assert seen_as("road", "203.0.113.1", 80) == "203.0.113.2", "the internet through the tunnel"
+        # No DNS service runs in this test. Refused means the rules let the question through.
+        assert "refused" in sh(f"dig +time=2 +tries=1 @{gateway} nas.home.arpa", "road", check=False).stdout, "names at home"
+        assert not reaches("road", "192.168.1.1", 443), "the web interface"
+        d = api("GET", "/config/draft")
+        assert [c["path"][0] for c in d["changes"]] == ["system"] and api("GET", "/config/running")["system"]["hostname"] != "not-yet", d["changes"]
+        sh(f"wg-quick down {conf}", "road")
+        end = time.time() + 45
+        conf, _, _ = join("visitor", "vpn-guests", reach="internet", expires=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(end)))
+        wait(lambda: reaches("road", "203.0.113.1"), "the internet for the guest", 20)
+        assert not reaches("road", "192.168.1.10"), "a guest inside"
+        wait(lambda: not reaches("road", "203.0.113.1"), "the end of the visit", 70)
+        assert time.time() >= end - 1, "too early"
+    finally:
+        for n in ("anna-phone", "visitor"):
+            sh(f"wg-quick down {tmp}/{n}.conf", "road", check=False)
+        commit(lambda c: (c.clear(), c.update(keep)))
+    assert sh("ip link show phones", "fw", check=False).returncode, "the tunnel is still there"
 
 
 def charon(ns, directory):
@@ -1879,6 +2015,116 @@ def nut(ns, state):
     return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
 
 
+def t_radius():
+    "people and devices join through the RADIUS server, get their VLAN, and policies know them"
+    secret, made = "test-secret-of-the-access-point", "visitor-password"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    mac = json.loads(sh("ip -j link show v20", "guest").stdout)[0]["address"]
+    server = []
+    def serve():
+        """Runs the server as its unit does, with the files of now."""
+        while server:
+            p = server.pop()
+            p.terminate(); p.wait()  # it has the ports
+        d = f"{tmp}/radius"
+        shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
+        unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
+        for l in unit.splitlines():
+            if l.startswith("LoadCredential="):
+                name, path = l.split("=", 1)[1].split(":")
+                shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
+        command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
+        server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
+        wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
+    open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
+    def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
+        conf = f"{tmp}/eapol.conf"
+        inner = "auth=MSCHAPV2" if method == "PEAP" else "auth=PAP"
+        open(conf, "w").write(f'''network={{
+ key_mgmt=WPA-EAP
+ eap={method}
+ identity="{name}"
+ anonymous_identity="anonymous"
+ password="{password}"
+ phase2="{inner}"
+ ca_cert="{tmp}/{ca}"
+ domain_match="radius.ngfw.internal"
+}}
+''')
+        r = sh(f"eapol_test -c {conf} -a {server} -s {secret} -M {mac} -t 5", ns, check=False)
+        return r.returncode == 0, r.stdout
+    status = lambda: api("GET", "/status/radius")
+    last = lambda: (status()["recent"] or [{}])[0]  # follows within seconds
+    def f(c):
+        c["users"].append({"name": "carla"})
+        c["radius"] = {"enabled": True, "from": ["inside"]}
+        c["radiusClients"] = [{"name": "ap", "address": "192.168.1.10", "secret": secret}]
+        c["networkAccounts"] = [{"name": "carla", "user": "carla", "password": "Grüße aus Dubai'", "vlan": 20}, {"name": "visitor", "password": made}]
+        c["devices"].append({"name": "label-printer", "macs": ["00:11:22:33:44:55"], "admit": True, "vlan": 30})
+        c["policies"].insert(0, {"name": "carla-inside", "from": "guest", "to": "inside", "users": ["carla"], "action": "allow"})
+    assert not status()["enabled"]
+    commit(f)
+    try:
+        assert made not in json.dumps(api("GET", "/config/running")), "the password shows"
+        serve()
+        sh("ping -c 1 -W 1 192.168.20.1", "guest", check=False)  # the firewall knows its address
+        assert not reaches("guest", "192.168.1.10"), "inside before joining"
+        for method in ("PEAP", "TTLS"):
+            ok, out = join("Grüße aus Dubai'", method=method)
+            assert ok, out[-3000:]
+            assert out.count("Value: 3230") == 1 and "Attribute 27 (Session-Timeout)" in out, out[-3000:]
+        wait(lambda: len(status()["recent"]) == 2 and last()["accepted"], "the answers to show")
+        x = wait(lambda: [x for x in status()["connected"] if x["addresses"]], "the address")[0]
+        assert x["mac"] == mac and x["user"] == "carla" and x["client"] == "ap" and x["vlan"] == 20 and "192.168.20.10" in x["addresses"], x
+        wait(lambda: reaches("guest", "192.168.1.10"), "the policy for carla", 10)
+
+        # What must not work, and why.
+        assert not join("wrong password")[0]
+        wait(lambda: last().get("reason") == "Wrong password", "the refusal")
+        assert not status()["connected"], status()
+        wait(lambda: not reaches("guest", "192.168.1.10", timeout=1), "carla to be forgotten", 10)
+        assert not join("x", name="nobody")[0]
+        wait(lambda: last().get("account") == "nobody", "the refusal")
+        assert last()["reason"] == "There is no account with this name", last()
+        sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out {tmp}/other-ca.pem -subj /CN=other -days 2")
+        assert not join("Grüße aus Dubai'", ca="other-ca.pem")[0]
+        wait(lambda: "certificate" in last().get("reason", ""), "the refusal")
+        assert not join("Grüße aus Dubai'", ns="guest", server="192.168.20.1")[0], "from another zone"
+
+        # A device without a password, as access points and switches ask.
+        def ask(name, ns="lan", kind="auth", more=""):
+            # Now and then radclient ends right after sending, without waiting
+            # for the answer, so it may ask again.
+            for _ in range(5):
+                r = sh(f"""sh -c 'echo "User-Name={name},User-Password={name},Calling-Station-Id={name}{more}" | radclient -r 1 -t 3 -x 192.168.1.1 {kind} {secret}'""", ns, check=False)
+                out = r.stdout + r.stderr
+                if "Received A" in out:
+                    break
+            return out
+        got = ask("00-11-22-33-44-55")
+        assert "Received Access-Accept" in got and 'Tunnel-Private-Group-Id:0 = "30"' in got, got
+        got = ask("001122334466")
+        assert "Received Access-Reject" in got and "Tunnel" not in got.split("Received")[1], got
+        wait(lambda: last().get("reason") == "This device is not known" and last().get("mac") == "00:11:22:33:44:66", "the unknown device")
+        assert "Received Access-Reject" in ask("visitor"), "a password without encryption"
+        wait(lambda: last().get("account") == "visitor", "the refusal without encryption")
+        assert [x["mac"] for x in status()["connected"]] == ["00:11:22:33:44:55"], status()
+        assert "Received Accounting-Response" in ask("00-11-22-33-44-55", kind="acct", more=",Acct-Status-Type=Stop,Acct-Session-Id=1")
+        wait(lambda: not status()["connected"], "the printer to leave")
+
+        # An account without a user, which ends.
+        assert join(made, name="visitor")[0]
+        commit(lambda c: named(c["networkAccounts"], "visitor").update(expires="2020-01-01T00:00:00Z"))
+        serve()
+        assert not join(made, name="visitor")[0]
+        wait(lambda: last().get("reason") == "This account is off or has ended", "the end")
+    finally:
+        while server:
+            server.pop().terminate()
+        commit(lambda c: (c.clear(), c.update(keep)))
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/radius-accounts") and not status()["enabled"]
+
+
 def t_ups():
     "a power cut is noticed through the UPS, and the firewall shuts down before the battery is empty"
     def f(c):
@@ -2554,6 +2800,41 @@ def start_proxy():
     return p, ports
 
 
+def guest_password():
+    """A guest signs in with a password on a page with the certificate www."""
+    curl = lambda more, port=28007: sh(f"curl -sS -m 5 --cacert {tmp}/roots.pem --resolve www.example.test:{port}:192.168.20.1 {more} https://www.example.test:{port}/", "guest", check=False)
+    before = api("GET", "/config/running")
+    def f(c):
+        c["users"].append({"name": "visitor"})
+        c["guestAccess"] = {"enabled": True, "zones": ["guest"], "methods": ["user"], "users": ["visitor"], "certificate": "www"}
+        c["policies"].insert(0, {"name": "visitors", "from": "guest", "to": "outside", "users": ["visitor"], "services": ["any-port"], "action": "allow"})
+        c["services"] = (c.get("services") or []) + [{"name": "any-port", "protocol": "tcp", "ports": ["8080"]}]
+        # An earlier test may have left a relay here instead.
+        c["dhcp"] = [d for d in c["dhcp"] if d["interface"] != "guest20"] + [{"interface": "guest20", "start": "192.168.20.100", "end": "192.168.20.110"}]
+        c["dhcpRelay"] = [r for r in c.get("dhcpRelay") or [] if r["interface"] != "guest20"]
+    commit(f)
+    api("POST", "/users/visitor/password", {"password": "a long password"})
+    wait(lambda: "Sign in" in curl("").stdout, "the page with TLS")
+    assert "Location: https://www.example.test:28007/" in sh("curl -sS -m 5 -i http://203.0.113.1/", "guest").stdout
+    conf = generated("dnsmasq.conf")
+    assert "host-record=www.example.test,192.168.20.1" in conf and "114,https://www.example.test:28007/api" in conf
+    sign = lambda p: curl(f"-d method=user -d user=visitor --data-urlencode 'password={p}'").stdout
+    assert "not correct" in sign("wrong password") and not reaches("guest", "203.0.113.1", 8080)
+    sign("a long password")
+    wait(lambda: reaches("guest", "203.0.113.1", 8080), "the policy for the user")
+    assert any(d.get("user") == "visitor" for d in api("GET", "/status/devices"))
+    def off(c): c["users"][-1]["disabled"] = True
+    commit(off)
+    wait(lambda: "Sign in" in curl("").stdout and not reaches("guest", "203.0.113.1", 80, timeout=1) or reaches("guest", "203.0.113.1", 80) and not reaches("guest", "203.0.113.1", 8080), "the end of the user")
+    def undo(c):
+        c.pop("guestAccess")
+        for k in ("users", "policies", "services", "dhcp", "dhcpRelay"):
+            c.pop(k, None)
+            if k in before:
+                c[k] = before[k]
+    commit(undo)
+
+
 def t_published():
     "certificates arrive and published services answer only whom they should"
     global fwd
@@ -2569,6 +2850,7 @@ def t_published():
         c["certificates"] = [{"name": "www", "domains": ["www.example.test"], "challenge": "http", "zone": "outside"}]
     commit(certificate)
     wait(lambda: state("www")["state"] == "valid" and "Pebble" in state("www").get("issuer", ""), "the first certificate", 30)
+    guest_password()
 
     def publish(c):
         c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]
@@ -2839,7 +3121,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "radius"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

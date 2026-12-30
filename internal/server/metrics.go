@@ -141,6 +141,9 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 
 // extras measures the features that are only there when they are configured.
 func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
+	if len(model.GuestInterfaces(c)) > 0 && s.Guests != nil {
+		m.gauge("ngfw_guest_devices", "Guest devices that are signed in", float64(len(s.Guests.Status().Devices)))
+	}
 	if s.VPN != nil {
 		// Several devices can share the name of a peer, so they count together.
 		type name struct{ iface, peer string }

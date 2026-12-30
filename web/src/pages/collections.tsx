@@ -36,6 +36,8 @@ export function Interfaces() {
     wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
   };
   const tunnels = ["gre", "ipip", "vxlan", "geneve", "l2tp"];
+  // In a table the tunnel is a property, in the editor its settings are.
+  const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
   const dialsUp = is("pppoe", "mobile");
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
@@ -75,7 +77,7 @@ export function Interfaces() {
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
               {is("bridge", "bond")(i) && <Words of={i.members} any="no members" />}
-              {tunnels.includes(String(i.type)) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
+              {evpn(i) ? <> {String((i.tunnel as Item).id ?? "?")}, sites from BGP</> : tunnels.includes(String(i.type)) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
             </>
           ),
         },
@@ -135,8 +137,11 @@ export function Interfaces() {
           help: "A monitor that tests something on the internet over the main connection also notices trouble at the provider",
         },
         { key: "mobile.roaming", label: "Also connect abroad (roaming)", type: "check", show: is("mobile"), help: "This can be expensive" },
-        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: is(...tunnels), help: "Tunnels do not encrypt. Use a VPN across the internet" },
-        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.evpn", label: "Connect many sites, which BGP finds (EVPN)", type: "check", show: is("vxlan"), help: "In a bridge, this stretches the network to all sites. In a VRF, it routes between the sites. Needs a BGP neighbor with EVPN" },
+        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: "Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.farEnds", label: "Far ends that may send", type: "list", only: true, options: names("addresses"), show: evpn, help: "Empty means the BGP neighbors with EVPN. Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.routeTarget", label: "Route target", placeholder: "Automatic", show: evpn, help: "Only when other routers use a fixed one, such as 65001:100" },
         { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
         { key: "tunnel.peerId", label: "Tunnel number of the far end", type: "number", show: is("l2tp"), placeholder: "The same" },
         { key: "tunnel.sessionId", label: "Session number", type: "number", show: is("l2tp"), placeholder: "The tunnel number" },

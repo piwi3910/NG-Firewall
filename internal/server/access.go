@@ -80,6 +80,8 @@ var needs = map[string]model.Rights{
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
+	// Whoever knows a voucher can use it.
+	"GetVouchers":    model.Operate,
 	"CapturePackets": model.Manage, "TestPolicy": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
 	"ForgetSshHostKey": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
