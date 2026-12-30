@@ -365,6 +365,63 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				}
 			}
 		})
+	case "routes":
+		var s api.RouteTable
+		p := api.GetRoutesParams{}
+		if t := arg(ws, 1); t != "" {
+			p.Table = &t
+		}
+		r, err := c.Client.GetRoutes(ctx, &p)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "TABLE\tNETWORK\tFROM\tMETRIC\tNEXT ROUTER\tINTERFACE")
+			for _, x := range s.Routes {
+				metric := "-"
+				if x.Metric != nil {
+					metric = strconv.Itoa(*x.Metric)
+				}
+				for i, h := range x.Hops {
+					iface := or(h.Interface, "-")
+					if !h.Active {
+						iface += " (down)"
+					}
+					if i == 0 {
+						fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", x.Table, x.Destination, x.Protocol, metric, or(h.Gateway, "-"), iface)
+					} else {
+						fmt.Fprintf(w, "\t\t\t\t%s\t%s\n", or(h.Gateway, "-"), iface)
+					}
+				}
+			}
+		})
+		if s.Total > len(s.Routes) {
+			fmt.Fprintf(c.Out, "%d more routes are not shown.\n", s.Total-len(s.Routes))
+		}
+	case "routing":
+		var s []api.RoutingNeighbor
+		r, err := c.Client.GetRoutingNeighbors(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "PROTOCOL\tNEIGHBOR\tTABLE\tINTERFACE\tSTATE\tFOR\tRECEIVED\tSENT\tNOTE")
+			count := func(n *int) string {
+				if n == nil {
+					return "-"
+				}
+				return strconv.Itoa(*n)
+			}
+			for _, n := range s {
+				since := "-"
+				if n.UptimeSeconds != nil {
+					since = (time.Duration(*n.UptimeSeconds) * time.Second).String()
+				}
+				note := or(n.Error, or(n.Description, ""))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", n.Protocol, n.Neighbor, or(n.Vrf, "main"), or(n.Interface, "-"),
+					n.State, since, count(n.Received), count(n.Sent), note)
+			}
+		})
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)

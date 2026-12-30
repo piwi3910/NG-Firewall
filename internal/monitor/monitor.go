@@ -250,7 +250,9 @@ func (m *Manager) result(name string, s *state, took time.Duration, err error) {
 	if s.down {
 		kind, text, actions = "monitor-down", fmt.Sprintf("Monitor %s is down: %v", name, err), model.List(s.def.OnDown)
 	}
-	switches := slices.ContainsFunc(m.c.Routes, func(r api.Route) bool { return model.Str(r.Monitor) == name })
+	switches := slices.ContainsFunc(model.RoutingTables(m.c), func(t model.RoutingIn) bool {
+		return slices.ContainsFunc(t.Routes, func(r api.Route) bool { return model.Str(r.Monitor) == name })
+	})
 	routes := m.routes
 	m.mu.Unlock()
 	slog.Info("monitor changed", "monitor", name, "down", kind == "monitor-down")

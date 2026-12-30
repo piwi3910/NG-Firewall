@@ -8,6 +8,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -66,6 +67,33 @@ func (e AddressType) Valid() bool {
 	case AddressTypeGroup:
 		return true
 	case AddressTypeStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BgpRedistribute.
+const (
+	BgpRedistributeConnected BgpRedistribute = "connected"
+	BgpRedistributeIsis      BgpRedistribute = "isis"
+	BgpRedistributeOspf      BgpRedistribute = "ospf"
+	BgpRedistributeRip       BgpRedistribute = "rip"
+	BgpRedistributeStatic    BgpRedistribute = "static"
+)
+
+// Valid indicates whether the value is a known member of the BgpRedistribute enum.
+func (e BgpRedistribute) Valid() bool {
+	switch e {
+	case BgpRedistributeConnected:
+		return true
+	case BgpRedistributeIsis:
+		return true
+	case BgpRedistributeOspf:
+		return true
+	case BgpRedistributeRip:
+		return true
+	case BgpRedistributeStatic:
 		return true
 	default:
 		return false
@@ -139,8 +167,13 @@ func (e InterfaceMode) Valid() bool {
 const (
 	InterfaceTypeBridge   InterfaceType = "bridge"
 	InterfaceTypeEthernet InterfaceType = "ethernet"
+	InterfaceTypeGeneve   InterfaceType = "geneve"
+	InterfaceTypeGre      InterfaceType = "gre"
+	InterfaceTypeIpip     InterfaceType = "ipip"
+	InterfaceTypeL2tp     InterfaceType = "l2tp"
 	InterfaceTypePppoe    InterfaceType = "pppoe"
 	InterfaceTypeVlan     InterfaceType = "vlan"
+	InterfaceTypeVxlan    InterfaceType = "vxlan"
 )
 
 // Valid indicates whether the value is a known member of the InterfaceType enum.
@@ -150,9 +183,67 @@ func (e InterfaceType) Valid() bool {
 		return true
 	case InterfaceTypeEthernet:
 		return true
+	case InterfaceTypeGeneve:
+		return true
+	case InterfaceTypeGre:
+		return true
+	case InterfaceTypeIpip:
+		return true
+	case InterfaceTypeL2tp:
+		return true
 	case InterfaceTypePppoe:
 		return true
 	case InterfaceTypeVlan:
+		return true
+	case InterfaceTypeVxlan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IsisLevel.
+const (
+	IsisLevelLevel1  IsisLevel = "level-1"
+	IsisLevelLevel12 IsisLevel = "level-1-2"
+	IsisLevelLevel2  IsisLevel = "level-2"
+)
+
+// Valid indicates whether the value is a known member of the IsisLevel enum.
+func (e IsisLevel) Valid() bool {
+	switch e {
+	case IsisLevelLevel1:
+		return true
+	case IsisLevelLevel12:
+		return true
+	case IsisLevelLevel2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IsisRedistribute.
+const (
+	IsisRedistributeBgp       IsisRedistribute = "bgp"
+	IsisRedistributeConnected IsisRedistribute = "connected"
+	IsisRedistributeOspf      IsisRedistribute = "ospf"
+	IsisRedistributeRip       IsisRedistribute = "rip"
+	IsisRedistributeStatic    IsisRedistribute = "static"
+)
+
+// Valid indicates whether the value is a known member of the IsisRedistribute enum.
+func (e IsisRedistribute) Valid() bool {
+	switch e {
+	case IsisRedistributeBgp:
+		return true
+	case IsisRedistributeConnected:
+		return true
+	case IsisRedistributeOspf:
+		return true
+	case IsisRedistributeRip:
+		return true
+	case IsisRedistributeStatic:
 		return true
 	default:
 		return false
@@ -183,6 +274,54 @@ func (e MonitorType) Valid() bool {
 	}
 }
 
+// Defines values for OspfRedistribute.
+const (
+	OspfRedistributeBgp       OspfRedistribute = "bgp"
+	OspfRedistributeConnected OspfRedistribute = "connected"
+	OspfRedistributeIsis      OspfRedistribute = "isis"
+	OspfRedistributeRip       OspfRedistribute = "rip"
+	OspfRedistributeStatic    OspfRedistribute = "static"
+)
+
+// Valid indicates whether the value is a known member of the OspfRedistribute enum.
+func (e OspfRedistribute) Valid() bool {
+	switch e {
+	case OspfRedistributeBgp:
+		return true
+	case OspfRedistributeConnected:
+		return true
+	case OspfRedistributeIsis:
+		return true
+	case OspfRedistributeRip:
+		return true
+	case OspfRedistributeStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OspfAreaType.
+const (
+	OspfAreaTypeNssa        OspfAreaType = "nssa"
+	OspfAreaTypeStub        OspfAreaType = "stub"
+	OspfAreaTypeTotallyStub OspfAreaType = "totally-stub"
+)
+
+// Valid indicates whether the value is a known member of the OspfAreaType enum.
+func (e OspfAreaType) Valid() bool {
+	switch e {
+	case OspfAreaTypeNssa:
+		return true
+	case OspfAreaTypeStub:
+		return true
+	case OspfAreaTypeTotallyStub:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyAction.
 const (
 	PolicyActionAllow  PolicyAction = "allow"
@@ -198,6 +337,66 @@ func (e PolicyAction) Valid() bool {
 	case PolicyActionDeny:
 		return true
 	case PolicyActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RipRedistribute.
+const (
+	RipRedistributeBgp       RipRedistribute = "bgp"
+	RipRedistributeConnected RipRedistribute = "connected"
+	RipRedistributeIsis      RipRedistribute = "isis"
+	RipRedistributeOspf      RipRedistribute = "ospf"
+	RipRedistributeStatic    RipRedistribute = "static"
+)
+
+// Valid indicates whether the value is a known member of the RipRedistribute enum.
+func (e RipRedistribute) Valid() bool {
+	switch e {
+	case RipRedistributeBgp:
+		return true
+	case RipRedistributeConnected:
+		return true
+	case RipRedistributeIsis:
+		return true
+	case RipRedistributeOspf:
+		return true
+	case RipRedistributeStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutingNeighborProtocol.
+const (
+	RoutingNeighborProtocolBfd    RoutingNeighborProtocol = "bfd"
+	RoutingNeighborProtocolBgp    RoutingNeighborProtocol = "bgp"
+	RoutingNeighborProtocolIsis   RoutingNeighborProtocol = "isis"
+	RoutingNeighborProtocolOspf   RoutingNeighborProtocol = "ospf"
+	RoutingNeighborProtocolOspfv3 RoutingNeighborProtocol = "ospfv3"
+	RoutingNeighborProtocolRip    RoutingNeighborProtocol = "rip"
+	RoutingNeighborProtocolRipng  RoutingNeighborProtocol = "ripng"
+)
+
+// Valid indicates whether the value is a known member of the RoutingNeighborProtocol enum.
+func (e RoutingNeighborProtocol) Valid() bool {
+	switch e {
+	case RoutingNeighborProtocolBfd:
+		return true
+	case RoutingNeighborProtocolBgp:
+		return true
+	case RoutingNeighborProtocolIsis:
+		return true
+	case RoutingNeighborProtocolOspf:
+		return true
+	case RoutingNeighborProtocolOspfv3:
+		return true
+	case RoutingNeighborProtocolRip:
+		return true
+	case RoutingNeighborProtocolRipng:
 		return true
 	default:
 		return false
@@ -349,6 +548,81 @@ type Address struct {
 // a list, dynamic is filled through the API while the firewall runs
 type AddressType string
 
+// Bfd Fast detection of dead neighbors, for those with bfd turned on
+type Bfd struct {
+	// IntervalMs Time between packets in milliseconds. 300 unless set
+	IntervalMs *int `json:"intervalMs,omitempty"`
+
+	// Multiplier Lost packets until a neighbor counts as dead. 3 unless set
+	Multiplier *int `json:"multiplier,omitempty"`
+}
+
+// Bgp BGP, on as soon as the autonomous system is set
+type Bgp struct {
+	// As Autonomous system number of this firewall
+	As *int `json:"as,omitempty"`
+
+	// MaxPaths Equally good ways to use at the same time. 1 unless set
+	MaxPaths *int `json:"maxPaths,omitempty"`
+
+	// Neighbors Routers to exchange routes with
+	Neighbors *[]BgpNeighbor `json:"neighbors,omitempty"`
+
+	// Networks Networks to announce when the routing table has them
+	Networks *[]string `json:"networks,omitempty"`
+
+	// Redistribute Other routes to announce. A default route is never among them
+	Redistribute *[]BgpRedistribute `json:"redistribute,omitempty"`
+}
+
+// BgpRedistribute defines model for Bgp.Redistribute.
+type BgpRedistribute string
+
+// BgpNeighbor defines model for BgpNeighbor.
+type BgpNeighbor struct {
+	// Accept Address objects. Only networks inside them are accepted. Empty accepts all
+	Accept *[]string `json:"accept,omitempty"`
+
+	// Address Address of the neighbor
+	Address string `json:"address"`
+
+	// Announce Address objects. Only networks inside them are announced. Empty announces all
+	Announce *[]string `json:"announce,omitempty"`
+
+	// As Autonomous system number of the neighbor
+	As int `json:"as"`
+
+	// Bfd Detect a dead neighbor within a second
+	Bfd *bool `json:"bfd,omitempty"`
+
+	// DefaultRoute Announce a default route to this neighbor
+	DefaultRoute *bool `json:"defaultRoute,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Keep the session down
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// HoldSeconds Silence after which the session ends. 180 unless set
+	HoldSeconds *int `json:"holdSeconds,omitempty"`
+
+	// Multihop Hops the neighbor may be away, for a neighbor that is not on a connected network
+	Multihop *int `json:"multihop,omitempty"`
+
+	// NextHopSelf Announce this firewall as the next hop
+	NextHopSelf *bool `json:"nextHopSelf,omitempty"`
+
+	// Password Shared password for TCP MD5. Reads return ******** and sending that back keeps the stored password
+	Password *string `json:"password,omitempty"`
+
+	// RouteReflectorClient Pass on routes between neighbors of the own autonomous system
+	RouteReflectorClient *bool `json:"routeReflectorClient,omitempty"`
+
+	// Source Interface or address of this firewall to connect from
+	Source *string `json:"source,omitempty"`
+}
+
 // Change defines model for Change.
 type Change struct {
 	After  *string    `json:"after,omitempty"`
@@ -402,8 +676,14 @@ type Config struct {
 	// Policies Rules for traffic between zones. The first match decides; no match is denied
 	Policies []Policy `json:"policies"`
 
+	// PolicyRoutes Send chosen traffic another way than the routing table says. The first match decides
+	PolicyRoutes *[]PolicyRoute `json:"policyRoutes,omitempty"`
+
 	// Routes Static routes
 	Routes []Route `json:"routes"`
+
+	// Routing Routing protocols
+	Routing *Routing `json:"routing,omitempty"`
 
 	// Schedules Actions at set times
 	Schedules *[]Schedule `json:"schedules,omitempty"`
@@ -416,6 +696,9 @@ type Config struct {
 
 	// System Settings of the firewall itself
 	System System `json:"system"`
+
+	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
+	Vrfs *[]Vrf `json:"vrfs,omitempty"`
 
 	// Zones Groups of interfaces with the same level of trust
 	Zones []Zone `json:"zones"`
@@ -554,7 +837,10 @@ type Interface struct {
 	// Password PPPoE password. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
-	// Type A physical port, or an interface built on top of others
+	// Tunnel Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
+	Tunnel *Tunnel `json:"tunnel,omitempty"`
+
+	// Type A physical port, or an interface built on top of others. Tunnels: gre and ipip carry IP, vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of them encrypts
 	Type InterfaceType `json:"type"`
 
 	// Username PPPoE user name from the internet provider
@@ -567,7 +853,7 @@ type Interface struct {
 // InterfaceMode How the interface gets its address. Use none for bridge members and PPPoE
 type InterfaceMode string
 
-// InterfaceType A physical port, or an interface built on top of others
+// InterfaceType A physical port, or an interface built on top of others. Tunnels: gre and ipip carry IP, vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of them encrypts
 type InterfaceType string
 
 // InterfaceStatus defines model for InterfaceStatus.
@@ -581,6 +867,54 @@ type InterfaceStatus struct {
 
 	// Up Link is connected
 	Up bool `json:"up"`
+}
+
+// Isis IS-IS for IPv4 and IPv6, on as soon as it has an area and an interface
+type Isis struct {
+	// Area Area address, such as 49.0001
+	Area *string `json:"area,omitempty"`
+
+	// DefaultRoute Announce a default route while this firewall has one
+	DefaultRoute *bool `json:"defaultRoute,omitempty"`
+
+	// Interfaces Interfaces that take part
+	Interfaces *[]IsisInterface `json:"interfaces,omitempty"`
+
+	// Level Level-2 unless set
+	Level *IsisLevel `json:"level,omitempty"`
+
+	// Redistribute Other routes to announce. A default route is never among them
+	Redistribute *[]IsisRedistribute `json:"redistribute,omitempty"`
+
+	// SystemId Identifies this router, such as 1921.6800.1001. Empty derives it from the router ID
+	SystemId *string `json:"systemId,omitempty"`
+}
+
+// IsisLevel Level-2 unless set
+type IsisLevel string
+
+// IsisRedistribute defines model for Isis.Redistribute.
+type IsisRedistribute string
+
+// IsisInterface defines model for IsisInterface.
+type IsisInterface struct {
+	// Bfd Detect a dead neighbor within a second
+	Bfd *bool `json:"bfd,omitempty"`
+
+	// Interface Interface
+	Interface string `json:"interface"`
+
+	// Metric Lower is preferred. 10 unless set
+	Metric *int `json:"metric,omitempty"`
+
+	// Passive Announce the network of this interface without looking for neighbors
+	Passive *bool `json:"passive,omitempty"`
+
+	// Password Shared password that neighbors on this link must know
+	Password *string `json:"password,omitempty"`
+
+	// PointToPoint Only one neighbor can be on this link
+	PointToPoint *bool `json:"pointToPoint,omitempty"`
 }
 
 // Lease defines model for Lease.
@@ -694,6 +1028,69 @@ type ObjectUpdate struct {
 	TtlMinutes *int `json:"ttlMinutes,omitempty"`
 }
 
+// Ospf OSPF, on as soon as it has an interface
+type Ospf struct {
+	// Areas Areas that are not normal ones
+	Areas *[]OspfArea `json:"areas,omitempty"`
+
+	// DefaultRoute Announce a default route while this firewall has one
+	DefaultRoute *bool `json:"defaultRoute,omitempty"`
+
+	// Interfaces Interfaces that take part
+	Interfaces *[]OspfInterface `json:"interfaces,omitempty"`
+
+	// Ipv6 Also route IPv6 on these interfaces
+	Ipv6 *bool `json:"ipv6,omitempty"`
+
+	// Redistribute Other routes to announce. A default route is never among them
+	Redistribute *[]OspfRedistribute `json:"redistribute,omitempty"`
+}
+
+// OspfRedistribute defines model for Ospf.Redistribute.
+type OspfRedistribute string
+
+// OspfArea defines model for OspfArea.
+type OspfArea struct {
+	// Area Area, as a number or an address
+	Area string `json:"area"`
+
+	// Type Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own
+	Type OspfAreaType `json:"type"`
+}
+
+// OspfAreaType Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own
+type OspfAreaType string
+
+// OspfInterface defines model for OspfInterface.
+type OspfInterface struct {
+	// Area Area, as a number or an address. 0 unless set
+	Area *string `json:"area,omitempty"`
+
+	// Bfd Detect a dead neighbor within a second
+	Bfd *bool `json:"bfd,omitempty"`
+
+	// Cost Lower is preferred. Follows the speed of the link unless set
+	Cost *int `json:"cost,omitempty"`
+
+	// HelloSeconds Time between greetings. A neighbor is dead after four. 10 unless set
+	HelloSeconds *int `json:"helloSeconds,omitempty"`
+
+	// Interface Interface
+	Interface string `json:"interface"`
+
+	// Passive Announce the network of this interface without looking for neighbors
+	Passive *bool `json:"passive,omitempty"`
+
+	// Password Shared password for MD5, up to 16 characters. Not for IPv6
+	Password *string `json:"password,omitempty"`
+
+	// PointToPoint Only one neighbor can be on this link
+	PointToPoint *bool `json:"pointToPoint,omitempty"`
+
+	// Priority Highest becomes the designated router. 0 never does
+	Priority *int `json:"priority,omitempty"`
+}
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	Current string `json:"current"`
@@ -742,6 +1139,42 @@ type Policy struct {
 // PolicyAction Deny drops silently, reject tells the sender
 type PolicyAction string
 
+// PolicyRoute defines model for PolicyRoute.
+type PolicyRoute struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Destinations Address objects the traffic goes to. Empty means everything that only the default route reaches, so other inside networks stay reachable
+	Destinations *[]string `json:"destinations,omitempty"`
+
+	// Disabled Skip this policy route
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// From Zone where the traffic comes in
+	From string `json:"from"`
+
+	// Gateway Next router. Leave it empty for an interface that knows its own
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Interface to leave through, for tunnels, PPPoE and DHCP
+	Interface *string `json:"interface,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Normal Follow the routing table after all. Placed before other policy routes this makes an exception
+	Normal *bool `json:"normal,omitempty"`
+
+	// Services Service objects. Empty means any
+	Services *[]string `json:"services,omitempty"`
+
+	// Sources Address objects the traffic comes from. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
+	Strict *bool `json:"strict,omitempty"`
+}
+
 // PolicyStatus defines model for PolicyStatus.
 type PolicyStatus struct {
 	// Matches New connections that matched
@@ -769,6 +1202,36 @@ type Reservation struct {
 	Name string `json:"name"`
 }
 
+// Rip RIP version 2, on as soon as it has an interface
+type Rip struct {
+	// DefaultRoute Announce a default route
+	DefaultRoute *bool `json:"defaultRoute,omitempty"`
+
+	// Interfaces Interfaces that take part
+	Interfaces *[]RipInterface `json:"interfaces,omitempty"`
+
+	// Ipv6 Also route IPv6 on these interfaces, with RIPng
+	Ipv6 *bool `json:"ipv6,omitempty"`
+
+	// Redistribute Other routes to announce. A default route is never among them
+	Redistribute *[]RipRedistribute `json:"redistribute,omitempty"`
+}
+
+// RipRedistribute defines model for Rip.Redistribute.
+type RipRedistribute string
+
+// RipInterface defines model for RipInterface.
+type RipInterface struct {
+	// Interface Interface
+	Interface string `json:"interface"`
+
+	// Passive Listen without announcing
+	Passive *bool `json:"passive,omitempty"`
+
+	// Password Shared password for MD5, up to 16 characters. Not for IPv6
+	Password *string `json:"password,omitempty"`
+}
+
 // Route defines model for Route.
 type Route struct {
 	// BackupGateway Next router while the monitor is down
@@ -786,6 +1249,94 @@ type Route struct {
 	// Monitor Monitor that tells whether this gateway works
 	Monitor *string `json:"monitor,omitempty"`
 }
+
+// RouteHop defines model for RouteHop.
+type RouteHop struct {
+	// Active The link of the interface is connected
+	Active    bool    `json:"active"`
+	Gateway   *string `json:"gateway,omitempty"`
+	Interface *string `json:"interface,omitempty"`
+}
+
+// RouteStatus defines model for RouteStatus.
+type RouteStatus struct {
+	Destination string `json:"destination"`
+
+	// Hops Ways to the destination. More than one share the traffic
+	Hops   []RouteHop `json:"hops"`
+	Metric *int       `json:"metric,omitempty"`
+
+	// Protocol Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source
+	Protocol string `json:"protocol"`
+
+	// Table Main, the name of a VRF, or the way out of a policy route
+	Table string `json:"table"`
+}
+
+// RouteTable defines model for RouteTable.
+type RouteTable struct {
+	// Routes The first 1000 routes
+	Routes []RouteStatus `json:"routes"`
+
+	// Total Number of routes that match
+	Total int `json:"total"`
+}
+
+// Routing Routing protocols
+type Routing struct {
+	// Bfd Fast detection of dead neighbors, for those with bfd turned on
+	Bfd *Bfd `json:"bfd,omitempty"`
+
+	// Bgp BGP, on as soon as the autonomous system is set
+	Bgp *Bgp `json:"bgp,omitempty"`
+
+	// Isis IS-IS for IPv4 and IPv6, on as soon as it has an area and an interface
+	Isis *Isis `json:"isis,omitempty"`
+
+	// Ospf OSPF, on as soon as it has an interface
+	Ospf *Ospf `json:"ospf,omitempty"`
+
+	// Rip RIP version 2, on as soon as it has an interface
+	Rip *Rip `json:"rip,omitempty"`
+
+	// RouterId Identifies this router, written as an IPv4 address. Empty picks an address of the firewall
+	RouterId *string `json:"routerId,omitempty"`
+}
+
+// RoutingNeighbor defines model for RoutingNeighbor.
+type RoutingNeighbor struct {
+	// Address Address, where it differs from the router ID
+	Address *string `json:"address,omitempty"`
+
+	// As Autonomous system of a BGP neighbor
+	As          *int    `json:"as,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// Error Why a BGP session ended last
+	Error     *string `json:"error,omitempty"`
+	Interface *string `json:"interface,omitempty"`
+
+	// Neighbor Address or router ID
+	Neighbor string                  `json:"neighbor"`
+	Protocol RoutingNeighborProtocol `json:"protocol"`
+
+	// Received Networks received
+	Received *int `json:"received,omitempty"`
+
+	// Sent Networks sent
+	Sent  *int   `json:"sent,omitempty"`
+	State string `json:"state"`
+
+	// Up Routes can be exchanged
+	Up            bool   `json:"up"`
+	UptimeSeconds *int64 `json:"uptimeSeconds,omitempty"`
+
+	// Vrf Empty for the main routing table
+	Vrf *string `json:"vrf,omitempty"`
+}
+
+// RoutingNeighborProtocol defines model for RoutingNeighbor.Protocol.
+type RoutingNeighborProtocol string
 
 // Schedule defines model for Schedule.
 type Schedule struct {
@@ -910,6 +1461,33 @@ type System struct {
 	Hostname string `json:"hostname"`
 }
 
+// Tunnel Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
+type Tunnel struct {
+	// Id Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp
+	Id *int `json:"id,omitempty"`
+
+	// Local Address of this firewall to use. Empty follows the route to the far end
+	Local *string `json:"local,omitempty"`
+
+	// PeerId L2TP tunnel number at the far end. Empty means the same as id
+	PeerId *int `json:"peerId,omitempty"`
+
+	// PeerSessionId L2TP session number at the far end. Empty means the same as peer-id
+	PeerSessionId *int `json:"peerSessionId,omitempty"`
+
+	// Port UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set
+	Port *int `json:"port,omitempty"`
+
+	// Remote Address of the far end
+	Remote *string `json:"remote,omitempty"`
+
+	// SessionId L2TP session number. Empty means the same as id
+	SessionId *int `json:"sessionId,omitempty"`
+
+	// Ttl Hops a tunnel packet may take. 64 unless set
+	Ttl *int `json:"ttl,omitempty"`
+}
+
 // Version defines model for Version.
 type Version struct {
 	Comment *string `json:"comment,omitempty"`
@@ -929,6 +1507,24 @@ type VersionDetail struct {
 	Info    Version  `json:"info"`
 }
 
+// Vrf defines model for Vrf.
+type Vrf struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Interfaces Interfaces that use this routing table
+	Interfaces []string `json:"interfaces"`
+
+	// Name Up to 15 letters, digits, dashes and underscores, starting with a letter
+	Name string `json:"name"`
+
+	// Routes Static routes in this table
+	Routes *[]Route `json:"routes,omitempty"`
+
+	// Routing Routing protocols
+	Routing *Routing `json:"routing,omitempty"`
+}
+
 // Zone defines model for Zone.
 type Zone struct {
 	// Access Services of the firewall itself that this zone may use
@@ -946,6 +1542,15 @@ type Zone struct {
 
 // ZoneAccess defines model for Zone.Access.
 type ZoneAccess string
+
+// GetRoutesParams defines parameters for GetRoutes.
+type GetRoutesParams struct {
+	// Table Only this routing table. Main, the name of a VRF, or the way out of a policy route
+	Table *string `form:"table,omitempty" json:"table,omitempty"`
+
+	// Protocol Only routes from this source, such as bgp
+	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
+}
 
 // CommitDraftJSONRequestBody defines body for CommitDraft for application/json ContentType.
 type CommitDraftJSONRequestBody = CommitRequest
@@ -1274,6 +1879,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRoutes Routes in force
+	//
+	// Corresponds with GET /status/routes (the `GetRoutes` operationId).
+	GetRoutes(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRoutingNeighbors Routers this firewall exchanges routes with
+	//
+	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
+	GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // CommitDraftWithBody Make the draft the running configuration
@@ -1826,6 +2441,36 @@ func (c *Client) GetMonitorStatus(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPolicyStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRoutes Routes in force
+//
+// Corresponds with GET /status/routes (the `GetRoutes` operationId).
+func (c *Client) GetRoutes(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRoutesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRoutingNeighbors Routers this firewall exchanges routes with
+//
+// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
+func (c *Client) GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRoutingNeighborsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -2636,6 +3281,99 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetRoutesRequest constructs an http.Request for the GetRoutes method
+func NewGetRoutesRequest(server string, params *GetRoutesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/routes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Table != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "table", *params.Table, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Protocol != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "protocol", *params.Protocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRoutingNeighborsRequest constructs an http.Request for the GetRoutingNeighbors method
+func NewGetRoutingNeighborsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/routing"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2943,6 +3681,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
+
+	// GetRoutesWithResponse Routes in force
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/routes (the `GetRoutes` operationId).
+	GetRoutesWithResponse(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*GetRoutesResponse, error)
+
+	// GetRoutingNeighborsWithResponse Routers this firewall exchanges routes with
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
+	GetRoutingNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRoutingNeighborsResponse, error)
 }
 
 type CommitDraftResponse struct {
@@ -4117,6 +4869,102 @@ func (r GetPolicyStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetRoutesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RouteTable
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRoutesResponse) GetJSON200() *RouteTable {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRoutesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRoutesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRoutesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRoutesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRoutesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRoutingNeighborsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]RoutingNeighbor
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRoutingNeighborsResponse) GetJSON200() *[]RoutingNeighbor {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRoutingNeighborsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRoutingNeighborsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRoutingNeighborsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRoutingNeighborsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRoutingNeighborsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // CommitDraftWithBodyWithResponse Make the draft the running configuration
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4577,6 +5425,32 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseGetPolicyStatusResponse(rsp)
+}
+
+// GetRoutesWithResponse Routes in force
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/routes (the `GetRoutes` operationId).
+func (c *ClientWithResponses) GetRoutesWithResponse(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*GetRoutesResponse, error) {
+	rsp, err := c.GetRoutes(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRoutesResponse(rsp)
+}
+
+// GetRoutingNeighborsWithResponse Routers this firewall exchanges routes with
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
+func (c *ClientWithResponses) GetRoutingNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRoutingNeighborsResponse, error) {
+	rsp, err := c.GetRoutingNeighbors(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRoutingNeighborsResponse(rsp)
 }
 
 // ParseCommitDraftResponse parses an HTTP response from a CommitDraftWithResponse call
@@ -5394,6 +6268,72 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseGetRoutesResponse parses an HTTP response from a GetRoutesWithResponse call
+func ParseGetRoutesResponse(rsp *http.Response) (*GetRoutesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRoutesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RouteTable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRoutingNeighborsResponse parses an HTTP response from a GetRoutingNeighborsWithResponse call
+func ParseGetRoutingNeighborsResponse(rsp *http.Response) (*GetRoutingNeighborsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRoutingNeighborsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []RoutingNeighbor
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// CommitDraft Make the draft the running configuration
@@ -5471,6 +6411,12 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// GetRoutes Routes in force
+	// (GET /status/routes)
+	GetRoutes(w http.ResponseWriter, r *http.Request, params GetRoutesParams)
+	// GetRoutingNeighbors Routers this firewall exchanges routes with
+	// (GET /status/routing)
+	GetRoutingNeighbors(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -5868,6 +6814,66 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetRoutes operation middleware
+func (siw *ServerInterfaceWrapper) GetRoutes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRoutesParams
+
+	// ------------- Optional query parameter "table" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "table", r.URL.Query(), &params.Table, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "table"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "table", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "protocol" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "protocol", r.URL.Query(), &params.Protocol, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "protocol"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protocol", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoutes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRoutingNeighbors operation middleware
+func (siw *ServerInterfaceWrapper) GetRoutingNeighbors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoutingNeighbors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -6007,6 +7013,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/interfaces", wrapper.GetInterfaceStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -6953,6 +7961,83 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type GetRoutesRequestObject struct {
+	Params GetRoutesParams
+}
+
+type GetRoutesResponseObject interface {
+	VisitGetRoutesResponse(w http.ResponseWriter) error
+}
+
+type GetRoutes200JSONResponse RouteTable
+
+func (response GetRoutes200JSONResponse) VisitGetRoutesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRoutesdefaultJSONResponse) VisitGetRoutesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutingNeighborsRequestObject struct {
+}
+
+type GetRoutingNeighborsResponseObject interface {
+	VisitGetRoutingNeighborsResponse(w http.ResponseWriter) error
+}
+
+type GetRoutingNeighbors200JSONResponse []RoutingNeighbor
+
+func (response GetRoutingNeighbors200JSONResponse) VisitGetRoutingNeighborsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoutingNeighborsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRoutingNeighborsdefaultJSONResponse) VisitGetRoutingNeighborsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// CommitDraft Make the draft the running configuration
@@ -7030,6 +8115,12 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// GetRoutes Routes in force
+	// (GET /status/routes)
+	GetRoutes(ctx context.Context, request GetRoutesRequestObject) (GetRoutesResponseObject, error)
+	// GetRoutingNeighbors Routers this firewall exchanges routes with
+	// (GET /status/routing)
+	GetRoutingNeighbors(ctx context.Context, request GetRoutingNeighborsRequestObject) (GetRoutingNeighborsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -7729,6 +8820,56 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPolicyStatusResponseObject); ok {
 		if err := validResponse.VisitGetPolicyStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRoutes operation middleware
+func (sh *strictHandler) GetRoutes(w http.ResponseWriter, r *http.Request, params GetRoutesParams) {
+	var request GetRoutesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRoutes(ctx, request.(GetRoutesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoutes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRoutesResponseObject); ok {
+		if err := validResponse.VisitGetRoutesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRoutingNeighbors operation middleware
+func (sh *strictHandler) GetRoutingNeighbors(w http.ResponseWriter, r *http.Request) {
+	var request GetRoutingNeighborsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRoutingNeighbors(ctx, request.(GetRoutingNeighborsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoutingNeighbors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRoutingNeighborsResponseObject); ok {
+		if err := validResponse.VisitGetRoutingNeighborsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

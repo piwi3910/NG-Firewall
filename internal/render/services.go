@@ -111,11 +111,21 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 	}
 	routes := routesByInterface(c, contents)
+	vrfOf := model.VrfOf(c)
+	ways := wayRoutes(c)
 	for _, i := range c.Interfaces {
-		if i.Type == api.InterfaceTypePppoe {
-			continue // pppd owns it
-		}
 		base := NetworkDir + "/" + FilePrefix + i.Name
+		if i.Type == api.InterfaceTypePppoe {
+			// pppd owns it and sets its addresses. Only policy routes are added.
+			if w := ways[i.Name]; w != "" {
+				r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name +
+					"\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nDHCP=no\nIPv6AcceptRA=no\nLinkLocalAddressing=no\nLLDP=no\nKeepConfiguration=yes\n" + w, Mode: 0o644}
+			}
+			continue
+		}
+		if model.IsTunnel(i.Type) {
+			r.Files[base+".netdev"] = File{Content: tunnel(i), Mode: 0o644}
+		}
 		if i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypeBridge {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=%s\n", header, i.Name, i.Type)
 			if i.Type == api.InterfaceTypeVlan {
@@ -150,6 +160,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		if br := bridgeOf[i.Name]; br != "" {
 			p("Bridge=%s", br)
 		}
+		if v := vrfOf[i.Name]; v != "" {
+			p("VRF=%s", v)
+		}
 		for _, v := range vlansOn[i.Name] {
 			p("VLAN=%s", v)
 		}
@@ -164,7 +177,11 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			if rt.metric != nil {
 				p("Metric=%d", *rt.metric)
 			}
+			if v := vrfOf[i.Name]; v != "" {
+				p("Table=%d", model.VrfTable(v))
+			}
 		}
+		b.WriteString(ways[i.Name])
 		r.Files[base+".network"] = File{Content: b.String(), Mode: 0o644}
 	}
 }
@@ -181,39 +198,44 @@ type route struct {
 // routesByInterface expands routes to address objects into single networks.
 func routesByInterface(c model.Config, contents objects.Contents) map[string][]route {
 	out := map[string][]route{}
-	for _, r := range c.Routes {
-		gw, err := netip.ParseAddr(r.Gateway)
-		if err != nil {
-			continue
-		}
-		type hop struct {
-			gw     netip.Addr
-			metric *int
-		}
-		hops := []hop{{gw, r.Metric}}
-		if b, err := netip.ParseAddr(model.Str(r.BackupGateway)); err == nil {
-			// The route that is not in use stays, less preferred, so a monitor
-			// bound to its interface can still see it come back.
-			hops = append(hops, hop{b, model.Ptr(max(model.Int(r.Metric), 1) + backupMetric)})
-		}
-		var dst []netip.Prefix
-		if p, err := netip.ParsePrefix(r.Destination); err == nil {
-			dst = []netip.Prefix{p}
-		} else {
-			for _, rg := range contents[r.Destination] {
-				if rg.From.Is4() == gw.Is4() {
-					dst = append(dst, rg.Prefixes()...)
-				}
+	for _, t := range model.RoutingTables(c) {
+		for _, r := range t.Routes {
+			gw, err := netip.ParseAddr(r.Gateway)
+			if err != nil {
+				continue
 			}
-		}
-		for _, h := range hops {
-			dev := model.GatewayInterface(c, h.gw)
-			for _, d := range dst {
-				out[dev] = append(out[dev], route{d, h.gw, h.metric})
+			type hop struct {
+				gw     netip.Addr
+				metric *int
+			}
+			hops := []hop{{gw, r.Metric}}
+			if b, err := netip.ParseAddr(model.Str(r.BackupGateway)); err == nil {
+				// The route that is not in use stays, less preferred, so a monitor
+				// bound to its interface can still see it come back.
+				hops = append(hops, hop{b, model.Ptr(max(model.Int(r.Metric), 1) + backupMetric)})
+			}
+			dst := routeNetworks(r, contents)
+			for _, h := range hops {
+				dev := model.GatewayInterfaceIn(c, t.Vrf, h.gw)
+				for _, d := range dst {
+					out[dev] = append(out[dev], route{d, h.gw, h.metric})
+				}
 			}
 		}
 	}
 	return out
+}
+
+// routeNetworks lists the networks a static route leads to.
+func routeNetworks(r api.Route, contents objects.Contents) []netip.Prefix {
+	if p, err := netip.ParsePrefix(r.Destination); err == nil {
+		return []netip.Prefix{p}
+	}
+	gw, err := netip.ParseAddr(r.Gateway)
+	if err != nil {
+		return nil
+	}
+	return model.PrefixesOf(contents, []string{r.Destination}, gw.Is4())
 }
 
 func pppQuote(s string) string {

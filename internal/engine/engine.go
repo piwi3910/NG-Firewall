@@ -210,11 +210,24 @@ func (e *Engine) routed(c model.Config) model.Config {
 		if !ok {
 			continue
 		}
-		c.Routes = slices.Clone(c.Routes)
-		for i, r := range c.Routes {
-			if m := model.Str(r.Monitor); m != "" && model.Str(r.BackupGateway) != "" && j.Down(m) {
-				c.Routes[i].Gateway, c.Routes[i].BackupGateway = *r.BackupGateway, model.Ptr(r.Gateway)
+		swap := func(routes []api.Route) []api.Route {
+			routes = slices.Clone(routes)
+			for i, r := range routes {
+				if m := model.Str(r.Monitor); m != "" && model.Str(r.BackupGateway) != "" && j.Down(m) {
+					routes[i].Gateway, routes[i].BackupGateway = *r.BackupGateway, model.Ptr(r.Gateway)
+				}
 			}
+			return routes
+		}
+		c.Routes = swap(c.Routes)
+		if c.Vrfs != nil {
+			vrfs := slices.Clone(*c.Vrfs)
+			for i, x := range vrfs {
+				if x.Routes != nil {
+					vrfs[i].Routes = model.Ptr(swap(*x.Routes))
+				}
+			}
+			c.Vrfs = &vrfs
 		}
 	}
 	return c
@@ -319,7 +332,7 @@ func (e *Engine) objectsChanged() {
 	c := e.running.Config
 	contents := e.objects.Resolve(c.Addresses)
 	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
-	if err == nil && len(c.Routes) > 0 {
+	if err == nil && render.FilesUseObjects(c) {
 		err = e.sys.ApplyFiles(ctx, render.Render(e.routed(c), contents))
 	}
 	e.setFault(err)
