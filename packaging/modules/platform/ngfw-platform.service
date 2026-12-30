@@ -1,0 +1,24 @@
+[Unit]
+Description=Kubernetes for the modules and containers of NG Firewall
+After=systemd-networkd.service
+ConditionPathExists=/etc/ngfw/generated/k3s.yaml
+
+[Service]
+# Not notify: a commit must not wait for Kubernetes to be ready.
+Type=exec
+# Without modprobe in the path, Kubernetes cannot load br_netfilter, which would
+# send traffic inside a bridge through the firewall rules.
+Environment=PATH=/usr/lib/ngfw/platform:/usr/bin
+ExecStart=/usr/lib/ngfw/platform/k3s server --config /etc/ngfw/generated/k3s.yaml
+Restart=always
+RestartSec=5
+# Containers go on while this restarts. ngfw-containers.service ends them.
+KillMode=process
+TimeoutStopSec=20
+Delegate=yes
+LimitNOFILE=1048576
+LimitCORE=0
+TasksMax=infinity
+# Routing, rules and the control service come first when memory or time is short.
+OOMScoreAdjust=300
+CPUWeight=50

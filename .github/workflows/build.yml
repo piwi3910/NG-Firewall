@@ -22,7 +22,7 @@ jobs:
       - run: make web test
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck packaging/build-deb.sh packaging/files/take-over packaging/files/cloudflared-net iso/*.sh
+      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/modules/distroless packaging/modules/platform/stop-containers iso/*.sh
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
 
@@ -91,6 +91,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: web, path: web/dist }
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
+      - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
       - name: Build the ISO
         run: |
           docker run --rm -v "$PWD:/src" -w /src debian:trixie sh -c "

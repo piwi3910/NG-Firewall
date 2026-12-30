@@ -168,7 +168,7 @@ def setup():
 
 
 def start(fast):
-    return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-root", f"{tmp}/root", "-listen", ":443",
+    return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root", "-listen", ":443",
                   "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "wan0,lan0"], "fw", "ngfwd")
 
 
@@ -723,6 +723,114 @@ def offloaded(client, target):
     assert code == 0, "iperf3 failed"
 
 
+def t_ips():
+    "policies find attacks or stop them, name themselves in the log, and act as chosen without the engine"
+    run, rules = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips"
+    attack, minor, skip_ = (f'alert http any any -> any any (msg:"TEST {n}"; flow:established,to_server; http.uri; content:"/{n}"; {x} sid:{i}; rev:1;)\n'
+                            for i, n, x in ((9000001, "attack", "metadata:signature_severity Major;"), (9000002, "minor", "metadata:signature_severity Minor;"),
+                                            (9000003, "skip", "bypass; noalert;")))
+    d = tempfile.mkdtemp(dir=tmp)
+    open(d + "/test.rules", "w").write(attack + minor + skip_)
+    spawn([sys.executable, "-m", "http.server", "8098", "-d", d], "fw", "signatures")
+    web = ("import http.server,time\nclass H(http.server.BaseHTTPRequestHandler):\n protocol_version='HTTP/1.1'\n def do_GET(self):\n  self.send_response(200)\n"
+           "  self.send_header('Content-Length','2'); self.end_headers(); self.wfile.write(b'ok')\n def log_message(*a): pass\n"
+           "http.server.ThreadingHTTPServer(('0.0.0.0',8088),H).serve_forever()\n")
+    spawn([sys.executable, "-c", web], "wan", "web")
+    wait(lambda: reaches("fw", "127.0.0.1", 8098) and reaches("fw", "203.0.113.1", 8088), "the web servers", 30)
+    def f(c):
+        c["ips"] = {"enabled": True, "onFailure": "deny", "sources": [{"name": "test", "url": "http://127.0.0.1:8098/test.rules"}]}
+        c["addresses"] += [{"name": "seven", "type": "static", "values": ["198.51.100.7"]}, {"name": "eight", "type": "static", "values": ["198.51.100.8"]}]
+        c["policies"][:0] = [{"name": "stop", "from": "inside", "to": "outside", "destinations": ["seven"], "action": "allow", "ips": "block"},
+                             {"name": "look", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow", "ips": "detect"}]
+    seven, eight = "198.51.100.7", "198.51.100.8"
+    get = lambda a, path, t=3: sh(f"curl -s -m {t} http://{a}:8088{path}", "lan", check=False).stdout == "ok"
+    log = lambda **q: api("GET", "/events?" + "&".join(f"{k}={v}" for k, v in q.items()))
+    commit(f)
+    assert not get(seven, "/"), "without the engine, a policy that denies on failure let traffic pass"
+    assert get(eight, "/"), "without the engine, detection stopped traffic"
+
+    engines = {}
+    def engine(mode):
+        conf = open(f"{tmp}/root/etc/ngfw/generated/ips-{mode}.yaml").read().replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+        open(f"{tmp}/ips-{mode}.yaml", "w").write(conf)
+        first = 100 if mode == "block" else 200
+        n = min(os.cpu_count(), 32)
+        engines[mode] = spawn(["suricata", "-c", f"{tmp}/ips-{mode}.yaml", "-q", f"{first}:{first + n - 1}" if n > 1 else str(first), "--runmode", "workers"], "fw", f"suricata-{mode}")
+    state = lambda: {e["mode"]: e for e in api("GET", "/status/ips")["engines"]}
+    wait(lambda: os.path.exists(rules + "/block.rules"), "the signatures", 30)
+    engine("block"); engine("detect")
+    wait(lambda: all(e["running"] and e["signatures"] == 3 for e in state().values()), "the engines", 90)
+    assert state()["block"]["blocking"] == 1 and state()["detect"]["blocking"] == 0, state()
+
+    assert get(seven, "/") and get(eight, "/")
+    assert not get(seven, "/attack"), "the attack got through"
+    assert get(eight, "/attack") and get(seven, "/minor")
+    found = lambda: {(e["policy"], e["action"], e["signature"], e.get("in"), e.get("out")) for e in log(kind="ips") if "policy" in e}
+    want = {("stop", "block", "TEST attack", "lan0", "wan0"), ("look", "alert", "TEST attack", "lan0", "wan0"), ("stop", "alert", "TEST minor", "lan0", "wan0")}
+    try:
+        wait(lambda: found() == want, "the alerts")
+    except RuntimeError:
+        raise RuntimeError(f"wrong alerts: {found()} in {log(limit=20)}")
+    e = log(kind="ips", search="stop")[-1]
+    assert e["severity"] == "major" and e["source"] == "192.168.1.10" and e["destination"] == seven and e["application"] == "http", e
+    assert log(after=max(x["id"] for x in log())) == []
+
+    # A connection that the engine is done with goes to the fast path.
+    s = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc",
+        f"import http.client,sys\nc=http.client.HTTPConnection('{seven}',8088,timeout=3)\nfor l in sys.stdin:\n try:\n  c.auto_open=c.sock is None and not hasattr(c,'used'); c.used=1; c.request('GET',l.strip()); print(c.getresponse().read().decode())\n except Exception as e: print('dead')"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    procs.append(s)
+    def say(path):
+        s.stdin.write(path + "\n"); s.stdin.flush(); return s.stdout.readline().strip()
+    assert say("/") == "ok"
+    # It is inspected, also after a new engine took over.
+    engines["block"].kill(); engines["block"].wait()
+    assert not get(seven, "/", 2), "traffic passed while the engine was down"
+    engine("block")
+    wait(lambda: state()["block"]["running"], "the engine to return", 90)
+    assert say("/") == "ok", "a connection did not survive a restart of the engine"
+    api("DELETE", "/status/connections")
+    assert say("/") == "ok"
+    assert say("/skip") == "ok"
+    marks = lambda: sh(f"conntrack -L -p tcp --dst {seven}", "fw").stdout
+    if fast:
+        for _ in range(3): say("/")
+        assert "OFFLOAD" in marks(), marks()
+
+    def off(c):
+        next(p for p in c["policies"] if p["name"] == "stop").update(action="deny", ips=None)
+    commit(off)
+    api("DELETE", "/status/connections")
+    assert say("/") == "dead", "an inspected connection went on after its policy forbade it"
+    def on(c):
+        next(p for p in c["policies"] if p["name"] == "stop").update(action="allow", ips="block")
+        c["ips"]["onFailure"] = "allow"
+    commit(on)
+    engines["block"].kill(); engines["block"].wait()
+    assert get(seven, "/attack"), "without the engine, a policy that allows on failure stopped traffic"
+    engine("block")
+    wait(lambda: state()["block"]["running"], "the engine to return", 90)
+    wait(lambda: not get(seven, "/attack"), "attacks to be stopped again", 20)
+    assert get(seven, "/")
+
+    # Alerts still arrive after the control service started again.
+    global fwd
+    fwd.terminate(); fwd.wait()
+    fwd = start(fast)
+    wait(lambda: os.path.exists(f"{tmp}/run/api.sock") and ready(), "restart")
+    last = log()[0]["id"]
+    wait(lambda: not get(seven, "/attack") and log(kind="ips", after=last), "alerts after a restart", 30)
+
+    # Without a policy that inspects, everything is off.
+    def undo(c):
+        c["policies"] = [p for p in c["policies"] if p["name"] not in ("stop", "look")]
+        c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("seven", "eight")]
+        c["ips"] = None
+    commit(undo)
+    assert api("GET", "/status/ips")["engines"] == [] and not os.path.exists(f"{tmp}/root/etc/ngfw/generated/ips-block.yaml")
+    for e in engines.values(): e.terminate()
+
+
 def t_fast():
     "allowed connections move to the fast path, also from a VLAN"
     for ns, port in (("lan", 5201), ("guest", 80)):
@@ -965,7 +1073,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "dnsmasq", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

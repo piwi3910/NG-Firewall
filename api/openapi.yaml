@@ -698,6 +698,73 @@ paths:
       responses:
         '204': { description: Cleared }
         default: { $ref: '#/components/responses/Error' }
+  /events:
+    get:
+      operationId: getEvents
+      tags: [status]
+      summary: Decisions of policies and alerts of intrusion prevention, newest first
+      parameters:
+        - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
+        - { name: search, in: query, description: 'Only events with this text in an address, policy or signature', schema: { type: string, maxLength: 200 } }
+        - { name: after, in: query, description: Only events with a higher id. Send the highest id you have to follow the log, schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, description: At most this many, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Event' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/modules:
+    get:
+      operationId: getModules
+      tags: [status]
+      summary: Optional features and what they use
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ModuleStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/containers:
+    get:
+      operationId: getContainers
+      tags: [status]
+      summary: Your containers
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContainerStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ips:
+    get:
+      operationId: getIpsStatus
+      tags: [status]
+      summary: Engines and signatures of intrusion prevention
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IpsStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /ips/update:
+    post:
+      operationId: updateSignatures
+      tags: [status]
+      summary: Download new signatures now
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
@@ -1020,6 +1087,92 @@ components:
         mac: { type: string }
         hostname: { type: string }
         expires: { type: string, format: date-time }
+    EventKind:
+      type: string
+      enum: [policy, ips, system]
+      description: 'Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall'
+    Event:
+      type: object
+      required: [id, time, kind]
+      properties:
+        id: { type: integer, format: int64 }
+        time: { type: string, format: date-time }
+        kind: { $ref: '#/components/schemas/EventKind' }
+        action:
+          type: string
+          enum: [allow, deny, reject, alert, block]
+          description: What happened to the traffic. An alert lets it pass
+        policy: { type: string, description: Policy that decided about the connection. Missing when no policy matched }
+        in: { type: string, description: Interface where the traffic came in }
+        out: { type: string, description: Interface where the traffic leaves }
+        protocol: { type: string }
+        source: { type: string }
+        sourcePort: { type: integer }
+        destination: { type: string }
+        destinationPort: { type: integer }
+        application: { type: string, description: 'Protocol the traffic speaks, such as http or tls' }
+        signature: { type: string, description: What the signature found }
+        signatureId: { type: string }
+        severity: { $ref: '#/components/schemas/IpsSeverity' }
+        category: { type: string }
+        name: { type: string, description: What a system event is about }
+        text: { type: string, description: What happened }
+    IpsSeverity:
+      type: string
+      enum: [critical, major, minor, informational]
+    ModuleState:
+      type: string
+      enum: ['off', starting, running, fault]
+    ModuleStatus:
+      type: object
+      required: [name, description, state]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string, description: 'What it waits for, or what is wrong' }
+        version: { type: string }
+        memoryBytes: { type: integer, format: int64 }
+        cpuPercent: { type: number, format: double, description: 100 is one processor }
+    ContainerStatus:
+      type: object
+      required: [name, state, image]
+      properties:
+        name: { type: string }
+        image: { type: string }
+        address: { type: string }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string }
+        restarts: { type: integer }
+        memoryBytes: { type: integer, format: int64 }
+        cpuPercent: { type: number, format: double }
+    IpsStatus:
+      type: object
+      required: [engines, sources]
+      properties:
+        engines:
+          type: array
+          items: { $ref: '#/components/schemas/IpsEngine' }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/IpsSourceStatus' }
+    IpsEngine:
+      type: object
+      required: [mode, running, signatures, blocking]
+      properties:
+        mode: { $ref: '#/components/schemas/IpsMode' }
+        running: { type: boolean }
+        signatures: { type: integer, description: Signatures in use }
+        blocking: { type: integer, description: Signatures that stop traffic }
+        failed: { type: integer, description: Signatures the engine did not understand }
+    IpsSourceStatus:
+      type: object
+      required: [name, signatures]
+      properties:
+        name: { type: string }
+        signatures: { type: integer }
+        updated: { type: string, format: date-time }
+        error: { type: string, description: Why the last download failed. The previous signatures stay in use }
     CertificateStatus:
       type: object
       required: [name, domains, state]
@@ -1199,6 +1352,13 @@ components:
           items: { $ref: '#/components/schemas/DhcpServer' }
         dns: { $ref: '#/components/schemas/Dns' }
         ntp: { $ref: '#/components/schemas/Ntp' }
+        ips: { $ref: '#/components/schemas/Ips' }
+        containers:
+          type: array
+          x-cli-name: container
+          x-cli-key: name
+          description: Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
+          items: { $ref: '#/components/schemas/Container' }
         acme: { $ref: '#/components/schemas/Acme' }
         dnsAccounts:
           type: array
@@ -1643,6 +1803,7 @@ components:
           maximum: 525600
           description: How long the source is remembered after its last matching connection. Empty means 60
         log: { type: boolean, description: Write a log entry for each new connection }
+        ips: { $ref: '#/components/schemas/IpsMode' }
     SourceNat:
       type: object
       required: [name, to]
@@ -1813,6 +1974,95 @@ components:
           x-cli-name: server
           description: Time servers this firewall follows
           items: { type: string }
+    IpsMode:
+      type: string
+      enum: [detect, block]
+      description: Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+    Ips:
+      type: object
+      description: Intrusion prevention. Policies choose which traffic it looks at
+      properties:
+        enabled: { type: boolean, description: Run the engine. When off, policies allow traffic without looking into it }
+        blockSeverity:
+          type: string
+          enum: [critical, major, minor, informational]
+          default: major
+          x-cli-name: block-severity
+          description: Policies that block stop traffic for signatures of this severity and higher. Others only raise an alert. Empty means major
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: What happens to traffic of blocking policies while the engine starts or is down. Empty means allow
+        updateHours: { type: integer, minimum: 1, maximum: 720, x-cli-name: update-hours, description: How often to download signatures. Empty means every 24 hours }
+        homeNetworks:
+          type: array
+          x-cli-name: home-network
+          x-ref: [addresses]
+          description: Address objects to protect. Empty means private networks and the networks of this firewall
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-cli-key: name
+          description: Where signatures come from. Empty means the free Emerging Threats list
+          items: { $ref: '#/components/schemas/IpsSource' }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-cli-key: signature
+          description: Signatures to treat differently
+          items: { $ref: '#/components/schemas/IpsException' }
+    IpsSource:
+      type: object
+      required: [name, url]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        url: { type: string, default: '', description: 'Address of a rules file for Suricata 8, or a .tar.gz with such files' }
+    IpsException:
+      type: object
+      required: [signature, action]
+      properties:
+        signature: { type: string, description: Number of the signature, as shown in the log }
+        action:
+          type: string
+          enum: [ignore, detect, block]
+          default: ignore
+          description: Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
+        description: { type: string, description: Free text }
+    Container:
+      type: object
+      required: [name, image, interface, address]
+      properties:
+        name: { type: string, description: 'Small letters, digits and dashes', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Stop this container. Its data is kept }
+        image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
+        interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
+        address: { type: string, default: '', description: Free IPv4 address in the network of the bridge }
+        environment:
+          type: array
+          x-cli-key: name
+          description: Settings for the program
+          items: { $ref: '#/components/schemas/ContainerSetting' }
+        volumes:
+          type: array
+          x-cli-name: volume
+          description: 'Directory in the container that is kept on the firewall, such as /data'
+          items: { type: string }
+        arguments:
+          type: array
+          x-cli-name: argument
+          description: Arguments for the program in the image
+          items: { type: string }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+    ContainerSetting:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string, description: 'Such as TZ' }
+        value: { type: string, format: password, default: '', description: Can be a password, so it is hidden like one }
     Acme:
       type: object
       description: Account at the authority that issues certificates

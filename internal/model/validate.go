@@ -82,6 +82,8 @@ var features = []func(v *checker){
 	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
+	(*checker).ips,
+	(*checker).containers,
 	(*checker).published,
 }
 
