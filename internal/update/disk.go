@@ -57,7 +57,8 @@ func other(system string) string {
 }
 
 // partition is found by its number in the partition table, which stays when its
-// file system is made again.
+// file system is made again. A system in the image of a disk, before the first
+// start, does not know that number yet.
 type partition struct {
 	Part string `json:"partition"`  // PARTUUID
 	FS   string `json:"fileSystem"` // UUID, the same after every update
@@ -100,8 +101,8 @@ func probe(device string) (partition, error) {
 		return partition{}, err
 	}
 	fs, err := run("blkid", "-p", "-s", "UUID", "-o", "value", device)
-	if err == nil && (part == "" || fs == "") {
-		err = fmt.Errorf("%s is not a partition with a file system", device)
+	if err == nil && fs == "" {
+		err = fmt.Errorf("%s has no file system", device)
 	}
 	return partition{part, fs}, err
 }
@@ -130,7 +131,7 @@ func findRoot() (root, error) {
 		return root{}, err
 	}
 	for name, x := range l.Systems {
-		if x == p {
+		if x.FS == p.FS {
 			return root{l, name, device}, nil
 		}
 	}

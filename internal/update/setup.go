@@ -3,6 +3,7 @@ package update
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -128,6 +129,13 @@ func DiskReady() bool {
 }
 
 func (l layout) complete(second, data string) (err error) {
+	first, err := deviceOf("/")
+	if err != nil {
+		return err
+	}
+	if l.Systems[slotA], err = probe(first); err != nil {
+		return err
+	}
 	if second != "" {
 		if l.Systems[slotB], err = probe(second); err != nil {
 			return err
@@ -135,6 +143,11 @@ func (l layout) complete(second, data string) (err error) {
 	}
 	if l.Data, err = probe(data); err != nil {
 		return err
+	}
+	for _, p := range append(slices.Collect(maps.Values(l.Systems)), l.Data) {
+		if p.Part == "" {
+			return errors.New("the system and the data must be on partitions")
+		}
 	}
 	if err := l.save(); err != nil {
 		return err
