@@ -603,7 +603,8 @@ secrets { eap { id = "%(username)s"
         sh("ip link del people", "fw")
     finally:
         # Other tests cannot commit when a tunnel is left without its service.
-        commit(lambda c: (drop_tunnel(c, "branch"), drop_tunnel(c, "people")))
+        if any(i["name"] in ("branch", "people") for i in api("GET", "/config/draft")["config"]["interfaces"]):
+            commit(lambda c: (drop_tunnel(c, "branch"), drop_tunnel(c, "people")))
         for p in running:
             p.terminate()
 
