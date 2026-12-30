@@ -29,6 +29,7 @@ type CLI struct {
 	ReadPassword func(prompt string) (string, error)
 	configuring  bool
 	draft        *api.Draft
+	conversation string // with the assistant, where the last one is not meant
 	cached       conf.Tree
 	// typed returns a channel that closes when the user presses Enter. It is
 	// only set on a terminal, and whoever calls it has to wait for the channel.
@@ -208,6 +209,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 			return errors.New("use: renew certificate <name>")
 		}
 		return c.renew(ctx, ws[2])
+	case "assistant":
+		return c.assistant(ctx, ws[1:])
 	case "confirm":
 		return c.confirm(ctx)
 	case "password":
@@ -448,6 +451,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Address, l.Mac, or(l.Hostname, "-"), stamp(l.Expires))
 			}
 		})
+	case "assistant":
+		return c.showAssistant(ctx, arg(ws, 1))
 	case "connections":
 		return c.showConnections(ctx, ws[1:])
 	case "traffic":

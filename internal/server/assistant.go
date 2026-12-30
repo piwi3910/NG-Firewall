@@ -1,0 +1,123 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
+)
+
+// UseAssistant connects the assistant to the status that it may read. Add new
+// kinds of status here. They must only read, and hide secrets.
+func (s *Server) UseAssistant(m *assistant.Manager) {
+	s.assistant = m
+	m.Decisions = func(text string, limit int) []api.Event {
+		return s.Traffic.Find(traffic.Query{Search: text, Limit: limit})
+	}
+	m.Sources = map[string]assistant.Source{
+		"firewall":     {About: "Uptime, load, memory, connections, running version and faults", Read: source(s.GetStatus, api.GetStatusRequestObject{})},
+		"interfaces":   {About: "Network ports with link, addresses and traffic", Read: source(s.GetInterfaceStatus, api.GetInterfaceStatusRequestObject{})},
+		"policies":     {About: "How many connections each policy decided since the last commit", Read: source(s.GetPolicyStatus, api.GetPolicyStatusRequestObject{})},
+		"monitors":     {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
+		"objects":      {About: "Current contents of the address objects", Read: source(s.GetObjects, api.GetObjectsRequestObject{})},
+		"leases":       {About: "Addresses handed out by the DHCP server", Read: source(s.GetLeases, api.GetLeasesRequestObject{})},
+		"devices":      {About: "Devices on the connected networks and whose they are", Read: source(s.GetDevices, api.GetDevicesRequestObject{})},
+		"vpn":          {About: "VPN tunnels and who is connected", Read: source(s.GetVpnStatus, api.GetVpnStatusRequestObject{})},
+		"published":    {About: "Health and traffic of published services", Read: source(s.GetPublishedStatus, api.GetPublishedStatusRequestObject{})},
+		"certificates": {About: "Certificates, when they expire and what went wrong", Read: source(s.GetCertificates, api.GetCertificatesRequestObject{})},
+		"routes":       {About: "Routing tables in force", Read: source(s.GetRoutes, api.GetRoutesRequestObject{})},
+		"neighbors":    {About: "Routers that BGP and OSPF talk to", Read: source(s.GetRoutingNeighbors, api.GetRoutingNeighborsRequestObject{})},
+		"connections":  {About: "The 100 largest connections now", Read: source(s.GetConnections, api.GetConnectionsRequestObject{Params: api.GetConnectionsParams{Limit: model.Ptr(100)}})},
+		"dynamic-dns":  {About: "Last update of each dynamic DNS name", Read: source(s.GetDynamicDns, api.GetDynamicDnsRequestObject{})},
+		"modules":      {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
+		"containers":   {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
+		"ips":          {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
+		"decryption":   {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
+		"threats":      {About: "Threat blocking: lists, what they stopped, and devices inside that tried to reach a listed address", Log: true, Read: source(s.GetThreatStatus, api.GetThreatStatusRequestObject{})},
+		"telemetry":    {About: "Whether log servers and collectors receive what is sent", Read: source(s.GetTelemetryStatus, api.GetTelemetryStatusRequestObject{})},
+		"central":      {About: "Central management: managed firewalls, or the connection to the server", Read: source(s.GetCentralStatus, api.GetCentralStatusRequestObject{})},
+		"events":       {About: "Recent events that can raise an alert", Log: true, Read: source(s.GetAlerts, api.GetAlertsRequestObject{})},
+		"history":      {About: "Committed versions of the configuration", Read: source(s.GetHistory, api.GetHistoryRequestObject{})},
+		"audit":        {About: "Who did what on the firewall, the newest 100", Log: true, Read: source(s.GetAudit, api.GetAuditRequestObject{})},
+	}
+}
+
+func source[Q, A any](f func(context.Context, Q) (A, error), q Q) func(context.Context) (any, error) {
+	return func(ctx context.Context) (any, error) { return f(ctx, q) }
+}
+
+func assistantStatus(err error) int {
+	switch {
+	case errors.Is(err, assistant.ErrNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, assistant.ErrOff), errors.Is(err, assistant.ErrBusy), errors.Is(err, assistant.ErrApplied), errors.Is(err, assistant.ErrOutdated):
+		return http.StatusConflict
+	case errors.Is(err, assistant.ErrSpent):
+		return http.StatusTooManyRequests
+	}
+	return 0
+}
+
+func question(q *api.Question) (string, error) {
+	t := strings.TrimSpace(q.Text)
+	if t == "" || len([]rune(t)) > 8000 {
+		return "", fail(http.StatusUnprocessableEntity, "Ask something in at most 8000 characters")
+	}
+	return t, nil
+}
+
+func (s *Server) GetAssistant(context.Context, api.GetAssistantRequestObject) (api.GetAssistantResponseObject, error) {
+	return api.GetAssistant200JSONResponse(s.assistant.Status()), nil
+}
+
+func (s *Server) AskAssistant(ctx context.Context, r api.AskAssistantRequestObject) (api.AskAssistantResponseObject, error) {
+	t, err := question(r.Body)
+	if err != nil {
+		return nil, err
+	}
+	c, err := s.assistant.Ask(from(ctx).Name, t)
+	return api.AskAssistant200JSONResponse(c), err
+}
+
+func (s *Server) CheckWithAssistant(ctx context.Context, _ api.CheckWithAssistantRequestObject) (api.CheckWithAssistantResponseObject, error) {
+	c, err := s.assistant.Check(from(ctx).Name)
+	return api.CheckWithAssistant200JSONResponse(c), err
+}
+
+func (s *Server) GetConversation(_ context.Context, r api.GetConversationRequestObject) (api.GetConversationResponseObject, error) {
+	c, err := s.assistant.Get(r.Id)
+	return api.GetConversation200JSONResponse(c), err
+}
+
+func (s *Server) ContinueConversation(_ context.Context, r api.ContinueConversationRequestObject) (api.ContinueConversationResponseObject, error) {
+	t, err := question(r.Body)
+	if err != nil {
+		return nil, err
+	}
+	c, err := s.assistant.Continue(r.Id, t)
+	return api.ContinueConversation200JSONResponse(c), err
+}
+
+func (s *Server) DeleteConversation(_ context.Context, r api.DeleteConversationRequestObject) (api.DeleteConversationResponseObject, error) {
+	return api.DeleteConversation204Response{}, s.assistant.Delete(r.Id)
+}
+
+func (s *Server) ApplyProposal(ctx context.Context, r api.ApplyProposalRequestObject) (api.ApplyProposalResponseObject, error) {
+	n := 0
+	if r.Body.ConfirmMinutes != nil {
+		n = *r.Body.ConfirmMinutes
+	}
+	if n < 0 || n > 60 {
+		return nil, fail(http.StatusUnprocessableEntity, "The time to confirm must be between 0 and 60 minutes")
+	}
+	v, err := s.assistant.Apply(ctx, r.Id, r.Number, from(ctx).Name, minutes(&n), watch(ctx))
+	if err == nil {
+		s.OnSetup() // the addresses on the console can be others now
+	}
+	return api.ApplyProposal200JSONResponse(v), err
+}

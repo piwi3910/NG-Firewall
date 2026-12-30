@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
@@ -98,8 +99,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	helper := assistant.New(o.state)
 	names := &classify.Names{}
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names, cen, tele)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names, cen, tele, helper)
 	if err != nil {
 		return err
 	}
@@ -137,6 +139,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
+	helper.Attach(e)
+	s.UseAssistant(helper)
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -190,6 +194,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		go followTunnels(ctx, e, s.VPN)
 	}
 	go certificates.Run(ctx)
+	go helper.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }

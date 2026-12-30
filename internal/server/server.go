@@ -16,6 +16,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
@@ -50,7 +51,8 @@ type Server struct {
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
-	Monitors *monitor.Manager
+	Monitors  *monitor.Manager
+	assistant *assistant.Manager
 	// Central follows a central server, or is one.
 	Central *central.Manager
 	// Bastion lets users reach servers with SSH.
@@ -130,6 +132,8 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case isAuth:
 		code = known
+	case assistantStatus(err) != 0:
+		code = assistantStatus(err)
 	case centralStatus(err) != 0:
 		code = centralStatus(err)
 	case errors.As(err, &se):
