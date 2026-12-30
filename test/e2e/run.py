@@ -13,6 +13,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--ngfwd", required=True)
 ap.add_argument("--require-all", action="store_true")
 ap.add_argument("--only", default="", help="names of tests to run, such as objects,feed. The first always runs")
+ap.add_argument("--speed", action="store_true", help="measure speed instead of testing. Everything shares this machine, so only the differences mean something")
+ap.add_argument("--rules", default="/var/lib/suricata/rules/suricata.rules", help="signatures for the inspected path, with --speed")
 args = ap.parse_args()
 tmp = tempfile.mkdtemp(prefix="ngfw-e2e-")
 os.chmod(tmp, 0o755)
@@ -369,6 +371,37 @@ def t_pppoe():
         open("/etc/ppp/chap-secrets", "w").write(s)
 
 
+def measure(what, streams=(1, 8), seconds=5):
+    row = [what]
+    for n in streams:
+        spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+        wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+        r = json.loads(sh(f"iperf3 -c 203.0.113.1 -t {seconds} -P {n} -J", "lan", timeout=60).stdout)
+        row.append(f"{r['end']['sum_received']['bits_per_second'] / 1e9:.2f}")
+    print("| " + " | ".join(row) + " |", flush=True)
+
+
+def speed():
+    """Prints a table with the speed of each path in Gbit/s."""
+    global fwd
+    print("| Path | 1 connection | 8 connections |\n| --- | --- | --- |")
+    measure("Fast path")
+    fwd.terminate(); fwd.wait()
+    fwd = start(False)
+    wait(ready, "ngfwd", 60)
+    measure("Rules for every packet")
+    # A trial of the inspected path: all forwarded traffic goes to Suricata.
+    n = os.cpu_count()
+    conf = "/etc/suricata/suricata.yaml"
+    os.makedirs(f"{tmp}/suricata", exist_ok=True)
+    spawn(["suricata", "-c", conf, "-S", args.rules, "-l", f"{tmp}/suricata", "--runmode", "workers"] + [x for q in range(n) for x in ("-q", str(q))], "fw", "suricata")
+    log = f"{tmp}/suricata/suricata.log"
+    wait(lambda: os.path.exists(log) and "Engine started" in open(log).read(), "Suricata", 180)
+    subprocess.run(["ip", "netns", "exec", "fw", "nft", "-f", "-"], check=True, text=True,
+                   input=f"table inet trial {{ chain f {{ type filter hook forward priority 10; queue flags fanout to 0-{n - 1}; }}; }}")
+    measure(f"Inspected by Suricata, {sum(1 for l in open(args.rules) if l.startswith(('alert', 'drop')))} signatures")
+
+
 def ready():
     try:
         api("GET", "/status")
@@ -382,6 +415,10 @@ try:
     setup()
     fwd = start(fast)
     wait(ready, "ngfwd", 60)
+    if args.speed:
+        test(t_basic)
+        speed()
+        sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
     chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
     for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_feed, t_invalid, t_going_back, t_existing):

@@ -1,0 +1,119 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+type nothing struct{}
+
+func (nothing) Check(context.Context, render.Rendered) error      { return nil }
+func (nothing) Rules(context.Context, render.Rendered) error      { return nil }
+func (nothing) Apply(context.Context, render.Rendered) error      { return nil }
+func (nothing) ApplyFiles(context.Context, render.Rendered) error { return nil }
+func (nothing) UpdateSets(context.Context, string) error          { return nil }
+
+type client struct {
+	t *testing.T
+	h http.Handler
+}
+
+func (c client) do(method, path, token, body string, want int) map[string]any {
+	c.t.Helper()
+	r := httptest.NewRequest(method, "https://fw/api/v1"+path, strings.NewReader(body))
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	w := httptest.NewRecorder()
+	c.h.ServeHTTP(w, r)
+	if w.Code != want {
+		c.t.Fatalf("%s %s: %d, want %d: %s", method, path, w.Code, want, w.Body)
+	}
+	var out map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return out
+}
+
+func newServer(t *testing.T) (*Server, client, client) {
+	t.Helper()
+	dir := t.TempDir()
+	e, err := engine.Open(dir, nothing{}, func() model.Config { return engine.FirstConfig([]string{"a0", "b0"}) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(e, filepath.Join(dir, "users.json"), "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, client{t, s.Handler(false)}, client{t, s.Handler(true)}
+}
+
+func TestNothingWithoutSignIn(t *testing.T) {
+	_, net, local := newServer(t)
+	for _, p := range []string{"/config/running", "/config/draft", "/config/history", "/status", "/objects", "/session"} {
+		net.do("GET", p, "", "", 401)
+		net.do("GET", p, "made-up", "", 401)
+	}
+	net.do("POST", "/config/commit", "", `{"revision":0}`, 401)
+	// The local socket is only for root.
+	local.do("GET", "/config/running", "", "", 200)
+}
+
+func TestSetupAndPassword(t *testing.T) {
+	s, net, _ := newServer(t)
+	net.do("POST", "/setup", "", `{"code":"wrong","password":"long enough pw"}`, 403)
+	net.do("POST", "/setup", "", `{"code":"`+s.SetupCode()+`","password":"short"}`, 422)
+	net.do("POST", "/setup", "", `{"code":"`+s.SetupCode()+`","password":"long enough pw"}`, 204)
+	if s.SetupCode() != "" {
+		t.Error("the setup code still works")
+	}
+	net.do("POST", "/session", "", `{"username":"admin","password":"nope"}`, 401)
+	a := net.do("POST", "/session", "", `{"username":"admin","password":"long enough pw"}`, 200)["token"].(string)
+	b := net.do("POST", "/session", "", `{"username":"admin","password":"long enough pw"}`, 200)["token"].(string)
+	net.do("GET", "/status", a, "", 200)
+	net.do("POST", "/password", a, `{"current":"long enough pw","new":"another long pw"}`, 204)
+	net.do("GET", "/status", a, "", 200)
+	net.do("GET", "/status", b, "", 401)
+	net.do("DELETE", "/session", a, "", 204)
+	net.do("GET", "/status", a, "", 401)
+}
+
+func TestBadBodies(t *testing.T) {
+	_, _, local := newServer(t)
+	local.do("PUT", "/config/draft", "", `{"revision":0,"config":{"zones":"x"}}`, 400)
+	local.do("PUT", "/config/draft", "", `not json`, 400)
+	local.do("GET", "/nowhere", "", "", 404)
+}
+
+func TestCookieNeedsSameSite(t *testing.T) {
+	s, net, _ := newServer(t)
+	net.do("POST", "/setup", "", `{"code":"`+s.SetupCode()+`","password":"long enough pw"}`, 204)
+	r := httptest.NewRequest("POST", "https://fw/api/v1/session", strings.NewReader(`{"username":"admin","password":"long enough pw"}`))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	net.h.ServeHTTP(w, r)
+	cookies := w.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteStrictMode {
+		t.Fatalf("cookies: %v", cookies)
+	}
+	r = httptest.NewRequest("DELETE", "https://fw/api/v1/config/draft", nil)
+	r.AddCookie(cookies[0])
+	r.Header.Set("Sec-Fetch-Site", "cross-site")
+	w = httptest.NewRecorder()
+	net.h.ServeHTTP(w, r)
+	if w.Code != 403 {
+		t.Errorf("a request from another site got %d", w.Code)
+	}
+}

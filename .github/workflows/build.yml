@@ -42,6 +42,13 @@ jobs:
           for m in nf_flow_table nf_flow_table_inet nft_flow_offload pppoe 8021q; do sudo modprobe $m || echo "no module $m"; done
       - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
       - run: sudo python3 test/e2e/run.py --ngfwd build/ngfwd --require-all
+      - name: Speed, as a comparison only because everything shares one machine
+        shell: bash
+        run: |
+          sudo apt-get install -y -q suricata suricata-update
+          sudo suricata-update --no-test --no-reload >/dev/null
+          sudo python3 test/e2e/run.py --ngfwd build/ngfwd --speed | tee speed.md
+          grep '^|' speed.md >> "$GITHUB_STEP_SUMMARY"
 
   iso:
     needs: check
