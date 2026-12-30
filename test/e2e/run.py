@@ -160,7 +160,7 @@ def setup():
     sh("ip route add default via 192.168.20.1", "guest")
     sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan")
     sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan")  # lets the outside try
-    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.conf.all.rp_filter=1", "fw")
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1", "fw")
     for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
         listen(ns, port, f"listen-{ns}-{port}")
 
@@ -301,6 +301,26 @@ def t_feed():
     wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the list", 20)
     st = {o["name"]: o for o in api("GET", "/objects")}
     assert st["list"]["count"] == 2 and st["blocked"]["count"] == 2, st  # neighbours are merged
+
+
+def t_spoof():
+    "a sender that belongs to another interface is dropped, unless the interface accepts any"
+    sh("nft 'table ip spoof { counter seen { }; chain c { type filter hook input priority 0; ip saddr 192.168.1.77 counter name seen; }; }'", "lan")
+    sh("ip addr add 192.168.1.77/32 dev lo", "wan")
+    def arrived():
+        sh("nft reset counter ip spoof seen", "lan")
+        sh("ping -c 2 -i 0.2 -W 1 -I 192.168.1.77 192.168.1.10", "wan", check=False)
+        return "packets 0 " not in sh("nft list counter ip spoof seen", "lan").stdout
+    wan0 = lambda c: next(i for i in c["interfaces"] if i["name"] == "wan0")
+    commit(lambda c: c["policies"].append({"name": "let-in", "from": "outside", "to": "inside", "action": "allow"}))
+    try:
+        assert pings("wan", "192.168.1.10"), "an honest sender should pass"
+        assert not arrived(), "a forged sender got in"
+        commit(lambda c: wan0(c).update(anySource=True))
+        assert arrived(), "any-source has no effect"
+    finally:
+        commit(lambda c: (wan0(c).pop("anySource", None), c["policies"].pop()))
+        sh("ip addr del 192.168.1.77/32 dev lo", "wan")
 
 
 def t_invalid():
@@ -445,7 +465,7 @@ try:
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
     chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_feed, t_invalid, t_going_back, t_existing):
+    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_feed, t_spoof, t_invalid, t_going_back, t_existing):
         if chosen(t):
             test(t)
     if not chosen(t_fast):
