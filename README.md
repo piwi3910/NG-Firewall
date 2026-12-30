@@ -87,6 +87,9 @@ fw# commit
   `show vpn` and the VPN page show where to sign in. Its traffic passes the
   policies of the firewall as well as the rules of that network. It is slower
   than the other two, because it does not run in the kernel.
+- `set interface cf0 type cloudflared` with a token publishes services through a
+  Cloudflare Tunnel. The program is treated like a machine of its own: its zone
+  needs access to DNS, a policy to the internet, and one to each service.
 - Networks behind a peer or site get a route by themselves, except 0.0.0.0/0.
 
 ## Development

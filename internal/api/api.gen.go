@@ -153,19 +153,22 @@ func (e InterfaceMode) Valid() bool {
 
 // Defines values for InterfaceType.
 const (
-	InterfaceTypeBridge    InterfaceType = "bridge"
-	InterfaceTypeEthernet  InterfaceType = "ethernet"
-	InterfaceTypeIpsec     InterfaceType = "ipsec"
-	InterfaceTypePppoe     InterfaceType = "pppoe"
-	InterfaceTypeTailscale InterfaceType = "tailscale"
-	InterfaceTypeVlan      InterfaceType = "vlan"
-	InterfaceTypeWireguard InterfaceType = "wireguard"
+	InterfaceTypeBridge      InterfaceType = "bridge"
+	InterfaceTypeCloudflared InterfaceType = "cloudflared"
+	InterfaceTypeEthernet    InterfaceType = "ethernet"
+	InterfaceTypeIpsec       InterfaceType = "ipsec"
+	InterfaceTypePppoe       InterfaceType = "pppoe"
+	InterfaceTypeTailscale   InterfaceType = "tailscale"
+	InterfaceTypeVlan        InterfaceType = "vlan"
+	InterfaceTypeWireguard   InterfaceType = "wireguard"
 )
 
 // Valid indicates whether the value is a known member of the InterfaceType enum.
 func (e InterfaceType) Valid() bool {
 	switch e {
 	case InterfaceTypeBridge:
+		return true
+	case InterfaceTypeCloudflared:
 		return true
 	case InterfaceTypeEthernet:
 		return true
@@ -480,6 +483,12 @@ type Change struct {
 // ChangeKind defines model for Change.Kind.
 type ChangeKind string
 
+// CloudflaredSettings Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
+type CloudflaredSettings struct {
+	// Token Token of the tunnel from the Cloudflare dashboard
+	Token *string `json:"token,omitempty"`
+}
+
 // Code defines model for Code.
 type Code struct {
 	Code string `json:"code"`
@@ -732,6 +741,9 @@ type Interface struct {
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
 	AnySource *bool `json:"anySource,omitempty"`
+
+	// Cloudflared Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
+	Cloudflared *CloudflaredSettings `json:"cloudflared,omitempty"`
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
@@ -1500,7 +1512,7 @@ type VpnStatus struct {
 	// PublicKey Key that WireGuard peers need for this firewall
 	PublicKey *string `json:"publicKey,omitempty"`
 
-	// Type wireguard, ipsec or tailscale
+	// Type wireguard, ipsec, tailscale or cloudflared
 	Type string `json:"type"`
 }
 

@@ -201,7 +201,7 @@ func (s *System) ApplyFiles(ctx context.Context, r render.Rendered) error {
 	}
 	var errs []error
 	if s.Services || s.Tunnels {
-		errs = append(errs, s.removeWireguard(ctx, ch))
+		errs = append(errs, s.removeWireguard(ctx, ch), s.cloudflared(ctx, r, ch))
 	}
 	if s.Services {
 		errs = append(errs, s.reload(ctx, r, ch.written, stale))

@@ -31,6 +31,24 @@ const (
 	TailscaleEnv  = GeneratedDir + "/tailscale.env"
 )
 
+// Files of the Cloudflare Tunnel.
+const (
+	CloudflaredUnit  = "ngfw-cloudflared.service"
+	CloudflaredToken = GeneratedDir + "/cloudflared.token"
+	CloudflaredDNS   = GeneratedDir + "/cloudflared.resolv"
+	CloudflaredEnv   = GeneratedDir + "/cloudflared.env"
+	CloudflaredLink  = GeneratedDir + "/cloudflared-if-"
+	CloudflaredPort  = 20241 // tells its state
+)
+
+// Cloudflared is the interface that leads to the Cloudflare Tunnel. The
+// program runs in a network namespace of its own, so that its traffic passes
+// the policies like that of any other machine.
+type Cloudflared struct {
+	Name         string
+	Own, Program netip.Prefix
+}
+
 // VPN is what tunnels need besides files.
 type VPN struct {
 	Wireguard []string // interface names
@@ -38,7 +56,8 @@ type VPN struct {
 	IPsec []string
 	Users string // the connection for users, or nothing
 	// Clients maps the name of an IPsec client to its part of IPsecClients.
-	Clients map[string]string
+	Clients     map[string]string
+	Cloudflared *Cloudflared
 }
 
 // WireguardFile is the file for the tunnel with the given interface name.
@@ -64,6 +83,17 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 	r.VPN.Clients = map[string]string{}
 	for _, i := range c.Interfaces {
 		switch {
+		case i.Type == api.InterfaceTypeCloudflared:
+			own, program, ok := model.CloudflaredAddress(i)
+			if !ok {
+				continue
+			}
+			r.VPN.Cloudflared = &Cloudflared{Name: i.Name, Own: own, Program: program}
+			r.Files[CloudflaredToken] = File{Content: model.Str(model.Cloudflared(i).Token), Mode: 0o600}
+			r.Files[CloudflaredDNS] = File{Content: header + "nameserver " + own.Addr().String() + "\n", Mode: 0o644}
+			r.Files[CloudflaredEnv] = File{Content: fmt.Sprintf("%sSTATE=%s:%d\n", header, program.Addr(), CloudflaredPort), Mode: 0o644}
+			r.Files[CloudflaredLink+i.Name] = File{Content: header, Mode: 0o644}
+			r.Units = append(r.Units, Unit{Name: CloudflaredUnit, Files: []string{CloudflaredToken, CloudflaredDNS, CloudflaredEnv, CloudflaredLink + i.Name}})
 		case i.Type == api.InterfaceTypeTailscale:
 			r.Files[TailscaleFile] = File{Content: tailscale(c, i), Mode: 0o600}
 			r.Files[TailscaleEnv] = File{Content: fmt.Sprintf("%sINTERFACE=%s\nPORT=%d\n", header, i.Name, model.TailscalePort), Mode: 0o644}

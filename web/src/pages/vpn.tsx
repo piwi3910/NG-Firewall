@@ -10,18 +10,19 @@ import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, 
 type Schemas = components["schemas"];
 type Interface = Schemas["Interface"];
 type Client = Schemas["VpnClient"];
-type Kind = "wireguard" | "site" | "users" | "tailscale";
+type Kind = "wireguard" | "site" | "users" | "tailscale" | "cloudflared";
 
 const kinds: Record<Kind, string> = {
   wireguard: "WireGuard: devices and other firewalls",
   site: "IPsec to another firewall",
   users: "IPsec for people, with the VPN client of their system",
   tailscale: "Tailscale: join your Tailscale network",
+  cloudflared: "Cloudflare Tunnel: publish services without an open port",
 };
-const titles: Record<Kind, string> = { wireguard: "WireGuard", site: "IPsec to another firewall", users: "IPsec for people", tailscale: "Tailscale" };
+const titles: Record<Kind, string> = { wireguard: "WireGuard", site: "IPsec to another firewall", users: "IPsec for people", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel" };
 
-const isTunnel = (i: Interface) => i.type === "wireguard" || i.type === "ipsec" || i.type === "tailscale";
-const kindOf = (i: Interface): Kind => (i.type === "wireguard" || i.type === "tailscale" ? i.type : i.ipsec?.role === "users" ? "users" : "site");
+const isTunnel = (i: Interface) => i.type === "wireguard" || i.type === "ipsec" || i.type === "tailscale" || i.type === "cloudflared";
+const kindOf = (i: Interface): Kind => (i.type === "wireguard" || i.type === "tailscale" || i.type === "cloudflared" ? i.type : i.ipsec?.role === "users" ? "users" : "site");
 const is = (...k: Kind[]) => (i: Item) => k.includes(i.kind as Kind);
 
 // These belong to the interface itself. All other fields are settings of its type.
@@ -35,6 +36,8 @@ const tunnelFields: Field[] = [
   { key: "addresses", label: "Address of this firewall in the tunnel", type: "list", placeholder: "10.8.0.1/24", help: "Devices get an address from the same network", show: is("wireguard") },
   { key: "addresses", label: "Address of this firewall in the tunnel", type: "list", placeholder: "10.255.0.1/30", help: "Usually not needed", show: is("site") },
   { key: "addresses", label: "Address of this firewall in the tunnel", type: "list", placeholder: "10.9.0.1/24", help: "Optional. It can be in the network for users", show: is("users") },
+  { key: "addresses", label: "Address of this firewall towards the tunnel", type: "list", placeholder: "10.255.77.1/30", help: "Any unused network. The tunnel gets the next address, and published servers see it as the sender", show: is("cloudflared") },
+  { key: "token", label: "Token", type: "password", help: "The Cloudflare dashboard shows it for the tunnel. The zone needs access to DNS and a policy to the internet, plus policies to what you publish", show: is("cloudflared") },
   { key: "listenPort", label: "Port", type: "number", placeholder: "51820", help: "Others connect to this UDP port. Empty means this firewall only connects to others", show: is("wireguard") },
   { key: "publicAddress", label: "Internet name or address of this firewall", placeholder: "vpn.example.com", help: "Goes into the settings of new devices", show: is("wireguard") },
   { key: "clientNetworks", label: "Networks that devices reach through the tunnel", type: "list", placeholder: "192.168.1.0/24", help: "Used for new devices. Empty sends all their traffic through the tunnel", show: is("wireguard") },
@@ -92,7 +95,7 @@ const clientFields: Field[] = [
 ];
 
 function toForm(i: Interface, c: Config): Item {
-  const settings = { ...(i.wireguard ?? i.ipsec ?? i.tailscale) } as Item;
+  const settings = { ...(i.wireguard ?? i.ipsec ?? i.tailscale ?? i.cloudflared) } as Item;
   for (const k of ["role", "peers", "clients"]) delete settings[k];
   const own = Object.fromEntries(outer.map((k) => [k, i[k as keyof Interface]]).filter(([, v]) => v !== undefined));
   return { ...settings, ...own, kind: kindOf(i), zone: c.zones.find((z) => z.interfaces.includes(i.name))?.name ?? "" };
@@ -105,9 +108,10 @@ function store(c: Config, item: Item, before?: string) {
   const settings = Object.fromEntries(Object.entries(rest).filter(([k]) => !outer.includes(k)));
   const own = Object.fromEntries(Object.entries(rest).filter(([k]) => outer.includes(k)));
   const addresses = (own.addresses as string[] | undefined)?.length ? own.addresses : undefined;
-  const next = { ...own, addresses, mode: addresses ? "static" : "none", type: kind === "wireguard" || kind === "tailscale" ? kind : "ipsec" } as Interface;
+  const next = { ...own, addresses, mode: addresses ? "static" : "none", type: kind === "wireguard" || kind === "tailscale" || kind === "cloudflared" ? kind : "ipsec" } as Interface;
   if (kind === "wireguard") next.wireguard = { ...settings, peers: old?.wireguard?.peers };
   else if (kind === "tailscale") next.tailscale = settings;
+  else if (kind === "cloudflared") next.cloudflared = settings;
   else next.ipsec = { ...settings, role: kind as "site" | "users", clients: kind === "users" ? old?.ipsec?.clients : undefined };
   if (old) c.interfaces[c.interfaces.indexOf(old)] = next;
   else c.interfaces.push(next);
@@ -118,7 +122,7 @@ function store(c: Config, item: Item, before?: string) {
   }
   if (!target) return;
   const z = c.zones.find((x) => x.name === target);
-  if (!z) c.zones.push({ name: target, interfaces: [next.name] });
+  if (!z) c.zones.push({ name: target, interfaces: [next.name], ...(kind === "cloudflared" ? { access: ["dns" as const] } : {}) });
   else if (!z.interfaces.includes(next.name)) z.interfaces.push(next.name);
 }
 
@@ -263,7 +267,7 @@ export function Vpn() {
           const settings = t.type;
           const row = operate && (kind === "wireguard" || kind === "users");
           const inner = kind === "wireguard" ? "peers" : "clients";
-          const entries = (kind === "wireguard" ? t.wireguard?.peers : kind === "users" ? t.ipsec?.clients : kind === "tailscale" ? now?.peers : [{ name: t.ipsec?.remoteId || t.ipsec?.remoteAddress || "Other firewall", networks: t.ipsec?.remoteNetworks }]) as Item[] | undefined;
+          const entries = (kind === "wireguard" ? t.wireguard?.peers : kind === "users" ? t.ipsec?.clients : kind === "tailscale" || kind === "cloudflared" ? now?.peers : [{ name: t.ipsec?.remoteId || t.ipsec?.remoteAddress || "Other firewall", networks: t.ipsec?.remoteNetworks }]) as Item[] | undefined;
           const own = problems.filter((p) => samePath(p.path, path) && p.path[3] !== inner);
           return (
             <Panel key={t.name}>
@@ -325,7 +329,7 @@ export function Vpn() {
                   </p>
                 )}
               </div>
-              <Table head={["Name", "State", "User", "Addresses", "Connects from", "Last seen", "Received", "Sent", ...(row ? [""] : [])]} empty={kind === "tailscale" ? "No other devices yet." : "Nobody can connect yet."}>
+              <Table head={["Name", "State", "User", "Addresses", "Connects from", "Last seen", "Received", "Sent", ...(row ? [""] : [])]} empty={kind === "tailscale" ? "No other devices yet." : kind === "cloudflared" ? "Commit the draft to start it." : "Nobody can connect yet."}>
                 {(entries ?? []).map((e, n) => {
                   const name = String(e.name);
                   const s = kind === "site" ? now?.peers[0] : now?.peers.find((p) => p.name === name);
@@ -390,7 +394,7 @@ export function Vpn() {
           initial={open.tunnel ? toForm(open.tunnel, config) : { name: "", kind: "wireguard", zone: "vpn", listenPort: 51820 }}
           config={config}
           // The form is flat, so leave out the part of the path that names the type.
-          problems={problems.filter((p) => p.path[0] === "interfaces").map((p) => ({ ...p, path: p.path.filter((w, n) => n !== 2 || (w !== "wireguard" && w !== "ipsec" && w !== "tailscale")) }))}
+          problems={problems.filter((p) => p.path[0] === "interfaces").map((p) => ({ ...p, path: p.path.filter((w, n) => n !== 2 || (w !== "wireguard" && w !== "ipsec" && w !== "tailscale" && w !== "cloudflared")) }))}
           path={open.tunnel ? ["interfaces", open.tunnel.name] : []}
           keyField="name"
           taken={config.interfaces.filter((i) => i.name !== open.tunnel?.name).map((i) => i.name)}

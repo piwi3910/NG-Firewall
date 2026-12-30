@@ -23,6 +23,9 @@ mkdir -p "$root/usr/lib/ngfw"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C tailscale build -trimpath -buildvcs=false -tags "${omit#,}" \
 	-ldflags "-s -w" -o "$root/usr/lib/ngfw/tailscaled" tailscale.com/cmd/tailscaled
 install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" "$root/usr/share/doc/ngfw/tailscale.txt"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C cloudflared build -trimpath -buildvcs=false \
+	-ldflags "-s -w -X main.Version=ngfw-$version" -o "$root/usr/lib/ngfw/cloudflared" github.com/cloudflare/cloudflared/cmd/cloudflared
+install -Dm644 "$(go -C cloudflared list -m -f '{{.Dir}}' github.com/cloudflare/cloudflared)/LICENSE" "$root/usr/share/doc/ngfw/cloudflared.txt"
 install -d "$root/usr/share/ngfw" "$root/etc/ngfw" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/ngfw/web"
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*

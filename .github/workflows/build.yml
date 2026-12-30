@@ -37,6 +37,7 @@ jobs:
       - run: |
           CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
+          CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
       - run: |
           sudo chmod 666 /dev/kvm
           docker build -q -t ngfw-test test/e2e

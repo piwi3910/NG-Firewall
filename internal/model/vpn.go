@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -59,6 +60,32 @@ func Tailscale(i api.Interface) api.TailscaleSettings {
 		return api.TailscaleSettings{}
 	}
 	return *i.Tailscale
+}
+
+// Cloudflared returns the settings of a Cloudflare Tunnel, never nil.
+func Cloudflared(i api.Interface) api.CloudflaredSettings {
+	if i.Cloudflared == nil {
+		return api.CloudflaredSettings{}
+	}
+	return *i.Cloudflared
+}
+
+// CloudflaredAddress is the address of the program behind the interface i: the
+// one after that of the firewall, or before it at the end of the network.
+func CloudflaredAddress(i api.Interface) (own, program netip.Prefix, ok bool) {
+	l := List(i.Addresses)
+	if len(l) != 1 {
+		return own, program, false
+	}
+	own, err := netip.ParsePrefix(l[0])
+	if err != nil || !own.Addr().Is4() || own.Bits() > 30 {
+		return own, program, false
+	}
+	a := own.Addr().Next()
+	if !own.Contains(a) || !own.Contains(a.Next()) { // the last one is for broadcasts
+		a = own.Addr().Prev()
+	}
+	return own, netip.PrefixFrom(a, own.Bits()), true
 }
 
 // TailscalePort is the UDP port that other Tailscale devices connect to.
@@ -194,7 +221,7 @@ func (v *checker) servers(list []string, path []string) {
 func (v *checker) vpn() {
 	ports := map[int]string{53: "DNS", 67: "DHCP", 123: "NTP"}
 	ids := map[uint32]string{}
-	users, tailscale := "", ""
+	users, tailscale, cloudflared := "", "", ""
 	for _, i := range v.c.Interfaces {
 		if i.Type == api.InterfaceTypeIpsec {
 			ports[500], ports[4500] = i.Name, i.Name
@@ -224,7 +251,16 @@ func (v *checker) vpn() {
 		if i.Tailscale != nil && i.Type != api.InterfaceTypeTailscale {
 			v.add(at("tailscale"), "Only an interface of the type tailscale has these settings")
 		}
+		if i.Cloudflared != nil && i.Type != api.InterfaceTypeCloudflared {
+			v.add(at("cloudflared"), "Only an interface of the type cloudflared has these settings")
+		}
 		switch i.Type {
+		case api.InterfaceTypeCloudflared:
+			if cloudflared != "" {
+				v.add(at(), "%s is already a Cloudflare Tunnel. Only one can be", cloudflared)
+			}
+			cloudflared = i.Name
+			v.cloudflared(i)
 		case api.InterfaceTypeTailscale:
 			if tailscale != "" {
 				v.add(at(), "%s is already a Tailscale interface. Only one can be", tailscale)
@@ -319,6 +355,21 @@ func (v *checker) wireguard(i api.Interface, ports map[int]string, route func(ne
 			}
 			nets[n] = p.Name
 			route(n, i, pp("networks"))
+		}
+	}
+}
+
+func (v *checker) cloudflared(i api.Interface) {
+	if _, _, ok := CloudflaredAddress(i); !ok || i.Mode != api.InterfaceModeStatic {
+		v.add([]string{"interfaces", i.Name, "addresses"}, "Give it one unused IPv4 address with room for a second one, such as 10.255.77.1/30")
+	}
+	// The token is data for a header and a file, so it must be what it claims.
+	if b, err := base64.StdEncoding.DecodeString(Str(Cloudflared(i).Token)); err != nil || len(b) == 0 || b[0] != '{' {
+		v.add([]string{"interfaces", i.Name, "cloudflared", "token"}, "Enter the token that the Cloudflare dashboard shows for the tunnel. It starts with eyJ")
+	}
+	for _, z := range v.c.Zones {
+		if slices.Contains(z.Interfaces, i.Name) && !slices.Contains(List(z.Access), api.ZoneAccessDns) {
+			v.add([]string{"zones", z.Name, "access"}, "Give this zone access to dns. %s needs it to find Cloudflare", i.Name)
 		}
 	}
 }

@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, time
+import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso")
@@ -182,8 +182,12 @@ def main():
             {"name": "site0", "type": "ipsec", "mode": "none", "ipsec": {
                 "remoteAddress": "198.51.100.7", "presharedKey": "install-test-secret", "remoteNetworks": ["10.30.0.0/16"]}},
             {"name": "users0", "type": "ipsec", "mode": "none", "ipsec": {
-                "role": "users", "serverName": "vpn.example.com", "addressPool": "10.9.0.0/24", "clients": [{"name": "anna"}]}}]
-        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0"]})
+                "role": "users", "serverName": "vpn.example.com", "addressPool": "10.9.0.0/24", "clients": [{"name": "anna"}]}},
+            # Neither gets out: nothing answers there, and the zone has no policy.
+            {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": "http://192.168.1.2:9"}},
+            {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": base64.b64encode(json.dumps(
+                {"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()}}]
+        draft["config"]["zones"].append({"name": "vpn", "interfaces": ["vpn0", "site0", "users0", "ts0", "cf0"], "access": ["dns"]})
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
 
@@ -191,6 +195,8 @@ def main():
             for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
                         "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com",
                         "networkctl list vpn0 site0 users0 --no-legend --no-pager | grep -vc unmanaged | grep -x 3",
+                        "systemctl is-active ngfw-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
+                        "ip netns exec ngfw-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u ngfw-cloudflared | grep 'Starting tunnel'",
                         "ip route show 10.20.0.0/16 | grep vpn0", "ip route show 10.30.0.0/16 | grep site0", "ip route show 10.9.0.0/24 | grep users0"):
                 deadline = time.time() + 60
                 while (got := con.run(cmd))[0] != 0:

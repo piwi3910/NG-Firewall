@@ -29,6 +29,9 @@ func vpnConfig() Config {
 	}
 	c.Interfaces = append(c.Interfaces, api.Interface{Name: "ts0", Type: api.InterfaceTypeTailscale, Mode: api.InterfaceModeNone,
 		Tailscale: &api.TailscaleSettings{Networks: &[]string{"192.168.1.0/24"}}})
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "cf0", Type: api.InterfaceTypeCloudflared, Mode: api.InterfaceModeStatic,
+		Addresses: &[]string{"10.255.77.1/30"}, Cloudflared: &api.CloudflaredSettings{Token: Ptr("eyJhIjoiMSJ9")}})
+	c.Zones = append(c.Zones, api.Zone{Name: "cloudflare", Interfaces: []string{"cf0"}, Access: &[]api.ZoneAccess{api.ZoneAccessDns}})
 	Normalize(&c)
 	MakeSecrets(&c)
 	return c
@@ -73,7 +76,9 @@ func TestVPNChecks(t *testing.T) {
 		"two Tailscale networks": {func(c *Config) {
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "ts1", Type: api.InterfaceTypeTailscale, Mode: api.InterfaceModeNone})
 		}, "ts1"},
-		"client with a bad name": {func(c *Config) { (*sec(c.Interfaces[2].Ipsec).Clients)[0].Name = "a b" }, "ike0 ipsec clients a b"},
+		"no room for cloudflared": {func(c *Config) { c.Interfaces[4].Addresses = &[]string{"10.255.77.1/32"} }, "cf0 addresses"},
+		"token on two lines":      {func(c *Config) { c.Interfaces[4].Cloudflared.Token = Ptr("eyJhIjoiMSJ9\nx") }, "cf0 cloudflared token"},
+		"client with a bad name":  {func(c *Config) { (*sec(c.Interfaces[2].Ipsec).Clients)[0].Name = "a b" }, "ike0 ipsec clients a b"},
 	} {
 		c := vpnConfig()
 		x.change(&c)
@@ -104,6 +109,15 @@ func TestMayConnect(t *testing.T) {
 	}{{nil, nil, true}, {Ptr(true), nil, false}, {nil, Ptr("anna"), true}, {nil, Ptr("bob"), false}, {nil, Ptr("gone"), false}} {
 		if got := MayConnect(c, x.off, x.user); got != x.want {
 			t.Errorf("user %q: %v", Str(x.user), got)
+		}
+	}
+}
+
+func TestCloudflaredAddress(t *testing.T) {
+	for own, want := range map[string]string{"10.0.0.1/30": "10.0.0.2/30", "10.0.0.2/30": "10.0.0.1/30", "10.0.0.5/24": "10.0.0.6/24", "10.0.0.254/24": "10.0.0.253/24", "10.0.0.1/31": ""} {
+		_, p, ok := CloudflaredAddress(api.Interface{Addresses: &[]string{own}})
+		if ok != (want != "") || ok && p.String() != want {
+			t.Errorf("%s: %s", own, p)
 		}
 	}
 }

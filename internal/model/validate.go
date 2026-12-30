@@ -196,7 +196,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 			ref(v, ifaces, "parent interface", Str(i.Parent), p("parent"))
 			if ifaces[Str(i.Parent)].Type == api.InterfaceTypePppoe {
 				v.add(p("parent"), "A PPPoE interface cannot carry other interfaces")
-			} else if Tunnel(ifaces[Str(i.Parent)].Type) {
+			} else if Tunnel(ifaces[Str(i.Parent)].Type) || ifaces[Str(i.Parent)].Type == api.InterfaceTypeCloudflared {
 				v.add(p("parent"), "A VPN tunnel cannot carry other interfaces")
 			}
 		} else if Str(i.Parent) != "" {
@@ -231,7 +231,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				bridgeOf[m] = i.Name
 				if mi, ok := ifaces[m]; ok {
-					if mi.Type == api.InterfaceTypePppoe || mi.Type == api.InterfaceTypeBridge || Tunnel(mi.Type) {
+					if mi.Type == api.InterfaceTypePppoe || mi.Type == api.InterfaceTypeBridge || Tunnel(mi.Type) || mi.Type == api.InterfaceTypeCloudflared {
 						v.add(p("members"), "%s cannot be a bridge member", m)
 					}
 					if mi.Mode != api.InterfaceModeNone {
@@ -239,7 +239,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 				}
 			}
-		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale:
+		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared:
 			if i.Mode == api.InterfaceModeDhcp {
 				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}

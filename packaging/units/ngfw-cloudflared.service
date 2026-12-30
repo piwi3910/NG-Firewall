@@ -1,0 +1,23 @@
+[Unit]
+Description=Cloudflare Tunnel of NG Firewall
+After=systemd-networkd.service network.target
+
+[Service]
+Type=exec
+# ngfwd makes the namespace. Everything the program does passes the policies.
+NetworkNamespacePath=/run/netns/ngfw-cloudflared
+BindReadOnlyPaths=/etc/ngfw/generated/cloudflared.resolv:/etc/resolv.conf
+EnvironmentFile=/etc/ngfw/generated/cloudflared.env
+LoadCredential=token:/etc/ngfw/generated/cloudflared.token
+ExecStart=/usr/lib/ngfw/cloudflared tunnel --no-autoupdate --metrics ${STATE} run --token-file %d/token
+Restart=always
+RestartSec=5
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK

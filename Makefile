@@ -20,6 +20,7 @@ test:
 e2e:
 	CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
+	CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
 	python3 test/e2e/run.py --ngfwd build/ngfwd
 
 deb:

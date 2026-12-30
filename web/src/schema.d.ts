@@ -904,7 +904,7 @@ export interface components {
         };
         VpnStatus: {
             interface: string;
-            /** @description wireguard, ipsec or tailscale */
+            /** @description wireguard, ipsec, tailscale or cloudflared */
             type: string;
             /** @description Addresses that the Tailscale network gave this firewall */
             addresses?: string[];
@@ -1123,7 +1123,7 @@ export interface components {
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "wireguard" | "ipsec" | "tailscale";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
@@ -1152,6 +1152,15 @@ export interface components {
             wireguard?: components["schemas"]["WireguardSettings"];
             ipsec?: components["schemas"]["IpsecSettings"];
             tailscale?: components["schemas"]["TailscaleSettings"];
+            cloudflared?: components["schemas"]["CloudflaredSettings"];
+        };
+        /** @description Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface */
+        CloudflaredSettings: {
+            /**
+             * Format: password
+             * @description Token of the tunnel from the Cloudflare dashboard
+             */
+            token?: string;
         };
         /** @description Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes */
         TailscaleSettings: {

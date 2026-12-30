@@ -120,6 +120,8 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 				st.Error = model.Ptr(ipsecErr.Error())
 			}
 			st.Peers = ipsecPeers(c, i, sas)
+		case api.InterfaceTypeCloudflared:
+			cloudflaredStatus(ctx, i, &st)
 		case api.InterfaceTypeTailscale:
 			m.tailscaleStatus(ctx, &st)
 		default:

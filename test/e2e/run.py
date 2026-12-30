@@ -6,7 +6,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, http.client, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import argparse, base64, http.client, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -719,6 +719,39 @@ def t_tailscale():
             p.terminate()
 
 
+def t_cloudflared():
+    "the Cloudflare Tunnel program reaches Cloudflare and services only through policies"
+    ns, inner = "ngfw-cloudflared", "10.255.77.2"
+    token = base64.b64encode(json.dumps({"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()
+    NS.append(ns)  # the firewall makes it, the end of the test removes it
+    listen("wan", 7844, "cloudflare")
+    def f(c):
+        add_tunnel(c, {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": token}}, "cloudflare")
+        named(c["zones"], "cloudflare")["access"] = ["dns"]
+    commit(f)
+    sh("ip addr add 10.255.77.1/30 dev cf0", "fw"); sh("ip link set cf0 up", "fw")  # what networkd does
+    status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "cf0")
+    assert "does not answer" in status()["error"], status()
+    file = f"{tmp}/root/etc/ngfw/generated/cloudflared.token"
+    p = spawn([f"{bins}/cloudflared", "tunnel", "--no-autoupdate", "--metrics", f"{inner}:20241", "--edge", "203.0.113.1:7844", "--protocol", "http2", "run", "--token-file", file], ns, "cloudflared")
+    try:
+        wait(lambda: "Not connected" in status()["error"], "its state", 30)
+        assert not reaches(ns, "203.0.113.1", 7844) and not reaches(ns, "192.168.1.10"), "it gets out without a policy"
+        assert reaches(ns, "10.255.77.1", 53), "no DNS"
+        assert not reaches(ns, "10.255.77.1", 443), "the firewall itself"
+        commit(lambda c: c["policies"].extend([
+            {"name": "cloudflare-out", "from": "cloudflare", "to": "outside", "action": "allow"},
+            {"name": "cloudflare-web", "from": "cloudflare", "to": "inside", "services": ["http"], "action": "allow"},
+            {"name": "to-cloudflare", "from": "inside", "to": "cloudflare", "action": "allow"}]))
+        assert reaches(ns, "203.0.113.1", 7844), "it cannot get to Cloudflare"
+        assert seen_as(ns, "192.168.1.10", 80) == inner and not reaches(ns, "192.168.1.10", 8443)
+        assert not reaches("lan", inner, 20241), "others can ask for its state"
+        commit(lambda c: drop_tunnel(c, "cf0"))
+        assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
+    finally:
+        p.terminate()
+
+
 def measure(what, streams=(1, 8), seconds=5):
     row = [what]
     for n in streams:
@@ -772,8 +805,8 @@ try:
         if only and t is not t_basic and name[2:] not in only:
             continue
         lacks = "flow table" if t in (t_fast, t_pppoe) and not fast else "PPPoE" if t is t_pppoe and not os.path.exists("/dev/ppp") else ""
-        if t is t_tailscale and not (os.path.exists(f"{bins}/tailscaled") and os.path.exists(f"{bins}/testcontrol")):
-            skip(t.__doc__, "tailscaled and testcontrol are not next to ngfwd")
+        if missing := [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]:
+            skip(t.__doc__, f"{' and '.join(missing)} not next to ngfwd")
         elif lacks:
             skip(t.__doc__, f"this kernel has no {lacks}")
         else:
@@ -784,7 +817,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
