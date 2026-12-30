@@ -16,6 +16,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
@@ -37,8 +38,12 @@ type Conn struct {
 	SrcPort, DstPort int
 }
 
+// back is how the packets of an answer look.
+func (c Conn) back() Conn { return Conn{c.Protocol, c.Dest, c.Source, c.DstPort, c.SrcPort} }
+
 type owner struct {
 	policy, in, out, app string
+	decrypted            *decrypt.Report
 }
 
 // Log keeps the latest events in memory and on disk.
@@ -55,9 +60,17 @@ type Log struct {
 	// before has the older half of the connections. Swapping the two forgets
 	// the oldest without looking at each.
 	before map[Conn]owner
+	// undecided has the events of connections that are at the decrypting proxy.
+	undecided map[Conn]*waiting
+	// early has what the proxy said about connections not seen yet.
+	early map[Conn]*decrypt.Report
 
+	// OnAdd gets every new event. It must return quickly.
+	OnAdd func(api.Event)
 	// App gives the name for the number of an app on a packet.
 	App func(number uint32) string
+	// Threat hears about traffic that threat blocking stopped.
+	Threat func(api.Event)
 }
 
 // app reads the app from the mark of a packet. Zero means not known.
@@ -71,7 +84,7 @@ func (l *Log) app(mark uint32) string {
 // Open reads the latest events from dir and continues there. The log also works
 // after an error, but only in memory.
 func Open(dir string) (*Log, error) {
-	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}}
+	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*waiting{}, early: map[Conn]*decrypt.Report{}}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return l, err
 	}
@@ -121,6 +134,9 @@ func (l *Log) keep(e api.Event) {
 
 // Add writes an event. Its number is set here.
 func (l *Log) Add(e api.Event) {
+	if l.OnAdd != nil {
+		l.OnAdd(e)
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	e.Id = l.last + 1
@@ -160,15 +176,20 @@ func (l *Log) Own(c Conn, policy, in, out, app string) {
 	if len(l.owners) >= keepOwners/2 {
 		l.before, l.owners = l.owners, map[Conn]owner{}
 	}
-	l.owners[c] = owner{policy, in, out, app}
+	l.owners[c] = owner{policy: policy, in: in, out: out, app: app}
+}
+
+// Owner tells which policy decided about a connection, its interfaces and its app.
+func (l *Log) Owner(c Conn) (policy, in, out, app string) {
+	o, _ := l.owner(c)
+	return o.policy, o.in, o.out, o.app
 }
 
 func (l *Log) owner(c Conn) (owner, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	back := Conn{c.Protocol, c.Dest, c.Source, c.DstPort, c.SrcPort}
 	for _, m := range []map[Conn]owner{l.owners, l.before} {
-		for _, k := range []Conn{c, back} {
+		for _, k := range []Conn{c, c.back()} {
 			if o, ok := m[k]; ok {
 				return o, true
 			}
@@ -210,7 +231,8 @@ func has(e api.Event, s string) bool {
 		return strconv.Itoa(*p)
 	}
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
-		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text), port(e.DestinationPort), port(e.SourcePort)} {
+		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
+		model.Str(e.ServerName), result(e), model.Str(e.List), port(e.DestinationPort), port(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}
@@ -223,6 +245,13 @@ func action(e api.Event) string {
 		return ""
 	}
 	return string(*e.Action)
+}
+
+func result(e api.Event) string {
+	if e.Decryption == nil {
+		return ""
+	}
+	return string(*e.Decryption)
 }
 
 // System adds something that happened on the firewall itself.

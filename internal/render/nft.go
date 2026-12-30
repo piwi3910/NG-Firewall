@@ -176,12 +176,14 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 			n.line("  set %s { type %s; flags dynamic,timeout; timeout %s; size 65535; }", LearnSet(v4, p.Name), typ, learnTimeout)
 		}
 	}
+	n.threats()
 	n.antiSpoof()
 	n.vrfConnections()
 	n.policyRoutes(zones)
 	n.input(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
+	n.decrypt(zones)
 	n.line("}")
 	return n.String()
 }
@@ -251,6 +253,9 @@ func (n *nft) antiSpoof() {
 	}
 	if len(open) > 0 {
 		n.line("    iifname %s accept", quoted(open))
+	}
+	if model.Decrypts(n.c) {
+		n.line("    %saccept", clearLeg)
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	if ways := n.waysBack(); len(ways) == 0 {
@@ -452,6 +457,9 @@ func (n *nft) policies(pairs []pair) {
 			n.line("  }")
 			verdict = "goto matched_" + p.Name
 		}
+		if model.PolicyDecrypts(n.c, p) {
+			verdict = n.withoutQUIC(p, verdict)
+		}
 		verdict = fmt.Sprintf("counter name policy_%s ", p.Name) + verdict
 		if n.appGate(p, unsure[p.Name], verdict) {
 			verdict = "goto app_" + p.Name
@@ -477,7 +485,7 @@ func (n *nft) verdict(p api.Policy) string {
 		end, allowed = n.decided(p), appAllowed
 	}
 	mode := model.PolicyIps(n.c, p)
-	if model.Bool(p.Log) || mode != "" {
+	if model.Bool(p.Log) || mode != "" || model.FollowsConnections(n.c) {
 		v += logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
 	}
 	if mode != "" {

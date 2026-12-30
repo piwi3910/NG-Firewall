@@ -12,6 +12,11 @@ COPY --from=pause-build /pause /pause
 USER 65535:65535
 ENTRYPOINT ["/pause"]
 
+FROM debian AS large-packets-build
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends gcc libc6-dev
+COPY large-packets.c /
+RUN gcc -O2 -Wall -Werror -shared -fPIC -s -o /large-packets.so /large-packets.c
+
 FROM debian AS ips-build
 COPY distroless /usr/local/bin/
 # Debian 13 itself has Suricata 7.
@@ -21,6 +26,8 @@ RUN echo 'deb http://deb.debian.org/debian trixie-backports main' >/etc/apt/sour
 
 FROM scratch AS ips
 COPY --from=ips-build /out /
+COPY --from=large-packets-build /large-packets.so /usr/lib/ngfw/large-packets.so
+ENV LD_PRELOAD=/usr/lib/ngfw/large-packets.so
 ENTRYPOINT ["/usr/bin/suricata"]
 
 # Kubernetes in one program, as its makers publish it for amd64 and arm64.
