@@ -5,7 +5,10 @@ ConditionPathExists=/etc/ngfw/generated/tayga.conf
 StartLimitIntervalSec=0
 
 [Service]
+# networkd cannot make the interface, as it would try again at every change.
+ExecStartPre=+/usr/sbin/tayga --mktun --config /etc/ngfw/generated/tayga.conf
 ExecStart=/usr/sbin/tayga --nodetach --config /etc/ngfw/generated/tayga.conf
+ExecStopPost=+/usr/sbin/tayga --rmtun --config /etc/ngfw/generated/tayga.conf
 Restart=always
 RestartSec=2
 DynamicUser=yes

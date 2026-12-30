@@ -22,9 +22,9 @@ const (
 	Dns64File = GeneratedDir + "/dns64.conf"
 	// Dns64Port is where questions of devices without IPv4 are answered.
 	Dns64Port = 5364
-	// filteredResolver is an address on this machine whose questions go to the
-	// DNS filter while it works, and to dnsmasq otherwise.
-	filteredResolver = "127.0.0.2"
+	// dns64Sender is the address that the DNS64 service asks from. Its questions
+	// go to the DNS filter while that works, and to dnsmasq otherwise.
+	dns64Sender = "127.0.0.2"
 )
 
 func nat64(r *Rendered, c model.Config, _ objects.Contents) {
@@ -37,22 +37,19 @@ func nat64(r *Rendered, c model.Config, _ objects.Contents) {
 		"tun-device %s\nipv4-addr %s\nipv6-addr %s\nprefix %s\ndynamic-pool %s\n",
 		model.Nat64Interface, pool.Addr().Next(), model.Nat64Host, prefix, pool)}
 	base := NetworkDir + "/" + FilePrefix + model.Nat64Interface
-	r.Files[base+".netdev"] = File{Mode: 0o644, Content: header + "[NetDev]\nName=" + model.Nat64Interface + "\nKind=tun\n"}
 	network := header + "[Match]\nName=" + model.Nat64Interface +
 		"\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nConfigureWithoutCarrier=yes\nDHCP=no\nIPv6AcceptRA=no\nLinkLocalAddressing=no\nLLDP=no\n"
 	for _, n := range []string{prefix.String(), pool.String(), model.Nat64Host.String() + "/128"} {
 		network += "\n[Route]\nDestination=" + n + "\n"
 	}
 	r.Files[base+".network"] = File{Mode: 0o644, Content: network}
-	r.Units = append(r.Units, Unit{Name: Nat64Unit, Files: []string{Nat64File, base + ".netdev"}})
+	r.Units = append(r.Units, Unit{Name: Nat64Unit, Files: []string{Nat64File}})
 
 	if len(model.Ipv6Only(c)) == 0 {
 		return
 	}
-	resolver := "127.0.0.1"
-	if model.DnsFiltering(c) {
-		resolver = filteredResolver
-	}
+	// It keeps no answers, because the service behind it does. Otherwise answers
+	// of the DNS filter would stay after it changed or stopped.
 	r.Files[Dns64File] = File{Mode: 0o644, Content: header + fmt.Sprintf(`server:
   interface: 0.0.0.0
   interface: ::0
@@ -68,6 +65,9 @@ func nat64(r *Rendered, c model.Config, _ objects.Contents) {
   use-syslog: no
   logfile: ""
   do-not-query-localhost: no
+  outgoing-interface: %s
+  infra-host-ttl: 1
+  infra-keep-probing: yes
   module-config: "dns64 iterator"
   dns64-prefix: %s
   unblock-lan-zones: yes
@@ -77,15 +77,16 @@ func nat64(r *Rendered, c model.Config, _ objects.Contents) {
   local-zone: "invalid." nodefault
   msg-cache-size: 1m
   rrset-cache-size: 2m
-  cache-max-ttl: 60
+  cache-max-ttl: 0
+  cache-max-negative-ttl: 0
   hide-identity: yes
   hide-version: yes
 remote-control:
   control-enable: no
 forward-zone:
   name: "."
-  forward-addr: %s
-`, Dns64Port, prefix, resolver)}
+  forward-addr: 127.0.0.1
+`, Dns64Port, dns64Sender, prefix)}
 	r.Units = append(r.Units, Unit{Name: Dns64Unit, Files: []string{Dns64File}, Check: []string{"unbound-checkconf"}})
 }
 
@@ -171,7 +172,7 @@ func (n *nft) dns64Filter() {
 	}
 	n.line("  chain dns64_filter {")
 	n.line("    type nat hook output priority -100; policy accept;")
-	n.line("    ip daddr %s meta l4proto { tcp, udp } th dport @%s redirect to :%d", filteredResolver, dnsFilterSet, DnsFilterPort)
+	n.line("    ip saddr %s meta l4proto { tcp, udp } th dport @%s redirect to :%d", dns64Sender, dnsFilterSet, DnsFilterPort)
 	n.line("  }")
 }
 

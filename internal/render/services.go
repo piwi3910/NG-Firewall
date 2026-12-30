@@ -431,9 +431,6 @@ func dnsmasq(c model.Config) string {
 	if len(c.Dhcp) > 0 {
 		p("dhcp-authoritative\ndhcp-leasefile=%s", LeaseFile)
 	}
-	if model.DnsFiltering(c) && len(model.Ipv6Only(c)) > 0 {
-		p("listen-address=%s", filteredResolver)
-	}
 	for _, d := range c.Dhcp {
 		for _, r := range model.List(d.Reservations) {
 			who := []string{strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":"))}
