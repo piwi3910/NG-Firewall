@@ -145,6 +145,7 @@ def modules(con, token):
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
+        c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:1", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
     os.makedirs(W("list"), exist_ok=True)
@@ -154,6 +155,8 @@ def modules(con, token):
     name = lambda n: subprocess.run(["dig", "+short", "+time=2", "+tries=1", "@192.168.1.1", n], capture_output=True, text=True).stdout.strip()
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
+    code, out = con.run("systemctl is-active ngfw-apps && cat /proc/net/netfilter/nfnetlink_queue")
+    assert code == 0 and " 300 " in out, "the apps are not recognized: " + out
     sh("ip", "route", "replace", "192.168.50.0/24", "via", "192.168.1.1")
     sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")
     start = time.time()
@@ -196,6 +199,7 @@ def modules(con, token):
     def off(c):
         c["containers"] = c["ips"] = c["dnsFilter"] = None
         c["policies"][0]["ips"] = None
+        c["system"]["identifyApps"] = None
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
@@ -50,6 +51,9 @@ var operational = []command{
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("modules", "Optional features and what they use"),
+		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
+			return []Option{{"<text>", "Only apps and categories with this in their name"}}
+		}},
 		leaf("containers", "Your containers"),
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients must trust"),
@@ -205,9 +209,26 @@ func (c *CLI) entryNames(n *schema.Node, at conf.Tree) []Option {
 	return out
 }
 
+// appOptions lists the categories and apps that every firewall knows.
+func appOptions() []Option {
+	var out []Option
+	for _, c := range apps.Categories {
+		out = append(out, Option{c.Name, "Category: " + c.Title})
+	}
+	for _, a := range apps.Builtin() {
+		if !slices.ContainsFunc(out, func(o Option) bool { return o.Word == a.Name }) {
+			out = append(out, Option{a.Name, a.Title})
+		}
+	}
+	return out
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
+		if r == "builtinApps" {
+			out = append(out, appOptions()...)
+		}
 		if coll := schema.Root.ByJSON(r); coll != nil {
 			out = append(out, c.entryNames(coll, c.tree())...)
 		}

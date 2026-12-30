@@ -22,6 +22,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
@@ -94,7 +95,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
 	mods.Ready["dns-filter"] = filter.Ready
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, filter)
+	names := &classify.Names{}
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, filter, names)
 	if err != nil {
 		return err
 	}
@@ -117,6 +119,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		slog.Error("the traffic log is only kept in memory", "error", err)
 	}
 	defer decisions.Flush()
+	decisions.App = names.Name
 	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
 	s.UseFilter(filter)
 	cert, err := certificate(o.state)

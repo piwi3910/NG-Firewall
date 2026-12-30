@@ -941,6 +941,18 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Event' }
         default: { $ref: '#/components/responses/Error' }
+  /apps:
+    get:
+      operationId: getApps
+      tags: [status]
+      summary: Apps and categories that policies can name
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCatalog' }
+        default: { $ref: '#/components/responses/Error' }
   /status/modules:
     get:
       operationId: getModules
@@ -1368,6 +1380,30 @@ components:
         mac: { type: string }
         hostname: { type: string }
         expires: { type: string, format: date-time }
+    AppCatalog:
+      type: object
+      required: [apps, categories]
+      properties:
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/AppCategory' }
+        apps:
+          type: array
+          items: { $ref: '#/components/schemas/AppInfo' }
+    AppCategory:
+      type: object
+      required: [name, title]
+      properties:
+        name: { type: string }
+        title: { type: string }
+    AppInfo:
+      type: object
+      required: [name, title, category]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        category: { type: string }
+        own: { type: boolean, description: From the running configuration }
     BastionStatus:
       type: object
       required: [enabled, running, sessions, hostKeys]
@@ -1479,6 +1515,7 @@ components:
         protocol: { type: string, enum: [tcp, udp, icmp] }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'Destination port, for tcp and udp' }
         interface: { type: string, description: Where the traffic comes in. Empty follows the route to the source }
+        app: { type: string, description: 'Name of an app, for policies that decide by app' }
         draft: { type: boolean, description: Use the draft instead of the running configuration }
     PolicyTestResult:
       type: object
@@ -1517,6 +1554,7 @@ components:
         destination: { type: string }
         destinationPort: { type: integer }
         application: { type: string, description: 'Protocol the traffic speaks, such as http or tls' }
+        app: { type: string, description: App the connection belongs to }
         signature: { type: string, description: What the signature found }
         signatureId: { type: string }
         severity: { $ref: '#/components/schemas/IpsSeverity' }
@@ -1811,6 +1849,12 @@ components:
           items: { $ref: '#/components/schemas/AlertTarget' }
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
+        apps:
+          type: array
+          x-cli-name: app
+          x-cli-key: name
+          description: Your own apps, next to those the firewall knows
+          items: { $ref: '#/components/schemas/App' }
         containers:
           type: array
           x-cli-name: container
@@ -2059,6 +2103,7 @@ components:
       properties:
         hostname: { type: string, description: Name of this firewall }
         certificate: { type: string, x-ref: [certificates], description: Certificate of the web interface. Empty uses one the firewall made itself }
+        identifyApps: { type: boolean, x-cli-name: identify-apps, description: Find out the app of every allowed connection and show it in the log. Policies that name apps work without this }
     Interface:
       type: object
       required: [name, type, mode]
@@ -2339,6 +2384,12 @@ components:
           x-cli-name: service
           x-ref: [services]
           description: Service objects. Empty means any
+          items: { type: string }
+        apps:
+          type: array
+          x-cli-name: app
+          x-ref: [apps, builtinApps]
+          description: Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
           items: { type: string }
         action:
           type: string
@@ -2883,6 +2934,17 @@ components:
       type: string
       enum: [detect, block]
       description: Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+    App:
+      type: object
+      required: [name, domains]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        domains:
+          type: array
+          x-cli-name: domain
+          description: Names of its servers, such as erp.example.com. Names below them count too
+          items: { type: string }
     Ips:
       type: object
       description: Intrusion prevention. Policies choose which traffic it looks at
