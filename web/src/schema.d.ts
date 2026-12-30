@@ -44,6 +44,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outside services that can be used to sign in */
+        get: operations["getSignInOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sign-in/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Send the browser to an outside service to sign in */
+        get: operations["startSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sign-in/{provider}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where an OpenID Connect service sends the browser back to */
+        get: operations["finishSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sign-in/{provider}/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Where a SAML service sends the browser back to */
+        post: operations["finishSamlSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sign-in/{provider}/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Description of this firewall for a SAML service */
+        get: operations["getSamlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Users with their effective role, tokens and sign-ins
+         * @description Administrators see everyone, others only themselves.
+         */
+        get: operations["getUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{name}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the password of another user
+         * @description For administrators. Works at once, without a commit, and signs the user out.
+         */
+        post: operations["setUserPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{name}/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Turn off the second factor of another user
+         * @description For administrators, when a user lost the device. Works at once, without a commit.
+         */
+        delete: operations["resetTwoFactor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{name}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an API token
+         * @description For yourself, or as an administrator for any user. The token is shown only in this answer.
+         *     Send it as `Authorization: Bearer <token>`. Works at once, without a commit.
+         */
+        post: operations["createToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{name}/tokens/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw an API token
+         * @description Works at once, without a commit.
+         */
+        delete: operations["deleteToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn on your second factor */
+        put: operations["enableTwoFactor"];
+        /**
+         * Start to set up your second factor
+         * @description Nothing changes until the first code is sent with PUT.
+         */
+        post: operations["beginTwoFactor"];
+        /** Turn off your second factor */
+        delete: operations["disableTwoFactor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who did what, newest first
+         * @description For administrators. Covers sign-ins and every request that changes something.
+         */
+        get: operations["getAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/password": {
         parameters: {
             query?: never;
@@ -357,6 +585,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/published": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health and traffic of the published services in force */
+        get: operations["getPublishedStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the certificates in force */
+        get: operations["getCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{name}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a certificate again now
+         * @description Certificates renew by themselves. Use this after solving what made a request fail.
+         *     The answer comes at once, the request goes on in the background.
+         */
+        post: operations["renewCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices seen on the connected networks and whose they are */
+        get: operations["getDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/connections": {
         parameters: {
             query?: never;
@@ -384,6 +684,11 @@ export interface components {
     schemas: {
         Error: {
             message: string;
+            /**
+             * @description For programs. code-needed: sign in again with a code of the second factor
+             * @enum {string}
+             */
+            reason?: "code-needed";
             problems?: components["schemas"]["Problem"][];
         };
         Problem: {
@@ -401,6 +706,8 @@ export interface components {
         Credentials: {
             username: string;
             password: string;
+            /** @description Code of the second factor, or a recovery code */
+            code?: string;
         };
         PasswordChange: {
             current: string;
@@ -408,10 +715,102 @@ export interface components {
         };
         Session: {
             username: string;
+            role?: components["schemas"]["Role"];
+            /** @description The user is in the configuration, so password, second factor and tokens can be set */
+            account?: boolean;
+            /** @description Nothing else works until the second factor is set up */
+            needsTwoFactor?: boolean;
             /** @description Only returned when signing in */
             token?: string;
             /** Format: date-time */
             expires?: string;
+        };
+        SignInOption: {
+            name: string;
+            /** @description Text for the button */
+            label: string;
+        };
+        NewPassword: {
+            password: string;
+        };
+        Code: {
+            code: string;
+        };
+        TwoFactorSetup: {
+            /** @description To type into an authenticator app */
+            secret: string;
+            /** @description The same for a QR code */
+            url: string;
+        };
+        RecoveryCodes: {
+            /** @description Each works once instead of a code. They are not shown again */
+            codes: string[];
+        };
+        TokenRequest: {
+            name: string;
+            role?: components["schemas"]["Role"];
+            /** @description How long it works. Empty means until it is withdrawn */
+            days?: number;
+        };
+        NewToken: {
+            name: string;
+            token: string;
+            /** Format: date-time */
+            expires?: string;
+        };
+        TokenStatus: {
+            name: string;
+            role?: components["schemas"]["Role"];
+            /** Format: date-time */
+            expires?: string;
+            /**
+             * Format: date-time
+             * @description Since the last restart
+             */
+            lastUsed?: string;
+        };
+        UserStatus: {
+            name: string;
+            role?: components["schemas"]["Role"];
+            groups: string[];
+            /** @description Has a password on this firewall */
+            password?: boolean;
+            /** @description Signs in with a second factor */
+            twoFactor: boolean;
+            /** @description The outside service of a user who is not in the configuration */
+            source?: string;
+            sessions: number;
+            /**
+             * Format: date-time
+             * @description Since the last restart
+             */
+            lastSignIn?: string;
+            tokens: components["schemas"]["TokenStatus"][];
+        };
+        AuditEntry: {
+            /** Format: date-time */
+            time: string;
+            user: string;
+            /** @description Name of the API token that was used */
+            token?: string;
+            /** @description Where the request came from. Empty means the console */
+            address?: string;
+            action: string;
+            detail?: string;
+            ok: boolean;
+        };
+        DeviceStatus: {
+            mac?: string;
+            addresses: string[];
+            interface?: string;
+            /** @description Name the device gave to the DHCP server */
+            hostname?: string;
+            /** @description Name in the configuration */
+            device?: string;
+            /** @description Whose traffic this is in policies */
+            user?: string;
+            /** @description How the user is known, such as device, sign-in or vpn */
+            source?: string;
         };
         Draft: {
             revision: number;
@@ -583,6 +982,61 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        CertificateStatus: {
+            name: string;
+            domains: string[];
+            /**
+             * @description waiting means that no request was made yet, failed that the last one did not work.
+             *     Until the first certificate arrives, one made by the firewall itself is in use
+             * @enum {string}
+             */
+            state: "valid" | "requesting" | "waiting" | "failed";
+            /** @description Who signed the certificate in use */
+            issuer?: string;
+            /** @description The certificate in use was made by the firewall itself */
+            selfSigned?: boolean;
+            /** Format: date-time */
+            expires?: string;
+            /**
+             * Format: date-time
+             * @description When it is requested again
+             */
+            next?: string;
+            /** @description Why the last request failed */
+            error?: string;
+        };
+        PublishedStatus: {
+            name: string;
+            /** @description At least one server can answer */
+            up: boolean;
+            /**
+             * Format: int64
+             * @description Now. Requests for https and http services
+             */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Since the last change of a published service or certificate. Requests for https and http services
+             */
+            totalConnections: number;
+            /** Format: int64 */
+            bytesIn: number;
+            /** Format: int64 */
+            bytesOut: number;
+            servers: components["schemas"]["PublishedServerStatus"][];
+        };
+        PublishedServerStatus: {
+            name: string;
+            address: string;
+            /** @enum {string} */
+            state: "up" | "down" | "unchecked" | "disabled";
+            /** @description Result of the last health check */
+            check?: string;
+            /** Format: int64 */
+            connections: number;
+            /** Format: int64 */
+            totalConnections: number;
+        };
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
         Config: {
@@ -618,11 +1072,165 @@ export interface components {
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
             ntp: components["schemas"]["Ntp"];
+            acme?: components["schemas"]["Acme"];
+            /** @description Access to the DNS provider of your domains */
+            dnsAccounts?: components["schemas"]["DnsAccount"][];
+            /** @description Certificates the firewall requests and renews */
+            certificates?: components["schemas"]["Certificate"][];
+            /** @description Inside servers offered to other zones through the reverse proxy and load balancer */
+            publishedServices?: components["schemas"]["PublishedService"][];
+            /** @description People and programs that manage the firewall, use its VPN or appear in policies */
+            users: components["schemas"]["User"][];
+            /** @description Users with the same role or the same policies */
+            groups: components["schemas"]["Group"][];
+            /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
+            devices: components["schemas"]["Device"][];
+            signIn: components["schemas"]["SignIn"];
+        };
+        /**
+         * @description What a user may do. admin does everything, operator does everything except users and sign-in,
+         *     viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+         *     the firewall
+         * @enum {string}
+         */
+        Role: "admin" | "operator" | "viewer" | "updater";
+        User: {
+            /** @description Name to sign in with. Letters, digits, dot, dash, underscore and @ */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Refuse this user everywhere */
+            disabled?: boolean;
+            role?: components["schemas"]["Role"];
+            /** @description Address this user has at an outside sign-in service */
+            email?: string;
+            /**
+             * Format: password
+             * @description Password on this firewall. Kept as a hash. Empty means that only outside services can sign this user in
+             */
+            password?: string;
+            /**
+             * Format: password
+             * @description Secret of the authenticator app. Set it up with the two-factor command or in the web interface
+             */
+            twoFactor?: string;
+            /**
+             * Format: password
+             * @description Hashes of the unused recovery codes
+             */
+            recoveryCodes?: string;
+            /** @description API tokens. Make them with the token command or in the web interface */
+            tokens?: components["schemas"]["Token"][];
+        };
+        Token: {
+            /** @description Name of the token */
+            name: string;
+            /**
+             * Format: password
+             * @description Hash of the token
+             */
+            hash?: string;
+            role?: components["schemas"]["Role"];
+            /** @description Last moment it works, such as 2027-12-31T00:00:00Z */
+            expires?: string;
+        };
+        Group: {
+            /** @description Letters, digits, dot, dash, underscore and @ */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Users in this group */
+            members?: string[];
+            /** @description Names of groups at an outside sign-in service. Their members are in this group too */
+            external?: string[];
+            role?: components["schemas"]["Role"];
+        };
+        Device: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description User the device belongs to */
+            user?: string;
+            /** @description Hardware addresses, for devices on a network of this firewall */
+            macs?: string[];
+            /** @description IP addresses, for devices behind another router */
+            addresses?: string[];
+        };
+        /** @description How users sign in */
+        SignIn: {
+            /** @description Users with a password on this firewall need a second factor */
+            requireTwoFactor?: boolean;
+            /** @description While a user is signed in to the web interface, policies treat that device as theirs */
+            identifyDevices?: boolean;
+            /** @description How long a sign-in lasts. Empty means 12 */
+            sessionHours?: number;
+            /** @description Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there */
+            url?: string;
+            /** @description Outside sign-in services */
+            providers?: components["schemas"]["Provider"][];
+        };
+        Provider: {
+            name: components["schemas"]["Name"];
+            /** @description Text on the sign-in button. Empty means the name */
+            label?: string;
+            /** @description Do not offer this service */
+            disabled?: boolean;
+            /**
+             * @description OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+             * @default oidc
+             * @enum {string}
+             */
+            type: "oidc" | "saml" | "ldap" | "radius";
+            /** @description OpenID Connect - address of the service, such as https://accounts.google.com */
+            issuer?: string;
+            /** @description OpenID Connect - identifier the service gave this firewall */
+            clientId?: string;
+            /**
+             * Format: password
+             * @description OpenID Connect - secret the service gave this firewall
+             */
+            clientSecret?: string;
+            /** @description SAML - address of the description of the service */
+            metadataUrl?: string;
+            /** @description SAML - entity ID of the service. Not needed with a metadata address */
+            entityId?: string;
+            /** @description SAML - sign-in address of the service. Not needed with a metadata address */
+            ssoUrl?: string;
+            /** @description SAML - certificate of the service on one line. Not needed with a metadata address. LDAP - certificate of the authority that signed the one of the server */
+            certificate?: string;
+            /** @description LDAP - address such as ldaps://dc1.example.com. With ldap:// the connection switches to TLS before a password is sent. RADIUS - host name or address, with a port if it is not 1812 */
+            server?: string;
+            /** @description LDAP - where to look for users and groups, such as dc=example,dc=com */
+            baseDn?: string;
+            /** @description LDAP - account that may look for users. Empty means without an account */
+            bindUser?: string;
+            /**
+             * Format: password
+             * @description LDAP - password of that account
+             */
+            bindPassword?: string;
+            /** @description LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others */
+            userAttribute?: string;
+            /**
+             * Format: password
+             * @description RADIUS - secret shared with the server
+             */
+            secret?: string;
+            /** @description Claim or attribute that lists the groups of a user. Empty means groups */
+            groupsClaim?: string;
+            /** @description OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address */
+            trustEmail?: boolean;
+            /** @description Accept only users of these mail domains */
+            domains?: string[];
+            /** @description Everyone this service accepts joins this group. Empty means only users and groups named in this configuration can sign in */
+            defaultGroup?: string;
         };
         /** @description Settings of the firewall itself */
         System: {
             /** @description Name of this firewall */
             hostname: string;
+            /** @description Certificate of the web interface. Empty uses one the firewall made itself */
+            certificate?: string;
         };
         Interface: {
             /** @description Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface */
@@ -748,6 +1356,8 @@ export interface components {
             to: string;
             /** @description Address objects the traffic comes from. Empty means any */
             sources?: string[];
+            /** @description Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches */
+            users?: string[];
             /** @description Address objects the traffic goes to. Empty means any */
             destinations?: string[];
             /** @description Service objects. Empty means any */
@@ -1179,6 +1789,131 @@ export interface components {
             /** @description Time servers this firewall follows */
             servers: string[];
         };
+        /** @description Account at the authority that issues certificates */
+        Acme: {
+            /** @description Address for messages about your certificates */
+            email?: string;
+            /** @description You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/ */
+            acceptTerms?: boolean;
+            /** @description ACME address of the authority. Empty means Let's Encrypt */
+            directory?: string;
+        };
+        DnsAccount: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description DNS provider, or rfc2136 for a DNS server of your own that takes updates
+             * @default cloudflare
+             * @enum {string}
+             */
+            provider: "cloudflare" | "digitalocean" | "duckdns" | "gandi" | "hetzner" | "rfc2136";
+            /**
+             * Format: password
+             * @description API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+             */
+            token?: string;
+            /** @description Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53 */
+            server?: string;
+            /** @description Rfc2136 - name of the TSIG key */
+            keyName?: string;
+            /**
+             * @description Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
+             * @enum {string}
+             */
+            keyAlgorithm?: "hmac-sha256" | "hmac-sha512";
+        };
+        Certificate: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Names in the certificate, such as www.example.com or *.example.com */
+            domains: string[];
+            /**
+             * @description How you prove that the names are yours. For http, the authority connects to port 80 of this
+             *     firewall. For dns, the firewall adds a DNS record; a name with * needs this
+             * @default http
+             * @enum {string}
+             */
+            challenge: "http" | "dns";
+            /** @description Http - zone where the authority comes in, usually the internet */
+            zone?: string;
+            /** @description Dns - account to add the record with */
+            dnsAccount?: string;
+        };
+        PublishedService: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this service */
+            disabled?: boolean;
+            /** @description Zones that may use this service. No policy is needed */
+            from: string[];
+            /** @description Address objects that may use it. Empty means any */
+            sources?: string[];
+            /** @description Address of the firewall it is offered on. Empty means any */
+            address?: string;
+            /**
+             * @description Port it is offered on
+             * @default 443
+             */
+            port: number;
+            /**
+             * @description https and http look at each request and can share a port by host name. tls removes the
+             *     encryption from any other protocol. tls-passthrough chooses by host name and leaves the
+             *     encryption alone. tcp forwards everything
+             * @default https
+             * @enum {string}
+             */
+            mode: "https" | "http" | "tls" | "tls-passthrough" | "tcp";
+            /** @description Certificate to show */
+            certificate?: string;
+            /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
+            hostNames?: string[];
+            /** @description Only requests below this path, such as /shop, for https and http */
+            path?: string;
+            /** @description Also listen on port 80 and send visitors to https */
+            redirectHttp?: boolean;
+            /** @description Inside servers that share the work */
+            servers: components["schemas"]["PublishedServer"][];
+            /**
+             * @description Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+             * @enum {string}
+             */
+            serverTls?: "none" | "verify" | "no-verify";
+            /**
+             * @description How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+             * @enum {string}
+             */
+            balance?: "round-robin" | "least-connections" | "source";
+            /** @description Keep a visitor on one server with a cookie, for https and http */
+            sticky?: boolean;
+            /** @description Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections */
+            healthPath?: string;
+            /** @description Time between health checks. Empty means 5 */
+            healthSeconds?: number;
+            /** @description Write a log entry for each request or connection */
+            log?: boolean;
+        };
+        PublishedServer: {
+            name: components["schemas"]["Name"];
+            /**
+             * @description Address or host name of the server. An address object adds a server for each of its addresses
+             * @default
+             */
+            address: string;
+            /**
+             * @description Port of the server
+             * @default 80
+             */
+            port: number;
+            /** @description Share of the work compared with the others. Empty means 1 */
+            weight?: number;
+            /** @description Only use it when all others are down */
+            backup?: boolean;
+            /** @description Send it no traffic */
+            disabled?: boolean;
+        };
     };
     responses: {
         /** @description The request failed */
@@ -1303,6 +2038,325 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSignInOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Services, for buttons on the sign-in page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOption"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description On to the outside service */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description On to the web interface. A failure is in the query parameter `error` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishSamlSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description On to the web interface. A failure is in the query parameter `error` */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SAML metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/samlmetadata+xml": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setUserPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPassword"];
+            };
+        };
+        responses: {
+            /** @description Password set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resetTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Turned off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The new token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewToken"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    enableTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Code"];
+            };
+        };
+        responses: {
+            /** @description Turned on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    beginTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What to load into an authenticator app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorSetup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    disableTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Code"];
+            };
+        };
+        responses: {
+            /** @description Turned off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAudit: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Only entries older than this */
+                before?: string;
+                /** @description Only entries of this user */
+                user?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -1776,6 +2830,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Lease"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPublishedStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published services */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Certificates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    renewCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Devices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceStatus"][];
                 };
             };
             default: components["responses"]["Error"];

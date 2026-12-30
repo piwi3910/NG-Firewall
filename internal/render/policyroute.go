@@ -193,9 +193,6 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 	}
 	const only4, only6 = "meta nfproto ipv4 ", "meta nfproto ipv6 "
 	n.line("  chain route_new {")
-	for _, p := range n.waysBack() {
-		n.line(`    iifname "%s" %sct mark set ct mark and %#x or %#x`, p.iface, p.family, otherMarks, p.mark()|returnFlag)
-	}
 	for _, r := range model.List(n.c.PolicyRoutes) {
 		z, ok := zones[r.From]
 		if model.Bool(r.Disabled) || !ok {
@@ -242,6 +239,9 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 	}
 	n.line("  chain route_mark {")
 	n.line("    type filter hook prerouting priority mangle; policy accept;")
+	for _, p := range n.waysBack() {
+		n.line(`    ct state new ct direction original iifname "%s" %sct mark set ct mark and %#x or %#x`, p.iface, p.family, otherMarks, p.mark()|returnFlag)
+	}
 	// Traffic for the firewall itself has arrived. In a VRF its addresses are
 	// known only together with the interface.
 	n.line("    ct state new ct direction original fib daddr type unicast fib daddr . iif type != local jump route_new")

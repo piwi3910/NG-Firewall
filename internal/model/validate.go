@@ -78,7 +78,16 @@ func keys[T any](v *checker, coll string, items []T, key func(T) string, re *reg
 const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting with a letter"
 
 // features check the parts of the configuration that have their own file.
-var features = []func(v *checker){(*checker).vrfs, (*checker).vrfNat, (*checker).vrfServices, (*checker).policyRoutes, (*checker).routing, (*checker).monitoring}
+var features = []func(v *checker){
+	(*checker).access,
+	(*checker).monitoring,
+	(*checker).published,
+	(*checker).vrfs,
+	(*checker).vrfNat,
+	(*checker).vrfServices,
+	(*checker).policyRoutes,
+	(*checker).routing,
+}
 
 // Validate lists everything that prevents c from being committed.
 func Validate(c Config) []api.Problem {

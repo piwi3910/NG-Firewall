@@ -1,27 +1,32 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Boxes, Cable, CalendarClock, Clock, HeartPulse, Layers, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Split, Sun, Tags, Waypoints, X, Zap } from "lucide-react";
-import { StrictMode, useState } from "react";
+import { type LucideIcon, Activity, ArrowLeftRight, BadgeCheck, Boxes, Cable, CalendarClock, Clock, Globe, HeartPulse, KeyRound, Layers, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
+import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
-import { ApiError, client, take, useSession, useStatus } from "./api";
+import { ApiError, client, take, useRights, useSession, useStatus } from "./api";
 import { CommitBar } from "./commit";
 import "./index.css";
+import { Account, TwoFactor } from "./pages/account";
+import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { History } from "./pages/history";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Overview } from "./pages/overview";
+import { Certificates, PublishedServices } from "./pages/publish";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { applyTheme, useTheme } from "./theme";
-import { IconButton, PageHead } from "./ui";
+import { Button, IconButton, PageHead } from "./ui";
 
-const menu = [
+const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean }[] = [
   { to: "/", label: "Overview", icon: Activity, page: <Overview /> },
   { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall" },
   { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat /> },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses /> },
   { to: "/services", label: "Services", icon: Plug, page: <Services /> },
+  { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },
+  { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates /> },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
@@ -32,6 +37,10 @@ const menu = [
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules /> },
+  { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
+  { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
+  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true },
+  { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself" },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];
@@ -39,9 +48,11 @@ const menu = [
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
   const status = useStatus();
+  const { look, manage } = useRights();
+  const shown = menu.filter((m) => look && (manage || !m.manage));
   const leave = async () => {
     await take(client.DELETE("/session")).catch(() => {});
-    cache.clear();
+    await cache.resetQueries();
   };
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false); // the menu, on a small screen
@@ -61,7 +72,7 @@ function Shell({ user }: { user: string }) {
         <div id="menu" className={`md:flex md:flex-1 md:flex-col ${open ? "" : "max-md:hidden"}`}>
           <nav aria-label="Main" className="mt-7 max-md:mt-3">
             <ul className="az-nav">
-              {menu.map((m) => (
+              {shown.map((m) => (
                 <li key={m.to}>
                   {m.group && <p className="az-eyebrow mt-5 mb-2 px-3.5">{m.group}</p>}
                   <NavLink to={m.to} end={m.to === "/"} onClick={() => setOpen(false)} className={({ isActive }) => `az-nav__item hover:no-underline ${isActive ? "az-nav__item--active" : ""}`}>
@@ -77,7 +88,9 @@ function Shell({ user }: { user: string }) {
                 {user.slice(0, 2).toUpperCase()}
               </span>
               <span className="az-profile__meta">
-                <b title={user}>{user}</b>
+                <NavLink to="/account" onClick={() => setOpen(false)} title="Your account">
+                  <b>{user}</b>
+                </NavLink>
               </span>
               <IconButton label={theme === "dark" ? "Use light colours" : "Use dark colours"} onClick={toggle}>
                 {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
@@ -90,12 +103,14 @@ function Shell({ user }: { user: string }) {
         </div>
       </aside>
       <div className="min-w-0">
-        <CommitBar />
+        {look && <CommitBar />}
         <main className="mx-auto max-w-[var(--az-content-max)] p-5 md:p-9">
           <Pages>
-            {menu.map((m) => (
+            {shown.map((m) => (
               <Route key={m.to} path={m.to} element={m.page} />
             ))}
+            <Route path="/account" element={<Account />} />
+            {!look && <Route path="/" element={<Account />} />}
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
@@ -108,6 +123,17 @@ function App() {
   const session = useSession();
   if (session.isPending) return null;
   if (!session.data) return <SignIn />;
+  if (session.data.needsTwoFactor) {
+    return (
+      <main className="mx-auto max-w-xl space-y-5 p-5 md:p-8">
+        <PageHead title="Set up your second factor" about="This firewall asks everyone with a password for a second factor." />
+        <TwoFactor on={false} onDone={() => void cache.resetQueries()} />
+        <Button look="quiet" onClick={() => void take(client.DELETE("/session")).finally(() => cache.resetQueries())}>
+          <LogOut size={16} /> Sign out
+        </Button>
+      </main>
+    );
+  }
   return <Shell user={session.data.username} />;
 }
 
@@ -117,6 +143,8 @@ const cache: QueryClient = new QueryClient({
     // An ended session leads back to the sign-in page.
     onError: (e, q) => {
       if (e instanceof ApiError && e.status === 401 && q.queryKey[0] !== "session") cache.resetQueries({ queryKey: ["session"] });
+      // The role changed, or a second factor became necessary.
+      if (e instanceof ApiError && e.status === 403) void cache.invalidateQueries({ queryKey: ["session"] });
     },
   }),
 });

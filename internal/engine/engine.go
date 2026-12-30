@@ -18,6 +18,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -47,7 +48,7 @@ type Follower interface {
 	// Prepare runs before c is checked. It may only add what a check needs,
 	// because c may still be refused. An error stops the commit.
 	Prepare(c model.Config) error
-	// Running runs whenever c comes into force, also after going back.
+	// Running runs after c came into force, also after going back.
 	Running(c model.Config)
 }
 
@@ -104,7 +105,10 @@ type Engine struct {
 	sys     System
 	objects *objects.Manager
 	key     *seal.Key
-	follow  []Follower
+	// OnReturn runs after an unconfirmed commit was undone by itself.
+	OnReturn   func(version int)
+	identities *identity.Manager
+	follow     []Follower
 
 	mu      sync.Mutex
 	state   state
@@ -117,7 +121,8 @@ type Engine struct {
 // Open loads the stored configuration, creating the first version from first
 // on a new firewall.
 func Open(dir string, sys System, first func() model.Config, follow ...Follower) (*Engine, error) {
-	e := &Engine{dir: dir, sys: sys, follow: follow}
+	e := &Engine{dir: dir, sys: sys, follow: follow, OnReturn: func(int) {}}
+	e.identities = identity.New(e.objectsChanged)
 	if err := os.MkdirAll(filepath.Join(dir, "versions"), 0o700); err != nil {
 		return nil, err
 	}
@@ -197,7 +202,7 @@ func (e *Engine) saveDraft(c model.Config) error {
 }
 
 func (e *Engine) render(c model.Config) render.Rendered {
-	return render.Render(e.routed(c), e.objects.Resolve(c.Addresses))
+	return render.Render(e.routed(c), e.resolve(c))
 }
 
 // DownJudge is a Follower that knows which monitors are down.
@@ -250,11 +255,10 @@ func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) e
 	return e.sys.Check(ctx, r)
 }
 
-// define tells everything that follows the running configuration about c.
-func (e *Engine) define(c model.Config) {
-	e.objects.Define(c.Addresses)
+// tell lets the followers know which configuration is in force now.
+func (e *Engine) tell() {
 	for _, f := range e.follow {
-		f.Running(c)
+		f.Running(e.running.Config)
 	}
 }
 
@@ -275,8 +279,9 @@ func (e *Engine) Start(ctx context.Context) {
 			slog.Error("preparing the running configuration failed", "error", err)
 		}
 	}
-	e.define(e.running.Config)
+	e.objects.Define(e.running.Config.Addresses)
 	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
+	e.tell()
 	e.mu.Unlock()
 	go e.objects.Run(ctx)
 	go e.learn(ctx)
@@ -330,7 +335,7 @@ func (e *Engine) objectsChanged() {
 	defer e.mu.Unlock()
 	ctx := context.Background()
 	c := e.running.Config
-	contents := e.objects.Resolve(c.Addresses)
+	contents := e.resolve(c)
 	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
 	if err == nil && render.FilesUseObjects(c) {
 		err = e.sys.ApplyFiles(ctx, render.Render(e.routed(c), contents))
@@ -390,7 +395,7 @@ func (e *Engine) Draft() api.Draft {
 }
 
 // SetDraft replaces the draft if it still has the given revision.
-func (e *Engine) SetDraft(revision int, c model.Config) (api.Draft, error) {
+func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if revision != e.draft.Revision {
@@ -405,6 +410,12 @@ func (e *Engine) SetDraft(revision int, c model.Config) (api.Draft, error) {
 	}
 	if c, err = e.fromTree(t); err != nil {
 		return api.Draft{}, Problems{{Path: []string{"interfaces"}, Message: err.Error()}}
+	}
+	if _, err := hashPasswords(&c); err != nil {
+		return api.Draft{}, err
+	}
+	if err := ask(guards, e.draft.Config, c); err != nil {
+		return api.Draft{}, err
 	}
 	if err := e.saveDraft(c); err != nil {
 		return api.Draft{}, err
@@ -422,12 +433,17 @@ func (e *Engine) Discard() (api.Draft, error) {
 	return e.view(), nil
 }
 
-// Load copies a committed version into the draft.
-func (e *Engine) Load(n int) (api.Draft, error) {
+// Load copies a committed version into the draft. Users keep the passwords,
+// second factors and tokens they have now.
+func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	v, err := e.readVersion(n)
 	if err != nil {
+		return api.Draft{}, err
+	}
+	model.CopyCredentials(&v.Config, e.running.Config)
+	if err := ask(guards, e.draft.Config, v.Config); err != nil {
 		return api.Draft{}, err
 	}
 	if err := e.saveDraft(v.Config); err != nil {
@@ -438,7 +454,7 @@ func (e *Engine) Load(n int) (api.Draft, error) {
 
 // Commit makes the draft the running configuration. With confirm above zero,
 // the previous version returns after that time unless Confirm is called.
-func (e *Engine) Commit(ctx context.Context, user string, revision int, comment string, confirm time.Duration) (api.Version, error) {
+func (e *Engine) Commit(ctx context.Context, user string, revision int, comment string, confirm time.Duration, guards ...Guard) (api.Version, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	none := api.Version{}
@@ -453,6 +469,9 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	}
 	if e.fault == "" && len(model.Diff(e.running.Config, e.draft.Config)) == 0 {
 		return none, ErrNoChanges
+	}
+	if err := ask(guards, e.running.Config, e.draft.Config); err != nil {
+		return none, err
 	}
 	next := version{
 		Version: e.state.Last + 1, Base: e.running.Version, Time: time.Now(),
@@ -486,16 +505,17 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running = next
-	e.define(next.Config)
+	e.objects.Define(next.Config.Addresses)
 	if err := e.sys.Apply(ctx, r); err != nil {
 		slog.Error("commit failed, returning to the previous version", "error", err)
 		e.state = state{Current: oldRunning.Version, Last: next.Version}
 		e.running = oldRunning
-		e.define(oldRunning.Config)
+		e.objects.Define(oldRunning.Config.Addresses)
 		e.setFault(e.sys.Apply(ctx, e.render(oldRunning.Config)))
 		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.writeFile(oldRunning.Config), e.saveState())
 	}
 	e.fault = ""
+	e.tell()
 	if confirm > 0 {
 		e.arm(next.Version, confirm)
 	}
@@ -513,6 +533,7 @@ func (e *Engine) arm(n int, after time.Duration) {
 			if err := e.goBack(context.Background()); err != nil {
 				slog.Error("going back failed", "error", err)
 			}
+			go e.OnReturn(e.state.Current)
 		}
 	})
 }
@@ -529,8 +550,9 @@ func (e *Engine) goBack(ctx context.Context) error {
 	e.state.Current, e.state.Pending = prev.Version, nil
 	e.running = prev
 	serr := e.saveState()
-	e.define(prev.Config)
+	e.objects.Define(prev.Config.Addresses)
 	e.setFault(e.sys.Apply(ctx, e.render(prev.Config)))
+	e.tell()
 	return serr
 }
 

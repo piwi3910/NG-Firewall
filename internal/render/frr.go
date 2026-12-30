@@ -21,6 +21,9 @@ const (
 // FilesUseObjects reports whether generated files, and not only rules, change
 // with the contents of address objects.
 func FilesUseObjects(c model.Config) bool {
+	if len(model.Published(c)) > 0 {
+		return true
+	}
 	for _, t := range model.RoutingTables(c) {
 		if len(t.Routes) > 0 || slices.ContainsFunc(model.List(t.Bgp.Neighbors), func(n api.BgpNeighbor) bool {
 			return len(model.List(n.Accept))+len(model.List(n.Announce)) > 0

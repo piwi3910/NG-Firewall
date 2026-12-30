@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -54,7 +55,7 @@ func newServer(t *testing.T) (*Server, client, client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(e, filepath.Join(dir, "users.json"), "test", nil)
+	s, err := New(e, certs.New(dir, nil, func() {}), filepath.Join(dir, "users.json"), "test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,3 +119,14 @@ func TestCookieNeedsSameSite(t *testing.T) {
 		t.Errorf("a request from another site got %d", w.Code)
 	}
 }
+
+func jsonOf(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func (s *Server) auditPath() string { return s.audit.Path() }

@@ -25,7 +25,7 @@ var version = "development"
 
 func main() {
 	remote := flag.String("connect", "", "address of a firewall to manage over the network")
-	user := flag.String("user", "admin", "user name, with -connect")
+	user := flag.String("user", "admin", "user name, with -connect. Set NGFW_TOKEN to use an API token instead")
 	insecure := flag.Bool("insecure", false, "accept any certificate, with -connect")
 	socket := flag.String("socket", "/run/ngfw/api.sock", "local socket of the firewall service")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -67,6 +67,15 @@ func connect(ctx context.Context, remote, user, socket string, insecure bool) (*
 	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: insecure}
 	hc := &http.Client{Transport: tr}
 	base := "https://" + remote + "/api/v1"
+	with := func(token string) (*api.Client, error) {
+		return api.NewClient(base, api.WithHTTPClient(hc), api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {
+			r.Header.Set("Authorization", "Bearer "+token)
+			return nil
+		}))
+	}
+	if token := os.Getenv("NGFW_TOKEN"); token != "" {
+		return with(token)
+	}
 	password, ok := os.LookupEnv("NGFW_PASSWORD")
 	if !ok {
 		var err error
@@ -78,27 +87,35 @@ func connect(ctx context.Context, remote, user, socket string, insecure bool) (*
 	if err != nil {
 		return nil, err
 	}
-	r, err := c.CreateSession(ctx, api.Credentials{Username: user, Password: password})
-	if err != nil {
-		var ce *tls.CertificateVerificationError
-		if errors.As(err, &ce) {
-			return nil, fmt.Errorf("%w\nThe firewall starts with a certificate it made itself. Use -insecure if you trust the network in between", err)
+	who := api.Credentials{Username: user, Password: password}
+	for {
+		r, err := c.CreateSession(ctx, who)
+		if err != nil {
+			var ce *tls.CertificateVerificationError
+			if errors.As(err, &ce) {
+				return nil, fmt.Errorf("%w\nThe firewall starts with a certificate it made itself. Use -insecure if you trust the network in between", err)
+			}
+			return nil, err
 		}
-		return nil, err
+		var s struct {
+			api.Session
+			api.Error
+		}
+		err = json.NewDecoder(r.Body).Decode(&s)
+		r.Body.Close()
+		if err == nil && s.Reason != nil && *s.Reason == api.ErrorReasonCodeNeeded && who.Code == nil {
+			code, err := askPassword("Code from your authenticator app: ")
+			if err != nil {
+				return nil, err
+			}
+			who.Code = &code
+			continue
+		}
+		if err != nil || s.Token == nil {
+			return nil, fmt.Errorf("sign-in failed: %s", s.Message)
+		}
+		return with(*s.Token)
 	}
-	defer r.Body.Close()
-	var s struct {
-		api.Session
-		Message string `json:"message"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&s); err != nil || s.Token == nil {
-		return nil, fmt.Errorf("sign-in failed: %s", s.Message)
-	}
-	token := *s.Token
-	return api.NewClient(base, api.WithHTTPClient(hc), api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {
-		r.Header.Set("Authorization", "Bearer "+token)
-		return nil
-	}))
 }
 
 func run(remote, user, socket string, insecure bool, args []string) error {

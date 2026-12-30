@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type Change, client, take, useAction, useDraft, useStatus } from "./api";
+import { type Change, client, take, useAction, useDraft, useRights, useStatus } from "./api";
 import { Button, Check, Dialog, Notice } from "./ui";
 
 const signs = { added: "+", removed: "−", changed: "~", moved: "↕" };
@@ -119,6 +119,7 @@ function Countdown({ until }: { until: string }) {
 export function CommitBar() {
   const draft = useDraft();
   const status = useStatus();
+  const { operate } = useRights();
   const [open, setOpen] = useState(false);
   const confirm = useAction(() => take(client.POST("/config/confirm")));
   const back = useAction(() => take(client.DELETE("/config/confirm")));
@@ -133,7 +134,7 @@ export function CommitBar() {
             <strong className="text-warn">Is everything still working?</strong> The previous version returns in <Countdown until={until} />.
             {(confirm.error ?? back.error) && <span className="ml-2 text-bad">{(confirm.error ?? back.error)?.message}</span>}
           </p>
-          <div className="flex gap-2">
+          <div className={operate ? "flex gap-2" : "hidden"}>
             <Button disabled={back.isPending} onClick={() => back.mutate(undefined)}>
               Go back now
             </Button>
@@ -155,9 +156,11 @@ export function CommitBar() {
               </span>
             )}
           </p>
-          <Button look="main" onClick={() => setOpen(true)}>
-            Review and commit
-          </Button>
+          {operate && (
+            <Button look="main" onClick={() => setOpen(true)}>
+              Review and commit
+            </Button>
+          )}
         </div>
       )}
       {open && <Review onClose={() => setOpen(false)} />}

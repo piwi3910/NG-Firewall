@@ -35,6 +35,13 @@ var operational = []command{
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		leaf("published-services", "Health and traffic of published services and their servers"),
+		leaf("certificates", "Certificates, when they expire and what went wrong"),
+		leaf("users", "Users with their role, tokens and last sign-in"),
+		leaf("devices", "Devices on the connected networks and whose they are"),
+		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
+			return []Option{{"<number>", "How many entries, 30 if left out"}}
+		}},
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -44,8 +51,20 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
+		return []Option{{"<name>", "Certificate in the running configuration"}}
+	}}}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
-	leaf("password", "Set the administrator password"),
+	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
+	{word: "two-factor", help: "Second factor for signing in", next: []command{
+		leaf("enable", "Set up an authenticator app for yourself"),
+		leaf("disable", "Turn off your second factor"),
+		{word: "reset", help: "Turn off the second factor of a user who lost it", args: (*CLI).userNames},
+	}},
+	{word: "token", help: "API tokens for programs", next: []command{
+		{word: "add", help: "Make a token", args: (*CLI).tokenOptions},
+		{word: "delete", help: "Withdraw a token", args: (*CLI).userNames},
+	}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
 }
