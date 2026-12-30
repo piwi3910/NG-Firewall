@@ -6,7 +6,8 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS and
-time. Intrusion prevention, VPN and routing protocols come later. Do not rely on
+time, plus VPN with WireGuard and IPsec. Intrusion prevention and routing
+protocols come later. Do not rely on
 it to protect a network yet.
 
 ## Try it
@@ -55,12 +56,40 @@ copied or edited file, put it there and run `systemctl restart ngfwd`, or type
 a mistake is set aside and the last good configuration stays in force. Passwords
 in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
 
+## VPN
+
+A tunnel is an interface. Put it in a zone, and policies decide what may pass.
+
+| | WireGuard | IPsec (IKEv2) |
+| --- | --- | --- |
+| Another firewall | a peer with its public key and networks | role `site`, with a shared secret |
+| People | a peer per device, with a file for the WireGuard app | role `users`, with the VPN client built into their system |
+
+```
+fw# set interface vpn0 type wireguard mode static address 10.8.0.1/24
+fw# set interface vpn0 wireguard listen-port 51820 public-address vpn.example.com
+fw# set zone vpn interface vpn0
+fw# set policy vpn-inside from vpn to inside action allow
+fw# vpn-client vpn0 anna-phone user anna
+fw# commit
+```
+
+- The firewall makes its own keys. `show vpn` lists the tunnels and its public
+  keys. What `vpn-client` prints for a device is shown only once.
+- A device can belong to a user. Policies can then name that user, and a
+  disabled user cannot connect. The VPN password of an IPsec device is its own,
+  not the one of the user.
+- IPsec devices must trust the certificate of the firewall:
+  `show vpn-certificate`, or the button on the VPN page. Windows only offers old
+  algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
+- Networks behind a peer or site get a route by themselves, except 0.0.0.0/0.
+
 ## Development
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
+dnsmasq, wireguard-tools, strongSwan, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
 
 ```
 make web test       # build the web interface, run the unit tests
