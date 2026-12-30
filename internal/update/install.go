@@ -215,7 +215,7 @@ func installIn(r root, system string, m Manifest, progress func(int)) (err error
 		mount("tmpfs", configDir, "tmpfs", quiet, "mode=700"),
 		mount(packagesDir(), "run/update", "", unix.MS_BIND, ""),
 		mount(configDir, "run/configuration", "", unix.MS_BIND, ""),
-		mount("", "run/configuration", "", unix.MS_REMOUNT|unix.MS_BIND|unix.MS_RDONLY, ""),
+		unix.Mount("", filepath.Join(at, "run/configuration"), "", unix.MS_REMOUNT|unix.MS_BIND|unix.MS_RDONLY, ""),
 		os.MkdirAll(filepath.Join(at, grubDir), 0o700),
 	)
 	for _, s := range shared {
