@@ -1045,6 +1045,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions on this firewall and newer ones */
+        get: operations["getUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload an update
+         * @description The firewall checks the signature and keeps the file. Install it with another request
+         */
+        put: operations["uploadUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look for a newer version now */
+        post: operations["checkUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install an update next to the running version
+         * @description Traffic goes on meanwhile. The new version is only used after a restart
+         */
+        post: operations["installUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the firewall into another installed version
+         * @description If that version does not work, the firewall restarts again and this one returns
+         */
+        post: operations["startSystem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -1212,6 +1306,101 @@ export interface paths {
         put?: never;
         /** Download new signatures now */
         post: operations["updateSignatures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the assistant and its conversations */
+        get: operations["getAssistant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the assistant
+         * @description Returns at once. Load the conversation again until it is no longer busy. The assistant only
+         *     reads. A fix it proposes changes nothing until somebody applies it.
+         */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let the assistant look for problems in the configuration and the logs */
+        post: operations["checkWithAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One conversation with the assistant */
+        get: operations["getConversation"];
+        put?: never;
+        /** Ask the assistant something more */
+        post: operations["continueConversation"];
+        /** Stop and remove a conversation with the assistant */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations/{id}/proposals/{number}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a fix that the assistant proposed
+         * @description Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+         *     when the running configuration changed so that the result would be different.
+         */
+        post: operations["applyProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2096,8 +2285,75 @@ export interface components {
         };
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
+        UpdateFile: {
+            version: string;
+            /** Format: date-time */
+            built: string;
+            /**
+             * Format: int64
+             * @description Bytes to download or upload
+             */
+            size: number;
+            /** @description What is new */
+            notes?: string;
+            /** @description It is newer than every version on this firewall */
+            newer: boolean;
+        };
+        InstalledSystem: {
+            /** @description Name on the disk */
+            name: string;
+            version: string;
+            /** Format: date-time */
+            installed: string;
+            /**
+             * @description Running now, running on trial, installed but not used yet, the one from before, or one that did not work
+             * @enum {string}
+             */
+            state: "running" | "trial" | "ready" | "previous" | "failed";
+        };
+        UpdateStatus: {
+            /** @description This firewall can update itself */
+            supported: boolean;
+            systems: components["schemas"]["InstalledSystem"][];
+            uploaded?: components["schemas"]["UpdateFile"];
+            online?: components["schemas"]["UpdateFile"];
+            /**
+             * Format: date-time
+             * @description When the firewall last looked for a newer version
+             */
+            checked?: string;
+            /** @description Why that did not work */
+            checkError?: string;
+            job?: {
+                /** @enum {string} */
+                step: "downloading" | "installing" | "restarting";
+                percent: number;
+                /** @description The work ended with this error */
+                error?: string;
+            };
+            /** @description How the last change of the version ended */
+            last?: {
+                /** @description The version that was started */
+                version: string;
+                /** @description The version before */
+                from: string;
+                /** @description It did not work and the version before is back */
+                undone: boolean;
+                reason?: string;
+                /** Format: date-time */
+                time: string;
+            };
+        };
+        Updates: {
+            /** @description Do not look for a newer version once a day */
+            disabled?: boolean;
+            /** @description Web address of the latest update file. Empty means the releases of NG Firewall */
+            url?: string;
+        };
         Config: {
             system: components["schemas"]["System"];
+            /** @description Where newer versions of the software come from */
+            updates?: components["schemas"]["Updates"];
             /** @description Network ports */
             interfaces: components["schemas"]["Interface"][];
             /** @description Groups of interfaces with the same level of trust */
@@ -2160,6 +2416,7 @@ export interface components {
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
+            assistant?: components["schemas"]["Assistant"];
             telemetry?: components["schemas"]["Telemetry"];
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
@@ -2186,7 +2443,7 @@ export interface components {
             /** @description Client - fingerprint that the server proves to have */
             serverKey?: string;
             /**
-             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
              * @enum {string}
              */
             serverRole?: "admin" | "operator" | "viewer";
@@ -2491,6 +2748,92 @@ export interface components {
             domains?: string[];
             /** @description Everyone this service accepts joins this group. Empty means only users and groups named in this configuration can sign in */
             defaultGroup?: string;
+        };
+        /**
+         * @description An outside language model that explains, looks for problems in the configuration and the logs,
+         *     and proposes fixes. Parts of the configuration, status and logs go to that service. Passwords
+         *     and keys do not
+         */
+        Assistant: {
+            /** @description Use the assistant */
+            enabled?: boolean;
+            /**
+             * Format: password
+             * @description Key for the Claude API
+             */
+            apiKey?: string;
+            /** @description Model to use. Empty means claude-opus-5-6 */
+            model?: string;
+            /** @description Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic */
+            url?: string;
+            /** @description Never send log lines or the audit record */
+            withoutLogs?: boolean;
+            /** @description Look for problems by itself every so many hours. Empty means only when asked */
+            checkHours?: number;
+            /** @description Stop for the day after this many tokens, which limits the cost. Empty means 1000000 */
+            dailyTokens?: number;
+        };
+        AssistantStatus: {
+            enabled: boolean;
+            model: string;
+            tokensToday: number;
+            dailyTokens: number;
+            /**
+             * Format: date-time
+             * @description When the last regular check started
+             */
+            lastCheck?: string;
+            conversations: components["schemas"]["ConversationInfo"][];
+        };
+        ConversationInfo: {
+            id: string;
+            title: string;
+            user: string;
+            /** Format: date-time */
+            started: string;
+            /** @description The assistant is still working */
+            busy: boolean;
+            /** @description How many problems it reported */
+            problems: number;
+            /** @description How many proposed fixes nobody applied */
+            proposals: number;
+        };
+        Conversation: {
+            info: components["schemas"]["ConversationInfo"];
+            entries: components["schemas"]["ConversationEntry"][];
+        };
+        ConversationEntry: {
+            /**
+             * @description step is something the assistant looked at, and so was sent to the outside service
+             * @enum {string}
+             */
+            kind: "question" | "answer" | "step" | "problem" | "proposal" | "error";
+            /** Format: date-time */
+            time: string;
+            /** @description Plain text. For everything but question and error it comes from the outside service */
+            text: string;
+            /** @enum {string} */
+            severity?: "high" | "medium" | "low";
+            proposal?: components["schemas"]["Proposal"];
+        };
+        Proposal: {
+            number: number;
+            /** @description Why */
+            reason: string;
+            commands: string[];
+            /** @description What applying it does. The firewall worked this out itself */
+            changes: components["schemas"]["Change"][];
+            /** @description What to look at before applying it. The firewall worked this out itself */
+            warnings: string[];
+            /** @description Version that has this change */
+            applied?: number;
+        };
+        Question: {
+            text: string;
+        };
+        ApplyRequest: {
+            /** @description Return to the previous version unless confirmed within this time. 0 keeps the change at once */
+            confirmMinutes?: number;
         };
         /** @description Settings of the firewall itself */
         System: {
@@ -3314,9 +3657,10 @@ export interface components {
              *     a configuration that could not be applied, service is a service that stopped, commit is a new
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-             *     threat is a device inside that tries to reach a dangerous address
+             *     threat is a device inside that tries to reach a dangerous address,
+             *     update is a newer version, or how a change to one ended
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "threat")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "threat" | "update")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -5194,6 +5538,130 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description What was uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateFile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The uploaded file or the newer version found online
+                     * @enum {string}
+                     */
+                    source: "uploaded" | "online";
+                    /** @description Restart into the new version when it is installed */
+                    restart?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the system */
+                    system: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getEvents: {
         parameters: {
             query?: {
@@ -5407,6 +5875,172 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State, with the newest conversation first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description The new conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkWithAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    continueConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description The new running version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
             };
             default: components["responses"]["Error"];
         };

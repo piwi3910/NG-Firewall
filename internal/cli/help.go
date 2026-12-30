@@ -37,6 +37,9 @@ var operational = []command{
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
+			return []Option{{"<number>", "1 is the newest"}}
+		}},
 		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
 		leaf("traffic", "Traffic of each inside device now"),
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
@@ -54,6 +57,7 @@ var operational = []command{
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		leaf("updates", "Installed versions and newer ones"),
 		leaf("modules", "Optional features and what they use"),
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
@@ -95,10 +99,18 @@ var operational = []command{
 		}
 		return settingOptions(captureSettings)(c, ws[1:])
 	}},
-	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
+	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
 	}}}},
+	{word: "assistant", help: "Ask an outside language model about this firewall", next: []command{
+		{word: "ask", help: "Start a conversation", args: questionArg},
+		{word: "reply", help: "Go on with the last conversation", args: questionArg},
+		leaf("check", "Look for problems in the configuration and the logs"),
+		{word: "apply", help: "Use a fix it proposed in the last conversation", args: func(*CLI, []string) []Option {
+			return []Option{{"<number>", "Proposal, followed by the minutes to confirm, 5 if left out"}}
+		}},
+	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
 	{word: "two-factor", help: "Second factor for signing in", next: []command{
@@ -143,7 +155,7 @@ var configuration = []command{
 	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {
 		return []Option{{"<file>", "Such as a copy of /etc/ngfw/ngfw.conf"}}
 	}},
-	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
+	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	leaf("cancel", "Return to the version before an unconfirmed commit"),
 	leaf("discard", "Drop all uncommitted changes"),

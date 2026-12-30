@@ -13,6 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 )
 
 type nothing struct{}
@@ -130,3 +131,17 @@ func jsonOf(t *testing.T, v any) string {
 }
 
 func (s *Server) auditPath() string { return s.audit.Path() }
+
+func TestUpdatesNeedAnAdministrator(t *testing.T) {
+	s, net, local := newServer(t)
+	s.Updates = update.NewManager(false)
+	net.do("PUT", "/updates/file", "", "x", 401)
+	if a := local.do("GET", "/status/updates", "", "", 200); a["supported"] != false {
+		t.Errorf("a test cannot update itself: %v", a)
+	}
+	local.do("POST", "/updates/start", "", `{"system":"@rootfs"}`, 409)
+	local.do("POST", "/updates/install", "", `{"source":"uploaded"}`, 409)
+	if needs["UploadUpdate"] != model.Manage || needs["InstallUpdate"] != model.Manage || needs["StartSystem"] != model.Manage {
+		t.Error("others than administrators can change the software")
+	}
+}

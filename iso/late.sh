@@ -26,3 +26,5 @@ deb http://deb.debian.org/debian trixie-updates main non-free-firmware
 deb http://security.debian.org/debian-security trixie-security main non-free-firmware
 LIST
 in-target /usr/lib/ngfw/take-over --yes
+# Snapshots, and a boot menu that undoes an update that does not work.
+in-target /usr/lib/ngfw/ngfw-update setup

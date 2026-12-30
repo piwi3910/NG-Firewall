@@ -1,0 +1,144 @@
+// Command ngfw-update changes which system the machine runs. The control
+// service, systemd and the installer call it.
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/update"
+)
+
+const usage = `Usage: ngfw-update COMMAND
+
+In a system:
+  setup [-grub=false]    prepare a new installation for updates
+  entry                  tell the boot loader about the kernel of this system
+  install [-start]       install the update that was uploaded or downloaded
+  start SYSTEM           restart into another system, on trial
+  boot                   early at every start: see what the boot loader did
+  judge                  on trial: keep this system or go back
+  finish                 complete a new system, called inside of it
+
+To make updates:
+  key FILE               make a key
+  public FILE            show the public half of a key
+  pack -key FILE -version V -arch A -install P,... [-notes FILE] DIR FILE
+`
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1], os.Args[2:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, command string, args []string) error {
+	fs := flag.NewFlagSet(command, flag.ExitOnError)
+	switch command {
+	case "setup":
+		grub := fs.Bool("grub", true, "install the boot loader")
+		_ = fs.Parse(args)
+		return update.Setup(*grub)
+	case "entry":
+		return update.Entry()
+	case "finish":
+		return update.Finish()
+	case "boot":
+		return update.Boot()
+	case "judge":
+		return update.Judge(ctx)
+	case "install":
+		start := fs.Bool("start", false, "restart into the new system")
+		_ = fs.Parse(args)
+		return update.Job{}.Run(func() error { return update.InstallAndStart(*start) })
+	case "start":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
+		return update.Job{}.Run(func() error { return update.Start(args[0]) })
+	case "key":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
+		_, k, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(args[0], []byte(base64.StdEncoding.EncodeToString(k.Seed())+"\n"), 0o600)
+	case "public":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
+		k, err := readKey(args[0])
+		if err != nil {
+			return err
+		}
+		fmt.Println(base64.StdEncoding.EncodeToString(k.Public().(ed25519.PublicKey)))
+		return nil
+	case "pack":
+		return pack(fs, args)
+	}
+	return errors.New(usage)
+}
+
+func readKey(path string) (ed25519.PrivateKey, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil || len(seed) != ed25519.SeedSize {
+		return nil, fmt.Errorf("%s is not a key", path)
+	}
+	return ed25519.NewKeyFromSeed(seed), nil
+}
+
+func pack(fs *flag.FlagSet, args []string) error {
+	m := update.Manifest{Built: time.Now().UTC().Truncate(time.Second)}
+	key := fs.String("key", "", "file with the key")
+	fs.StringVar(&m.Version, "version", "", "version of the package ngfw")
+	fs.StringVar(&m.Architecture, "arch", "", "architecture")
+	install := fs.String("install", "ngfw", "packages that must be installed, separated by commas")
+	notes := fs.String("notes", "", "file with what is new")
+	_ = fs.Parse(args)
+	if fs.NArg() != 2 {
+		return errors.New(usage)
+	}
+	k, err := readKey(*key)
+	if err != nil {
+		return err
+	}
+	if *notes != "" {
+		b, err := os.ReadFile(*notes)
+		if err != nil {
+			return err
+		}
+		m.Notes = strings.TrimSpace(string(b))
+	}
+	m.Install = strings.Split(*install, ",")
+	f, err := os.Create(fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(update.Pack(f, m, fs.Arg(0), k), f.Close()); err != nil {
+		return errors.Join(err, os.Remove(fs.Arg(1)))
+	}
+	return nil
+}

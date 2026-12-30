@@ -101,22 +101,11 @@ system() {
 	HOOK
 	in_system systemctl enable ngfw-board.service ngfw-board-admin.service
 
-	# The menu is text: not every board shows graphics this early.
-	mkdir -p "$root/etc/default/grub.d"
-	printf 'GRUB_TIMEOUT=3\nGRUB_TERMINAL=console\n' >"$root/etc/default/grub.d/ngfw.cfg"
 	# Later versions of Debian's package install themselves the same way.
 	in_system debconf-set-selections <<-'ANSWERS'
 		grub-efi-arm64 grub2/force_efi_extra_removable boolean true
 		grub-efi-arm64 grub2/update_nvram boolean false
 	ANSWERS
-	in_system grub-install --target=arm64-efi --efi-directory=/boot/efi --removable --no-nvram \
-		--modules="part_msdos part_gpt fat ext2 btrfs search_fs_uuid"
-	in_system update-grub
-	if ! grep -q "vmlinuz.*root=" "$root/boot/grub/grub.cfg"; then
-		echo "the boot menu has no Linux:" >&2
-		ls -l "$root/boot" >&2
-		return 1
-	fi
 
 	# Every firewall makes its own.
 	rm -f "$root"/etc/ssh/ssh_host_* "$root/var/lib/dbus/machine-id" "$root/var/lib/systemd/random-seed"
@@ -124,6 +113,10 @@ system() {
 	in_system passwd -l root
 	cp $here/files/ngfw-setup.txt "$root/boot/efi/"
 	in_system /usr/lib/ngfw/take-over --yes
+	# Snapshots, and a boot menu that undoes an update that does not work.
+	in_system /usr/lib/ngfw/ngfw-update setup -grub=false
+	in_system grub-install --target=arm64-efi --efi-directory=/boot/efi --boot-directory=/var/lib/ngfw/boot \
+		--removable --no-nvram --modules="part_msdos part_gpt fat ext2 btrfs search_fs_uuid"
 	# For the boards, after the system is unmounted.
 	rm -rf "$work/trees" "$work/kernel-config"
 	cp -r "$root"/usr/lib/linux-image-*/ "$work/trees"

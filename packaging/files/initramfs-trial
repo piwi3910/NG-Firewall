@@ -1,0 +1,20 @@
+#!/bin/sh
+# On trial, the kernel restarts the machine after a while, whatever hangs. Only
+# a system that was found good stops this clock.
+case $1 in
+prereqs) exit 0 ;;
+esac
+# shellcheck disable=SC2013 # words are what is wanted
+for word in $(cat /proc/cmdline); do
+	case $word in
+	ngfw.trial=*)
+		modprobe softdog soft_margin="${word#*=}" nowayout=0
+		for dog in /sys/class/watchdog/watchdog*; do
+			if [ "$(cat "$dog/identity")" = "Software Watchdog" ]; then
+				# Closing it without a goodbye leaves the clock running.
+				echo start >"/dev/${dog##*/}"
+			fi
+		done
+		;;
+	esac
+done

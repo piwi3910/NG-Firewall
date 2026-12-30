@@ -145,6 +145,9 @@ def whole_system():
               "/usr/lib/ngfw/update-confirmed.d/board && cmp $t /boot/efi/dtb/x/bcm2711-rpi-4-b.dtb && rm -r /boot/efi/dtb/x")
     keys = con.check("cat /etc/ssh/ssh_host_ed25519_key.pub /etc/machine-id")
 
+    # The boot loader must be able to note a trial on this kind of disk, or an
+    # update could not be undone. A system that does not exist counts as failed.
+    con.check("grub-editenv /var/lib/ngfw/boot/grub/grubenv set trial=@none")
     con.s.sendall(b"systemctl reboot\n")
     time.sleep(15)
     os.truncate(W("serial.log"), 0)
@@ -152,6 +155,7 @@ def whole_system():
     wait("the web interface after the restart", lambda: api("GET", "/setup")["required"] is False)
     con.login()
     con.check("systemctl is-active ngfw-rules ngfwd")
+    con.check("journalctl -b -u ngfw-boot | grep 'stopped or hung'")
     assert con.check("cat /etc/ssh/ssh_host_ed25519_key.pub /etc/machine-id") == keys
 
 
