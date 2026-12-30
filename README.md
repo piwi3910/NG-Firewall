@@ -5,9 +5,11 @@ web interface and a command line in the style of Cisco and Juniper both use one
 API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
-shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS,
-time, users and sign-in, VPN, services published through a reverse proxy with
-automatic certificates, policies by app, intrusion prevention and containers. Routing protocols
+shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, IPv6 prefix
+delegation, traffic shaping, static routes, DHCP, encrypted and dynamic DNS, device
+discovery between networks, IPTV, monitors, alerts, troubleshooting tools, time, users
+and sign-in, VPN, services published through a reverse proxy with automatic
+certificates, policies by app, intrusion prevention and containers. Routing protocols
 come later. Do not rely on it to protect a network yet.
 
 ## Try it
@@ -212,7 +214,8 @@ taken back on its own. The packages come from `packaging/build-modules.sh`.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, wireguard-tools, strongSwan, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
+dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack,
+dhclient, dig, ping, pppd and pppoe-server.
 
 ```
 make web test       # build the web interface, run the unit tests

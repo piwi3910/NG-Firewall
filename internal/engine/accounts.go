@@ -47,6 +47,10 @@ func (e *Engine) resolve(c model.Config) objects.Contents {
 	return out
 }
 
+// Contents returns the current contents of the objects of c and the addresses
+// of the users in its policies, as the rules see them.
+func (e *Engine) Contents(c model.Config) objects.Contents { return e.resolve(c) }
+
 // hashPasswords replaces passwords that someone typed by their hashes.
 func hashPasswords(c *model.Config) (changed bool, err error) {
 	for i := range c.Users {

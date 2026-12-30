@@ -367,3 +367,9 @@ func parseUnits(s string) []render.Unit {
 	}
 	return out
 }
+
+// Nft runs commands of nft as one transaction.
+func Nft(ctx context.Context, script string) error {
+	_, err := run(ctx, script, "nft", "-f", "-")
+	return err
+}

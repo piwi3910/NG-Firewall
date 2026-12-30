@@ -10,10 +10,10 @@ import { Section } from "./system";
 export const useApps = () => useQuery({ queryKey: ["apps"], queryFn: () => take(client.GET("/apps")), staleTime: 60_000 });
 
 /** Choices for a policy: categories first, then apps, with those of the draft. */
-export function appChoices(catalog: ReturnType<typeof useApps>["data"], config: Config) {
-  const categories = (catalog?.categories ?? []).map((c) => ({ value: c.name, label: `All of: ${c.title}` }));
-  const known = (catalog?.apps ?? []).filter((a) => !a.own && !categories.some((c) => c.value === a.name)).map((a) => ({ value: a.name, label: a.title }));
-  const own = (config.apps ?? []).map((a) => ({ value: a.name, label: `${a.name} (your own)` }));
+export function appChoices(catalog: ReturnType<typeof useApps>["data"], config?: Config) {
+  const categories = (catalog?.categories ?? []).map((c) => ({ value: c.name, label: `All of: ${c.title}`, category: true }));
+  const known = (catalog?.apps ?? []).filter((a) => !a.own && !categories.some((c) => c.value === a.name)).map((a) => ({ value: a.name, label: a.title, category: false }));
+  const own = (config?.apps ?? []).map((a) => ({ value: a.name, label: `${a.name} (your own)`, category: false }));
   return [...own, ...categories, ...known.sort((a, b) => a.label.localeCompare(b.label))];
 }
 

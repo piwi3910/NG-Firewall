@@ -50,7 +50,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, systemd (>= 257), dbus, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
@@ -65,9 +65,11 @@ cat >"$root/DEBIAN/postinst" <<'POSTINST'
 set -e
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
-	# Ours runs as ngfw-proxy, only when something is published.
+	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		systemctl disable --now haproxy.service || true
+		for unit in haproxy unbound igmpproxy; do
+			systemctl disable --now "$unit.service" || true
+		done
 	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service

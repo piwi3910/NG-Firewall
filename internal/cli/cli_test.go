@@ -45,6 +45,22 @@ func TestSetMakesAValidConfig(t *testing.T) {
 		"set dhcp lan.20 start 192.168.20.100 end 192.168.20.200 reservation tv mac 00:11:22:33:44:55 address 192.168.20.5",
 		"set dns host nas address 192.168.1.10",
 		"move policy guest-servers before inside-to-internet",
+		"set interface dsl type pppoe parent eth2 mode none username u password p request-prefix 56",
+		"set interface eth2 type ethernet mode none",
+		"set interface eth3 mode none",
+		"set interface eth4 mode none",
+		"set interface trunk type bond member eth3 member eth4 address 10.1.1.1/24",
+		"set interface lan.20 prefix-from dsl",
+		"set shaping dsl download-mbit 900 upload-mbit 900",
+		"set dhcp lan.20 option 66 value 192.168.1.5",
+		"set dhcp-relay trunk server 192.168.1.2",
+		"set dns forward-domain corp.example server 192.168.1.3",
+		"set dns encrypted-forwarder dns.quad9.net address 9.9.9.9",
+		"set dynamic-dns home.example.com interface dsl provider cloudflare password token",
+		"set mdns interface eth1",
+		"set mdns interface lan.20",
+		"set igmp-proxy upstream dsl downstream eth1",
+		"set alert me type webhook url https://example.com/x event link",
 		"delete address servers value 192.168.1.10",
 	)
 	c, err := conf.FromTree(x)
@@ -135,6 +151,19 @@ func TestCompletion(t *testing.T) {
 			t.Errorf("%q became %q, want %q", line, got, want)
 		}
 	}
+	c.configuring = false
+	for line, want := range map[string]string{
+		"test pol":                              "test policy ",
+		"capture eth0 pro":                      "capture eth0 protocol ",
+		"capture eth0 protocol ar":              "capture eth0 protocol arp ",
+		"test policy from 1.1.1.1 interface et": "test policy from 1.1.1.1 interface eth",
+		"show connections port 53 pro":          "show connections port 53 protocol ",
+	} {
+		if got, _ := c.complete(line); got != want {
+			t.Errorf("%q became %q, want %q", line, got, want)
+		}
+	}
+	c.configuring = true
 	_, opts := c.complete("set policy web ")
 	var ws []string
 	for _, o := range opts {

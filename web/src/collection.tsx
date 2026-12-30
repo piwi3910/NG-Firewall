@@ -19,13 +19,15 @@ export type CollectionProps = {
   fields: Field[];
   fresh: () => Item;
   empty: string;
+  /** The collection is a section of another page. */
+  part?: boolean;
   children?: ReactNode;
   /** The page already has another main button. */
   minor?: boolean;
 };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns, fields, fresh, empty, children, minor }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns, fields, fresh, empty, part, children, minor }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -35,16 +37,27 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const items = (config[name] ?? []) as unknown as Item[];
   const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
   const move = (from: number, to: number) => change((l) => void l.splice(to, 0, ...l.splice(from, 1)));
+  const add = operate && (
+    <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
+      <Plus size={16} /> Add {noun}
+    </Button>
+  );
   const general = problems.filter((p) => p.path[0] === name && p.path.length === 1);
   return (
     <>
-      <PageHead title={title} about={about}>
-        {operate && (
-          <Button look={minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
-            <Plus size={16} /> Add {noun}
-          </Button>
-        )}
-      </PageHead>
+      {part ? (
+        <div className="mt-10 mb-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <p className="mt-1 max-w-2xl text-sm text-soft">{about}</p>
+          </div>
+          {add}
+        </div>
+      ) : (
+        <PageHead title={title} about={about}>
+          {add}
+        </PageHead>
+      )}
       <div className="mb-4 space-y-2 empty:hidden">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {general.map((p) => (
