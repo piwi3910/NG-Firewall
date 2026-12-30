@@ -12,6 +12,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
@@ -281,6 +283,9 @@ func since(now, before Count) Count {
 }
 
 func (t *tracker) see(e entry, now time.Time, ended bool) {
+	if e.zone == decrypt.Zone || e.zone == accelerate.Zone {
+		return // the inside of a connection that is there already
+	}
 	k := key{e.orig, e.zone}
 	c := t.conns[k]
 	if c == nil || c.id != e.id {

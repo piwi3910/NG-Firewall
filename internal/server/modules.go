@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/catalog"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
@@ -28,7 +29,15 @@ func (s *Server) GetModules(context.Context, api.GetModulesRequestObject) (api.G
 }
 
 func (s *Server) GetContainers(context.Context, api.GetContainersRequestObject) (api.GetContainersResponseObject, error) {
-	return api.GetContainers200JSONResponse(s.Platform.Containers()), nil
+	out, c := s.Platform.Containers(), s.engine.View()
+	for i := range out {
+		for _, x := range model.Containers(c) {
+			if x.Name == out[i].Name {
+				catalog.Describe(&out[i], x, c)
+			}
+		}
+	}
+	return api.GetContainers200JSONResponse(out), nil
 }
 
 func (s *Server) GetIpsStatus(ctx context.Context, _ api.GetIpsStatusRequestObject) (api.GetIpsStatusResponseObject, error) {

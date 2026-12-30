@@ -1,4 +1,4 @@
-package decrypt
+package ctmark
 
 import (
 	"encoding/binary"
@@ -14,7 +14,7 @@ func TestReadsMark(t *testing.T) {
 	b = append(b, attribute(ctMark, []byte{0x12, 0, 0, 1})...)
 	b = append(b, attribute(ctLabels, []byte{0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80})...)
 	binary.NativeEndian.PutUint32(b, uint32(len(b)))
-	if m, err := readMarks(b); err != nil || m.mark != 0x12000001 || !m.has(5) || !m.has(127) || m.has(4) || m.has(128) {
+	if m, err := readMarks(b); err != nil || m.Mark != 0x12000001 || !m.Has(5) || !m.Has(127) || m.Has(4) || m.Has(128) {
 		t.Errorf("got %+v, %v", m, err)
 	}
 	for i := range b {
@@ -32,7 +32,7 @@ func TestReadsMark(t *testing.T) {
 func TestAsksForConnection(t *testing.T) {
 	for _, a := range []string{"192.0.2.1:1", "[2001:db8::1]:1"} {
 		p := netip.MustParseAddrPort(a)
-		if b := askMark(p, p); int(binary.NativeEndian.Uint32(b)) != len(b) || len(b)%4 != 0 {
+		if b := ask(ctReply, p, p); int(binary.NativeEndian.Uint32(b)) != len(b) || len(b)%4 != 0 {
 			t.Errorf("%s: %d bytes: %x", a, len(b), b)
 		}
 	}

@@ -135,6 +135,38 @@ def pings(address):
     return subprocess.run(["ping", "-c", "1", "-W", "2", address], capture_output=True).returncode == 0
 
 
+def catalogue(con, token):
+    """An app of the catalogue is downloaded, runs without special rights, keeps
+    its data, and goes away. A container can wait for it."""
+    app = api("POST", "/container-apps/ntfy/install", {"interface": "ctr0"}, token)
+    address = app["address"]
+
+    def late(c):
+        c["containers"].append({"name": "late", "image": "ngfw.local/pause:2", "interface": "ctr0", "address": "192.168.50.99", "waitFor": address + ":80"})
+    change(token, late)
+    states = lambda: {c["name"]: c for c in api("GET", "/status/containers", token=token)}
+    fetch = lambda path, *more: subprocess.run(["curl", "-s", "-m", "5", *more, f"http://{address}{path}"], capture_output=True, text=True).stdout
+    start = time.time()
+    try:
+        wait("the app", lambda: '"healthy":true' in fetch("/v1/health"), 180)
+        wait("the container that waits", lambda: states()["late"]["state"] == "running", 60)
+    except RuntimeError:
+        print(states())
+        raise
+    print(f"app downloaded and ready in {time.time() - start:.0f} seconds", flush=True)
+    assert states()["ntfy"]["web"] == f"http://{address}", states()
+    assert "kept" in fetch("/test", "-d", "kept")
+    code, out = con.run("ls -ln /var/lib/ngfw-volumes/ntfy/var_cache_ntfy; ps -o uid= -C ntfy")
+    print("files and user of the app:", out, flush=True)
+    api("DELETE", "/installed-apps/ntfy", token=token)
+    change(token, lambda c: c.update(containers=[x for x in c["containers"] if x["name"] != "late"]))
+    wait("the end of the app", lambda: "ntfy" not in states() and not pings(address), 60)
+    data = {d["name"]: d for d in api("GET", "/status/container-data", token=token)}
+    assert data["ntfy"]["bytes"] > 0 and not data["ntfy"]["inUse"], data
+    api("DELETE", "/status/container-data/ntfy", token=token)
+    assert "ntfy" not in {d["name"] for d in api("GET", "/status/container-data", token=token)}
+
+
 def modules(con, token):
     """Intrusion prevention, the DNS filter and a container of the user start on
     demand, leave the network of the firewall alone, and go away completely."""
@@ -152,7 +184,7 @@ def modules(con, token):
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
         c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
-        c["containers"] = [{"name": "device", "image": "ngfw.local/pause:1", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
+        c["containers"] = [{"name": "device", "image": "ngfw.local/pause:2", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
     os.makedirs(W("list"), exist_ok=True)
     with open(W("list/list.txt"), "w") as f:
         f.write("ads.example\n")
@@ -185,6 +217,7 @@ def modules(con, token):
     assert code != 0, "traffic inside bridges goes through the rules: " + out
     code, out = con.run("ip -o link show master ctr0; ss -Hltn | grep -v -e 127.0.0 -e '\\[::1' -e 198.18.0.1")
     print("connected and listening:", out, flush=True)
+    catalogue(con, token)
     code, out = con.run("grep -l large-packets.so /proc/[0-9]*/maps")
     assert code == 0 or "/maps" in out, "the engine gets packets in pieces: " + out
     time.sleep(60)
@@ -237,6 +270,38 @@ def modules(con, token):
     change(token, on_again)
     change(token, lambda c: c["zones"].append({"name": "after-fault"}))
     wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
+
+
+def acceleration(con, token):
+    """The accelerator starts within the limits of its unit, and leaves nothing
+    behind. Its work between sites is tested in test/e2e."""
+    c = api("GET", "/config/running", token=token)
+    outside = next(z for z in c["zones"] if z["name"] == "outside")["interfaces"][0]
+    def lines(c):
+        c["zones"].append({"name": "sites", "interfaces": []})
+        c["sdwan"] = {"name": "here", "zone": "sites", "lines": [{"name": "line", "interface": outside, "number": 1, "targets": ["10.0.2.2"]}]}
+    change(token, lines)
+    key = api("GET", "/status/sdwan", token=token)["publicKey"]
+    def on(c):
+        c["sdwan"].update(acceleration={"enabled": True}, sites=[
+            {"name": "here", "publicKey": key, "hub": 1, "networks": ["192.168.1.0/24"], "lines": [{"number": "1", "address": "192.0.2.1"}]},
+            {"name": "there", "publicKey": base64.b64encode(os.urandom(32)).decode(), "networks": ["10.99.0.0/24"], "lines": [{"number": "1"}]}])
+    change(token, on)
+    status = lambda: api("GET", "/status/acceleration", token=token)
+    try:
+        wait("the accelerator", lambda: status()["running"], 60)
+    except RuntimeError:
+        con.run("systemctl status ngfw-accelerate --no-pager; journalctl -u ngfw-accelerate -n 20 --no-pager -o cat")
+        raise
+    assert status()["sites"] == [{"name": "there", "ready": False}], status()
+    code, out = con.run("systemctl is-active ngfw-accelerate && ip rule | grep 'lookup 531[12]' && ip -o link show sdw0-fast && grep CapEff /proc/$(pidof ngfw-accelerate)/status && sysctl net.ipv4.ip_early_demux net.ipv4.tcp_autocorking && sysctl net.ipv4.tcp_available_congestion_control")
+    print(out, flush=True)
+    assert code == 0 and "CapEff:\t0000000000001000" in out and "early_demux = 0" in out and "autocorking = 0" in out and "bbr" in out, out
+    def off(c):
+        c["sdwan"] = None
+        c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
+    change(token, off)
+    wait("its end", lambda: con.run("pidof ngfw-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip() == "", 30)
 
 
 def backup(con, token):
@@ -512,6 +577,7 @@ def main():
         answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
         assert answer.returncode == 0, answer.stdout + answer.stderr
 
+        acceleration(con, token)
         backup(con, token)
         modules(con, token)
 
