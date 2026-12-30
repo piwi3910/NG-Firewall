@@ -27,7 +27,7 @@ func background(ctx context.Context, e *engine.Engine, s *server.Server, units b
 	alerts := s.Alerts()
 	events.Subscribe(alerts.Receive)
 	go alerts.Run(ctx)
-	fs := []follower{&shape.Shaper{}, &mdns.Repeater{}, s.DynamicDNS(), alerts, s.Mobile, s.Ups}
+	fs := []follower{&shape.Shaper{}, &mdns.Repeater{}, s.DynamicDNS(), alerts, s.Threats, s.Mobile, s.Ups}
 	watch := alert.NewWatcher()
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()

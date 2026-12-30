@@ -341,6 +341,7 @@ export function Policies() {
 }
 
 export function Addresses() {
+  const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
   const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000 });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   return (
@@ -357,7 +358,7 @@ export function Addresses() {
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "feed" ? <span className="break-all">{String(i.url ?? "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
+            i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
         },
         {
           head: "Now",
@@ -391,7 +392,15 @@ export function Addresses() {
         { key: "values", label: "Addresses", type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
         { key: "values", label: "Host names", type: "list", placeholder: "example.com", show: is("dns") },
         { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
-        { key: "url", label: "Address of the list", placeholder: "https://", help: "One host, network or range per line", show: is("feed") },
+        {
+          key: "catalog",
+          label: "Ready-made list",
+          type: "choice",
+          none: "None, use the address below",
+          options: () => (feeds.data ?? []).map((f) => ({ value: f.name, label: f.title })),
+          show: is("feed"),
+        },
+        { key: "url", label: "Address of the list", placeholder: "https://", help: "One host, network or range per line", show: (i) => i.type === "feed" && !i.catalog },
         { key: "refreshMinutes", label: "Update every (minutes)", type: "number", placeholder: "5 for DNS, 60 for a feed", show: is("dns", "feed") },
       ]}
     />

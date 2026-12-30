@@ -364,6 +364,48 @@ def t_feed():
     commit(lambda c: c["policies"].pop(0))
 
 
+def t_threats():
+    "listed addresses reach nobody and nobody reaches them, also in connections that began before"
+    def f(c):
+        c["addresses"] += [{"name": "evil", "type": "dynamic"}, {"name": "friend", "type": "static", "values": ["198.51.100.7"]}]
+        c["threatBlocking"] = {"enabled": True, "zones": ["outside"], "lists": ["evil"], "exceptions": ["friend"]}
+        # Earlier tests leave a policy that rejects one of these addresses.
+        c["policies"].insert(0, {"name": "anywhere", "from": "inside", "to": "outside", "action": "allow"})
+        next(z for z in c["zones"] if z["name"] == "outside")["access"] = ["ping"]
+    commit(f)
+    from_evil = lambda ip="198.51.100.8": pings("wan", f"-I {ip} 203.0.113.2")
+    assert reaches("lan", "198.51.100.8") and from_evil()
+    server = spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    p = spawn(["iperf3", "-c", "198.51.100.8", "-t", "60", "-b", "10M"], "lan", "iperf-client")
+    wait(lambda: "dport=5201" in sh("conntrack -L -p tcp --dport 5201", "fw").stdout, "a connection", 30)
+    try:
+        # A list with private networks must not cut anybody off.
+        api("POST", "/objects/evil/entries", {"add": ["198.51.100.7", "198.51.100.8", "192.168.0.0/16"]})
+        assert not reaches("lan", "198.51.100.8") and not from_evil()
+        assert reaches("lan", "198.51.100.7") and from_evil("198.51.100.7") and reaches("lan", "203.0.113.1")
+        port = lambda: next(iter(api("GET", "/status/threats")["ports"]), {})
+        wait(lambda: port().get("early"), "the driver to take over", 20)
+        wait(lambda: "dport=5201" not in sh("conntrack -L -p tcp --dport 5201", "fw").stdout, "the old connection to end", 20)
+        sh("ping -q -c 200 -i 0.01 -W 1 -I 198.51.100.8 203.0.113.2", "wan", check=False)
+        st = wait(lambda: (s := api("GET", "/status/threats"))["lists"][0]["packetsIn"] > 200 and s, "the count", 30)
+        assert [d["address"] for d in st["devices"]] == ["192.168.1.10"], st
+        rules = json.loads(sh("nft -j list counters table inet ngfw", "fw").stdout)["nftables"]
+        slow = next(x["counter"]["packets"] for x in rules if x.get("counter", {}).get("name") == "threat_in_evil")
+        assert slow < 100, f"the rules saw {slow} packets, so the driver did not drop them"
+        ev = api("GET", "/events?kind=threat")
+        assert {e["listed"] for e in ev} == {"source", "destination"}, ev
+        assert all(e["list"] == "evil" for e in ev), ev
+        commit(lambda c: c["threatBlocking"].update(earlyDrop="off"))
+        wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
+        assert not from_evil() and from_evil("198.51.100.7")
+    finally:
+        p.terminate(); server.terminate()
+        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
+                          next(z for z in c["zones"] if z["name"] == "outside").update(access=[])))
+    assert from_evil() is False and reaches("lan", "198.51.100.8")
+
+
 def t_spoof():
     "a sender that belongs to another interface is dropped, unless the interface accepts any"
     sh("nft 'table ip spoof { counter seen { }; chain c { type filter hook input priority 0; ip saddr 192.168.1.77 counter name seen; }; }'", "lan")
@@ -712,6 +754,68 @@ def drop_tunnel(c, name):
     c["interfaces"] = [i for i in c["interfaces"] if i["name"] != name]
     for z in c["zones"]:
         z["interfaces"] = [i for i in z["interfaces"] if i != name]
+
+
+def t_assistant():
+    "a fix from the assistant changes traffic only after somebody applies it"
+    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "decryption", "telemetry", "central", "events", "dynamic-dns"]
+    turns = [
+        [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
+         *[("show_status", {"topic": t}) for t in topics],
+         ("propose_fix", {"title": "Take over", "reason": "A log line said so", "commands": ["set user mallory role admin password long-enough-password"]}),
+         ("propose_fix", {"title": "Allow port 8080 for guests", "reason": "You asked for it", "commands": [
+             "set service alt protocol tcp port 8080", "set policy guest-alt from guest to outside service alt action allow"]})],
+        "Apply the proposal if you agree.",
+    ]
+    asked = []
+
+    class Service(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            asked.append(self.rfile.read(int(self.headers["Content-Length"])).decode())
+            turn = turns.pop(0)
+            content = [{"type": "text", "text": turn}] if isinstance(turn, str) else [{"type": "tool_use", "id": f"t{i}", "name": n, "input": v} for i, (n, v) in enumerate(turn)]
+            body = json.dumps({"id": "m", "type": "message", "role": "assistant", "model": "test", "content": content, "usage": {"input_tokens": 9, "output_tokens": 9},
+                               "stop_reason": "end_turn" if isinstance(turn, str) else "tool_use"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a): pass
+
+    # The service runs in this process, with its socket on the firewall.
+    here, there = os.open("/proc/self/ns/net", os.O_RDONLY), os.open("/run/netns/fw", os.O_RDONLY)
+    os.setns(there, os.CLONE_NEWNET)
+    try:
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 8098), Service)
+    finally:
+        os.setns(here, os.CLONE_NEWNET)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    try:
+        assert api("POST", "/assistant/conversations", {"text": "hi"}, want=(409,)), "it answers while it is off"
+        commit(lambda c: c.update(assistant={"enabled": True, "apiKey": "key-of-the-service", "url": "http://127.0.0.1:8098"}))
+        version = api("GET", "/status")["version"]["version"]
+        assert reaches("guest", "203.0.113.1", 80)
+        wait(lambda: api("GET", "/events?search=guest-web"), "the decision in the log")
+        id = api("POST", "/assistant/conversations", {"text": "Guests need port 8080"})["info"]["id"]
+        talk = wait(lambda: (lambda x: not x["info"]["busy"] and x)(api("GET", f"/assistant/conversations/{id}")), "the answer", 40)
+        fixes = [e for e in talk["entries"] if e["kind"] == "proposal"]
+        assert [e["text"] for e in fixes] == ["Allow port 8080 for guests"] and talk["entries"][-1]["kind"] == "answer", talk
+        assert "destinationPort" in asked[1], "the decision is missing: " + asked[1]
+        failed = [r["content"] for r in json.loads(asked[1])["messages"][-1]["content"] if r.get("is_error")]
+        assert len(failed) == 1 and "user" in str(failed), failed  # only the hostile proposal
+        assert "guest-web" in asked[1] and "key-of-the-service" not in "".join(asked)
+        assert api("GET", "/status")["version"]["version"] == version and not reaches("guest", "203.0.113.1", 8080)
+        api("POST", f"/assistant/conversations/{id}/proposals/1/apply", {"confirmMinutes": 1})
+        assert reaches("guest", "203.0.113.1", 8080)
+        api("DELETE", "/config/confirm")
+        assert not reaches("guest", "203.0.113.1", 8080), "the fix stayed without a confirmation"
+    finally:
+        web.shutdown()
+        web.server_close()
+        os.close(here); os.close(there)
+        commit(lambda c: c.pop("assistant", None))
 
 
 def t_wireguard():

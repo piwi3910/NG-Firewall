@@ -54,7 +54,10 @@ const (
 	reasonNoAnswer  = "the server does not answer"
 )
 
-type refusal struct{ source, host string }
+// refusal says what is left alone: a server for one device, because an app there
+// refused, or for all of them, because of the server itself. That holds only for
+// the address of the server. A device can ask a server of its own for any name.
+type refusal struct{ source, address, host string }
 
 type learned struct {
 	reason string
@@ -343,7 +346,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	case !set.DecryptAll && covers(refusing, host):
 		pass = reasonKnown
 	default:
-		switch why := p.refused(report.Source, host); {
+		switch why := p.refused(report.Source, report.Dest, host); {
 		case why == reasonEV:
 			if !set.DecryptAll {
 				pass = why
@@ -382,11 +385,11 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		if why != "" {
 			fail = why
 			if !set.StopOnFailure {
-				p.learn("", host, why)
+				p.learn(report.Dest, host, why)
 			}
-		} else if !set.DecryptAll && s.trusted && isExtendedValidation(s.leaf) {
+		} else if !set.DecryptAll && s.trusted && isExtendedValidation(s.leaf, host) {
 			pass = reasonEV
-			p.learn("", host, reasonEV)
+			p.learn(report.Dest, host, reasonEV)
 		}
 		if pass != "" || fail != "" {
 			// The client makes its own connection instead.
@@ -470,10 +473,10 @@ func saysNo(err error) bool {
 	return errors.As(err, &op) && op.Op == "remote error"
 }
 
-func (p *Proxy) refused(source, host string) string {
+func (p *Proxy) refused(source, address, host string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for _, k := range []refusal{{"", host}, {source, host}} {
+	for _, k := range []refusal{{address: address, host: host}, {source: source, host: host}} {
 		if l, ok := p.learned[k]; ok && time.Now().Before(l.until) && (l.silent == 0 || l.silent >= silentRefusal) {
 			return l.reason
 		}
@@ -481,10 +484,10 @@ func (p *Proxy) refused(source, host string) string {
 	return ""
 }
 
-func (p *Proxy) learn(source, host, reason string) {
+func (p *Proxy) learn(address, host, reason string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.keep(refusal{source, host}, learned{reason: reason})
+	p.keep(refusal{address: address, host: host}, learned{reason: reason})
 }
 
 func (p *Proxy) keep(k refusal, l learned) {
@@ -507,7 +510,7 @@ func (p *Proxy) keep(k refusal, l learned) {
 func (p *Proxy) refuses(source, host string, certain bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	k := refusal{source, host}
+	k := refusal{source: source, host: host}
 	l := learned{reason: reasonRefused}
 	if !certain {
 		l.silent = p.learned[k].silent + 1
@@ -518,7 +521,7 @@ func (p *Proxy) refuses(source, host string, certain bool) {
 func (p *Proxy) accepts(source, host string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	delete(p.learned, refusal{source, host})
+	delete(p.learned, refusal{source: source, host: host})
 }
 
 // Forget makes the proxy try everything again.
@@ -543,6 +546,9 @@ func (p *Proxy) Status() api.DecryptionStatus {
 		r := api.DecryptionRefusal{Host: k.host, Reason: l.reason, Until: l.until}
 		if k.source != "" {
 			r.Source = &k.source
+		}
+		if k.address != "" {
+			r.Address = &k.address
 		}
 		out.Learned = append(out.Learned, r)
 	}

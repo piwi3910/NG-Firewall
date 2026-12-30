@@ -436,12 +436,16 @@ func (c *client) serve(t *tls.Conn, address string, proves int) error {
 	if late {
 		return errors.New("connecting again")
 	}
+	// ServeConn does not wait for its handlers, and one of them must not confirm
+	// or store anything after this client stopped.
+	var open handlers
+	defer open.close()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /state", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /state", open.track(func(w http.ResponseWriter, _ *http.Request) {
 		c.contact(address, proves)
 		reply(w, c.state())
-	})
-	mux.HandleFunc("PUT /bundle", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("PUT /bundle", open.track(func(w http.ResponseWriter, r *http.Request) {
 		var s Signed
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&s); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -450,8 +454,8 @@ func (c *client) serve(t *tls.Conn, address string, proves int) error {
 		} else {
 			w.WriteHeader(http.StatusAccepted)
 		}
-	})
-	mux.HandleFunc("POST /preview", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("POST /preview", open.track(func(w http.ResponseWriter, r *http.Request) {
 		var b Bundle
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&b); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -463,12 +467,40 @@ func (c *client) serve(t *tls.Conn, address string, proves int) error {
 			return
 		}
 		reply(w, p)
-	})
+	}))
 	if c.m.API != nil {
 		mux.Handle("/api/v1/", c.m.API)
 	}
 	(&http2.Server{ReadIdleTimeout: 20 * time.Second, PingTimeout: 10 * time.Second}).ServeConn(t, &http2.ServeConnOpts{Context: c.ctx, Handler: mux})
 	return nil
+}
+
+// handlers lets their connection wait for them.
+type handlers struct {
+	mu     sync.Mutex
+	closed bool
+	wg     sync.WaitGroup
+}
+
+func (h *handlers) track(f http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		h.mu.Lock()
+		if h.closed {
+			h.mu.Unlock()
+			return
+		}
+		h.wg.Add(1)
+		h.mu.Unlock()
+		defer h.wg.Done()
+		f(w, r)
+	}
+}
+
+func (h *handlers) close() {
+	h.mu.Lock()
+	h.closed = true
+	h.mu.Unlock()
+	h.wg.Wait()
 }
 
 func reply(w http.ResponseWriter, v any) {

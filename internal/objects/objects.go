@@ -4,7 +4,6 @@
 package objects
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,7 +12,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -21,6 +19,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/feeds"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/store"
@@ -30,9 +29,9 @@ const (
 	defaultDNSRefresh  = 5 * time.Minute
 	defaultFeedRefresh = 60 * time.Minute
 	retry              = time.Minute
-	maxFeedBytes       = 32 << 20
-	maxFeedEntries     = 300_000
-	maxDynamicEntries  = 100_000
+	// catalogRetry is longer, because makers of lists shut out who asks too often.
+	catalogRetry      = 15 * time.Minute
+	maxDynamicEntries = 100_000
 )
 
 // ErrNotDynamic is returned when changing an object that is not dynamic.
@@ -78,6 +77,7 @@ type Manager struct {
 	defs    []api.Address
 	objects map[string]*live
 	wake    chan struct{}
+	changes int
 }
 
 // New reads saved contents from path. onChange runs after contents changed.
@@ -116,11 +116,41 @@ func source(a api.Address) string {
 	case api.AddressTypeDns:
 		return "dns " + strings.Join(model.List(a.Values), " ")
 	case api.AddressTypeFeed:
+		if f, ok := ready(a); ok {
+			return "catalog " + f.Name
+		}
 		return "feed " + model.Str(a.Url)
 	case api.AddressTypeDynamic:
 		return "dynamic"
 	}
 	return ""
+}
+
+// ready returns the ready-made feed that a names.
+func ready(a api.Address) (feeds.Feed, bool) {
+	if a.Type != api.AddressTypeFeed || a.Catalog == nil {
+		return feeds.Feed{}, false
+	}
+	return feeds.Find(string(*a.Catalog))
+}
+
+// every is the time between two updates of a.
+func every(a api.Address) time.Duration {
+	t := defaultFeedRefresh
+	if a.Type == api.AddressTypeDns {
+		t = defaultDNSRefresh
+	}
+	f, catalog := ready(a)
+	if catalog {
+		t = f.Every()
+	}
+	if r := model.Int(a.RefreshMinutes); r > 0 {
+		t = time.Duration(r) * time.Minute
+	}
+	if catalog {
+		t = max(t, f.Every())
+	}
+	return t
 }
 
 func refreshed(a api.Address) bool {
@@ -141,13 +171,26 @@ func (m *Manager) Define(defs []api.Address) {
 		if l == nil || l.source != src {
 			l = &live{source: src}
 		}
-		l.next = time.Time{}
+		if _, catalog := ready(a); !catalog {
+			l.next = time.Time{}
+		} else if !l.updated.IsZero() {
+			// A commit or a restart is no reason to download again.
+			l.next = l.updated.Add(every(a))
+		}
 		keep[a.Name] = l
 	}
 	m.objects = keep
+	m.changes++
 	m.save()
 	m.mu.Unlock()
 	m.poke()
+}
+
+// Changes counts how often the contents changed, for those who follow them.
+func (m *Manager) Changes() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.changes
 }
 
 func (m *Manager) poke() {
@@ -317,6 +360,7 @@ func (m *Manager) edit(name string, add, remove []string, ttl time.Duration, rep
 		}
 	}
 	l.dynamic = next
+	m.changes++
 	l.updated = time.Now()
 	m.save()
 	m.mu.Unlock()
@@ -419,16 +463,12 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 			if err != nil {
 				l.err = err.Error()
 				l.next = time.Now().Add(retry)
+				if _, catalog := ready(a); catalog {
+					l.next = time.Now().Add(catalogRetry)
+				}
 				return
 			}
-			every := defaultFeedRefresh
-			if a.Type == api.AddressTypeDns {
-				every = defaultDNSRefresh
-			}
-			if r := model.Int(a.RefreshMinutes); r > 0 {
-				every = time.Duration(r) * time.Minute
-			}
-			l.err, l.updated, l.next = "", time.Now(), time.Now().Add(every)
+			l.err, l.updated, l.next = "", time.Now(), time.Now().Add(every(a))
 			if !slices.Equal(l.ranges, rs) {
 				l.ranges = rs
 				changed = true
@@ -457,6 +497,7 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 		}
 	}
 	if changed {
+		m.changes++
 		m.save()
 	}
 	m.mu.Unlock()
@@ -483,7 +524,23 @@ func (m *Manager) fetch(ctx context.Context, a api.Address) ([]ipset.Range, erro
 		}
 		return ipset.Merge(rs), nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, model.Str(a.Url), nil)
+	f, catalog := ready(a)
+	if !catalog {
+		return m.download(ctx, model.Str(a.Url), feeds.Read)
+	}
+	var rs []ipset.Range
+	for _, u := range f.URLs {
+		part, err := m.download(ctx, u, f.Read)
+		if err != nil {
+			return nil, err
+		}
+		rs = append(rs, part...)
+	}
+	return ipset.Merge(rs), nil
+}
+
+func (m *Manager) download(ctx context.Context, url string, read func(io.Reader) ([]ipset.Range, error)) ([]ipset.Range, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -495,43 +552,5 @@ func (m *Manager) fetch(ctx context.Context, a api.Address) ([]ipset.Range, erro
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download failed: %s", resp.Status)
 	}
-	return parseFeed(resp.Body)
-}
-
-// parseFeed reads one entry per line. It ignores comments and whatever follows
-// the first word, and refuses lists that are not address lists.
-func parseFeed(r io.Reader) ([]ipset.Range, error) {
-	lr := &io.LimitedReader{R: r, N: maxFeedBytes + 1}
-	sc := bufio.NewScanner(lr)
-	var rs []ipset.Range
-	bad := 0
-	for sc.Scan() {
-		line := sc.Text()
-		if i := strings.IndexAny(line, "#;"); i >= 0 {
-			line = line[:i]
-		}
-		f := strings.FieldsFunc(line, func(r rune) bool { return r == ' ' || r == '\t' || r == ',' || r == '\r' })
-		if len(f) == 0 {
-			continue
-		}
-		e, err := ipset.Parse(f[0])
-		if err != nil || e == ipset.FromPrefix(netip.PrefixFrom(e.From, 0)) {
-			bad++
-			continue
-		}
-		rs = append(rs, e)
-		if len(rs) > maxFeedEntries {
-			return nil, fmt.Errorf("the list has more than %d entries", maxFeedEntries)
-		}
-	}
-	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("download failed: %w", err)
-	}
-	if lr.N <= 0 {
-		return nil, fmt.Errorf("the list is larger than %d MB", maxFeedBytes>>20)
-	}
-	if len(rs) == 0 || bad > len(rs) {
-		return nil, errors.New("the download is not a list of addresses")
-	}
-	return ipset.Merge(rs), nil
+	return read(resp.Body)
 }

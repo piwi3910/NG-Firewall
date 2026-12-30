@@ -10,6 +10,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("iso")
 ap.add_argument("--work", default="build/iso-test")
 ap.add_argument("--install-minutes", type=int, default=30)
+ap.add_argument("--updates", help="directory with the files of updates.sh")
 ap.add_argument("--quiet-minutes", type=int, default=5)
 args = ap.parse_args()
 arm = platform.machine() == "aarch64"
@@ -251,6 +252,82 @@ def backup(con, token):
     assert code != 0, "still runs: " + out
 
 
+def install_update(name, token):
+    """Uploads an update and restarts into it. Returns once a system is up that
+    is not on trial, with a new session."""
+    print(f"update: {name}", flush=True)
+    before = api("GET", "/status/updates", token=token)
+    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
+                          "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
+    assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
+    start = time.time()
+    api("POST", "/updates/install", {"source": "uploaded", "restart": True}, token)
+    lost = 0
+    while True:
+        # Traffic goes on during the installation.
+        lost += not subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0
+        try:
+            job = api("GET", "/status/updates", token=token).get("job") or {}
+        except (OSError, http.client.HTTPException):
+            break  # it restarts
+        assert not job.get("error"), job
+        if job.get("step") == "restarting":
+            break
+        assert time.time() - start < 1200 * SLOW, "the installation does not end"
+        time.sleep(1)
+    print(f"installed in {time.time() - start:.0f} seconds, {lost} pings lost", flush=True)
+    assert lost <= 1, "traffic stops during the installation"
+    return settled(before.get("last"))
+
+
+def settled(last):
+    start = time.time()
+
+    def done():
+        t = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
+        s = api("GET", "/status/updates", token=t)
+        return (t, s) if s.get("last") != last else None
+    t, s = wait("the end of the trial", done, 900)
+    print(f"decided after {time.time() - start:.0f} seconds: {s['last']}", flush=True)
+    return t, s
+
+
+def updates(con, token):
+    """Updates that work stay, the others are undone without anybody's help."""
+    zones = lambda t: [z["name"] for z in api("GET", "/config/running", token=t)["zones"]]
+    state = lambda s: {x["state"]: x["version"] for x in s["systems"]}
+    s = api("GET", "/status/updates", token=token)
+    assert s["supported"] and [x["state"] for x in s["systems"]] == ["running"], s
+    first = state(s)["running"]
+    con.run(f"echo {240 if SLOW == 1 else 3600} >/etc/ngfw/trial-seconds")
+    if SLOW == 1:
+        change(token, lambda c: c["zones"].append({"name": "before-update"}))
+        for name, reason in (("a.broken", "control service"), ("b.hanging", "hung")):
+            token, s = install_update(name, token)
+            assert s["last"]["undone"] and reason in s["last"]["reason"] and state(s) == {"running": first, "failed": f"{first}+{name}"}, s
+            assert "before-update" in zones(token), "the configuration is gone"
+            assert not api("GET", "/status", token=token).get("fault")
+    token, s = install_update("c.good", token)
+    assert not s["last"]["undone"] and state(s) == {"running": first + "+c.good", "previous": first}, s
+    con.login()
+    code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS /; findmnt -no OPTIONS /var/log; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
+    print(out, flush=True)
+    assert "c.good" in out and "subvol=/@log" in out
+    if SLOW > 1:
+        return token
+    # The watchdog of the trial must have stopped.
+    time.sleep(max(0, 260 - float(con.run("cut -d' ' -f1 /proc/uptime")[1].split()[0])))
+    assert api("GET", "/status", token=token)["softwareVersion"] == first, "the package has another program inside"
+    # By hand there is a way back, which keeps newer changes.
+    change(token, lambda c: c["zones"].append({"name": "after-update"}))
+    back = next(x["name"] for x in s["systems"] if x["state"] == "previous")
+    api("POST", "/updates/start", {"system": back}, token)
+    token, s = settled(s["last"])
+    assert not s["last"]["undone"] and state(s) == {"running": first, "previous": first + "+c.good"}, s
+    assert {"before-update", "after-update"} <= set(zones(token)), zones(token)
+    return token
+
+
 def on_again(c):
     c["ips"] = {"enabled": True}
     c["policies"][0]["ips"] = "block"
@@ -432,6 +509,8 @@ def main():
         assert code != 0, "Kubernetes still works, so this tests nothing"
         assert not api("GET", "/status", token=token).get("fault")
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
+        if args.updates:
+            updates(con, token)
         print("PASS", flush=True)
     except Exception:
         if Console.last and vm.poll() is None:
