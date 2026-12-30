@@ -264,7 +264,13 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 				if d == "reply" {
 					ct |= returnFlag
 				}
-				n.line("    %sct direction %s ct mark and %#x == %#x meta mark set meta mark and %#x or %#x", when, d, uint32(wayMask), ct, otherMarks, ct)
+				mark := ct
+				if p.tunnel {
+					// The flag looks at known networks first. For those of
+					// another site that finds the preferred tunnel, not this.
+					mark = p.mark()
+				}
+				n.line("    %sct direction %s ct mark and %#x == %#x meta mark set meta mark and %#x or %#x", when, d, uint32(wayMask), ct, otherMarks, mark)
 			}
 		}
 	}

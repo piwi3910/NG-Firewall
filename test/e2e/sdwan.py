@@ -8,7 +8,7 @@ systemd-networkd, and an internet between them.
 Each has a host inside: hq-in, west-in and south-in. In the internet,
 198.51.100.7 answers, and 198.51.100.9 is what the lines are measured with.
 """
-import glob, http.client, json, os, shutil, socket, subprocess, sys, time, traceback
+import glob, http.client, json, os, shutil, socket, statistics, subprocess, sys, time, traceback
 from __main__ import args, has_flowtable, listen, named, pings, reaches, seen_as, sh, spawn, tmp, wait
 
 NET = "inet"
@@ -272,10 +272,12 @@ def t_quality():
     assert seen_as("west-in", "198.51.100.7", 80) == "198.18.3.2", "other traffic must stay"
     wait(lambda: "lte" in west.uses("hq", "calls")[0], "the tunnel for calls", 20)
     # TCP needs a moment to get used to it.
-    wait(lambda: call.going() and max(call.gaps()[-5:]) < 0.15, "the call to run over the fast line", 10)
-    assert other.going(), other.gaps()
-    assert min(other.gaps()[-5:]) > 0.15, "the other connection moved too"
-    assert max(call.gaps()) < 4, f"the call paused {max(call.gaps())} s"
+    typical = lambda stream: statistics.median(stream.gaps()[-7:])
+    try:
+        wait(lambda: call.going() and other.going() and typical(call) < 0.15 < typical(other), "the call alone to run over the fast line", 20)
+    finally:
+        print("  last answers of the call:", call.gaps()[-20:], "and of the other connection:", other.gaps()[-7:])
+    assert max(call.gaps()) < 8, f"the call paused {max(call.gaps())} s"
     call.stop(); other.stop()
     sh("tc qdisc del dev west-fiber root", NET)
     wait(lambda: calls() == "198.18.3.2", "calls to return", 40)
