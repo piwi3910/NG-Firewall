@@ -1,7 +1,7 @@
 VERSION ?= 0.1.0~dev
 ARCH ?= $(shell dpkg --print-architecture)
 
-.PHONY: all generate web test e2e deb clean
+.PHONY: all generate web test e2e deb modules clean
 
 all: web test deb
 
@@ -23,6 +23,10 @@ e2e:
 
 deb:
 	packaging/build-deb.sh $(ARCH) $(VERSION)
+
+# Needs docker.
+modules:
+	packaging/build-modules.sh $(ARCH) $(VERSION)
 
 clean:
 	rm -rf build web/dist

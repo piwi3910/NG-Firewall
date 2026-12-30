@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Boxes, Cable, CalendarClock, Clock, HeartPulse, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Sun, Tags, X, Zap } from "lucide-react";
+import { Activity, ArrowLeftRight, Boxes, Bug, Cable, CalendarClock, Clock, Container, HeartPulse, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, Settings, Shield, Sun, Tags, X, Zap } from "lucide-react";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -8,6 +8,9 @@ import { CommitBar } from "./commit";
 import "./index.css";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { History } from "./pages/history";
+import { Ips } from "./pages/ips";
+import { Log } from "./pages/log";
+import { Containers, Modules } from "./pages/modules";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Overview } from "./pages/overview";
 import { SignIn } from "./pages/signin";
@@ -21,6 +24,8 @@ const menu = [
   { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat /> },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses /> },
   { to: "/services", label: "Services", icon: Plug, page: <Services /> },
+  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips /> },
+  { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
@@ -28,6 +33,8 @@ const menu = [
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules /> },
+  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, group: "Services" },
+  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules /> },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself" },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];

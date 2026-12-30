@@ -18,6 +18,8 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
+const ownerDelay = 500 * time.Millisecond
+
 // Alerts receives the alerts of one Suricata engine on a socket at path until
 // ctx ends.
 func (l *Log) Alerts(ctx context.Context, path string) error {
@@ -52,9 +54,20 @@ func (l *Log) alerts(c net.Conn) {
 	sc := bufio.NewScanner(c)
 	sc.Buffer(nil, 4<<20)
 	for sc.Scan() {
-		if e, ok := l.alert(sc.Bytes()); ok {
-			l.Add(e)
+		e, c, ok := l.alert(sc.Bytes())
+		if !ok {
+			continue
 		}
+		if l.explain(&e, c) {
+			l.Add(e)
+			continue
+		}
+		// The kernel collects reports for a moment before it sends them, so an
+		// alert can come before the policy of its connection.
+		time.AfterFunc(ownerDelay, func() {
+			l.explain(&e, c)
+			l.Add(e)
+		})
 	}
 }
 
@@ -103,10 +116,19 @@ func address(s string) string {
 	return s
 }
 
-func (l *Log) alert(line []byte) (api.Event, bool) {
+// explain adds the policy that allowed the connection.
+func (l *Log) explain(e *api.Event, c Conn) bool {
+	o, ok := l.owner(c)
+	if ok {
+		e.Policy, e.In, e.Out = optional(o.policy), optional(o.in), optional(o.out)
+	}
+	return ok
+}
+
+func (l *Log) alert(line []byte) (api.Event, Conn, bool) {
 	var s suricataEvent
 	if err := json.Unmarshal(line, &s); err != nil || s.Type != "alert" {
-		return api.Event{}, false
+		return api.Event{}, Conn{}, false
 	}
 	t, err := time.Parse("2006-01-02T15:04:05.999999-0700", s.Timestamp)
 	if err != nil {
@@ -122,9 +144,6 @@ func (l *Log) alert(line []byte) (api.Event, bool) {
 		action = api.EventActionBlock
 	}
 	e := event(api.EventKindIps, action, t, c)
-	if o, ok := l.owner(c); ok {
-		e.Policy, e.In, e.Out = optional(o.policy), optional(o.in), optional(o.out)
-	}
 	if s.App != "failed" {
 		e.Application = optional(s.App)
 	}
@@ -136,5 +155,5 @@ func (l *Log) alert(line []byte) (api.Event, bool) {
 	e.Severity = &severity
 	e.Signature, e.Category = optional(s.Alert.Signature), optional(s.Alert.Category)
 	e.SignatureId = optional(strconv.FormatInt(s.Alert.ID, 10))
-	return e, true
+	return e, c, true
 }

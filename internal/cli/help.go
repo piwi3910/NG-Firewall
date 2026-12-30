@@ -32,6 +32,17 @@ var operational = []command{
 		leaf("monitors", "Results of the monitors"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
+			leaf("follow", "Show new entries as they come"),
+			leaf("ips", "Only alerts of intrusion prevention"),
+			leaf("policy", "Only decisions of policies"),
+			leaf("system", "Only what happened on the firewall itself"),
+		}, args: func(*CLI, []string) []Option {
+			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
+		}},
+		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("modules", "Optional features and what they use"),
+		leaf("containers", "Your containers"),
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -41,6 +52,7 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	leaf("password", "Set the administrator password"),
 	leaf("help", "How to use this command line"),
@@ -65,6 +77,7 @@ var configuration = []command{
 	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {
 		return []Option{{"<file>", "Such as a copy of /etc/ngfw/ngfw.conf"}}
 	}},
+	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	leaf("cancel", "Return to the version before an unconfirmed commit"),
 	leaf("discard", "Drop all uncommitted changes"),
