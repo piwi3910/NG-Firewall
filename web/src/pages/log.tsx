@@ -8,6 +8,7 @@ const kinds = [
   { value: "", label: "Everything" },
   { value: "policy", label: "Decisions of policies" },
   { value: "ips", label: "Attack alerts" },
+  { value: "threat", label: "Blocked threats" },
   { value: "system", label: "The firewall itself" },
 ] as const;
 
@@ -29,6 +30,11 @@ function What({ e }: { e: Event }) {
       <span className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
         {end(e.source, e.sourcePort)} <ArrowRight size={13} aria-label="to" className="text-soft" /> {end(e.destination, e.destinationPort)}
       </span>
+      {e.list && (
+        <p className="text-xs text-soft">
+          The {e.listed} is on the list {e.list}
+        </p>
+      )}
       {e.signature && (
         <p className="text-xs text-soft">
           {[e.severity, e.category, `signature ${e.signatureId}`].filter(Boolean).join(", ")}
@@ -50,7 +56,7 @@ export function Log() {
   });
   return (
     <>
-      <PageHead title="Log" about="What policies decided and what intrusion prevention found, newest first. Policies only appear here when their log setting is on.">
+      <PageHead title="Log" about="What policies decided, and what intrusion prevention and threat blocking found, newest first. Policies only appear here when their log setting is on.">
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>

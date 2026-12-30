@@ -186,3 +186,22 @@ func list(fs []flow, limit int) api.ConnectionList {
 	}
 	return out
 }
+
+// Cut ends the connections that go to or come from an address that matches.
+func Cut(ctx context.Context, match func(netip.Addr) bool) error {
+	var found []flow
+	err := flows(ctx, func(f flow) {
+		if match(f.src) || match(f.dst) || match(f.rsrc) {
+			found = append(found, f)
+		}
+	})
+	for _, f := range found {
+		args := []string{"-D", "-p", f.proto, "-s", f.src.String(), "-d", f.dst.String()}
+		if f.dport != 0 {
+			args = append(args, "--sport", strconv.Itoa(f.sport), "--dport", strconv.Itoa(f.dport))
+		}
+		// It fails when the connection ended meanwhile.
+		_ = exec.CommandContext(ctx, "conntrack", args...).Run()
+	}
+	return err
+}

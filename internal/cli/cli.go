@@ -420,6 +420,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		})
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "threats":
+		return c.showThreats(ctx)
+	case "threat-feeds":
+		return c.showThreatFeeds(ctx)
 	case "ips":
 		return c.showIps(ctx)
 	case "apps":

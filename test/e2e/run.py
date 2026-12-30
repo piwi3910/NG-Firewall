@@ -363,6 +363,46 @@ def t_feed():
     commit(lambda c: c["policies"].pop(0))
 
 
+def t_threats():
+    "listed addresses reach nobody and nobody reaches them, also in connections that began before"
+    def f(c):
+        c["addresses"] += [{"name": "evil", "type": "dynamic"}, {"name": "friend", "type": "static", "values": ["198.51.100.7"]}]
+        c["threatBlocking"] = {"enabled": True, "zones": ["outside"], "lists": ["evil"], "exceptions": ["friend"]}
+        next(z for z in c["zones"] if z["name"] == "outside")["access"] = ["ping"]
+    commit(f)
+    from_evil = lambda ip="198.51.100.8": pings("wan", f"-I {ip} 203.0.113.2")
+    assert reaches("lan", "198.51.100.8") and from_evil()
+    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    p = spawn(["iperf3", "-c", "198.51.100.8", "-t", "60", "-b", "10M"], "lan", "iperf-client")
+    wait(lambda: "dport=5201" in sh("conntrack -L -p tcp --dport 5201", "fw").stdout, "a connection", 30)
+    try:
+        # A list with private networks must not cut anybody off.
+        api("POST", "/objects/evil/entries", {"add": ["198.51.100.7", "198.51.100.8", "192.168.0.0/16"]})
+        assert not reaches("lan", "198.51.100.8") and not from_evil()
+        assert reaches("lan", "198.51.100.7") and from_evil("198.51.100.7") and reaches("lan", "203.0.113.1")
+        port = lambda: next(iter(api("GET", "/status/threats")["ports"]), {})
+        wait(lambda: port().get("early"), "the driver to take over", 20)
+        wait(lambda: "dport=5201" not in sh("conntrack -L -p tcp --dport 5201", "fw").stdout, "the old connection to end", 20)
+        sh("ping -q -c 200 -i 0.01 -W 1 -I 198.51.100.8 203.0.113.2", "wan", check=False)
+        st = wait(lambda: (s := api("GET", "/status/threats"))["lists"][0]["packetsIn"] > 200 and s, "the count", 30)
+        assert [d["address"] for d in st["devices"]] == ["192.168.1.10"], st
+        rules = json.loads(sh("nft -j list counters table inet ngfw", "fw").stdout)["nftables"]
+        slow = next(x["counter"]["packets"] for x in rules if x.get("counter", {}).get("name") == "threat_in_evil")
+        assert slow < 100, f"the rules saw {slow} packets, so the driver did not drop them"
+        ev = api("GET", "/events?kind=threat")
+        assert {e["listed"] for e in ev} == {"source", "destination"}, ev
+        assert all(e["list"] == "evil" for e in ev), ev
+        commit(lambda c: c["threatBlocking"].update(earlyDrop="off"))
+        wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
+        assert not from_evil() and from_evil("198.51.100.7")
+    finally:
+        p.terminate()
+        commit(lambda c: (c.pop("threatBlocking"), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
+                          next(z for z in c["zones"] if z["name"] == "outside").update(access=[])))
+    assert from_evil() is False and reaches("lan", "198.51.100.8")
+
+
 def t_spoof():
     "a sender that belongs to another interface is dropped, unless the interface accepts any"
     sh("nft 'table ip spoof { counter seen { }; chain c { type filter hook input priority 0; ip saddr 192.168.1.77 counter name seen; }; }'", "lan")

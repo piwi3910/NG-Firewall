@@ -34,6 +34,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
+	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
@@ -122,6 +123,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer decisions.Flush()
 	decisions.App = names.Name
 	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
+	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
+	defer s.Threats.Save()
+	decisions.Threat = s.Threats.Seen
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
