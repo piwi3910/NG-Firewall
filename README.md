@@ -73,6 +73,12 @@ Somebody from outside can sign in when the configuration has a user for them
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
 
+## Kubernetes
+
+The [operator](operator/README.md) runs in your own cluster and fills dynamic
+address objects with its nodes, pods, services, ingresses and gateways, so rules
+can use them.
+
 ## How it works
 
 | Part | Where |
@@ -82,6 +88,7 @@ stays signed in until the session ends, 12 hours unless you change it.
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |
+| Kubernetes operator | `operator` |
 | Debian package and ISO | `packaging`, `iso` |
 
 A change goes into a draft. Committing checks it, applies it as a whole and
