@@ -106,6 +106,7 @@ func Validate(c Config) []api.Problem {
 	v.routes(addrs)
 	v.dhcp(ifaces)
 	v.dnsAndNtp()
+	v.access()
 	return v.problems
 }
 

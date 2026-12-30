@@ -67,12 +67,15 @@ func filled[T any](s *[]T) {
 func Normalize(c *Config) {
 	filled(&c.Addresses)
 	filled(&c.DestinationNat)
+	filled(&c.Devices)
 	filled(&c.Dhcp)
+	filled(&c.Groups)
 	filled(&c.Interfaces)
 	filled(&c.Policies)
 	filled(&c.Routes)
 	filled(&c.Services)
 	filled(&c.SourceNat)
+	filled(&c.Users)
 	filled(&c.Zones)
 	filled(&c.Dns.Forwarders)
 	filled(&c.Ntp.Servers)
@@ -83,25 +86,59 @@ func Normalize(c *Config) {
 
 // MaskSecrets hides stored secrets.
 func MaskSecrets(c Config) Config {
-	c = Clone(c)
-	for i := range c.Interfaces {
-		if Str(c.Interfaces[i].Password) != "" {
-			c.Interfaces[i].Password = Ptr(SecretMask)
-		}
-	}
-	return c
+	return withSecrets(c, nil, func(string, string) string { return SecretMask })
 }
 
-// RestoreSecrets puts the secrets of old back where c only has the mask.
+// RestoreSecrets puts the secrets of old back where c only has the mask. A
+// mask without an old secret is dropped.
 func RestoreSecrets(c *Config, old Config) {
-	for i := range c.Interfaces {
-		n := &c.Interfaces[i]
-		if Str(n.Password) != SecretMask {
-			continue
+	*c = withSecrets(*c, toMap(old), func(now, before string) string {
+		if now == SecretMask {
+			return before
 		}
-		n.Password = nil
-		if j := slices.IndexFunc(old.Interfaces, func(o api.Interface) bool { return o.Name == n.Name }); j >= 0 {
-			n.Password = old.Interfaces[j].Password
+		return now
+	})
+}
+
+// withSecrets passes every secret of c, and its value in old, through f.
+func withSecrets(c Config, old map[string]any, f func(now, before string) string) Config {
+	m := toMap(c)
+	mapSecrets(schema.Root, m, old, f)
+	b, err := json.Marshal(m)
+	if err != nil {
+		panic(err)
+	}
+	var out Config
+	if err := json.Unmarshal(b, &out); err != nil {
+		panic(err)
+	}
+	Normalize(&out)
+	return out
+}
+
+func mapSecrets(n *schema.Node, now, old map[string]any, f func(now, before string) string) {
+	for _, c := range n.Children {
+		switch c.Kind {
+		case schema.Object:
+			if m, ok := now[c.JSON].(map[string]any); ok {
+				o, _ := old[c.JSON].(map[string]any)
+				mapSecrets(c, m, o, f)
+			}
+		case schema.Collection:
+			before := entries(c, old[c.JSON])
+			for _, e := range entries(c, now[c.JSON]) {
+				o, _ := find(before, e.key)
+				mapSecrets(c, e.value, o, f)
+			}
+		case schema.Leaf:
+			if s, _ := now[c.JSON].(string); c.Secret && s != "" {
+				before, _ := old[c.JSON].(string)
+				if s = f(s, before); s == "" {
+					delete(now, c.JSON)
+				} else {
+					now[c.JSON] = s
+				}
+			}
 		}
 	}
 }
