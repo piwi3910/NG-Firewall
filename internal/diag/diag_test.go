@@ -1,0 +1,233 @@
+package diag
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+const table = `ipv4     2 tcp      6 431999 ESTABLISHED src=192.168.1.10 dst=203.0.113.1 sport=50000 dport=443 packets=10 bytes=1000 src=203.0.113.1 dst=198.51.100.2 sport=443 dport=50000 packets=20 bytes=90000 [ASSURED] mark=0 use=1
+ipv4     2 tcp      6 src=192.168.1.11 dst=203.0.113.1 sport=50001 dport=443 packets=5 bytes=500 src=203.0.113.1 dst=198.51.100.2 sport=443 dport=50001 packets=5 bytes=600 [OFFLOAD] mark=0 use=2
+ipv4     2 icmp     1 29 src=192.168.1.10 dst=203.0.113.1 type=8 code=0 id=5 packets=1 bytes=84 [UNREPLIED] src=203.0.113.1 dst=192.168.1.10 type=0 code=0 id=5 packets=0 bytes=0 mark=0 use=1
+ipv6     10 udp      17 20 src=2001:db8:2::10 dst=2001:db8:1::1 sport=1000 dport=53 packets=1 bytes=70 src=2001:db8:1::1 dst=2001:db8:2::10 sport=53 dport=1000 packets=1 bytes=100 mark=0 use=1
+garbage
+`
+
+func TestConnections(t *testing.T) {
+	get := func(q Filter) api.ConnectionList {
+		var fs []flow
+		if err := parseFlows(strings.NewReader(table), func(f flow) {
+			if q.match(f) {
+				fs = append(fs, f)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return list(fs, 2)
+	}
+	l := get(Filter{})
+	if l.Total != 4 || len(l.Connections) != 2 {
+		t.Fatalf("%+v", l)
+	}
+	c := l.Connections[0]
+	if *c.State != "ESTABLISHED" || c.ReceivedBytes != 90000 || c.FastPath || *c.TranslatedSource != "198.51.100.2" || c.TranslatedDestination != nil || *c.DestinationPort != 443 {
+		t.Errorf("%+v", c)
+	}
+	if c := l.Connections[1]; !c.FastPath || c.State != nil {
+		t.Errorf("%+v", c)
+	}
+	for want, q := range map[int]Filter{3: {Network: netip.MustParsePrefix("203.0.113.0/24")}, 2: {Port: 443}, 1: {Protocol: "icmp"}, 0: {Port: 443, Protocol: "udp"}} {
+		if got := get(q).Total; got != want {
+			t.Errorf("%+v matches %d, want %d", q, got, want)
+		}
+	}
+}
+
+func TestDevices(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n, fail := int64(0), false
+		d := &Devices{flows: func(_ context.Context, each func(flow)) error {
+			if fail {
+				return errors.New("no")
+			}
+			n++
+			a := netip.MustParseAddr
+			each(flow{src: a("192.168.1.10"), rdst: a("192.168.1.10"), dst: a("203.0.113.1"), rsrc: a("203.0.113.1"), sent: n * 250000, received: n * 2500000})
+			each(flow{src: a("192.168.1.1"), rdst: a("192.168.1.1"), dst: a("192.168.1.20"), rsrc: a("192.168.1.20")})
+			return nil
+		}}
+		in := []Inside{{"lan0", netip.MustParsePrefix("192.168.1.0/24"), netip.MustParseAddr("192.168.1.1")}}
+		if got := d.Read(in); len(got) != 2 || got[0].ReceiveBitsPerSecond != 0 {
+			t.Errorf("at first: %+v", got)
+		}
+		time.Sleep(5 * time.Second)
+		got := d.Read(in)
+		if len(got) != 2 || got[0].Address != "192.168.1.10" || got[0].ReceiveBitsPerSecond != 10e6 || got[0].SendBitsPerSecond != 1e6 || got[0].Interface != "lan0" {
+			t.Errorf("later: %+v", got)
+		}
+		time.Sleep(time.Minute)
+		at := n
+		time.Sleep(time.Minute)
+		if n != at {
+			t.Error("still measuring while nobody looks")
+		}
+		if len(d.Read(in)) != 2 {
+			t.Error("does not start again")
+		}
+		time.Sleep(time.Minute)
+	})
+}
+
+func TestPolicy(t *testing.T) {
+	c := model.Config{
+		Zones:    []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}, Access: &[]api.ZoneAccess{"https", "ping"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Services: []api.Service{{Name: "http", Protocol: "tcp", Ports: &[]string{"80", "8000-8100"}}, {Name: "web", Protocol: "group", Members: &[]string{"http"}}},
+		Policies: []api.Policy{
+			{Name: "off", From: "inside", To: "outside", Action: "reject", Disabled: model.Ptr(true)},
+			{Name: "block", From: "inside", To: "outside", Action: "reject", Destinations: &[]string{"bad"}},
+			{Name: "web", From: "inside", To: "outside", Action: "allow", Services: &[]string{"web"}},
+			{Name: "blockssh", From: "outside", To: "firewall", Action: "reject", Services: &[]string{"http"}},
+			{Name: "publish", From: "outside", To: "inside", Action: "allow", Destinations: &[]string{"server"}},
+		},
+		SourceNat:      []api.SourceNat{{Name: "nat", To: "outside"}},
+		DestinationNat: []api.DestinationNat{{Name: "fwd", From: "outside", Protocol: "tcp", Port: "9000", Target: "192.168.1.10", TargetPort: model.Ptr("80")}},
+	}
+	one := func(s string) []ipset.Range { r, _ := ipset.Parse(s); return []ipset.Range{r} }
+	contents := objects.Contents{"bad": one("198.51.100.0/24"), "server": one("192.168.1.10")}
+	route := func(a netip.Addr) (Hop, error) {
+		switch {
+		case a.String() == "192.168.1.1" || a.String() == "203.0.113.2":
+			return Hop{"lo", true}, nil
+		case strings.HasPrefix(a.String(), "192.168.1."):
+			return Hop{Interface: "lan0"}, nil
+		case strings.HasPrefix(a.String(), "10."):
+			return Hop{Interface: "vpn0"}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	for _, x := range []struct {
+		from, to, proto string
+		port            int
+		action, policy  string
+	}{
+		{"192.168.1.5", "203.0.113.1", "tcp", 80, "allow", "web"},
+		{"192.168.1.5", "203.0.113.1", "tcp", 8050, "allow", "web"},
+		{"192.168.1.5", "203.0.113.1", "tcp", 443, "deny", ""},
+		{"192.168.1.5", "203.0.113.1", "udp", 80, "deny", ""},
+		{"192.168.1.5", "198.51.100.7", "tcp", 80, "reject", "block"},
+		{"192.168.1.5", "192.168.1.1", "tcp", 443, "allow", ""},
+		{"192.168.1.5", "192.168.1.1", "tcp", 22, "deny", ""},
+		{"192.168.1.5", "192.168.1.1", "icmp", 0, "allow", ""},
+		{"203.0.113.9", "203.0.113.2", "tcp", 9000, "allow", "publish"},
+		{"203.0.113.9", "203.0.113.2", "tcp", 9001, "deny", ""},
+		{"203.0.113.9", "203.0.113.2", "tcp", 80, "reject", "blockssh"},
+		{"203.0.113.9", "192.168.1.11", "tcp", 80, "deny", ""},
+		{"10.0.0.1", "192.168.1.11", "tcp", 80, "deny", ""},
+		{"192.168.1.5", "10.0.0.1", "tcp", 80, "deny", ""},
+	} {
+		r, err := Policy(c, contents, route, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: x.proto, Port: x.port})
+		if err != nil || r.Action != x.action || model.Str(r.Policy) != x.policy || r.Reason == "" {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+	}
+}
+
+func TestPolicyWithInspection(t *testing.T) {
+	c := model.Config{
+		Ips:      &api.Ips{Enabled: model.Ptr(true)},
+		Zones:    []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Policies: []api.Policy{{Name: "web", From: "inside", To: "outside", Action: "allow", Ips: model.Ptr(api.IpsModeBlock)}},
+	}
+	route := func(a netip.Addr) (Hop, error) {
+		if a.String() == "192.168.1.5" {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	r, err := Policy(c, nil, route, Question{Source: netip.MustParseAddr("192.168.1.5"), Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 80})
+	if err != nil || r.Action != "allow" || !strings.Contains(strings.Join(r.Steps, "\n"), "stops attacks") {
+		t.Errorf("%+v %v", r, err)
+	}
+}
+
+func TestPolicyWithUsers(t *testing.T) {
+	c := model.Config{
+		Zones:   []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Users:   []api.User{{Name: "kid"}, {Name: "gone", Disabled: model.Ptr(true)}},
+		Groups:  []api.Group{{Name: "children", Members: &[]string{"kid", "gone"}}},
+		Devices: []api.Device{{Name: "tablet", User: model.Ptr("kid"), Macs: &[]string{"02-00-00-00-00-0A"}}, {Name: "old", User: model.Ptr("gone"), Macs: &[]string{"02:00:00:00:00:0b"}}},
+		Policies: []api.Policy{
+			{Name: "bedtime", From: "inside", To: "outside", Users: &[]string{"children"}, Action: "reject"},
+			{Name: "rest", From: "inside", To: "outside", Action: "allow"},
+		},
+	}
+	signedIn, _ := ipset.Parse("192.168.1.8")
+	contents := objects.Contents{render.PolicyUsers("bedtime"): {signedIn}}
+	route := func(a netip.Addr) (Hop, error) {
+		if strings.HasPrefix(a.String(), "192.168.1.") {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	for _, x := range []struct{ from, mac, policy string }{
+		{"192.168.1.5", "", "rest"},
+		{"192.168.1.5", "02:00:00:00:00:0c", "rest"},
+		{"192.168.1.5", "02:00:00:00:00:0b", "rest"}, // the user is disabled
+		{"192.168.1.5", "02:00:00:00:00:0a", "bedtime"},
+		{"192.168.1.8", "", "bedtime"},
+	} {
+		r, err := Policy(c, contents, route, Question{Source: netip.MustParseAddr(x.from), Hardware: x.mac, Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 80})
+		if err != nil || model.Str(r.Policy) != x.policy {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+		if x.policy == "rest" && !strings.Contains(strings.Join(r.Steps, "\n"), "not known as children") {
+			t.Errorf("the steps do not say why: %v", r.Steps)
+		}
+	}
+}
+
+func TestCaptureNeverRecordsItself(t *testing.T) {
+	a := strings.Join(Capture{Interface: "lan0", Network: netip.MustParsePrefix("10.0.0.0/8"), Port: 53, Protocol: "udp", Packets: 5,
+		Client: netip.MustParseAddr("192.168.1.5"), Local: netip.MustParseAddr("192.168.1.1")}.args(), " ")
+	if !strings.HasSuffix(a, "net 10.0.0.0/8 and port 53 and udp and not (tcp port 443 and host 192.168.1.5 and host 192.168.1.1)") {
+		t.Error(a)
+	}
+}
+
+func TestPolicyWithApps(t *testing.T) {
+	c := model.Config{
+		Zones: []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Policies: []api.Policy{
+			{Name: "no-video", From: "inside", To: "outside", Action: "deny", Apps: &[]string{"video"}},
+			{Name: "rest", From: "inside", To: "outside", Action: "allow"},
+		},
+	}
+	route := func(a netip.Addr) (Hop, error) {
+		if a.String() == "192.168.1.5" {
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	q := Question{Source: netip.MustParseAddr("192.168.1.5"), Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 443}
+	for app, want := range map[string]string{"": "rest", "netflix": "no-video", "ssh": "rest"} {
+		q.App = app
+		r, err := Policy(c, nil, route, q)
+		if err != nil || model.Str(r.Policy) != want {
+			t.Errorf("%q: %+v %v", app, r, err)
+		}
+	}
+	q.App = "nonsense"
+	if _, err := Policy(c, nil, route, q); err == nil {
+		t.Error("an unknown app was accepted")
+	}
+}

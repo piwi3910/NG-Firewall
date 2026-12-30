@@ -20,7 +20,7 @@ The command line and the configuration file follow from the schema:
 | `x-cli-ordered` | The order of the entries matters |
 | `x-ref` | The lists whose names are allowed, for completion |
 | `x-cli-values` | Other words to offer besides those names |
-| `x-cli-omit` | Next to a `$ref`: properties to leave out here |
+| `x-cli-omit` | Next to a `$ref`: properties to leave out here, such as `zones` or `routing.routerId` |
 | `format: password` | A secret. It is masked in the API, encrypted in the file and kept when a client sends the mask back. No other code is needed |
 
 Refer to addresses through address objects, so dynamic objects work everywhere.
@@ -47,9 +47,13 @@ Write a function that only looks at its input, and add it to `features` in
   when a file changes and stopped when no longer listed. Give a `Check` command when the program can
   test a configuration file, so a bad one is refused before a commit, and set
   `Reload` when it can read a changed file without dropping connections. Do not enable them in
-  the package. Put unit files in `packaging/units` and restrict what they may do.
+  the package. `Optional` is for modules that report their own state: a commit does
+  not wait for it, and goes on when it does not start. Put unit files in `packaging/units` and
+  restrict what they may do.
 
-Rules that let traffic reach the firewall itself go in `inputRules`. Traffic
+Rules that let traffic reach the firewall itself go in `inputRules`. In the
+input and forward chains an interface in a VRF shows as `meta sdifname`, not
+`iifname`, so write the match with `from()` in `internal/render/vrf.go`. Traffic
 through the firewall is only ever allowed by a policy between zones. Do not add
 a second nftables table that decides about traffic, and do not let another
 program write to the table `inet ngfw`.
@@ -58,8 +62,11 @@ Connection and packet marks are shared, so always set them with a mask:
 
 | Bits | Used by |
 | --- | --- |
-| `0xff000000` | Policy routing, with rule priorities 500 to 999 |
+| `0xff000000` | Policy routing, with rule priorities 500 to 999 and 32770 |
 | `0x00070000` | Inspection |
+| `0x00300000` | Whether the app of a connection is known |
+| `0x00003fff` | The app of a packet on its way through the forward chain |
+| `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
 
 A feature that needs to know about every configuration, for example to request
 certificates, passes a `Follower` to `engine.Open`.
@@ -85,6 +92,9 @@ that has no work now:
 
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
+
+After changing `go.mod`, run `make generate`: the Kubernetes operator in `operator`
+is a module of its own that follows it.
 
 New Debian packages go in `Depends` in `packaging/build-deb.sh`. The ISO picks
 them up from there. Installing must work without internet.

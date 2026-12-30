@@ -81,6 +81,12 @@ func (v *checker) central() {
 			if c.Port != nil && slices.Contains([]int{22, 53, 80, 443}, *c.Port) {
 				v.add(at("central", "port"), "Port %d is for another service of the firewall", *c.Port)
 			}
+			if p := CentralServerPort(v.c); p >= proxyPortBase && p <= ChallengePort {
+				v.add(at("central", "port"), "The firewall needs the ports %d to %d itself", proxyPortBase, ChallengePort)
+			}
+			if b, on := Bastion(v.c); on && Int(b.Port) == CentralServerPort(v.c) {
+				v.add(at("central", "port"), "The SSH bastion has the same port")
+			}
 			for _, s := range Items(v.c.PublishedServices) {
 				if s.Port == CentralServerPort(v.c) {
 					v.add(at("central", "port"), "The published service %s has the same port", s.Name)
@@ -145,9 +151,10 @@ func centralAccess(path []string) bool {
 	return len(path) < 5 || path[1] != "shared" || path[3] != "config" || accessPart(path[4])
 }
 
-func accessPart(name string) bool {
-	return slices.Contains([]string{"users", "groups", "signIn", "cluster"}, name)
-}
+// AccessParts are the parts of the configuration that say who may do what.
+var AccessParts = []string{"users", "groups", "signIn", "bastion", "sshServers", "cluster"}
+
+func accessPart(name string) bool { return slices.Contains(AccessParts, name) }
 
 // doubles finds entries without a name or with one that is used before.
 func doubles(t map[string]any) [][]string {

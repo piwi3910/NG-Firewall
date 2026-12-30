@@ -1,0 +1,223 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+)
+
+// followEvery is how often to ask for new log entries.
+const followEvery = time.Second
+
+func state(s api.ModuleState, message *string) string {
+	if message == nil {
+		return string(s)
+	}
+	return string(s) + ": " + *message
+}
+
+func used(memory *int64, cpu *float64) string {
+	if memory == nil || cpu == nil {
+		return "-\t-"
+	}
+	return fmt.Sprintf("%s\t%.1f%%", size(*memory), *cpu)
+}
+
+func (c *CLI) showModules(ctx context.Context) error {
+	var s []api.ModuleStatus
+	r, err := c.Client.GetModules(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "MODULE\tVERSION\tMEMORY\tPROCESSOR\tSTATE")
+		for _, m := range s {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", m.Name, or(m.Version, "-"), used(m.MemoryBytes, m.CpuPercent), state(m.State, m.Message))
+		}
+	})
+	return nil
+}
+
+func (c *CLI) showApps(ctx context.Context, search string) error {
+	var s api.AppCatalog
+	r, err := c.Client.GetApps(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	search = strings.ToLower(search)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "CATEGORY\tAPP\tDESCRIPTION")
+		for _, a := range s.Apps {
+			if strings.Contains(strings.ToLower(a.Category+" "+a.Name+" "+a.Title), search) {
+				fmt.Fprintf(w, "%s\t%s\t%s\n", or(&a.Category, "your own"), a.Name, a.Title)
+			}
+		}
+	})
+	return nil
+}
+
+func (c *CLI) showContainers(ctx context.Context) error {
+	var s []api.ContainerStatus
+	r, err := c.Client.GetContainers(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "CONTAINER\tADDRESS\tIMAGE\tMEMORY\tPROCESSOR\tSTATE")
+		for _, m := range s {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", m.Name, or(m.Address, "-"), m.Image, used(m.MemoryBytes, m.CpuPercent), state(m.State, m.Message))
+		}
+	})
+	return nil
+}
+
+func (c *CLI) showIps(ctx context.Context) error {
+	var s api.IpsStatus
+	r, err := c.Client.GetIpsStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	if len(s.Engines) == 0 {
+		fmt.Fprintln(c.Out, "Off. No policy in the running configuration uses inspection")
+		return nil
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "ENGINE\tSTATE\tSIGNATURES\tOF THESE BLOCK")
+		for _, e := range s.Engines {
+			if e.Running {
+				fmt.Fprintf(w, "%s\trunning\t%d\t%d\n", e.Mode, e.Signatures, e.Blocking)
+			} else {
+				fmt.Fprintf(w, "%s\tnot running\t-\t-\n", e.Mode)
+			}
+		}
+	})
+	fmt.Fprintln(c.Out)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SOURCE\tSIGNATURES\tUPDATED")
+		for _, x := range s.Sources {
+			at := "never"
+			if x.Updated != nil {
+				at = stamp(*x.Updated)
+			}
+			if x.Error != nil {
+				at += ", last download failed: " + *x.Error
+			}
+			fmt.Fprintf(w, "%s\t%d\t%s\n", x.Name, x.Signatures, at)
+		}
+	})
+	return nil
+}
+
+func end(address *string, port *int) string {
+	a := or(address, "?")
+	if port == nil {
+		return a
+	}
+	if strings.Contains(a, ":") {
+		a = "[" + a + "]"
+	}
+	return fmt.Sprintf("%s:%d", a, *port)
+}
+
+// line writes an event on one line.
+func line(e api.Event) string {
+	at := e.Time.Local().Format(time.DateTime)
+	if e.Kind == api.EventKindSystem {
+		return at + " " + or(e.Text, "")
+	}
+	action := ""
+	if e.Action != nil {
+		action = string(*e.Action)
+	}
+	s := fmt.Sprintf("%s %-6s %s %s > %s policy=%s", at, action, or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort), or(e.Policy, "none"))
+	if e.App != nil {
+		s += " app=" + *e.App
+	}
+	if e.In != nil || e.Out != nil {
+		s += fmt.Sprintf(" %s>%s", or(e.In, "-"), or(e.Out, "-"))
+	}
+	if e.Signature != nil {
+		severity := ""
+		if e.Severity != nil {
+			severity = " (" + string(*e.Severity) + ")"
+		}
+		s += fmt.Sprintf(" signature=%s %q%s", or(e.SignatureId, "?"), *e.Signature, severity)
+	}
+	return s
+}
+
+// log shows the latest events, oldest first, like the end of a file.
+func (c *CLI) log(ctx context.Context, ws []string) error {
+	limit := 40
+	q := api.GetEventsParams{Limit: &limit}
+	follow := false
+	for _, w := range ws {
+		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "system"})
+		switch {
+		case err != nil && q.Search != nil:
+			return errors.New("use: show log [follow] [ips|policy|system] [<text>]")
+		case err != nil:
+			q.Search = &w
+		case k == "follow":
+			follow = true
+		default:
+			kind := api.EventKind(k)
+			q.Kind = &kind
+		}
+	}
+	if !follow {
+		_, err := c.events(ctx, &q)
+		return err
+	}
+	var stop <-chan struct{}
+	if c.typed != nil {
+		fmt.Fprintln(c.Out, "Press Enter to stop")
+		stop = c.typed()
+	}
+	var last int64
+	for {
+		newest, err := c.events(ctx, &q)
+		if err != nil {
+			// Such as while the service restarts. Keep trying.
+			fmt.Fprintln(c.Out, err)
+			if stop == nil {
+				return err
+			}
+		}
+		last = max(last, newest)
+		q.After, limit = &last, 1000
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-stop:
+			return nil
+		case <-time.After(followEvery):
+		}
+	}
+}
+
+// events prints what q finds, oldest first, and returns the highest number.
+func (c *CLI) events(ctx context.Context, q *api.GetEventsParams) (int64, error) {
+	var s []api.Event
+	r, err := c.Client.GetEvents(ctx, q)
+	if err := read(r, err, &s); err != nil {
+		return 0, err
+	}
+	for _, e := range slices.Backward(s) {
+		fmt.Fprintln(c.Out, line(e))
+	}
+	if len(s) > 0 {
+		return s[0].Id, nil
+	}
+	if q.After == nil {
+		fmt.Fprintln(c.Out, "Nothing is logged")
+	}
+	return 0, nil
+}

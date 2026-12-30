@@ -70,7 +70,7 @@ func mustLoad() *Node {
 		panic(err)
 	}
 	schemas := get(get(doc.Content[0], "components"), "schemas")
-	return build("", get(schemas, "Config"), schemas)
+	return build("", get(schemas, "Config"), schemas, nil)
 }
 
 func get(n *yaml.Node, key string) *yaml.Node {
@@ -113,7 +113,9 @@ func deref(n, schemas *yaml.Node) *yaml.Node {
 	return n
 }
 
-func build(json string, raw, schemas *yaml.Node) *Node {
+// build describes the property json. omit lists what to leave out below it, next
+// to what raw says itself.
+func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
 	s := deref(raw, schemas)
 	n := &Node{JSON: json, Name: json, Description: strings.Join(strings.Fields(text(s, "description")), " ")}
 	if v := text(s, "x-cli-name"); v != "" {
@@ -129,12 +131,12 @@ func build(json string, raw, schemas *yaml.Node) *Node {
 	switch text(s, "type") {
 	case "object":
 		n.Kind = Object
-		n.Children = children(s, schemas, list(raw, "x-cli-omit"))
+		n.Children = children(s, schemas, append(list(raw, "x-cli-omit"), omit...))
 	case "array":
 		item := deref(get(s, "items"), schemas)
 		if text(item, "type") == "object" {
 			n.Kind = Collection
-			n.Children = children(item, schemas, nil)
+			n.Children = children(item, schemas, omit)
 		} else {
 			n.Kind = List
 			n.Type = text(item, "type")
@@ -157,7 +159,13 @@ func children(s, schemas *yaml.Node, omit []string) []*Node {
 		if slices.Contains(omit, props.Content[i].Value) {
 			continue
 		}
-		c := build(props.Content[i].Value, props.Content[i+1], schemas)
+		var below []string
+		for _, o := range omit {
+			if rest, ok := strings.CutPrefix(o, props.Content[i].Value+"."); ok {
+				below = append(below, rest)
+			}
+		}
+		c := build(props.Content[i].Value, props.Content[i+1], schemas, below)
 		c.Required = slices.Contains(required, c.JSON)
 		out = append(out, c)
 	}

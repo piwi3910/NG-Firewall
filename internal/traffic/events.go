@@ -1,0 +1,248 @@
+// Package traffic is the log of what the firewall decided: matches of policies
+// and alerts of intrusion prevention, in one list.
+package traffic
+
+import (
+	"bufio"
+	"encoding/json"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/classify"
+	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+const (
+	keepInMemory = 20_000
+	// The file is replaced when it has this size, and the one before is kept,
+	// so a flood of events cannot fill the disk.
+	maxFile = 32 << 20
+	// keepOwners is how many connections are remembered with their policy.
+	keepOwners = 200_000
+	fileName   = "events.jsonl"
+)
+
+// Conn identifies a connection by its first packet, as the policies see it.
+type Conn struct {
+	Protocol         string
+	Source, Dest     string
+	SrcPort, DstPort int
+}
+
+type owner struct {
+	policy, in, out, app string
+}
+
+// Log keeps the latest events in memory and on disk.
+type Log struct {
+	path string
+
+	mu     sync.Mutex
+	list   []api.Event
+	last   int64
+	file   *os.File
+	out    *bufio.Writer
+	size   int64
+	owners map[Conn]owner
+	// before has the older half of the connections. Swapping the two forgets
+	// the oldest without looking at each.
+	before map[Conn]owner
+
+	// App gives the name for the number of an app on a packet.
+	App func(number uint32) string
+}
+
+// app reads the app from the mark of a packet. Zero means not known.
+func (l *Log) app(mark uint32) string {
+	if n := mark & classify.AppMask; n != 0 && l.App != nil {
+		return l.App(n)
+	}
+	return ""
+}
+
+// Open reads the latest events from dir and continues there. The log also works
+// after an error, but only in memory.
+func Open(dir string) (*Log, error) {
+	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return l, err
+	}
+	for _, p := range []string{l.path + ".1", l.path} {
+		l.read(p)
+	}
+	return l, l.open()
+}
+
+func (l *Log) read(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(nil, 1<<20)
+	for sc.Scan() {
+		var e api.Event
+		// A power cut can leave half a line.
+		if json.Unmarshal(sc.Bytes(), &e) == nil && e.Id > l.last {
+			l.keep(e)
+		}
+	}
+}
+
+func (l *Log) open() error {
+	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
+	if err != nil {
+		return err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	l.file, l.out, l.size = f, bufio.NewWriterSize(f, 1<<16), st.Size()
+	return nil
+}
+
+func (l *Log) keep(e api.Event) {
+	l.last = e.Id
+	l.list = append(l.list, e)
+	if len(l.list) >= 2*keepInMemory {
+		l.list = slices.Clone(l.list[len(l.list)-keepInMemory:])
+	}
+}
+
+// Add writes an event. Its number is set here.
+func (l *Log) Add(e api.Event) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e.Id = l.last + 1
+	l.keep(e)
+	b, err := json.Marshal(e)
+	if err != nil || l.out == nil {
+		return
+	}
+	n, _ := l.out.Write(append(b, '\n'))
+	if l.size += int64(n); l.size < maxFile {
+		return
+	}
+	_ = l.out.Flush()
+	_ = l.file.Close()
+	l.out = nil
+	if err := os.Rename(l.path, l.path+".1"); err != nil {
+		slog.Error("cannot start a new event log", "error", err)
+	}
+	if err := l.open(); err != nil {
+		slog.Error("events are no longer written to disk", "error", err)
+	}
+}
+
+// Flush writes what is still in memory to the file.
+func (l *Log) Flush() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.out != nil {
+		_ = l.out.Flush()
+	}
+}
+
+// Own remembers which policy allowed a connection.
+func (l *Log) Own(c Conn, policy, in, out, app string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.owners) >= keepOwners/2 {
+		l.before, l.owners = l.owners, map[Conn]owner{}
+	}
+	l.owners[c] = owner{policy, in, out, app}
+}
+
+func (l *Log) owner(c Conn) (owner, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	back := Conn{c.Protocol, c.Dest, c.Source, c.DstPort, c.SrcPort}
+	for _, m := range []map[Conn]owner{l.owners, l.before} {
+		for _, k := range []Conn{c, back} {
+			if o, ok := m[k]; ok {
+				return o, true
+			}
+		}
+	}
+	return owner{}, false
+}
+
+// Query says which events to return.
+type Query struct {
+	Kind   api.EventKind
+	Search string
+	After  int64
+	Limit  int
+}
+
+// Find returns events, newest first.
+func (l *Log) Find(q Query) []api.Event {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := []api.Event{}
+	search := strings.ToLower(q.Search)
+	for _, e := range slices.Backward(l.list) {
+		if e.Id <= q.After || len(out) >= q.Limit {
+			break
+		}
+		if (q.Kind == "" || e.Kind == q.Kind) && (search == "" || has(e, search)) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func has(e api.Event, s string) bool {
+	port := func(p *int) string {
+		if p == nil {
+			return ""
+		}
+		return strconv.Itoa(*p)
+	}
+	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
+		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text), port(e.DestinationPort), port(e.SourcePort)} {
+		if strings.Contains(strings.ToLower(v), s) {
+			return true
+		}
+	}
+	return false
+}
+
+func action(e api.Event) string {
+	if e.Action == nil {
+		return ""
+	}
+	return string(*e.Action)
+}
+
+// System adds something that happened on the firewall itself.
+func (l *Log) System(e events.Event) {
+	l.Add(api.Event{Time: e.Time, Kind: api.EventKindSystem, Name: optional(e.Name), Text: optional(e.Text)})
+	l.Flush()
+}
+
+func optional[T comparable](v T) *T {
+	var zero T
+	if v == zero {
+		return nil
+	}
+	return &v
+}
+
+func event(kind api.EventKind, action api.EventAction, t time.Time, c Conn) api.Event {
+	return api.Event{
+		Time: t, Kind: kind, Action: &action,
+		Protocol: optional(c.Protocol), Source: optional(c.Source), Destination: optional(c.Dest),
+		SourcePort: optional(c.SrcPort), DestinationPort: optional(c.DstPort),
+	}
+}

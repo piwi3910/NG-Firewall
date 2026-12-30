@@ -248,7 +248,7 @@ func (c *client) keep() {
 // limited says why the bundle asks for more than this firewall allows.
 func (c *client) limited(b Bundle) error {
 	if c.m.Rights()&model.Manage == 0 && b.touchesAccess() {
-		return errors.New("this firewall does not let its server change groups and sign-in")
+		return errors.New("this firewall does not let its server change who may do what, such as groups, sign-in and the SSH bastion")
 	}
 	return nil
 }

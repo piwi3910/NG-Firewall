@@ -1,0 +1,32 @@
+{
+  "default":{
+    "vrfName":"default",
+    "vrfId":0,
+    "neighbors":{
+      "10.0.0.2":[
+        {
+          "priority":1,
+          "state":"Full/DR",
+          "nbrPriority":1,
+          "nbrState":"Full/DR",
+          "converged":"Full",
+          "role":"DR",
+          "upTimeInMsec":29769,
+          "deadTimeMsecs":3222,
+          "routerDeadIntervalTimerDueMsec":3222,
+          "upTime":"29.769s",
+          "deadTime":"3.220s",
+          "address":"10.0.12.2",
+          "ifaceAddress":"10.0.12.2",
+          "ifaceName":"e0:10.0.12.1",
+          "retransmitCounter":0,
+          "linkStateRetransmissionListCounter":0,
+          "requestCounter":0,
+          "linkStateRequestListCounter":0,
+          "dbSummaryCounter":0,
+          "databaseSummaryListCounter":0
+        }
+      ]
+    }
+  }
+}

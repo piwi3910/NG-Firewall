@@ -22,7 +22,7 @@ type neighbour struct {
 	State  []string `json:"state"`
 }
 
-func (s *Server) GetDevices(ctx context.Context, _ api.GetDevicesRequestObject) (api.GetDevicesResponseObject, error) {
+func neighbours(ctx context.Context) ([]neighbour, error) {
 	b, err := exec.CommandContext(ctx, "ip", "-j", "neigh", "show").Output()
 	if err != nil {
 		return nil, fail(503, "The network does not answer")
@@ -32,6 +32,26 @@ func (s *Server) GetDevices(ctx context.Context, _ api.GetDevicesRequestObject) 
 		if err := json.Unmarshal(b, &seen); err != nil {
 			return nil, err
 		}
+	}
+	return seen, nil
+}
+
+// hardware maps the addresses of connected devices to their hardware addresses.
+func hardware(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	seen, _ := neighbours(ctx)
+	for _, n := range seen {
+		if m, err := net.ParseMAC(n.Lladdr); err == nil && !slices.Contains(n.State, "FAILED") {
+			out[n.Dst] = m.String()
+		}
+	}
+	return out
+}
+
+func (s *Server) GetDevices(ctx context.Context, _ api.GetDevicesRequestObject) (api.GetDevicesResponseObject, error) {
+	seen, err := neighbours(ctx)
+	if err != nil {
+		return nil, err
 	}
 	leases, err := s.GetLeases(ctx, api.GetLeasesRequestObject{})
 	if err != nil {

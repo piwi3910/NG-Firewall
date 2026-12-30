@@ -83,6 +83,8 @@ type state struct {
 	Pending *pending `json:"pending,omitempty"`
 	// Notice is something to tell the administrator, until the next commit.
 	Notice string `json:"notice,omitempty"`
+	// Draft goes with the current version, if draft.json has an older one.
+	Draft *draft `json:"draft,omitempty"`
 }
 
 type draft struct {
@@ -117,7 +119,7 @@ type Engine struct {
 	timer   *time.Timer
 	fault   string
 	// onKeep changes the draft once a timed Change is confirmed.
-	onKeep func()
+	onKeep func() *draft
 }
 
 // Open loads the stored configuration, creating the first version from first
@@ -138,6 +140,9 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 		v := version{Version: 1, Time: time.Now(), User: "system", Comment: "First start"}
 		// A file copied here before the first start is used as it is.
 		if c, err := e.readFile(); err == nil {
+			if err := e.writeFile(c); err != nil {
+				return nil, err
+			}
 			v.User, v.Comment, v.Config = "file", "Loaded from "+ConfigFile, c
 		} else {
 			v.Config = model.Clone(first())
@@ -165,7 +170,10 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 			slog.Error("draft is unreadable, starting from the running configuration", "error", err)
 		}
 		e.draft = draft{Revision: 1, Config: model.Clone(e.running.Config)}
+	} else if d := e.state.Draft; d != nil && d.Revision > e.draft.Revision {
+		e.takeDraft() // stopped between saving the state and the draft
 	}
+	e.state.Draft = nil
 	model.Normalize(&e.draft.Config)
 	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
 	if err := e.followFile(); err != nil {
@@ -211,6 +219,7 @@ func (e *Engine) render(c model.Config) render.Rendered {
 		}
 	}
 	r := render.Render(e.routed(c), contents)
+	e.addVPNCertificate(c, &r)
 	for _, f := range e.follow {
 		if p, ok := f.(Placer); ok {
 			p.Placed(placed, &r)
@@ -237,11 +246,24 @@ func (e *Engine) routed(c model.Config) model.Config {
 		if !ok {
 			continue
 		}
-		c.Routes = slices.Clone(c.Routes)
-		for i, r := range c.Routes {
-			if m := model.Str(r.Monitor); m != "" && model.Str(r.BackupGateway) != "" && j.Down(m) {
-				c.Routes[i].Gateway, c.Routes[i].BackupGateway = *r.BackupGateway, model.Ptr(r.Gateway)
+		swap := func(routes []api.Route) []api.Route {
+			routes = slices.Clone(routes)
+			for i, r := range routes {
+				if m := model.Str(r.Monitor); m != "" && model.Str(r.BackupGateway) != "" && j.Down(m) {
+					routes[i].Gateway, routes[i].BackupGateway = *r.BackupGateway, model.Ptr(r.Gateway)
+				}
 			}
+			return routes
+		}
+		c.Routes = swap(c.Routes)
+		if c.Vrfs != nil {
+			vrfs := slices.Clone(*c.Vrfs)
+			for i, x := range vrfs {
+				if x.Routes != nil {
+					vrfs[i].Routes = model.Ptr(swap(*x.Routes))
+				}
+			}
+			c.Vrfs = &vrfs
 		}
 	}
 	return c
@@ -347,7 +369,7 @@ func (e *Engine) objectsChanged() {
 	c := e.running.Config
 	contents := e.resolve(c)
 	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
-	if err == nil && (len(c.Routes) > 0 || len(model.Published(c)) > 0) {
+	if err == nil && render.FilesUseObjects(c) {
 		err = e.sys.ApplyFiles(ctx, e.render(c))
 	}
 	e.setFault(err)
@@ -404,6 +426,13 @@ func (e *Engine) Draft() api.Draft {
 	return e.view()
 }
 
+// DraftConfig returns the draft with its secrets, for use inside the service.
+func (e *Engine) DraftConfig() model.Config {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return model.Clone(e.draft.Config)
+}
+
 // SetDraft replaces the draft if it still has the given revision.
 func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
@@ -421,6 +450,7 @@ func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Dr
 	if c, err = e.fromTree(t); err != nil {
 		return api.Draft{}, Problems{{Path: []string{"interfaces"}, Message: err.Error()}}
 	}
+	model.MakeSecrets(&c)
 	if _, err := hashPasswords(&c); err != nil {
 		return api.Draft{}, err
 	}
@@ -458,7 +488,7 @@ type Loader interface {
 }
 
 // Load copies a committed version into the draft. Users keep the passwords,
-// second factors and tokens they have now.
+// second factors, tokens and SSH keys they have now.
 func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -504,7 +534,7 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	if err := ask(guards, e.running.Config, e.draft.Config); err != nil {
 		return none, err
 	}
-	return e.commit(ctx, user, comment, e.draft.Config, confirm)
+	return e.commit(ctx, user, comment, e.draft.Config, confirm, nil)
 }
 
 // Change commits what change does to the running configuration, without the
@@ -528,30 +558,42 @@ func (e *Engine) Change(ctx context.Context, user, comment string, confirm time.
 	if len(model.Diff(e.running.Config, next)) == 0 {
 		return none, ErrNoChanges
 	}
-	draft := func() {
+	follow := func() *draft {
 		d := model.Clone(e.draft.Config)
-		err := change(&d)
-		if err == nil {
-			err = e.saveDraft(d)
-		}
-		if err != nil {
+		if err := change(&d); err != nil {
 			slog.Error("the draft did not get a change of the running configuration", "comment", comment, "error", err)
+			return nil
 		}
-	}
-	v, err := e.commit(ctx, user, comment, next, confirm)
-	if err != nil {
-		return v, err
+		return &draft{Revision: e.draft.Revision + 1, Config: d}
 	}
 	if confirm > 0 {
-		e.onKeep = draft
-	} else {
-		draft()
+		v, err := e.commit(ctx, user, comment, next, confirm, nil)
+		if err == nil {
+			e.onKeep = follow
+		}
+		return v, err
 	}
-	return v, nil
+	v, err := e.commit(ctx, user, comment, next, 0, follow())
+	if err == nil {
+		e.takeDraft()
+	}
+	return v, err
 }
 
-// commit puts c in force as a new version.
-func (e *Engine) commit(ctx context.Context, user, comment string, c model.Config, confirm time.Duration) (api.Version, error) {
+// takeDraft uses the draft that was saved together with the state. Should
+// writing fail or the power go here, Open finds it in the state.
+func (e *Engine) takeDraft() {
+	if e.state.Draft == nil {
+		return
+	}
+	e.draft, e.state.Draft = *e.state.Draft, nil
+	if err := store.WriteJSON(e.path("draft.json"), e.draft); err != nil {
+		slog.Error("saving the draft", "error", err)
+	}
+}
+
+// commit puts c in force as a new version. The draft d, if any, is saved with it.
+func (e *Engine) commit(ctx context.Context, user, comment string, c model.Config, confirm time.Duration, d *draft) (api.Version, error) {
 	none := api.Version{}
 	next := version{
 		Version: e.state.Last + 1, Base: e.running.Version, Time: time.Now(),
@@ -568,7 +610,7 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 	}
 	e.onKeep = nil
 	oldState, oldRunning := e.state, e.running
-	e.state = state{Current: next.Version, Last: next.Version}
+	e.state = state{Current: next.Version, Last: next.Version, Draft: d}
 	if confirm > 0 {
 		e.state.Pending = &pending{Previous: oldRunning.Version, Deadline: time.Now().Add(confirm)}
 	}
@@ -652,15 +694,16 @@ func (e *Engine) ConfirmVersion(n int) (api.Version, error) {
 	}
 	old := e.state
 	e.state.Pending = nil
+	if e.onKeep != nil {
+		e.state.Draft = e.onKeep()
+	}
 	if err := e.saveState(); err != nil {
 		e.state = old
 		return api.Version{}, err
 	}
 	e.timer.Stop()
-	if e.onKeep != nil {
-		e.onKeep()
-		e.onKeep = nil
-	}
+	e.onKeep = nil
+	e.takeDraft()
 	return e.info(e.running), nil
 }
 

@@ -1,0 +1,14 @@
+{
+  "neighbors":[
+    {
+      "neighborId":"10.0.0.2",
+      "priority":1,
+      "deadTime":"00:00:03",
+      "state":"Full",
+      "ifState":"DR",
+      "duration":"00:00:15",
+      "interfaceName":"e0",
+      "interfaceState":"BDR"
+    }
+  ]
+}
