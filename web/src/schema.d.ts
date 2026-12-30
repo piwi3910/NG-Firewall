@@ -510,6 +510,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/sdwan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quality of the internet lines and tunnels, and which are in use */
+        get: operations["getSdwanStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/monitors": {
         parameters: {
             query?: never;
@@ -1045,6 +1062,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions on this firewall and newer ones */
+        get: operations["getUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload an update
+         * @description The firewall checks the signature and keeps the file. Install it with another request
+         */
+        put: operations["uploadUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look for a newer version now */
+        post: operations["checkUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install an update next to the running version
+         * @description Traffic goes on meanwhile. The new version is only used after a restart
+         */
+        post: operations["installUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the firewall into another installed version
+         * @description If that version does not work, the firewall restarts again and this one returns
+         */
+        post: operations["startSystem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -1150,6 +1261,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/threat-feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ready-made lists of dangerous addresses that feed objects can name */
+        get: operations["getThreatFeeds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/threats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What threat blocking stopped */
+        get: operations["getThreatStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/ips": {
         parameters: {
             query?: never;
@@ -1159,6 +1304,23 @@ export interface paths {
         };
         /** Engines and signatures of intrusion prevention */
         get: operations["getIpsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What DNS filtering does now */
+        get: operations["getDnsFilterStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1178,6 +1340,118 @@ export interface paths {
         put?: never;
         /** Download new signatures now */
         post: operations["updateSignatures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the assistant and its conversations */
+        get: operations["getAssistant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the assistant
+         * @description Returns at once. Load the conversation again until it is no longer busy. The assistant only
+         *     reads. A fix it proposes changes nothing until somebody applies it.
+         */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let the assistant look for problems in the configuration and the logs */
+        post: operations["checkWithAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One conversation with the assistant */
+        get: operations["getConversation"];
+        put?: never;
+        /** Ask the assistant something more */
+        post: operations["continueConversation"];
+        /** Stop and remove a conversation with the assistant */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations/{id}/proposals/{number}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a fix that the assistant proposed
+         * @description Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+         *     when the running configuration changed so that the result would be different.
+         */
+        post: operations["applyProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/web-firewall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the web application firewall inspected and stopped */
+        get: operations["getWebFirewallStatus"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1738,10 +2012,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+         * @description Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "system";
+        EventKind: "policy" | "ips" | "threat" | "web" | "system";
         Event: {
             /** Format: int64 */
             id: number;
@@ -1778,10 +2052,66 @@ export interface components {
             decryption?: components["schemas"]["DecryptionResult"];
             /** @description Why the connection was not decrypted */
             decryptionReason?: string;
+            /** @description Address object of threat blocking that has the address */
+            list?: string;
+            /**
+             * @description Which of the two addresses is on the list
+             * @enum {string}
+             */
+            listed?: "source" | "destination";
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
             text?: string;
+            /** @description Published service that the request was for */
+            service?: string;
+            /** @description Method and path of the request, without what comes after the question mark */
+            request?: string;
+            /** @description Shown to the visitor whose request was stopped, to find it here */
+            reference?: string;
+            /** @description Everything suspicious in the request, the worst first. The first is also the signature */
+            findings?: components["schemas"]["WebFinding"][];
+        };
+        WebFinding: {
+            /** @description Number of the rule */
+            rule: number;
+            message: string;
+            severity: components["schemas"]["IpsSeverity"];
+            /** @description Kind of attack, such as SQL injection */
+            category?: string;
+            /**
+             * @description Where in the request
+             * @enum {string}
+             */
+            place?: "parameter" | "cookie" | "header" | "path" | "body" | "request";
+            /** @description Name of the parameter, cookie or header. Its value is never kept, because it can be a password */
+            field?: string;
+        };
+        WebFirewallStatus: {
+            /** @description False while no published service in the running configuration uses it */
+            running: boolean;
+            /** @description Version of the OWASP Core Rule Set */
+            rules?: string;
+            services: components["schemas"]["WebFirewallServiceStatus"][];
+        };
+        WebFirewallServiceStatus: {
+            name: string;
+            mode: components["schemas"]["WebFirewallMode"];
+            /**
+             * Format: int64
+             * @description Requests since the inspection started
+             */
+            inspected: number;
+            /**
+             * Format: int64
+             * @description Requests that looked like an attack
+             */
+            suspicious: number;
+            /**
+             * Format: int64
+             * @description Requests that were stopped
+             */
+            blocked: number;
         };
         /**
          * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
@@ -1817,6 +2147,8 @@ export interface components {
             source?: string;
             /** @description Name or address of the server */
             host: string;
+            /** @description Address of the server. Missing when it applies to every address */
+            address?: string;
             reason: string;
             /** Format: date-time */
             until: string;
@@ -1827,6 +2159,73 @@ export interface components {
             fingerprint: string;
             /** Format: date-time */
             expires: string;
+        };
+        ThreatFeed: {
+            /** @description What a feed object calls it */
+            name: string;
+            title: string;
+            description: string;
+            /** @description Web page with the terms of use */
+            terms: string;
+            /** @description Whose work it is and how it may be used */
+            credit: string;
+            /** @description The shortest time between downloads that its maker allows */
+            updateMinutes: number;
+            /** @description Suited for blocking on most networks */
+            advised?: boolean;
+        };
+        ThreatStatus: {
+            active: boolean;
+            lists: components["schemas"]["ThreatListStatus"][];
+            /** @description The last 24 hours, oldest first */
+            hours: components["schemas"]["ThreatHour"][];
+            /** @description Devices inside that tried to reach a listed address in the last seven days, the latest first */
+            devices: components["schemas"]["ThreatDevice"][];
+            /** @description Physical ports of the zones where the internet comes in */
+            ports: components["schemas"]["ThreatPort"][];
+        };
+        ThreatListStatus: {
+            name: string;
+            entries: number;
+            /** Format: date-time */
+            updated?: string;
+            /** @description Why the last download failed */
+            error?: string;
+            /**
+             * Format: int64
+             * @description Packets from listed addresses stopped in the last seven days
+             */
+            packetsIn: number;
+            /**
+             * Format: int64
+             * @description Packets to listed addresses stopped in the last seven days
+             */
+            packetsOut: number;
+        };
+        ThreatHour: {
+            /** Format: date-time */
+            time: string;
+            /** Format: int64 */
+            packetsIn: number;
+            /** Format: int64 */
+            packetsOut: number;
+        };
+        ThreatDevice: {
+            address: string;
+            /** @description Listed address it tried last */
+            destination: string;
+            list: string;
+            /** @description Attempts that were logged. Each destination counts once a minute at most */
+            attempts: number;
+            /** Format: date-time */
+            last: string;
+        };
+        ThreatPort: {
+            name: string;
+            /** @description The driver of the network card drops the packets */
+            early: boolean;
+            /** @description Why the firewall rules drop them instead */
+            reason?: string;
         };
         /** @enum {string} */
         IpsSeverity: "critical" | "major" | "minor" | "informational";
@@ -1879,6 +2278,18 @@ export interface components {
             /** Format: date-time */
             updated?: string;
             /** @description Why the last download failed. The previous signatures stay in use */
+            error?: string;
+        };
+        DnsFilterStatus: {
+            /** @description Whether the running configuration filters */
+            enabled: boolean;
+            /** @description Whether names are filtered now. Otherwise the firewall answers without a filter */
+            filtering: boolean;
+            /** @description Whether the screens of the filter answer */
+            screens: boolean;
+            /** @description Whether the filter uses the settings of the running configuration */
+            settled?: boolean;
+            /** @description What is wrong */
             error?: string;
         };
         CertificateStatus: {
@@ -1986,8 +2397,75 @@ export interface components {
         };
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
+        UpdateFile: {
+            version: string;
+            /** Format: date-time */
+            built: string;
+            /**
+             * Format: int64
+             * @description Bytes to download or upload
+             */
+            size: number;
+            /** @description What is new */
+            notes?: string;
+            /** @description It is newer than every version on this firewall */
+            newer: boolean;
+        };
+        InstalledSystem: {
+            /** @description Name on the disk */
+            name: string;
+            version: string;
+            /** Format: date-time */
+            installed: string;
+            /**
+             * @description Running now, running on trial, installed but not used yet, the one from before, or one that did not work
+             * @enum {string}
+             */
+            state: "running" | "trial" | "ready" | "previous" | "failed";
+        };
+        UpdateStatus: {
+            /** @description This firewall can update itself */
+            supported: boolean;
+            systems: components["schemas"]["InstalledSystem"][];
+            uploaded?: components["schemas"]["UpdateFile"];
+            online?: components["schemas"]["UpdateFile"];
+            /**
+             * Format: date-time
+             * @description When the firewall last looked for a newer version
+             */
+            checked?: string;
+            /** @description Why that did not work */
+            checkError?: string;
+            job?: {
+                /** @enum {string} */
+                step: "downloading" | "installing" | "restarting";
+                percent: number;
+                /** @description The work ended with this error */
+                error?: string;
+            };
+            /** @description How the last change of the version ended */
+            last?: {
+                /** @description The version that was started */
+                version: string;
+                /** @description The version before */
+                from: string;
+                /** @description It did not work and the version before is back */
+                undone: boolean;
+                reason?: string;
+                /** Format: date-time */
+                time: string;
+            };
+        };
+        Updates: {
+            /** @description Do not look for a newer version once a day */
+            disabled?: boolean;
+            /** @description Web address of the latest update file. Empty means the releases of NG Firewall */
+            url?: string;
+        };
         Config: {
             system: components["schemas"]["System"];
+            /** @description Where newer versions of the software come from */
+            updates?: components["schemas"]["Updates"];
             /** @description Network ports */
             interfaces: components["schemas"]["Interface"][];
             /** @description Groups of interfaces with the same level of trust */
@@ -2009,6 +2487,7 @@ export interface components {
             /** @description Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses */
             vrfs?: components["schemas"]["Vrf"][];
             routing?: components["schemas"]["Routing"];
+            sdwan?: components["schemas"]["Sdwan"];
             /** @description Tests of hosts and services that switch routes and run actions */
             monitors?: components["schemas"]["Monitor"][];
             /** @description What monitors and schedules can do */
@@ -2030,7 +2509,9 @@ export interface components {
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
+            dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
+            threatBlocking?: components["schemas"]["ThreatBlocking"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -2042,6 +2523,7 @@ export interface components {
             certificates?: components["schemas"]["Certificate"][];
             /** @description Inside servers offered to other zones through the reverse proxy and load balancer */
             publishedServices?: components["schemas"]["PublishedService"][];
+            webFirewall?: components["schemas"]["WebFirewall"];
             /** @description People and programs that manage the firewall, use its VPN or appear in policies */
             users: components["schemas"]["User"][];
             /** @description Users with the same role or the same policies */
@@ -2049,6 +2531,7 @@ export interface components {
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
+            assistant?: components["schemas"]["Assistant"];
             telemetry?: components["schemas"]["Telemetry"];
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
@@ -2075,7 +2558,7 @@ export interface components {
             /** @description Client - fingerprint that the server proves to have */
             serverKey?: string;
             /**
-             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
              * @enum {string}
              */
             serverRole?: "admin" | "operator" | "viewer";
@@ -2381,6 +2864,92 @@ export interface components {
             /** @description Everyone this service accepts joins this group. Empty means only users and groups named in this configuration can sign in */
             defaultGroup?: string;
         };
+        /**
+         * @description An outside language model that explains, looks for problems in the configuration and the logs,
+         *     and proposes fixes. Parts of the configuration, status and logs go to that service. Passwords
+         *     and keys do not
+         */
+        Assistant: {
+            /** @description Use the assistant */
+            enabled?: boolean;
+            /**
+             * Format: password
+             * @description Key for the Claude API
+             */
+            apiKey?: string;
+            /** @description Model to use. Empty means claude-opus-5-6 */
+            model?: string;
+            /** @description Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic */
+            url?: string;
+            /** @description Never send log lines or the audit record */
+            withoutLogs?: boolean;
+            /** @description Look for problems by itself every so many hours. Empty means only when asked */
+            checkHours?: number;
+            /** @description Stop for the day after this many tokens, which limits the cost. Empty means 1000000 */
+            dailyTokens?: number;
+        };
+        AssistantStatus: {
+            enabled: boolean;
+            model: string;
+            tokensToday: number;
+            dailyTokens: number;
+            /**
+             * Format: date-time
+             * @description When the last regular check started
+             */
+            lastCheck?: string;
+            conversations: components["schemas"]["ConversationInfo"][];
+        };
+        ConversationInfo: {
+            id: string;
+            title: string;
+            user: string;
+            /** Format: date-time */
+            started: string;
+            /** @description The assistant is still working */
+            busy: boolean;
+            /** @description How many problems it reported */
+            problems: number;
+            /** @description How many proposed fixes nobody applied */
+            proposals: number;
+        };
+        Conversation: {
+            info: components["schemas"]["ConversationInfo"];
+            entries: components["schemas"]["ConversationEntry"][];
+        };
+        ConversationEntry: {
+            /**
+             * @description step is something the assistant looked at, and so was sent to the outside service
+             * @enum {string}
+             */
+            kind: "question" | "answer" | "step" | "problem" | "proposal" | "error";
+            /** Format: date-time */
+            time: string;
+            /** @description Plain text. For everything but question and error it comes from the outside service */
+            text: string;
+            /** @enum {string} */
+            severity?: "high" | "medium" | "low";
+            proposal?: components["schemas"]["Proposal"];
+        };
+        Proposal: {
+            number: number;
+            /** @description Why */
+            reason: string;
+            commands: string[];
+            /** @description What applying it does. The firewall worked this out itself */
+            changes: components["schemas"]["Change"][];
+            /** @description What to look at before applying it. The firewall worked this out itself */
+            warnings: string[];
+            /** @description Version that has this change */
+            applied?: number;
+        };
+        Question: {
+            text: string;
+        };
+        ApplyRequest: {
+            /** @description Return to the previous version unless confirmed within this time. 0 keeps the change at once */
+            confirmMinutes?: number;
+        };
         /** @description Settings of the firewall itself */
         System: {
             /** @description Name of this firewall */
@@ -2611,6 +3180,11 @@ export interface components {
             members?: string[];
             /** @description Address of a feed. One host, network or range per line */
             url?: string;
+            /**
+             * @description Ready-made feed to use instead of a url. The command show threat-feeds describes them
+             * @enum {string}
+             */
+            catalog?: "spamhaus-drop" | "dshield" | "ipsum" | "tor-exits";
             /** @description How often to update a dns or feed object */
             refreshMinutes?: number;
         };
@@ -2759,10 +3333,153 @@ export interface components {
             gateway?: string;
             /** @description Interface to leave through, for tunnels, PPPoE and DHCP */
             interface?: string;
+            /** @description SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider */
+            lines?: string[];
+            /** @description Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it */
+            site?: string;
+            /**
+             * @description How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+             * @enum {string}
+             */
+            prefer?: "order" | "latency" | "jitter" | "loss" | "share";
+            /** @description What a line must offer. A line that does not is only used when no other does */
+            quality?: string;
             /** @description Follow the routing table after all. Placed before other policy routes this makes an exception */
             normal?: boolean;
             /** @description Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile */
             strict?: boolean;
+        };
+        /** @description Several internet lines used as one, and tunnels between sites that follow the best of them */
+        Sdwan: {
+            /** @description Internet lines of this firewall that are measured all the time */
+            lines?: components["schemas"]["SdwanLine"][];
+            /** @description What a kind of traffic needs from a line, for policy routes */
+            qualities?: components["schemas"]["SdwanQuality"][];
+            /** @description Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone */
+            defaultLines?: string[];
+            /** @description Name of this firewall in the list of sites. Empty means it has no tunnels to other sites */
+            name?: string;
+            /**
+             * Format: password
+             * @description Key of this site. Made by the firewall when empty
+             */
+            privateKey?: string;
+            /** @description Zone of the tunnels to other sites. Policies decide what may pass */
+            zone?: string;
+            /** @description What traffic between sites needs. Policy routes can ask for something else */
+            siteQuality?: string;
+            /** @description All sites, this one too. The list is the same on every firewall */
+            sites?: components["schemas"]["SdwanSite"][];
+            /** @description First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 */
+            port?: number;
+            /** @description Time between two measurements in milliseconds. Empty means 500 */
+            intervalMs?: number;
+            /** @description Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5 */
+            failures?: number;
+        };
+        SdwanLine: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Interface of the line
+             * @default
+             */
+            interface: string;
+            /** @description Next router. Leave it empty for PPPoE and DHCP */
+            gateway?: string;
+            /** @description Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured */
+            targets?: string[];
+            /** @description Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest */
+            number?: number;
+            /** @description Share of the connections this line gets where they are divided. Empty means 1 */
+            weight?: number;
+        };
+        SdwanQuality: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Longest time there and back in milliseconds */
+            latencyMs?: number;
+            /** @description Largest variation of that time in milliseconds */
+            jitterMs?: number;
+            /** @description Largest share of lost packets in percent */
+            lossPercent?: number;
+        };
+        SdwanSite: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Public key of the site. The command show sdwan there prints it */
+            publicKey?: string;
+            /** @description Networks at the site that the others can reach, such as 10.1.0.0/16 */
+            networks?: string[];
+            /** @description Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own */
+            hub?: number;
+            /** @description Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub */
+            direct?: boolean;
+            /** @description Internet lines of the site */
+            lines?: components["schemas"]["SdwanSiteLine"][];
+        };
+        SdwanSiteLine: {
+            /** @description Number of the line, from 1 to 4 */
+            number: string;
+            /** @description Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address */
+            address?: string;
+        };
+        SdwanStatus: {
+            /** @description Key that other sites need for this one */
+            publicKey?: string;
+            lines: components["schemas"]["SdwanLineStatus"][];
+            tunnels: components["schemas"]["SdwanTunnelStatus"][];
+            choices: components["schemas"]["SdwanChoice"][];
+            /** @description Why the last change of lines could not be put in force */
+            error?: string;
+        };
+        SdwanMeasure: {
+            /** @enum {string} */
+            state: "up" | "down" | "waiting" | "unmeasured";
+            /** Format: date-time */
+            since?: string;
+            /**
+             * Format: double
+             * @description Time there and back
+             */
+            latencyMs?: number;
+            /**
+             * Format: double
+             * @description Variation of that time
+             */
+            jitterMs?: number;
+            /**
+             * Format: double
+             * @description Lost packets of the last 60
+             */
+            lossPercent?: number;
+        };
+        SdwanLineStatus: {
+            name: string;
+            interface: string;
+            measure: components["schemas"]["SdwanMeasure"];
+        };
+        SdwanTunnelStatus: {
+            site: string;
+            /** @description Line of this firewall */
+            line: string;
+            /** @description Number of the line of the other site */
+            remoteLine: number;
+            interface: string;
+            measure: components["schemas"]["SdwanMeasure"];
+        };
+        SdwanChoice: {
+            /** @description Policy route that chose. Empty for all other traffic */
+            policyRoute?: string;
+            /** @description Site or internet */
+            to: string;
+            /** @description Lines in use. Empty means the traffic follows the routing table */
+            ways: string[];
+            /** @description False when no line offers the quality that is asked for */
+            goodEnough: boolean;
         };
         Vrf: {
             /** @description Up to 15 letters, digits, dashes and underscores, starting with a letter */
@@ -3197,9 +3914,11 @@ export interface components {
              * @description What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
              *     a configuration that could not be applied, service is a service that stopped, commit is a new
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
-             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+             *     threat is a device inside that tries to reach a dangerous address,
+             *     update is a newer version, or how a change to one ended
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "threat" | "update")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -3226,6 +3945,25 @@ export interface components {
             password?: string;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        /**
+         * @description Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+         *     never blocked here
+         */
+        ThreatBlocking: {
+            /** @description Block the lists */
+            enabled?: boolean;
+            /** @description Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses */
+            zones?: string[];
+            /** @description Address objects to block, such as feeds */
+            lists?: string[];
+            /** @description Address objects that are never blocked here, also when a list has them. Policies still decide about them */
+            exceptions?: string[];
+            /**
+             * @description Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+             * @enum {string}
+             */
+            earlyDrop?: "auto" | "off";
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
@@ -3302,6 +4040,116 @@ export interface components {
             action: "ignore" | "detect" | "block";
             /** @description Free text */
             description?: string;
+        };
+        /** @description DNS filtering for the zones with dns access. The screens of the filter change the same settings */
+        DnsFilter: {
+            /** @description Filter names. While the filter is down, the firewall answers without it */
+            enabled?: boolean;
+            /** @description Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS */
+            intercept?: boolean;
+            /**
+             * @description Answer for a blocked name. Empty means no-address
+             * @default no-address
+             * @enum {string}
+             */
+            answer: "no-address" | "no-such-name" | "refused";
+            /** @description Domains that are never blocked */
+            allow?: string[];
+            safeSearch?: components["schemas"]["SafeSearch"];
+            /** @description Kinds of sites to block */
+            categories?: components["schemas"]["DnsCategory"][];
+            /** @description Block and allow lists of your own */
+            lists?: components["schemas"]["DnsList"][];
+            /** @description Networks and devices with their own categories and lists in place of those for everyone */
+            groups?: components["schemas"]["DnsGroup"][];
+            /** @description Names that get another answer */
+            rewrites?: components["schemas"]["DnsRewrite"][];
+            /** @description Accept the terms of lists that are only free for non-commercial use. Some categories need it */
+            acceptTerms?: boolean;
+        };
+        /** @description Make search engines leave out explicit results */
+        SafeSearch: {
+            /** @description Google */
+            google?: boolean;
+            /** @description Bing */
+            bing?: boolean;
+            /** @description DuckDuckGo */
+            duckduckgo?: boolean;
+            /**
+             * @description YouTube. Empty means no restriction
+             * @enum {string}
+             */
+            youtube?: "moderate" | "strict";
+        };
+        DnsCategory: {
+            /** @description Kind of sites */
+            name: string;
+            /**
+             * @description Block it for everyone, or only for groups that name it
+             * @default everyone
+             * @enum {string}
+             */
+            for: "everyone" | "groups";
+            /** @description Lists to use, by the names the filter gives them. Empty means its usual choice */
+            sources?: string[];
+        };
+        DnsList: {
+            /** @description Name of the list */
+            name: string;
+            /**
+             * @description What to do with the names in it
+             * @default block
+             * @enum {string}
+             */
+            kind: "block" | "allow";
+            /**
+             * @description Web address of the list
+             * @default
+             */
+            url: string;
+            /** @description How often to download it. Empty means once a day */
+            refreshMinutes?: number;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        DnsGroup: {
+            /** @description Name of the group */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Addresses and networks of its devices */
+            networks?: string[];
+            /** @description Categories to block for it. Only these count for its devices */
+            categories?: string[];
+            /** @description Your own lists that count for it. Only these count for its devices */
+            lists?: string[];
+            /** @description Domains that are not blocked for it, besides those for everyone */
+            allow?: string[];
+            safeSearch?: components["schemas"]["SafeSearch"];
+        };
+        DnsRewrite: {
+            /** @description Name of this entry */
+            name: string;
+            /**
+             * @description Name to answer, such as nas.example.com
+             * @default
+             */
+            domain: string;
+            /**
+             * @description Kind of answer
+             * @default A
+             * @enum {string}
+             */
+            type: "A" | "AAAA" | "CNAME";
+            /**
+             * @description Address or other name to answer with
+             * @default
+             */
+            value: string;
+            /** @description Seconds that devices may remember it. Empty means 300 */
+            ttl?: number;
+            /** @description Only for this group */
+            group?: string;
         };
         Container: {
             /** @description Small letters, digits and dashes */
@@ -3449,6 +4297,46 @@ export interface components {
             healthSeconds?: number;
             /** @description Write a log entry for each request or connection */
             log?: boolean;
+            protection?: components["schemas"]["WebFirewallProtection"];
+        };
+        /** @description Looks for attacks in requests to published services. Each service chooses its own protection */
+        WebFirewall: {
+            /**
+             * @description What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+        };
+        /**
+         * @description Detect only writes to the log what it would stop, block stops it
+         * @enum {string}
+         */
+        WebFirewallMode: "detect" | "block";
+        /**
+         * @description An application whose normal requests look like attacks, and that has ready-made exceptions
+         * @enum {string}
+         */
+        WebFirewallApp: "nextcloud" | "wordpress";
+        /** @description Look for attacks in the requests, such as SQL injection, for https and http */
+        WebFirewallProtection: {
+            mode?: components["schemas"]["WebFirewallMode"];
+            /** @description How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1 */
+            level?: number;
+            /** @description Applications that run there, for their ready-made exceptions */
+            apps?: components["schemas"]["WebFirewallApp"][];
+            /** @description Normal requests that were taken for an attack */
+            exceptions?: components["schemas"]["WebFirewallRuleException"][];
+        };
+        /** @description What to leave alone. Each setting makes the exception smaller, and at least one is needed */
+        WebFirewallRuleException: {
+            name: components["schemas"]["Name"];
+            /** @description Number of the rule, from the log. Empty means every rule */
+            rule?: number;
+            /** @description Only this parameter, cookie or header. Empty means the whole request */
+            field?: string;
+            /** @description Only requests below this path, such as /admin. Empty means all */
+            path?: string;
         };
         PublishedServer: {
             name: components["schemas"]["Name"];
@@ -3479,7 +4367,7 @@ export interface components {
             snmp?: components["schemas"]["Snmp"];
         };
         /** @enum {string} */
-        LogKind: "policy" | "ips" | "system" | "audit" | "connection";
+        LogKind: "policy" | "ips" | "threat" | "web" | "system" | "audit" | "connection";
         LogServer: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -3501,7 +4389,7 @@ export interface components {
             port?: number;
             /** @description Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
             certificate?: string;
-            /** @description What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
+            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
             kinds?: components["schemas"]["LogKind"][];
         };
         FlowCollector: {
@@ -4375,6 +5263,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getSdwanStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SD-WAN */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SdwanStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getMonitorStatus: {
         parameters: {
             query?: never;
@@ -5058,6 +5967,130 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description What was uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateFile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The uploaded file or the newer version found online
+                     * @enum {string}
+                     */
+                    source: "uploaded" | "online";
+                    /** @description Restart into the new version when it is installed */
+                    restart?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the system */
+                    system: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getEvents: {
         parameters: {
             query?: {
@@ -5193,6 +6226,48 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getThreatFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatFeed"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getThreatStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getIpsStatus: {
         parameters: {
             query?: never;
@@ -5214,6 +6289,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getDnsFilterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsFilterStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     updateSignatures: {
         parameters: {
             query?: never;
@@ -5229,6 +6325,193 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State, with the newest conversation first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description The new conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkWithAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    continueConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description The new running version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWebFirewallStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebFirewallStatus"];
+                };
             };
             default: components["responses"]["Error"];
         };

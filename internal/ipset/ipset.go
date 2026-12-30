@@ -108,6 +108,12 @@ func Subtract(a, b []Range) []Range {
 	return out
 }
 
+// Contains says whether a is in merged ranges.
+func Contains(merged []Range, a netip.Addr) bool {
+	i, found := slices.BinarySearchFunc(merged, a, func(r Range, a netip.Addr) int { return r.From.Compare(a) })
+	return found || i > 0 && merged[i-1].From.Is4() == a.Is4() && !merged[i-1].To.Less(a)
+}
+
 // Family returns only the IPv4 or only the IPv6 ranges.
 func Family(in []Range, v4 bool) []Range {
 	var out []Range

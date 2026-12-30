@@ -287,12 +287,31 @@ func TestPassesOtherProtocols(t *testing.T) {
 	}
 }
 
+// An infected device can ask a server of its own for any name. What it finds
+// there must not keep others from being inspected.
+func TestLearnsAboutOneServerOnly(t *testing.T) {
+	w := newWorld(t, Settings{}, nil, func(c *tls.Config) { c.ClientAuth = tls.RequireAnyClientCert })
+	_, _, r, _ := w.visit("site.test", pool(w.public), "hi")
+	if r.Reason != reasonClient {
+		t.Fatalf("%+v", r)
+	}
+	if why := w.proxy.refused("10.0.0.9", r.Dest, "site.test"); why != reasonClient {
+		t.Errorf("forgot the server: %q", why)
+	}
+	if why := w.proxy.refused("10.0.0.9", "192.0.2.1", "site.test"); why != "" {
+		t.Errorf("another server with this name is left alone: %s", why)
+	}
+}
+
 func TestExtendedValidation(t *testing.T) {
-	if !isExtendedValidation(&x509.Certificate{PolicyIdentifiers: []asn1.ObjectIdentifier{{2, 23, 140, 1, 2, 2}, {2, 23, 140, 1, 1}}}) {
+	if !isExtendedValidation(&x509.Certificate{PolicyIdentifiers: []asn1.ObjectIdentifier{{2, 23, 140, 1, 2, 2}, {2, 23, 140, 1, 1}}, DNSNames: []string{"bank.test"}}, "bank.test") {
 		t.Error("not recognised")
 	}
-	if isExtendedValidation(&x509.Certificate{PolicyIdentifiers: []asn1.ObjectIdentifier{{2, 23, 140, 1, 2, 1}}}) {
+	if isExtendedValidation(&x509.Certificate{PolicyIdentifiers: []asn1.ObjectIdentifier{{2, 23, 140, 1, 2, 1}}, DNSNames: []string{"bank.test"}}, "bank.test") {
 		t.Error("an ordinary certificate passes as extended")
+	}
+	if isExtendedValidation(&x509.Certificate{PolicyIdentifiers: []asn1.ObjectIdentifier{{2, 23, 140, 1, 1}}, DNSNames: []string{"evil.test"}}, "bank.test") {
+		t.Error("the certificate of another name counts")
 	}
 }
 

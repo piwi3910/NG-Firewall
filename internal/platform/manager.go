@@ -48,6 +48,7 @@ type module struct {
 var packages = []struct{ module, name, purpose string }{
 	{"platform", "ngfw-platform", "Runs the modules and your own containers"},
 	{"ips", "ngfw-ips", "Looks for attacks in the traffic of policies that ask for it"},
+	{"dns-filter", "ngfw-dns-filter", "Blocks unwanted names for the zones with dns access"},
 }
 
 // Manager makes Kubernetes run what the configuration says. It never changes
@@ -100,6 +101,9 @@ func needs(c model.Config) []string {
 	if len(model.IpsModes(c)) > 0 {
 		out = append(out, "ips")
 	}
+	if model.DnsFiltering(c) {
+		out = append(out, "dns-filter")
+	}
 	return out
 }
 
@@ -112,10 +116,18 @@ func (m *Manager) Prepare(c model.Config) error {
 	for _, n := range needs(c) {
 		if _, err := readModule(n); err != nil {
 			i := slices.IndexFunc(packages, func(p struct{ module, name, purpose string }) bool { return p.module == n })
-			missing = append(missing, api.Problem{Path: []string{"ips"}, Message: "The package " + packages[i].name + " is not installed"})
-			if n == "platform" && len(model.IpsModes(c)) == 0 {
-				missing[len(missing)-1].Path = []string{"containers"}
+			path := map[string]string{"ips": "ips", "dns-filter": "dnsFilter"}[n]
+			if n == "platform" {
+				switch {
+				case len(model.IpsModes(c)) > 0:
+					path = "ips"
+				case model.DnsFiltering(c):
+					path = "dnsFilter"
+				default:
+					path = "containers"
+				}
 			}
+			missing = append(missing, api.Problem{Path: []string{path}, Message: "The package " + packages[i].name + " is not installed"})
 		}
 	}
 	if len(missing) > 0 {
@@ -131,6 +143,10 @@ func (m *Manager) Running(c model.Config) {
 	m.mu.Unlock()
 	m.poke()
 }
+
+// Again looks at once whether containers have to be replaced, because files
+// that they read changed.
+func (m *Manager) Again() { m.poke() }
 
 func (m *Manager) poke() {
 	select {
@@ -432,12 +448,14 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 	}
 	modules["platform"] = k
 
-	if modes := model.IpsModes(c); len(modes) > 0 {
+	// feature works out the state of a module from the pods it needs and what it
+	// says itself.
+	feature := func(name, loading string, apps ...string) {
 		s := api.ModuleStatus{State: api.ModuleStateRunning}
 		var memory int64
 		var cpu float64
-		for _, mode := range modes {
-			p, ok := find(pods[SystemNamespace], "ips-"+string(mode))
+		for _, app := range apps {
+			p, ok := find(pods[SystemNamespace], app)
 			state, message := api.ModuleStateStarting, ""
 			if ok {
 				state, message, _ = condition(p)
@@ -454,8 +472,8 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 		if m.used != nil {
 			s.MemoryBytes, s.CpuPercent = &memory, &cpu
 		}
-		// The engines work without Kubernetes, so what they say counts most.
-		if f := m.Ready["ips"]; f != nil {
+		// The modules work without Kubernetes, so what they say counts most.
+		if f := m.Ready[name]; f != nil {
 			ready, err := f(ctx)
 			switch {
 			case err != nil:
@@ -463,7 +481,7 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 			case ready:
 				s.State, s.Message = api.ModuleStateRunning, nil
 			case s.State == api.ModuleStateRunning:
-				s.State, s.Message = api.ModuleStateStarting, model.Ptr("Loading signatures")
+				s.State, s.Message = api.ModuleStateStarting, model.Ptr(loading)
 			}
 		}
 		if s.State == api.ModuleStateStarting && late {
@@ -472,7 +490,17 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 				s.Message = model.Ptr("It does not start")
 			}
 		}
-		modules["ips"] = s
+		modules[name] = s
+	}
+	if modes := model.IpsModes(c); len(modes) > 0 {
+		var apps []string
+		for _, mode := range modes {
+			apps = append(apps, "ips-"+string(mode))
+		}
+		feature("ips", "Loading signatures", apps...)
+	}
+	if model.DnsFiltering(c) {
+		feature("dns-filter", "Loading settings", dnsEngine, dnsManager)
 	}
 
 	for _, x := range model.Containers(c) {

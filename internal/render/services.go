@@ -62,12 +62,17 @@ type Rendered struct {
 	Units    []Unit
 	VPN      VPN
 	Hostname string
+	// Steering is part of the rules. The caller fills it in.
+	Steering *Steering
 }
 
 // Render produces the files and rules for c.
 func Render(c model.Config, contents objects.Contents) Rendered {
+	c = model.WithOverlay(c)
+	steer := &Steering{}
 	r := Rendered{
-		Ruleset:  func(fp []string) string { return Ruleset(c, contents, fp) },
+		Ruleset:  func(fp []string) string { return ruleset(c, contents, *steer, fp) },
+		Steering: steer,
 		Ports:    FastPathPorts(c),
 		Files:    map[string]File{},
 		Hostname: c.System.Hostname,
@@ -382,6 +387,9 @@ func dnsmasq(c model.Config) string {
 			}
 			p("host-record=%s,%s", names, h.Address)
 		}
+	}
+	if model.DnsFiltering(c) {
+		p("host-record=%s,127.0.0.1", DnsFilterProbe)
 	}
 	b.WriteString(relaying(c))
 	if len(c.Dhcp) > 0 {

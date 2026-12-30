@@ -16,6 +16,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
@@ -24,6 +25,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
+	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -31,9 +33,13 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
+	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
 
 const maxBody = 16 << 20
@@ -49,7 +55,10 @@ type Server struct {
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
-	Monitors *monitor.Manager
+	Monitors  *monitor.Manager
+	assistant *assistant.Manager
+	// Sdwan measures the internet lines and chooses between them.
+	Sdwan *sdwan.Manager
 	// Central follows a central server, or is one.
 	Central *central.Manager
 	// Bastion lets users reach servers with SSH.
@@ -58,11 +67,19 @@ type Server struct {
 	Traffic *traffic.Log
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
+	// Updates brings new versions of the software.
+	Updates *update.Manager
 	// Ips feeds the intrusion prevention engines.
 	Ips *ips.Manager
+	// DnsFilter gives the DNS filter its settings and shows its screens.
+	DnsFilter *dnsfilter.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
 	telemetry  *telemetry.Manager
+	// Threats keeps what threat blocking stopped.
+	Threats *threats.Manager
+	// WebFirewall knows what happens to requests for published services.
+	WebFirewall *webfirewall.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.
@@ -127,6 +144,8 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case isAuth:
 		code = known
+	case assistantStatus(err) != 0:
+		code = assistantStatus(err)
 	case centralStatus(err) != 0:
 		code = centralStatus(err)
 	case errors.As(err, &se):
@@ -171,7 +190,7 @@ func (s *Server) routes() http.Handler {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
 		},
 	})
-	return http.MaxBytesHandler(routes, maxBody)
+	return withUploads(routes, http.MaxBytesHandler(routes, maxBody))
 }
 
 // Handler returns the handler for HTTPS, or for the local socket.
@@ -184,6 +203,7 @@ func (s *Server) Handler(local bool) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
+	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
 		mux.Handle("/", s.static())
 	}

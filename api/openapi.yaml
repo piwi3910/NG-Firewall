@@ -526,6 +526,18 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/RoutingNeighbor' }
         default: { $ref: '#/components/responses/Error' }
+  /status/sdwan:
+    get:
+      operationId: getSdwanStatus
+      tags: [status]
+      summary: Quality of the internet lines and tunnels, and which are in use
+      responses:
+        '200':
+          description: SD-WAN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SdwanStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/monitors:
     get:
       operationId: getMonitorStatus
@@ -996,6 +1008,85 @@ paths:
             text/plain:
               schema: { type: string }
         default: { $ref: '#/components/responses/Error' }
+  /status/updates:
+    get:
+      operationId: getUpdates
+      tags: [updates]
+      summary: Versions on this firewall and newer ones
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/file:
+    put:
+      operationId: uploadUpdate
+      tags: [updates]
+      summary: Upload an update
+      description: The firewall checks the signature and keeps the file. Install it with another request
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: What was uploaded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateFile' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/check:
+    post:
+      operationId: checkUpdates
+      tags: [updates]
+      summary: Look for a newer version now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/install:
+    post:
+      operationId: installUpdate
+      tags: [updates]
+      summary: Install an update next to the running version
+      description: Traffic goes on meanwhile. The new version is only used after a restart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { type: string, enum: [uploaded, online], description: The uploaded file or the newer version found online }
+                restart: { type: boolean, description: Restart into the new version when it is installed }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/start:
+    post:
+      operationId: startSystem
+      tags: [updates]
+      summary: Restart the firewall into another installed version
+      description: If that version does not work, the firewall restarts again and this one returns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [system]
+              properties:
+                system: { type: string, description: Name of the system }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
   /events:
     get:
       operationId: getEvents
@@ -1082,6 +1173,32 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /threat-feeds:
+    get:
+      operationId: getThreatFeeds
+      tags: [status]
+      summary: Ready-made lists of dangerous addresses that feed objects can name
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ThreatFeed' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/threats:
+    get:
+      operationId: getThreatStatus
+      tags: [status]
+      summary: What threat blocking stopped
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreatStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/ips:
     get:
       operationId: getIpsStatus
@@ -1094,6 +1211,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/IpsStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter:
+    get:
+      operationId: getDnsFilterStatus
+      tags: [status]
+      summary: What DNS filtering does now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsFilterStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /ips/update:
     post:
       operationId: updateSignatures
@@ -1101,6 +1230,126 @@ paths:
       summary: Download new signatures now
       responses:
         '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant:
+    get:
+      operationId: getAssistant
+      tags: [status]
+      summary: State of the assistant and its conversations
+      responses:
+        '200':
+          description: State, with the newest conversation first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/conversations:
+    post:
+      operationId: askAssistant
+      tags: [status]
+      summary: Ask the assistant
+      description: |
+        Returns at once. Load the conversation again until it is no longer busy. The assistant only
+        reads. A fix it proposes changes nothing until somebody applies it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Question' }
+      responses:
+        '200':
+          description: The new conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/check:
+    post:
+      operationId: checkWithAssistant
+      tags: [status]
+      summary: Let the assistant look for problems in the configuration and the logs
+      responses:
+        '200':
+          description: The new conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/conversations/{id}:
+    get:
+      operationId: getConversation
+      tags: [status]
+      summary: One conversation with the assistant
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: continueConversation
+      tags: [status]
+      summary: Ask the assistant something more
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Question' }
+      responses:
+        '200':
+          description: Conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteConversation
+      tags: [status]
+      summary: Stop and remove a conversation with the assistant
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/conversations/{id}/proposals/{number}/apply:
+    post:
+      operationId: applyProposal
+      tags: [configuration]
+      summary: Apply a fix that the assistant proposed
+      description: |
+        Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+        when the running configuration changed so that the result would be different.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: number, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyRequest' }
+      responses:
+        '200':
+          description: The new running version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/web-firewall:
+    get:
+      operationId: getWebFirewallStatus
+      tags: [status]
+      summary: What the web application firewall inspected and stopped
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebFirewallStatus' }
         default: { $ref: '#/components/responses/Error' }
   /status/decryption:
     get:
@@ -1161,7 +1410,7 @@ paths:
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
-    cookie: { type: apiKey, in: cookie, name: ngfw_session }
+    cookie: { type: apiKey, in: cookie, name: __Host-ngfw }
   responses:
     Error:
       description: The request failed
@@ -1688,8 +1937,8 @@ components:
           items: { type: string }
     EventKind:
       type: string
-      enum: [policy, ips, system]
-      description: 'Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall'
+      enum: [policy, ips, threat, web, system]
+      description: 'Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall'
     Event:
       type: object
       required: [id, time, kind]
@@ -1718,8 +1967,45 @@ components:
         serverName: { type: string, description: Name of the server the client asked for }
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
+        list: { type: string, description: Address object of threat blocking that has the address }
+        listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
+        service: { type: string, description: Published service that the request was for }
+        request: { type: string, description: 'Method and path of the request, without what comes after the question mark' }
+        reference: { type: string, description: 'Shown to the visitor whose request was stopped, to find it here' }
+        findings:
+          type: array
+          description: Everything suspicious in the request, the worst first. The first is also the signature
+          items: { $ref: '#/components/schemas/WebFinding' }
+    WebFinding:
+      type: object
+      required: [rule, message, severity]
+      properties:
+        rule: { type: integer, description: Number of the rule }
+        message: { type: string }
+        severity: { $ref: '#/components/schemas/IpsSeverity' }
+        category: { type: string, description: 'Kind of attack, such as SQL injection' }
+        place: { type: string, enum: [parameter, cookie, header, path, body, request], description: Where in the request }
+        field: { type: string, description: 'Name of the parameter, cookie or header. Its value is never kept, because it can be a password' }
+    WebFirewallStatus:
+      type: object
+      required: [running, services]
+      properties:
+        running: { type: boolean, description: False while no published service in the running configuration uses it }
+        rules: { type: string, description: Version of the OWASP Core Rule Set }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/WebFirewallServiceStatus' }
+    WebFirewallServiceStatus:
+      type: object
+      required: [name, mode, inspected, suspicious, blocked]
+      properties:
+        name: { type: string }
+        mode: { $ref: '#/components/schemas/WebFirewallMode' }
+        inspected: { type: integer, format: int64, description: Requests since the inspection started }
+        suspicious: { type: integer, format: int64, description: Requests that looked like an attack }
+        blocked: { type: integer, format: int64, description: Requests that were stopped }
     DecryptionResult:
       type: string
       enum: [decrypted, passed, stopped]
@@ -1744,6 +2030,7 @@ components:
       properties:
         source: { type: string, description: Address of the device. Missing when it applies to every device }
         host: { type: string, description: Name or address of the server }
+        address: { type: string, description: Address of the server. Missing when it applies to every address }
         reason: { type: string }
         until: { type: string, format: date-time }
     DecryptionAuthority:
@@ -1753,6 +2040,70 @@ components:
         name: { type: string }
         fingerprint: { type: string, description: SHA-256 fingerprint of the certificate }
         expires: { type: string, format: date-time }
+    ThreatFeed:
+      type: object
+      required: [name, title, description, terms, credit, updateMinutes]
+      properties:
+        name: { type: string, description: What a feed object calls it }
+        title: { type: string }
+        description: { type: string }
+        terms: { type: string, description: Web page with the terms of use }
+        credit: { type: string, description: Whose work it is and how it may be used }
+        updateMinutes: { type: integer, description: The shortest time between downloads that its maker allows }
+        advised: { type: boolean, description: Suited for blocking on most networks }
+    ThreatStatus:
+      type: object
+      required: [active, lists, hours, devices, ports]
+      properties:
+        active: { type: boolean }
+        lists:
+          type: array
+          items: { $ref: '#/components/schemas/ThreatListStatus' }
+        hours:
+          type: array
+          description: The last 24 hours, oldest first
+          items: { $ref: '#/components/schemas/ThreatHour' }
+        devices:
+          type: array
+          description: Devices inside that tried to reach a listed address in the last seven days, the latest first
+          items: { $ref: '#/components/schemas/ThreatDevice' }
+        ports:
+          type: array
+          description: Physical ports of the zones where the internet comes in
+          items: { $ref: '#/components/schemas/ThreatPort' }
+    ThreatListStatus:
+      type: object
+      required: [name, entries, packetsIn, packetsOut]
+      properties:
+        name: { type: string }
+        entries: { type: integer }
+        updated: { type: string, format: date-time }
+        error: { type: string, description: Why the last download failed }
+        packetsIn: { type: integer, format: int64, description: Packets from listed addresses stopped in the last seven days }
+        packetsOut: { type: integer, format: int64, description: Packets to listed addresses stopped in the last seven days }
+    ThreatHour:
+      type: object
+      required: [time, packetsIn, packetsOut]
+      properties:
+        time: { type: string, format: date-time }
+        packetsIn: { type: integer, format: int64 }
+        packetsOut: { type: integer, format: int64 }
+    ThreatDevice:
+      type: object
+      required: [address, destination, list, attempts, last]
+      properties:
+        address: { type: string }
+        destination: { type: string, description: Listed address it tried last }
+        list: { type: string }
+        attempts: { type: integer, description: Attempts that were logged. Each destination counts once a minute at most }
+        last: { type: string, format: date-time }
+    ThreatPort:
+      type: object
+      required: [name, early]
+      properties:
+        name: { type: string }
+        early: { type: boolean, description: The driver of the network card drops the packets }
+        reason: { type: string, description: Why the firewall rules drop them instead }
     IpsSeverity:
       type: string
       enum: [critical, major, minor, informational]
@@ -1809,6 +2160,15 @@ components:
         signatures: { type: integer }
         updated: { type: string, format: date-time }
         error: { type: string, description: Why the last download failed. The previous signatures stay in use }
+    DnsFilterStatus:
+      type: object
+      required: [enabled, filtering, screens]
+      properties:
+        enabled: { type: boolean, description: Whether the running configuration filters }
+        filtering: { type: boolean, description: 'Whether names are filtered now. Otherwise the firewall answers without a filter' }
+        screens: { type: boolean, description: Whether the screens of the filter answer }
+        settled: { type: boolean, description: Whether the filter uses the settings of the running configuration }
+        error: { type: string, description: What is wrong }
     CertificateStatus:
       type: object
       required: [name, domains, state]
@@ -1905,11 +2265,66 @@ components:
       type: string
       description: Letters, digits, dash and underscore, starting with a letter
       pattern: '^[A-Za-z][A-Za-z0-9_-]{0,30}$'
+    UpdateFile:
+      type: object
+      required: [version, built, size, newer]
+      properties:
+        version: { type: string }
+        built: { type: string, format: date-time }
+        size: { type: integer, format: int64, description: Bytes to download or upload }
+        notes: { type: string, description: What is new }
+        newer: { type: boolean, description: It is newer than every version on this firewall }
+    InstalledSystem:
+      type: object
+      required: [name, version, installed, state]
+      properties:
+        name: { type: string, description: Name on the disk }
+        version: { type: string }
+        installed: { type: string, format: date-time }
+        state:
+          type: string
+          enum: [running, trial, ready, previous, failed]
+          description: 'Running now, running on trial, installed but not used yet, the one from before, or one that did not work'
+    UpdateStatus:
+      type: object
+      required: [supported, systems]
+      properties:
+        supported: { type: boolean, description: This firewall can update itself }
+        systems:
+          type: array
+          items: { $ref: '#/components/schemas/InstalledSystem' }
+        uploaded: { $ref: '#/components/schemas/UpdateFile' }
+        online: { $ref: '#/components/schemas/UpdateFile' }
+        checked: { type: string, format: date-time, description: When the firewall last looked for a newer version }
+        checkError: { type: string, description: Why that did not work }
+        job:
+          type: object
+          required: [step, percent]
+          properties:
+            step: { type: string, enum: [downloading, installing, restarting] }
+            percent: { type: integer }
+            error: { type: string, description: The work ended with this error }
+        last:
+          type: object
+          description: How the last change of the version ended
+          required: [version, from, undone, time]
+          properties:
+            version: { type: string, description: The version that was started }
+            from: { type: string, description: The version before }
+            undone: { type: boolean, description: It did not work and the version before is back }
+            reason: { type: string }
+            time: { type: string, format: date-time }
+    Updates:
+      type: object
+      properties:
+        disabled: { type: boolean, description: Do not look for a newer version once a day }
+        url: { type: string, description: Web address of the latest update file. Empty means the releases of NG Firewall }
     Config:
       type: object
       required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]
       properties:
         system: { $ref: '#/components/schemas/System' }
+        updates: { $ref: '#/components/schemas/Updates', description: Where newer versions of the software come from }
         interfaces:
           type: array
           x-cli-name: interface
@@ -1975,6 +2390,7 @@ components:
           description: Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
           items: { $ref: '#/components/schemas/Vrf' }
         routing: { $ref: '#/components/schemas/Routing' }
+        sdwan: { $ref: '#/components/schemas/Sdwan' }
         monitors:
           type: array
           x-cli-name: monitor
@@ -2031,7 +2447,9 @@ components:
           description: Where to send a message when something needs attention
           items: { $ref: '#/components/schemas/AlertTarget' }
         ips: { $ref: '#/components/schemas/Ips' }
+        dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         decryption: { $ref: '#/components/schemas/Decryption' }
+        threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         apps:
           type: array
           x-cli-name: app
@@ -2063,6 +2481,7 @@ components:
           x-cli-key: name
           description: Inside servers offered to other zones through the reverse proxy and load balancer
           items: { $ref: '#/components/schemas/PublishedService' }
+        webFirewall: { $ref: '#/components/schemas/WebFirewall' }
         users:
           type: array
           x-cli-name: user
@@ -2082,6 +2501,7 @@ components:
           description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
         signIn: { $ref: '#/components/schemas/SignIn' }
+        assistant: { $ref: '#/components/schemas/Assistant' }
         telemetry: { $ref: '#/components/schemas/Telemetry' }
         bastion: { $ref: '#/components/schemas/Bastion' }
         sshServers:
@@ -2123,7 +2543,7 @@ components:
           type: string
           enum: [admin, operator, viewer]
           x-cli-name: server-role
-          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
     ManagedFirewall:
       type: object
       required: [name]
@@ -2155,7 +2575,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [system, interfaces, zones, users, vrfs, routing.routerId, central]
+          x-cli-omit: [system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -2427,6 +2847,95 @@ components:
           description: Accept only users of these mail domains
           items: { type: string }
         defaultGroup: { type: string, x-ref: [groups], x-cli-name: default-group, description: Everyone this service accepts joins this group. Empty means only users and groups named in this configuration can sign in }
+    Assistant:
+      type: object
+      x-cli-name: assistant
+      description: |
+        An outside language model that explains, looks for problems in the configuration and the logs,
+        and proposes fixes. Parts of the configuration, status and logs go to that service. Passwords
+        and keys do not
+      properties:
+        enabled: { type: boolean, description: Use the assistant }
+        apiKey: { type: string, format: password, x-cli-name: api-key, description: Key for the Claude API }
+        model: { type: string, description: Model to use. Empty means claude-opus-5-6 }
+        url: { type: string, description: 'Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic' }
+        withoutLogs: { type: boolean, x-cli-name: without-logs, description: Never send log lines or the audit record }
+        checkHours: { type: integer, minimum: 1, maximum: 720, x-cli-name: check-hours, description: Look for problems by itself every so many hours. Empty means only when asked }
+        dailyTokens: { type: integer, minimum: 10000, maximum: 100000000, x-cli-name: daily-tokens, description: 'Stop for the day after this many tokens, which limits the cost. Empty means 1000000' }
+    AssistantStatus:
+      type: object
+      required: [enabled, model, tokensToday, dailyTokens, conversations]
+      properties:
+        enabled: { type: boolean }
+        model: { type: string }
+        tokensToday: { type: integer }
+        dailyTokens: { type: integer }
+        lastCheck: { type: string, format: date-time, description: When the last regular check started }
+        conversations:
+          type: array
+          items: { $ref: '#/components/schemas/ConversationInfo' }
+    ConversationInfo:
+      type: object
+      required: [id, title, user, started, busy, problems, proposals]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        user: { type: string }
+        started: { type: string, format: date-time }
+        busy: { type: boolean, description: The assistant is still working }
+        problems: { type: integer, description: How many problems it reported }
+        proposals: { type: integer, description: How many proposed fixes nobody applied }
+    Conversation:
+      type: object
+      required: [info, entries]
+      properties:
+        info: { $ref: '#/components/schemas/ConversationInfo' }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/ConversationEntry' }
+    ConversationEntry:
+      type: object
+      required: [kind, time, text]
+      properties:
+        kind:
+          type: string
+          enum: [question, answer, step, problem, proposal, error]
+          description: step is something the assistant looked at, and so was sent to the outside service
+        time: { type: string, format: date-time }
+        text: { type: string, description: Plain text. For everything but question and error it comes from the outside service }
+        severity: { type: string, enum: [high, medium, low] }
+        proposal: { $ref: '#/components/schemas/Proposal' }
+    Proposal:
+      type: object
+      required: [number, reason, commands, changes, warnings]
+      properties:
+        number: { type: integer }
+        reason: { type: string, description: Why, in the words of the assistant }
+        commands:
+          type: array
+          items: { type: string }
+        changes:
+          type: array
+          description: What applying it does. The firewall worked this out itself
+          items: { $ref: '#/components/schemas/Change' }
+        warnings:
+          type: array
+          description: What to look at before applying it. The firewall worked this out itself
+          items: { type: string }
+        applied: { type: integer, description: Version that has this change }
+    Question:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 8000 }
+    ApplyRequest:
+      type: object
+      properties:
+        confirmMinutes:
+          type: integer
+          minimum: 0
+          maximum: 60
+          description: Return to the previous version unless confirmed within this time. 0 keeps the change at once
     System:
       type: object
       description: Settings of the firewall itself
@@ -2660,6 +3169,10 @@ components:
           description: Objects joined by a group
           items: { type: string }
         url: { type: string, description: 'Address of a feed. One host, network or range per line' }
+        catalog:
+          type: string
+          enum: [spamhaus-drop, dshield, ipsum, tor-exits]
+          description: Ready-made feed to use instead of a url. The command show threat-feeds describes them
         refreshMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: refresh-minutes, description: How often to update a dns or feed object }
     Service:
       type: object
@@ -2808,8 +3321,153 @@ components:
           items: { type: string }
         gateway: { type: string, description: Next router. Leave it empty for an interface that knows its own }
         interface: { type: string, x-ref: [interfaces], description: 'Interface to leave through, for tunnels, PPPoE and DHCP' }
+        lines:
+          type: array
+          x-cli-name: line
+          x-ref: [sdwan.lines]
+          description: 'SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider'
+          items: { type: string }
+        site: { type: string, x-ref: [sdwan.sites], description: 'Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it' }
+        prefer: { type: string, enum: [order, latency, jitter, loss, share], description: 'How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines' }
+        quality: { type: string, x-ref: [sdwan.qualities], description: What a line must offer. A line that does not is only used when no other does }
         normal: { type: boolean, description: Follow the routing table after all. Placed before other policy routes this makes an exception }
         strict: { type: boolean, description: Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile }
+    Sdwan:
+      type: object
+      description: Several internet lines used as one, and tunnels between sites that follow the best of them
+      properties:
+        lines:
+          type: array
+          x-cli-name: line
+          x-cli-key: name
+          description: Internet lines of this firewall that are measured all the time
+          items: { $ref: '#/components/schemas/SdwanLine' }
+        qualities:
+          type: array
+          x-cli-name: quality
+          x-cli-key: name
+          description: What a kind of traffic needs from a line, for policy routes
+          items: { $ref: '#/components/schemas/SdwanQuality' }
+        defaultLines:
+          type: array
+          x-cli-name: default-line
+          x-ref: [sdwan.lines]
+          description: Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
+          items: { type: string }
+        name: { type: string, x-ref: [sdwan.sites], description: Name of this firewall in the list of sites. Empty means it has no tunnels to other sites }
+        privateKey: { type: string, format: password, x-cli-name: private-key, description: Key of this site. Made by the firewall when empty }
+        zone: { type: string, x-ref: [zones], description: Zone of the tunnels to other sites. Policies decide what may pass }
+        siteQuality: { type: string, x-cli-name: site-quality, x-ref: [sdwan.qualities], description: What traffic between sites needs. Policy routes can ask for something else }
+        sites:
+          type: array
+          x-cli-name: site
+          x-cli-key: name
+          description: All sites, this one too. The list is the same on every firewall
+          items: { $ref: '#/components/schemas/SdwanSite' }
+        port: { type: integer, minimum: 1024, maximum: 65400, description: First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900 }
+        intervalMs: { type: integer, minimum: 100, maximum: 60000, x-cli-name: interval-ms, description: Time between two measurements in milliseconds. Empty means 500 }
+        failures: { type: integer, minimum: 2, maximum: 100, description: 'Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5' }
+    SdwanLine:
+      type: object
+      required: [name, interface]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        interface: { type: string, default: '', x-ref: [interfaces], description: Interface of the line }
+        gateway: { type: string, description: Next router. Leave it empty for PPPoE and DHCP }
+        targets:
+          type: array
+          x-cli-name: target
+          description: 'Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured'
+          items: { type: string }
+        number: { type: integer, minimum: 1, maximum: 4, description: 'Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest' }
+        weight: { type: integer, minimum: 1, maximum: 100, description: Share of the connections this line gets where they are divided. Empty means 1 }
+    SdwanQuality:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        latencyMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: latency-ms, description: Longest time there and back in milliseconds }
+        jitterMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: jitter-ms, description: Largest variation of that time in milliseconds }
+        lossPercent: { type: integer, minimum: 1, maximum: 100, x-cli-name: loss-percent, description: Largest share of lost packets in percent }
+    SdwanSite:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        publicKey: { type: string, x-cli-name: public-key, description: Public key of the site. The command show sdwan there prints it }
+        networks:
+          type: array
+          x-cli-name: network
+          description: 'Networks at the site that the others can reach, such as 10.1.0.0/16'
+          items: { type: string }
+        hub: { type: integer, minimum: 1, maximum: 4, description: 'Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own' }
+        direct: { type: boolean, description: Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub }
+        lines:
+          type: array
+          x-cli-name: line
+          x-cli-key: number
+          description: Internet lines of the site
+          items: { $ref: '#/components/schemas/SdwanSiteLine' }
+    SdwanSiteLine:
+      type: object
+      required: [number]
+      properties:
+        number: { type: string, description: 'Number of the line, from 1 to 4' }
+        address: { type: string, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
+    SdwanStatus:
+      type: object
+      required: [lines, tunnels, choices]
+      properties:
+        publicKey: { type: string, description: Key that other sites need for this one }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/SdwanLineStatus' }
+        tunnels:
+          type: array
+          items: { $ref: '#/components/schemas/SdwanTunnelStatus' }
+        choices:
+          type: array
+          items: { $ref: '#/components/schemas/SdwanChoice' }
+        error: { type: string, description: Why the last change of lines could not be put in force }
+    SdwanMeasure:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [up, down, waiting, unmeasured] }
+        since: { type: string, format: date-time }
+        latencyMs: { type: number, format: double, description: Time there and back }
+        jitterMs: { type: number, format: double, description: Variation of that time }
+        lossPercent: { type: number, format: double, description: Lost packets of the last 60 }
+    SdwanLineStatus:
+      type: object
+      required: [name, interface, measure]
+      properties:
+        name: { type: string }
+        interface: { type: string }
+        measure: { $ref: '#/components/schemas/SdwanMeasure' }
+    SdwanTunnelStatus:
+      type: object
+      required: [site, line, remoteLine, interface, measure]
+      properties:
+        site: { type: string }
+        line: { type: string, description: Line of this firewall }
+        remoteLine: { type: integer, description: Number of the line of the other site }
+        interface: { type: string }
+        measure: { $ref: '#/components/schemas/SdwanMeasure' }
+    SdwanChoice:
+      type: object
+      required: [to, ways, goodEnough]
+      properties:
+        policyRoute: { type: string, description: Policy route that chose. Empty for all other traffic }
+        to: { type: string, description: Site or internet }
+        ways:
+          type: array
+          description: Lines in use. Empty means the traffic follows the routing table
+          items: { type: string }
+        goodEnough: { type: boolean, description: False when no line offers the quality that is asked for }
     Vrf:
       type: object
       required: [name, interfaces]
@@ -3238,8 +3896,10 @@ components:
             What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
             a configuration that could not be applied, service is a service that stopped, commit is a new
             configuration, sign-in is repeated failed sign-ins, storage is a disk that
-            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule] }
+            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+            threat is a device inside that tries to reach a dangerous address,
+            update is a newer version, or how a change to one ended
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, threat, update] }
         url:
           type: string
           format: password
@@ -3262,6 +3922,37 @@ components:
           format: password
           description: Password for the mail server. Reads return ******** and sending that back keeps the stored password
         disabled: { type: boolean, description: Turn off without deleting }
+    ThreatBlocking:
+      type: object
+      x-cli-name: threat-blocking
+      description: |
+        Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+        never blocked here
+      properties:
+        enabled: { type: boolean, description: Block the lists }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses
+          items: { type: string }
+        lists:
+          type: array
+          x-cli-name: list
+          x-ref: [addresses]
+          description: Address objects to block, such as feeds
+          items: { type: string }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: Address objects that are never blocked here, also when a list has them. Policies still decide about them
+          items: { type: string }
+        earlyDrop:
+          type: string
+          x-cli-name: early-drop
+          enum: [auto, 'off']
+          description: Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
     IpsMode:
       type: string
       enum: [detect, block]
@@ -3358,6 +4049,131 @@ components:
           default: ignore
           description: Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
         description: { type: string, description: Free text }
+    DnsFilter:
+      type: object
+      x-cli-name: dns-filter
+      description: DNS filtering for the zones with dns access. The screens of the filter change the same settings
+      properties:
+        enabled: { type: boolean, description: 'Filter names. While the filter is down, the firewall answers without it' }
+        intercept: { type: boolean, description: Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS }
+        answer:
+          type: string
+          enum: [no-address, no-such-name, refused]
+          default: no-address
+          description: Answer for a blocked name. Empty means no-address
+        allow:
+          type: array
+          description: Domains that are never blocked
+          items: { type: string }
+        safeSearch: { $ref: '#/components/schemas/SafeSearch' }
+        categories:
+          type: array
+          x-cli-name: category
+          x-cli-key: name
+          description: Kinds of sites to block
+          items: { $ref: '#/components/schemas/DnsCategory' }
+        lists:
+          type: array
+          x-cli-name: list
+          x-cli-key: name
+          description: Block and allow lists of your own
+          items: { $ref: '#/components/schemas/DnsList' }
+        groups:
+          type: array
+          x-cli-name: group
+          x-cli-key: name
+          description: Networks and devices with their own categories and lists in place of those for everyone
+          items: { $ref: '#/components/schemas/DnsGroup' }
+        rewrites:
+          type: array
+          x-cli-name: rewrite
+          x-cli-key: name
+          description: Names that get another answer
+          items: { $ref: '#/components/schemas/DnsRewrite' }
+        acceptTerms:
+          type: boolean
+          x-cli-name: accept-terms
+          description: Accept the terms of lists that are only free for non-commercial use. Some categories need it
+    SafeSearch:
+      type: object
+      x-cli-name: safe-search
+      description: Make search engines leave out explicit results
+      properties:
+        google: { type: boolean, description: Google }
+        bing: { type: boolean, description: Bing }
+        duckduckgo: { type: boolean, description: DuckDuckGo }
+        youtube:
+          type: string
+          enum: [moderate, strict]
+          description: YouTube. Empty means no restriction
+    DnsCategory:
+      type: object
+      required: [name, for]
+      properties:
+        name: { type: string, x-cli-values: [malware, phishing, ads-tracking, adult, gambling, social, crypto-mining, piracy, drugs, fake-news, dating, games], description: Kind of sites }
+        for:
+          type: string
+          enum: [everyone, groups]
+          default: everyone
+          description: Block it for everyone, or only for groups that name it
+        sources:
+          type: array
+          x-cli-name: source
+          description: Lists to use, by the names the filter gives them. Empty means its usual choice
+          items: { type: string }
+    DnsList:
+      type: object
+      required: [name, kind, url]
+      properties:
+        name: { type: string, description: Name of the list }
+        kind:
+          type: string
+          enum: [block, allow]
+          default: block
+          description: What to do with the names in it
+        url: { type: string, default: '', description: Web address of the list }
+        refreshMinutes: { type: integer, minimum: 5, maximum: 43200, x-cli-name: refresh-minutes, description: How often to download it. Empty means once a day }
+        disabled: { type: boolean, description: Turn off without deleting }
+    DnsGroup:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name of the group }
+        description: { type: string, description: Free text }
+        networks:
+          type: array
+          x-cli-name: network
+          description: Addresses and networks of its devices
+          items: { type: string }
+        categories:
+          type: array
+          x-cli-name: category
+          description: Categories to block for it. Only these count for its devices
+          items: { type: string }
+        lists:
+          type: array
+          x-cli-name: list
+          description: Your own lists that count for it. Only these count for its devices
+          items: { type: string }
+        allow:
+          type: array
+          description: 'Domains that are not blocked for it, besides those for everyone'
+          items: { type: string }
+        safeSearch: { $ref: '#/components/schemas/SafeSearch' }
+    DnsRewrite:
+      type: object
+      required: [name, domain, type, value]
+      properties:
+        name: { type: string, description: Name of this entry }
+        domain: { type: string, default: '', description: 'Name to answer, such as nas.example.com' }
+        type:
+          type: string
+          enum: [A, AAAA, CNAME]
+          default: A
+          description: Kind of answer
+        value: { type: string, default: '', description: Address or other name to answer with }
+        ttl: { type: integer, minimum: 0, maximum: 86400, description: Seconds that devices may remember it. Empty means 300 }
+        group: { type: string, description: Only for this group }
     Container:
       type: object
       required: [name, image, interface, address]
@@ -3494,6 +4310,56 @@ components:
         healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
         log: { type: boolean, description: Write a log entry for each request or connection }
+        protection: { $ref: '#/components/schemas/WebFirewallProtection' }
+    WebFirewall:
+      type: object
+      description: Looks for attacks in requests to published services. Each service chooses its own protection
+      properties:
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: 'What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow'
+    WebFirewallMode:
+      type: string
+      enum: [detect, block]
+      description: Detect only writes to the log what it would stop, block stops it
+    WebFirewallApp:
+      type: string
+      enum: [nextcloud, wordpress]
+      description: An application whose normal requests look like attacks, and that has ready-made exceptions
+    WebFirewallProtection:
+      type: object
+      description: 'Look for attacks in the requests, such as SQL injection, for https and http'
+      properties:
+        mode:
+          $ref: '#/components/schemas/WebFirewallMode'
+        level:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: 'How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1'
+        apps:
+          type: array
+          x-cli-name: app
+          description: Applications that run there, for their ready-made exceptions
+          items: { $ref: '#/components/schemas/WebFirewallApp' }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-cli-key: name
+          description: Normal requests that were taken for an attack
+          items: { $ref: '#/components/schemas/WebFirewallRuleException' }
+    WebFirewallRuleException:
+      type: object
+      description: What to leave alone. Each setting makes the exception smaller, and at least one is needed
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        rule: { type: integer, description: 'Number of the rule, from the log. Empty means every rule' }
+        field: { type: string, description: 'Only this parameter, cookie or header. Empty means the whole request' }
+        path: { type: string, description: 'Only requests below this path, such as /admin. Empty means all' }
     PublishedServer:
       type: object
       required: [name, address, port]
@@ -3524,7 +4390,7 @@ components:
         snmp: { $ref: '#/components/schemas/Snmp' }
     LogKind:
       type: string
-      enum: [policy, ips, system, audit, connection]
+      enum: [policy, ips, threat, web, system, audit, connection]
     LogServer:
       type: object
       required: [name, host, protocol]
@@ -3539,7 +4405,7 @@ components:
         kinds:
           type: array
           x-cli-name: kind
-          description: 'What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
+          description: 'What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
           items: { $ref: '#/components/schemas/LogKind' }
     FlowCollector:
       type: object

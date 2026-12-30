@@ -20,11 +20,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -32,12 +34,16 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
+	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
 
 var version = "development"
@@ -53,11 +59,19 @@ func main() {
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
 	tunnels := flag.Bool("tunnels", false, "with -services=false, manage VPN tunnels all the same")
 	rulesOnly := flag.Bool("rules-only", false, "load the firewall rules and exit")
+	check := flag.Bool("check", false, "say whether this version understands the configuration, and exit")
 	ports := flag.String("ports", "", "comma-separated network ports for the first configuration, instead of all")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
+		return
+	}
+	if *check {
+		if err := engine.CheckFile(*stateDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	first := func() model.Config {
@@ -90,6 +104,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
+	wan := sdwan.New(sys.Services || sys.Tunnels)
 	cen := central.New(o.state, version)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
@@ -97,8 +112,14 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
+	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
+	filter.Nft, filter.Placed = system.Nft, mods.Again
+	mods.Ready["dns-filter"] = filter.Ready
+	helper := assistant.New(o.state)
 	names := &classify.Names{}
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, names, cen, tele)
+	updates := update.NewManager(sys.Services)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, tele, helper, updates)
 	if err != nil {
 		return err
 	}
@@ -132,7 +153,14 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	decisions.OnAdd = tele.Event
 	decisions.App = names.Name
-	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption = mon, mods, signatures, decisions, ssh, decryption
+	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
+	s.UseFilter(filter)
+	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
+	defer s.Threats.Save()
+	decisions.Threat = s.Threats.Seen
+	helper.Attach(e)
+	s.UseAssistant(helper)
+	s.Updates = updates
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -180,14 +208,19 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
+	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
+	go filter.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
 	}
 	go certificates.Run(ctx)
+	go helper.Run(ctx)
+	go wan.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
+	go updates.Run(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue
@@ -214,7 +247,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 		}
 		c, _ := e.Running()
 		e.Identities().Set("vpn", m.Users(ctx, c))
-		m.Follow(ctx, c)
+		m.Follow(ctx, model.WithOverlay(c))
 		if time.Since(renewed) > 24*time.Hour && slices.ContainsFunc(c.Interfaces, model.ForUsers) {
 			e.Reapply(ctx)
 			renewed = time.Now()

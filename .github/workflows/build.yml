@@ -2,12 +2,13 @@ name: Build
 on:
   push:
     branches: [main] # every other branch is built through its pull request
+    tags: ['[0-9]*'] # such as 0.2.0, published as the release that firewalls find
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 env:
-  VERSION: 0.1.0~build${{ github.run_number }}
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('0.1.0~build{0}', github.run_number) }}
 
 jobs:
   check:
@@ -22,7 +23,7 @@ jobs:
       - run: make web test
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh
+      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/cloudflared-net packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
 
@@ -35,7 +36,7 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: |
-          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt
+          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-webfirewall
           gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
@@ -91,7 +92,19 @@ jobs:
         with: { go-version-file: go.mod }
       - uses: actions/download-artifact@v8
         with: { name: web, path: web/dist }
+      # Only what is built from main gets the key that installed firewalls trust.
+      # Other builds sign with a key that nobody keeps.
+      - name: Key for updates
+        env:
+          KEY: ${{ github.event_name != 'pull_request' && secrets.UPDATE_KEY || '' }}
+        run: |
+          mkdir -p build
+          CGO_ENABLED=0 go build -o build/ngfw-update ./cmd/ngfw-update
+          if [ -n "$KEY" ]; then (umask 077; echo "$KEY" > build/update.key); else build/ngfw-update key build/update.key; fi
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
+      # Compiling the DNS filter takes long, and changes rarely.
+      - uses: actions/cache@v5
+        with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
       - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
       - name: Build the ISO
         run: |
@@ -99,12 +112,21 @@ jobs:
             apt-get update -q &&
             apt-get install -y -q --no-install-recommends apt-utils ca-certificates curl debian-keyring gpgv xorriso &&
             iso/build.sh $VERSION"
+      - name: Build the update, and others to test with
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src debian:trixie sh -c "
+            apt-get update -q &&
+            apt-get install -y -q --no-install-recommends apt-utils ca-certificates &&
+            iso/build-update.sh $VERSION &&
+            test/iso/updates.sh $VERSION"
+          sudo rm -f build/update.key
       - uses: actions/upload-artifact@v7
         with:
           name: ng-firewall-${{ matrix.arch }}
           path: |
             build/*.iso
             build/*.iso.sha256
+            build/ng-firewall-*.update
             build/*.deb
           compression-level: 0
           retention-days: 14
@@ -115,10 +137,27 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils
-          sudo python3 test/iso/run.py build/*.iso --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
+          sudo python3 test/iso/run.py build/*.iso --updates build --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
       - name: Console of the virtual machine
         if: failure() || cancelled()
         run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }
+
+  # Firewalls look for the file without a version in its name.
+  release:
+    if: github.ref_type == 'tag'
+    needs: [check, traffic, operator, iso]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNED: ${{ secrets.UPDATE_KEY != '' }}
+    steps:
+      - run: '"$SIGNED" || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }'
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'ng-firewall-*', merge-multiple: true, path: files }
+      - run: |
+          for arch in amd64 arm64; do cp files/ng-firewall-*-"$arch".update "files/ng-firewall-$arch.update"; done
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes files/*.iso files/*.iso.sha256 files/ng-firewall-amd64.update files/ng-firewall-arm64.update

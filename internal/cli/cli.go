@@ -29,6 +29,7 @@ type CLI struct {
 	ReadPassword func(prompt string) (string, error)
 	configuring  bool
 	draft        *api.Draft
+	conversation string // with the assistant, where the last one is not meant
 	cached       conf.Tree
 	// typed returns a channel that closes when the user presses Enter. It is
 	// only set on a terminal, and whoever calls it has to wait for the channel.
@@ -194,20 +195,14 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 	case "capture":
 		return c.capture(ctx, ws[1:])
 	case "update":
-		if _, err := conf.Pick(arg(ws, 1), []string{"signatures"}); err != nil {
-			return errors.New("use: update signatures")
-		}
-		r, err := c.Client.UpdateSignatures(ctx)
-		if err := read(r, err, nil); err != nil {
-			return err
-		}
-		fmt.Fprintln(c.Out, "The download has started. See the result with: show ips")
-		return nil
+		return c.update(ctx, ws[1:])
 	case "renew":
 		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
 			return errors.New("use: renew certificate <name>")
 		}
 		return c.renew(ctx, ws[2])
+	case "assistant":
+		return c.assistant(ctx, ws[1:])
 	case "confirm":
 		return c.confirm(ctx)
 	case "password":
@@ -314,6 +309,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
 			}
 		})
+	case "sdwan":
+		return c.showSdwan(ctx)
 	case "telemetry":
 		return c.telemetry(ctx)
 	case "monitors":
@@ -422,12 +419,22 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		})
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "threats":
+		return c.showThreats(ctx)
+	case "threat-feeds":
+		return c.showThreatFeeds(ctx)
 	case "ips":
 		return c.showIps(ctx)
+	case "dns-filter":
+		return c.showDnsFilter(ctx)
 	case "decryption":
 		return c.showDecryption(ctx)
+	case "web-firewall":
+		return c.showWebFirewall(ctx)
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
+	case "updates":
+		return c.showUpdates(ctx)
 	case "modules":
 		return c.showModules(ctx)
 	case "containers":
@@ -444,6 +451,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Address, l.Mac, or(l.Hostname, "-"), stamp(l.Expires))
 			}
 		})
+	case "assistant":
+		return c.showAssistant(ctx, arg(ws, 1))
 	case "connections":
 		return c.showConnections(ctx, ws[1:])
 	case "traffic":

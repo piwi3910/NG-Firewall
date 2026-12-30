@@ -1,0 +1,76 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+func (c *CLI) showSdwan(ctx context.Context) error {
+	var s api.SdwanStatus
+	r, err := c.Client.GetSdwanStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	if s.PublicKey != nil {
+		fmt.Fprintf(c.Out, "Public key of this site: %s\n", *s.PublicKey)
+	}
+	if s.Error != nil {
+		fmt.Fprintf(c.Out, "PROBLEM: %s\n", *s.Error)
+	}
+	if len(s.Lines) == 0 {
+		fmt.Fprintln(c.Out, "No lines. Add one with: set sdwan line <name> interface <interface>")
+		return nil
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "LINE\tSTATE\tLATENCY\tJITTER\tLOSS\tSINCE")
+		for _, l := range s.Lines {
+			fmt.Fprintf(w, "%s\t%s\n", l.Name, measure(l.Measure))
+		}
+	})
+	if len(s.Tunnels) > 0 {
+		fmt.Fprintln(c.Out)
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "SITE\tLINE\tTHEIR LINE\tSTATE\tLATENCY\tJITTER\tLOSS\tSINCE")
+			for _, t := range s.Tunnels {
+				fmt.Fprintf(w, "%s\t%s\t%d\t%s\n", t.Site, t.Line, t.RemoteLine, measure(t.Measure))
+			}
+		})
+	}
+	if len(s.Choices) > 0 {
+		fmt.Fprintln(c.Out)
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "POLICY ROUTE\tTO\tUSES\tQUALITY")
+			for _, x := range s.Choices {
+				uses, quality := strings.Join(x.Ways, ", "), "good enough"
+				if uses == "" {
+					uses, quality = "nothing, not reachable", "-"
+					if x.To == "internet" {
+						uses = "the routing table"
+					}
+				} else if !x.GoodEnough {
+					quality = "NOT MET"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", or(x.PolicyRoute, "(others)"), x.To, uses, quality)
+			}
+		})
+	}
+	return nil
+}
+
+func measure(m api.SdwanMeasure) string {
+	number := func(v *float64, unit string) string {
+		if v == nil {
+			return "-"
+		}
+		return fmt.Sprintf("%.1f %s", *v, unit)
+	}
+	since := "-"
+	if m.Since != nil {
+		since = stamp(*m.Since)
+	}
+	return strings.Join([]string{string(m.State), number(m.LatencyMs, "ms"), number(m.JitterMs, "ms"), number(m.LossPercent, "%"), since}, "\t")
+}

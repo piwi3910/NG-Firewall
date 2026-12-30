@@ -22,5 +22,5 @@ chmod +x "$work/inside"
 kvm=(); [ -w /dev/kvm ] || kvm=(--disable-kvm "--qemu-opts='-cpu max'") # Suricata needs more than the default processor
 uname -r; echo "testing on $kernel"
 # virtme-ng needs a terminal.
-script -qec "vng -r $kernel ${kvm[*]} --cpus $(nproc) --memory 4G --user root --rw --exec '$work/inside'" /dev/null | tr -d '\r'
+script -qec "vng -r $kernel ${kvm[*]} --cpus $(nproc) --memory 4G --user root --rw --exec '$work/inside'" /dev/null | stdbuf -oL tr -d '\r'
 exit "$(cat "$work/code" 2>/dev/null || echo 1)"

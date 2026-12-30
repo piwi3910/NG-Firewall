@@ -12,6 +12,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
 
 const (
@@ -173,6 +174,8 @@ resolvers firewall
 	for _, s := range services {
 		h.backend(s)
 	}
+	h.inspection()
+	webFirewall(r, c)
 	files := []string{ProxyFile}
 	r.Files[ProxyFile] = File{Content: h.String(), Mode: 0o644}
 	for _, o := range proxySources(c) {
@@ -365,7 +368,7 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		h.line("    http-request redirect location https://%%[var(txn.host)]%s%%[capture.req.uri] code 301 if { var(txn.svc) -m str %s }%s", port, s.Name, challenge)
 	}
 	// What a client says about itself is not to be believed.
-	for _, n := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Port", "X-Real-IP"} {
+	for _, n := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Port", "X-Real-IP", webfirewall.HeaderService, webfirewall.HeaderSource} {
 		h.line("    http-request del-header %s", n)
 	}
 	proto := "http"
@@ -379,6 +382,7 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 	if challenge != "" {
 		h.line("    use_backend challenge if challenge")
 	}
+	h.inspect(l.Services)
 	h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
 }
 

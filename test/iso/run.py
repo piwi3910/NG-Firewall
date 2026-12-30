@@ -10,6 +10,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("iso")
 ap.add_argument("--work", default="build/iso-test")
 ap.add_argument("--install-minutes", type=int, default=30)
+ap.add_argument("--updates", help="directory with the files of updates.sh")
 ap.add_argument("--quiet-minutes", type=int, default=5)
 args = ap.parse_args()
 arm = platform.machine() == "aarch64"
@@ -31,7 +32,7 @@ def qemu(*extra, wan=True):
     if not os.path.exists(W("vars.fd")):
         shutil.copy(vars_, W("vars.fd"))
     cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35",
-           "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "2048", "-display", "none",
+           "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "3072", "-display", "none",
            "-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}",
            "-drive", f"file={W('disk.qcow2')},if=virtio",
            "-netdev", "user,id=wan" + ("" if wan else ",restrict=on"), "-device", "virtio-net-pci,netdev=wan,addr=10",
@@ -135,8 +136,8 @@ def pings(address):
 
 
 def modules(con, token):
-    """Intrusion prevention and a container of the user start on demand, leave
-    the network of the firewall alone, and go away completely."""
+    """Intrusion prevention, the DNS filter and a container of the user start on
+    demand, leave the network of the firewall alone, and go away completely."""
     state = lambda: {m["name"]: m for m in api("GET", "/status/modules", token=token)}
     assert {m["state"] for m in state().values()} == {"off"}, state()
     code, out = con.run("pgrep -f 'k3s|containerd'")
@@ -148,9 +149,15 @@ def modules(con, token):
         c["zones"].append({"name": "apps", "interfaces": ["ctr0"]})
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
+        c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
         c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:1", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
+    os.makedirs(W("list"), exist_ok=True)
+    with open(W("list/list.txt"), "w") as f:
+        f.write("ads.example\n")
+    lists = subprocess.Popen([sys.executable, "-m", "http.server", "8099", "-b", "192.168.1.2", "-d", W("list")], stderr=subprocess.DEVNULL)
+    name = lambda n: subprocess.run(["dig", "+short", "+time=2", "+tries=1", "@192.168.1.1", n], capture_output=True, text=True).stdout.strip()
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
     code, out = con.run("systemctl is-active ngfw-apps && cat /proc/net/netfilter/nfnetlink_queue")
@@ -162,9 +169,13 @@ def modules(con, token):
         wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
+        wait("a blocked name", lambda: name("ads.example") == "0.0.0.0", 120)
+        assert api("GET", "/status/dns-filter", token=token)["filtering"]
+        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
+        assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
     except RuntimeError:
-        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token))
+        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token))
         con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
         con.run("journalctl -u ngfw-platform -u ngfwd -n 40 --no-pager -o cat | cut -c1-300")
         raise
@@ -196,18 +207,24 @@ def modules(con, token):
     assert api("GET", "/decryption/authority")["name"].startswith("NG Firewall"), "the certificate needs a sign-in"
     assert pings("192.168.50.10"), "decryption stops other traffic"
 
+    # The engine alone goes on filtering. Without it, names still work.
+    lists.terminate()
     con.run("systemctl stop ngfw-platform")
+    assert name("ads.example") == "0.0.0.0", "the filter stops together with Kubernetes"
+    con.run("pkill -9 nexora-engine")
+    wait("answers without the filter", lambda: not api("GET", "/status/dns-filter", token=token)["filtering"], 20)
+    assert name("ads.example") != "0.0.0.0" and name("dns-filter.ngfw.internal"), "no answers without the filter"
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
     con.run("systemctl start ngfw-platform")
 
     def off(c):
-        c["containers"] = c["ips"] = c["decryption"] = None
+        c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = None
         c["policies"][0].update(ips=None, decrypt=None)
         c["system"]["identifyApps"] = None
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.
-    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|postgres'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
     assert took < 5, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
@@ -220,6 +237,82 @@ def modules(con, token):
     change(token, on_again)
     change(token, lambda c: c["zones"].append({"name": "after-fault"}))
     wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
+
+
+def install_update(name, token):
+    """Uploads an update and restarts into it. Returns once a system is up that
+    is not on trial, with a new session."""
+    print(f"update: {name}", flush=True)
+    before = api("GET", "/status/updates", token=token)
+    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
+                          "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
+    assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
+    start = time.time()
+    api("POST", "/updates/install", {"source": "uploaded", "restart": True}, token)
+    lost = 0
+    while True:
+        # Traffic goes on during the installation.
+        lost += not subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0
+        try:
+            job = api("GET", "/status/updates", token=token).get("job") or {}
+        except (OSError, http.client.HTTPException):
+            break  # it restarts
+        assert not job.get("error"), job
+        if job.get("step") == "restarting":
+            break
+        assert time.time() - start < 1200 * SLOW, "the installation does not end"
+        time.sleep(1)
+    print(f"installed in {time.time() - start:.0f} seconds, {lost} pings lost", flush=True)
+    assert lost <= 1, "traffic stops during the installation"
+    return settled(before.get("last"))
+
+
+def settled(last):
+    start = time.time()
+
+    def done():
+        t = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
+        s = api("GET", "/status/updates", token=t)
+        return (t, s) if s.get("last") != last else None
+    t, s = wait("the end of the trial", done, 900)
+    print(f"decided after {time.time() - start:.0f} seconds: {s['last']}", flush=True)
+    return t, s
+
+
+def updates(con, token):
+    """Updates that work stay, the others are undone without anybody's help."""
+    zones = lambda t: [z["name"] for z in api("GET", "/config/running", token=t)["zones"]]
+    state = lambda s: {x["state"]: x["version"] for x in s["systems"]}
+    s = api("GET", "/status/updates", token=token)
+    assert s["supported"] and [x["state"] for x in s["systems"]] == ["running"], s
+    first = state(s)["running"]
+    con.run(f"echo {240 if SLOW == 1 else 3600} >/etc/ngfw/trial-seconds")
+    if SLOW == 1:
+        change(token, lambda c: c["zones"].append({"name": "before-update"}))
+        for name, reason in (("a.broken", "control service"), ("b.hanging", "hung")):
+            token, s = install_update(name, token)
+            assert s["last"]["undone"] and reason in s["last"]["reason"] and state(s) == {"running": first, "failed": f"{first}+{name}"}, s
+            assert "before-update" in zones(token), "the configuration is gone"
+            assert not api("GET", "/status", token=token).get("fault")
+    token, s = install_update("c.good", token)
+    assert not s["last"]["undone"] and state(s) == {"running": first + "+c.good", "previous": first}, s
+    con.login()
+    code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS /; findmnt -no OPTIONS /var/log; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
+    print(out, flush=True)
+    assert "c.good" in out and "subvol=/@log" in out
+    if SLOW > 1:
+        return token
+    # The watchdog of the trial must have stopped.
+    time.sleep(max(0, 260 - float(con.run("cut -d' ' -f1 /proc/uptime")[1].split()[0])))
+    assert api("GET", "/status", token=token)["softwareVersion"] == first, "the package has another program inside"
+    # By hand there is a way back, which keeps newer changes.
+    change(token, lambda c: c["zones"].append({"name": "after-update"}))
+    back = next(x["name"] for x in s["systems"] if x["state"] == "previous")
+    api("POST", "/updates/start", {"system": back}, token)
+    token, s = settled(s["last"])
+    assert not s["last"]["undone"] and state(s) == {"running": first, "previous": first + "+c.good"}, s
+    assert {"before-update", "after-update"} <= set(zones(token)), zones(token)
+    return token
 
 
 def on_again(c):
@@ -285,17 +378,23 @@ def main():
 
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)
-        draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
+        draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "protection": {"mode": "block"}, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
-        web = lambda: subprocess.run(["curl", "-s", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "http://192.168.1.1:8081/"], capture_output=True, text=True).stdout
+        web = lambda path="": subprocess.run(["curl", "-s", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "http://192.168.1.1:8081/" + path], capture_output=True, text=True).stdout
         wait("the proxy", lambda: web() == "503", 60)
+        try:
+            wait("the web application firewall", lambda: web("?file=../../etc/passwd") == "403", 60)
+        except RuntimeError:
+            con.run("systemctl status ngfw-webfirewall --no-pager; journalctl -u ngfw-webfirewall -n 20 --no-pager -o cat")
+            raise
+        print(con.run("systemctl show -p MemoryCurrent ngfw-webfirewall")[1], flush=True)
         code, out = con.run("systemctl is-enabled haproxy")
         assert code != 0, "Debian's own haproxy.service would start too: " + out
 
         code, out = con.run("systemctl --failed --no-legend --plain")
         assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
-        for unit in ("ngfw-dnsmasq", "ngfw-proxy", "chrony", "systemd-networkd", "ssh"):
+        for unit in ("ngfw-dnsmasq", "ngfw-proxy", "ngfw-webfirewall", "chrony", "systemd-networkd", "ssh"):
             code, out = con.run(f"systemctl is-active {unit}")
             assert code == 0, unit + ": " + out
         code, out = con.run("nft list flowtables | grep -c devices")
@@ -402,6 +501,8 @@ def main():
         assert code != 0, "Kubernetes still works, so this tests nothing"
         assert not api("GET", "/status", token=token).get("fault")
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
+        if args.updates:
+            updates(con, token)
         print("PASS", flush=True)
     except Exception:
         if Console.last and vm.poll() is None:

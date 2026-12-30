@@ -143,3 +143,34 @@ func mustRange(s string) ipset.Range {
 	}
 	return r
 }
+
+func TestProtectedServicesAreInspected(t *testing.T) {
+	block := api.WebFirewallModeBlock
+	shop := api.PublishedService{Name: "shop", From: []string{"outside"}, Mode: "https", Port: 443, Certificate: model.Ptr("web"), HostNames: &[]string{"shop.example.com"},
+		RedirectHttp: model.Ptr(true), Protection: &api.WebFirewallProtection{Mode: &block}, Servers: server("10.0.0.1")}
+	c := publishing(shop, api.PublishedService{Name: "open", From: []string{"outside"}, Mode: "https", Port: 443, Certificate: model.Ptr("web"), HostNames: &[]string{"open.example.com"}, Servers: server("10.0.0.2")})
+	text := accepted(t, c)
+	for _, want := range []string{"use_backend inspect if { var(txn.svc) -m str shop }", "server without 127.0.0.1:28005 backup", "http-request del-header X-Ngfw-Source\n    option"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q is missing in\n%s", want, text)
+		}
+	}
+	deny := api.WebFirewallOnFailureDeny
+	c.WebFirewall = &api.WebFirewall{OnFailure: &deny}
+	if strings.Contains(accepted(t, c), "server without") {
+		t.Error("requests go around the inspection")
+	}
+	r := Rendered{Files: map[string]File{}}
+	proxy(&r, c, contents)
+	if len(r.Units) != 2 || r.Units[0].Name != WebFirewallUnit || !strings.Contains(r.Files[WebFirewallFile].Content, `"level": 1`) {
+		t.Errorf("units: %+v", r.Units)
+	}
+
+	shop.Protection.Mode = nil
+	c.PublishedServices = &[]api.PublishedService{shop}
+	r = Rendered{Files: map[string]File{}}
+	proxy(&r, c, contents)
+	if _, ok := r.Files[WebFirewallFile]; ok || len(r.Units) != 1 || strings.Contains(r.Files[ProxyFile].Content, "inspect") {
+		t.Error("the inspection runs for nothing")
+	}
+}

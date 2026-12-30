@@ -6,10 +6,10 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, IPv6
-prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols,
+prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
 DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
-a reverse proxy with automatic certificates, policies by app, intrusion prevention and
+a reverse proxy with automatic certificates and a web application firewall, policies by app, intrusion prevention and
 containers. Do not rely on it to protect a network yet.
 
 ## Try it
@@ -19,7 +19,7 @@ ISO for both processors. Write it to a USB stick or start a virtual machine with
 it. **It erases the disk you choose.** Installing needs no internet.
 
 1. The machine needs UEFI or BIOS (amd64), two network ports, 2 GB of memory and
-   an 8 GB disk.
+   an 8 GB disk. Installing updates needs a 16 GB disk.
 2. The first port faces the internet and uses DHCP. The second serves
    192.168.1.0/24. With one port, that port is the inside.
 3. After the restart the screen shows the address of the web interface and a
@@ -56,6 +56,58 @@ fw# set vrf lab interface eth3
 - **Tunnels** (`gre`, `ipip`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
   DNS or time.
+
+## SD-WAN
+
+Several internet lines work as one, and sites are connected over whichever line
+is best at the moment. All of it runs on each firewall by itself: if a hub or the
+server for central management is down, everything that does not have to pass
+through it goes on.
+
+```
+fw# set sdwan line fiber interface pppoe0 number 1 target 9.9.9.9
+fw# set sdwan line lte interface wwan0 number 2 target 1.1.1.1
+fw# set sdwan default-line fiber
+fw# set sdwan default-line lte
+fw# set sdwan quality voice latency-ms 150 jitter-ms 30 loss-percent 2
+fw# set route-policy calls from inside service sip line fiber quality voice
+fw# set route-policy calls line lte
+```
+
+- Each line is measured twice a second. After five lost measurements it is down,
+  and new connections take the next one. `show sdwan` shows the delay, its
+  variation, the loss and what is in use.
+- A policy route takes the first of its lines that is good enough for its
+  `quality`. `prefer` can choose the shortest delay, the steadiest or the least
+  loss instead, or `share` the connections by the `weight` of the lines.
+- Connections to the internet break when they change the line, because the
+  address changes. Those between sites go on.
+
+To connect sites, give every firewall the same list of them. It holds no secrets.
+
+```
+fw# set sdwan name warehouse zone sites
+fw# set sdwan site office hub 1 public-key ... network 10.1.0.0/16
+fw# set sdwan site office line 1 address office.example.com
+fw# set sdwan site warehouse public-key ... network 10.2.0.0/16
+fw# set sdwan site warehouse line 1
+fw# set policy to-sites from inside to sites action allow
+```
+
+- With central management, put the list of sites in a shared configuration. The
+  button "Collect from the firewalls" on its SD-WAN page fills it, and gives the
+  server the same list. Mark the hubs and check the addresses afterwards.
+- Each firewall makes its key at the first commit with a name. `show sdwan`
+  prints the public one.
+- All sites connect to the hubs over every pair of lines, with WireGuard. A site
+  behind the address translation of a provider needs no address of its own. Sites
+  with `direct` also connect to each other.
+- A second hub takes over when the first cannot be reached. Policies at the hub
+  decide what may pass from site to site.
+- `site office` in a policy route sends traffic to the internet through that hub.
+- Limits: four lines for each site and four hubs. No VRFs. What a policy
+  route sends into a tunnel does not use the fast path. IPv6 connections to the internet change to another
+  provider only with `strict`, because their addresses belong to one provider.
 
 ## Users and sign-in
 
@@ -95,6 +147,41 @@ Somebody from outside can sign in when the configuration has a user for them
 (same mail address, or for LDAP and RADIUS the same name and no password), or a
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
+
+## Assistant
+
+An outside language model can explain the firewall, look for problems in the
+configuration and the logs, and propose fixes. It is off until you turn it on.
+It needs a key for the Claude API, which you pay for:
+
+```
+fw# set assistant enabled api-key <key>
+fw# commit
+fw> assistant check
+fw> assistant ask "Why can the TV not reach the NAS?"
+fw> assistant apply 1
+fw> confirm
+```
+
+- **It only reads.** A fix is a proposal until an administrator applies it. The
+  list of changes and the warnings come from the firewall, not from the model, and
+  applying does exactly that or nothing. Unless you say otherwise, it goes back by
+  itself when nobody confirms it within 5 minutes.
+- **It cannot be talked into more.** Outsiders can write text into logs and host
+  names to mislead it. So it has no function that changes something, and a proposal
+  about users, groups, devices, sign-in, secrets, webhooks, decryption, containers,
+  telemetry, the SSH bastion, central management or the assistant itself is refused. A
+  misled model can still propose something unwise, so read the changes.
+- **What leaves the firewall:** your questions and the parts of the configuration,
+  status and logs that it asks for, each listed in the conversation. That includes
+  addresses and names. Stored passwords and keys are replaced first, and so is what
+  looks like one in a log. `without-logs` keeps the logs and the audit record here.
+- `check-hours 24` looks for problems every day and reports an event when it finds
+  some. `daily-tokens` limits the cost.
+
+Only administrators can use it. Conversations are kept in memory and are gone
+after a restart. It works with one Claude model at a time, `claude-opus-5-6` unless
+you set another.
 
 ## Central management
 
@@ -182,6 +269,38 @@ account on the server, or set a password for the server instead. Then:
 - The firewall itself connects to the servers, so policies between zones do not
   apply to that part. The users of each server decide.
 
+## DNS filtering
+
+Blocks the names of advertising, malware and other sites for every device that
+asks the firewall, so for all zones with `dns` access. It is off until you turn
+it on, and uses nothing until then.
+
+```
+fw# set dns-filter enabled
+fw# set dns-filter category malware for everyone
+fw# set dns-filter list mine url https://example.com/names.txt
+fw# set dns-filter group kids network 192.168.1.32/28 category adult
+fw# commit
+fw# exit
+fw> show dns-filter
+```
+
+- It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Its screens
+  are on the DNS filtering page, with the questions of each device. They need no
+  sign-in of their own.
+- A change in those screens works at once and is saved in the configuration as
+  its own version. A draft that somebody works on keeps its other changes. The
+  screens wait while a commit is not confirmed. What a central server manages
+  goes back at once when somebody changes it there.
+- While the filter does not answer, devices get answers without it within a few
+  seconds. The filter does not need Kubernetes to go on.
+- Local names, forwarders and encrypted DNS work the same with and without it.
+- `set dns-filter intercept` also catches devices that ask another DNS server.
+  It cannot catch encrypted DNS, such as in some browsers.
+- Some lists are only free for non-commercial use. Categories that use them need
+  `set dns-filter accept-terms`.
+- It keeps the last 50,000 questions in memory, not on disk.
+
 ## Kubernetes
 
 The [operator](operator/README.md) runs in your own cluster and fills dynamic
@@ -197,11 +316,15 @@ can use them.
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
+| SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
 | Signatures of intrusion prevention | `internal/ips` |
+| DNS filter: its settings, screens and health | `internal/dnsfilter` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
+| Updates, and which system starts | `internal/update`, `cmd/ngfw-update` |
 | Web interface | `web` |
 | Kubernetes operator | `operator` |
 | Debian package and ISO | `packaging`, `iso` |
@@ -286,6 +409,41 @@ The list is in `internal/apps`. The domains come from
 [domain-list-community](https://github.com/v2fly/domain-list-community) (MIT). To
 bring them up to date, run `internal/apps/update.sh`.
 
+## Threat blocking
+
+Drops traffic from and to addresses on lists of attackers and criminals, before
+any policy looks at it. It is off until you choose lists:
+
+```
+fw# set address drop type feed catalog spamhaus-drop
+fw# set address attackers type feed catalog dshield
+fw# set threat-blocking enabled zone outside list drop list attackers
+fw# commit
+fw> show threats
+fw> show log threat
+```
+
+- `show threat-feeds` describes the ready-made lists, who makes them and their
+  terms. The firewall downloads them from their makers, not more often than they
+  allow. Any other list with one address per line works too, with `url` instead of
+  `catalog`, and so do dynamic objects.
+- A list is an address object, so policies can use it as well. `tor-exits` is
+  meant for that: it is not dangerous as such.
+- Senders are judged in the zones you name, where the internet comes in.
+  Elsewhere the destination counts. A device inside that tries to reach a listed
+  address shows up in `show threats` and raises an alert, because it may be
+  infected.
+- Private addresses are never blocked here, whatever a list says. Use
+  `exception` for other addresses to leave alone.
+- When a list gains an address, connections with it end.
+- The driver of the network card drops listed senders before the kernel spends
+  time on them (XDP), if the driver can and everything on that port is in the
+  zones you named. Otherwise the firewall rules do it. `show threats` tells
+  which. A card may lose its link for a moment when this starts.
+  `set threat-blocking early-drop off` avoids the driver.
+- Each sender and each pair of device and destination is logged once a minute at
+  most. The counts have every packet.
+
 ## Intrusion prevention, modules and containers
 
 Each policy that allows traffic can also look for attacks in it. `detect` raises
@@ -369,6 +527,47 @@ decrypted connections, and source NAT rules with a `from` zone do not apply to t
 connection to an exception is recognised by the name that the client asks for,
 which a malicious program can make up.
 
+## Web application firewall
+
+Services published through the reverse proxy can be protected against attacks in the
+requests themselves, such as SQL injection, scripts, reading files and known holes like
+Log4Shell. It needs no policy and no module, and works for `https` and `http` services:
+
+```
+fw# set published-service shop protection mode detect
+fw# commit
+fw> show log web
+fw> show web-firewall
+```
+
+Start with `detect`, which only writes to the log what it would stop. Add an exception
+for each normal request that shows up, then change to `block`:
+
+```
+fw# set published-service shop protection exception editor field content path /admin
+fw# set published-service shop protection mode block
+```
+
+- The page Web firewall lists what was found, with a button that fills in the exception.
+  An exception can name a `rule`, a `field` and a `path`. The more it names, the smaller it is.
+- `protection app nextcloud` and `app wordpress` leave alone what is normal for them.
+- `protection level 2` to `4` finds more, and also stops more normal requests.
+- A visitor whose request is stopped sees a reference. Search the log for it.
+- The log has the name of a parameter, cookie or header, never its value, because that can be a
+  password. The same finding from the same address is logged once in ten seconds.
+- While the inspection starts or is down, requests pass. `set web-firewall on-failure deny`
+  refuses them instead.
+
+It reads the first megabyte of a body. A longer form or document is refused (rule 10001), and of
+a longer upload only the beginning is inspected. Pictures, video and `application/octet-stream` are not read,
+and neither are the answers of your servers or what goes through a WebSocket. It makes known attacks harder. It
+does not replace updates of the application.
+
+The inspection is [OWASP Coraza](https://coraza.io) with the
+[OWASP Core Rule Set](https://coreruleset.org), both under the Apache License 2.0. New rules
+come with updates of the firewall. While no service uses it, nothing of it runs. In our tests it took about
+45 MB of memory, 4 MB more for each further service, and 1 millisecond of a processor for a normal request.
+
 ## Telemetry
 
 The firewall can tell your monitoring tools what it does. Each of these is off
@@ -386,7 +585,7 @@ fw> show telemetry
 - **Log servers** get syslog (RFC 5424) with fields such as
   `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is
   known. The kinds are `policy`
-  for policies that log, `ips`, `system`, `audit` and `connection`, an entry with
+  for policies that log, `ips`, `threat`, `web`, `system`, `audit` and `connection`, an entry with
   the traffic of each connection when it ends. The last is only sent when asked for.
 - **Flow collectors** get IPFIX over UDP, with the interfaces, the bytes on the
   fast path and the addresses before and after NAT. A connection that goes on is
@@ -400,6 +599,45 @@ fw> show telemetry
 
 A destination that is away never slows the firewall down. Entries wait in memory,
 up to a limit, and `show telemetry` counts what was lost.
+
+## Updates
+
+An update is one signed file with our packages, the kernel and everything else of
+Debian that a firewall has. Upload it on the page Updates, or let the firewall find
+the latest release. It looks once a day and installs nothing without you:
+
+```
+fw> update check
+fw> update install                    # what was found online
+fw> update install /root/new.update   # or a file, which needs no internet
+fw> show updates
+fw> update start 0.2.0                # restart into it
+```
+
+The new version is installed in a copy of the system, so the running one is not
+touched and traffic goes on. After the restart, the new version is on trial. It
+stays once everything that worked before works again: the control service, the web
+interface, the configuration, interfaces with their addresses, services and
+modules. Otherwise the firewall restarts again after at most 10 minutes, and the
+old version is back with its configuration. A new version that hangs is restarted
+by a watchdog after 15 minutes. If it hangs before Linux itself runs, switch the
+machine off and on, and the old version starts.
+
+The version before stays on the disk. Go back to it with `update start`, or choose
+it in the boot menu. It uses the configuration of today, or the one it had last if
+it cannot read that. Logs, recordings and the data of containers are shared by all
+versions. The root password and other changes made by hand in `/etc` belong to one
+version.
+
+A slow machine can get more time: write the seconds for a trial to
+`/etc/ngfw/trial-seconds`. Kernel arguments go in `/etc/ngfw/cmdline`, followed by
+`/usr/lib/ngfw/ngfw-update entry`.
+
+Pushing a tag such as `0.2.0` publishes a release, once all tests passed. Releases
+and builds from `main` are signed with the repository secret `UPDATE_KEY`, made with
+`ngfw-update key`. A firewall accepts the key of the build it was installed from, so
+losing that key means installing from an ISO again. Other builds use a key that
+nobody keeps.
 
 ## Development
 

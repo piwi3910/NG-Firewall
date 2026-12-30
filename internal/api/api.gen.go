@@ -46,6 +46,30 @@ func (e ActionType) Valid() bool {
 	}
 }
 
+// Defines values for AddressCatalog.
+const (
+	AddressCatalogDshield      AddressCatalog = "dshield"
+	AddressCatalogIpsum        AddressCatalog = "ipsum"
+	AddressCatalogSpamhausDrop AddressCatalog = "spamhaus-drop"
+	AddressCatalogTorExits     AddressCatalog = "tor-exits"
+)
+
+// Valid indicates whether the value is a known member of the AddressCatalog enum.
+func (e AddressCatalog) Valid() bool {
+	switch e {
+	case AddressCatalogDshield:
+		return true
+	case AddressCatalogIpsum:
+		return true
+	case AddressCatalogSpamhausDrop:
+		return true
+	case AddressCatalogTorExits:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddressType.
 const (
 	AddressTypeDns     AddressType = "dns"
@@ -83,6 +107,8 @@ const (
 	AlertTargetEventsService  AlertTargetEvents = "service"
 	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
 	AlertTargetEventsStorage  AlertTargetEvents = "storage"
+	AlertTargetEventsThreat   AlertTargetEvents = "threat"
+	AlertTargetEventsUpdate   AlertTargetEvents = "update"
 )
 
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
@@ -103,6 +129,10 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsSignIn:
 		return true
 	case AlertTargetEventsStorage:
+		return true
+	case AlertTargetEventsThreat:
+		return true
+	case AlertTargetEventsUpdate:
 		return true
 	default:
 		return false
@@ -298,6 +328,57 @@ func (e ChangeKind) Valid() bool {
 	}
 }
 
+// Defines values for ConversationEntryKind.
+const (
+	ConversationEntryKindAnswer   ConversationEntryKind = "answer"
+	ConversationEntryKindError    ConversationEntryKind = "error"
+	ConversationEntryKindProblem  ConversationEntryKind = "problem"
+	ConversationEntryKindProposal ConversationEntryKind = "proposal"
+	ConversationEntryKindQuestion ConversationEntryKind = "question"
+	ConversationEntryKindStep     ConversationEntryKind = "step"
+)
+
+// Valid indicates whether the value is a known member of the ConversationEntryKind enum.
+func (e ConversationEntryKind) Valid() bool {
+	switch e {
+	case ConversationEntryKindAnswer:
+		return true
+	case ConversationEntryKindError:
+		return true
+	case ConversationEntryKindProblem:
+		return true
+	case ConversationEntryKindProposal:
+		return true
+	case ConversationEntryKindQuestion:
+		return true
+	case ConversationEntryKindStep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConversationEntrySeverity.
+const (
+	ConversationEntrySeverityHigh   ConversationEntrySeverity = "high"
+	ConversationEntrySeverityLow    ConversationEntrySeverity = "low"
+	ConversationEntrySeverityMedium ConversationEntrySeverity = "medium"
+)
+
+// Valid indicates whether the value is a known member of the ConversationEntrySeverity enum.
+func (e ConversationEntrySeverity) Valid() bool {
+	switch e {
+	case ConversationEntrySeverityHigh:
+		return true
+	case ConversationEntrySeverityLow:
+		return true
+	case ConversationEntrySeverityMedium:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecryptionOnFailure.
 const (
 	DecryptionOnFailureAllow DecryptionOnFailure = "allow"
@@ -403,6 +484,84 @@ func (e DnsAccountProvider) Valid() bool {
 	}
 }
 
+// Defines values for DnsCategoryFor.
+const (
+	DnsCategoryForEveryone DnsCategoryFor = "everyone"
+	DnsCategoryForGroups   DnsCategoryFor = "groups"
+)
+
+// Valid indicates whether the value is a known member of the DnsCategoryFor enum.
+func (e DnsCategoryFor) Valid() bool {
+	switch e {
+	case DnsCategoryForEveryone:
+		return true
+	case DnsCategoryForGroups:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsFilterAnswer.
+const (
+	DnsFilterAnswerNoAddress  DnsFilterAnswer = "no-address"
+	DnsFilterAnswerNoSuchName DnsFilterAnswer = "no-such-name"
+	DnsFilterAnswerRefused    DnsFilterAnswer = "refused"
+)
+
+// Valid indicates whether the value is a known member of the DnsFilterAnswer enum.
+func (e DnsFilterAnswer) Valid() bool {
+	switch e {
+	case DnsFilterAnswerNoAddress:
+		return true
+	case DnsFilterAnswerNoSuchName:
+		return true
+	case DnsFilterAnswerRefused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsListKind.
+const (
+	DnsListKindAllow DnsListKind = "allow"
+	DnsListKindBlock DnsListKind = "block"
+)
+
+// Valid indicates whether the value is a known member of the DnsListKind enum.
+func (e DnsListKind) Valid() bool {
+	switch e {
+	case DnsListKindAllow:
+		return true
+	case DnsListKindBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsRewriteType.
+const (
+	DnsRewriteTypeA     DnsRewriteType = "A"
+	DnsRewriteTypeAAAA  DnsRewriteType = "AAAA"
+	DnsRewriteTypeCNAME DnsRewriteType = "CNAME"
+)
+
+// Valid indicates whether the value is a known member of the DnsRewriteType enum.
+func (e DnsRewriteType) Valid() bool {
+	switch e {
+	case DnsRewriteTypeA:
+		return true
+	case DnsRewriteTypeAAAA:
+		return true
+	case DnsRewriteTypeCNAME:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DynamicDnsProvider.
 const (
 	DynamicDnsProviderCloudflare DynamicDnsProvider = "cloudflare"
@@ -466,11 +625,31 @@ func (e EventAction) Valid() bool {
 	}
 }
 
+// Defines values for EventListed.
+const (
+	EventListedDestination EventListed = "destination"
+	EventListedSource      EventListed = "source"
+)
+
+// Valid indicates whether the value is a known member of the EventListed enum.
+func (e EventListed) Valid() bool {
+	switch e {
+	case EventListedDestination:
+		return true
+	case EventListedSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventKind.
 const (
 	EventKindIps    EventKind = "ips"
 	EventKindPolicy EventKind = "policy"
 	EventKindSystem EventKind = "system"
+	EventKindThreat EventKind = "threat"
+	EventKindWeb    EventKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
@@ -481,6 +660,37 @@ func (e EventKind) Valid() bool {
 	case EventKindPolicy:
 		return true
 	case EventKindSystem:
+		return true
+	case EventKindThreat:
+		return true
+	case EventKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstalledSystemState.
+const (
+	InstalledSystemStateFailed   InstalledSystemState = "failed"
+	InstalledSystemStatePrevious InstalledSystemState = "previous"
+	InstalledSystemStateReady    InstalledSystemState = "ready"
+	InstalledSystemStateRunning  InstalledSystemState = "running"
+	InstalledSystemStateTrial    InstalledSystemState = "trial"
+)
+
+// Valid indicates whether the value is a known member of the InstalledSystemState enum.
+func (e InstalledSystemState) Valid() bool {
+	switch e {
+	case InstalledSystemStateFailed:
+		return true
+	case InstalledSystemStatePrevious:
+		return true
+	case InstalledSystemStateReady:
+		return true
+	case InstalledSystemStateRunning:
+		return true
+	case InstalledSystemStateTrial:
 		return true
 	default:
 		return false
@@ -776,6 +986,8 @@ const (
 	LogKindIps        LogKind = "ips"
 	LogKindPolicy     LogKind = "policy"
 	LogKindSystem     LogKind = "system"
+	LogKindThreat     LogKind = "threat"
+	LogKindWeb        LogKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the LogKind enum.
@@ -790,6 +1002,10 @@ func (e LogKind) Valid() bool {
 	case LogKindPolicy:
 		return true
 	case LogKindSystem:
+		return true
+	case LogKindThreat:
+		return true
+	case LogKindWeb:
 		return true
 	default:
 		return false
@@ -928,6 +1144,33 @@ func (e PolicyAction) Valid() bool {
 	case PolicyActionDeny:
 		return true
 	case PolicyActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyRoutePrefer.
+const (
+	PolicyRoutePreferJitter  PolicyRoutePrefer = "jitter"
+	PolicyRoutePreferLatency PolicyRoutePrefer = "latency"
+	PolicyRoutePreferLoss    PolicyRoutePrefer = "loss"
+	PolicyRoutePreferOrder   PolicyRoutePrefer = "order"
+	PolicyRoutePreferShare   PolicyRoutePrefer = "share"
+)
+
+// Valid indicates whether the value is a known member of the PolicyRoutePrefer enum.
+func (e PolicyRoutePrefer) Valid() bool {
+	switch e {
+	case PolicyRoutePreferJitter:
+		return true
+	case PolicyRoutePreferLatency:
+		return true
+	case PolicyRoutePreferLoss:
+		return true
+	case PolicyRoutePreferOrder:
+		return true
+	case PolicyRoutePreferShare:
 		return true
 	default:
 		return false
@@ -1159,6 +1402,24 @@ func (e RoutingNeighborProtocol) Valid() bool {
 	}
 }
 
+// Defines values for SafeSearchYoutube.
+const (
+	SafeSearchYoutubeModerate SafeSearchYoutube = "moderate"
+	SafeSearchYoutubeStrict   SafeSearchYoutube = "strict"
+)
+
+// Valid indicates whether the value is a known member of the SafeSearchYoutube enum.
+func (e SafeSearchYoutube) Valid() bool {
+	switch e {
+	case SafeSearchYoutubeModerate:
+		return true
+	case SafeSearchYoutubeStrict:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScheduleDays.
 const (
 	ScheduleDaysFriday    ScheduleDays = "friday"
@@ -1186,6 +1447,30 @@ func (e ScheduleDays) Valid() bool {
 	case ScheduleDaysTuesday:
 		return true
 	case ScheduleDaysWednesday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SdwanMeasureState.
+const (
+	SdwanMeasureStateDown       SdwanMeasureState = "down"
+	SdwanMeasureStateUnmeasured SdwanMeasureState = "unmeasured"
+	SdwanMeasureStateUp         SdwanMeasureState = "up"
+	SdwanMeasureStateWaiting    SdwanMeasureState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the SdwanMeasureState enum.
+func (e SdwanMeasureState) Valid() bool {
+	switch e {
+	case SdwanMeasureStateDown:
+		return true
+	case SdwanMeasureStateUnmeasured:
+		return true
+	case SdwanMeasureStateUp:
+		return true
+	case SdwanMeasureStateWaiting:
 		return true
 	default:
 		return false
@@ -1300,6 +1585,129 @@ func (e TelemetryStatusType) Valid() bool {
 	}
 }
 
+// Defines values for ThreatBlockingEarlyDrop.
+const (
+	ThreatBlockingEarlyDropAuto ThreatBlockingEarlyDrop = "auto"
+	ThreatBlockingEarlyDropOff  ThreatBlockingEarlyDrop = "off"
+)
+
+// Valid indicates whether the value is a known member of the ThreatBlockingEarlyDrop enum.
+func (e ThreatBlockingEarlyDrop) Valid() bool {
+	switch e {
+	case ThreatBlockingEarlyDropAuto:
+		return true
+	case ThreatBlockingEarlyDropOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStatusJobStep.
+const (
+	UpdateStatusJobStepDownloading UpdateStatusJobStep = "downloading"
+	UpdateStatusJobStepInstalling  UpdateStatusJobStep = "installing"
+	UpdateStatusJobStepRestarting  UpdateStatusJobStep = "restarting"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStatusJobStep enum.
+func (e UpdateStatusJobStep) Valid() bool {
+	switch e {
+	case UpdateStatusJobStepDownloading:
+		return true
+	case UpdateStatusJobStepInstalling:
+		return true
+	case UpdateStatusJobStepRestarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFindingPlace.
+const (
+	WebFindingPlaceBody      WebFindingPlace = "body"
+	WebFindingPlaceCookie    WebFindingPlace = "cookie"
+	WebFindingPlaceHeader    WebFindingPlace = "header"
+	WebFindingPlaceParameter WebFindingPlace = "parameter"
+	WebFindingPlacePath      WebFindingPlace = "path"
+	WebFindingPlaceRequest   WebFindingPlace = "request"
+)
+
+// Valid indicates whether the value is a known member of the WebFindingPlace enum.
+func (e WebFindingPlace) Valid() bool {
+	switch e {
+	case WebFindingPlaceBody:
+		return true
+	case WebFindingPlaceCookie:
+		return true
+	case WebFindingPlaceHeader:
+		return true
+	case WebFindingPlaceParameter:
+		return true
+	case WebFindingPlacePath:
+		return true
+	case WebFindingPlaceRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallOnFailure.
+const (
+	WebFirewallOnFailureAllow WebFirewallOnFailure = "allow"
+	WebFirewallOnFailureDeny  WebFirewallOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallOnFailure enum.
+func (e WebFirewallOnFailure) Valid() bool {
+	switch e {
+	case WebFirewallOnFailureAllow:
+		return true
+	case WebFirewallOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallApp.
+const (
+	WebFirewallAppNextcloud WebFirewallApp = "nextcloud"
+	WebFirewallAppWordpress WebFirewallApp = "wordpress"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallApp enum.
+func (e WebFirewallApp) Valid() bool {
+	switch e {
+	case WebFirewallAppNextcloud:
+		return true
+	case WebFirewallAppWordpress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallMode.
+const (
+	WebFirewallModeBlock  WebFirewallMode = "block"
+	WebFirewallModeDetect WebFirewallMode = "detect"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallMode enum.
+func (e WebFirewallMode) Valid() bool {
+	switch e {
+	case WebFirewallModeBlock:
+		return true
+	case WebFirewallModeDetect:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ZoneAccess.
 const (
 	ZoneAccessCentral ZoneAccess = "central"
@@ -1393,6 +1801,24 @@ func (e CapturePacketsParamsProtocol) Valid() bool {
 	}
 }
 
+// Defines values for InstallUpdateJSONBodySource.
+const (
+	InstallUpdateJSONBodySourceOnline   InstallUpdateJSONBodySource = "online"
+	InstallUpdateJSONBodySourceUploaded InstallUpdateJSONBodySource = "uploaded"
+)
+
+// Valid indicates whether the value is a known member of the InstallUpdateJSONBodySource enum.
+func (e InstallUpdateJSONBodySource) Valid() bool {
+	switch e {
+	case InstallUpdateJSONBodySourceOnline:
+		return true
+	case InstallUpdateJSONBodySourceUploaded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Acme Account at the authority that issues certificates
 type Acme struct {
 	// AcceptTerms You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/
@@ -1439,6 +1865,9 @@ type ActionType string
 // a change of its contents takes effect everywhere it is used. The contents of dns, feed and
 // dynamic objects change while the firewall runs, without a commit.
 type Address struct {
+	// Catalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+	Catalog *AddressCatalog `json:"catalog,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -1461,6 +1890,9 @@ type Address struct {
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
 	Values *[]string `json:"values,omitempty"`
 }
+
+// AddressCatalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
+type AddressCatalog string
 
 // AddressType static lists addresses, group joins other objects, dns follows host names, feed downloads
 // a list, dynamic is filled through the API while the firewall runs
@@ -1486,7 +1918,9 @@ type AlertTarget struct {
 	// Events What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
 	// a configuration that could not be applied, service is a service that stopped, commit is a new
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
-	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+	// threat is a device inside that tries to reach a dangerous address,
+	// update is a newer version, or how a change to one ended
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -1558,6 +1992,50 @@ type AppInfo struct {
 	// Own From the running configuration
 	Own   *bool  `json:"own,omitempty"`
 	Title string `json:"title"`
+}
+
+// ApplyRequest defines model for ApplyRequest.
+type ApplyRequest struct {
+	// ConfirmMinutes Return to the previous version unless confirmed within this time. 0 keeps the change at once
+	ConfirmMinutes *int `json:"confirmMinutes,omitempty"`
+}
+
+// Assistant An outside language model that explains, looks for problems in the configuration and the logs,
+// and proposes fixes. Parts of the configuration, status and logs go to that service. Passwords
+// and keys do not
+type Assistant struct {
+	// ApiKey Key for the Claude API
+	ApiKey *string `json:"apiKey,omitempty"`
+
+	// CheckHours Look for problems by itself every so many hours. Empty means only when asked
+	CheckHours *int `json:"checkHours,omitempty"`
+
+	// DailyTokens Stop for the day after this many tokens, which limits the cost. Empty means 1000000
+	DailyTokens *int `json:"dailyTokens,omitempty"`
+
+	// Enabled Use the assistant
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Model Model to use. Empty means claude-opus-5-6
+	Model *string `json:"model,omitempty"`
+
+	// Url Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic
+	Url *string `json:"url,omitempty"`
+
+	// WithoutLogs Never send log lines or the audit record
+	WithoutLogs *bool `json:"withoutLogs,omitempty"`
+}
+
+// AssistantStatus defines model for AssistantStatus.
+type AssistantStatus struct {
+	Conversations []ConversationInfo `json:"conversations"`
+	DailyTokens   int                `json:"dailyTokens"`
+	Enabled       bool               `json:"enabled"`
+
+	// LastCheck When the last regular check started
+	LastCheck   *time.Time `json:"lastCheck,omitempty"`
+	Model       string     `json:"model"`
+	TokensToday int        `json:"tokensToday"`
 }
 
 // AuditEntry defines model for AuditEntry.
@@ -1710,7 +2188,7 @@ type Central struct {
 	// ServerKey Client - fingerprint that the server proves to have
 	ServerKey *string `json:"serverKey,omitempty"`
 
-	// ServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+	// ServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
 	ServerRole *CentralServerRole `json:"serverRole,omitempty"`
 
 	// Shared Server - configurations for several firewalls. When two say something different, the first one counts
@@ -1720,7 +2198,7 @@ type Central struct {
 // CentralRole Whether this firewall manages others or is managed. Empty turns central management off. Join a server with the join command or in the web interface
 type CentralRole string
 
-// CentralServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+// CentralServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
 type CentralServerRole string
 
 // CentralCode defines model for CentralCode.
@@ -1901,6 +2379,11 @@ type Config struct {
 	// Apps Your own apps, next to those the firewall knows
 	Apps *[]App `json:"apps,omitempty"`
 
+	// Assistant An outside language model that explains, looks for problems in the configuration and the logs,
+	// and proposes fixes. Parts of the configuration, status and logs go to that service. Passwords
+	// and keys do not
+	Assistant *Assistant `json:"assistant,omitempty"`
+
 	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 	// password, second factor or key, and never see the password or key of a server
 	Bastion *Bastion `json:"bastion,omitempty"`
@@ -1934,6 +2417,9 @@ type Config struct {
 
 	// DnsAccounts Access to the DNS provider of your domains
 	DnsAccounts *[]DnsAccount `json:"dnsAccounts,omitempty"`
+
+	// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+	DnsFilter *DnsFilter `json:"dnsFilter,omitempty"`
 
 	// DynamicDns Names on the internet that follow the address of this firewall
 	DynamicDns *[]DynamicDns `json:"dynamicDns,omitempty"`
@@ -1977,6 +2463,9 @@ type Config struct {
 	// Schedules Actions at set times
 	Schedules *[]Schedule `json:"schedules,omitempty"`
 
+	// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
+	Sdwan *Sdwan `json:"sdwan,omitempty"`
+
 	// Services Named protocols and ports
 	Services []Service `json:"services"`
 
@@ -1998,11 +2487,21 @@ type Config struct {
 	// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
 	Telemetry *Telemetry `json:"telemetry,omitempty"`
 
+	// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+	// never blocked here
+	ThreatBlocking *ThreatBlocking `json:"threatBlocking,omitempty"`
+
+	// Updates Where newer versions of the software come from
+	Updates *Updates `json:"updates,omitempty"`
+
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
 
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
+
+	// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+	WebFirewall *WebFirewall `json:"webFirewall,omitempty"`
 
 	// Zones Groups of interfaces with the same level of trust
 	Zones []Zone `json:"zones"`
@@ -2095,6 +2594,46 @@ type ContainerStatus struct {
 	State       ModuleState `json:"state"`
 }
 
+// Conversation defines model for Conversation.
+type Conversation struct {
+	Entries []ConversationEntry `json:"entries"`
+	Info    ConversationInfo    `json:"info"`
+}
+
+// ConversationEntry defines model for ConversationEntry.
+type ConversationEntry struct {
+	// Kind step is something the assistant looked at, and so was sent to the outside service
+	Kind     ConversationEntryKind      `json:"kind"`
+	Proposal *Proposal                  `json:"proposal,omitempty"`
+	Severity *ConversationEntrySeverity `json:"severity,omitempty"`
+
+	// Text Plain text. For everything but question and error it comes from the outside service
+	Text string    `json:"text"`
+	Time time.Time `json:"time"`
+}
+
+// ConversationEntryKind step is something the assistant looked at, and so was sent to the outside service
+type ConversationEntryKind string
+
+// ConversationEntrySeverity defines model for ConversationEntry.Severity.
+type ConversationEntrySeverity string
+
+// ConversationInfo defines model for ConversationInfo.
+type ConversationInfo struct {
+	// Busy The assistant is still working
+	Busy bool   `json:"busy"`
+	Id   string `json:"id"`
+
+	// Problems How many problems it reported
+	Problems int `json:"problems"`
+
+	// Proposals How many proposed fixes nobody applied
+	Proposals int       `json:"proposals"`
+	Started   time.Time `json:"started"`
+	Title     string    `json:"title"`
+	User      string    `json:"user"`
+}
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	// Code Code of the second factor, or a recovery code
@@ -2138,6 +2677,9 @@ type DecryptionAuthority struct {
 
 // DecryptionRefusal defines model for DecryptionRefusal.
 type DecryptionRefusal struct {
+	// Address Address of the server. Missing when it applies to every address
+	Address *string `json:"address,omitempty"`
+
 	// Host Name or address of the server
 	Host   string `json:"host"`
 	Reason string `json:"reason"`
@@ -2352,6 +2894,99 @@ type DnsAccountKeyAlgorithm string
 // DnsAccountProvider DNS provider, or rfc2136 for a DNS server of your own that takes updates
 type DnsAccountProvider string
 
+// DnsCategory defines model for DnsCategory.
+type DnsCategory struct {
+	// For Block it for everyone, or only for groups that name it
+	For DnsCategoryFor `json:"for"`
+
+	// Name Kind of sites
+	Name string `json:"name"`
+
+	// Sources Lists to use, by the names the filter gives them. Empty means its usual choice
+	Sources *[]string `json:"sources,omitempty"`
+}
+
+// DnsCategoryFor Block it for everyone, or only for groups that name it
+type DnsCategoryFor string
+
+// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+type DnsFilter struct {
+	// AcceptTerms Accept the terms of lists that are only free for non-commercial use. Some categories need it
+	AcceptTerms *bool `json:"acceptTerms,omitempty"`
+
+	// Allow Domains that are never blocked
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Answer Answer for a blocked name. Empty means no-address
+	Answer *DnsFilterAnswer `json:"answer,omitempty"`
+
+	// Categories Kinds of sites to block
+	Categories *[]DnsCategory `json:"categories,omitempty"`
+
+	// Enabled Filter names. While the filter is down, the firewall answers without it
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Groups Networks and devices with their own categories and lists in place of those for everyone
+	Groups *[]DnsGroup `json:"groups,omitempty"`
+
+	// Intercept Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS
+	Intercept *bool `json:"intercept,omitempty"`
+
+	// Lists Block and allow lists of your own
+	Lists *[]DnsList `json:"lists,omitempty"`
+
+	// Rewrites Names that get another answer
+	Rewrites *[]DnsRewrite `json:"rewrites,omitempty"`
+
+	// SafeSearch Make search engines leave out explicit results
+	SafeSearch *SafeSearch `json:"safeSearch,omitempty"`
+}
+
+// DnsFilterAnswer Answer for a blocked name. Empty means no-address
+type DnsFilterAnswer string
+
+// DnsFilterStatus defines model for DnsFilterStatus.
+type DnsFilterStatus struct {
+	// Enabled Whether the running configuration filters
+	Enabled bool `json:"enabled"`
+
+	// Error What is wrong
+	Error *string `json:"error,omitempty"`
+
+	// Filtering Whether names are filtered now. Otherwise the firewall answers without a filter
+	Filtering bool `json:"filtering"`
+
+	// Screens Whether the screens of the filter answer
+	Screens bool `json:"screens"`
+
+	// Settled Whether the filter uses the settings of the running configuration
+	Settled *bool `json:"settled,omitempty"`
+}
+
+// DnsGroup defines model for DnsGroup.
+type DnsGroup struct {
+	// Allow Domains that are not blocked for it, besides those for everyone
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Categories Categories to block for it. Only these count for its devices
+	Categories *[]string `json:"categories,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Lists Your own lists that count for it. Only these count for its devices
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Name Name of the group
+	Name string `json:"name"`
+
+	// Networks Addresses and networks of its devices
+	Networks *[]string `json:"networks,omitempty"`
+
+	// SafeSearch Make search engines leave out explicit results
+	SafeSearch *SafeSearch `json:"safeSearch,omitempty"`
+}
+
 // DnsHost defines model for DnsHost.
 type DnsHost struct {
 	// Address IPv4 or IPv6 address
@@ -2360,6 +2995,51 @@ type DnsHost struct {
 	// Name Host name
 	Name string `json:"name"`
 }
+
+// DnsList defines model for DnsList.
+type DnsList struct {
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Kind What to do with the names in it
+	Kind DnsListKind `json:"kind"`
+
+	// Name Name of the list
+	Name string `json:"name"`
+
+	// RefreshMinutes How often to download it. Empty means once a day
+	RefreshMinutes *int `json:"refreshMinutes,omitempty"`
+
+	// Url Web address of the list
+	Url string `json:"url"`
+}
+
+// DnsListKind What to do with the names in it
+type DnsListKind string
+
+// DnsRewrite defines model for DnsRewrite.
+type DnsRewrite struct {
+	// Domain Name to answer, such as nas.example.com
+	Domain string `json:"domain"`
+
+	// Group Only for this group
+	Group *string `json:"group,omitempty"`
+
+	// Name Name of this entry
+	Name string `json:"name"`
+
+	// Ttl Seconds that devices may remember it. Empty means 300
+	Ttl *int `json:"ttl,omitempty"`
+
+	// Type Kind of answer
+	Type DnsRewriteType `json:"type"`
+
+	// Value Address or other name to answer with
+	Value string `json:"value"`
+}
+
+// DnsRewriteType Kind of answer
+type DnsRewriteType string
 
 // Draft defines model for Draft.
 type Draft struct {
@@ -2462,13 +3142,22 @@ type Event struct {
 	DecryptionReason *string `json:"decryptionReason,omitempty"`
 	Destination      *string `json:"destination,omitempty"`
 	DestinationPort  *int    `json:"destinationPort,omitempty"`
-	Id               int64   `json:"id"`
+
+	// Findings Everything suspicious in the request, the worst first. The first is also the signature
+	Findings *[]WebFinding `json:"findings,omitempty"`
+	Id       int64         `json:"id"`
 
 	// In Interface where the traffic came in
 	In *string `json:"in,omitempty"`
 
-	// Kind Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
+
+	// List Address object of threat blocking that has the address
+	List *string `json:"list,omitempty"`
+
+	// Listed Which of the two addresses is on the list
+	Listed *EventListed `json:"listed,omitempty"`
 
 	// Name What a system event is about
 	Name *string `json:"name,omitempty"`
@@ -2480,9 +3169,18 @@ type Event struct {
 	Policy   *string `json:"policy,omitempty"`
 	Protocol *string `json:"protocol,omitempty"`
 
+	// Reference Shown to the visitor whose request was stopped, to find it here
+	Reference *string `json:"reference,omitempty"`
+
+	// Request Method and path of the request, without what comes after the question mark
+	Request *string `json:"request,omitempty"`
+
 	// ServerName Name of the server the client asked for
-	ServerName *string      `json:"serverName,omitempty"`
-	Severity   *IpsSeverity `json:"severity,omitempty"`
+	ServerName *string `json:"serverName,omitempty"`
+
+	// Service Published service that the request was for
+	Service  *string      `json:"service,omitempty"`
+	Severity *IpsSeverity `json:"severity,omitempty"`
 
 	// Signature What the signature found
 	Signature   *string `json:"signature,omitempty"`
@@ -2498,7 +3196,10 @@ type Event struct {
 // EventAction What happened to the traffic. An alert lets it pass
 type EventAction string
 
-// EventKind Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
+// EventListed Which of the two addresses is on the list
+type EventListed string
+
+// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 type EventKind string
 
 // FlowCollector defines model for FlowCollector.
@@ -2556,6 +3257,21 @@ type IgmpProxy struct {
 	// Upstream Interface where the television comes in
 	Upstream *string `json:"upstream,omitempty"`
 }
+
+// InstalledSystem defines model for InstalledSystem.
+type InstalledSystem struct {
+	Installed time.Time `json:"installed"`
+
+	// Name Name on the disk
+	Name string `json:"name"`
+
+	// State Running now, running on trial, installed but not used yet, the one from before, or one that did not work
+	State   InstalledSystemState `json:"state"`
+	Version string               `json:"version"`
+}
+
+// InstalledSystemState Running now, running on trial, installed but not used yet, the one from before, or one that did not work
+type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
@@ -2877,7 +3593,7 @@ type LogServer struct {
 	// Host Host name or address of the server
 	Host string `json:"host"`
 
-	// Kinds What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
+	// Kinds What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
 	Kinds *[]LogKind `json:"kinds,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -3236,14 +3952,26 @@ type PolicyRoute struct {
 	// Interface Interface to leave through, for tunnels, PPPoE and DHCP
 	Interface *string `json:"interface,omitempty"`
 
+	// Lines SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider
+	Lines *[]string `json:"lines,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
 	// Normal Follow the routing table after all. Placed before other policy routes this makes an exception
 	Normal *bool `json:"normal,omitempty"`
 
+	// Prefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+	Prefer *PolicyRoutePrefer `json:"prefer,omitempty"`
+
+	// Quality What a line must offer. A line that does not is only used when no other does
+	Quality *string `json:"quality,omitempty"`
+
 	// Services Service objects. Empty means any
 	Services *[]string `json:"services,omitempty"`
+
+	// Site Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it
+	Site *string `json:"site,omitempty"`
 
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
@@ -3251,6 +3979,9 @@ type PolicyRoute struct {
 	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
 	Strict *bool `json:"strict,omitempty"`
 }
+
+// PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+type PolicyRoutePrefer string
 
 // PolicyStatus defines model for PolicyStatus.
 type PolicyStatus struct {
@@ -3311,6 +4042,23 @@ type Problem struct {
 
 	// Path Where the problem is, such as `[policies, guest-web, from]`
 	Path []string `json:"path"`
+}
+
+// Proposal defines model for Proposal.
+type Proposal struct {
+	// Applied Version that has this change
+	Applied *int `json:"applied,omitempty"`
+
+	// Changes What applying it does. The firewall worked this out itself
+	Changes  []Change `json:"changes"`
+	Commands []string `json:"commands"`
+	Number   int      `json:"number"`
+
+	// Reason Why
+	Reason string `json:"reason"`
+
+	// Warnings What to look at before applying it. The firewall worked this out itself
+	Warnings []string `json:"warnings"`
 }
 
 // Provider defines model for Provider.
@@ -3464,6 +4212,9 @@ type PublishedService struct {
 	// Port Port it is offered on
 	Port int `json:"port"`
 
+	// Protection Look for attacks in the requests, such as SQL injection, for https and http
+	Protection *WebFirewallProtection `json:"protection,omitempty"`
+
 	// RedirectHttp Also listen on port 80 and send visitors to https
 	RedirectHttp *bool `json:"redirectHttp,omitempty"`
 
@@ -3506,6 +4257,11 @@ type PublishedStatus struct {
 
 	// Up At least one server can answer
 	Up bool `json:"up"`
+}
+
+// Question defines model for Question.
+type Question struct {
+	Text string `json:"text"`
 }
 
 // RecoveryCodes defines model for RecoveryCodes.
@@ -3670,6 +4426,24 @@ type RoutingNeighbor struct {
 // RoutingNeighborProtocol defines model for RoutingNeighbor.Protocol.
 type RoutingNeighborProtocol string
 
+// SafeSearch Make search engines leave out explicit results
+type SafeSearch struct {
+	// Bing Bing
+	Bing *bool `json:"bing,omitempty"`
+
+	// Duckduckgo DuckDuckGo
+	Duckduckgo *bool `json:"duckduckgo,omitempty"`
+
+	// Google Google
+	Google *bool `json:"google,omitempty"`
+
+	// Youtube YouTube. Empty means no restriction
+	Youtube *SafeSearchYoutube `json:"youtube,omitempty"`
+}
+
+// SafeSearchYoutube YouTube. Empty means no restriction
+type SafeSearchYoutube string
+
 // Schedule defines model for Schedule.
 type Schedule struct {
 	// Actions Actions to run
@@ -3696,6 +4470,182 @@ type Schedule struct {
 
 // ScheduleDays defines model for Schedule.Days.
 type ScheduleDays string
+
+// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
+type Sdwan struct {
+	// DefaultLines Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
+	DefaultLines *[]string `json:"defaultLines,omitempty"`
+
+	// Failures Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5
+	Failures *int `json:"failures,omitempty"`
+
+	// IntervalMs Time between two measurements in milliseconds. Empty means 500
+	IntervalMs *int `json:"intervalMs,omitempty"`
+
+	// Lines Internet lines of this firewall that are measured all the time
+	Lines *[]SdwanLine `json:"lines,omitempty"`
+
+	// Name Name of this firewall in the list of sites. Empty means it has no tunnels to other sites
+	Name *string `json:"name,omitempty"`
+
+	// Port First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900
+	Port *int `json:"port,omitempty"`
+
+	// PrivateKey Key of this site. Made by the firewall when empty
+	PrivateKey *string `json:"privateKey,omitempty"`
+
+	// Qualities What a kind of traffic needs from a line, for policy routes
+	Qualities *[]SdwanQuality `json:"qualities,omitempty"`
+
+	// SiteQuality What traffic between sites needs. Policy routes can ask for something else
+	SiteQuality *string `json:"siteQuality,omitempty"`
+
+	// Sites All sites, this one too. The list is the same on every firewall
+	Sites *[]SdwanSite `json:"sites,omitempty"`
+
+	// Zone Zone of the tunnels to other sites. Policies decide what may pass
+	Zone *string `json:"zone,omitempty"`
+}
+
+// SdwanChoice defines model for SdwanChoice.
+type SdwanChoice struct {
+	// GoodEnough False when no line offers the quality that is asked for
+	GoodEnough bool `json:"goodEnough"`
+
+	// PolicyRoute Policy route that chose. Empty for all other traffic
+	PolicyRoute *string `json:"policyRoute,omitempty"`
+
+	// To Site or internet
+	To string `json:"to"`
+
+	// Ways Lines in use. Empty means the traffic follows the routing table
+	Ways []string `json:"ways"`
+}
+
+// SdwanLine defines model for SdwanLine.
+type SdwanLine struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Gateway Next router. Leave it empty for PPPoE and DHCP
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Interface of the line
+	Interface string `json:"interface"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Number Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest
+	Number *int `json:"number,omitempty"`
+
+	// Targets Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured
+	Targets *[]string `json:"targets,omitempty"`
+
+	// Weight Share of the connections this line gets where they are divided. Empty means 1
+	Weight *int `json:"weight,omitempty"`
+}
+
+// SdwanLineStatus defines model for SdwanLineStatus.
+type SdwanLineStatus struct {
+	Interface string       `json:"interface"`
+	Measure   SdwanMeasure `json:"measure"`
+	Name      string       `json:"name"`
+}
+
+// SdwanMeasure defines model for SdwanMeasure.
+type SdwanMeasure struct {
+	// JitterMs Variation of that time
+	JitterMs *float64 `json:"jitterMs,omitempty"`
+
+	// LatencyMs Time there and back
+	LatencyMs *float64 `json:"latencyMs,omitempty"`
+
+	// LossPercent Lost packets of the last 60
+	LossPercent *float64          `json:"lossPercent,omitempty"`
+	Since       *time.Time        `json:"since,omitempty"`
+	State       SdwanMeasureState `json:"state"`
+}
+
+// SdwanMeasureState defines model for SdwanMeasure.State.
+type SdwanMeasureState string
+
+// SdwanQuality defines model for SdwanQuality.
+type SdwanQuality struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// JitterMs Largest variation of that time in milliseconds
+	JitterMs *int `json:"jitterMs,omitempty"`
+
+	// LatencyMs Longest time there and back in milliseconds
+	LatencyMs *int `json:"latencyMs,omitempty"`
+
+	// LossPercent Largest share of lost packets in percent
+	LossPercent *int `json:"lossPercent,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
+
+// SdwanSite defines model for SdwanSite.
+type SdwanSite struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Direct Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub
+	Direct *bool `json:"direct,omitempty"`
+
+	// Hub Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own
+	Hub *int `json:"hub,omitempty"`
+
+	// Lines Internet lines of the site
+	Lines *[]SdwanSiteLine `json:"lines,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Networks Networks at the site that the others can reach, such as 10.1.0.0/16
+	Networks *[]string `json:"networks,omitempty"`
+
+	// PublicKey Public key of the site. The command show sdwan there prints it
+	PublicKey *string `json:"publicKey,omitempty"`
+}
+
+// SdwanSiteLine defines model for SdwanSiteLine.
+type SdwanSiteLine struct {
+	// Address Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address
+	Address *string `json:"address,omitempty"`
+
+	// Number Number of the line, from 1 to 4
+	Number string `json:"number"`
+}
+
+// SdwanStatus defines model for SdwanStatus.
+type SdwanStatus struct {
+	Choices []SdwanChoice `json:"choices"`
+
+	// Error Why the last change of lines could not be put in force
+	Error *string           `json:"error,omitempty"`
+	Lines []SdwanLineStatus `json:"lines"`
+
+	// PublicKey Key that other sites need for this one
+	PublicKey *string             `json:"publicKey,omitempty"`
+	Tunnels   []SdwanTunnelStatus `json:"tunnels"`
+}
+
+// SdwanTunnelStatus defines model for SdwanTunnelStatus.
+type SdwanTunnelStatus struct {
+	Interface string `json:"interface"`
+
+	// Line Line of this firewall
+	Line    string       `json:"line"`
+	Measure SdwanMeasure `json:"measure"`
+
+	// RemoteLine Number of the line of the other site
+	RemoteLine int    `json:"remoteLine"`
+	Site       string `json:"site"`
+}
 
 // Service defines model for Service.
 type Service struct {
@@ -4059,6 +5009,109 @@ type TelemetryStatusState string
 // TelemetryStatusType defines model for TelemetryStatus.Type.
 type TelemetryStatusType string
 
+// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
+// never blocked here
+type ThreatBlocking struct {
+	// EarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+	EarlyDrop *ThreatBlockingEarlyDrop `json:"earlyDrop,omitempty"`
+
+	// Enabled Block the lists
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Exceptions Address objects that are never blocked here, also when a list has them. Policies still decide about them
+	Exceptions *[]string `json:"exceptions,omitempty"`
+
+	// Lists Address objects to block, such as feeds
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Zones Zones where the internet comes in. Listed senders are dropped there, and nobody else reaches listed addresses
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// ThreatBlockingEarlyDrop Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+type ThreatBlockingEarlyDrop string
+
+// ThreatDevice defines model for ThreatDevice.
+type ThreatDevice struct {
+	Address string `json:"address"`
+
+	// Attempts Attempts that were logged. Each destination counts once a minute at most
+	Attempts int `json:"attempts"`
+
+	// Destination Listed address it tried last
+	Destination string    `json:"destination"`
+	Last        time.Time `json:"last"`
+	List        string    `json:"list"`
+}
+
+// ThreatFeed defines model for ThreatFeed.
+type ThreatFeed struct {
+	// Advised Suited for blocking on most networks
+	Advised *bool `json:"advised,omitempty"`
+
+	// Credit Whose work it is and how it may be used
+	Credit      string `json:"credit"`
+	Description string `json:"description"`
+
+	// Name What a feed object calls it
+	Name string `json:"name"`
+
+	// Terms Web page with the terms of use
+	Terms string `json:"terms"`
+	Title string `json:"title"`
+
+	// UpdateMinutes The shortest time between downloads that its maker allows
+	UpdateMinutes int `json:"updateMinutes"`
+}
+
+// ThreatHour defines model for ThreatHour.
+type ThreatHour struct {
+	PacketsIn  int64     `json:"packetsIn"`
+	PacketsOut int64     `json:"packetsOut"`
+	Time       time.Time `json:"time"`
+}
+
+// ThreatListStatus defines model for ThreatListStatus.
+type ThreatListStatus struct {
+	Entries int `json:"entries"`
+
+	// Error Why the last download failed
+	Error *string `json:"error,omitempty"`
+	Name  string  `json:"name"`
+
+	// PacketsIn Packets from listed addresses stopped in the last seven days
+	PacketsIn int64 `json:"packetsIn"`
+
+	// PacketsOut Packets to listed addresses stopped in the last seven days
+	PacketsOut int64      `json:"packetsOut"`
+	Updated    *time.Time `json:"updated,omitempty"`
+}
+
+// ThreatPort defines model for ThreatPort.
+type ThreatPort struct {
+	// Early The driver of the network card drops the packets
+	Early bool   `json:"early"`
+	Name  string `json:"name"`
+
+	// Reason Why the firewall rules drop them instead
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ThreatStatus defines model for ThreatStatus.
+type ThreatStatus struct {
+	Active bool `json:"active"`
+
+	// Devices Devices inside that tried to reach a listed address in the last seven days, the latest first
+	Devices []ThreatDevice `json:"devices"`
+
+	// Hours The last 24 hours, oldest first
+	Hours []ThreatHour       `json:"hours"`
+	Lists []ThreatListStatus `json:"lists"`
+
+	// Ports Physical ports of the zones where the internet comes in
+	Ports []ThreatPort `json:"ports"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	// Expires Last moment it works, such as 2027-12-31T00:00:00Z
@@ -4136,6 +5189,68 @@ type TwoFactorSetup struct {
 
 	// Url The same for a QR code
 	Url string `json:"url"`
+}
+
+// UpdateFile defines model for UpdateFile.
+type UpdateFile struct {
+	Built time.Time `json:"built"`
+
+	// Newer It is newer than every version on this firewall
+	Newer bool `json:"newer"`
+
+	// Notes What is new
+	Notes *string `json:"notes,omitempty"`
+
+	// Size Bytes to download or upload
+	Size    int64  `json:"size"`
+	Version string `json:"version"`
+}
+
+// UpdateStatus defines model for UpdateStatus.
+type UpdateStatus struct {
+	// CheckError Why that did not work
+	CheckError *string `json:"checkError,omitempty"`
+
+	// Checked When the firewall last looked for a newer version
+	Checked *time.Time `json:"checked,omitempty"`
+	Job     *struct {
+		// Error The work ended with this error
+		Error   *string             `json:"error,omitempty"`
+		Percent int                 `json:"percent"`
+		Step    UpdateStatusJobStep `json:"step"`
+	} `json:"job,omitempty"`
+
+	// Last How the last change of the version ended
+	Last *struct {
+		// From The version before
+		From   string    `json:"from"`
+		Reason *string   `json:"reason,omitempty"`
+		Time   time.Time `json:"time"`
+
+		// Undone It did not work and the version before is back
+		Undone bool `json:"undone"`
+
+		// Version The version that was started
+		Version string `json:"version"`
+	} `json:"last,omitempty"`
+	Online *UpdateFile `json:"online,omitempty"`
+
+	// Supported This firewall can update itself
+	Supported bool              `json:"supported"`
+	Systems   []InstalledSystem `json:"systems"`
+	Uploaded  *UpdateFile       `json:"uploaded,omitempty"`
+}
+
+// UpdateStatusJobStep defines model for UpdateStatus.Job.Step.
+type UpdateStatusJobStep string
+
+// Updates defines model for Updates.
+type Updates struct {
+	// Disabled Do not look for a newer version once a day
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Url Web address of the latest update file. Empty means the releases of NG Firewall
+	Url *string `json:"url,omitempty"`
 }
 
 // User defines model for User.
@@ -4296,6 +5411,97 @@ type Vrf struct {
 	Routing *Routing `json:"routing,omitempty"`
 }
 
+// WebFinding defines model for WebFinding.
+type WebFinding struct {
+	// Category Kind of attack, such as SQL injection
+	Category *string `json:"category,omitempty"`
+
+	// Field Name of the parameter, cookie or header. Its value is never kept, because it can be a password
+	Field   *string `json:"field,omitempty"`
+	Message string  `json:"message"`
+
+	// Place Where in the request
+	Place *WebFindingPlace `json:"place,omitempty"`
+
+	// Rule Number of the rule
+	Rule     int         `json:"rule"`
+	Severity IpsSeverity `json:"severity"`
+}
+
+// WebFindingPlace Where in the request
+type WebFindingPlace string
+
+// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+type WebFirewall struct {
+	// OnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+	OnFailure *WebFirewallOnFailure `json:"onFailure,omitempty"`
+}
+
+// WebFirewallOnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+type WebFirewallOnFailure string
+
+// WebFirewallApp An application whose normal requests look like attacks, and that has ready-made exceptions
+type WebFirewallApp string
+
+// WebFirewallMode Detect only writes to the log what it would stop, block stops it
+type WebFirewallMode string
+
+// WebFirewallProtection Look for attacks in the requests, such as SQL injection, for https and http
+type WebFirewallProtection struct {
+	// Apps Applications that run there, for their ready-made exceptions
+	Apps *[]WebFirewallApp `json:"apps,omitempty"`
+
+	// Exceptions Normal requests that were taken for an attack
+	Exceptions *[]WebFirewallRuleException `json:"exceptions,omitempty"`
+
+	// Level How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1
+	Level *int `json:"level,omitempty"`
+
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode *WebFirewallMode `json:"mode,omitempty"`
+}
+
+// WebFirewallRuleException What to leave alone. Each setting makes the exception smaller, and at least one is needed
+type WebFirewallRuleException struct {
+	// Field Only this parameter, cookie or header. Empty means the whole request
+	Field *string `json:"field,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Only requests below this path, such as /admin. Empty means all
+	Path *string `json:"path,omitempty"`
+
+	// Rule Number of the rule, from the log. Empty means every rule
+	Rule *int `json:"rule,omitempty"`
+}
+
+// WebFirewallServiceStatus defines model for WebFirewallServiceStatus.
+type WebFirewallServiceStatus struct {
+	// Blocked Requests that were stopped
+	Blocked int64 `json:"blocked"`
+
+	// Inspected Requests since the inspection started
+	Inspected int64 `json:"inspected"`
+
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode WebFirewallMode `json:"mode"`
+	Name string          `json:"name"`
+
+	// Suspicious Requests that looked like an attack
+	Suspicious int64 `json:"suspicious"`
+}
+
+// WebFirewallStatus defines model for WebFirewallStatus.
+type WebFirewallStatus struct {
+	// Rules Version of the OWASP Core Rule Set
+	Rules *string `json:"rules,omitempty"`
+
+	// Running False while no published service in the running configuration uses it
+	Running  bool                       `json:"running"`
+	Services []WebFirewallServiceStatus `json:"services"`
+}
+
 // WireguardPeer defines model for WireguardPeer.
 type WireguardPeer struct {
 	// Description Free text
@@ -4445,6 +5651,33 @@ type CapturePacketsParamsFormat string
 // CapturePacketsParamsProtocol defines parameters for CapturePackets.
 type CapturePacketsParamsProtocol string
 
+// InstallUpdateJSONBody defines body for InstallUpdate for application/json ContentType.
+type InstallUpdateJSONBody struct {
+	// Restart Restart into the new version when it is installed
+	Restart *bool `json:"restart,omitempty"`
+
+	// Source The uploaded file or the newer version found online
+	Source InstallUpdateJSONBodySource `json:"source"`
+}
+
+// InstallUpdateJSONBodySource defines model for InstallUpdateJSONBody.Source.
+type InstallUpdateJSONBodySource string
+
+// StartSystemJSONBody defines body for StartSystem for application/json ContentType.
+type StartSystemJSONBody struct {
+	// System Name of the system
+	System string `json:"system"`
+}
+
+// AskAssistantJSONRequestBody defines body for AskAssistant for application/json ContentType.
+type AskAssistantJSONRequestBody = Question
+
+// ContinueConversationJSONRequestBody defines body for ContinueConversation for application/json ContentType.
+type ContinueConversationJSONRequestBody = Question
+
+// ApplyProposalJSONRequestBody defines body for ApplyProposal for application/json ContentType.
+type ApplyProposalJSONRequestBody = ApplyRequest
+
 // InviteFirewallJSONRequestBody defines body for InviteFirewall for application/json ContentType.
 type InviteFirewallJSONRequestBody = CentralInvitation
 
@@ -4486,6 +5719,12 @@ type DisableTwoFactorJSONRequestBody = Code
 
 // EnableTwoFactorJSONRequestBody defines body for EnableTwoFactor for application/json ContentType.
 type EnableTwoFactorJSONRequestBody = Code
+
+// InstallUpdateJSONRequestBody defines body for InstallUpdate for application/json ContentType.
+type InstallUpdateJSONRequestBody InstallUpdateJSONBody
+
+// StartSystemJSONRequestBody defines body for StartSystem for application/json ContentType.
+type StartSystemJSONRequestBody StartSystemJSONBody
 
 // SetUserPasswordJSONRequestBody defines body for SetUserPassword for application/json ContentType.
 type SetUserPasswordJSONRequestBody = NewPassword
@@ -4574,6 +5813,80 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /apps (the `GetApps` operationId).
 	GetApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAssistant State of the assistant and its conversations
+	//
+	// Corresponds with GET /assistant (the `GetAssistant` operationId).
+	GetAssistant(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckWithAssistant Let the assistant look for problems in the configuration and the logs
+	//
+	// Corresponds with POST /assistant/check (the `CheckWithAssistant` operationId).
+	CheckWithAssistant(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskAssistantWithBody Ask the assistant
+	//
+	// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+	// reads. A fix it proposes changes nothing until somebody applies it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+	AskAssistantWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskAssistant Ask the assistant
+	//
+	// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+	// reads. A fix it proposes changes nothing until somebody applies it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+	AskAssistant(ctx context.Context, body AskAssistantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteConversation Stop and remove a conversation with the assistant
+	//
+	// Corresponds with DELETE /assistant/conversations/{id} (the `DeleteConversation` operationId).
+	DeleteConversation(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConversation One conversation with the assistant
+	//
+	// Corresponds with GET /assistant/conversations/{id} (the `GetConversation` operationId).
+	GetConversation(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ContinueConversationWithBody Ask the assistant something more
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+	ContinueConversationWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ContinueConversation Ask the assistant something more
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+	ContinueConversation(ctx context.Context, id string, body ContinueConversationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyProposalWithBody Apply a fix that the assistant proposed
+	//
+	// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+	// when the running configuration changed so that the result would be different.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+	ApplyProposalWithBody(ctx context.Context, id string, number int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyProposal Apply a fix that the assistant proposed
+	//
+	// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+	// when the running configuration changed so that the result would be different.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+	ApplyProposal(ctx context.Context, id string, number int, body ApplyProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAudit Who did what, newest first
 	//
@@ -4977,6 +6290,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/devices (the `GetDevices` operationId).
 	GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDnsFilterStatus What DNS filtering does now
+	//
+	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDynamicDns Last update of each dynamic DNS name
 	//
 	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
@@ -5027,10 +6345,20 @@ type ClientInterface interface {
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	//
+	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+	GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetThreatStatus What threat blocking stopped
+	//
+	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+	GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTraffic Traffic of each inside device now
 	//
@@ -5040,10 +6368,25 @@ type ClientInterface interface {
 	// Corresponds with GET /status/traffic (the `GetTraffic` operationId).
 	GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetUpdates Versions on this firewall and newer ones
+	//
+	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+	GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVpnStatus VPN tunnels and who is connected
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	//
+	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+	GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	//
+	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+	GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestAlertWithBody Send a test message
 	//
@@ -5124,6 +6467,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckUpdates Look for a newer version now
+	//
+	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadUpdateWithBody Upload an update
+	//
+	// The firewall checks the signature and keeps the file. Install it with another request
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+	UploadUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallUpdateWithBody Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallUpdate Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdate(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSystemWithBody Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystemWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSystem Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystem(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetUsers Users with their effective role, tokens and sign-ins
 	//
@@ -5217,6 +6610,180 @@ type ClientInterface interface {
 // Corresponds with GET /apps (the `GetApps` operationId).
 func (c *Client) GetApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAppsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAssistant State of the assistant and its conversations
+//
+// Corresponds with GET /assistant (the `GetAssistant` operationId).
+func (c *Client) GetAssistant(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAssistantRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckWithAssistant Let the assistant look for problems in the configuration and the logs
+//
+// Corresponds with POST /assistant/check (the `CheckWithAssistant` operationId).
+func (c *Client) CheckWithAssistant(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckWithAssistantRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskAssistantWithBody Ask the assistant
+//
+// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+// reads. A fix it proposes changes nothing until somebody applies it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+func (c *Client) AskAssistantWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskAssistantRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskAssistant Ask the assistant
+//
+// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+// reads. A fix it proposes changes nothing until somebody applies it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+func (c *Client) AskAssistant(ctx context.Context, body AskAssistantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskAssistantRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteConversation Stop and remove a conversation with the assistant
+//
+// Corresponds with DELETE /assistant/conversations/{id} (the `DeleteConversation` operationId).
+func (c *Client) DeleteConversation(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteConversationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConversation One conversation with the assistant
+//
+// Corresponds with GET /assistant/conversations/{id} (the `GetConversation` operationId).
+func (c *Client) GetConversation(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConversationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ContinueConversationWithBody Ask the assistant something more
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+func (c *Client) ContinueConversationWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewContinueConversationRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ContinueConversation Ask the assistant something more
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+func (c *Client) ContinueConversation(ctx context.Context, id string, body ContinueConversationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewContinueConversationRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyProposalWithBody Apply a fix that the assistant proposed
+//
+// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+// when the running configuration changed so that the result would be different.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+func (c *Client) ApplyProposalWithBody(ctx context.Context, id string, number int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyProposalRequestWithBody(c.Server, id, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyProposal Apply a fix that the assistant proposed
+//
+// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+// when the running configuration changed so that the result would be different.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+func (c *Client) ApplyProposal(ctx context.Context, id string, number int, body ApplyProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyProposalRequest(c.Server, id, number, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6229,6 +7796,21 @@ func (c *Client) GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) 
 	return c.Client.Do(req)
 }
 
+// GetDnsFilterStatus What DNS filtering does now
+//
+// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsFilterStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDynamicDns Last update of each dynamic DNS name
 //
 // Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
@@ -6379,11 +7961,41 @@ func (c *Client) GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestE
 	return c.Client.Do(req)
 }
 
+// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+//
+// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+func (c *Client) GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSdwanStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 //
 // Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 func (c *Client) GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetTelemetryStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetThreatStatus What threat blocking stopped
+//
+// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+func (c *Client) GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -6412,11 +8024,56 @@ func (c *Client) GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) 
 	return c.Client.Do(req)
 }
 
+// GetUpdates Versions on this firewall and newer ones
+//
+// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetVpnStatus VPN tunnels and who is connected
 //
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWebFirewallStatus What the web application firewall inspected and stopped
+//
+// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+func (c *Client) GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWebFirewallStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+//
+// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+func (c *Client) GetThreatFeeds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetThreatFeedsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -6597,6 +8254,116 @@ func (c *Client) EnableTwoFactorWithBody(ctx context.Context, contentType string
 // Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 func (c *Client) EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnableTwoFactorRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckUpdates Look for a newer version now
+//
+// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadUpdateWithBody Upload an update
+//
+// The firewall checks the signature and keeps the file. Install it with another request
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+func (c *Client) UploadUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadUpdateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallUpdateWithBody Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *Client) InstallUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallUpdateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallUpdate Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *Client) InstallUpdate(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSystemWithBody Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *Client) StartSystemWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSystemRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSystem Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *Client) StartSystem(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSystemRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6816,6 +8583,269 @@ func NewGetAppsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetAssistantRequest constructs an http.Request for the GetAssistant method
+func NewGetAssistantRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCheckWithAssistantRequest constructs an http.Request for the CheckWithAssistant method
+func NewCheckWithAssistantRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAskAssistantRequest calls the generic AskAssistant builder with application/json body
+func NewAskAssistantRequest(server string, body AskAssistantJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAskAssistantRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAskAssistantRequestWithBody constructs an http.Request for the AskAssistant method, with any body, and a specified content type
+func NewAskAssistantRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant/conversations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteConversationRequest constructs an http.Request for the DeleteConversation method
+func NewDeleteConversationRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant/conversations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetConversationRequest constructs an http.Request for the GetConversation method
+func NewGetConversationRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant/conversations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewContinueConversationRequest calls the generic ContinueConversation builder with application/json body
+func NewContinueConversationRequest(server string, id string, body ContinueConversationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewContinueConversationRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewContinueConversationRequestWithBody constructs an http.Request for the ContinueConversation method, with any body, and a specified content type
+func NewContinueConversationRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant/conversations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApplyProposalRequest calls the generic ApplyProposal builder with application/json body
+func NewApplyProposalRequest(server string, id string, number int, body ApplyProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyProposalRequestWithBody(server, id, number, "application/json", bodyReader)
+}
+
+// NewApplyProposalRequestWithBody constructs an http.Request for the ApplyProposal method, with any body, and a specified content type
+func NewApplyProposalRequestWithBody(server string, id string, number int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant/conversations/" + pathParam0 + "/proposals/" + pathParam1 + "/apply"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -8561,6 +10591,33 @@ func NewGetDevicesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetDnsFilterStatusRequest constructs an http.Request for the GetDnsFilterStatus method
+func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDynamicDnsRequest constructs an http.Request for the GetDynamicDns method
 func NewGetDynamicDnsRequest(server string) (*http.Request, error) {
 	var err error
@@ -8870,6 +10927,33 @@ func NewGetRoutingNeighborsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetSdwanStatusRequest constructs an http.Request for the GetSdwanStatus method
+func NewGetSdwanStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/sdwan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTelemetryStatusRequest constructs an http.Request for the GetTelemetryStatus method
 func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -8880,6 +10964,33 @@ func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/telemetry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetThreatStatusRequest constructs an http.Request for the GetThreatStatus method
+func NewGetThreatStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/threats"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -8924,6 +11035,33 @@ func NewGetTrafficRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetUpdatesRequest constructs an http.Request for the GetUpdates method
+func NewGetUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVpnStatusRequest constructs an http.Request for the GetVpnStatus method
 func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -8934,6 +11072,60 @@ func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/vpn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWebFirewallStatusRequest constructs an http.Request for the GetWebFirewallStatus method
+func NewGetWebFirewallStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/web-firewall"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetThreatFeedsRequest constructs an http.Request for the GetThreatFeeds method
+func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/threat-feeds"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -9251,6 +11443,142 @@ func NewEnableTwoFactorRequestWithBody(server string, contentType string, body i
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCheckUpdatesRequest constructs an http.Request for the CheckUpdates method
+func NewCheckUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUploadUpdateRequestWithBody constructs an http.Request for the UploadUpdate method, with any body, and a specified content type
+func NewUploadUpdateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInstallUpdateRequest calls the generic InstallUpdate builder with application/json body
+func NewInstallUpdateRequest(server string, body InstallUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInstallUpdateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewInstallUpdateRequestWithBody constructs an http.Request for the InstallUpdate method, with any body, and a specified content type
+func NewInstallUpdateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/install"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartSystemRequest calls the generic StartSystem builder with application/json body
+func NewStartSystemRequest(server string, body StartSystemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartSystemRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartSystemRequestWithBody constructs an http.Request for the StartSystem method, with any body, and a specified content type
+func NewStartSystemRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/start"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -9580,6 +11908,88 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /apps (the `GetApps` operationId).
 	GetAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAppsResponse, error)
+
+	// GetAssistantWithResponse State of the assistant and its conversations
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /assistant (the `GetAssistant` operationId).
+	GetAssistantWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAssistantResponse, error)
+
+	// CheckWithAssistantWithResponse Let the assistant look for problems in the configuration and the logs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/check (the `CheckWithAssistant` operationId).
+	CheckWithAssistantWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckWithAssistantResponse, error)
+
+	// AskAssistantWithBodyWithResponse Ask the assistant
+	//
+	// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+	// reads. A fix it proposes changes nothing until somebody applies it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+	AskAssistantWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskAssistantResponse, error)
+
+	// AskAssistantWithResponse Ask the assistant
+	//
+	// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+	// reads. A fix it proposes changes nothing until somebody applies it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+	AskAssistantWithResponse(ctx context.Context, body AskAssistantJSONRequestBody, reqEditors ...RequestEditorFn) (*AskAssistantResponse, error)
+
+	// DeleteConversationWithResponse Stop and remove a conversation with the assistant
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /assistant/conversations/{id} (the `DeleteConversation` operationId).
+	DeleteConversationWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteConversationResponse, error)
+
+	// GetConversationWithResponse One conversation with the assistant
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /assistant/conversations/{id} (the `GetConversation` operationId).
+	GetConversationWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetConversationResponse, error)
+
+	// ContinueConversationWithBodyWithResponse Ask the assistant something more
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+	ContinueConversationWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ContinueConversationResponse, error)
+
+	// ContinueConversationWithResponse Ask the assistant something more
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+	ContinueConversationWithResponse(ctx context.Context, id string, body ContinueConversationJSONRequestBody, reqEditors ...RequestEditorFn) (*ContinueConversationResponse, error)
+
+	// ApplyProposalWithBodyWithResponse Apply a fix that the assistant proposed
+	//
+	// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+	// when the running configuration changed so that the result would be different.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+	ApplyProposalWithBodyWithResponse(ctx context.Context, id string, number int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyProposalResponse, error)
+
+	// ApplyProposalWithResponse Apply a fix that the assistant proposed
+	//
+	// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+	// when the running configuration changed so that the result would be different.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+	ApplyProposalWithResponse(ctx context.Context, id string, number int, body ApplyProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyProposalResponse, error)
 
 	// GetAuditWithResponse Who did what, newest first
 	//
@@ -10063,6 +12473,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/devices (the `GetDevices` operationId).
 	GetDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDevicesResponse, error)
 
+	// GetDnsFilterStatusWithResponse What DNS filtering does now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
+
 	// GetDynamicDnsWithResponse Last update of each dynamic DNS name
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10133,12 +12550,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRoutingNeighborsResponse, error)
 
+	// GetSdwanStatusWithResponse Quality of the internet lines and tunnels, and which are in use
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+	GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error)
+
 	// GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
 	GetTelemetryStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTelemetryStatusResponse, error)
+
+	// GetThreatStatusWithResponse What threat blocking stopped
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+	GetThreatStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatStatusResponse, error)
 
 	// GetTrafficWithResponse Traffic of each inside device now
 	//
@@ -10150,12 +12581,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/traffic (the `GetTraffic` operationId).
 	GetTrafficWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTrafficResponse, error)
 
+	// GetUpdatesWithResponse Versions on this firewall and newer ones
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+	GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error)
+
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+	GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error)
+
+	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+	GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error)
 
 	// TestAlertWithBodyWithResponse Send a test message
 	//
@@ -10240,6 +12692,58 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactorWithResponse(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableTwoFactorResponse, error)
+
+	// CheckUpdatesWithResponse Look for a newer version now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+	CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error)
+
+	// UploadUpdateWithBodyWithResponse Upload an update
+	//
+	// The firewall checks the signature and keeps the file. Install it with another request
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+	UploadUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadUpdateResponse, error)
+
+	// InstallUpdateWithBodyWithResponse Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
+
+	// InstallUpdateWithResponse Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithResponse(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
+
+	// StartSystemWithBodyWithResponse Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystemWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSystemResponse, error)
+
+	// StartSystemWithResponse Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystemWithResponse(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSystemResponse, error)
 
 	// GetUsersWithResponse Users with their effective role, tokens and sign-ins
 	//
@@ -10378,6 +12882,335 @@ func (r GetAppsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAppsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAssistantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssistantStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAssistantResponse) GetJSON200() *AssistantStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAssistantResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAssistantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAssistantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAssistantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAssistantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckWithAssistantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Conversation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckWithAssistantResponse) GetJSON200() *Conversation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckWithAssistantResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckWithAssistantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckWithAssistantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckWithAssistantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckWithAssistantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AskAssistantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Conversation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AskAssistantResponse) GetJSON200() *Conversation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AskAssistantResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AskAssistantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AskAssistantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AskAssistantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AskAssistantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteConversationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteConversationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteConversationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteConversationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteConversationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteConversationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConversationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Conversation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConversationResponse) GetJSON200() *Conversation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetConversationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConversationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConversationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConversationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConversationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ContinueConversationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Conversation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ContinueConversationResponse) GetJSON200() *Conversation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ContinueConversationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ContinueConversationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ContinueConversationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ContinueConversationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ContinueConversationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Version
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyProposalResponse) GetJSON200() *Version {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApplyProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyProposalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12672,6 +15505,54 @@ func (r GetDevicesResponse) ContentType() string {
 	return ""
 }
 
+type GetDnsFilterStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsFilterStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsFilterStatusResponse) GetJSON200() *DnsFilterStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsFilterStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsFilterStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsFilterStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsFilterStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsFilterStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDynamicDnsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13152,6 +16033,54 @@ func (r GetRoutingNeighborsResponse) ContentType() string {
 	return ""
 }
 
+type GetSdwanStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SdwanStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSdwanStatusResponse) GetJSON200() *SdwanStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSdwanStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSdwanStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSdwanStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSdwanStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSdwanStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTelemetryStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13194,6 +16123,54 @@ func (r GetTelemetryStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetTelemetryStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetThreatStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ThreatStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatStatusResponse) GetJSON200() *ThreatStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13248,6 +16225,54 @@ func (r GetTrafficResponse) ContentType() string {
 	return ""
 }
 
+type GetUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpdatesResponse) GetJSON200() *UpdateStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVpnStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13290,6 +16315,102 @@ func (r GetVpnStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetVpnStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWebFirewallStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebFirewallStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWebFirewallStatusResponse) GetJSON200() *WebFirewallStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWebFirewallStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWebFirewallStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWebFirewallStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWebFirewallStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWebFirewallStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetThreatFeedsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ThreatFeed
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetThreatFeedsResponse) GetJSON200() *[]ThreatFeed {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetThreatFeedsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetThreatFeedsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetThreatFeedsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetThreatFeedsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetThreatFeedsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13557,6 +16678,184 @@ func (r EnableTwoFactorResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EnableTwoFactorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckUpdatesResponse) GetJSON200() *UpdateStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UploadUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateFile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UploadUpdateResponse) GetJSON200() *UpdateFile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UploadUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InstallUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartSystemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartSystemResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartSystemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartSystemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartSystemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartSystemResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13882,6 +17181,148 @@ func (c *ClientWithResponses) GetAppsWithResponse(ctx context.Context, reqEditor
 		return nil, err
 	}
 	return ParseGetAppsResponse(rsp)
+}
+
+// GetAssistantWithResponse State of the assistant and its conversations
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /assistant (the `GetAssistant` operationId).
+func (c *ClientWithResponses) GetAssistantWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAssistantResponse, error) {
+	rsp, err := c.GetAssistant(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAssistantResponse(rsp)
+}
+
+// CheckWithAssistantWithResponse Let the assistant look for problems in the configuration and the logs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/check (the `CheckWithAssistant` operationId).
+func (c *ClientWithResponses) CheckWithAssistantWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckWithAssistantResponse, error) {
+	rsp, err := c.CheckWithAssistant(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckWithAssistantResponse(rsp)
+}
+
+// AskAssistantWithBodyWithResponse Ask the assistant
+//
+// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+// reads. A fix it proposes changes nothing until somebody applies it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+func (c *ClientWithResponses) AskAssistantWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskAssistantResponse, error) {
+	rsp, err := c.AskAssistantWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskAssistantResponse(rsp)
+}
+
+// AskAssistantWithResponse Ask the assistant
+//
+// Returns at once. Load the conversation again until it is no longer busy. The assistant only
+// reads. A fix it proposes changes nothing until somebody applies it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/conversations (the `AskAssistant` operationId).
+func (c *ClientWithResponses) AskAssistantWithResponse(ctx context.Context, body AskAssistantJSONRequestBody, reqEditors ...RequestEditorFn) (*AskAssistantResponse, error) {
+	rsp, err := c.AskAssistant(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskAssistantResponse(rsp)
+}
+
+// DeleteConversationWithResponse Stop and remove a conversation with the assistant
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /assistant/conversations/{id} (the `DeleteConversation` operationId).
+func (c *ClientWithResponses) DeleteConversationWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteConversationResponse, error) {
+	rsp, err := c.DeleteConversation(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteConversationResponse(rsp)
+}
+
+// GetConversationWithResponse One conversation with the assistant
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /assistant/conversations/{id} (the `GetConversation` operationId).
+func (c *ClientWithResponses) GetConversationWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetConversationResponse, error) {
+	rsp, err := c.GetConversation(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConversationResponse(rsp)
+}
+
+// ContinueConversationWithBodyWithResponse Ask the assistant something more
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+func (c *ClientWithResponses) ContinueConversationWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ContinueConversationResponse, error) {
+	rsp, err := c.ContinueConversationWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseContinueConversationResponse(rsp)
+}
+
+// ContinueConversationWithResponse Ask the assistant something more
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/conversations/{id} (the `ContinueConversation` operationId).
+func (c *ClientWithResponses) ContinueConversationWithResponse(ctx context.Context, id string, body ContinueConversationJSONRequestBody, reqEditors ...RequestEditorFn) (*ContinueConversationResponse, error) {
+	rsp, err := c.ContinueConversation(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseContinueConversationResponse(rsp)
+}
+
+// ApplyProposalWithBodyWithResponse Apply a fix that the assistant proposed
+//
+// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+// when the running configuration changed so that the result would be different.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+func (c *ClientWithResponses) ApplyProposalWithBodyWithResponse(ctx context.Context, id string, number int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyProposalResponse, error) {
+	rsp, err := c.ApplyProposalWithBody(ctx, id, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyProposalResponse(rsp)
+}
+
+// ApplyProposalWithResponse Apply a fix that the assistant proposed
+//
+// Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+// when the running configuration changed so that the result would be different.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
+func (c *ClientWithResponses) ApplyProposalWithResponse(ctx context.Context, id string, number int, body ApplyProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyProposalResponse, error) {
+	rsp, err := c.ApplyProposal(ctx, id, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyProposalResponse(rsp)
 }
 
 // GetAuditWithResponse Who did what, newest first
@@ -14726,6 +18167,19 @@ func (c *ClientWithResponses) GetDevicesWithResponse(ctx context.Context, reqEdi
 	return ParseGetDevicesResponse(rsp)
 }
 
+// GetDnsFilterStatusWithResponse What DNS filtering does now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error) {
+	rsp, err := c.GetDnsFilterStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsFilterStatusResponse(rsp)
+}
+
 // GetDynamicDnsWithResponse Last update of each dynamic DNS name
 //
 // Returns a wrapper object for the known response body format(s).
@@ -14856,6 +18310,19 @@ func (c *ClientWithResponses) GetRoutingNeighborsWithResponse(ctx context.Contex
 	return ParseGetRoutingNeighborsResponse(rsp)
 }
 
+// GetSdwanStatusWithResponse Quality of the internet lines and tunnels, and which are in use
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+func (c *ClientWithResponses) GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error) {
+	rsp, err := c.GetSdwanStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSdwanStatusResponse(rsp)
+}
+
 // GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
 //
 // Returns a wrapper object for the known response body format(s).
@@ -14867,6 +18334,19 @@ func (c *ClientWithResponses) GetTelemetryStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetTelemetryStatusResponse(rsp)
+}
+
+// GetThreatStatusWithResponse What threat blocking stopped
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
+func (c *ClientWithResponses) GetThreatStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatStatusResponse, error) {
+	rsp, err := c.GetThreatStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatStatusResponse(rsp)
 }
 
 // GetTrafficWithResponse Traffic of each inside device now
@@ -14885,6 +18365,19 @@ func (c *ClientWithResponses) GetTrafficWithResponse(ctx context.Context, reqEdi
 	return ParseGetTrafficResponse(rsp)
 }
 
+// GetUpdatesWithResponse Versions on this firewall and newer ones
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+func (c *ClientWithResponses) GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error) {
+	rsp, err := c.GetUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpdatesResponse(rsp)
+}
+
 // GetVpnStatusWithResponse VPN tunnels and who is connected
 //
 // Returns a wrapper object for the known response body format(s).
@@ -14896,6 +18389,32 @@ func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+func (c *ClientWithResponses) GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error) {
+	rsp, err := c.GetWebFirewallStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWebFirewallStatusResponse(rsp)
+}
+
+// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
+func (c *ClientWithResponses) GetThreatFeedsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatFeedsResponse, error) {
+	rsp, err := c.GetThreatFeeds(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetThreatFeedsResponse(rsp)
 }
 
 // TestAlertWithBodyWithResponse Send a test message
@@ -15040,6 +18559,94 @@ func (c *ClientWithResponses) EnableTwoFactorWithResponse(ctx context.Context, b
 		return nil, err
 	}
 	return ParseEnableTwoFactorResponse(rsp)
+}
+
+// CheckUpdatesWithResponse Look for a newer version now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+func (c *ClientWithResponses) CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error) {
+	rsp, err := c.CheckUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckUpdatesResponse(rsp)
+}
+
+// UploadUpdateWithBodyWithResponse Upload an update
+//
+// The firewall checks the signature and keeps the file. Install it with another request
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+func (c *ClientWithResponses) UploadUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadUpdateResponse, error) {
+	rsp, err := c.UploadUpdateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadUpdateResponse(rsp)
+}
+
+// InstallUpdateWithBodyWithResponse Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *ClientWithResponses) InstallUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error) {
+	rsp, err := c.InstallUpdateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallUpdateResponse(rsp)
+}
+
+// InstallUpdateWithResponse Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *ClientWithResponses) InstallUpdateWithResponse(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error) {
+	rsp, err := c.InstallUpdate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallUpdateResponse(rsp)
+}
+
+// StartSystemWithBodyWithResponse Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *ClientWithResponses) StartSystemWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSystemResponse, error) {
+	rsp, err := c.StartSystemWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSystemResponse(rsp)
+}
+
+// StartSystemWithResponse Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *ClientWithResponses) StartSystemWithResponse(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSystemResponse, error) {
+	rsp, err := c.StartSystem(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSystemResponse(rsp)
 }
 
 // GetUsersWithResponse Users with their effective role, tokens and sign-ins
@@ -15212,6 +18819,233 @@ func ParseGetAppsResponse(rsp *http.Response) (*GetAppsResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AppCatalog
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAssistantResponse parses an HTTP response from a GetAssistantWithResponse call
+func ParseGetAssistantResponse(rsp *http.Response) (*GetAssistantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAssistantResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssistantStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckWithAssistantResponse parses an HTTP response from a CheckWithAssistantWithResponse call
+func ParseCheckWithAssistantResponse(rsp *http.Response) (*CheckWithAssistantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckWithAssistantResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Conversation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAskAssistantResponse parses an HTTP response from a AskAssistantWithResponse call
+func ParseAskAssistantResponse(rsp *http.Response) (*AskAssistantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AskAssistantResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Conversation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteConversationResponse parses an HTTP response from a DeleteConversationWithResponse call
+func ParseDeleteConversationResponse(rsp *http.Response) (*DeleteConversationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteConversationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConversationResponse parses an HTTP response from a GetConversationWithResponse call
+func ParseGetConversationResponse(rsp *http.Response) (*GetConversationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConversationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Conversation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseContinueConversationResponse parses an HTTP response from a ContinueConversationWithResponse call
+func ParseContinueConversationResponse(rsp *http.Response) (*ContinueConversationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ContinueConversationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Conversation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyProposalResponse parses an HTTP response from a ApplyProposalWithResponse call
+func ParseApplyProposalResponse(rsp *http.Response) (*ApplyProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Version
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -16818,6 +20652,39 @@ func ParseGetDevicesResponse(rsp *http.Response) (*GetDevicesResponse, error) {
 	return response, nil
 }
 
+// ParseGetDnsFilterStatusResponse parses an HTTP response from a GetDnsFilterStatusWithResponse call
+func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsFilterStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsFilterStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDynamicDnsResponse parses an HTTP response from a GetDynamicDnsWithResponse call
 func ParseGetDynamicDnsResponse(rsp *http.Response) (*GetDynamicDnsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17148,6 +21015,39 @@ func ParseGetRoutingNeighborsResponse(rsp *http.Response) (*GetRoutingNeighborsR
 	return response, nil
 }
 
+// ParseGetSdwanStatusResponse parses an HTTP response from a GetSdwanStatusWithResponse call
+func ParseGetSdwanStatusResponse(rsp *http.Response) (*GetSdwanStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSdwanStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SdwanStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTelemetryStatusResponse parses an HTTP response from a GetTelemetryStatusWithResponse call
 func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17164,6 +21064,39 @@ func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []TelemetryStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetThreatStatusResponse parses an HTTP response from a GetThreatStatusWithResponse call
+func ParseGetThreatStatusResponse(rsp *http.Response) (*GetThreatStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ThreatStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -17214,6 +21147,39 @@ func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	return response, nil
 }
 
+// ParseGetUpdatesResponse parses an HTTP response from a GetUpdatesWithResponse call
+func ParseGetUpdatesResponse(rsp *http.Response) (*GetUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetVpnStatusResponse parses an HTTP response from a GetVpnStatusWithResponse call
 func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17230,6 +21196,72 @@ func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []VpnStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWebFirewallStatusResponse parses an HTTP response from a GetWebFirewallStatusWithResponse call
+func ParseGetWebFirewallStatusResponse(rsp *http.Response) (*GetWebFirewallStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWebFirewallStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebFirewallStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetThreatFeedsResponse parses an HTTP response from a GetThreatFeedsWithResponse call
+func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetThreatFeedsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ThreatFeed
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -17417,6 +21449,130 @@ func ParseEnableTwoFactorResponse(rsp *http.Response) (*EnableTwoFactorResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckUpdatesResponse parses an HTTP response from a CheckUpdatesWithResponse call
+func ParseCheckUpdatesResponse(rsp *http.Response) (*CheckUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUploadUpdateResponse parses an HTTP response from a UploadUpdateWithResponse call
+func ParseUploadUpdateResponse(rsp *http.Response) (*UploadUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInstallUpdateResponse parses an HTTP response from a InstallUpdateWithResponse call
+func ParseInstallUpdateResponse(rsp *http.Response) (*InstallUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartSystemResponse parses an HTTP response from a StartSystemWithResponse call
+func ParseStartSystemResponse(rsp *http.Response) (*StartSystemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartSystemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -17647,6 +21803,27 @@ type ServerInterface interface {
 	// GetApps Apps and categories that policies can name
 	// (GET /apps)
 	GetApps(w http.ResponseWriter, r *http.Request)
+	// GetAssistant State of the assistant and its conversations
+	// (GET /assistant)
+	GetAssistant(w http.ResponseWriter, r *http.Request)
+	// CheckWithAssistant Let the assistant look for problems in the configuration and the logs
+	// (POST /assistant/check)
+	CheckWithAssistant(w http.ResponseWriter, r *http.Request)
+	// AskAssistant Ask the assistant
+	// (POST /assistant/conversations)
+	AskAssistant(w http.ResponseWriter, r *http.Request)
+	// DeleteConversation Stop and remove a conversation with the assistant
+	// (DELETE /assistant/conversations/{id})
+	DeleteConversation(w http.ResponseWriter, r *http.Request, id string)
+	// GetConversation One conversation with the assistant
+	// (GET /assistant/conversations/{id})
+	GetConversation(w http.ResponseWriter, r *http.Request, id string)
+	// ContinueConversation Ask the assistant something more
+	// (POST /assistant/conversations/{id})
+	ContinueConversation(w http.ResponseWriter, r *http.Request, id string)
+	// ApplyProposal Apply a fix that the assistant proposed
+	// (POST /assistant/conversations/{id}/proposals/{number}/apply)
+	ApplyProposal(w http.ResponseWriter, r *http.Request, id string, number int)
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(w http.ResponseWriter, r *http.Request, params GetAuditParams)
@@ -17797,6 +21974,9 @@ type ServerInterface interface {
 	// GetDevices Devices seen on the connected networks and whose they are
 	// (GET /status/devices)
 	GetDevices(w http.ResponseWriter, r *http.Request)
+	// GetDnsFilterStatus What DNS filtering does now
+	// (GET /status/dns-filter)
+	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(w http.ResponseWriter, r *http.Request)
@@ -17827,15 +22007,30 @@ type ServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(w http.ResponseWriter, r *http.Request)
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	// (GET /status/sdwan)
+	GetSdwanStatus(w http.ResponseWriter, r *http.Request)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
+	// GetThreatStatus What threat blocking stopped
+	// (GET /status/threats)
+	GetThreatStatus(w http.ResponseWriter, r *http.Request)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
+	// GetUpdates Versions on this firewall and newer ones
+	// (GET /status/updates)
+	GetUpdates(w http.ResponseWriter, r *http.Request)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	// (GET /status/web-firewall)
+	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	// (GET /threat-feeds)
+	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(w http.ResponseWriter, r *http.Request)
@@ -17854,6 +22049,18 @@ type ServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(w http.ResponseWriter, r *http.Request)
+	// CheckUpdates Look for a newer version now
+	// (POST /updates/check)
+	CheckUpdates(w http.ResponseWriter, r *http.Request)
+	// UploadUpdate Upload an update
+	// (PUT /updates/file)
+	UploadUpdate(w http.ResponseWriter, r *http.Request)
+	// InstallUpdate Install an update next to the running version
+	// (POST /updates/install)
+	InstallUpdate(w http.ResponseWriter, r *http.Request)
+	// StartSystem Restart the firewall into another installed version
+	// (POST /updates/start)
+	StartSystem(w http.ResponseWriter, r *http.Request)
 	// GetUsers Users with their effective role, tokens and sign-ins
 	// (GET /users)
 	GetUsers(w http.ResponseWriter, r *http.Request)
@@ -17891,6 +22098,161 @@ func (siw *ServerInterfaceWrapper) GetApps(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAssistant operation middleware
+func (siw *ServerInterfaceWrapper) GetAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAssistant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckWithAssistant operation middleware
+func (siw *ServerInterfaceWrapper) CheckWithAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckWithAssistant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskAssistant operation middleware
+func (siw *ServerInterfaceWrapper) AskAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskAssistant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteConversation operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteConversation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConversation operation middleware
+func (siw *ServerInterfaceWrapper) GetConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConversation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ContinueConversation operation middleware
+func (siw *ServerInterfaceWrapper) ContinueConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ContinueConversation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyProposal operation middleware
+func (siw *ServerInterfaceWrapper) ApplyProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyProposal(w, r, id, number)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18905,6 +23267,20 @@ func (siw *ServerInterfaceWrapper) GetDevices(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetDnsFilterStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsFilterStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDynamicDns operation middleware
 func (siw *ServerInterfaceWrapper) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
 
@@ -19077,11 +23453,39 @@ func (siw *ServerInterfaceWrapper) GetRoutingNeighbors(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetSdwanStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetSdwanStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSdwanStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTelemetryStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTelemetryStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThreatStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19105,11 +23509,53 @@ func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetUpdates operation middleware
+func (siw *ServerInterfaceWrapper) GetUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVpnStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVpnStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWebFirewallStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetWebFirewallStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWebFirewallStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThreatFeeds operation middleware
+func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreatFeeds(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19291,6 +23737,62 @@ func (siw *ServerInterfaceWrapper) EnableTwoFactor(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EnableTwoFactor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckUpdates operation middleware
+func (siw *ServerInterfaceWrapper) CheckUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadUpdate operation middleware
+func (siw *ServerInterfaceWrapper) UploadUpdate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallUpdate operation middleware
+func (siw *ServerInterfaceWrapper) InstallUpdate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartSystem operation middleware
+func (siw *ServerInterfaceWrapper) StartSystem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartSystem(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19622,6 +24124,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -19652,14 +24155,30 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/updates/file", wrapper.UploadUpdate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/start", wrapper.StartSystem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.GetEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/telemetry", wrapper.GetTelemetryStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant", wrapper.GetAssistant)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations", wrapper.AskAssistant)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/check", wrapper.CheckWithAssistant)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.DeleteConversation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.GetConversation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.ContinueConversation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations/{id}/proposals/{number}/apply", wrapper.ApplyProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/web-firewall", wrapper.GetWebFirewallStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
@@ -19697,6 +24216,274 @@ type GetAppsdefaultJSONResponse struct {
 }
 
 func (response GetAppsdefaultJSONResponse) VisitGetAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssistantRequestObject struct {
+}
+
+type GetAssistantResponseObject interface {
+	VisitGetAssistantResponse(w http.ResponseWriter) error
+}
+
+type GetAssistant200JSONResponse AssistantStatus
+
+func (response GetAssistant200JSONResponse) VisitGetAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssistantdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAssistantdefaultJSONResponse) VisitGetAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckWithAssistantRequestObject struct {
+}
+
+type CheckWithAssistantResponseObject interface {
+	VisitCheckWithAssistantResponse(w http.ResponseWriter) error
+}
+
+type CheckWithAssistant200JSONResponse Conversation
+
+func (response CheckWithAssistant200JSONResponse) VisitCheckWithAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckWithAssistantdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckWithAssistantdefaultJSONResponse) VisitCheckWithAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskAssistantRequestObject struct {
+	Body *AskAssistantJSONRequestBody
+}
+
+type AskAssistantResponseObject interface {
+	VisitAskAssistantResponse(w http.ResponseWriter) error
+}
+
+type AskAssistant200JSONResponse Conversation
+
+func (response AskAssistant200JSONResponse) VisitAskAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskAssistantdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AskAssistantdefaultJSONResponse) VisitAskAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConversationRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DeleteConversationResponseObject interface {
+	VisitDeleteConversationResponse(w http.ResponseWriter) error
+}
+
+type DeleteConversation204Response struct {
+}
+
+func (response DeleteConversation204Response) VisitDeleteConversationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteConversationdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteConversationdefaultJSONResponse) VisitDeleteConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetConversationResponseObject interface {
+	VisitGetConversationResponse(w http.ResponseWriter) error
+}
+
+type GetConversation200JSONResponse Conversation
+
+func (response GetConversation200JSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetConversationdefaultJSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ContinueConversationRequestObject struct {
+	Id   string `json:"id"`
+	Body *ContinueConversationJSONRequestBody
+}
+
+type ContinueConversationResponseObject interface {
+	VisitContinueConversationResponse(w http.ResponseWriter) error
+}
+
+type ContinueConversation200JSONResponse Conversation
+
+func (response ContinueConversation200JSONResponse) VisitContinueConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ContinueConversationdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ContinueConversationdefaultJSONResponse) VisitContinueConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyProposalRequestObject struct {
+	Id     string `json:"id"`
+	Number int    `json:"number"`
+	Body   *ApplyProposalJSONRequestBody
+}
+
+type ApplyProposalResponseObject interface {
+	VisitApplyProposalResponse(w http.ResponseWriter) error
+}
+
+type ApplyProposal200JSONResponse Version
+
+func (response ApplyProposal200JSONResponse) VisitApplyProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyProposaldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ApplyProposaldefaultJSONResponse) VisitApplyProposalResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -21641,6 +26428,44 @@ func (response GetDevicesdefaultJSONResponse) VisitGetDevicesResponse(w http.Res
 	return err
 }
 
+type GetDnsFilterStatusRequestObject struct {
+}
+
+type GetDnsFilterStatusResponseObject interface {
+	VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error
+}
+
+type GetDnsFilterStatus200JSONResponse DnsFilterStatus
+
+func (response GetDnsFilterStatus200JSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsFilterStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDynamicDnsRequestObject struct {
 }
 
@@ -22022,6 +26847,44 @@ func (response GetRoutingNeighborsdefaultJSONResponse) VisitGetRoutingNeighborsR
 	return err
 }
 
+type GetSdwanStatusRequestObject struct {
+}
+
+type GetSdwanStatusResponseObject interface {
+	VisitGetSdwanStatusResponse(w http.ResponseWriter) error
+}
+
+type GetSdwanStatus200JSONResponse SdwanStatus
+
+func (response GetSdwanStatus200JSONResponse) VisitGetSdwanStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSdwanStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSdwanStatusdefaultJSONResponse) VisitGetSdwanStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTelemetryStatusRequestObject struct {
 }
 
@@ -22049,6 +26912,44 @@ type GetTelemetryStatusdefaultJSONResponse struct {
 }
 
 func (response GetTelemetryStatusdefaultJSONResponse) VisitGetTelemetryStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatStatusRequestObject struct {
+}
+
+type GetThreatStatusResponseObject interface {
+	VisitGetThreatStatusResponse(w http.ResponseWriter) error
+}
+
+type GetThreatStatus200JSONResponse ThreatStatus
+
+func (response GetThreatStatus200JSONResponse) VisitGetThreatStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatStatusdefaultJSONResponse) VisitGetThreatStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -22098,6 +26999,44 @@ func (response GetTrafficdefaultJSONResponse) VisitGetTrafficResponse(w http.Res
 	return err
 }
 
+type GetUpdatesRequestObject struct {
+}
+
+type GetUpdatesResponseObject interface {
+	VisitGetUpdatesResponse(w http.ResponseWriter) error
+}
+
+type GetUpdates200JSONResponse UpdateStatus
+
+func (response GetUpdates200JSONResponse) VisitGetUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpdatesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetUpdatesdefaultJSONResponse) VisitGetUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVpnStatusRequestObject struct {
 }
 
@@ -22125,6 +27064,82 @@ type GetVpnStatusdefaultJSONResponse struct {
 }
 
 func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebFirewallStatusRequestObject struct {
+}
+
+type GetWebFirewallStatusResponseObject interface {
+	VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error
+}
+
+type GetWebFirewallStatus200JSONResponse WebFirewallStatus
+
+func (response GetWebFirewallStatus200JSONResponse) VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebFirewallStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWebFirewallStatusdefaultJSONResponse) VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatFeedsRequestObject struct {
+}
+
+type GetThreatFeedsResponseObject interface {
+	VisitGetThreatFeedsResponse(w http.ResponseWriter) error
+}
+
+type GetThreatFeeds200JSONResponse []ThreatFeed
+
+func (response GetThreatFeeds200JSONResponse) VisitGetThreatFeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreatFeedsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetThreatFeedsdefaultJSONResponse) VisitGetThreatFeedsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -22363,6 +27378,149 @@ type EnableTwoFactordefaultJSONResponse struct {
 }
 
 func (response EnableTwoFactordefaultJSONResponse) VisitEnableTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckUpdatesRequestObject struct {
+}
+
+type CheckUpdatesResponseObject interface {
+	VisitCheckUpdatesResponse(w http.ResponseWriter) error
+}
+
+type CheckUpdates200JSONResponse UpdateStatus
+
+func (response CheckUpdates200JSONResponse) VisitCheckUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckUpdatesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckUpdatesdefaultJSONResponse) VisitCheckUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUpdateRequestObject struct {
+	Body io.Reader
+}
+
+type UploadUpdateResponseObject interface {
+	VisitUploadUpdateResponse(w http.ResponseWriter) error
+}
+
+type UploadUpdate200JSONResponse UpdateFile
+
+func (response UploadUpdate200JSONResponse) VisitUploadUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUpdatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UploadUpdatedefaultJSONResponse) VisitUploadUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallUpdateRequestObject struct {
+	Body *InstallUpdateJSONRequestBody
+}
+
+type InstallUpdateResponseObject interface {
+	VisitInstallUpdateResponse(w http.ResponseWriter) error
+}
+
+type InstallUpdate202Response struct {
+}
+
+func (response InstallUpdate202Response) VisitInstallUpdateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type InstallUpdatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InstallUpdatedefaultJSONResponse) VisitInstallUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSystemRequestObject struct {
+	Body *StartSystemJSONRequestBody
+}
+
+type StartSystemResponseObject interface {
+	VisitStartSystemResponse(w http.ResponseWriter) error
+}
+
+type StartSystem202Response struct {
+}
+
+func (response StartSystem202Response) VisitStartSystemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type StartSystemdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartSystemdefaultJSONResponse) VisitStartSystemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -22642,6 +27800,27 @@ type StrictServerInterface interface {
 	// GetApps Apps and categories that policies can name
 	// (GET /apps)
 	GetApps(ctx context.Context, request GetAppsRequestObject) (GetAppsResponseObject, error)
+	// GetAssistant State of the assistant and its conversations
+	// (GET /assistant)
+	GetAssistant(ctx context.Context, request GetAssistantRequestObject) (GetAssistantResponseObject, error)
+	// CheckWithAssistant Let the assistant look for problems in the configuration and the logs
+	// (POST /assistant/check)
+	CheckWithAssistant(ctx context.Context, request CheckWithAssistantRequestObject) (CheckWithAssistantResponseObject, error)
+	// AskAssistant Ask the assistant
+	// (POST /assistant/conversations)
+	AskAssistant(ctx context.Context, request AskAssistantRequestObject) (AskAssistantResponseObject, error)
+	// DeleteConversation Stop and remove a conversation with the assistant
+	// (DELETE /assistant/conversations/{id})
+	DeleteConversation(ctx context.Context, request DeleteConversationRequestObject) (DeleteConversationResponseObject, error)
+	// GetConversation One conversation with the assistant
+	// (GET /assistant/conversations/{id})
+	GetConversation(ctx context.Context, request GetConversationRequestObject) (GetConversationResponseObject, error)
+	// ContinueConversation Ask the assistant something more
+	// (POST /assistant/conversations/{id})
+	ContinueConversation(ctx context.Context, request ContinueConversationRequestObject) (ContinueConversationResponseObject, error)
+	// ApplyProposal Apply a fix that the assistant proposed
+	// (POST /assistant/conversations/{id}/proposals/{number}/apply)
+	ApplyProposal(ctx context.Context, request ApplyProposalRequestObject) (ApplyProposalResponseObject, error)
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(ctx context.Context, request GetAuditRequestObject) (GetAuditResponseObject, error)
@@ -22792,6 +27971,9 @@ type StrictServerInterface interface {
 	// GetDevices Devices seen on the connected networks and whose they are
 	// (GET /status/devices)
 	GetDevices(ctx context.Context, request GetDevicesRequestObject) (GetDevicesResponseObject, error)
+	// GetDnsFilterStatus What DNS filtering does now
+	// (GET /status/dns-filter)
+	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
@@ -22822,15 +28004,30 @@ type StrictServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(ctx context.Context, request GetRoutingNeighborsRequestObject) (GetRoutingNeighborsResponseObject, error)
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	// (GET /status/sdwan)
+	GetSdwanStatus(ctx context.Context, request GetSdwanStatusRequestObject) (GetSdwanStatusResponseObject, error)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
+	// GetThreatStatus What threat blocking stopped
+	// (GET /status/threats)
+	GetThreatStatus(ctx context.Context, request GetThreatStatusRequestObject) (GetThreatStatusResponseObject, error)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
+	// GetUpdates Versions on this firewall and newer ones
+	// (GET /status/updates)
+	GetUpdates(ctx context.Context, request GetUpdatesRequestObject) (GetUpdatesResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	// (GET /status/web-firewall)
+	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
+	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
+	// (GET /threat-feeds)
+	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(ctx context.Context, request TestAlertRequestObject) (TestAlertResponseObject, error)
@@ -22849,6 +28046,18 @@ type StrictServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(ctx context.Context, request EnableTwoFactorRequestObject) (EnableTwoFactorResponseObject, error)
+	// CheckUpdates Look for a newer version now
+	// (POST /updates/check)
+	CheckUpdates(ctx context.Context, request CheckUpdatesRequestObject) (CheckUpdatesResponseObject, error)
+	// UploadUpdate Upload an update
+	// (PUT /updates/file)
+	UploadUpdate(ctx context.Context, request UploadUpdateRequestObject) (UploadUpdateResponseObject, error)
+	// InstallUpdate Install an update next to the running version
+	// (POST /updates/install)
+	InstallUpdate(ctx context.Context, request InstallUpdateRequestObject) (InstallUpdateResponseObject, error)
+	// StartSystem Restart the firewall into another installed version
+	// (POST /updates/start)
+	StartSystem(ctx context.Context, request StartSystemRequestObject) (StartSystemResponseObject, error)
 	// GetUsers Users with their effective role, tokens and sign-ins
 	// (GET /users)
 	GetUsers(ctx context.Context, request GetUsersRequestObject) (GetUsersResponseObject, error)
@@ -22931,6 +28140,204 @@ func (sh *strictHandler) GetApps(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppsResponseObject); ok {
 		if err := validResponse.VisitGetAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAssistant operation middleware
+func (sh *strictHandler) GetAssistant(w http.ResponseWriter, r *http.Request) {
+	var request GetAssistantRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAssistant(ctx, request.(GetAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAssistantResponseObject); ok {
+		if err := validResponse.VisitGetAssistantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckWithAssistant operation middleware
+func (sh *strictHandler) CheckWithAssistant(w http.ResponseWriter, r *http.Request) {
+	var request CheckWithAssistantRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckWithAssistant(ctx, request.(CheckWithAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckWithAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckWithAssistantResponseObject); ok {
+		if err := validResponse.VisitCheckWithAssistantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskAssistant operation middleware
+func (sh *strictHandler) AskAssistant(w http.ResponseWriter, r *http.Request) {
+	var request AskAssistantRequestObject
+
+	var body AskAssistantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskAssistant(ctx, request.(AskAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskAssistantResponseObject); ok {
+		if err := validResponse.VisitAskAssistantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteConversation operation middleware
+func (sh *strictHandler) DeleteConversation(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeleteConversationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteConversation(ctx, request.(DeleteConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteConversationResponseObject); ok {
+		if err := validResponse.VisitDeleteConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConversation operation middleware
+func (sh *strictHandler) GetConversation(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetConversationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetConversation(ctx, request.(GetConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConversationResponseObject); ok {
+		if err := validResponse.VisitGetConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ContinueConversation operation middleware
+func (sh *strictHandler) ContinueConversation(w http.ResponseWriter, r *http.Request, id string) {
+	var request ContinueConversationRequestObject
+
+	request.Id = id
+
+	var body ContinueConversationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ContinueConversation(ctx, request.(ContinueConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ContinueConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ContinueConversationResponseObject); ok {
+		if err := validResponse.VisitContinueConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApplyProposal operation middleware
+func (sh *strictHandler) ApplyProposal(w http.ResponseWriter, r *http.Request, id string, number int) {
+	var request ApplyProposalRequestObject
+
+	request.Id = id
+	request.Number = number
+
+	var body ApplyProposalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApplyProposal(ctx, request.(ApplyProposalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplyProposal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplyProposalResponseObject); ok {
+		if err := validResponse.VisitApplyProposalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -24238,6 +29645,30 @@ func (sh *strictHandler) GetDevices(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetDnsFilterStatus operation middleware
+func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsFilterStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsFilterStatus(ctx, request.(GetDnsFilterStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsFilterStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsFilterStatusResponseObject); ok {
+		if err := validResponse.VisitGetDnsFilterStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDynamicDns operation middleware
 func (sh *strictHandler) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
 	var request GetDynamicDnsRequestObject
@@ -24480,6 +29911,30 @@ func (sh *strictHandler) GetRoutingNeighbors(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetSdwanStatus operation middleware
+func (sh *strictHandler) GetSdwanStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetSdwanStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSdwanStatus(ctx, request.(GetSdwanStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSdwanStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSdwanStatusResponseObject); ok {
+		if err := validResponse.VisitGetSdwanStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTelemetryStatus operation middleware
 func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetTelemetryStatusRequestObject
@@ -24497,6 +29952,30 @@ func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTelemetryStatusResponseObject); ok {
 		if err := validResponse.VisitGetTelemetryStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThreatStatus operation middleware
+func (sh *strictHandler) GetThreatStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetThreatStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatStatus(ctx, request.(GetThreatStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatStatusResponseObject); ok {
+		if err := validResponse.VisitGetThreatStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -24528,6 +30007,30 @@ func (sh *strictHandler) GetTraffic(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetUpdates operation middleware
+func (sh *strictHandler) GetUpdates(w http.ResponseWriter, r *http.Request) {
+	var request GetUpdatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUpdates(ctx, request.(GetUpdatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUpdates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUpdatesResponseObject); ok {
+		if err := validResponse.VisitGetUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetVpnStatus operation middleware
 func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetVpnStatusRequestObject
@@ -24545,6 +30048,54 @@ func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWebFirewallStatus operation middleware
+func (sh *strictHandler) GetWebFirewallStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetWebFirewallStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWebFirewallStatus(ctx, request.(GetWebFirewallStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWebFirewallStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWebFirewallStatusResponseObject); ok {
+		if err := validResponse.VisitGetWebFirewallStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThreatFeeds operation middleware
+func (sh *strictHandler) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
+	var request GetThreatFeedsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThreatFeeds(ctx, request.(GetThreatFeedsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreatFeeds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreatFeedsResponseObject); ok {
+		if err := validResponse.VisitGetThreatFeedsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -24719,6 +30270,118 @@ func (sh *strictHandler) EnableTwoFactor(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EnableTwoFactorResponseObject); ok {
 		if err := validResponse.VisitEnableTwoFactorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckUpdates operation middleware
+func (sh *strictHandler) CheckUpdates(w http.ResponseWriter, r *http.Request) {
+	var request CheckUpdatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckUpdates(ctx, request.(CheckUpdatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckUpdates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckUpdatesResponseObject); ok {
+		if err := validResponse.VisitCheckUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadUpdate operation middleware
+func (sh *strictHandler) UploadUpdate(w http.ResponseWriter, r *http.Request) {
+	var request UploadUpdateRequestObject
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadUpdate(ctx, request.(UploadUpdateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadUpdate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadUpdateResponseObject); ok {
+		if err := validResponse.VisitUploadUpdateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallUpdate operation middleware
+func (sh *strictHandler) InstallUpdate(w http.ResponseWriter, r *http.Request) {
+	var request InstallUpdateRequestObject
+
+	var body InstallUpdateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallUpdate(ctx, request.(InstallUpdateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallUpdate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallUpdateResponseObject); ok {
+		if err := validResponse.VisitInstallUpdateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartSystem operation middleware
+func (sh *strictHandler) StartSystem(w http.ResponseWriter, r *http.Request) {
+	var request StartSystemRequestObject
+
+	var body StartSystemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartSystem(ctx, request.(StartSystemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartSystem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartSystemResponseObject); ok {
+		if err := validResponse.VisitStartSystemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -52,6 +52,10 @@ func (s *Server) GetPublishedStatus(ctx context.Context, _ api.GetPublishedStatu
 	return api.GetPublishedStatus200JSONResponse(publishedStatus(names, stats)), nil
 }
 
+func (s *Server) GetWebFirewallStatus(ctx context.Context, _ api.GetWebFirewallStatusRequestObject) (api.GetWebFirewallStatusResponseObject, error) {
+	return api.GetWebFirewallStatus200JSONResponse(s.WebFirewall.Status(ctx)), nil
+}
+
 // proxyStats asks the proxy for its counters, as CSV.
 func proxyStats(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

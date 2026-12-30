@@ -115,6 +115,30 @@ func (c *CLI) showIps(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showDnsFilter(ctx context.Context) error {
+	var s api.DnsFilterStatus
+	r, err := c.Client.GetDnsFilterStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	switch {
+	case !s.Enabled:
+		fmt.Fprintln(c.Out, "Off. Turn it on with: set dns-filter enabled")
+		return nil
+	case s.Filtering:
+		fmt.Fprintln(c.Out, "Names are filtered")
+	default:
+		fmt.Fprintln(c.Out, "The filter does not answer yet. Devices get answers without it")
+	}
+	if s.Settled != nil && !*s.Settled {
+		fmt.Fprintln(c.Out, "The latest settings are still on their way to it")
+	}
+	if s.Error != nil {
+		fmt.Fprintln(c.Out, "Problem: "+*s.Error)
+	}
+	return nil
+}
+
 func (c *CLI) showDecryption(ctx context.Context) error {
 	var s api.DecryptionStatus
 	r, err := c.Client.GetDecryptionStatus(ctx)
@@ -136,7 +160,35 @@ func (c *CLI) showDecryption(ctx context.Context) error {
 	c.table(func(w io.Writer) {
 		fmt.Fprintln(w, "LEFT ALONE\tDEVICE\tUNTIL\tREASON")
 		for _, l := range s.Learned {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Host, or(l.Source, "all"), stamp(l.Until), l.Reason)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", learnedHost(l), or(l.Source, "all"), stamp(l.Until), l.Reason)
+		}
+	})
+	return nil
+}
+
+func finding(f api.WebFinding) string {
+	s := fmt.Sprintf("rule %d (%s) %s", f.Rule, f.Severity, f.Message)
+	if f.Field != nil && f.Place != nil {
+		s += fmt.Sprintf(", in %s %q", *f.Place, *f.Field)
+	}
+	return s
+}
+
+func (c *CLI) showWebFirewall(ctx context.Context) error {
+	var s api.WebFirewallStatus
+	r, err := c.Client.GetWebFirewallStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	if !s.Running {
+		fmt.Fprintln(c.Out, "Not running")
+		return nil
+	}
+	fmt.Fprintf(c.Out, "Running with the OWASP Core Rule Set %s\n\n", or(s.Rules, "?"))
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SERVICE\tMODE\tINSPECTED\tSUSPICIOUS\tBLOCKED")
+		for _, x := range s.Services {
+			fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\n", x.Name, x.Mode, x.Inspected, x.Suspicious, x.Blocked)
 		}
 	})
 	return nil
@@ -159,9 +211,26 @@ func line(e api.Event) string {
 	if e.Kind == api.EventKindSystem {
 		return at + " " + or(e.Text, "")
 	}
+	if e.Kind == api.EventKindThreat {
+		listed := ""
+		if e.Listed != nil {
+			listed = string(*e.Listed)
+		}
+		return fmt.Sprintf("%s %-6s %s %s > %s list=%s listed=%s %s", at, "block", or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort),
+			or(e.List, "?"), listed, or(e.In, "-"))
+	}
 	action := ""
 	if e.Action != nil {
 		action = string(*e.Action)
+	}
+	if e.Kind == api.EventKindWeb {
+		s := fmt.Sprintf("%s %-6s %s > %s %s reference=%s", at, action, or(e.Source, "?"), or(e.Service, "?"), or(e.Request, "?"), or(e.Reference, "?"))
+		if e.Findings != nil {
+			for _, f := range *e.Findings {
+				s += "\n    " + finding(f)
+			}
+		}
+		return s
 	}
 	s := fmt.Sprintf("%s %-6s %s %s > %s policy=%s", at, action, or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort), or(e.Policy, "none"))
 	if e.App != nil {
@@ -195,10 +264,10 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "system"})
+		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "web", "system"})
 		switch {
 		case err != nil && q.Search != nil:
-			return errors.New("use: show log [follow] [ips|policy|system] [<text>]")
+			return errors.New("use: show log [follow] [ips|policy|threat|web|system] [<text>]")
 		case err != nil:
 			q.Search = &w
 		case k == "follow":
@@ -256,4 +325,12 @@ func (c *CLI) events(ctx context.Context, q *api.GetEventsParams) (int64, error)
 		fmt.Fprintln(c.Out, "Nothing is logged")
 	}
 	return 0, nil
+}
+
+// learnedHost names a server, with its address where the entry is only about that.
+func learnedHost(l api.DecryptionRefusal) string {
+	if a := or(l.Address, ""); a != "" && a != l.Host {
+		return l.Host + " at " + a
+	}
+	return l.Host
 }
