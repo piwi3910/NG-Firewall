@@ -84,13 +84,20 @@ class Console:
         self.n = 0
 
     def login(self):
-        self.s.sendall(b"\n")
-        wait("the login prompt", lambda: "login:" in log(), 60)
-        start = len(log())
-        self.s.sendall(b"root\n")
-        wait("the password prompt", lambda: "assword:" in log()[start:], 60)
+        # The login screen is drawn again when its text changes, which loses
+        # what was typed before.
+        for _ in range(6):
+            time.sleep(3)
+            start = len(log())
+            self.s.sendall(b"root\n")
+            try:
+                wait("the password prompt", lambda: "assword:" in log()[start:], 15)
+                break
+            except RuntimeError:
+                pass
         self.s.sendall(PASSWORD.encode() + b"\n")
         time.sleep(3)
+        self.run("true", 20)
 
     def run(self, cmd, seconds=90):
         self.n += 1
