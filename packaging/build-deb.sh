@@ -32,6 +32,7 @@ install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
+install -Dm755 packaging/files/cloudflared-net "$root/usr/lib/ngfw/cloudflared-net"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
 install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/60-ngfw.conf"
 install -Dm644 packaging/files/modules.conf "$root/usr/lib/modules-load.d/ngfw.conf"

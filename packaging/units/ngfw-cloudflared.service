@@ -1,10 +1,11 @@
 [Unit]
 Description=Cloudflare Tunnel of NG Firewall
-After=systemd-networkd.service network.target
+After=ngfw-cloudflared-net.service network.target
+Requires=ngfw-cloudflared-net.service
 
 [Service]
 Type=exec
-# ngfwd makes the namespace. Everything the program does passes the policies.
+# Everything the program does passes the policies.
 NetworkNamespacePath=/run/netns/ngfw-cloudflared
 BindReadOnlyPaths=/etc/ngfw/generated/cloudflared.resolv:/etc/resolv.conf
 EnvironmentFile=/etc/ngfw/generated/cloudflared.env

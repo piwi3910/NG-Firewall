@@ -429,58 +429,6 @@ def t_existing():
     commit(lambda cf: next(p for p in cf["policies"] if p["name"] == "inside-to-internet").update(action="allow"))
 
 
-def offloaded(client, target):
-    """Sends traffic and waits until the connection is in the flow table."""
-    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
-    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
-    p = spawn(["iperf3", "-c", target, "-t", "8"], client, "iperf-client")
-    seen = ""
-    while p.poll() is None and "OFFLOAD" not in seen:
-        seen = sh("conntrack -L -p tcp --dport 5201", "fw").stdout or seen
-        time.sleep(0.2)
-    code = p.wait()
-    assert "OFFLOAD" in seen, seen or "no connection"
-    assert code == 0, "iperf3 failed"
-
-
-def t_fast():
-    "allowed connections move to the fast path, also from a VLAN"
-    for ns, port in (("lan", 5201), ("guest", 80)):
-        if port == 80:
-            commit(lambda c: next(p for p in c["policies"] if p["name"] == "guest-web").update(services=[]))
-        offloaded(ns, "203.0.113.1")
-
-
-def t_pppoe():
-    "an internet connection over PPPoE passes traffic on the fast path"
-    sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
-    sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
-    os.makedirs("/etc/ppp", exist_ok=True)
-    secret = '"me@isp" * "p\\"a ss" *\n'
-    open("/etc/ppp/chap-secrets", "a").write(secret)
-    open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n")
-    spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
-    def f(c):
-        c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
-                            {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
-        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("dsl")
-    commit(f)
-    os.makedirs("/etc/ppp/peers", exist_ok=True)
-    peer = "/etc/ppp/peers/ngfw-dsl"
-    shutil.copy(f"{tmp}/root{peer}", peer)
-    sh("ip route del default", "fw")
-    spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
-    try:
-        wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
-        sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
-        wait(lambda: pings("lan", "100.64.0.1"), "traffic")
-        offloaded("lan", "100.64.0.1")
-    finally:
-        os.remove(peer)
-        s = open("/etc/ppp/chap-secrets").read().replace(secret, "")
-        open("/etc/ppp/chap-secrets", "w").write(s)
-
-
 def setup_road():
     """A place elsewhere on the internet, for the other end of tunnels."""
     if sh("ip link show road0", "wan", check=False).returncode == 0:
@@ -723,13 +671,15 @@ def t_cloudflared():
     "the Cloudflare Tunnel program reaches Cloudflare and services only through policies"
     ns, inner = "ngfw-cloudflared", "10.255.77.2"
     token = base64.b64encode(json.dumps({"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()
-    NS.append(ns)  # the firewall makes it, the end of the test removes it
     listen("wan", 7844, "cloudflare")
     def f(c):
         add_tunnel(c, {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": token}}, "cloudflare")
         named(c["zones"], "cloudflare")["access"] = ["dns"]
     commit(f)
-    sh("ip addr add 10.255.77.1/30 dev cf0", "fw"); sh("ip link set cf0 up", "fw")  # what networkd does
+    # What the service manager and networkd do.
+    env = " ".join(l.strip() for l in open(f"{tmp}/root/etc/ngfw/generated/cloudflared.env") if not l.startswith("#"))
+    net = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/files/cloudflared-net")
+    sh(f"nsenter --net=/run/netns/fw env {env} {net} up"); sh("ip addr add 10.255.77.1/30 dev cf0", "fw")
     status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "cf0")
     assert "does not answer" in status()["error"], status()
     file = f"{tmp}/root/etc/ngfw/generated/cloudflared.token"
@@ -747,9 +697,62 @@ def t_cloudflared():
         assert seen_as(ns, "192.168.1.10", 80) == inner and not reaches(ns, "192.168.1.10", 8443)
         assert not reaches("lan", inner, 20241), "others can ask for its state"
         commit(lambda c: drop_tunnel(c, "cf0"))
-        assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
     finally:
         p.terminate()
+        sh(f"nsenter --net=/run/netns/fw {net} down")
+    assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
+
+
+def offloaded(client, target):
+    """Sends traffic and waits until the connection is in the flow table."""
+    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    p = spawn(["iperf3", "-c", target, "-t", "8"], client, "iperf-client")
+    seen = ""
+    while p.poll() is None and "OFFLOAD" not in seen:
+        seen = sh("conntrack -L -p tcp --dport 5201", "fw").stdout or seen
+        time.sleep(0.2)
+    code = p.wait()
+    assert "OFFLOAD" in seen, seen or "no connection"
+    assert code == 0, "iperf3 failed"
+
+
+def t_fast():
+    "allowed connections move to the fast path, also from a VLAN"
+    for ns, port in (("lan", 5201), ("guest", 80)):
+        if port == 80:
+            commit(lambda c: next(p for p in c["policies"] if p["name"] == "guest-web").update(services=[]))
+        offloaded(ns, "203.0.113.1")
+
+
+def t_pppoe():
+    "an internet connection over PPPoE passes traffic on the fast path"
+    sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
+    sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
+    os.makedirs("/etc/ppp", exist_ok=True)
+    secret = '"me@isp" * "p\\"a ss" *\n'
+    open("/etc/ppp/chap-secrets", "a").write(secret)
+    open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n")
+    spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
+    def f(c):
+        c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
+                            {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
+        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("dsl")
+    commit(f)
+    os.makedirs("/etc/ppp/peers", exist_ok=True)
+    peer = "/etc/ppp/peers/ngfw-dsl"
+    shutil.copy(f"{tmp}/root{peer}", peer)
+    sh("ip route del default", "fw")
+    spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+    try:
+        wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
+        sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
+        wait(lambda: pings("lan", "100.64.0.1"), "traffic")
+        offloaded("lan", "100.64.0.1")
+    finally:
+        os.remove(peer)
+        s = open("/etc/ppp/chap-secrets").read().replace(secret, "")
+        open("/etc/ppp/chap-secrets", "w").write(s)
 
 
 def measure(what, streams=(1, 8), seconds=5):
