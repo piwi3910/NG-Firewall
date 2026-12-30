@@ -1113,8 +1113,12 @@ def t_wireguard():
     assert vpn_peer("wg0", "phone")["since"] == p["since"] and reaches("road", "192.168.1.10")
     saved = open(f"{tmp}/state/ngfw.conf").read()
     assert "private-key sealed:" in saved and "preshared-key sealed:" in saved, saved
-    commit(lambda c: named(named(c["interfaces"], "wg0")["wireguard"]["peers"], "phone").update(disabled=True))
+    phone = lambda **kw: commit(lambda c: named(named(c["interfaces"], "wg0")["wireguard"]["peers"], "phone").update(kw))
+    phone(disabled=True)
     assert not reaches("road", "192.168.1.10"), "a disabled peer"
+    phone(disabled=False, expires=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 25)))
+    wait(lambda: reaches("road", "192.168.1.10"), "a peer whose time is not over", 20)
+    wait(lambda: not reaches("road", "192.168.1.10"), "the end of its time", 40)
     sh(f"wg-quick down {conf}", "road")
     commit(lambda c: drop_tunnel(c, "wg0"))
     assert sh("ip link show wg0", "fw", check=False).returncode, "the interface is still there"

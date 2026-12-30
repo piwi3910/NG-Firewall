@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import type { components } from "../schema";
 import { type Config, type Problem, base, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
-import { Editor, type Field, Input, type Item } from "../form";
+import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
 
 type Schemas = components["schemas"];
@@ -83,6 +83,7 @@ const peerFields: Field[] = [
   { key: "presharedKey", label: "Shared key", type: "password", help: "Optional. The same on both sides" },
   { key: "keepaliveSeconds", label: "Keep the path open every (seconds)", type: "number", placeholder: "Off", help: "25 helps when a side is behind another router" },
   userField,
+  expiresField,
   offField,
 ];
 
@@ -91,6 +92,7 @@ const clientFields: Field[] = [
   { key: "description", label: "Description" },
   { key: "password", label: "VPN password", type: "password", help: "Empty makes a new one, but does not show it. Use Add device for that" },
   userField,
+  expiresField,
   offField,
 ];
 
@@ -337,6 +339,7 @@ export function Vpn() {
                     <tr key={`${name}-${n}`} className={e.disabled ? "opacity-55" : ""}>
                       <Cell>
                         <span className="font-medium">{name}</span>
+                        {e.expires && !ended(e.expires) ? <p className="text-xs text-soft">until {when(String(e.expires))}</p> : null}
                         {e.description ? <p className="text-xs text-soft">{String(e.description)}</p> : null}
                         {kind !== "site" &&
                           problems
@@ -347,7 +350,7 @@ export function Vpn() {
                               </p>
                             ))}
                       </Cell>
-                      <Cell>{e.disabled ? <Tag>off</Tag> : s ? <Tag tone={s.connected ? "good" : "plain"}>{s.connected ? "connected" : "not connected"}</Tag> : <Tag>not committed</Tag>}</Cell>
+                      <Cell>{e.disabled ? <Tag>off</Tag> : ended(e.expires) ? <Tag tone="warn">expired</Tag> : s ? <Tag tone={s.connected ? "good" : "plain"}>{s.connected ? "connected" : "not connected"}</Tag> : <Tag>not committed</Tag>}</Cell>
                       <Cell>{String(e.user ?? "") || "—"}</Cell>
                       <Cell>
                         <Words of={s?.addresses ?? e.networks} any="—" />

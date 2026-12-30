@@ -104,10 +104,12 @@ func TestMayConnect(t *testing.T) {
 	c := vpnConfig()
 	for _, x := range []struct {
 		off  *bool
+		end  *string
 		user *string
 		want bool
-	}{{nil, nil, true}, {Ptr(true), nil, false}, {nil, Ptr("anna"), true}, {nil, Ptr("bob"), false}, {nil, Ptr("gone"), false}} {
-		if got := MayConnect(c, x.off, x.user); got != x.want {
+	}{{nil, nil, nil, true}, {Ptr(true), nil, nil, false}, {nil, nil, Ptr("anna"), true}, {nil, nil, Ptr("bob"), false}, {nil, nil, Ptr("gone"), false},
+		{nil, Ptr("2020-01-01T00:00:00Z"), Ptr("anna"), false}, {nil, Ptr("2999-01-01T00:00:00Z"), Ptr("anna"), true}, {nil, Ptr("soon"), nil, false}} {
+		if got := MayConnect(c, x.off, x.end, x.user); got != x.want {
 			t.Errorf("user %q: %v", Str(x.user), got)
 		}
 	}

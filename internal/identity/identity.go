@@ -96,7 +96,7 @@ func (m *Manager) Resolve(c model.Config, p api.Policy) []ipset.Range {
 // Matches reports whether a user is named in names, directly or by a group.
 func Matches(c model.Config, names []string, user string, groups []string) bool {
 	if u, ok := model.User(c, user); ok {
-		if model.Bool(u.Disabled) {
+		if model.Off(u) {
 			return false
 		}
 		if slices.Contains(names, user) {

@@ -99,6 +99,7 @@ func (e AddressType) Valid() bool {
 
 // Defines values for AlertTargetEvents.
 const (
+	AlertTargetEventsAccess   AlertTargetEvents = "access"
 	AlertTargetEventsCommit   AlertTargetEvents = "commit"
 	AlertTargetEventsFault    AlertTargetEvents = "fault"
 	AlertTargetEventsLink     AlertTargetEvents = "link"
@@ -116,6 +117,8 @@ const (
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
 func (e AlertTargetEvents) Valid() bool {
 	switch e {
+	case AlertTargetEventsAccess:
+		return true
 	case AlertTargetEventsCommit:
 		return true
 	case AlertTargetEventsFault:
@@ -1969,7 +1972,7 @@ type AlertTarget struct {
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
 	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
 	// threat is a device inside that tries to reach a dangerous address,
-	// update is a newer version, or how a change to one ended
+	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -3659,6 +3662,9 @@ type IpsecClient struct {
 
 	// Disabled Refuse this client without deleting it
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// Expires Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
@@ -5598,6 +5604,9 @@ type User struct {
 	// Email Address this user has at an outside sign-in service
 	Email *string `json:"email,omitempty"`
 
+	// Expires Last moment this user is let in, such as 2027-12-31T00:00:00Z. After it the user is refused everywhere. Empty means no end
+	Expires *string `json:"expires,omitempty"`
+
 	// Name Name to sign in with. Letters, digits, dot, dash, underscore and @
 	Name string `json:"name"`
 
@@ -5846,6 +5855,9 @@ type WireguardPeer struct {
 
 	// Endpoint Where to connect to, such as vpn.example.com:51820. Empty means the peer connects to this firewall
 	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Expires Last moment this peer may connect, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
 
 	// KeepaliveSeconds Send a packet this often to keep the path open through NAT
 	KeepaliveSeconds *int `json:"keepaliveSeconds,omitempty"`
