@@ -35,6 +35,8 @@ func TestContainers(t *testing.T) {
 		"containers.unifi.address: 192.168.50.1 is the address of the firewall":      func(_ *model.Config, x *api.Container) { x.Address = "192.168.50.1" },
 		"containers.unifi.address: 192.168.50.255 is the network":                    func(_ *model.Config, x *api.Container) { x.Address = "192.168.50.255" },
 		"containers.unifi.address: 192.168.51.2 is not in the network of apps":       func(_ *model.Config, x *api.Container) { x.Address = "192.168.51.2" },
+		"containers.unifi.hostPart: apps has no IPv6 network":                        func(_ *model.Config, x *api.Container) { x.HostPart = model.Ptr("::10") },
+		"containers.unifi.hostPart: \"10\" is not the end":                           func(_ *model.Config, x *api.Container) { x.HostPart = model.Ptr("10") },
 		"containers.unifi.interface: eth0 is not a bridge":                           func(_ *model.Config, x *api.Container) { x.Interface = "eth0" },
 		"containers.unifi.volumes: \"/data/../etc\" cannot be a volume":              func(_ *model.Config, x *api.Container) { x.Volumes = &[]string{"/data/../etc"} },
 		"containers.unifi.volumes: \"/proc/x\" cannot be a volume":                   func(_ *model.Config, x *api.Container) { x.Volumes = &[]string{"/proc/x"} },

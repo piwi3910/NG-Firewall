@@ -49,7 +49,7 @@ func tunnel(i api.Interface) string {
 		p("Independent=yes")
 	}
 	switch i.Type {
-	case api.InterfaceTypeGre, api.InterfaceTypeIpip:
+	case api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeSit:
 		p("\n[Tunnel]")
 		ends()
 		if t.Id != nil {
@@ -104,6 +104,15 @@ func tunnelMtu(c model.Config, i api.Interface) int {
 func tunnelInput(c model.Config) []string {
 	var out []string
 	for _, i := range c.Interfaces {
+		switch i.Type {
+		case api.InterfaceTypeDslite, api.InterfaceTypeMapE:
+			// The tunnel itself takes packets only from its far end.
+			out = append(out, "meta nfproto ipv6 meta l4proto 4 accept")
+		case api.InterfaceTypeN6rd:
+			// Other customers send straight to us. The tunnel checks that their
+			// two addresses belong together.
+			out = append(out, "meta nfproto ipv4 meta l4proto 41 accept")
+		}
 		if !model.IsTunnel(i.Type) {
 			continue
 		}
@@ -126,6 +135,8 @@ func tunnelInput(c model.Config) []string {
 			} else {
 				m += "meta l4proto { 4, 41 }"
 			}
+		case api.InterfaceTypeSit:
+			m += "meta l4proto 41"
 		case api.InterfaceTypeVxlan:
 			m += fmt.Sprintf("udp dport %d", or(t.Port, 4789))
 		case api.InterfaceTypeGeneve:

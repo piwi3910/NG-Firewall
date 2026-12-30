@@ -48,8 +48,12 @@ func (v *checker) dhcpExtras() {
 		i, ok := v.byName(r.Interface)
 		if !ok {
 			v.add(p, "There is no interface named %q", r.Interface)
-		} else if !FirstIPv4(i).IsValid() {
+		} else if a, b := ByFamily(List(r.Servers)); !FirstIPv4(i).IsValid() && len(b) == 0 || !FirstIPv4(i).IsValid() && len(a) > 0 {
 			v.add(p, "%s needs a fixed IPv4 address, so the server knows which network asks", r.Interface)
+		} else if !FirstIPv6(i).IsValid() && len(b) > 0 {
+			v.add(p, "%s needs a fixed IPv6 address, so the server knows which network asks", r.Interface)
+		} else if Str(i.PrefixFrom) != "" && len(b) > 0 {
+			v.add(p, "Devices on %s choose an address from the prefix of the provider. Use that or a DHCPv6 server, not both", r.Interface)
 		}
 		if servers[r.Interface] {
 			v.add(p, "%s has a DHCP server already. Use one or the other", r.Interface)
@@ -62,11 +66,21 @@ func (v *checker) dhcpExtras() {
 			v.add(join(p, "servers"), "Add the address of a DHCP server")
 		}
 		for _, s := range List(r.Servers) {
-			if !v4(s) {
-				v.add(join(p, "servers"), "%q is not an IPv4 address", s)
+			if _, ok := oneAddress(s); !ok {
+				v.add(join(p, "servers"), "%q is not an IP address", s)
 			}
 		}
 	}
+}
+
+// FirstIPv6 returns the first fixed IPv6 address of i.
+func FirstIPv6(i api.Interface) netip.Addr {
+	for _, a := range List(i.Addresses) {
+		if p, err := netip.ParsePrefix(a); err == nil && p.Addr().Is6() {
+			return p.Addr()
+		}
+	}
+	return netip.Addr{}
 }
 
 // FirstIPv4 returns the first fixed IPv4 address of i.
@@ -136,6 +150,7 @@ func (v *checker) dynamicDns() {
 			v.add(at("dynamicDns", d.Hostname), "%q is used twice", d.Hostname)
 		}
 		seen[d.Hostname] = true
+		v.hostPart(d.HostPart, p("hostPart"))
 		if _, ok := v.byName(d.Interface); !ok {
 			v.add(p("interface"), "Choose the interface whose address to publish")
 		}

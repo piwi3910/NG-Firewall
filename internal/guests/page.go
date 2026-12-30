@@ -149,7 +149,12 @@ func (p *page) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i, _ := model.FindInterface(c, iface)
-	own := netip.AddrPortFrom(model.FirstIPv4(i), model.GuestPort).String()
+	at := model.FirstIPv4(i)
+	if l, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok && addr.Is6() {
+		// This device may have no IPv4. It got here at an address it can reach.
+		at = l.AddrPort().Addr().WithZone("")
+	}
+	own := netip.AddrPortFrom(at, model.GuestPort).String()
 	url := "http://" + own
 	ready := m.ready(c)
 	if ready {

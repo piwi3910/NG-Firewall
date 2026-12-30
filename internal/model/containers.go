@@ -84,6 +84,21 @@ func (v *checker) containers() {
 			v.add(p("address"), "%s is already used by %s", x.Address, other)
 		}
 		used[x.Address] = x.Name
+		if h, ok := HostPart(Str(x.HostPart)); ok {
+			if h == netip.MustParseAddr("::1") {
+				v.add(p("hostPart"), "The firewall has the address that ends with ::1")
+			}
+			if i, found := ifaces[x.Interface]; found && !HasIPv6Network(i) {
+				v.add(p("hostPart"), "%s has no IPv6 network. Give it a part of the provider's prefix, or a fixed address with /64", x.Interface)
+			}
+			at := x.Interface + " " + h.String()
+			if other, dup := used[at]; dup {
+				v.add(p("hostPart"), "%s already has this address", other)
+			}
+			used[at] = x.Name
+		} else {
+			v.hostPart(x.HostPart, p("hostPart"))
+		}
 		for _, d := range v.c.Dhcp {
 			from, err1 := netip.ParseAddr(d.Start)
 			to, err2 := netip.ParseAddr(d.End)

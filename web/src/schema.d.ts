@@ -2322,6 +2322,7 @@ export interface components {
         };
         Lease: {
             address: string;
+            /** @description Empty for an IPv6 address */
             mac: string;
             hostname?: string;
             /** Format: date-time */
@@ -3141,6 +3142,7 @@ export interface components {
             ups?: components["schemas"]["Ups"];
             /** @description Names on the internet that follow the address of this firewall */
             dynamicDns?: components["schemas"]["DynamicDns"][];
+            nat64?: components["schemas"]["Nat64"];
             mdns?: components["schemas"]["Mdns"];
             igmpProxy?: components["schemas"]["IgmpProxy"];
             /** @description Where to send a message when something needs attention */
@@ -3742,11 +3744,11 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
@@ -3761,7 +3763,7 @@ export interface components {
              */
             password?: string;
             /**
-             * @description How the interface gets its address. Use none for bridge members, PPPoE and mobile
+             * @description How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
              * @default static
              * @enum {string}
              */
@@ -3772,6 +3774,7 @@ export interface components {
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
             lldp?: boolean;
             tunnel?: components["schemas"]["Tunnel"];
+            providerRule?: components["schemas"]["ProviderRule"];
             /** @description Largest packet size */
             mtu?: number;
             /**
@@ -3780,7 +3783,7 @@ export interface components {
              * @enum {string}
              */
             bondMode: "lacp" | "active-backup";
-            /** @description Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For PPPoE and DHCP */
+            /** @description Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection */
             requestPrefix?: number;
             /** @description Take an IPv6 network from the prefix that this interface got, and announce it to the devices here */
             prefixFrom?: string;
@@ -3793,9 +3796,9 @@ export interface components {
             tailscale?: components["schemas"]["TailscaleSettings"];
             cloudflared?: components["schemas"]["CloudflaredSettings"];
         };
-        /** @description Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface */
+        /** @description Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface */
         Tunnel: {
-            /** @description Address of the far end. A vxlan interface with evpn has none */
+            /** @description Address of the far end. For dslite, map-e and 6rd the name or address of the provider's gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule). A vxlan interface with evpn has none */
             remote?: string;
             /** @description For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn */
             evpn?: boolean;
@@ -3817,6 +3820,19 @@ export interface components {
             port?: number;
             /** @description Hops a tunnel packet may take. 64 unless set */
             ttl?: number;
+        };
+        /** @description Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together */
+        ProviderRule: {
+            /** @description IPv6 network of the rule, such as 2001:db8::/32 */
+            ipv6Prefix?: string;
+            /** @description IPv4 network of the rule. For 6rd the part that all customers have in common, or empty */
+            ipv4Prefix?: string;
+            /** @description Length of the embedded address bits. For map-e and map-t */
+            eaLength?: number;
+            /** @description Offset of the port numbers. 6 unless the provider says otherwise */
+            psidOffset?: number;
+            /** @description Build the IPv6 address as in the draft of the standard, which some providers in Japan use */
+            draftAddress?: boolean;
         };
         /** @description Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface */
         CloudflaredSettings: {
@@ -3959,15 +3975,20 @@ export interface components {
             description?: string;
             /**
              * @description static lists addresses, group joins other objects, dns follows host names, feed downloads
-             *     a list, dynamic is filled through the API while the firewall runs
+             *     a list, dynamic is filled through the API while the firewall runs, interface follows the
+             *     networks of interfaces, also when the provider changes the IPv6 prefix
              * @default static
              * @enum {string}
              */
-            type: "static" | "group" | "dns" | "feed" | "dynamic";
+            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface";
             /** @description Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names */
             values?: string[];
             /** @description Objects joined by a group */
             members?: string[];
+            /** @description Interfaces whose IPv4 and IPv6 networks an interface object holds */
+            interfaces?: string[];
+            /** @description For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes */
+            hostPart?: string;
             /** @description Address of a feed. One host, network or range per line */
             url?: string;
             /**
@@ -4050,8 +4071,14 @@ export interface components {
             to: string;
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
-            /** @description IPv4 address to use. Empty means the address of the outgoing port */
+            /** @description IPv4 or IPv6 address to use. Empty means the address of the outgoing port */
             address?: string;
+            /** @description Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line */
+            ipv6?: boolean;
+            /** @description Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it */
+            insidePrefix?: string;
+            /** @description Network of the same size that others see instead of the inside prefix */
+            outsidePrefix?: string;
         };
         DestinationNat: {
             name: components["schemas"]["Name"];
@@ -4064,7 +4091,7 @@ export interface components {
              * @default
              */
             from: string;
-            /** @description IPv4 address the traffic is sent to. Empty means any address of the firewall */
+            /** @description Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall */
             address?: string;
             /**
              * @description Protocol
@@ -4078,7 +4105,7 @@ export interface components {
              */
             port: string;
             /**
-             * @description Inside IPv4 address to forward to
+             * @description Inside IPv4 or IPv6 address to forward to
              * @default
              */
             target: string;
@@ -4088,7 +4115,7 @@ export interface components {
         Route: {
             /** @description Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object */
             destination: string;
-            /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre and ipip tunnels */
+            /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels */
             interface?: string;
             /**
              * @description Next router
@@ -4594,18 +4621,24 @@ export interface components {
             /** @description Port to serve */
             interface: string;
             /**
-             * @description First address to hand out
+             * @description First IPv4 address to hand out. Empty on an interface without IPv4
              * @default
              */
             start: string;
             /**
-             * @description Last address to hand out
+             * @description Last IPv4 address to hand out
              * @default
              */
             end: string;
+            /**
+             * @description How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6
+             * @default automatic
+             * @enum {string}
+             */
+            ipv6: "automatic" | "assigned" | "both";
             /** @description How long a device keeps its address */
             leaseMinutes?: number;
-            /** @description DNS servers to hand out. Empty means this firewall */
+            /** @description IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall */
             dnsServers?: string[];
             /** @description Devices that always get the same address */
             reservations?: components["schemas"]["Reservation"][];
@@ -4626,7 +4659,7 @@ export interface components {
         DhcpRelay: {
             /** @description Interface with the devices */
             interface: string;
-            /** @description IPv4 addresses of the DHCP servers */
+            /** @description Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server */
             servers?: string[];
         };
         Reservation: {
@@ -4642,6 +4675,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both */
+            hostPart?: string;
         };
         /** @description DNS service of the firewall */
         Dns: {
@@ -4853,8 +4888,28 @@ export interface components {
             password?: string;
             /** @description Also publish the IPv6 address */
             ipv6?: boolean;
+            /** @description Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address */
+            hostPart?: string;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        /**
+         * @description Lets devices without an IPv4 address reach the IPv4 internet (NAT64 and DNS64). Policies
+         *     decide about this traffic as if it went straight to the zone
+         */
+        Nat64: {
+            /** @description Translate */
+            enabled?: boolean;
+            /** @description Zone of the IPv4 internet connection */
+            zone?: string;
+            /** @description IPv6 network of length 96 that stands for all IPv4 addresses. Empty means 64:ff9b::/96 */
+            prefix?: string;
+            /**
+             * @description Interfaces whose devices need no IPv4 address. The DNS service of the firewall gives them
+             *     IPv6 addresses for names that have only IPv4, and its DHCP server tells phones and
+             *     computers that support it to leave out IPv4. Other devices still get an IPv4 address
+             */
+            ipv6OnlyNetworks?: string[];
         };
         /** @description Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast */
         Mdns: {
@@ -4867,6 +4922,8 @@ export interface components {
             upstream?: string;
             /** @description Interfaces with television receivers */
             downstream?: string[];
+            /** @description Also pass on IPv6 multicast (MLD) */
+            ipv6?: boolean;
         };
         AlertTarget: {
             name: components["schemas"]["Name"];
@@ -5244,6 +5301,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice */
+            hostPart?: string;
             /** @description Settings for the program */
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data */

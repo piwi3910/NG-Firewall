@@ -2177,7 +2177,7 @@ components:
       required: [address, mac, expires]
       properties:
         address: { type: string }
-        mac: { type: string }
+        mac: { type: string, description: Empty for an IPv6 address }
         hostname: { type: string }
         expires: { type: string, format: date-time }
     TelemetryStatus:
@@ -2988,6 +2988,7 @@ components:
           x-cli-key: hostname
           description: Names on the internet that follow the address of this firewall
           items: { $ref: '#/components/schemas/DynamicDns' }
+        nat64: { $ref: '#/components/schemas/Nat64' }
         mdns: { $ref: '#/components/schemas/Mdns' }
         igmpProxy: { $ref: '#/components/schemas/IgmpProxy' }
         alerts:
@@ -3239,7 +3240,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups]
+          x-cli-omit: [system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -3650,9 +3651,9 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, bond, mobile, gre, ipip, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
+          enum: [ethernet, vlan, bridge, pppoe, bond, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
           default: ethernet
-          description: 'A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels'
+          description: 'A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
         parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
         vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
         members:
@@ -3670,7 +3671,7 @@ components:
           type: string
           enum: [static, dhcp, none]
           default: static
-          description: How the interface gets its address. Use none for bridge members, PPPoE and mobile
+          description: How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
         addresses:
           type: array
           x-cli-name: address
@@ -3679,6 +3680,7 @@ components:
         mobile: { $ref: '#/components/schemas/MobileSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
         tunnel: { $ref: '#/components/schemas/Tunnel' }
+        providerRule: { $ref: '#/components/schemas/ProviderRule' }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
         bondMode:
           type: string
@@ -3691,7 +3693,7 @@ components:
           minimum: 48
           maximum: 64
           x-cli-name: request-prefix
-          description: Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For PPPoE and DHCP
+          description: Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection
         prefixFrom:
           type: string
           x-ref: [interfaces]
@@ -3710,9 +3712,9 @@ components:
         cloudflared: { $ref: '#/components/schemas/CloudflaredSettings' }
     Tunnel:
       type: object
-      description: Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
+      description: Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
       properties:
-        remote: { type: string, description: Address of the far end. A vxlan interface with evpn has none }
+        remote: { type: string, description: 'Address of the far end. For dslite, map-e and 6rd the name or address of the provider''s gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule). A vxlan interface with evpn has none' }
         evpn: { type: boolean, description: 'For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn' }
         farEnds:
           type: array
@@ -3728,6 +3730,16 @@ components:
         peerSessionId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-session-id, description: L2TP session number at the far end. Empty means the same as peer-id }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set' }
         ttl: { type: integer, minimum: 1, maximum: 255, description: Hops a tunnel packet may take. 64 unless set }
+    ProviderRule:
+      x-cli-name: provider-rule
+      type: object
+      description: Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together
+      properties:
+        ipv6Prefix: { type: string, x-cli-name: ipv6-prefix, description: 'IPv6 network of the rule, such as 2001:db8::/32' }
+        ipv4Prefix: { type: string, x-cli-name: ipv4-prefix, description: 'IPv4 network of the rule. For 6rd the part that all customers have in common, or empty' }
+        eaLength: { type: integer, minimum: 0, maximum: 48, x-cli-name: ea-length, description: Length of the embedded address bits. For map-e and map-t }
+        psidOffset: { type: integer, minimum: 0, maximum: 15, x-cli-name: psid-offset, description: Offset of the port numbers. 6 unless the provider says otherwise }
+        draftAddress: { type: boolean, x-cli-name: draft-address, description: 'Build the IPv6 address as in the draft of the standard, which some providers in Japan use' }
     CloudflaredSettings:
       type: object
       description: 'Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface'
@@ -3862,11 +3874,12 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [static, group, dns, feed, dynamic]
+          enum: [static, group, dns, feed, dynamic, interface]
           default: static
           description: |
             static lists addresses, group joins other objects, dns follows host names, feed downloads
-            a list, dynamic is filled through the API while the firewall runs
+            a list, dynamic is filled through the API while the firewall runs, interface follows the
+            networks of interfaces, also when the provider changes the IPv6 prefix
         values:
           type: array
           x-cli-name: value
@@ -3878,6 +3891,13 @@ components:
           x-ref: [addresses]
           description: Objects joined by a group
           items: { type: string }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-ref: [interfaces]
+          description: Interfaces whose IPv4 and IPv6 networks an interface object holds
+          items: { type: string }
+        hostPart: { type: string, x-cli-name: host-part, description: 'For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes' }
         url: { type: string, description: 'Address of a feed. One host, network or range per line' }
         catalog:
           type: string
@@ -3979,7 +3999,10 @@ components:
           x-ref: [addresses]
           description: Address objects to translate. Empty means any
           items: { type: string }
-        address: { type: string, description: IPv4 address to use. Empty means the address of the outgoing port }
+        address: { type: string, description: IPv4 or IPv6 address to use. Empty means the address of the outgoing port }
+        ipv6: { type: boolean, description: 'Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line' }
+        insidePrefix: { type: string, x-cli-name: inside-prefix, description: 'Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it' }
+        outsidePrefix: { type: string, x-cli-name: outside-prefix, description: Network of the same size that others see instead of the inside prefix }
     DestinationNat:
       type: object
       required: [name, from, protocol, port, target]
@@ -3988,17 +4011,17 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
-        address: { type: string, description: IPv4 address the traffic is sent to. Empty means any address of the firewall }
+        address: { type: string, description: 'Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall' }
         protocol: { type: string, enum: [tcp, udp], default: tcp, description: Protocol }
         port: { type: string, default: '', description: Port or range the traffic is sent to }
-        target: { type: string, default: '', description: Inside IPv4 address to forward to }
+        target: { type: string, default: '', description: Inside IPv4 or IPv6 address to forward to }
         targetPort: { type: string, x-cli-name: target-port, description: Inside port. Empty keeps the original }
     Route:
       type: object
       required: [destination, gateway]
       properties:
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
-        interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre and ipip tunnels' }
+        interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels' }
         gateway: { type: string, default: '', description: Next router }
         metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
         monitor: { type: string, x-ref: [monitors], description: Monitor that tells whether this gateway works }
@@ -4486,13 +4509,18 @@ components:
       required: [interface, start, end]
       properties:
         interface: { type: string, x-ref: [interfaces], description: Port to serve }
-        start: { type: string, default: '', description: First address to hand out }
-        end: { type: string, default: '', description: Last address to hand out }
+        start: { type: string, default: '', description: First IPv4 address to hand out. Empty on an interface without IPv4 }
+        end: { type: string, default: '', description: Last IPv4 address to hand out }
+        ipv6:
+          type: string
+          enum: [automatic, assigned, both]
+          default: automatic
+          description: 'How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6'
         leaseMinutes: { type: integer, minimum: 2, maximum: 525600, x-cli-name: lease-minutes, description: How long a device keeps its address }
         dnsServers:
           type: array
           x-cli-name: dns-server
-          description: DNS servers to hand out. Empty means this firewall
+          description: IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall
           items: { type: string }
         reservations:
           type: array
@@ -4521,7 +4549,7 @@ components:
         servers:
           type: array
           x-cli-name: server
-          description: IPv4 addresses of the DHCP servers
+          description: Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server
           items: { type: string }
     Reservation:
       type: object
@@ -4530,6 +4558,7 @@ components:
         name: { type: string, description: Host name of the device }
         mac: { type: string, default: '', description: Hardware address of the device }
         address: { type: string, default: '', description: IPv4 address to give it }
+        hostPart: { type: string, x-cli-name: host-part, description: 'End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both' }
     Dns:
       type: object
       description: DNS service of the firewall
@@ -4733,7 +4762,26 @@ components:
           format: password
           description: Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
         ipv6: { type: boolean, description: Also publish the IPv6 address }
+        hostPart: { type: string, x-cli-name: host-part, description: 'Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address' }
         disabled: { type: boolean, description: Turn off without deleting }
+    Nat64:
+      type: object
+      description: |
+        Lets devices without an IPv4 address reach the IPv4 internet (NAT64 and DNS64). Policies
+        decide about this traffic as if it went straight to the zone
+      properties:
+        enabled: { type: boolean, description: Translate }
+        zone: { type: string, x-ref: [zones], description: Zone of the IPv4 internet connection }
+        prefix: { type: string, description: 'IPv6 network of length 96 that stands for all IPv4 addresses. Empty means 64:ff9b::/96' }
+        ipv6OnlyNetworks:
+          type: array
+          x-cli-name: ipv6-only-network
+          x-ref: [interfaces]
+          description: |
+            Interfaces whose devices need no IPv4 address. The DNS service of the firewall gives them
+            IPv6 addresses for names that have only IPv4, and its DHCP server tells phones and
+            computers that support it to leave out IPv4. Other devices still get an IPv4 address
+          items: { type: string }
     Mdns:
       type: object
       description: Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast
@@ -4755,6 +4803,7 @@ components:
           x-ref: [interfaces]
           description: Interfaces with television receivers
           items: { type: string }
+        ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertTarget:
       type: object
       required: [name, type]
@@ -5159,6 +5208,7 @@ components:
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
         address: { type: string, default: '', description: Free IPv4 address in the network of the bridge }
+        hostPart: { type: string, x-cli-name: host-part, description: 'End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice' }
         environment:
           type: array
           x-cli-key: name

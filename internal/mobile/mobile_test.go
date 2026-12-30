@@ -50,11 +50,21 @@ func TestBearer(t *testing.T) {
 		return props{"Interface": dbus.MakeVariant("wwan0"), "Ip4Config": dbus.MakeVariant(props{
 			"method": dbus.MakeVariant(method), "address": dbus.MakeVariant("10.1.2.3"), "prefix": dbus.MakeVariant(uint32(29)), "mtu": dbus.MakeVariant(uint32(1500))})}
 	}
-	if b, err := read(ip(methodStatic), "wwan0"); err != nil || b != (bearer{"10.1.2.3/29", 1500}) {
+	if b, err := read(ip(methodStatic), "wwan0"); err != nil || b != (bearer{address: "10.1.2.3/29", mtu: 1500}) {
 		t.Error(b, err)
 	}
 	if _, err := read(ip(3), "wwan0"); err == nil {
 		t.Error("DHCP is not supported")
+	}
+	with := func(p props, address string) props {
+		p["Ip6Config"] = dbus.MakeVariant(props{"method": dbus.MakeVariant(uint32(methodStatic)), "address": dbus.MakeVariant(address), "prefix": dbus.MakeVariant(uint32(64)), "gateway": dbus.MakeVariant("fe80::1")})
+		return p
+	}
+	if b, err := read(with(ip(methodStatic), "2001:db8::5"), "wwan0"); err != nil || b.six != (six{"2001:db8::5/64", "fe80::1", false}) {
+		t.Error(b, err)
+	}
+	if b, err := read(with(ip(3), "fe80::5"), "wwan0"); err != nil || b.address != "" || !b.six.ask {
+		t.Error("only IPv6", b, err)
 	}
 	if _, err := read(ip(methodStatic), "wwan1"); err == nil {
 		t.Error("another interface")

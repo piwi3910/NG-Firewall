@@ -112,6 +112,7 @@ func TestFileOnAnotherFirewall(t *testing.T) {
 	d := e.Draft()
 	d.Config.Interfaces = append(d.Config.Interfaces, api.Interface{Name: "dsl", Type: api.InterfaceTypePppoe, Mode: api.InterfaceModeNone, Parent: model.Ptr("eth0"), Username: model.Ptr("u"), Password: model.Ptr("secret-word")})
 	d.Config.Interfaces[0].Mode = api.InterfaceModeNone
+	d.Config.Interfaces[0].RequestPrefix, d.Config.Interfaces[1].PrefixFrom = nil, nil
 	d, err := e.SetDraft(d.Revision, d.Config)
 	if err != nil {
 		t.Fatal(err)

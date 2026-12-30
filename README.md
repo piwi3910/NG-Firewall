@@ -6,7 +6,7 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, IPv6
-prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
+with prefix delegation and translation from and to IPv4, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
 4G and 5G backup, battery backup, speed limits per device, DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
 a reverse proxy with automatic certificates and a web application firewall, policies by app, intrusion prevention and
@@ -88,7 +88,7 @@ fw# set vrf lab interface eth3
 - **BGP, OSPF, IS-IS, RIP and BFD** run in FRRouting, which starts only when one
   of them is configured. `show routing` lists the neighbors, `show routes` all
   routes in force. A neighbor needs no policy to reach the firewall.
-- **Tunnels** (`gre`, `ipip`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
+- **Tunnels** (`gre`, `ipip`, `sit`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
 - **EVPN** connects many sites with one VXLAN interface. BGP finds the sites and
   tells where each device is, see below.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
@@ -124,6 +124,63 @@ fw# set zone sites interface shops
 - It does not work in a cluster yet, and far ends have IPv4 addresses. One
   firewall is the gateway of a stretched network, not one at each site.
 
+## IPv6, and IPv4 beside it
+
+A new firewall asks the provider for an IPv6 prefix and gives a part of it to the
+inside. IPv4 and IPv6 then work side by side, under the same policies.
+
+```
+fw# set interface dsl request-prefix 56
+fw# set interface lan prefix-from dsl
+fw# set address nas type interface interface lan host-part ::10
+fw# set policy publish-nas from outside to inside destination nas service web action allow
+fw# set dhcp lan ipv6 both reservation nas mac 00:11:22:33:44:55 address 192.168.1.10 host-part ::10
+fw# set nat64 enabled true zone outside ipv6-only-network phones
+fw# set interface four type dslite mode none tunnel remote aftr.example.net
+```
+
+- **With PPPoE**, move `request-prefix` from the port to the PPPoE interface, and
+  let the inside take its part from there. It also works next to a fixed IPv4
+  address.
+- **Address objects of the type `interface`** hold the networks of an interface,
+  or with `host-part` one device in them. They follow within seconds when the
+  provider changes the prefix. `dynamic-dns` can publish such a device.
+- **Devices choose their own address** unless `ipv6` of the DHCP server is
+  `assigned` or `both`. Android cannot use assigned addresses.
+- **NAT** is not needed for IPv6. For a line without a prefix, `ipv6 true` in a
+  source NAT rule shares the address of the firewall. `inside-prefix` and
+  `outside-prefix` translate a whole network one to one. Port forwards take IPv6
+  targets as well.
+- **NAT64 and DNS64** let devices without IPv4 reach IPv4 servers. Policies about
+  IPv4 addresses, users and zones hold for them. Phones and computers that
+  support it stop using IPv4 in an `ipv6-only-network`, others keep it. The
+  translator is a normal program and slower than the fast path, does not follow
+  policy routes or SD-WAN, and reaches only the internet, not IPv4 devices inside.
+  With DNS filtering, all devices of such a network count as one.
+- **Providers with only one of the two**: `dslite`, `map-e` and `map-t` carry IPv4
+  over IPv6, `6rd` and `sit` (6in4) IPv6 over IPv4. The numbers for `map-e`,
+  `map-t` and `6rd` come from the provider and are typed in. The firewall does
+  not read them from the DHCP answers of the provider:
+
+  ```
+  fw# set interface four type map-e mode none tunnel remote 2001:db8:ffff::1
+  fw# set interface four provider-rule ipv6-prefix 2001:db8::/40 ipv4-prefix 192.0.2.0/24 ea-length 16
+  fw# set interface six type 6rd mode none tunnel remote 192.0.2.1
+  fw# set interface six provider-rule ipv6-prefix 2001:db8::/32
+  fw# set interface lan prefix-from six
+  ```
+
+  With an address that customers share, connections use only your ports, and a
+  port forward works only on one of those. There can be one interface for IPv4
+  and one for 6rd, not in a VRF or a cluster. All traffic of `map-e` goes
+  through the gateway of the provider, also to other customers. For `map-t` the
+  provider must give a prefix, not only an address.
+- **DHCPv6 in another network**: `dhcp-relay` takes IPv6 addresses of servers too.
+  Prefixes for routers behind it are not passed on.
+- **Television over IPv6**: `set igmp-proxy ipv6 true` passes on what receivers
+  ask for.
+- **Not there yet**: IPv6 for VPN users and Cloudflare Tunnel.
+
 ## Mobile backup, power and devices
 
 ```
@@ -138,7 +195,9 @@ fw# set interface eth1 lldp
   type `mobile`. Put it in the zone of the internet. It takes over when no other
   connection has a link, or while a monitor is down, which must test something on
   the internet over the main connection. With `on-demand` it uses no data before
-  that. Connections start again when the line changes. It carries IPv4 only. As a
+  that. Connections start again when the line changes. IPv6 goes along
+  when the mobile network has it, under the address of this firewall. With SD-WAN
+  it carries IPv4 only. As a
   default line of SD-WAN it is always connected, and SD-WAN decides when it is used. USB
   sticks that behave like a small router are ordinary ports with DHCP.
 - **UPS**: on a USB cable, or shared by another machine with NUT, such as a NAS.
@@ -783,6 +842,10 @@ fw# set zone apps interface apps
 fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
 ```
 
+With an IPv6 network on the bridge, a container has IPv6 too. `host-part ::10` fixes
+the end of its address. An address object of the type `interface` with the same
+`host-part` stands for it in policies, also after the provider changed the prefix.
+
 ### App catalogue
 
 Ready-made apps need no image name or settings to look up: UniFi Network, Omada
@@ -968,7 +1031,7 @@ nobody keeps.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
+dnsmasq, unbound, tayga, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
 dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```
