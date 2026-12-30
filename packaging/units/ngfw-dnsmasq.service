@@ -1,0 +1,13 @@
+[Unit]
+Description=DHCP and DNS server of NG Firewall
+After=systemd-networkd.service ngfwd.service
+ConditionPathExists=/etc/ngfw/generated/dnsmasq.conf
+RequiresMountsFor=/var/lib/ngfw
+
+[Service]
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --user=dnsmasq --conf-file=/etc/ngfw/generated/dnsmasq.conf
+Restart=always
+RestartSec=2
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes

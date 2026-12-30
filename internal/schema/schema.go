@@ -1,0 +1,159 @@
+// Package schema reads the configuration model from the OpenAPI file, so that
+// the command line and the comparison of versions follow it without own lists.
+package schema
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	apispec "github.com/piwi3910/NG-Firewall/api"
+)
+
+// Kind is the shape of a node.
+type Kind int
+
+const (
+	Object     Kind = iota // fixed set of children
+	Collection             // list of entries, each identified by Key
+	List                   // list of plain values
+	Leaf                   // one value
+)
+
+// Node describes one part of the configuration.
+type Node struct {
+	Kind        Kind
+	JSON        string // property name in the API
+	Name        string // word on the command line
+	Description string
+	Type        string // string, integer or boolean, for Leaf and List
+	Enum        []string
+	Secret      bool
+	Required    bool
+	Default     any
+	Refs        []string // collections that offer completions
+	Key         string   // identifying property, for Collection
+	Ordered     bool
+	Children    []*Node // of an Object, or of a Collection's entries
+}
+
+// Child finds a child by its command line word.
+func (n *Node) Child(name string) *Node {
+	for _, c := range n.Children {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// ByJSON finds a child by its property name.
+func (n *Node) ByJSON(name string) *Node {
+	for _, c := range n.Children {
+		if c.JSON == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// Root is the whole configuration.
+var Root = mustLoad()
+
+func mustLoad() *Node {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(apispec.YAML, &doc); err != nil {
+		panic(err)
+	}
+	schemas := get(get(doc.Content[0], "components"), "schemas")
+	return build("", get(schemas, "Config"), schemas)
+}
+
+func get(n *yaml.Node, key string) *yaml.Node {
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
+	}
+	return nil
+}
+
+func text(n *yaml.Node, key string) string {
+	if v := get(n, key); v != nil {
+		return strings.TrimSpace(v.Value)
+	}
+	return ""
+}
+
+func list(n *yaml.Node, key string) []string {
+	var out []string
+	if v := get(n, key); v != nil {
+		for _, c := range v.Content {
+			out = append(out, c.Value)
+		}
+	}
+	return out
+}
+
+func deref(n, schemas *yaml.Node) *yaml.Node {
+	if ref := text(n, "$ref"); ref != "" {
+		target := get(schemas, strings.TrimPrefix(ref, "#/components/schemas/"))
+		if target == nil {
+			panic(fmt.Sprintf("schema %s not found", ref))
+		}
+		return target
+	}
+	return n
+}
+
+func build(json string, raw, schemas *yaml.Node) *Node {
+	s := deref(raw, schemas)
+	n := &Node{JSON: json, Name: json, Description: strings.Join(strings.Fields(text(s, "description")), " ")}
+	if v := text(s, "x-cli-name"); v != "" {
+		n.Name = v
+	}
+	n.Refs = list(s, "x-ref")
+	n.Key = text(s, "x-cli-key")
+	n.Ordered = text(s, "x-cli-ordered") == "true"
+	if d := get(s, "default"); d != nil {
+		_ = d.Decode(&n.Default)
+	}
+	switch text(s, "type") {
+	case "object":
+		n.Kind = Object
+		n.Children = children(s, schemas)
+	case "array":
+		item := deref(get(s, "items"), schemas)
+		if text(item, "type") == "object" {
+			n.Kind = Collection
+			n.Children = children(item, schemas)
+		} else {
+			n.Kind = List
+			n.Type = text(item, "type")
+			n.Enum = list(item, "enum")
+		}
+	default:
+		n.Kind = Leaf
+		n.Type = text(s, "type")
+		n.Enum = list(s, "enum")
+		n.Secret = text(s, "format") == "password"
+	}
+	return n
+}
+
+func children(s, schemas *yaml.Node) []*Node {
+	required := list(s, "required")
+	var out []*Node
+	props := get(s, "properties")
+	for i := 0; i+1 < len(props.Content); i += 2 {
+		c := build(props.Content[i].Value, props.Content[i+1], schemas)
+		c.Required = slices.Contains(required, c.JSON)
+		out = append(out, c)
+	}
+	return out
+}

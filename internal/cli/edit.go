@@ -1,0 +1,477 @@
+// Package cli is the command line of NG Firewall. Its configuration commands
+// follow the API's configuration model, so new settings appear by themselves.
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
+)
+
+// Tree is a configuration as generic JSON.
+type Tree = map[string]any
+
+func toTree(c api.Config) (Tree, error) {
+	b, err := json.Marshal(c)
+	if err != nil {
+		return nil, err
+	}
+	var t Tree
+	return t, json.Unmarshal(b, &t)
+}
+
+func fromTree(t Tree) (api.Config, error) {
+	var c api.Config
+	b, err := json.Marshal(t)
+	if err != nil {
+		return c, err
+	}
+	return c, json.Unmarshal(b, &c)
+}
+
+// pick finds a word by its full name or a unique beginning, as in "int" for
+// "interface".
+func pick(word string, options []string) (string, error) {
+	if slices.Contains(options, word) {
+		return word, nil
+	}
+	var hits []string
+	for _, o := range options {
+		if strings.HasPrefix(o, word) {
+			hits = append(hits, o)
+		}
+	}
+	switch len(hits) {
+	case 1:
+		return hits[0], nil
+	case 0:
+		return "", fmt.Errorf("unknown word %q", word)
+	}
+	return "", fmt.Errorf("%q can mean %s", word, strings.Join(hits, ", "))
+}
+
+func names(ns []*schema.Node) []string {
+	var out []string
+	for _, n := range ns {
+		out = append(out, n.Name)
+	}
+	return out
+}
+
+// settable leaves out the property that names an entry.
+func settable(n *schema.Node) []*schema.Node {
+	return slices.DeleteFunc(slices.Clone(n.Children), func(c *schema.Node) bool {
+		return n.Kind == schema.Collection && c.JSON == n.Key
+	})
+}
+
+func child(n *schema.Node, word string) (*schema.Node, error) {
+	name, err := pick(word, names(settable(n)))
+	if err != nil {
+		return nil, err
+	}
+	return n.Child(name), nil
+}
+
+func entry(n *schema.Node, holder Tree, key string) (Tree, int) {
+	list, _ := holder[n.JSON].([]any)
+	for i, e := range list {
+		if m, ok := e.(Tree); ok && m[n.Key] == key {
+			return m, i
+		}
+	}
+	return nil, -1
+}
+
+func value(n *schema.Node, word string) (any, error) {
+	if len(n.Enum) > 0 {
+		v, err := pick(word, n.Enum)
+		if err != nil {
+			return nil, fmt.Errorf("%s: use %s", n.Name, strings.Join(n.Enum, ", "))
+		}
+		return v, nil
+	}
+	switch n.Type {
+	case "integer":
+		i, err := strconv.Atoi(word)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %q is not a number", n.Name, word)
+		}
+		return i, nil
+	case "boolean":
+		v, err := pick(word, []string{"true", "false"})
+		if err != nil {
+			return nil, fmt.Errorf("%s: use true or false", n.Name)
+		}
+		return v == "true", nil
+	}
+	return word, nil
+}
+
+// Set changes t as told by words, such as "policy web from inside to outside".
+func Set(t Tree, words []string) error {
+	n, at, rest := schema.Root, t, words
+	for len(rest) > 0 {
+		c, err := child(n, rest[0])
+		if err != nil {
+			return err
+		}
+		rest = rest[1:]
+		switch c.Kind {
+		case schema.Object:
+			m, ok := at[c.JSON].(Tree)
+			if !ok {
+				m = Tree{}
+				at[c.JSON] = m
+			}
+			n, at = c, m
+			if len(rest) == 0 {
+				return fmt.Errorf("%s: say what to set", c.Name)
+			}
+		case schema.Collection:
+			if len(rest) == 0 {
+				return fmt.Errorf("%s: give a name", c.Name)
+			}
+			key := rest[0]
+			rest = rest[1:]
+			m, _ := entry(c, at, key)
+			if m == nil {
+				m = Tree{c.Key: key}
+				for _, d := range c.Children {
+					if d.Required && d.JSON != c.Key {
+						m[d.JSON] = initial(d)
+					}
+				}
+				list, _ := at[c.JSON].([]any)
+				at[c.JSON] = append(list, m)
+			}
+			n, at = c, m
+		default:
+			if len(rest) == 0 && c.Type != "boolean" {
+				return fmt.Errorf("%s: give a value", c.Name)
+			}
+			if c.Type == "boolean" {
+				// "log" alone means "log true".
+				if len(rest) == 0 || (rest[0] != "true" && rest[0] != "false") {
+					at[c.JSON] = true
+					continue
+				}
+			}
+			v, err := value(c, rest[0])
+			if err != nil {
+				return err
+			}
+			rest = rest[1:]
+			if c.Kind == schema.List {
+				list, _ := at[c.JSON].([]any)
+				if !slices.ContainsFunc(list, func(x any) bool { return x == v }) {
+					list = append(list, v)
+				}
+				at[c.JSON] = list
+			} else {
+				at[c.JSON] = v
+			}
+		}
+	}
+	return nil
+}
+
+func initial(n *schema.Node) any {
+	switch {
+	case n.Kind != schema.Leaf:
+		return []any{}
+	case n.Default != nil:
+		return n.Default
+	case n.Type == "integer":
+		return 0
+	case n.Type == "boolean":
+		return false
+	}
+	return ""
+}
+
+// Delete removes what words name: an entry, a setting, or one value of a list.
+func Delete(t Tree, words []string) error {
+	if len(words) == 0 {
+		return fmt.Errorf("say what to delete")
+	}
+	n, at, rest := schema.Root, t, words
+	for {
+		c, err := child(n, rest[0])
+		if err != nil {
+			return err
+		}
+		rest = rest[1:]
+		switch c.Kind {
+		case schema.Object:
+			m, _ := at[c.JSON].(Tree)
+			if len(rest) == 0 || m == nil {
+				return fmt.Errorf("%s: say what to delete", c.Name)
+			}
+			n, at = c, m
+		case schema.Collection:
+			if len(rest) == 0 {
+				return fmt.Errorf("%s: say which one", c.Name)
+			}
+			m, i := entry(c, at, rest[0])
+			if m == nil {
+				return fmt.Errorf("there is no %s %q", c.Name, rest[0])
+			}
+			if rest = rest[1:]; len(rest) == 0 {
+				at[c.JSON] = slices.Delete(at[c.JSON].([]any), i, i+1)
+				return nil
+			}
+			n, at = c, m
+		default:
+			if c.Kind == schema.List && len(rest) == 1 {
+				v, err := value(c, rest[0])
+				if err != nil {
+					return err
+				}
+				list, _ := at[c.JSON].([]any)
+				i := slices.IndexFunc(list, func(x any) bool { return fmt.Sprint(x) == fmt.Sprint(v) })
+				if i < 0 {
+					return fmt.Errorf("%s has no %q", c.Name, rest[0])
+				}
+				at[c.JSON] = slices.Delete(list, i, i+1)
+				return nil
+			}
+			if len(rest) > 0 {
+				return fmt.Errorf("unexpected %q", rest[0])
+			}
+			if c.Required {
+				at[c.JSON] = initial(c)
+			} else {
+				delete(at, c.JSON)
+			}
+			return nil
+		}
+	}
+}
+
+// Move puts an entry of an ordered list before or after another, such as
+// "policy web before default".
+func Move(t Tree, words []string) error {
+	if len(words) != 4 {
+		return fmt.Errorf("use: move policy <name> before|after <name>")
+	}
+	c, err := child(schema.Root, words[0])
+	if err != nil {
+		return err
+	}
+	if !c.Ordered {
+		return fmt.Errorf("the order of %s entries has no effect", c.Name)
+	}
+	where, err := pick(words[2], []string{"before", "after"})
+	if err != nil {
+		return err
+	}
+	m, i := entry(c, t, words[1])
+	if _, j := entry(c, t, words[3]); m == nil || j < 0 || i == j {
+		return fmt.Errorf("name two different %s entries", c.Name)
+	}
+	list := slices.Delete(t[c.JSON].([]any), i, i+1)
+	t[c.JSON] = list
+	_, j := entry(c, t, words[3])
+	if where == "after" {
+		j++
+	}
+	t[c.JSON] = slices.Insert(list, j, any(m))
+	return nil
+}
+
+// quote writes a word so that split reads it back.
+func quote(s string) string {
+	if s == "" || strings.ContainsAny(s, " \t\"\\|?") {
+		return strconv.Quote(s)
+	}
+	return s
+}
+
+// split cuts a line into words. Quotes keep spaces together.
+func split(line string) ([]string, error) {
+	var out []string
+	var cur strings.Builder
+	in, quoted, escaped := false, false, false
+	for _, r := range line {
+		switch {
+		case escaped:
+			cur.WriteRune(r)
+			escaped = false
+		case r == '\\' && quoted:
+			escaped = true
+		case r == '"':
+			quoted = !quoted
+			in = true
+		case (r == ' ' || r == '\t') && !quoted:
+			if in {
+				out = append(out, cur.String())
+				cur.Reset()
+				in = false
+			}
+		default:
+			cur.WriteRune(r)
+			in = true
+		}
+	}
+	if quoted {
+		return nil, fmt.Errorf("a quote is not closed")
+	}
+	if in {
+		out = append(out, cur.String())
+	}
+	return out, nil
+}
+
+// Commands writes the set commands that build what is below path.
+func Commands(t Tree, path []string) ([]string, error) {
+	n, at, prefix, err := walk(t, path)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	commands(n, at, prefix, &out)
+	return out, nil
+}
+
+// walk follows path and returns where it ends. For a whole collection, a
+// setting or a list, the node is wrapped so that only it is shown.
+func walk(t Tree, path []string) (*schema.Node, Tree, []string, error) {
+	n, at := schema.Root, t
+	prefix := []string{"set"}
+	for i := 0; i < len(path); i++ {
+		c, err := child(n, path[i])
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		last := i == len(path)-1
+		switch {
+		case c.Kind == schema.Object:
+			m, _ := at[c.JSON].(Tree)
+			n, at, prefix = c, m, append(prefix, c.Name)
+		case c.Kind == schema.Collection && !last:
+			i++
+			m, _ := entry(c, at, path[i])
+			if m == nil {
+				return nil, nil, nil, fmt.Errorf("there is no %s %q", c.Name, path[i])
+			}
+			n, at, prefix = c, m, append(prefix, c.Name, quote(path[i]))
+		default:
+			return &schema.Node{Kind: schema.Object, Children: []*schema.Node{c}}, at, prefix, nil
+		}
+	}
+	return n, at, prefix, nil
+}
+
+func commands(n *schema.Node, at Tree, prefix []string, out *[]string) {
+	emit := func(words ...string) { *out = append(*out, strings.Join(slices.Concat(prefix, words), " ")) }
+	before := len(*out)
+	for _, c := range settable(n) {
+		v := at[c.JSON]
+		switch c.Kind {
+		case schema.Object:
+			if m, ok := v.(Tree); ok {
+				commands(c, m, append(slices.Clone(prefix), c.Name), out)
+			}
+		case schema.Collection:
+			list, _ := v.([]any)
+			for _, e := range list {
+				m := e.(Tree)
+				commands(c, m, append(slices.Clone(prefix), c.Name, quote(fmt.Sprint(m[c.Key]))), out)
+			}
+		case schema.List:
+			list, _ := v.([]any)
+			for _, e := range list {
+				emit(c.Name, quote(text(e)))
+			}
+		case schema.Leaf:
+			if v != nil && v != "" && v != false {
+				emit(c.Name, quote(text(v)))
+			}
+		}
+	}
+	if n.Kind == schema.Collection && len(*out) == before {
+		emit()
+	}
+}
+
+func text(v any) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	return fmt.Sprint(v)
+}
+
+// Block writes what is below path in nested form.
+func Block(t Tree, path []string) (string, error) {
+	n, at, _, err := walk(t, path)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	block(&b, n, at, "")
+	return b.String(), nil
+}
+
+func block(b *strings.Builder, n *schema.Node, at Tree, indent string) {
+	for _, c := range settable(n) {
+		v := at[c.JSON]
+		switch c.Kind {
+		case schema.Object:
+			var in strings.Builder
+			m, _ := v.(Tree)
+			if block(&in, c, m, indent+"    "); in.Len() > 0 {
+				fmt.Fprintf(b, "%s%s {\n%s%s}\n", indent, c.Name, in.String(), indent)
+			}
+		case schema.Collection:
+			list, _ := v.([]any)
+			for _, e := range list {
+				m := e.(Tree)
+				fmt.Fprintf(b, "%s%s %s {\n", indent, c.Name, quote(fmt.Sprint(m[c.Key])))
+				block(b, c, m, indent+"    ")
+				fmt.Fprintf(b, "%s}\n", indent)
+			}
+		case schema.List:
+			if list, _ := v.([]any); len(list) == 1 {
+				fmt.Fprintf(b, "%s%s %s;\n", indent, c.Name, quote(text(list[0])))
+			} else if len(list) > 1 {
+				var ws []string
+				for _, e := range list {
+					ws = append(ws, quote(text(e)))
+				}
+				fmt.Fprintf(b, "%s%s [ %s ];\n", indent, c.Name, strings.Join(ws, " "))
+			}
+		case schema.Leaf:
+			if v == true {
+				fmt.Fprintf(b, "%s%s;\n", indent, c.Name)
+			} else if v != nil && v != "" && v != false {
+				fmt.Fprintf(b, "%s%s %s;\n", indent, c.Name, quote(text(v)))
+			}
+		}
+	}
+}
+
+// words turns an API path into command line words.
+func pathWords(path []string) string {
+	n := schema.Root
+	var out []string
+	for i := 0; i < len(path); i++ {
+		c := n.ByJSON(path[i])
+		if c == nil {
+			out = append(out, path[i:]...)
+			break
+		}
+		out = append(out, c.Name)
+		if c.Kind == schema.Collection && i+1 < len(path) {
+			i++
+			out = append(out, quote(path[i]))
+		}
+		n = c
+	}
+	return strings.Join(out, " ")
+}

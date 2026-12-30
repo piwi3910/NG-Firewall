@@ -1,0 +1,313 @@
+package render
+
+import (
+	"encoding/binary"
+	"fmt"
+	"io/fs"
+	"net/netip"
+	"slices"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+)
+
+// Where the generated files go. Every file under NetworkDir and PeerDir whose
+// name starts with FilePrefix belongs to us and is removed when not generated.
+const (
+	NetworkDir  = "/etc/systemd/network"
+	PeerDir     = "/etc/ppp/peers"
+	FilePrefix  = "10-ngfw-"
+	PeerPrefix  = "ngfw-"
+	DnsmasqFile = "/etc/ngfw/generated/dnsmasq.conf"
+	ChronyFile  = "/etc/chrony/ngfw.conf"
+	LeaseFile   = "/var/lib/ngfw/dhcp.leases"
+)
+
+// File is a generated file.
+type File struct {
+	Content string
+	Mode    fs.FileMode
+}
+
+// Rendered is everything needed to put a configuration in force.
+type Rendered struct {
+	Ruleset  func(fastPath []string) string
+	Ports    []string // physical ports that may use the fast path
+	Files    map[string]File
+	PPPoE    []string // PPPoE interface names
+	Virtual  []string // VLANs and bridges we create
+	Hostname string
+}
+
+// Render produces the files and rules for c.
+func Render(c model.Config, contents objects.Contents) Rendered {
+	r := Rendered{
+		Ruleset:  func(fp []string) string { return Ruleset(c, contents, fp) },
+		Ports:    FastPathPorts(c),
+		Files:    map[string]File{},
+		Hostname: c.System.Hostname,
+	}
+	networkd(&r, c, contents)
+	for _, i := range c.Interfaces {
+		if i.Type == api.Pppoe {
+			r.PPPoE = append(r.PPPoE, i.Name)
+			r.Files[PeerDir+"/"+PeerPrefix+i.Name] = File{Content: pppoe(i, c), Mode: 0o600}
+		}
+	}
+	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
+	r.Files[ChronyFile] = File{Content: chrony(c), Mode: 0o644}
+	return r
+}
+
+const header = "# Written by ngfwd. Changes made here are lost.\n"
+
+func networkd(r *Rendered, c model.Config, contents objects.Contents) {
+	bridgeOf := map[string]string{}
+	vlansOn := map[string][]string{}
+	for _, i := range c.Interfaces {
+		for _, m := range model.List(i.Members) {
+			bridgeOf[m] = i.Name
+		}
+		if i.Type == api.Vlan {
+			vlansOn[model.Str(i.Parent)] = append(vlansOn[model.Str(i.Parent)], i.Name)
+		}
+	}
+	routes := routesByInterface(c, contents)
+	for _, i := range c.Interfaces {
+		if i.Type == api.Pppoe {
+			continue // pppd owns it
+		}
+		base := NetworkDir + "/" + FilePrefix + i.Name
+		if i.Type == api.Vlan || i.Type == api.Bridge {
+			r.Virtual = append(r.Virtual, i.Name)
+			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=%s\n", header, i.Name, i.Type)
+			if i.Type == api.Vlan {
+				dev += fmt.Sprintf("\n[VLAN]\nId=%d\n", model.Int(i.VlanId))
+			}
+			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
+		}
+		var b strings.Builder
+		p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+		b.WriteString(header)
+		p("[Match]\nName=%s\n", i.Name)
+		p("[Link]\nRequiredForOnline=no")
+		if i.Mtu != nil {
+			p("MTUBytes=%d", *i.Mtu)
+		}
+		p("\n[Network]")
+		p("ConfigureWithoutCarrier=yes")
+		p("LLDP=no")
+		if i.Mode == api.InterfaceModeDhcp {
+			p("DHCP=yes\nIPv6AcceptRA=yes")
+		} else {
+			p("DHCP=no\nIPv6AcceptRA=no")
+		}
+		if i.Mode == api.InterfaceModeNone {
+			p("LinkLocalAddressing=no")
+		} else {
+			p("LinkLocalAddressing=ipv6")
+		}
+		for _, a := range model.List(i.Addresses) {
+			p("Address=%s", a)
+		}
+		if br := bridgeOf[i.Name]; br != "" {
+			p("Bridge=%s", br)
+		}
+		for _, v := range vlansOn[i.Name] {
+			p("VLAN=%s", v)
+		}
+		if i.Mode == api.InterfaceModeDhcp {
+			// The firewall uses its own DNS and NTP settings.
+			p("\n[DHCPv4]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
+			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
+			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
+		}
+		for _, rt := range routes[i.Name] {
+			p("\n[Route]\nDestination=%s\nGateway=%s", rt.dst, rt.gw)
+			if rt.metric != nil {
+				p("Metric=%d", *rt.metric)
+			}
+		}
+		r.Files[base+".network"] = File{Content: b.String(), Mode: 0o644}
+	}
+}
+
+type route struct {
+	dst    netip.Prefix
+	gw     netip.Addr
+	metric *int
+}
+
+// routesByInterface expands routes to address objects into single networks.
+func routesByInterface(c model.Config, contents objects.Contents) map[string][]route {
+	out := map[string][]route{}
+	for _, r := range c.Routes {
+		gw, err := netip.ParseAddr(r.Gateway)
+		if err != nil {
+			continue
+		}
+		var dst []netip.Prefix
+		if p, err := netip.ParsePrefix(r.Destination); err == nil {
+			dst = []netip.Prefix{p}
+		} else {
+			for _, rg := range contents[r.Destination] {
+				if rg.From.Is4() == gw.Is4() {
+					dst = append(dst, rg.Prefixes()...)
+				}
+			}
+		}
+		dev := model.GatewayInterface(c, gw)
+		for _, d := range dst {
+			out[dev] = append(out[dev], route{d, gw, r.Metric})
+		}
+	}
+	return out
+}
+
+func pppQuote(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}
+
+func pppoe(i api.Interface, c model.Config) string {
+	mtu := 1492
+	if i.Mtu != nil {
+		mtu = min(*i.Mtu, 1492)
+	}
+	return header + strings.Join([]string{
+		"plugin pppoe.so",
+		"nic-" + model.Str(i.Parent),
+		"ifname " + i.Name,
+		"user " + pppQuote(model.Str(i.Username)),
+		"password " + pppQuote(model.Str(i.Password)),
+		"hide-password",
+		"noauth",
+		"noipdefault",
+		"defaultroute",
+		"+ipv6",
+		fmt.Sprintf("mtu %d", mtu),
+		fmt.Sprintf("mru %d", mtu),
+		"noaccomp",
+		"nopcomp",
+		"persist",
+		"maxfail 0",
+		"holdoff 5",
+		"lcp-echo-interval 10",
+		"lcp-echo-failure 3",
+	}, "\n") + "\n"
+}
+
+// AccessPorts lists the interfaces of all zones with access to service.
+func AccessPorts(c model.Config, service api.ZoneAccess) []string {
+	var out []string
+	for _, z := range c.Zones {
+		if z.Access != nil && slices.Contains(*z.Access, service) {
+			out = append(out, z.Interfaces...)
+		}
+	}
+	return out
+}
+
+func dnsmasq(c model.Config) string {
+	var b strings.Builder
+	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+	b.WriteString(header)
+	p("bind-dynamic\nno-hosts\nno-resolv\nbogus-priv\ndomain-needed\nstop-dns-rebind\nrebind-localhost-ok\ncache-size=10000")
+	p("interface=lo")
+	dns := AccessPorts(c, api.ZoneAccessDns)
+	var dhcp []string
+	for _, d := range c.Dhcp {
+		dhcp = append(dhcp, d.Interface)
+	}
+	all := slices.Concat(dns, dhcp)
+	slices.Sort(all)
+	for _, i := range slices.Compact(all) {
+		p("interface=%s", i)
+		if !slices.Contains(dhcp, i) {
+			p("no-dhcp-interface=%s", i)
+		}
+	}
+	for _, f := range c.Dns.Forwarders {
+		p("server=%s", f)
+	}
+	domain := strings.TrimSuffix(model.Str(c.Dns.Domain), ".")
+	if domain != "" {
+		p("domain=%s\nlocal=/%s/\nexpand-hosts\nrebind-domain-ok=/%s/", domain, domain, domain)
+	}
+	if c.Dns.Hosts != nil {
+		for _, h := range *c.Dns.Hosts {
+			names := strings.TrimSuffix(h.Name, ".")
+			if domain != "" && !strings.Contains(names, ".") {
+				names += "," + names + "." + domain
+			}
+			p("host-record=%s,%s", names, h.Address)
+		}
+	}
+	if len(c.Dhcp) > 0 {
+		p("dhcp-authoritative\ndhcp-leasefile=%s", LeaseFile)
+	}
+	for _, d := range c.Dhcp {
+		start, _ := netip.ParseAddr(d.Start)
+		idx := slices.IndexFunc(c.Interfaces, func(i api.Interface) bool { return i.Name == d.Interface })
+		if idx < 0 {
+			continue
+		}
+		pre, ok := model.DHCPNetwork(c.Interfaces[idx], start)
+		if !ok {
+			continue
+		}
+		lease := 720
+		if d.LeaseMinutes != nil {
+			lease = *d.LeaseMinutes
+		}
+		tag := "if-" + d.Interface
+		p("dhcp-range=set:%s,%s,%s,%s,%dm", tag, d.Start, d.End, netmask(pre), lease)
+		p("dhcp-option=tag:%s,option:router,%s", tag, pre.Addr())
+		if l := model.List(d.DnsServers); len(l) > 0 {
+			p("dhcp-option=tag:%s,option:dns-server,%s", tag, strings.Join(l, ","))
+		} else if slices.Contains(dns, d.Interface) {
+			p("dhcp-option=tag:%s,option:dns-server,%s", tag, pre.Addr())
+		} else {
+			p("dhcp-option=tag:%s,option:dns-server", tag)
+		}
+		if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), d.Interface) {
+			p("dhcp-option=tag:%s,option:ntp-server,%s", tag, pre.Addr())
+		}
+		if d.Reservations != nil {
+			for _, r := range *d.Reservations {
+				p("dhcp-host=%s,%s,%s", strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":")), r.Address, r.Name)
+			}
+		}
+		// Devices also learn an IPv6 address when the interface has a network for it.
+		for _, a := range model.List(c.Interfaces[idx].Addresses) {
+			if v6, err := netip.ParsePrefix(a); err == nil && v6.Addr().Is6() && v6.Bits() == 64 {
+				p("enable-ra\ndhcp-range=::,constructor:%s,ra-stateless", d.Interface)
+				break
+			}
+		}
+	}
+	return b.String()
+}
+
+func netmask(p netip.Prefix) netip.Addr {
+	var b [4]byte
+	binary.BigEndian.PutUint32(b[:], ^uint32(0)<<(32-p.Bits()))
+	return netip.AddrFrom4(b)
+}
+
+func chrony(c model.Config) string {
+	var b strings.Builder
+	b.WriteString(header)
+	for _, s := range c.Ntp.Servers {
+		fmt.Fprintf(&b, "server %s iburst\n", s)
+	}
+	b.WriteString("driftfile /var/lib/chrony/chrony.drift\nmakestep 1.0 3\nrtcsync\nleapseclist /usr/share/zoneinfo/leap-seconds.list\n")
+	if len(AccessPorts(c, api.ZoneAccessNtp)) > 0 {
+		// The firewall rules decide which zones reach this.
+		b.WriteString("allow all\n")
+	} else {
+		b.WriteString("port 0\n")
+	}
+	return b.String()
+}

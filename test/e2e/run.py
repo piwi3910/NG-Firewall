@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""End-to-end test of the firewall in network namespaces.
+
+Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack and nc. It builds an
+internet, an inside network and a guest VLAN around a namespace that runs
+ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
+skipped on kernels without them, unless --require-all is given.
+"""
+import argparse, http.client, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import http.server
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--ngfwd", required=True)
+ap.add_argument("--require-all", action="store_true")
+ap.add_argument("--only", default="", help="names of tests to run, such as objects,feed. The first always runs")
+args = ap.parse_args()
+tmp = tempfile.mkdtemp(prefix="ngfw-e2e-")
+os.chmod(tmp, 0o755)
+procs, passed, failed, skipped = [], [], [], []
+
+
+def sh(cmd, ns=None, check=True, timeout=30):
+    if ns:
+        cmd = f"ip netns exec {ns} " + cmd
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+    if check and r.returncode:
+        raise RuntimeError(f"{cmd}: {r.stdout}{r.stderr}")
+    return r
+
+
+def spawn(cmd, ns, name):
+    log = open(f"{tmp}/{name}.log", "ab")
+    p = subprocess.Popen(["ip", "netns", "exec", ns] + cmd, stdout=log, stderr=log)
+    procs.append(p)
+    return p
+
+
+class Unix(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(60)
+        self.sock.connect(f"{tmp}/run/api.sock")
+
+
+def api(method, path, body=None, want=(200, 204)):
+    c = Unix("ngfw")
+    c.request(method, "/api/v1" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
+    r = c.getresponse()
+    data = r.read()
+    out = json.loads(data) if data else None
+    if r.status not in want:
+        raise RuntimeError(f"{method} {path}: {r.status} {out}")
+    return out
+
+
+def edit(change):
+    d = api("GET", "/config/draft")
+    change(d["config"])
+    return api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]})
+
+
+def commit(change, **kw):
+    d = edit(change)
+    assert not d["problems"], d["problems"]
+    return api("POST", "/config/commit", {"revision": d["revision"], **kw})
+
+
+def reaches(ns, addr, port=80, udp=False, timeout=2):
+    v6 = "-6" if ":" in addr else "-4"
+    return sh(f"nc {v6} -z -w {timeout} {addr} {port}", ns, check=False).returncode == 0
+
+
+def pings(ns, addr):
+    return sh(f"ping -c 1 -W 1 {addr}", ns, check=False).returncode == 0
+
+
+def test(f):
+    try:
+        f()
+        passed.append(f.__doc__)
+        print("PASS", f.__doc__, flush=True)
+    except Exception as e:
+        failed.append(f.__doc__)
+        print("FAIL", f.__doc__, "-", type(e).__name__, e, flush=True)
+
+
+def skip(what, why):
+    (failed if args.require_all else skipped).append(what)
+    print("FAIL" if args.require_all else "SKIP", what, "-", why, flush=True)
+
+
+def wait(cond, what, seconds=10):
+    end = time.time() + seconds
+    while time.time() < end:
+        if cond():
+            return
+        time.sleep(0.1)
+    raise RuntimeError("timed out waiting for " + what)
+
+
+def listen(ns, port, name):
+    # Answers with the address the connection came from.
+    code = (
+        "import socketserver\n"
+        "class H(socketserver.BaseRequestHandler):\n"
+        " def handle(self): self.request.sendall(self.client_address[0].encode())\n"
+        "class S(socketserver.ThreadingTCPServer):\n"
+        " address_family=10; allow_reuse_address=True; daemon_threads=True\n"
+        f"S(('::',{port}),H).serve_forever()\n"
+    )
+    spawn([sys.executable, "-c", code], ns, name)
+
+
+def seen_as(ns, addr, port):
+    r = sh(f"nc -w 2 {addr} {port}", ns, check=False)
+    return r.stdout.replace("::ffff:", "").strip()
+
+
+def has_flowtable():
+    rules = "table inet t { flowtable f { hook ingress priority 0; devices = { x }; }; chain c { type filter hook forward priority 0; meta l4proto tcp flow add @f; }; }"
+    r = subprocess.run(["unshare", "-n", "sh", "-c", "ip link add dev x type veth peer name y && nft -f -"], input=rules, text=True, capture_output=True)
+    if r.returncode:
+        print("no fast path:", r.stderr.strip()[:300])
+    return r.returncode == 0
+
+
+# ---- the network ----
+NS = ["fw", "wan", "lan", "guest"]
+
+
+def setup():
+    for n in NS:
+        sh(f"ip netns del {n}", check=False)
+        sh(f"ip netns add {n}")
+        sh("ip link set lo up", n)
+        sh("sysctl -qw net.ipv6.conf.all.accept_dad=0 net.ipv6.conf.default.accept_dad=0", n)
+    sh("ip link add wan0 netns fw type veth peer name eth0 netns wan")
+    sh("ip link add lan0 netns fw type veth peer name trunk netns lan")
+    # A VLAN-aware view of the trunk: untagged is inside, VLAN 20 is guest.
+    sh("ip link add link trunk name v20 type vlan id 20", "lan")
+    sh("ip link set v20 netns guest", "lan")
+    for ns, dev, addrs in [
+        ("fw", "wan0", ["203.0.113.2/24", "2001:db8:1::2/64"]),
+        ("wan", "eth0", ["203.0.113.1/24", "2001:db8:1::1/64", "198.51.100.7/32", "198.51.100.8/32"]),
+        ("fw", "lan0", ["192.168.1.1/24", "2001:db8:2::1/64"]),
+        ("lan", "trunk", ["192.168.1.10/24", "2001:db8:2::10/64"]),
+        ("guest", "v20", ["192.168.20.10/24"]),
+    ]:
+        for a in addrs:
+            sh(f"ip addr add {a} dev {dev}", ns)
+        sh(f"ip link set {dev} up", ns)
+    sh("ip link add link lan0 name guest20 type vlan id 20", "fw")
+    sh("ip addr add 192.168.20.1/24 dev guest20", "fw")
+    sh("ip link set guest20 up", "fw")
+    sh("ip route add default via 203.0.113.1", "fw")
+    sh("ip route add default via 192.168.1.1", "lan")
+    sh("ip -6 route add default via 2001:db8:2::1", "lan")
+    sh("ip route add default via 192.168.20.1", "guest")
+    sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan")
+    sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan")  # lets the outside try
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.ipv4.conf.all.rp_filter=1", "fw")
+    for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
+        listen(ns, port, f"listen-{ns}-{port}")
+
+
+def start(fast):
+    return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-root", f"{tmp}/root", "-listen", ":443",
+                  "-services=false", f"-fast-path={'true' if fast else 'false'}", "-ports", "wan0,lan0"], "fw", "ngfwd")
+
+
+def configure(c):
+    ifs = {i["name"]: i for i in c["interfaces"]}
+    ifs["wan0"].update(mode="static", addresses=["203.0.113.2/24", "2001:db8:1::2/64"])
+    ifs["lan0"].update(addresses=["192.168.1.1/24", "2001:db8:2::1/64"])
+    c["interfaces"].append({"name": "guest20", "type": "vlan", "parent": "lan0", "vlanId": 20, "mode": "static", "addresses": ["192.168.20.1/24"]})
+    c["zones"].append({"name": "guest", "interfaces": ["guest20"], "access": ["dns"]})
+    c["routes"].append({"destination": "0.0.0.0/0", "gateway": "203.0.113.1"})
+    c["policies"].append({"name": "guest-web", "from": "guest", "to": "outside", "services": ["web"], "action": "allow", "log": True})
+    c["dhcp"].append({"interface": "guest20", "start": "192.168.20.100", "end": "192.168.20.110"})
+    c["dns"]["hosts"] = [{"name": "nas", "address": "192.168.1.10"}]
+
+
+def t_basic():
+    "inside reaches the outside, the outside does not reach in"
+    commit(configure)
+    assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2", "no source NAT"
+    assert pings("lan", "203.0.113.1")
+    assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
+    assert not reaches("wan", "192.168.1.10") and not reaches("wan", "2001:db8:2::10")
+
+
+def t_guest():
+    "guest reaches the web outside, not the inside, and nothing else"
+    assert reaches("guest", "203.0.113.1", 80)
+    assert not reaches("guest", "203.0.113.1", 8080)
+    assert not reaches("guest", "192.168.1.10") and not pings("guest", "192.168.1.10")
+    m = {p["name"]: p["matches"] for p in api("GET", "/status/policies")}
+    assert m["guest-web"] >= 1, m
+
+
+def t_manage():
+    "only zones with access reach the firewall itself"
+    assert reaches("lan", "192.168.1.1", 443)
+    assert not reaches("guest", "192.168.20.1", 443) and not reaches("guest", "192.168.1.1", 443)
+    assert not reaches("wan", "203.0.113.2", 443) and not pings("wan", "203.0.113.2")
+
+
+def t_dhcp_dns():
+    "devices get an address and names from the firewall"
+    conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/")
+    open(f"{tmp}/dnsmasq.conf", "w").write(conf + "user=root\n")
+    p = spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq")
+    try:
+        wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.1.1 nas.home.arpa", "lan", check=False).stdout.strip() == "192.168.1.10", "a DNS answer")
+        assert sh("dig +short +time=1 +tries=1 @192.168.20.1 nas", "guest", check=False).stdout.strip() == "192.168.1.10"
+        r = subprocess.run(["ip", "netns", "exec", "guest", "timeout", "15", "dhclient", "-1", "-v", "-sf", "/bin/true", "-lf", f"{tmp}/dhclient.leases", "-pf", f"{tmp}/dhclient.pid", "v20"], capture_output=True, text=True)
+        assert "bound to 192.168.20.1" in r.stderr, r.stderr[-300:]
+    finally:
+        sh(f"kill $(cat {tmp}/dhclient.pid)", check=False)
+        p.terminate()
+
+
+def t_port_forward():
+    "port forwarding works only together with a policy"
+    def nat(c):
+        c["destinationNat"] = [{"name": "web", "from": "outside", "protocol": "tcp", "port": "8443", "target": "192.168.1.10"},
+                               {"name": "alt", "from": "outside", "protocol": "tcp", "port": "9000", "target": "192.168.1.10", "targetPort": "80"}]
+    commit(nat)
+    assert not reaches("wan", "203.0.113.2", 8443)
+    def pol(c):
+        c["addresses"].append({"name": "server", "type": "static", "values": ["192.168.1.10"]})
+        c["services"].append({"name": "alt", "protocol": "tcp", "ports": ["8443", "80"]})
+        c["policies"].append({"name": "publish", "from": "outside", "to": "inside", "destinations": ["server"], "services": ["alt"], "action": "allow"})
+    commit(pol)
+    assert seen_as("wan", "203.0.113.2", 8443) == "203.0.113.1"
+    assert reaches("wan", "203.0.113.2", 9000)
+
+
+def t_objects():
+    "groups, ranges and exclusion order decide by address"
+    def f(c):
+        c["addresses"] += [{"name": "one", "type": "static", "values": ["198.51.100.5-198.51.100.7"]},
+                           {"name": "bad", "type": "dynamic"},
+                           {"name": "blocked", "type": "group", "members": ["one", "bad"]}]
+        c["policies"].insert(0, {"name": "block", "from": "inside", "to": "outside", "destinations": ["blocked"], "action": "reject"})
+    commit(f)
+    assert not reaches("lan", "198.51.100.7") and reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1")
+
+
+def t_dynamic():
+    "a dynamic object changes traffic at once, without a commit, and survives a restart"
+    global fwd
+    before = api("GET", "/config/history")[0]["version"]
+    api("POST", "/objects/bad/entries", {"add": ["198.51.100.8"]})
+    assert not reaches("lan", "198.51.100.8")
+    fwd.terminate(); fwd.wait()
+    fwd = start(fast)
+    wait(lambda: os.path.exists(f"{tmp}/run/api.sock") and ready(), "restart")
+    assert not reaches("lan", "198.51.100.8"), "lost in restart"
+    api("PUT", "/objects/bad/entries", {"entries": []})
+    assert reaches("lan", "198.51.100.8")
+    assert api("GET", "/config/history")[0]["version"] == before
+    api("POST", "/objects/one/entries", {"add": ["1.1.1.1"]}, want=(409,))
+    api("POST", "/objects/bad/entries", {"add": ["1.1.1.1 }; flush ruleset"]}, want=(422,))
+
+
+def t_feed():
+    "a downloaded list is used in policies"
+    d = tempfile.mkdtemp(dir=tmp)
+    open(d + "/list.txt", "w").write("# list\n198.51.100.8 ; note\n2001:db8:bad::/48\n")
+    spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "feed")
+    wait(lambda: reaches("fw", "127.0.0.1", 8099), "the web server", 30)
+    commit(lambda c: (c["addresses"].append({"name": "list", "type": "feed", "url": "http://127.0.0.1:8099/list.txt"}),
+                      c["addresses"][-2]["members"].append("list")))
+    wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the list", 20)
+    st = {o["name"]: o for o in api("GET", "/objects")}
+    assert st["list"]["count"] == 2 and st["blocked"]["count"] == 2, st  # neighbours are merged
+
+
+def t_invalid():
+    "an invalid draft is refused and traffic goes on"
+    d = edit(lambda c: c["policies"].append({"name": "x", "from": "nowhere", "to": "outside", "action": "allow"}))
+    assert [p["path"] for p in d["problems"]] == [["policies", "x", "from"]], d["problems"]
+    api("POST", "/config/commit", {"revision": d["revision"]}, want=(422,))
+    assert reaches("lan", "203.0.113.1")
+    api("DELETE", "/config/draft")
+
+
+def t_going_back():
+    "a change that cuts off management is undone"
+    def cut(c):
+        next(z for z in c["zones"] if z["name"] == "inside")["access"] = ["ping"]
+        next(z for z in c["zones"] if z["name"] == "guest")["access"] = ["ssh"]
+    commit(cut, confirmMinutes=1)
+    assert not reaches("lan", "192.168.1.1", 443)
+    wait(lambda: reaches("lan", "192.168.1.1", 443, timeout=1), "the way back", 75)
+    assert api("GET", "/config/draft")["changes"], "the change should stay in the draft"
+    api("DELETE", "/config/draft")
+
+
+def t_existing():
+    "clearing connections ends what a new policy forbids"
+    s = subprocess.Popen(["ip", "netns", "exec", "wan", sys.executable, "-c",
+        "import socket\ns=socket.create_server(('0.0.0.0',7000));c,_=s.accept()\nwhile 1:\n d=c.recv(9)\n if not d: break\n c.sendall(d)"])
+    procs.append(s); time.sleep(0.5)
+    c = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc",
+        "import socket,sys\nc=socket.create_connection(('203.0.113.1',7000));c.settimeout(2)\nfor l in sys.stdin:\n c.sendall(b'x')\n try: print(c.recv(1).decode())\n except Exception: print('dead')"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    procs.append(c)
+    def say():
+        c.stdin.write("\n"); c.stdin.flush(); return c.stdout.readline().strip()
+    assert say() == "x"
+    commit(lambda cf: next(p for p in cf["policies"] if p["name"] == "inside-to-internet").update(action="deny"))
+    assert say() == "x"
+    api("DELETE", "/status/connections")
+    assert say() == "dead"
+    commit(lambda cf: next(p for p in cf["policies"] if p["name"] == "inside-to-internet").update(action="allow"))
+
+
+def offloaded(client, target):
+    """Sends traffic and waits until the connection is in the flow table."""
+    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    p = spawn(["iperf3", "-c", target, "-t", "8"], client, "iperf-client")
+    seen = ""
+    while p.poll() is None and "OFFLOAD" not in seen:
+        seen = sh("conntrack -L -p tcp --dport 5201", "fw").stdout or seen
+        time.sleep(0.2)
+    code = p.wait()
+    assert "OFFLOAD" in seen, seen or "no connection"
+    assert code == 0, "iperf3 failed"
+
+
+def t_fast():
+    "allowed connections move to the fast path, also from a VLAN"
+    for ns, port in (("lan", 5201), ("guest", 80)):
+        if port == 80:
+            commit(lambda c: next(p for p in c["policies"] if p["name"] == "guest-web").update(services=[]))
+        offloaded(ns, "203.0.113.1")
+
+
+def t_pppoe():
+    "an internet connection over PPPoE passes traffic on the fast path"
+    sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
+    sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
+    os.makedirs("/etc/ppp", exist_ok=True)
+    secret = '"me@isp" * "p\\"a ss" *\n'
+    open("/etc/ppp/chap-secrets", "a").write(secret)
+    open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n")
+    spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
+    def f(c):
+        c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
+                            {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
+        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("dsl")
+    commit(f)
+    os.makedirs("/etc/ppp/peers", exist_ok=True)
+    peer = "/etc/ppp/peers/ngfw-dsl"
+    shutil.copy(f"{tmp}/root{peer}", peer)
+    sh("ip route del default", "fw")
+    spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+    try:
+        wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
+        sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
+        wait(lambda: pings("lan", "100.64.0.1"), "traffic")
+        offloaded("lan", "100.64.0.1")
+    finally:
+        os.remove(peer)
+        s = open("/etc/ppp/chap-secrets").read().replace(secret, "")
+        open("/etc/ppp/chap-secrets", "w").write(s)
+
+
+def ready():
+    try:
+        api("GET", "/status")
+        return True
+    except Exception:
+        return False
+
+
+try:
+    fast = has_flowtable()
+    setup()
+    fwd = start(fast)
+    wait(ready, "ngfwd", 60)
+    only = [n for n in args.only.split(",") if n]
+    chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
+    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_feed, t_invalid, t_going_back, t_existing):
+        if chosen(t):
+            test(t)
+    if not chosen(t_fast):
+        pass
+    elif fast:
+        test(t_fast)
+    else:
+        skip(t_fast.__doc__, "this kernel has no flow table")
+    if not chosen(t_pppoe):
+        pass
+    elif fast and os.path.exists("/dev/ppp"):
+        test(t_pppoe)
+    else:
+        skip(t_pppoe.__doc__, "this kernel has no PPPoE")
+finally:
+    for p in procs:
+        if p.poll() is None:
+            p.terminate()
+    time.sleep(0.5)
+    if failed:
+        for n in ("ngfwd", "pppd", "pppoe-server", "dnsmasq"):
+            if os.path.exists(f"{tmp}/{n}.log"):
+                print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
+    for n in NS:
+        subprocess.run(["ip", "netns", "del", n], capture_output=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+print(f"{len(passed)} passed, {len(failed)} failed, {len(skipped)} skipped")
+sys.exit(1 if failed else 0)

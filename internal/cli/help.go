@@ -1,0 +1,292 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/schema"
+)
+
+// Option is one possible next word. Words in angle brackets stand for
+// something to type.
+type Option struct{ Word, Help string }
+
+type command struct {
+	word, help string
+	next       []command
+	// args continues with words of the configuration or other live values.
+	args func(c *CLI, words []string) []Option
+}
+
+func leaf(word, help string) command { return command{word: word, help: help} }
+
+var showConfig = command{word: "configuration", help: "Running configuration", args: (*CLI).pathOptions}
+
+var operational = []command{
+	{word: "show", help: "Show information", next: []command{
+		leaf("status", "Health of the firewall"),
+		leaf("interfaces", "Network ports with addresses and traffic"),
+		leaf("policies", "Matches per policy since the last commit"),
+		leaf("objects", "Current contents of the address objects"),
+		leaf("leases", "Addresses handed out by the DHCP server"),
+		leaf("history", "Committed versions"),
+		{word: "version", help: "One committed version and what it changed", args: numberArg},
+		showConfig,
+	}},
+	leaf("configure", "Change the configuration"),
+	{word: "object", help: "Change a dynamic object now, without a commit", args: func(*CLI, []string) []Option {
+		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
+	}},
+	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	leaf("confirm", "Keep a commit that waits for confirmation"),
+	leaf("password", "Set the administrator password"),
+	leaf("help", "How to use this command line"),
+	leaf("exit", "Leave"),
+}
+
+var configuration = []command{
+	{word: "set", help: "Add or change a setting", args: (*CLI).setOptions},
+	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
+	{word: "move", help: "Change the order of policies or NAT rules", args: (*CLI).moveOptions},
+	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
+	{word: "commit", help: "Make the draft the running configuration", next: []command{
+		leaf("check", "Look for problems without changing anything"),
+		{word: "confirmed", help: "Go back by itself unless confirmed in time", args: func(*CLI, []string) []Option {
+			return []Option{{"<minutes>", "1 to 60"}, {"comment", "Describe the change"}}
+		}},
+		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
+	}},
+	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
+		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
+	}},
+	leaf("confirm", "Keep a commit that waits for confirmation"),
+	leaf("cancel", "Return to the version before an unconfirmed commit"),
+	leaf("discard", "Drop all uncommitted changes"),
+	{word: "run", help: "Use a command from outside configuration mode"},
+	leaf("help", "How to use this command line"),
+	leaf("exit", "Leave configuration mode. The draft is kept"),
+}
+
+func init() {
+	configuration[slices.IndexFunc(configuration, func(c command) bool { return c.word == "run" })].next = operational[:1]
+}
+
+func numberArg(*CLI, []string) []Option { return []Option{{"<number>", "From show history"}} }
+
+func words(cs []command) []string {
+	var out []string
+	for _, c := range cs {
+		out = append(out, c.word)
+	}
+	return out
+}
+
+// options lists what can follow the complete words before the cursor.
+func (c *CLI) options(before []string) []Option {
+	cs := operational
+	if c.configuring {
+		cs = configuration
+	}
+	for i, w := range before {
+		name, err := pick(w, words(cs))
+		if err != nil {
+			return nil
+		}
+		cmd := cs[slices.IndexFunc(cs, func(x command) bool { return x.word == name })]
+		if cmd.args != nil {
+			return cmd.args(c, before[i+1:])
+		}
+		cs = cmd.next
+	}
+	var out []Option
+	for _, x := range cs {
+		out = append(out, Option{x.word, x.help})
+	}
+	return out
+}
+
+func childOptions(n *schema.Node) []Option {
+	var out []Option
+	for _, x := range settable(n) {
+		out = append(out, Option{x.Name, x.Description})
+	}
+	return out
+}
+
+func (c *CLI) entryNames(n *schema.Node, at Tree) []Option {
+	var out []Option
+	list, _ := at[n.JSON].([]any)
+	for _, e := range list {
+		m := e.(Tree)
+		help := ""
+		if d, ok := m["description"].(string); ok {
+			help = d
+		}
+		out = append(out, Option{fmt.Sprint(m[n.Key]), help})
+	}
+	return out
+}
+
+func (c *CLI) refOptions(n *schema.Node) []Option {
+	var out []Option
+	for _, r := range n.Refs {
+		if coll := schema.Root.ByJSON(r); coll != nil {
+			out = append(out, c.entryNames(coll, c.tree())...)
+		}
+	}
+	return out
+}
+
+func (c *CLI) valueOptions(n *schema.Node) []Option {
+	if len(n.Enum) > 0 {
+		var out []Option
+		for _, e := range n.Enum {
+			out = append(out, Option{e, ""})
+		}
+		return out
+	}
+	if n.Type == "boolean" {
+		return []Option{{"true", n.Description}, {"false", ""}}
+	}
+	return append(c.refOptions(n), Option{"<" + n.Name + ">", n.Description})
+}
+
+// setOptions follows the words of a set command.
+func (c *CLI) setOptions(ws []string) []Option {
+	n, at := schema.Root, c.tree()
+	for i := 0; i < len(ws); i++ {
+		x, err := child(n, ws[i])
+		if err != nil {
+			return nil
+		}
+		last := i == len(ws)-1
+		switch x.Kind {
+		case schema.Object:
+			at, _ = at[x.JSON].(Tree)
+			n = x
+		case schema.Collection:
+			if last {
+				return append(append(c.entryNames(x, at), c.refOptions(x)...), Option{"<" + x.Key + ">", x.Description})
+			}
+			i++
+			at, _ = entry(x, at, ws[i])
+			n = x
+		default:
+			if last {
+				opts := c.valueOptions(x)
+				if x.Type == "boolean" {
+					opts = append(opts, childOptions(n)...)
+				}
+				return opts
+			}
+			if x.Type != "boolean" || ws[i+1] == "true" || ws[i+1] == "false" {
+				i++
+			}
+		}
+	}
+	return childOptions(n)
+}
+
+// pathOptions follows the words of a show or delete command.
+func (c *CLI) pathOptions(ws []string) []Option {
+	n, at := schema.Root, c.tree()
+	for i := 0; i < len(ws); i++ {
+		x, err := child(n, ws[i])
+		if err != nil {
+			return nil
+		}
+		last := i == len(ws)-1
+		switch x.Kind {
+		case schema.Object:
+			at, _ = at[x.JSON].(Tree)
+			n = x
+		case schema.Collection:
+			if last {
+				return c.entryNames(x, at)
+			}
+			i++
+			at, _ = entry(x, at, ws[i])
+			n = x
+		case schema.List:
+			if !last {
+				return nil
+			}
+			var out []Option
+			list, _ := at[x.JSON].([]any)
+			for _, e := range list {
+				out = append(out, Option{text(e), ""})
+			}
+			return out
+		default:
+			return nil
+		}
+	}
+	return childOptions(n)
+}
+
+func (c *CLI) moveOptions(ws []string) []Option {
+	if len(ws) == 0 {
+		var out []Option
+		for _, x := range schema.Root.Children {
+			if x.Ordered {
+				out = append(out, Option{x.Name, x.Description})
+			}
+		}
+		return out
+	}
+	x, err := child(schema.Root, ws[0])
+	if err != nil {
+		return nil
+	}
+	switch len(ws) {
+	case 1, 3:
+		return c.entryNames(x, c.tree())
+	case 2:
+		return []Option{{"before", ""}, {"after", ""}}
+	}
+	return nil
+}
+
+// complete extends the word at the end of line. It returns the new line and
+// the options that remain.
+func (c *CLI) complete(line string) (string, []Option) {
+	ws, err := split(line)
+	if err != nil {
+		return line, nil
+	}
+	part := ""
+	if len(ws) > 0 && !strings.HasSuffix(line, " ") {
+		part = ws[len(ws)-1]
+		ws = ws[:len(ws)-1]
+	}
+	var hits []Option
+	for _, o := range c.options(ws) {
+		if strings.HasPrefix(o.Word, part) || (part == "" && strings.HasPrefix(o.Word, "<")) {
+			hits = append(hits, o)
+		}
+	}
+	var typed []Option
+	for _, h := range hits {
+		if !strings.HasPrefix(h.Word, "<") {
+			typed = append(typed, h)
+		}
+	}
+	if len(typed) == 0 {
+		return line, hits
+	}
+	common := typed[0].Word
+	for _, h := range typed[1:] {
+		for !strings.HasPrefix(h.Word, common) {
+			common = common[:len(common)-1]
+		}
+	}
+	base := strings.TrimSuffix(line, part)
+	if len(typed) == 1 && len(hits) == len(typed) {
+		return base + quote(common) + " ", hits
+	}
+	if len(common) > len(part) {
+		return base + common, hits
+	}
+	return line, hits
+}

@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Installs an ISO on a blank UEFI virtual machine without any network, starts
+the result, and checks it from the inside network.
+
+Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
+"""
+import argparse, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, time
+
+ap = argparse.ArgumentParser()
+ap.add_argument("iso")
+ap.add_argument("--work", default="build/iso-test")
+ap.add_argument("--install-minutes", type=int, default=30)
+args = ap.parse_args()
+arm = platform.machine() == "aarch64"
+tty = "ttyAMA0" if arm else "ttyS0"
+PASSWORD, ADMIN = "install-test-root", "install-test-admin"
+os.makedirs(args.work, exist_ok=True)
+W = lambda n: os.path.join(args.work, n)
+
+
+def sh(*cmd, check=True):
+    return subprocess.run(cmd, check=check)
+
+
+def qemu(*extra, wan=True):
+    kvm = os.access("/dev/kvm", os.W_OK)
+    print("kvm" if kvm else "no kvm, this is slow", flush=True)
+    code, vars_ = ("/usr/share/AAVMF/AAVMF_CODE.fd", "/usr/share/AAVMF/AAVMF_VARS.fd") if arm else \
+                  ("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd")
+    if not os.path.exists(W("vars.fd")):
+        shutil.copy(vars_, W("vars.fd"))
+    cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35",
+           "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "2048", "-display", "none",
+           "-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}",
+           "-drive", f"file={W('disk.qcow2')},if=virtio",
+           "-netdev", "user,id=wan" + ("" if wan else ",restrict=on"), "-device", "virtio-net-pci,netdev=wan,addr=10",
+           "-netdev", "tap,id=lan,ifname=ngfwlan,script=no,downscript=no", "-device", "virtio-net-pci,netdev=lan,addr=11",
+           "-chardev", f"socket,id=ser,path={W('serial')},server=on,wait=off,logfile={W('serial.log')},logappend=on",
+           "-serial", "chardev:ser", *extra]
+    if kvm:
+        cmd.append("-enable-kvm")
+    return subprocess.Popen(cmd)
+
+
+def log():
+    b = open(W("serial.log"), "rb").read().decode(errors="replace")
+    return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", b)
+
+
+def wait(what, f, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            if r := f():
+                return r
+        except (OSError, http.client.HTTPException):
+            pass
+        time.sleep(1)
+    raise RuntimeError("timed out waiting for " + what)
+
+
+def api(method, path, body=None, token=None):
+    ctx = ssl._create_unverified_context()
+    c = http.client.HTTPSConnection("192.168.1.1", timeout=20, context=ctx)
+    h = {"Content-Type": "application/json"}
+    if token:
+        h["Authorization"] = "Bearer " + token
+    c.request(method, "/api/v1" + path, json.dumps(body) if body is not None else None, h)
+    r = c.getresponse()
+    data = r.read()
+    if r.status >= 300:
+        raise RuntimeError(f"{method} {path}: {r.status} {data[:500]}")
+    return json.loads(data) if data else None
+
+
+class Console:
+    def __init__(self):
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(W("serial"))
+        self.n = 0
+
+    def login(self):
+        self.s.sendall(b"\n")
+        wait("the login prompt", lambda: "login:" in log(), 60)
+        start = len(log())
+        self.s.sendall(b"root\n")
+        wait("the password prompt", lambda: "assword:" in log()[start:], 60)
+        self.s.sendall(PASSWORD.encode() + b"\n")
+        time.sleep(3)
+
+    def run(self, cmd, seconds=90):
+        self.n += 1
+        mark = f"END{self.n}"
+        self.s.sendall(f"{cmd}; echo {mark[:3]}''{mark[3:]}=$?\n".encode())
+        m = wait(cmd, lambda: re.search(mark + r"=(\d+)", log()), seconds)
+        out = log()[:m.start()]
+        return int(m[1]), out[out.rfind(cmd) + len(cmd):]
+
+
+def main():
+    sh("ip", "link", "del", "ngfwlan", check=False)
+    sh("ip", "tuntap", "add", "ngfwlan", "mode", "tap")
+    sh("ip", "addr", "add", "192.168.1.2/24", "dev", "ngfwlan")
+    sh("ip", "link", "set", "ngfwlan", "up")
+    for n in ("vars.fd", "disk.qcow2", "serial.log"):
+        if os.path.exists(W(n)):
+            os.remove(W(n))
+    sh("qemu-img", "create", "-q", "-f", "qcow2", W("disk.qcow2"), "16G")
+    d = "/install.a64" if arm else "/install.amd"
+    sh("xorriso", "-osirrox", "on", "-indev", args.iso, "-extract", d + "/vmlinuz", W("vmlinuz"), "-extract", d + "/initrd.gz", W("initrd.gz"))
+    # The answers a person gives, plus the ones from the ISO.
+    answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text",
+               f"passwd/root-password={PASSWORD}", f"passwd/root-password-again={PASSWORD}", "partman-auto/disk=/dev/vda",
+               "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
+               "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
+    start = time.time()
+    vm = qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False)
+    try:
+        vm.wait(args.install_minutes * 60)
+        print(f"installed in {(time.time() - start) / 60:.1f} minutes", flush=True)
+        os.remove(W("serial.log"))
+        start = time.time()
+        vm = qemu()
+        code = wait("the setup code on the login screen", lambda: re.search(r"first sign-in: (\w+)", log()), 900)[1]
+        assert "https://192.168.1.1" in log(), "the login screen does not show the address"
+        api_up = wait("the web interface", lambda: api("GET", "/setup"), 60)
+        print(f"ready in {time.time() - start:.0f} seconds", flush=True)
+        assert api_up["required"] is True
+        api("POST", "/setup", {"code": code, "password": ADMIN})
+        token = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
+        st = api("GET", "/status", token=token)
+        assert not st.get("fault"), st
+        ifs = wait("an address from the provider", lambda: [i for i in api("GET", "/status/interfaces", token=token) if any(a.startswith("10.0.2.") for a in i["addresses"])], 60)
+        print("outside:", ifs[0]["name"], ifs[0]["addresses"], flush=True)
+
+        # A change through the API shows in the command line.
+        draft = api("GET", "/config/draft", token=token)
+        draft["config"]["zones"].append({"name": "from-api", "interfaces": []})
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        con = Console()
+        con.login()
+        code, out = con.run("ngfw show configuration")
+        assert code == 0 and "from-api" in out, out
+        # And the reverse.
+        code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit\\n' | ngfw")
+        assert code == 0, out
+        assert "from-cli" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]]
+
+        code, out = con.run("systemctl --failed --no-legend --plain")
+        assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
+        for unit in ("ngfw-dnsmasq", "chrony", "systemd-networkd", "ssh"):
+            code, out = con.run(f"systemctl is-active {unit}")
+            assert code == 0, unit + ": " + out
+        code, out = con.run("nft list flowtables | grep -c devices")
+        assert code == 0, "no fast path: " + out
+        code, out = con.run("findmnt -no FSTYPE / /var/lib/ngfw; findmnt -no FSTYPE /var/lib/ngfw")
+        assert "btrfs" in out and "ext4" in out, out
+
+        # DHCP and DNS from the inside.
+        answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
+        assert answer.returncode == 0, answer.stdout + answer.stderr
+
+        # Rules are in force before the service runs, also after a restart.
+        con.s.sendall(b"systemctl reboot\n")
+        time.sleep(10)
+        os.truncate(W("serial.log"), 0)
+        wait("the restart", lambda: "login:" in log(), 900)
+        wait("the web interface after the restart", lambda: api("GET", "/setup")["required"] is False, 120)
+        con.login()
+        code, out = con.run("systemctl is-active ngfw-rules")
+        assert code == 0, out
+        print("PASS", flush=True)
+    finally:
+        if vm.poll() is None:
+            vm.terminate()
+        sh("ip", "link", "del", "ngfwlan", check=False)
+
+
+try:
+    main()
+except Exception as e:
+    print("FAIL", type(e).__name__, e)
+    if os.path.exists(W("serial.log")):
+        print("---- console\n" + log()[-6000:])
+    sys.exit(1)

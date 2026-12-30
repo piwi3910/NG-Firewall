@@ -1,0 +1,637 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"golang.org/x/term"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+// CLI runs commands against the API.
+type CLI struct {
+	Client       *api.Client
+	Out          io.Writer
+	ReadPassword func(prompt string) (string, error)
+	configuring  bool
+	draft        *api.Draft
+	cached       Tree
+}
+
+var errExit = errors.New("exit")
+
+type apiError struct{ body api.Error }
+
+func (e *apiError) Error() string {
+	s := e.body.Message
+	if e.body.Problems != nil {
+		for _, p := range *e.body.Problems {
+			s += fmt.Sprintf("\n  %s: %s", pathWords(p.Path), p.Message)
+		}
+	}
+	return s
+}
+
+// read decodes an answer into v.
+func read(r *http.Response, err error, v any) error {
+	if err != nil {
+		return fmt.Errorf("the firewall service does not answer: %w", err)
+	}
+	defer r.Body.Close()
+	b, err := io.ReadAll(r.Body)
+	if err != nil {
+		return err
+	}
+	if r.StatusCode >= 300 {
+		var e apiError
+		if json.Unmarshal(b, &e.body) != nil || e.body.Message == "" {
+			return fmt.Errorf("the firewall answered %s", r.Status)
+		}
+		return &e
+	}
+	if v == nil || len(b) == 0 {
+		return nil
+	}
+	return json.Unmarshal(b, v)
+}
+
+// Prompt is shown before each line.
+func (c *CLI) Prompt(host string) string {
+	if c.configuring {
+		return host + "# "
+	}
+	return host + "> "
+}
+
+func (c *CLI) load(ctx context.Context) error {
+	var d api.Draft
+	r, err := c.Client.GetDraft(ctx)
+	if err := read(r, err, &d); err != nil {
+		return err
+	}
+	return c.keep(d)
+}
+
+func (c *CLI) keep(d api.Draft) error {
+	t, err := toTree(d.Config)
+	if err != nil {
+		return err
+	}
+	c.draft, c.cached = &d, t
+	return nil
+}
+
+// tree is the configuration that completions come from.
+func (c *CLI) tree() Tree {
+	if c.cached == nil {
+		_ = c.load(context.Background())
+	}
+	return c.cached
+}
+
+func (c *CLI) edit(ctx context.Context, change func(Tree) error) error {
+	if err := c.load(ctx); err != nil {
+		return err
+	}
+	t, err := toTree(c.draft.Config) // a failed change must not stay in the cache
+	if err != nil {
+		return err
+	}
+	if err := change(t); err != nil {
+		return err
+	}
+	cfg, err := fromTree(t)
+	if err != nil {
+		return err
+	}
+	var d api.Draft
+	r, err := c.Client.PutDraft(ctx, api.DraftUpdate{Revision: c.draft.Revision, Config: cfg})
+	if err := read(r, err, &d); err != nil {
+		return err
+	}
+	return c.keep(d)
+}
+
+// Run executes one line. It returns false when the session ends.
+func (c *CLI) Run(ctx context.Context, line string) (bool, error) {
+	ws, err := split(line)
+	if err != nil || len(ws) == 0 {
+		return true, err
+	}
+	run := c.operational
+	if c.configuring {
+		run = c.configure
+	}
+	err = run(ctx, ws)
+	if errors.Is(err, errExit) {
+		return false, nil
+	}
+	return true, err
+}
+
+func arg(ws []string, i int) string {
+	if i < len(ws) {
+		return ws[i]
+	}
+	return ""
+}
+
+func (c *CLI) operational(ctx context.Context, ws []string) error {
+	cmd, err := pick(ws[0], words(operational))
+	if err != nil {
+		return err
+	}
+	switch cmd {
+	case "show":
+		return c.show(ctx, ws[1:])
+	case "configure":
+		if err := c.load(ctx); err != nil {
+			return err
+		}
+		c.configuring = true
+		if n := len(c.draft.Changes); n > 0 {
+			fmt.Fprintf(c.Out, "The draft already has %d change(s). See them with: show | compare\n", n)
+		}
+	case "object":
+		op, err := pick(arg(ws, 2), []string{"add", "remove"})
+		if len(ws) < 4 || err != nil {
+			return errors.New("use: object <name> add|remove <address>")
+		}
+		vals := ws[3:]
+		u := api.ObjectUpdate{Add: &vals}
+		if op == "remove" {
+			u = api.ObjectUpdate{Remove: &vals}
+		}
+		var st api.ObjectStatus
+		r, err := c.Client.UpdateObject(ctx, ws[1], u)
+		if err := read(r, err, &st); err != nil {
+			return err
+		}
+		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
+	case "clear":
+		if _, err := pick(arg(ws, 1), []string{"connections"}); err != nil {
+			return errors.New("use: clear connections")
+		}
+		r, err := c.Client.ClearConnections(ctx)
+		return read(r, err, nil)
+	case "confirm":
+		return c.confirm(ctx)
+	case "password":
+		return c.password(ctx)
+	case "help":
+		fmt.Fprint(c.Out, helpText)
+	case "exit":
+		return errExit
+	}
+	return nil
+}
+
+func (c *CLI) password(ctx context.Context) error {
+	var s api.Session
+	r, err := c.Client.GetSession(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	var p api.PasswordChange
+	if s.Username != "root" {
+		if p.Current, err = c.ReadPassword("Current password: "); err != nil {
+			return err
+		}
+	}
+	if p.New, err = c.ReadPassword("New password for admin: "); err != nil {
+		return err
+	}
+	again, err := c.ReadPassword("Repeat the new password: ")
+	if err != nil {
+		return err
+	}
+	if again != p.New {
+		return errors.New("the passwords differ")
+	}
+	r, err = c.Client.ChangePassword(ctx, p)
+	if err := read(r, err, nil); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.Out, "Password changed")
+	return nil
+}
+
+func (c *CLI) table(rows func(w io.Writer)) {
+	w := tabwriter.NewWriter(c.Out, 0, 0, 2, ' ', 0)
+	rows(w)
+	_ = w.Flush()
+}
+
+func size(n int64) string {
+	const units = "kMGTP"
+	if n < 1000 {
+		return fmt.Sprintf("%d B", n)
+	}
+	f, i := float64(n)/1000, 0
+	for f >= 1000 && i < len(units)-1 {
+		f, i = f/1000, i+1
+	}
+	return fmt.Sprintf("%.1f %cB", f, units[i])
+}
+
+func stamp(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
+
+func or(s *string, other string) string {
+	if s == nil || *s == "" {
+		return other
+	}
+	return *s
+}
+
+func (c *CLI) show(ctx context.Context, ws []string) error {
+	what, err := pick(arg(ws, 0), words(operational[0].next))
+	if err != nil {
+		return fmt.Errorf("use: show %s", strings.Join(words(operational[0].next), "|"))
+	}
+	switch what {
+	case "status":
+		var s api.Status
+		r, err := c.Client.GetStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintf(w, "Name\t%s\n", s.Hostname)
+			fmt.Fprintf(w, "Software\t%s on %s\n", s.SoftwareVersion, s.Architecture)
+			fmt.Fprintf(w, "Configuration\tversion %d by %s, %s\n", s.Version.Version, s.Version.User, stamp(s.Version.Time))
+			fmt.Fprintf(w, "Uptime\t%s\n", (time.Duration(s.UptimeSeconds) * time.Second).String())
+			fmt.Fprintf(w, "Load\t%.2f on %d processor(s)\n", s.Load, s.CpuCount)
+			fmt.Fprintf(w, "Memory\t%s of %s\n", size(s.MemoryUsed), size(s.MemoryTotal))
+			fmt.Fprintf(w, "Connections\t%d of %d\n", s.Connections, s.ConnectionsMax)
+		})
+		if s.Version.ConfirmBy != nil {
+			fmt.Fprintf(c.Out, "Waiting for confirmation until %s. Type: confirm\n", stamp(*s.Version.ConfirmBy))
+		}
+		if s.Fault != nil {
+			fmt.Fprintf(c.Out, "FAULT: the running configuration is not fully applied: %s\n", *s.Fault)
+		}
+	case "interfaces":
+		var s []api.InterfaceStatus
+		r, err := c.Client.GetInterfaceStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "INTERFACE\tLINK\tRECEIVED\tSENT\tADDRESSES")
+			for _, i := range s {
+				link := "down"
+				if i.Up {
+					link = "up"
+					if i.SpeedMbps != nil {
+						link = fmt.Sprintf("%d Mbit/s", *i.SpeedMbps)
+					}
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", i.Name, link, size(i.RxBytes), size(i.TxBytes), strings.Join(i.Addresses, ", "))
+			}
+		})
+	case "policies":
+		var s []api.PolicyStatus
+		r, err := c.Client.GetPolicyStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "POLICY\tNEW CONNECTIONS")
+			for _, p := range s {
+				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
+			}
+		})
+	case "objects":
+		var s []api.ObjectStatus
+		r, err := c.Client.GetObjects(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "OBJECT\tTYPE\tENTRIES\tCONTENTS")
+			for _, o := range s {
+				if arg(ws, 1) != "" && arg(ws, 1) != o.Name {
+					continue
+				}
+				show := o.Entries
+				more := ""
+				if len(show) > 3 && arg(ws, 1) == "" {
+					show, more = show[:3], ", ..."
+				}
+				fmt.Fprintf(w, "%s\t%s\t%d\t%s%s\n", o.Name, o.Type, o.Count, strings.Join(show, ", "), more)
+				if o.Error != nil {
+					fmt.Fprintf(w, "\t\t\tLast update failed: %s\n", *o.Error)
+				}
+			}
+		})
+	case "leases":
+		var s []api.Lease
+		r, err := c.Client.GetLeases(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "ADDRESS\tHARDWARE\tNAME\tEXPIRES")
+			for _, l := range s {
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Address, l.Mac, or(l.Hostname, "-"), stamp(l.Expires))
+			}
+		})
+	case "history":
+		h, err := c.history(ctx)
+		if err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "VERSION\tTIME\tUSER\tCOMMENT")
+			for _, v := range h {
+				mark := ""
+				if v.Current {
+					mark = " (running)"
+				}
+				fmt.Fprintf(w, "%d%s\t%s\t%s\t%s\n", v.Version, mark, stamp(v.Time), v.User, or(v.Comment, ""))
+			}
+		})
+	case "version":
+		n, err := strconv.Atoi(arg(ws, 1))
+		if err != nil {
+			return errors.New("use: show version <number>")
+		}
+		var d api.VersionDetail
+		r, err := c.Client.GetVersion(ctx, n)
+		if err := read(r, err, &d); err != nil {
+			return err
+		}
+		c.compare(d.Changes)
+	case "configuration":
+		var cfg api.Config
+		r, err := c.Client.GetRunningConfig(ctx)
+		if err := read(r, err, &cfg); err != nil {
+			return err
+		}
+		t, err := toTree(cfg)
+		if err != nil {
+			return err
+		}
+		return c.print(t, ws[1:])
+	}
+	return nil
+}
+
+func (c *CLI) history(ctx context.Context) ([]api.Version, error) {
+	var h []api.Version
+	r, err := c.Client.GetHistory(ctx)
+	return h, read(r, err, &h)
+}
+
+// print shows a configuration or a part. "| set" gives commands to paste.
+func (c *CLI) print(t Tree, ws []string) error {
+	if i := slices.Index(ws, "|"); i >= 0 {
+		if _, err := pick(arg(ws, i+1), []string{"set"}); err != nil {
+			return errors.New("after | use set")
+		}
+		cmds, err := Commands(t, ws[:i])
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, strings.Join(cmds, "\n"))
+		return nil
+	}
+	s, err := Block(t, ws)
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(c.Out, s)
+	return nil
+}
+
+func (c *CLI) compare(changes []api.Change) {
+	if len(changes) == 0 {
+		fmt.Fprintln(c.Out, "No changes")
+	}
+	for _, x := range changes {
+		p := pathWords(x.Path)
+		switch x.Kind {
+		case api.Moved:
+			fmt.Fprintf(c.Out, "~ %s order: %s\n", p, or(x.After, ""))
+		default:
+			if x.Before == nil && x.After == nil {
+				sign := "+"
+				if x.Kind == api.Removed {
+					sign = "-"
+				}
+				fmt.Fprintf(c.Out, "%s %s\n", sign, p)
+				continue
+			}
+			if x.Before != nil {
+				fmt.Fprintf(c.Out, "- %s %s\n", p, *x.Before)
+			}
+			if x.After != nil {
+				fmt.Fprintf(c.Out, "+ %s %s\n", p, *x.After)
+			}
+		}
+	}
+}
+
+func (c *CLI) confirm(ctx context.Context) error {
+	var v api.Version
+	r, err := c.Client.ConfirmCommit(ctx)
+	if err := read(r, err, &v); err != nil {
+		return err
+	}
+	fmt.Fprintf(c.Out, "Version %d is confirmed\n", v.Version)
+	return nil
+}
+
+func (c *CLI) configure(ctx context.Context, ws []string) error {
+	cmd, err := pick(ws[0], words(configuration))
+	if err != nil {
+		return err
+	}
+	rest := ws[1:]
+	switch cmd {
+	case "set":
+		if len(rest) == 0 {
+			return errors.New("say what to set. Type set ? for help")
+		}
+		return c.edit(ctx, func(t Tree) error { return Set(t, rest) })
+	case "delete":
+		return c.edit(ctx, func(t Tree) error { return Delete(t, rest) })
+	case "move":
+		return c.edit(ctx, func(t Tree) error { return Move(t, rest) })
+	case "show":
+		if err := c.load(ctx); err != nil {
+			return err
+		}
+		if i := slices.Index(rest, "|"); i >= 0 {
+			if p, _ := pick(arg(rest, i+1), []string{"compare", "set"}); p == "compare" {
+				c.compare(c.draft.Changes)
+				return nil
+			}
+		}
+		return c.print(c.cached, rest)
+	case "commit":
+		return c.commit(ctx, rest)
+	case "rollback":
+		n, err := strconv.Atoi(arg(rest, 0))
+		if err != nil {
+			return errors.New("use: rollback <number>. 0 is the running version, 1 the one before")
+		}
+		h, err := c.history(ctx)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(h, func(v api.Version) bool { return v.Current })
+		if i < 0 || n < 0 || i+n >= len(h) {
+			return errors.New("there is no such version")
+		}
+		var d api.Draft
+		r, err := c.Client.LoadVersion(ctx, api.LoadRequest{Version: h[i+n].Version})
+		if err := read(r, err, &d); err != nil {
+			return err
+		}
+		fmt.Fprintf(c.Out, "Version %d is in the draft. Type commit to use it\n", h[i+n].Version)
+		return c.keep(d)
+	case "confirm":
+		return c.confirm(ctx)
+	case "cancel":
+		var v api.Version
+		r, err := c.Client.CancelCommit(ctx)
+		if err := read(r, err, &v); err != nil {
+			return err
+		}
+		fmt.Fprintf(c.Out, "Returned to version %d\n", v.Version)
+	case "discard":
+		var d api.Draft
+		r, err := c.Client.DiscardDraft(ctx)
+		if err := read(r, err, &d); err != nil {
+			return err
+		}
+		return c.keep(d)
+	case "run":
+		if len(rest) == 0 {
+			return errors.New("use: run show ...")
+		}
+		if _, err := pick(rest[0], []string{"show"}); err != nil {
+			return errors.New("run works with show commands")
+		}
+		return c.show(ctx, rest[1:])
+	case "help":
+		fmt.Fprint(c.Out, helpText)
+	case "exit":
+		c.configuring = false
+		if err := c.load(ctx); err == nil && len(c.draft.Changes) > 0 {
+			fmt.Fprintf(c.Out, "The draft keeps %d uncommitted change(s)\n", len(c.draft.Changes))
+		}
+	}
+	return nil
+}
+
+func (c *CLI) commit(ctx context.Context, ws []string) error {
+	if err := c.load(ctx); err != nil {
+		return err
+	}
+	req := api.CommitRequest{Revision: c.draft.Revision}
+	for i := 0; i < len(ws); i++ {
+		w, err := pick(ws[i], []string{"check", "confirmed", "comment"})
+		if err != nil {
+			return err
+		}
+		switch w {
+		case "check":
+			if len(c.draft.Problems) > 0 {
+				return &apiError{api.Error{Message: "The draft has problems", Problems: &c.draft.Problems}}
+			}
+			fmt.Fprintf(c.Out, "No problems found in %d change(s)\n", len(c.draft.Changes))
+			return nil
+		case "confirmed":
+			m := 10
+			if n, err := strconv.Atoi(arg(ws, i+1)); err == nil {
+				m = n
+				i++
+			}
+			if m < 1 || m > 60 {
+				return errors.New("confirm within 1 to 60 minutes")
+			}
+			req.ConfirmMinutes = &m
+		case "comment":
+			if i++; i >= len(ws) {
+				return errors.New("give the comment in quotes")
+			}
+			req.Comment = &ws[i]
+		}
+	}
+	var v api.Version
+	r, err := c.Client.CommitDraft(ctx, req)
+	if err := read(r, err, &v); err != nil {
+		return err
+	}
+	fmt.Fprintf(c.Out, "Version %d is running\n", v.Version)
+	if v.ConfirmBy != nil {
+		fmt.Fprintf(c.Out, "Type confirm before %s, or the previous version returns\n", v.ConfirmBy.Local().Format("15:04:05"))
+	}
+	return c.load(ctx)
+}
+
+const helpText = `Type ? at any point to see what can follow, and Tab to complete a word.
+Words can be shortened: "sh int" is "show interfaces".
+
+  configure                 start changing the configuration
+  set policy web from inside to outside service https action allow
+  show | compare            see what would change
+  commit confirmed 5        use the draft, and go back after 5 minutes...
+  confirm                   ...unless you confirm
+  rollback 1                load the previous version into the draft
+`
+
+// Interactive reads lines from a terminal until the user leaves.
+func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) error {
+	t := term.NewTerminal(rw, c.Prompt(host))
+	c.Out = t
+	c.ReadPassword = t.ReadPassword
+	t.AutoCompleteCallback = func(line string, pos int, key rune) (string, int, bool) {
+		if (key != '\t' && key != '?') || pos != len(line) || strings.Count(line, `"`)%2 == 1 {
+			return "", 0, false
+		}
+		next, opts := c.complete(line)
+		if key == '\t' && next != line {
+			return next, len(next), true
+		}
+		if len(opts) == 0 {
+			opts = []Option{{"<enter>", "Run the command"}}
+		}
+		var b strings.Builder
+		w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
+		for _, o := range opts {
+			fmt.Fprintf(w, "  %s\t%s\n", o.Word, o.Help)
+		}
+		_ = w.Flush()
+		fmt.Fprintf(t, "%s%s\n%s", c.Prompt(host), line, b.String())
+		return line, pos, true
+	}
+	for {
+		t.SetPrompt(c.Prompt(host))
+		line, err := t.ReadLine()
+		if errors.Is(err, io.EOF) {
+			return nil
+		} else if err != nil && !errors.Is(err, term.ErrPasteIndicator) {
+			return err
+		}
+		more, err := c.Run(ctx, line)
+		if err != nil {
+			fmt.Fprintf(t, "%s\n", err)
+		}
+		if !more {
+			return nil
+		}
+	}
+}

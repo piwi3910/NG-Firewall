@@ -1,0 +1,574 @@
+package model
+
+import (
+	"fmt"
+	"net"
+	"net/netip"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ipset"
+)
+
+var (
+	nameRE  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,30}$`)
+	ifaceRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,14}$`)
+	labelRE = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$`)
+)
+
+// HostName reports whether s is a valid DNS name.
+func HostName(s string) bool {
+	if s == "" || len(s) > 253 {
+		return false
+	}
+	for _, l := range strings.Split(strings.TrimSuffix(s, "."), ".") {
+		if !labelRE.MatchString(l) {
+			return false
+		}
+	}
+	return true
+}
+
+// PortRange reads "443" or "8000-8100".
+func PortRange(s string) (from, to int, err error) {
+	a, b, isRange := strings.Cut(strings.TrimSpace(s), "-")
+	if !isRange {
+		b = a
+	}
+	from, err1 := strconv.Atoi(a)
+	to, err2 := strconv.Atoi(b)
+	if err1 != nil || err2 != nil || from < 1 || to > 65535 || from > to {
+		return 0, 0, fmt.Errorf("%q is not a port or port range", s)
+	}
+	return from, to, nil
+}
+
+type checker struct {
+	c        Config
+	problems []api.Problem
+}
+
+func (v *checker) add(path []string, format string, args ...any) {
+	v.problems = append(v.problems, api.Problem{Path: path, Message: fmt.Sprintf(format, args...)})
+}
+
+func at(p ...string) []string { return p }
+
+// keys checks that every entry of a collection has a unique, valid key.
+func keys[T any](v *checker, coll string, items []T, key func(T) string, re *regexp.Regexp, rule string) map[string]T {
+	seen := map[string]T{}
+	for _, it := range items {
+		k := key(it)
+		if re != nil && !re.MatchString(k) {
+			v.add(at(coll, k), "%q is not a valid name. %s", k, rule)
+		}
+		if _, dup := seen[k]; dup {
+			v.add(at(coll, k), "%q is used twice", k)
+		}
+		seen[k] = it
+	}
+	return seen
+}
+
+const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting with a letter"
+
+// Validate lists everything that prevents c from being committed.
+func Validate(c Config) []api.Problem {
+	v := &checker{c: c, problems: []api.Problem{}}
+	if !labelRE.MatchString(c.System.Hostname) {
+		v.add(at("system", "hostname"), "The host name may only have letters, digits and dashes")
+	}
+	ifaces := keys(v, "interfaces", c.Interfaces, func(i api.Interface) string { return i.Name }, ifaceRE,
+		"Use up to 15 letters, digits, dots, dashes and underscores, starting with a letter")
+	zones := keys(v, "zones", c.Zones, func(z api.Zone) string { return z.Name }, nameRE, nameRule)
+	addrs := keys(v, "addresses", c.Addresses, func(a api.Address) string { return a.Name }, nameRE, nameRule)
+	svcs := keys(v, "services", c.Services, func(s api.Service) string { return s.Name }, nameRE, nameRule)
+	keys(v, "policies", c.Policies, func(p api.Policy) string { return p.Name }, nameRE, nameRule)
+	keys(v, "sourceNat", c.SourceNat, func(p api.SourceNat) string { return p.Name }, nameRE, nameRule)
+	keys(v, "destinationNat", c.DestinationNat, func(p api.DestinationNat) string { return p.Name }, nameRE, nameRule)
+	keys(v, "routes", c.Routes, func(r api.Route) string { return r.Destination }, nil, "")
+	keys(v, "dhcp", c.Dhcp, func(d api.DhcpServer) string { return d.Interface }, nil, "")
+
+	v.interfaces(ifaces)
+	v.zones(ifaces)
+	v.addresses(addrs)
+	v.services(svcs)
+	v.policies(zones, addrs, svcs)
+	v.nat(zones, addrs)
+	v.routes(addrs)
+	v.dhcp(ifaces)
+	v.dnsAndNtp()
+	return v.problems
+}
+
+func ref[T any](v *checker, known map[string]T, kind, name string, path []string) {
+	if name == "" {
+		v.add(path, "Choose a %s", kind)
+	} else if _, ok := known[name]; !ok {
+		v.add(path, "There is no %s named %q", kind, name)
+	}
+}
+
+func refs[T any](v *checker, known map[string]T, kind string, names []string, path []string) {
+	for i, n := range names {
+		ref(v, known, kind, n, path)
+		if slices.Contains(names[:i], n) {
+			v.add(path, "%q is listed twice", n)
+		}
+	}
+}
+
+func (v *checker) interfaces(ifaces map[string]api.Interface) {
+	bridgeOf := map[string]string{}
+	vlans := map[string]string{}
+	pppoeOn := map[string]string{}
+	type network struct {
+		iface  string
+		prefix netip.Prefix
+	}
+	var nets []network
+	for _, i := range v.c.Interfaces {
+		p := func(f string) []string { return at("interfaces", i.Name, f) }
+		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {
+			v.add(at("interfaces", i.Name), "%q is reserved", i.Name)
+		}
+		switch i.Mode {
+		case api.InterfaceModeStatic:
+			if len(List(i.Addresses)) == 0 && i.Type != api.Pppoe {
+				v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
+			}
+		case api.InterfaceModeDhcp, api.InterfaceModeNone:
+			if len(List(i.Addresses)) > 0 {
+				v.add(p("addresses"), "Addresses need the mode static")
+			}
+		default:
+			v.add(p("mode"), "%q is not a mode", i.Mode)
+		}
+		if i.Mtu != nil && (*i.Mtu < 1280 || *i.Mtu > 9216) {
+			v.add(p("mtu"), "The MTU must be between 1280 and 9216")
+		}
+		needParent := i.Type == api.Vlan || i.Type == api.Pppoe
+		if needParent {
+			ref(v, ifaces, "parent interface", Str(i.Parent), p("parent"))
+			if ifaces[Str(i.Parent)].Type == api.Pppoe {
+				v.add(p("parent"), "A PPPoE interface cannot carry other interfaces")
+			}
+		} else if Str(i.Parent) != "" {
+			v.add(p("parent"), "Only VLAN and PPPoE interfaces have a parent")
+		}
+		if i.Type != api.Vlan && i.VlanId != nil {
+			v.add(p("vlanId"), "Only VLAN interfaces have a VLAN number")
+		}
+		if i.Type != api.Bridge && len(List(i.Members)) > 0 {
+			v.add(p("members"), "Only bridges have members")
+		}
+		if i.Type != api.Pppoe && (Str(i.Username) != "" || Str(i.Password) != "") {
+			v.add(p("username"), "Only PPPoE interfaces have a user name and password")
+		}
+		switch i.Type {
+		case api.Ethernet:
+		case api.Vlan:
+			if id := Int(i.VlanId); id < 1 || id > 4094 {
+				v.add(p("vlanId"), "The VLAN number must be between 1 and 4094")
+			} else {
+				k := fmt.Sprintf("%s/%d", Str(i.Parent), id)
+				if other, dup := vlans[k]; dup {
+					v.add(p("vlanId"), "VLAN %d on %s is already used by %s", id, Str(i.Parent), other)
+				}
+				vlans[k] = i.Name
+			}
+		case api.Bridge:
+			refs(v, ifaces, "interface", List(i.Members), p("members"))
+			for _, m := range List(i.Members) {
+				if other, dup := bridgeOf[m]; dup && other != i.Name {
+					v.add(p("members"), "%s is already a member of %s", m, other)
+				}
+				bridgeOf[m] = i.Name
+				if mi, ok := ifaces[m]; ok {
+					if mi.Type == api.Pppoe || mi.Type == api.Bridge {
+						v.add(p("members"), "%s cannot be a bridge member", m)
+					}
+					if mi.Mode != api.InterfaceModeNone {
+						v.add(p("members"), "Set the mode of %s to none. The bridge holds the address", m)
+					}
+				}
+			}
+		case api.Pppoe:
+			if i.Mode != api.InterfaceModeNone {
+				v.add(p("mode"), "Set the mode to none. The provider assigns the address")
+			}
+			for f, s := range map[string]string{"username": Str(i.Username), "password": Str(i.Password)} {
+				if s == "" {
+					v.add(p(f), "PPPoE needs a %s", f)
+				} else if len(s) > 255 || strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+					v.add(p(f), "The %s has characters that cannot be used", f)
+				}
+			}
+			if other, dup := pppoeOn[Str(i.Parent)]; dup {
+				v.add(p("parent"), "%s already uses this interface for PPPoE", other)
+			}
+			pppoeOn[Str(i.Parent)] = i.Name
+		default:
+			v.add(p("type"), "%q is not an interface type", i.Type)
+		}
+		for _, a := range List(i.Addresses) {
+			pre, err := netip.ParsePrefix(a)
+			if err != nil || pre.Addr().Is4In6() || pre.Addr().IsUnspecified() || pre.Addr().IsMulticast() || pre.Addr().IsLoopback() {
+				v.add(p("addresses"), "%q is not an address with prefix length, such as 192.168.1.1/24", a)
+				continue
+			}
+			if r := ipset.FromPrefix(pre); pre.Addr().Is4() && pre.Bits() < 31 && (pre.Addr() == r.From || pre.Addr() == r.To) {
+				v.add(p("addresses"), "%s is the network or broadcast address of its network", a)
+			}
+			for _, n := range nets {
+				if n.prefix.Overlaps(pre) && n.iface != i.Name {
+					v.add(p("addresses"), "%s overlaps with %s on %s", a, n.prefix, n.iface)
+				}
+			}
+			nets = append(nets, network{i.Name, pre})
+		}
+	}
+	// An interface must not end up on top of itself.
+	for _, i := range v.c.Interfaces {
+		below := func(n string) []string {
+			x := ifaces[n]
+			out := slices.Clone(List(x.Members))
+			if Str(x.Parent) != "" {
+				out = append(out, *x.Parent)
+			}
+			return out
+		}
+		if reaches(i.Name, i.Name, below, map[string]bool{}) {
+			v.add(at("interfaces", i.Name), "%s is built on top of itself", i.Name)
+		}
+	}
+}
+
+// reaches reports whether following next from start leads to target.
+func reaches(start, target string, next func(string) []string, seen map[string]bool) bool {
+	for _, n := range next(start) {
+		if n == target {
+			return true
+		}
+		if !seen[n] {
+			seen[n] = true
+			if reaches(n, target, next, seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (v *checker) zones(ifaces map[string]api.Interface) {
+	member := map[string]string{}
+	for _, i := range v.c.Interfaces {
+		for _, m := range List(i.Members) {
+			member[m] = i.Name
+		}
+	}
+	zoneOf := map[string]string{}
+	manageable := false
+	for _, z := range v.c.Zones {
+		refs(v, ifaces, "interface", z.Interfaces, at("zones", z.Name, "interfaces"))
+		for _, i := range z.Interfaces {
+			if other, dup := zoneOf[i]; dup && other != z.Name {
+				v.add(at("zones", z.Name, "interfaces"), "%s is already in zone %s", i, other)
+			}
+			zoneOf[i] = z.Name
+			if b := member[i]; b != "" {
+				v.add(at("zones", z.Name, "interfaces"), "%s is a member of %s. Put the bridge in the zone", i, b)
+			}
+		}
+		if z.Access != nil {
+			for _, a := range *z.Access {
+				switch a {
+				case api.ZoneAccessHttps, api.ZoneAccessSsh:
+					manageable = manageable || len(z.Interfaces) > 0
+				case api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp:
+				default:
+					v.add(at("zones", z.Name, "access"), "%q is not a service of the firewall", a)
+				}
+			}
+		}
+	}
+	if !manageable {
+		v.add(at("zones"), "No zone can manage the firewall. Give a zone with an interface access to https or ssh")
+	}
+}
+
+func (v *checker) addresses(addrs map[string]api.Address) {
+	for _, a := range v.c.Addresses {
+		p := func(f string) []string { return at("addresses", a.Name, f) }
+		if len(List(a.Values)) > 0 && a.Type != api.AddressTypeStatic && a.Type != api.AddressTypeDns {
+			v.add(p("values"), "A %s object has no values", a.Type)
+		}
+		if len(List(a.Members)) > 0 && a.Type != api.AddressTypeGroup {
+			v.add(p("members"), "Only a group has members")
+		}
+		if Str(a.Url) != "" && a.Type != api.AddressTypeFeed {
+			v.add(p("url"), "Only a feed has a URL")
+		}
+		if a.RefreshMinutes != nil && (*a.RefreshMinutes < 1 || *a.RefreshMinutes > 10080) {
+			v.add(p("refreshMinutes"), "Refresh between every 1 and 10080 minutes")
+		}
+		switch a.Type {
+		case api.AddressTypeStatic:
+			if len(List(a.Values)) == 0 {
+				v.add(p("values"), "Add a host, network or range")
+			}
+			for _, s := range List(a.Values) {
+				if _, err := ipset.Parse(s); err != nil {
+					v.add(p("values"), "%v", err)
+				}
+			}
+		case api.AddressTypeDns:
+			if len(List(a.Values)) == 0 {
+				v.add(p("values"), "Add a host name")
+			}
+			for _, s := range List(a.Values) {
+				if !HostName(s) || net.ParseIP(s) != nil {
+					v.add(p("values"), "%q is not a host name", s)
+				}
+			}
+		case api.AddressTypeGroup:
+			if len(List(a.Members)) == 0 {
+				v.add(p("members"), "Add an address object")
+			}
+			refs(v, addrs, "address object", List(a.Members), p("members"))
+			if reaches(a.Name, a.Name, func(n string) []string { return List(addrs[n].Members) }, map[string]bool{}) {
+				v.add(p("members"), "The group contains itself")
+			}
+		case api.AddressTypeFeed:
+			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+				v.add(p("url"), "Enter an http or https address")
+			}
+		case api.AddressTypeDynamic:
+		default:
+			v.add(p("type"), "%q is not an object type", a.Type)
+		}
+	}
+}
+
+func (v *checker) services(svcs map[string]api.Service) {
+	for _, s := range v.c.Services {
+		p := func(f string) []string { return at("services", s.Name, f) }
+		if len(List(s.Members)) > 0 && s.Protocol != api.ServiceProtocolGroup {
+			v.add(p("members"), "Only a group has members")
+		}
+		switch s.Protocol {
+		case api.ServiceProtocolTcp, api.ServiceProtocolUdp:
+			for _, r := range List(s.Ports) {
+				if _, _, err := PortRange(r); err != nil {
+					v.add(p("ports"), "%v", err)
+				}
+			}
+		case api.ServiceProtocolIcmp, api.ServiceProtocolGroup:
+			if len(List(s.Ports)) > 0 {
+				v.add(p("ports"), "Only tcp and udp services have ports")
+			}
+			if s.Protocol == api.ServiceProtocolIcmp {
+				break
+			}
+			if len(List(s.Members)) == 0 {
+				v.add(p("members"), "Add a service")
+			}
+			refs(v, svcs, "service", List(s.Members), p("members"))
+			if reaches(s.Name, s.Name, func(n string) []string { return List(svcs[n].Members) }, map[string]bool{}) {
+				v.add(p("members"), "The group contains itself")
+			}
+		default:
+			v.add(p("protocol"), "%q is not a protocol", s.Protocol)
+		}
+	}
+}
+
+func (v *checker) policies(zones map[string]api.Zone, addrs map[string]api.Address, svcs map[string]api.Service) {
+	for _, r := range v.c.Policies {
+		p := func(f string) []string { return at("policies", r.Name, f) }
+		ref(v, zones, "zone", r.From, p("from"))
+		ref(v, zones, "zone", r.To, p("to"))
+		refs(v, addrs, "address object", List(r.Sources), p("sources"))
+		refs(v, addrs, "address object", List(r.Destinations), p("destinations"))
+		refs(v, svcs, "service", List(r.Services), p("services"))
+		if !slices.Contains([]api.PolicyAction{api.Allow, api.Deny, api.Reject}, r.Action) {
+			v.add(p("action"), "%q is not an action", r.Action)
+		}
+	}
+}
+
+func v4(s string) bool {
+	a, err := netip.ParseAddr(s)
+	return err == nil && a.Is4() && !a.IsUnspecified() && !a.IsMulticast()
+}
+
+func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
+	for _, r := range v.c.SourceNat {
+		p := func(f string) []string { return at("sourceNat", r.Name, f) }
+		if Str(r.From) != "" {
+			ref(v, zones, "zone", *r.From, p("from"))
+		}
+		ref(v, zones, "zone", r.To, p("to"))
+		refs(v, addrs, "address object", List(r.Sources), p("sources"))
+		if a := Str(r.Address); a != "" && !v4(a) {
+			v.add(p("address"), "%q is not an IPv4 address", a)
+		}
+	}
+	for _, r := range v.c.DestinationNat {
+		p := func(f string) []string { return at("destinationNat", r.Name, f) }
+		ref(v, zones, "zone", r.From, p("from"))
+		if a := Str(r.Address); a != "" && !v4(a) {
+			v.add(p("address"), "%q is not an IPv4 address", a)
+		}
+		if r.Protocol != api.DestinationNatProtocolTcp && r.Protocol != api.DestinationNatProtocolUdp {
+			v.add(p("protocol"), "Choose tcp or udp")
+		}
+		from, to, err := PortRange(r.Port)
+		if err != nil {
+			v.add(p("port"), "%v", err)
+		}
+		if !v4(r.Target) {
+			v.add(p("target"), "%q is not an IPv4 address", r.Target)
+		}
+		if t := Str(r.TargetPort); t != "" {
+			tf, tt, err := PortRange(t)
+			if err != nil {
+				v.add(p("targetPort"), "%v", err)
+			} else if tf != tt || from != to {
+				v.add(p("targetPort"), "Only a single port can be changed. Leave this empty for a range")
+			}
+		}
+	}
+}
+
+// GatewayInterface returns the static interface whose network holds gateway.
+func GatewayInterface(c Config, gateway netip.Addr) string {
+	for _, i := range c.Interfaces {
+		for _, a := range List(i.Addresses) {
+			if p, err := netip.ParsePrefix(a); err == nil && p.Contains(gateway) && p.Addr() != gateway {
+				return i.Name
+			}
+		}
+	}
+	return ""
+}
+
+func (v *checker) routes(addrs map[string]api.Address) {
+	for _, r := range v.c.Routes {
+		p := func(f string) []string { return at("routes", r.Destination, f) }
+		gw, err := netip.ParseAddr(r.Gateway)
+		if err != nil || gw.Zone() != "" || gw.Is4In6() {
+			v.add(p("gateway"), "%q is not an IP address", r.Gateway)
+		} else if GatewayInterface(v.c, gw) == "" {
+			v.add(p("gateway"), "%s is not in the network of an interface with a static address", gw)
+		}
+		if _, isObject := addrs[r.Destination]; !isObject {
+			dst, err := netip.ParsePrefix(r.Destination)
+			if err != nil || dst.Addr().Is4In6() {
+				v.add(at("routes", r.Destination), "%q is neither a network nor an address object", r.Destination)
+			} else if dst != dst.Masked() {
+				v.add(at("routes", r.Destination), "Did you mean %s?", dst.Masked())
+			} else if gw.IsValid() && dst.Addr().Is4() != gw.Is4() {
+				v.add(p("gateway"), "The network and the gateway must both be IPv4 or both IPv6")
+			}
+		}
+		if r.Metric != nil && (*r.Metric < 0 || *r.Metric > 65535) {
+			v.add(p("metric"), "The metric must be between 0 and 65535")
+		}
+	}
+}
+
+// DHCPNetwork finds the IPv4 network of i that contains a.
+func DHCPNetwork(i api.Interface, a netip.Addr) (netip.Prefix, bool) {
+	for _, s := range List(i.Addresses) {
+		if p, err := netip.ParsePrefix(s); err == nil && p.Addr().Is4() && p.Contains(a) {
+			return p, true
+		}
+	}
+	return netip.Prefix{}, false
+}
+
+func (v *checker) dhcp(ifaces map[string]api.Interface) {
+	for _, d := range v.c.Dhcp {
+		p := func(f ...string) []string { return append(at("dhcp", d.Interface), f...) }
+		ref(v, ifaces, "interface", d.Interface, p())
+		i := ifaces[d.Interface]
+		start, err1 := netip.ParseAddr(d.Start)
+		end, err2 := netip.ParseAddr(d.End)
+		net1, ok1 := DHCPNetwork(i, start)
+		net2, ok2 := DHCPNetwork(i, end)
+		switch {
+		case err1 != nil || !ok1:
+			v.add(p("start"), "The first address must be in the network of %s", d.Interface)
+		case err2 != nil || !ok2 || net1 != net2:
+			v.add(p("end"), "The last address must be in the same network as the first")
+		case end.Less(start):
+			v.add(p("end"), "The last address is lower than the first")
+		}
+		if d.LeaseMinutes != nil && (*d.LeaseMinutes < 2 || *d.LeaseMinutes > 525600) {
+			v.add(p("leaseMinutes"), "The lease must be between 2 minutes and a year")
+		}
+		for _, s := range List(d.DnsServers) {
+			if !v4(s) {
+				v.add(p("dnsServers"), "%q is not an IPv4 address", s)
+			}
+		}
+		if d.Reservations == nil {
+			continue
+		}
+		seen := map[string]string{}
+		for _, r := range *d.Reservations {
+			rp := func(f string) []string { return p("reservations", r.Name, f) }
+			if !labelRE.MatchString(r.Name) {
+				v.add(rp("name"), "%q is not a host name", r.Name)
+			}
+			mac, err := net.ParseMAC(r.Mac)
+			if err != nil || len(mac) != 6 {
+				v.add(rp("mac"), "%q is not a hardware address, such as 00:11:22:33:44:55", r.Mac)
+			}
+			a, err := netip.ParseAddr(r.Address)
+			if _, ok := DHCPNetwork(i, a); err != nil || !ok {
+				v.add(rp("address"), "The address must be in the network of %s", d.Interface)
+			}
+			for _, k := range []string{"n" + r.Name, "m" + mac.String(), "a" + r.Address} {
+				if other, dup := seen[k]; dup {
+					v.add(rp("address"), "The name, hardware address or address is already used by %s", other)
+					break
+				}
+				seen[k] = r.Name
+			}
+		}
+	}
+}
+
+func (v *checker) dnsAndNtp() {
+	d := v.c.Dns
+	for _, f := range d.Forwarders {
+		if a, err := netip.ParseAddr(f); err != nil || a.Zone() != "" || a.IsUnspecified() {
+			v.add(at("dns", "forwarders"), "%q is not an IP address", f)
+		}
+	}
+	if s := Str(d.Domain); s != "" && !HostName(s) {
+		v.add(at("dns", "domain"), "%q is not a domain name", s)
+	}
+	if d.Hosts != nil {
+		keys(v, "dns", *d.Hosts, func(h api.DnsHost) string { return h.Name }, nil, "")
+		for _, h := range *d.Hosts {
+			if !HostName(h.Name) {
+				v.add(at("dns", "hosts", h.Name), "%q is not a host name", h.Name)
+			}
+			if a, err := netip.ParseAddr(h.Address); err != nil || a.Zone() != "" {
+				v.add(at("dns", "hosts", h.Name, "address"), "%q is not an IP address", h.Address)
+			}
+		}
+	}
+	for _, s := range v.c.Ntp.Servers {
+		if _, err := netip.ParseAddr(s); err != nil && !HostName(s) {
+			v.add(at("ntp", "servers"), "%q is not a host name or IP address", s)
+		}
+	}
+}

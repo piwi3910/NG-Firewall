@@ -1,0 +1,9 @@
+[Unit]
+Description=PPPoE connection %I
+After=systemd-networkd.service
+ConditionPathExists=/etc/ppp/peers/ngfw-%I
+
+[Service]
+ExecStart=/usr/sbin/pppd call ngfw-%I nodetach
+Restart=always
+RestartSec=5

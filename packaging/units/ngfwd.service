@@ -1,0 +1,21 @@
+[Unit]
+Description=NG Firewall control service
+Documentation=https://github.com/piwi3910/NG-Firewall
+After=systemd-networkd.service ngfw-rules.service dbus.service
+Wants=systemd-networkd.service
+RequiresMountsFor=/var/lib/ngfw
+
+[Service]
+Type=notify
+# The first start makes a configuration from the ports it finds.
+ExecStartPre=/usr/bin/udevadm settle --timeout=30
+ExecStart=/usr/sbin/ngfwd
+Restart=always
+RestartSec=2
+StateDirectory=ngfw
+StateDirectoryMode=0700
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

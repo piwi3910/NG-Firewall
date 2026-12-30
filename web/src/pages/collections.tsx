@@ -1,0 +1,410 @@
+import { ArrowRight } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { Config } from "../api";
+import { client, take, useInterfaces } from "../api";
+import { CollectionPage, type Column, Words } from "../collection";
+import { choices, type Field, type Item } from "../form";
+import { Cell, Panel, Table, Tag, when } from "../ui";
+
+const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
+  c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
+
+const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
+const descriptionField: Field = { key: "description", label: "Description" };
+const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
+const nameColumn: Column = {
+  head: "Name",
+  cell: (i) => (
+    <>
+      <span className="font-medium">{String(i.name)}</span>
+      {i.description ? <p className="text-xs text-soft">{String(i.description)}</p> : null}
+    </>
+  ),
+};
+const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[key]) : <span className="text-soft">{any}</span>);
+
+export function Interfaces() {
+  const live = useInterfaces();
+  const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
+  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE" };
+  return (
+    <CollectionPage
+      name="interfaces"
+      noun="interface"
+      title="Interfaces"
+      about="Physical ports, and the VLANs, bridges and PPPoE connections built on them."
+      empty="No interfaces yet."
+      fresh={() => ({ name: "", type: "vlan", mode: "static" })}
+      columns={[
+        nameColumn,
+        {
+          head: "Link",
+          cell: (i) => {
+            const s = live.data?.find((x) => x.name === i.name);
+            return s ? <Tag tone={s.up ? "good" : "plain"}>{s.up ? "up" : "down"}</Tag> : <Tag>not present</Tag>;
+          },
+        },
+        {
+          head: "Type",
+          cell: (i) => (
+            <>
+              {typeNames[String(i.type)]}
+              {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
+              {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
+              {i.type === "bridge" && <Words of={i.members} any="no members" />}
+            </>
+          ),
+        },
+        {
+          head: "Addresses",
+          cell: (i) => {
+            if (i.mode === "static") return <Words of={i.addresses} />;
+            const s = live.data?.find((x) => x.name === i.name);
+            const got = s?.addresses.filter((a) => !a.startsWith("fe80")) ?? [];
+            if (i.mode === "none" && i.type !== "pppoe") return <span className="text-soft">none</span>;
+            return (
+              <>
+                <span className="text-soft">{i.type === "pppoe" ? "from the provider" : "automatic (DHCP)"}</span>
+                <Words of={got} />
+              </>
+            );
+          },
+        },
+        { head: "Zone", cell: (i, c) => c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" },
+      ]}
+      fields={[
+        {
+          key: "type",
+          label: "Type",
+          type: "choice",
+          options: () => Object.entries(typeNames).map(([value, label]) => ({ value, label })),
+        },
+        { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
+        descriptionField,
+        { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
+        { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
+        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge"), help: "Members need the address setting None" },
+        { key: "username", label: "User name", show: is("pppoe") },
+        { key: "password", label: "Password", type: "password", show: is("pppoe") },
+        {
+          key: "mode",
+          label: "Address",
+          type: "choice",
+          options: () => [
+            { value: "static", label: "Fixed" },
+            { value: "dhcp", label: "Automatic (DHCP)" },
+            { value: "none", label: "None" },
+          ],
+          help: "PPPoE and bridge members need None",
+        },
+        { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
+        { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
+      ]}
+    />
+  );
+}
+
+export const Zones = () => (
+  <CollectionPage
+    name="zones"
+    noun="zone"
+    title="Zones"
+    about="Interfaces with the same level of trust. Traffic between zones is denied unless a policy allows it."
+    empty="No zones yet."
+    fresh={() => ({ name: "", interfaces: [] })}
+    columns={[
+      nameColumn,
+      { head: "Interfaces", cell: (i) => <Words of={i.interfaces} any="none" /> },
+      { head: "May use on the firewall", cell: (i) => <Words of={i.access} any="nothing" /> },
+    ]}
+    fields={[
+      nameField,
+      descriptionField,
+      { key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces") },
+      {
+        key: "access",
+        label: "May use on the firewall",
+        type: "list",
+        only: true,
+        options: choices("https", "ssh", "ping", "dns", "ntp"),
+        help: "https is this web interface. DHCP works wherever a DHCP server is set up",
+      },
+    ]}
+  />
+);
+
+export function Policies() {
+  const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000 });
+  const tone = { allow: "good", deny: "bad", reject: "bad" } as const;
+  return (
+    <CollectionPage
+      name="policies"
+      noun="policy"
+      title="Policies"
+      about="Checked from top to bottom. The first match decides. Traffic that matches none is denied."
+      ordered
+      empty="No policies yet. All traffic between zones is denied."
+      fresh={() => ({ name: "", from: "", to: "", action: "allow" })}
+      columns={[
+        nameColumn,
+        {
+          head: "Zones",
+          cell: (i) => (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              {String(i.from) || "?"} <ArrowRight size={14} aria-label="to" className="text-soft" /> {String(i.to) || "?"}
+            </span>
+          ),
+        },
+        { head: "Source", cell: (i) => <Words of={i.sources} any="any" /> },
+        { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
+        { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
+        {
+          head: "Action",
+          cell: (i) => (
+            <span className="flex gap-1">
+              <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
+              {i.log ? <Tag>log</Tag> : null}
+            </span>
+          ),
+        },
+        { head: "Matches", cell: (i) => <span className="tabular-nums">{hits.data?.find((h) => h.name === i.name)?.matches.toLocaleString() ?? ""}</span> },
+      ]}
+      fields={[
+        nameField,
+        descriptionField,
+        { key: "from", label: "From zone", type: "choice", options: names("zones") },
+        { key: "to", label: "To zone", type: "choice", options: names("zones") },
+        { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
+        { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
+        { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
+        {
+          key: "action",
+          label: "Action",
+          type: "choice",
+          options: () => [
+            { value: "allow", label: "Allow" },
+            { value: "deny", label: "Deny, without an answer" },
+            { value: "reject", label: "Reject, and tell the sender" },
+          ],
+        },
+        { key: "log", label: "Log new connections", type: "check" },
+        disabledField,
+      ]}
+    />
+  );
+}
+
+export function Addresses() {
+  const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000 });
+  const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
+  return (
+    <CollectionPage
+      name="addresses"
+      noun="address object"
+      title="Address objects"
+      about="Named addresses for policies, NAT and routes. DNS, feed and dynamic objects change while the firewall runs."
+      empty="No address objects yet."
+      fresh={() => ({ name: "", type: "static" })}
+      columns={[
+        nameColumn,
+        { head: "Type", cell: text("type") },
+        {
+          head: "Definition",
+          cell: (i) =>
+            i.type === "feed" ? <span className="break-all">{String(i.url ?? "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
+        },
+        {
+          head: "Now",
+          cell: (i) => {
+            const s = live.data?.find((x) => x.name === i.name);
+            if (!s) return <span className="text-soft">not committed</span>;
+            return (
+              <span title={s.entries.slice(0, 30).join("\n")}>
+                {s.count.toLocaleString()} {s.count === 1 ? "entry" : "entries"}
+                {s.error && <p className="max-w-xs text-xs text-bad">{s.error}</p>}
+              </span>
+            );
+          },
+        },
+      ]}
+      fields={[
+        nameField,
+        descriptionField,
+        {
+          key: "type",
+          label: "Type",
+          type: "choice",
+          options: () => [
+            { value: "static", label: "Static: hosts, networks and ranges" },
+            { value: "group", label: "Group: other objects together" },
+            { value: "dns", label: "DNS: follows host names" },
+            { value: "feed", label: "Feed: a list from the web" },
+            { value: "dynamic", label: "Dynamic: filled through the API" },
+          ],
+        },
+        { key: "values", label: "Addresses", type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
+        { key: "values", label: "Host names", type: "list", placeholder: "example.com", show: is("dns") },
+        { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
+        { key: "url", label: "Address of the list", placeholder: "https://", help: "One host, network or range per line", show: is("feed") },
+        { key: "refreshMinutes", label: "Update every (minutes)", type: "number", placeholder: "5 for DNS, 60 for a feed", show: is("dns", "feed") },
+      ]}
+    />
+  );
+}
+
+export const Services = () => (
+  <CollectionPage
+    name="services"
+    noun="service"
+    title="Services"
+    about="Named protocols and ports for policies."
+    empty="No services yet."
+    fresh={() => ({ name: "", protocol: "tcp" })}
+    columns={[
+      nameColumn,
+      { head: "Protocol", cell: text("protocol") },
+      { head: "Ports or members", cell: (i) => <Words of={i.protocol === "group" ? i.members : i.ports} any={i.protocol === "icmp" ? "" : "all ports"} /> },
+    ]}
+    fields={[
+      nameField,
+      descriptionField,
+      { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp", "group") },
+      { key: "ports", label: "Ports", type: "list", placeholder: "443 or 8000-8100", help: "Empty means all ports", show: (i) => i.protocol === "tcp" || i.protocol === "udp" },
+      { key: "members", label: "Members", type: "list", only: true, options: names("services"), show: (i) => i.protocol === "group" },
+    ]}
+  />
+);
+
+export const Nat = () => (
+  <div className="space-y-10">
+    <div>
+      <CollectionPage
+        name="destinationNat"
+        noun="port forward"
+        title="Port forwarding"
+        about="Sends traffic for the firewall to a device inside. A policy must also allow it to the inside address."
+        ordered
+        empty="No port forwards yet."
+        fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
+        columns={[
+          nameColumn,
+          { head: "From", cell: text("from") },
+          { head: "Arrives at", cell: (i) => `${i.address ?? "firewall"}, ${i.protocol} ${i.port}` },
+          { head: "Goes to", cell: (i) => `${i.target}${i.targetPort ? `, port ${i.targetPort}` : ""}` },
+        ]}
+        fields={[
+          nameField,
+          descriptionField,
+          { key: "from", label: "From zone", type: "choice", options: names("zones") },
+          { key: "address", label: "Arrives at address", placeholder: "Any address of the firewall" },
+          { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
+          { key: "port", label: "Port", placeholder: "443 or 8000-8100" },
+          { key: "target", label: "Inside address", placeholder: "192.168.1.10" },
+          { key: "targetPort", label: "Inside port", placeholder: "The same port" },
+          disabledField,
+        ]}
+      />
+    </div>
+    <div>
+      <CollectionPage
+        name="sourceNat"
+        noun="rule"
+        title="Source NAT"
+        about="Lets inside devices share the address of the firewall."
+        ordered
+        empty="No rules yet. Devices keep their own address when they leave."
+        fresh={() => ({ name: "", to: "" })}
+        columns={[
+          nameColumn,
+          { head: "From", cell: text("from", "any") },
+          { head: "To", cell: text("to") },
+          { head: "Sources", cell: (i) => <Words of={i.sources} any="any" /> },
+          { head: "New address", cell: text("address", "outgoing interface") },
+        ]}
+        fields={[
+          nameField,
+          descriptionField,
+          { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
+          { key: "to", label: "To zone", type: "choice", options: names("zones") },
+          { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
+          { key: "address", label: "New address", placeholder: "Address of the outgoing interface" },
+          disabledField,
+        ]}
+      />
+    </div>
+  </div>
+);
+
+export const Routes = () => (
+  <CollectionPage
+    name="routes"
+    noun="route"
+    keyField="destination"
+    title="Static routes"
+    about="Networks behind other routers. Networks of the firewall itself need no route."
+    empty="No static routes. DHCP and PPPoE set the way to the internet by themselves."
+    fresh={() => ({ destination: "", gateway: "" })}
+    columns={[
+      { head: "Destination", cell: text("destination") },
+      { head: "Gateway", cell: text("gateway") },
+      { head: "Metric", cell: text("metric") },
+    ]}
+    fields={[
+      { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the internet" },
+      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2" },
+      { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
+    ]}
+  />
+);
+
+export function Dhcp() {
+  const leases = useQuery({ queryKey: ["leases"], queryFn: () => take(client.GET("/status/leases")), refetchInterval: 10000 });
+  return (
+    <CollectionPage
+      name="dhcp"
+      noun="server"
+      keyField="interface"
+      title="DHCP"
+      about="Gives devices an address, the gateway and a DNS server."
+      empty="No DHCP servers yet."
+      fresh={() => ({ interface: "", start: "", end: "" })}
+      columns={[
+        { head: "Interface", cell: text("interface") },
+        { head: "Range", cell: (i) => `${i.start} to ${i.end}` },
+        { head: "DNS servers", cell: (i) => <Words of={i.dnsServers} any="this firewall" /> },
+        { head: "Reservations", cell: (i) => ((i.reservations as unknown[]) ?? []).length || "" },
+      ]}
+      fields={[
+        { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
+        { key: "start", label: "First address", placeholder: "192.168.1.100" },
+        { key: "end", label: "Last address", placeholder: "192.168.1.249" },
+        { key: "leaseMinutes", label: "Lease time (minutes)", type: "number", placeholder: "720" },
+        { key: "dnsServers", label: "DNS servers", type: "list", help: "Empty means this firewall" },
+        {
+          key: "reservations",
+          label: "Reservations",
+          type: "items",
+          help: "Devices that always get the same address",
+          fields: [
+            { key: "name", label: "Name" },
+            { key: "mac", label: "Hardware address" },
+            { key: "address", label: "Address" },
+          ],
+        },
+      ]}
+    >
+      <Panel title="Leases" className="mt-6">
+        <Table head={["Address", "Name", "Hardware address", "Expires"]} empty="No device has an address from this firewall yet.">
+          {(leases.data ?? []).map((l) => (
+            <tr key={l.address}>
+              <Cell>{l.address}</Cell>
+              <Cell>{l.hostname}</Cell>
+              <Cell>{l.mac}</Cell>
+              <Cell>{when(l.expires)}</Cell>
+            </tr>
+          ))}
+        </Table>
+      </Panel>
+    </CollectionPage>
+  );
+}

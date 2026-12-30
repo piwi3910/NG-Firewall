@@ -1,0 +1,67 @@
+# NG Firewall
+
+A next generation firewall on standard Debian 13, for amd64 and arm64. A React
+web interface and a command line in the style of Cisco and Juniper both use one
+API, described in [api/openapi.yaml](api/openapi.yaml).
+
+**Status: early development.** The first milestone covers zones, policies,
+shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS and
+time. Intrusion prevention, VPN and routing protocols come later. Do not rely on
+it to protect a network yet.
+
+## Try it
+
+Each [build](https://github.com/piwi3910/NG-Firewall/actions) makes an installer
+ISO for both processors. Write it to a USB stick or start a virtual machine with
+it. **It erases the disk you choose.** Installing needs no internet.
+
+1. The machine needs UEFI or BIOS (amd64), two network ports, 2 GB of memory and
+   an 8 GB disk.
+2. The first port faces the internet and uses DHCP. The second serves
+   192.168.1.0/24. With one port, that port is the inside.
+3. After the restart the screen shows the address of the web interface and a
+   setup code for the first sign-in.
+
+Sign in on the console as root and type `ngfw` for the command line:
+
+```
+fw> configure
+fw# set zone guest interface eth2
+fw# set policy guest-web from guest to outside service web action allow
+fw# show | compare
+fw# commit confirmed 5
+fw# confirm
+```
+
+## How it works
+
+| Part | Where |
+| --- | --- |
+| API specification, the source of the server, client and command line syntax | `api/openapi.yaml` |
+| Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
+| nftables rules and service configuration | `internal/render`, `internal/system` |
+| Command line | `cmd/ngfw`, `internal/cli` |
+| Web interface | `web` |
+| Debian package and ISO | `packaging`, `iso` |
+
+A change goes into a draft. Committing checks it, applies it as a whole and
+keeps it as a numbered version. A commit can go back by itself unless it is
+confirmed in time.
+
+## Development
+
+Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
+dnsmasq, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
+
+```
+make web test       # build the web interface, run the unit tests
+sudo make e2e       # check real traffic between network namespaces
+make deb ARCH=arm64 # build the package
+```
+
+`iso/build.sh` runs in Debian 13 on the target architecture. See
+[the workflow](.github/workflows/build.yml).
+
+## License
+
+[Apache 2.0](LICENSE)

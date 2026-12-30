@@ -1,0 +1,83 @@
+name: Build
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  VERSION: 0.1.0~build${{ github.run_number }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: make web test
+      - name: Generated code matches the API specification
+        run: make generate && git diff --exit-code
+      - run: shellcheck packaging/build-deb.sh packaging/files/take-over iso/*.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: web, path: web/dist }
+
+  traffic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q dnsmasq-base iperf3 conntrack isc-dhcp-client dnsutils ppp pppoe netcat-openbsd "linux-modules-extra-$(uname -r)"
+          sudo modprobe -a nf_flow_table nf_flow_table_inet nft_flow_offload pppoe 8021q
+      - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+      - run: sudo python3 test/e2e/run.py --ngfwd build/ngfwd --require-all
+
+  iso:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, os: ubuntu-24.04, firmware: "qemu-system-x86 ovmf", minutes: 30 }
+          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 100 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/download-artifact@v8
+        with: { name: web, path: web/dist }
+      - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
+      - name: Build the ISO
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src debian:trixie sh -c "
+            apt-get update -q &&
+            apt-get install -y -q --no-install-recommends apt-utils ca-certificates curl debian-keyring gpgv xorriso &&
+            iso/build.sh $VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ng-firewall-${{ matrix.arch }}
+          path: |
+            build/*.iso
+            build/*.iso.sha256
+            build/*.deb
+          compression-level: 0
+          retention-days: 14
+      - name: Install it on a virtual machine and test it
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils
+          sudo python3 test/iso/run.py build/*.iso --install-minutes ${{ matrix.minutes }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }

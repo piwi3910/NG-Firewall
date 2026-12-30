@@ -1,0 +1,470 @@
+// Package engine owns the configuration: the draft, the committed versions,
+// and the change from one to the next.
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/store"
+)
+
+// keepVersions is how many committed versions stay available.
+const keepVersions = 200
+
+// System is what the engine needs from the machine.
+type System interface {
+	Check(ctx context.Context, r render.Rendered) error
+	Apply(ctx context.Context, r render.Rendered) error
+	Rules(ctx context.Context, r render.Rendered) error
+	ApplyFiles(ctx context.Context, r render.Rendered) error
+	UpdateSets(ctx context.Context, script string) error
+}
+
+// Problems is returned when a draft cannot be committed.
+type Problems []api.Problem
+
+func (p Problems) Error() string {
+	return fmt.Sprintf("the draft has %d problem(s) to fix first", len(p))
+}
+
+var (
+	// ErrConflict is returned when the draft is not the one the caller saw.
+	ErrConflict = errors.New("someone else changed the draft. Load it again and repeat your change")
+	// ErrPending is returned while an earlier commit waits for confirmation.
+	ErrPending = errors.New("an earlier commit is waiting for confirmation. Confirm it or go back first")
+	// ErrNotPending is returned when nothing waits for confirmation.
+	ErrNotPending = errors.New("no commit is waiting for confirmation")
+	// ErrNoChanges is returned when the draft equals the running configuration.
+	ErrNoChanges = errors.New("the draft has no changes")
+	// ErrNoVersion is returned for a version that does not exist.
+	ErrNoVersion = errors.New("there is no such version")
+)
+
+type pending struct {
+	Previous int       `json:"previous"`
+	Deadline time.Time `json:"deadline"`
+}
+
+type state struct {
+	Current int      `json:"current"`
+	Last    int      `json:"last"`
+	Pending *pending `json:"pending,omitempty"`
+}
+
+type draft struct {
+	Revision int          `json:"revision"`
+	Config   model.Config `json:"config"`
+}
+
+type version struct {
+	Version int          `json:"version"`
+	Base    int          `json:"base"` // version it was made from
+	Time    time.Time    `json:"time"`
+	User    string       `json:"user"`
+	Comment string       `json:"comment,omitempty"`
+	Config  model.Config `json:"config"`
+}
+
+// Engine is safe for use by several goroutines.
+type Engine struct {
+	dir     string
+	sys     System
+	objects *objects.Manager
+
+	mu      sync.Mutex
+	state   state
+	draft   draft
+	running version
+	timer   *time.Timer
+	fault   string
+}
+
+// Open loads the stored configuration, creating the first version from first
+// on a new firewall.
+func Open(dir string, sys System, first func() model.Config) (*Engine, error) {
+	e := &Engine{dir: dir, sys: sys}
+	if err := os.MkdirAll(filepath.Join(dir, "versions"), 0o700); err != nil {
+		return nil, err
+	}
+	err := store.ReadJSON(e.path("state.json"), &e.state)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		v := version{Version: 1, Time: time.Now(), User: "system", Comment: "First start", Config: model.Clone(first())}
+		e.state = state{Current: 1, Last: 1}
+		if err := errors.Join(e.writeVersion(v), e.saveState()); err != nil {
+			return nil, err
+		}
+	case err != nil:
+		return nil, fmt.Errorf("reading state: %w", err)
+	}
+	if p := e.state.Pending; p != nil {
+		// Restarted before anyone confirmed: go back.
+		slog.Warn("unconfirmed commit undone after restart", "version", e.state.Current)
+		e.state.Current, e.state.Pending = p.Previous, nil
+		if err := e.saveState(); err != nil {
+			return nil, err
+		}
+	}
+	if e.running, err = e.readVersion(e.state.Current); err != nil {
+		return nil, fmt.Errorf("reading version %d: %w", e.state.Current, err)
+	}
+	if err := store.ReadJSON(e.path("draft.json"), &e.draft); err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			slog.Error("draft is unreadable, starting from the running configuration", "error", err)
+		}
+		e.draft = draft{Revision: 1, Config: model.Clone(e.running.Config)}
+	}
+	model.Normalize(&e.draft.Config)
+	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
+	return e, nil
+}
+
+func (e *Engine) path(name string) string { return filepath.Join(e.dir, name) }
+
+func (e *Engine) versionPath(n int) string {
+	return e.path(fmt.Sprintf("versions/%06d.json", n))
+}
+
+func (e *Engine) writeVersion(v version) error { return store.WriteJSON(e.versionPath(v.Version), v) }
+
+func (e *Engine) readVersion(n int) (version, error) {
+	var v version
+	err := store.ReadJSON(e.versionPath(n), &v)
+	if errors.Is(err, fs.ErrNotExist) {
+		return v, ErrNoVersion
+	}
+	model.Normalize(&v.Config)
+	return v, err
+}
+
+func (e *Engine) saveState() error { return store.WriteJSON(e.path("state.json"), e.state) }
+
+func (e *Engine) saveDraft(c model.Config) error {
+	next := draft{Revision: e.draft.Revision + 1, Config: model.Clone(c)}
+	if err := store.WriteJSON(e.path("draft.json"), next); err != nil {
+		return err
+	}
+	e.draft = next
+	return nil
+}
+
+func (e *Engine) render(c model.Config) render.Rendered {
+	return render.Render(c, e.objects.Resolve(c.Addresses))
+}
+
+// Rules loads only the firewall rules of the running configuration.
+func (e *Engine) Rules(ctx context.Context) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.sys.Rules(ctx, e.render(e.running.Config))
+}
+
+// Start puts the running configuration in force and keeps objects up to date
+// until ctx ends. A configuration that cannot be applied is reported in the
+// status, so the firewall stays manageable.
+func (e *Engine) Start(ctx context.Context) {
+	e.mu.Lock()
+	e.objects.Define(e.running.Config.Addresses)
+	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
+	e.mu.Unlock()
+	go e.objects.Run(ctx)
+}
+
+func (e *Engine) setFault(err error) {
+	e.fault = ""
+	if err != nil {
+		e.fault = err.Error()
+		slog.Error("running configuration is not fully applied", "error", err)
+	}
+}
+
+// Reapply loads the rules again, such as after a network port appeared.
+func (e *Engine) Reapply(ctx context.Context) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
+}
+
+func (e *Engine) objectsChanged() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	ctx := context.Background()
+	c := e.running.Config
+	contents := e.objects.Resolve(c.Addresses)
+	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
+	if err == nil && len(c.Routes) > 0 {
+		err = e.sys.ApplyFiles(ctx, render.Render(c, contents))
+	}
+	e.setFault(err)
+}
+
+// Objects gives access to the contents of address objects.
+func (e *Engine) Objects() *objects.Manager { return e.objects }
+
+// Fault says why the running configuration is not in force, or is empty.
+func (e *Engine) Fault() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.fault
+}
+
+// Running returns the configuration in force.
+func (e *Engine) Running() (model.Config, api.Version) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return model.Clone(e.running.Config), e.info(e.running)
+}
+
+func (e *Engine) info(v version) api.Version {
+	out := api.Version{Version: v.Version, Time: v.Time, User: v.User, Current: v.Version == e.state.Current}
+	if v.Comment != "" {
+		out.Comment = &v.Comment
+	}
+	if out.Current && e.state.Pending != nil {
+		out.ConfirmBy = &e.state.Pending.Deadline
+	}
+	return out
+}
+
+func (e *Engine) view() api.Draft {
+	return api.Draft{
+		Revision: e.draft.Revision,
+		Config:   model.MaskSecrets(e.draft.Config),
+		Changes:  model.Diff(e.running.Config, e.draft.Config),
+		Problems: model.Validate(e.draft.Config),
+	}
+}
+
+// Draft returns the draft with its changes and problems.
+func (e *Engine) Draft() api.Draft {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.view()
+}
+
+// SetDraft replaces the draft if it still has the given revision.
+func (e *Engine) SetDraft(revision int, c model.Config) (api.Draft, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if revision != e.draft.Revision {
+		return api.Draft{}, ErrConflict
+	}
+	c = model.Clone(c)
+	model.RestoreSecrets(&c, e.draft.Config)
+	if err := e.saveDraft(c); err != nil {
+		return api.Draft{}, err
+	}
+	return e.view(), nil
+}
+
+// Discard makes the draft equal to the running configuration.
+func (e *Engine) Discard() (api.Draft, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if err := e.saveDraft(e.running.Config); err != nil {
+		return api.Draft{}, err
+	}
+	return e.view(), nil
+}
+
+// Load copies a committed version into the draft.
+func (e *Engine) Load(n int) (api.Draft, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	v, err := e.readVersion(n)
+	if err != nil {
+		return api.Draft{}, err
+	}
+	if err := e.saveDraft(v.Config); err != nil {
+		return api.Draft{}, err
+	}
+	return e.view(), nil
+}
+
+// Commit makes the draft the running configuration. With confirm above zero,
+// the previous version returns after that time unless Confirm is called.
+func (e *Engine) Commit(ctx context.Context, user string, revision int, comment string, confirm time.Duration) (api.Version, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	none := api.Version{}
+	if revision != e.draft.Revision {
+		return none, ErrConflict
+	}
+	if e.state.Pending != nil {
+		return none, ErrPending
+	}
+	if p := model.Validate(e.draft.Config); len(p) > 0 {
+		return none, Problems(p)
+	}
+	if e.fault == "" && len(model.Diff(e.running.Config, e.draft.Config)) == 0 {
+		return none, ErrNoChanges
+	}
+	next := version{
+		Version: e.state.Last + 1, Base: e.running.Version, Time: time.Now(),
+		User: user, Comment: comment, Config: model.Clone(e.draft.Config),
+	}
+	// A client that goes away must not stop a commit halfway.
+	ctx = context.WithoutCancel(ctx)
+	r := e.render(next.Config)
+	if err := e.sys.Check(ctx, r); err != nil {
+		return none, fmt.Errorf("the system refused the configuration, nothing was changed: %w", err)
+	}
+	if err := e.writeVersion(next); err != nil {
+		return none, err
+	}
+	oldState, oldRunning := e.state, e.running
+	e.state = state{Current: next.Version, Last: next.Version}
+	if confirm > 0 {
+		e.state.Pending = &pending{Previous: oldRunning.Version, Deadline: time.Now().Add(confirm)}
+	}
+	// Saved before applying: after a crash halfway, a timed commit is undone.
+	if err := e.saveState(); err != nil {
+		e.state = oldState
+		return none, err
+	}
+	e.running = next
+	e.objects.Define(next.Config.Addresses)
+	if err := e.sys.Apply(ctx, r); err != nil {
+		slog.Error("commit failed, returning to the previous version", "error", err)
+		e.state = state{Current: oldRunning.Version, Last: next.Version}
+		e.running = oldRunning
+		e.objects.Define(oldRunning.Config.Addresses)
+		e.setFault(e.sys.Apply(ctx, e.render(oldRunning.Config)))
+		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.saveState())
+	}
+	e.fault = ""
+	if confirm > 0 {
+		e.arm(next.Version, confirm)
+	}
+	e.prune()
+	slog.Info("committed", "version", next.Version, "user", user, "confirm", confirm)
+	return e.info(next), nil
+}
+
+func (e *Engine) arm(n int, after time.Duration) {
+	e.timer = time.AfterFunc(after, func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.state.Pending != nil && e.state.Current == n {
+			slog.Warn("commit was not confirmed in time", "version", n)
+			if err := e.goBack(context.Background()); err != nil {
+				slog.Error("going back failed", "error", err)
+			}
+		}
+	})
+}
+
+// goBack returns to the version before an unconfirmed commit.
+func (e *Engine) goBack(ctx context.Context) error {
+	prev, err := e.readVersion(e.state.Pending.Previous)
+	if err != nil {
+		return err
+	}
+	if e.timer != nil {
+		e.timer.Stop()
+	}
+	e.state.Current, e.state.Pending = prev.Version, nil
+	e.running = prev
+	serr := e.saveState()
+	e.objects.Define(prev.Config.Addresses)
+	e.setFault(e.sys.Apply(ctx, e.render(prev.Config)))
+	return serr
+}
+
+// Confirm keeps a commit that waits for confirmation.
+func (e *Engine) Confirm() (api.Version, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.state.Pending == nil {
+		return api.Version{}, ErrNotPending
+	}
+	old := e.state
+	e.state.Pending = nil
+	if err := e.saveState(); err != nil {
+		e.state = old
+		return api.Version{}, err
+	}
+	e.timer.Stop()
+	return e.info(e.running), nil
+}
+
+// Cancel returns to the previous version without waiting for the deadline.
+func (e *Engine) Cancel(ctx context.Context) (api.Version, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.state.Pending == nil {
+		return api.Version{}, ErrNotPending
+	}
+	if err := e.goBack(context.WithoutCancel(ctx)); err != nil {
+		return api.Version{}, err
+	}
+	return e.info(e.running), nil
+}
+
+func (e *Engine) versions() []int {
+	es, _ := os.ReadDir(e.path("versions"))
+	var out []int
+	for _, d := range es {
+		if n, err := strconv.Atoi(strings.TrimSuffix(d.Name(), ".json")); err == nil {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (e *Engine) prune() {
+	all := e.versions()
+	for _, n := range all[:max(0, len(all)-keepVersions)] {
+		if n != e.state.Current && (e.state.Pending == nil || n != e.state.Pending.Previous) {
+			_ = os.Remove(e.versionPath(n))
+		}
+	}
+}
+
+// History lists the committed versions, newest first.
+func (e *Engine) History() ([]api.Version, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := []api.Version{}
+	for _, n := range slices.Backward(e.versions()) {
+		v, err := e.readVersion(n)
+		if err != nil {
+			slog.Warn("version is unreadable", "version", n, "error", err)
+			continue
+		}
+		out = append(out, e.info(v))
+	}
+	return out, nil
+}
+
+// Version returns one committed version and its difference from the version
+// it was made from.
+func (e *Engine) Version(n int) (api.VersionDetail, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	v, err := e.readVersion(n)
+	if err != nil {
+		return api.VersionDetail{}, err
+	}
+	d := api.VersionDetail{Info: e.info(v), Config: model.MaskSecrets(v.Config), Changes: []api.Change{}}
+	if base, err := e.readVersion(v.Base); err == nil {
+		d.Changes = model.Diff(base.Config, v.Config)
+	}
+	return d, nil
+}

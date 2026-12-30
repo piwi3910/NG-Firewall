@@ -1,0 +1,207 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+type fakeSystem struct {
+	applied   []string // host name of each applied configuration
+	checkErr  error
+	failApply string // host name whose configuration does not apply
+}
+
+func (f *fakeSystem) Check(context.Context, render.Rendered) error { return f.checkErr }
+func (f *fakeSystem) Apply(_ context.Context, r render.Rendered) error {
+	f.applied = append(f.applied, r.Hostname)
+	if r.Hostname == f.failApply {
+		return errors.New("broken")
+	}
+	return nil
+}
+func (f *fakeSystem) Rules(context.Context, render.Rendered) error      { return nil }
+func (f *fakeSystem) ApplyFiles(context.Context, render.Rendered) error { return nil }
+func (f *fakeSystem) UpdateSets(context.Context, string) error          { return nil }
+
+func (f *fakeSystem) last() string { return f.applied[len(f.applied)-1] }
+
+func first() model.Config { return FirstConfig([]string{"eth0", "eth1"}) }
+
+func open(t *testing.T, dir string, sys System) *Engine {
+	t.Helper()
+	e, err := Open(dir, sys, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func rename(t *testing.T, e *Engine, host string) api.Draft {
+	t.Helper()
+	d := e.Draft()
+	d.Config.System.Hostname = host
+	d, err := e.SetDraft(d.Revision, d.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestFirstConfigIsValid(t *testing.T) {
+	for _, ports := range [][]string{{"eth0"}, {"eth0", "eth1"}, {"eth0", "eth1", "eth2"}} {
+		if p := model.Validate(FirstConfig(ports)); len(p) > 0 {
+			t.Errorf("%v: %v", ports, p)
+		}
+	}
+}
+
+func TestCommitAndHistory(t *testing.T) {
+	sys := &fakeSystem{}
+	e := open(t, t.TempDir(), sys)
+	d := rename(t, e, "edge")
+	if len(d.Changes) != 1 || *d.Changes[0].After != "edge" {
+		t.Fatalf("changes: %+v", d.Changes)
+	}
+	v, err := e.Commit(t.Context(), "admin", d.Revision, "new name", 0)
+	if err != nil || v.Version != 2 || !v.Current {
+		t.Fatalf("commit: %+v, %v", v, err)
+	}
+	if len(e.Draft().Changes) != 0 {
+		t.Error("the draft should have no changes after a commit")
+	}
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); !errors.Is(err, ErrNoChanges) {
+		t.Errorf("empty commit: %v", err)
+	}
+	if _, err := e.Load(1); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.Draft().Config.System.Hostname; got != "ngfw" {
+		t.Errorf("loaded %q", got)
+	}
+	h, _ := e.History()
+	if len(h) != 2 || h[0].Version != 2 {
+		t.Errorf("history: %+v", h)
+	}
+}
+
+func TestConflictingEditsAreRefused(t *testing.T) {
+	e := open(t, t.TempDir(), &fakeSystem{})
+	old := e.Draft()
+	rename(t, e, "edge")
+	if _, err := e.SetDraft(old.Revision, old.Config); !errors.Is(err, ErrConflict) {
+		t.Errorf("got %v", err)
+	}
+	if _, err := e.Commit(t.Context(), "admin", old.Revision, "", 0); !errors.Is(err, ErrConflict) {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestInvalidOrRefusedDraftChangesNothing(t *testing.T) {
+	sys := &fakeSystem{}
+	e := open(t, t.TempDir(), sys)
+	d := rename(t, e, "not a name")
+	var p Problems
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); !errors.As(err, &p) {
+		t.Errorf("got %v", err)
+	}
+	d = rename(t, e, "edge")
+	sys.checkErr = errors.New("no")
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); err == nil {
+		t.Error("the check result was ignored")
+	}
+	if len(sys.applied) != 0 {
+		t.Errorf("applied %v", sys.applied)
+	}
+}
+
+func TestFailedApplyReturns(t *testing.T) {
+	sys := &fakeSystem{failApply: "edge"}
+	e := open(t, t.TempDir(), sys)
+	d := rename(t, e, "edge")
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); err == nil {
+		t.Fatal("no error")
+	}
+	if c, v := e.Running(); c.System.Hostname != "ngfw" || v.Version != 1 || sys.last() != "ngfw" {
+		t.Errorf("running %q version %d, applied %v", c.System.Hostname, v.Version, sys.applied)
+	}
+}
+
+func TestTimedConfirm(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sys := &fakeSystem{}
+		e := open(t, t.TempDir(), sys)
+		d := rename(t, e, "edge")
+		if _, err := e.Commit(t.Context(), "admin", d.Revision, "", time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); !errors.Is(err, ErrPending) {
+			t.Errorf("commit while waiting: %v", err)
+		}
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		if sys.last() != "ngfw" {
+			t.Errorf("not undone: %v", sys.applied)
+		}
+		d = e.Draft()
+		if d.Config.System.Hostname != "edge" {
+			t.Error("the change should stay in the draft")
+		}
+		if _, err := e.Commit(t.Context(), "admin", d.Revision, "", time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.Confirm(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		if sys.last() != "edge" {
+			t.Errorf("undone although confirmed: %v", sys.applied)
+		}
+	})
+}
+
+func TestRestartUndoesUnconfirmed(t *testing.T) {
+	dir := t.TempDir()
+	e := open(t, dir, &fakeSystem{})
+	d := rename(t, e, "edge")
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	e = open(t, dir, &fakeSystem{})
+	if c, _ := e.Running(); c.System.Hostname != "ngfw" {
+		t.Errorf("running %q", c.System.Hostname)
+	}
+}
+
+func TestPasswordsStayHidden(t *testing.T) {
+	e := open(t, t.TempDir(), &fakeSystem{})
+	d := e.Draft()
+	d.Config.Interfaces[0].Mode = api.InterfaceModeNone
+	d.Config.Interfaces = append(d.Config.Interfaces, api.Interface{Name: "wan", Type: api.Pppoe, Mode: api.InterfaceModeNone,
+		Parent: model.Ptr("eth0"), Username: model.Ptr("me"), Password: model.Ptr("secret")})
+	d, err := e.SetDraft(d.Revision, d.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := *d.Config.Interfaces[2].Password; got != model.SecretMask {
+		t.Fatalf("password shown as %q", got)
+	}
+	for _, c := range d.Changes {
+		if c.After != nil && *c.After == "secret" {
+			t.Error("password shown in changes")
+		}
+	}
+	if _, err := e.SetDraft(d.Revision, d.Config); err != nil {
+		t.Fatal(err)
+	}
+	if got := *e.draft.Config.Interfaces[2].Password; got != "secret" {
+		t.Errorf("password lost, now %q", got)
+	}
+}

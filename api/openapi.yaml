@@ -1,0 +1,891 @@
+openapi: 3.1.0
+info:
+  title: NG Firewall API
+  version: 1.0.0
+  description: |
+    Every NG Firewall interface, including the web interface and the command line, uses this API.
+
+    Configuration changes go into a shared draft. Commit the draft to make it the running
+    configuration. A commit can require confirmation: if it is not confirmed in time, the
+    firewall returns to the previous version by itself.
+
+    The Config schema also defines the command line. `x-cli-name` is the word used there,
+    `x-cli-key` is the property that identifies an entry in a list, and `x-ref` names the
+    collections whose keys are offered as completions.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+  - cookie: []
+tags:
+  - name: access
+  - name: configuration
+  - name: status
+paths:
+  /setup:
+    get:
+      operationId: getSetup
+      tags: [access]
+      security: []
+      summary: Whether the administrator password still has to be set
+      responses:
+        '200':
+          description: Setup state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SetupState' }
+    post:
+      operationId: completeSetup
+      tags: [access]
+      security: []
+      summary: Set the first administrator password
+      description: Needs the setup code shown on the console of the firewall. Works once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetupRequest' }
+      responses:
+        '204': { description: Password set }
+        default: { $ref: '#/components/responses/Error' }
+  /session:
+    get:
+      operationId: getSession
+      tags: [access]
+      summary: The signed-in user
+      responses:
+        '200':
+          description: Current session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createSession
+      tags: [access]
+      security: []
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Signed in. The token is also set as an HTTP-only cookie.
+          headers:
+            Set-Cookie:
+              required: true
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteSession
+      tags: [access]
+      summary: Sign out
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
+  /password:
+    post:
+      operationId: changePassword
+      tags: [access]
+      summary: Change your password
+      description: Signs out all other sessions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordChange' }
+      responses:
+        '204': { description: Password changed }
+        default: { $ref: '#/components/responses/Error' }
+  /config/running:
+    get:
+      operationId: getRunningConfig
+      tags: [configuration]
+      summary: The configuration in force
+      responses:
+        '200':
+          description: Running configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Config' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft:
+    get:
+      operationId: getDraft
+      tags: [configuration]
+      summary: The configuration being edited
+      responses:
+        '200':
+          description: Draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: putDraft
+      tags: [configuration]
+      summary: Replace the draft
+      description: |
+        Send the revision you read. If someone else changed the draft since, the answer is 409
+        and nothing is written. An unfinished draft is accepted; problems are listed in the answer
+        and only block a commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftUpdate' }
+      responses:
+        '200':
+          description: Stored draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: discardDraft
+      tags: [configuration]
+      summary: Drop all uncommitted changes
+      responses:
+        '200':
+          description: Draft, now equal to the running configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/load:
+    post:
+      operationId: loadVersion
+      tags: [configuration]
+      summary: Load an earlier version into the draft
+      description: The running configuration does not change until the draft is committed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoadRequest' }
+      responses:
+        '200':
+          description: Draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/commit:
+    post:
+      operationId: commitDraft
+      tags: [configuration]
+      summary: Make the draft the running configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommitRequest' }
+      responses:
+        '200':
+          description: Committed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/confirm:
+    post:
+      operationId: confirmCommit
+      tags: [configuration]
+      summary: Keep a commit that is waiting for confirmation
+      responses:
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: cancelCommit
+      tags: [configuration]
+      summary: Return to the previous version now
+      description: The unconfirmed changes stay in the draft.
+      responses:
+        '200':
+          description: Returned to this version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/history:
+    get:
+      operationId: getHistory
+      tags: [configuration]
+      summary: Committed versions, newest first
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/history/{version}:
+    get:
+      operationId: getVersion
+      tags: [configuration]
+      summary: One committed version and what it changed
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        default: { $ref: '#/components/responses/Error' }
+  /status:
+    get:
+      operationId: getStatus
+      tags: [status]
+      summary: Health of the firewall
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Status' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/interfaces:
+    get:
+      operationId: getInterfaceStatus
+      tags: [status]
+      summary: Network ports present on the machine
+      responses:
+        '200':
+          description: Interfaces
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InterfaceStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/policies:
+    get:
+      operationId: getPolicyStatus
+      tags: [status]
+      summary: Matches per policy since the last commit
+      responses:
+        '200':
+          description: Counters
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PolicyStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /objects:
+    get:
+      operationId: getObjects
+      tags: [status]
+      summary: Current contents of the address objects in force
+      responses:
+        '200':
+          description: Objects
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ObjectStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /objects/{name}/entries:
+    post:
+      operationId: updateObject
+      tags: [status]
+      summary: Add or remove entries of a dynamic object
+      description: Takes effect at once in every policy, NAT rule and route that uses the object.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjectUpdate' }
+      responses:
+        '200':
+          description: Contents after the update
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjectStatus' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: replaceObject
+      tags: [status]
+      summary: Replace all entries of a dynamic object
+      description: For clients that know the complete contents, such as a Kubernetes operator. Repeating it is harmless.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjectContents' }
+      responses:
+        '200':
+          description: Contents after the update
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjectStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/leases:
+    get:
+      operationId: getLeases
+      tags: [status]
+      summary: Addresses handed out by the DHCP server
+      responses:
+        '200':
+          description: Leases
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Lease' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/connections:
+    delete:
+      operationId: clearConnections
+      tags: [status]
+      summary: End all tracked connections
+      description: |
+        A commit decides about new connections. Connections that were already allowed continue
+        until they close. Use this to make them pass the policies again.
+      responses:
+        '204': { description: Cleared }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+    cookie: { type: apiKey, in: cookie, name: ngfw_session }
+  responses:
+    Error:
+      description: The request failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        problems:
+          type: array
+          items: { $ref: '#/components/schemas/Problem' }
+    Problem:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: array
+          items: { type: string }
+          description: Where the problem is, such as `[policies, guest-web, from]`
+        message: { type: string }
+    SetupState:
+      type: object
+      required: [required]
+      properties:
+        required: { type: boolean }
+    SetupRequest:
+      type: object
+      required: [code, password]
+      properties:
+        code: { type: string }
+        password: { type: string }
+    Credentials:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    PasswordChange:
+      type: object
+      required: [current, new]
+      properties:
+        current: { type: string }
+        new: { type: string }
+    Session:
+      type: object
+      required: [username]
+      properties:
+        username: { type: string }
+        token:
+          type: string
+          description: Only returned when signing in
+        expires: { type: string, format: date-time }
+    Draft:
+      type: object
+      required: [revision, config, changes, problems]
+      properties:
+        revision: { type: integer }
+        config: { $ref: '#/components/schemas/Config' }
+        changes:
+          type: array
+          description: Differences from the running configuration
+          items: { $ref: '#/components/schemas/Change' }
+        problems:
+          type: array
+          description: What has to be fixed before this draft can be committed
+          items: { $ref: '#/components/schemas/Problem' }
+    DraftUpdate:
+      type: object
+      required: [revision, config]
+      properties:
+        revision: { type: integer }
+        config: { $ref: '#/components/schemas/Config' }
+    Change:
+      type: object
+      required: [kind, path]
+      properties:
+        kind: { type: string, enum: [added, removed, changed, moved] }
+        path:
+          type: array
+          items: { type: string }
+          description: What changed, such as `[policies, guest-web, action]`
+        before: { type: string }
+        after: { type: string }
+    LoadRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+    CommitRequest:
+      type: object
+      required: [revision]
+      properties:
+        revision:
+          type: integer
+          description: The draft revision you reviewed
+        comment: { type: string, maxLength: 500 }
+        confirmMinutes:
+          type: integer
+          minimum: 0
+          maximum: 60
+          description: Go back to the previous version unless confirmed within this many minutes
+    Version:
+      type: object
+      required: [version, time, user, current]
+      properties:
+        version: { type: integer }
+        time: { type: string, format: date-time }
+        user: { type: string }
+        comment: { type: string }
+        current: { type: boolean }
+        confirmBy:
+          type: string
+          format: date-time
+          description: Set while the commit waits for confirmation
+    VersionDetail:
+      type: object
+      required: [info, config, changes]
+      properties:
+        info: { $ref: '#/components/schemas/Version' }
+        config: { $ref: '#/components/schemas/Config' }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/Change' }
+    Status:
+      type: object
+      required: [hostname, softwareVersion, architecture, uptimeSeconds, cpuCount, load, memoryTotal, memoryUsed, connections, connectionsMax, version]
+      properties:
+        hostname: { type: string }
+        softwareVersion: { type: string }
+        architecture: { type: string }
+        uptimeSeconds: { type: integer, format: int64 }
+        cpuCount: { type: integer }
+        load: { type: number, format: double, description: One minute load average }
+        memoryTotal: { type: integer, format: int64 }
+        memoryUsed: { type: integer, format: int64 }
+        connections: { type: integer, description: Tracked connections }
+        connectionsMax: { type: integer }
+        version: { $ref: '#/components/schemas/Version' }
+        fault:
+          type: string
+          description: Set when the running configuration could not be applied
+    InterfaceStatus:
+      type: object
+      required: [name, mac, up, addresses, rxBytes, txBytes]
+      properties:
+        name: { type: string }
+        mac: { type: string }
+        up: { type: boolean, description: Link is connected }
+        speedMbps: { type: integer }
+        addresses:
+          type: array
+          items: { type: string }
+        rxBytes: { type: integer, format: int64 }
+        txBytes: { type: integer, format: int64 }
+    ObjectStatus:
+      type: object
+      required: [name, type, count, entries]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        count: { type: integer, description: Number of address ranges }
+        entries:
+          type: array
+          description: The first 1000 ranges
+          items: { type: string }
+        updated: { type: string, format: date-time }
+        error: { type: string, description: Why the last update failed. The previous contents stay in force }
+    ObjectContents:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items: { type: string }
+        ttlMinutes: { type: integer, minimum: 1, description: Empty the object unless it is updated again within this time }
+    ObjectUpdate:
+      type: object
+      properties:
+        add:
+          type: array
+          items: { type: string }
+        remove:
+          type: array
+          items: { type: string }
+        ttlMinutes: { type: integer, minimum: 1, description: Remove the added entries by themselves after this time }
+    PolicyStatus:
+      type: object
+      required: [name, matches]
+      properties:
+        name: { type: string }
+        matches:
+          type: integer
+          format: int64
+          description: New connections that matched
+    Lease:
+      type: object
+      required: [address, mac, expires]
+      properties:
+        address: { type: string }
+        mac: { type: string }
+        hostname: { type: string }
+        expires: { type: string, format: date-time }
+
+    # ---- Configuration ----
+    Name:
+      type: string
+      description: Letters, digits, dash and underscore, starting with a letter
+      pattern: '^[A-Za-z][A-Za-z0-9_-]{0,30}$'
+    Config:
+      type: object
+      required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp]
+      properties:
+        system: { $ref: '#/components/schemas/System' }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-cli-key: name
+          description: Network ports
+          items: { $ref: '#/components/schemas/Interface' }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-cli-key: name
+          description: Groups of interfaces with the same level of trust
+          items: { $ref: '#/components/schemas/Zone' }
+        addresses:
+          type: array
+          x-cli-name: address
+          x-cli-key: name
+          description: Named hosts and networks
+          items: { $ref: '#/components/schemas/Address' }
+        services:
+          type: array
+          x-cli-name: service
+          x-cli-key: name
+          description: Named protocols and ports
+          items: { $ref: '#/components/schemas/Service' }
+        policies:
+          type: array
+          x-cli-name: policy
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Rules for traffic between zones. The first match decides; no match is denied
+          items: { $ref: '#/components/schemas/Policy' }
+        sourceNat:
+          type: array
+          x-cli-name: source-nat
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Replace the sender's address, such as to share one internet address
+          items: { $ref: '#/components/schemas/SourceNat' }
+        destinationNat:
+          type: array
+          x-cli-name: destination-nat
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Port forwarding. A policy must also allow the traffic to the inside address
+          items: { $ref: '#/components/schemas/DestinationNat' }
+        routes:
+          type: array
+          x-cli-name: route
+          x-cli-key: destination
+          description: Static routes
+          items: { $ref: '#/components/schemas/Route' }
+        dhcp:
+          type: array
+          x-cli-name: dhcp
+          x-cli-key: interface
+          x-ref: [interfaces]
+          description: DHCP server, per interface. The firewall answers DHCP there without further settings
+          items: { $ref: '#/components/schemas/DhcpServer' }
+        dns: { $ref: '#/components/schemas/Dns' }
+        ntp: { $ref: '#/components/schemas/Ntp' }
+    System:
+      type: object
+      description: Settings of the firewall itself
+      required: [hostname]
+      properties:
+        hostname: { type: string, description: Name of this firewall }
+    Interface:
+      type: object
+      required: [name, type, mode]
+      properties:
+        name: { type: string, description: 'Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [ethernet, vlan, bridge, pppoe]
+          default: ethernet
+          description: A physical port, or an interface built on top of others
+        parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
+        vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
+        members:
+          type: array
+          x-cli-name: member
+          x-ref: [interfaces]
+          description: Interfaces joined by this bridge
+          items: { type: string }
+        username: { type: string, description: PPPoE user name from the internet provider }
+        password:
+          type: string
+          format: password
+          description: PPPoE password. Reads return ******** and sending that back keeps the stored password
+        mode:
+          type: string
+          enum: [static, dhcp, none]
+          default: static
+          description: How the interface gets its address. Use none for bridge members and PPPoE
+        addresses:
+          type: array
+          x-cli-name: address
+          description: Address with prefix length, such as 192.168.1.1/24
+          items: { type: string }
+        mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
+    Zone:
+      type: object
+      required: [name, interfaces]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-ref: [interfaces]
+          description: Ports in this zone
+          items: { type: string }
+        access:
+          type: array
+          description: Services of the firewall itself that this zone may use
+          items: { type: string, enum: [https, ssh, ping, dns, ntp] }
+    Address:
+      type: object
+      description: |
+        A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
+        a change of its contents takes effect everywhere it is used. The contents of dns, feed and
+        dynamic objects change while the firewall runs, without a commit.
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [static, group, dns, feed, dynamic]
+          default: static
+          description: |
+            static lists addresses, group joins other objects, dns follows host names, feed downloads
+            a list, dynamic is filled through the API while the firewall runs
+        values:
+          type: array
+          x-cli-name: value
+          description: Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
+          items: { type: string }
+        members:
+          type: array
+          x-cli-name: member
+          x-ref: [addresses]
+          description: Objects joined by a group
+          items: { type: string }
+        url: { type: string, description: Address of a feed. One host, network or range per line }
+        refreshMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: refresh-minutes, description: How often to update a dns or feed object }
+    Service:
+      type: object
+      required: [name, protocol]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        protocol:
+          type: string
+          enum: [tcp, udp, icmp, group]
+          default: tcp
+          description: Protocol, or group to join other services
+        ports:
+          type: array
+          x-cli-name: port
+          description: Port or range, such as 443 or 8000-8100
+          items: { type: string }
+        members:
+          type: array
+          x-cli-name: member
+          x-ref: [services]
+          description: Services joined by a group
+          items: { type: string }
+    Policy:
+      type: object
+      required: [name, from, to, action]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this policy }
+        from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        to: { type: string, x-ref: [zones], default: '', description: Zone where the traffic leaves }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects the traffic comes from. Empty means any
+          items: { type: string }
+        destinations:
+          type: array
+          x-cli-name: destination
+          x-ref: [addresses]
+          description: Address objects the traffic goes to. Empty means any
+          items: { type: string }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Service objects. Empty means any
+          items: { type: string }
+        action:
+          type: string
+          enum: [allow, deny, reject]
+          default: deny
+          description: Deny drops silently, reject tells the sender
+        log: { type: boolean, description: Write a log entry for each new connection }
+    SourceNat:
+      type: object
+      required: [name, to]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this rule }
+        from: { type: string, x-ref: [zones], description: Zone where the traffic comes in. Empty means any }
+        to: { type: string, x-ref: [zones], default: '', description: Zone where the traffic leaves }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects to translate. Empty means any
+          items: { type: string }
+        address: { type: string, description: IPv4 address to use. Empty means the address of the outgoing port }
+    DestinationNat:
+      type: object
+      required: [name, from, protocol, port, target]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this rule }
+        from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        address: { type: string, description: IPv4 address the traffic is sent to. Empty means any address of the firewall }
+        protocol: { type: string, enum: [tcp, udp], default: tcp, description: Protocol }
+        port: { type: string, default: '', description: Port or range the traffic is sent to }
+        target: { type: string, default: '', description: Inside IPv4 address to forward to }
+        targetPort: { type: string, x-cli-name: target-port, description: Inside port. Empty keeps the original }
+    Route:
+      type: object
+      required: [destination, gateway]
+      properties:
+        destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
+        gateway: { type: string, default: '', description: Next router }
+        metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
+    DhcpServer:
+      type: object
+      required: [interface, start, end]
+      properties:
+        interface: { type: string, x-ref: [interfaces], description: Port to serve }
+        start: { type: string, default: '', description: First address to hand out }
+        end: { type: string, default: '', description: Last address to hand out }
+        leaseMinutes: { type: integer, minimum: 2, maximum: 525600, x-cli-name: lease-minutes, description: How long a device keeps its address }
+        dnsServers:
+          type: array
+          x-cli-name: dns-server
+          description: DNS servers to hand out. Empty means this firewall
+          items: { type: string }
+        reservations:
+          type: array
+          x-cli-name: reservation
+          x-cli-key: name
+          description: Devices that always get the same address
+          items: { $ref: '#/components/schemas/Reservation' }
+    Reservation:
+      type: object
+      required: [name, mac, address]
+      properties:
+        name: { type: string, description: Host name of the device }
+        mac: { type: string, default: '', description: Hardware address of the device }
+        address: { type: string, default: '', description: IPv4 address to give it }
+    Dns:
+      type: object
+      description: DNS service of the firewall
+      required: [forwarders]
+      properties:
+        forwarders:
+          type: array
+          x-cli-name: forwarder
+          description: Servers that answer names this firewall does not know
+          items: { type: string }
+        domain: { type: string, description: Local domain name }
+        hosts:
+          type: array
+          x-cli-name: host
+          x-cli-key: name
+          description: Names this firewall answers itself
+          items: { $ref: '#/components/schemas/DnsHost' }
+    DnsHost:
+      type: object
+      required: [name, address]
+      properties:
+        name: { type: string, description: Host name }
+        address: { type: string, default: '', description: IPv4 or IPv6 address }
+    Ntp:
+      type: object
+      description: Time service. Zones with ntp access can use this firewall as their time server
+      required: [servers]
+      properties:
+        servers:
+          type: array
+          x-cli-name: server
+          description: Time servers this firewall follows
+          items: { type: string }
