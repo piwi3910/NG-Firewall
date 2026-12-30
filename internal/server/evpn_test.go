@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -34,6 +35,17 @@ func TestEvpnStatus(t *testing.T) {
 		`{"farEnds":[],"id":5000,"interface":"new","type":"routed","up":false,"vrf":"red"}],"totalDevices":2}`
 	if string(b) != want {
 		t.Errorf("got  %s\nwant %s", b, want)
+	}
+	// The form of FRRouting 10.3, which Debian 13 has.
+	s := evpnStatus(c, func(command string) []byte {
+		if command != "show evpn vni detail json" {
+			return nil
+		}
+		b, _ := os.ReadFile("testdata/evpn-10.json")
+		return b
+	})
+	if !slices.Equal(s.Networks[0].FarEnds, []string{"10.0.12.2", "198.18.0.1"}) {
+		t.Errorf("FRRouting 10.3: %+v", s.Networks[0])
 	}
 	if s := evpnStatus(c, func(string) []byte { return nil }); len(s.Networks) != 3 || s.Networks[0].Up {
 		t.Errorf("without FRRouting: %+v", s)

@@ -35,8 +35,20 @@ type evpnVni struct {
 	Vni   int    `json:"vni"`
 	Type  string `json:"type"`
 	State string `json:"state"`
-	// Addresses, despite its name. A number when there are none.
-	FarEnds json.RawMessage `json:"numRemoteVteps"`
+	// Older versions have the addresses in the first one, newer ones a number.
+	Before json.RawMessage `json:"numRemoteVteps"`
+	Remote []struct {
+		IP netip.Addr `json:"ip"`
+	} `json:"remoteVteps"`
+}
+
+func (v evpnVni) farEnds() []netip.Addr {
+	var l []netip.Addr
+	_ = json.Unmarshal(v.Before, &l)
+	for _, x := range v.Remote {
+		l = append(l, x.IP)
+	}
+	return l
 }
 
 type evpnMac struct {
@@ -95,10 +107,7 @@ func evpnStatus(c model.Config, show func(command string) []byte) api.EvpnStatus
 			}
 		} else {
 			n.Type, n.Bridge, n.Vrf = api.EvpnNetworkTypeBridged, optional(bridgeOf[i.Name]), optional(vrfOf[bridgeOf[i.Name]])
-			var l []netip.Addr
-			if json.Unmarshal(k.FarEnds, &l) == nil {
-				ends = l
-			}
+			ends = k.farEnds()
 			out.Devices = append(out.Devices, evpnDevices(id, macs[id].Macs, neighbors[id])...)
 		}
 		slices.SortFunc(ends, netip.Addr.Compare)
