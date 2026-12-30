@@ -40,6 +40,17 @@ func TestOnlyPublicAddresses(t *testing.T) {
 	}
 }
 
+func TestAddressOfADevice(t *testing.T) {
+	d := api.DynamicDns{Interface: "lan0", HostPart: model.Ptr("::10")}
+	got, err := pick(d, []netip.Addr{netip.MustParseAddr("192.168.1.1"), netip.MustParseAddr("fe80::1"), netip.MustParseAddr("2001:db8:5::1")})
+	if err != nil || fmt.Sprint(got) != "[2001:db8:5::10]" {
+		t.Errorf("%v %v", got, err)
+	}
+	if got, err := pick(d, []netip.Addr{netip.MustParseAddr("192.168.1.1")}); err == nil {
+		t.Errorf("%v would be published", got)
+	}
+}
+
 func TestCloudflare(t *testing.T) {
 	content, calls := "203.0.113.1", 0
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

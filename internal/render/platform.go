@@ -31,6 +31,8 @@ type Attachment struct {
 	Bridge  string `json:"bridge"`
 	Address string `json:"address"` // with prefix length
 	Gateway string `json:"gateway"`
+	// HostPart is the end of its IPv6 address, or empty.
+	HostPart string `json:"hostPart,omitempty"`
 }
 
 // PodName is the name that Kubernetes gives the only copy of a container.
@@ -55,7 +57,7 @@ func Attachments(c model.Config) map[string]Attachment {
 	for _, x := range model.Containers(c) {
 		if n, ok := model.ContainerNetwork(c, x); ok {
 			a, _ := netip.ParseAddr(x.Address)
-			out[PodName(x.Name)] = Attachment{x.Interface, netip.PrefixFrom(a, n.Bits()).String(), n.Addr().String()}
+			out[PodName(x.Name)] = Attachment{x.Interface, netip.PrefixFrom(a, n.Bits()).String(), n.Addr().String(), model.Str(x.HostPart)}
 		}
 	}
 	return out

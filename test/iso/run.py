@@ -177,14 +177,14 @@ def modules(con, token):
     _, before = con.run("nft list ruleset | grep -c '^table'; iptables-save 2>/dev/null | wc -l")
 
     def on(c):
-        c["interfaces"].append({"name": "ctr0", "type": "bridge", "mode": "static", "addresses": ["192.168.50.1/24"], "members": []})
+        c["interfaces"].append({"name": "ctr0", "type": "bridge", "mode": "static", "addresses": ["192.168.50.1/24", "fd00:50::1/64"], "members": []})
         c["zones"].append({"name": "apps", "interfaces": ["ctr0"]})
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
         c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
-        c["containers"] = [{"name": "device", "image": "ngfw.local/pause:2", "interface": "ctr0", "address": "192.168.50.10", "volumes": ["/data"]}]
+        c["containers"] = [{"name": "device", "image": "ngfw.local/pause:2", "interface": "ctr0", "address": "192.168.50.10", "hostPart": "::10", "volumes": ["/data"]}]
     os.makedirs(W("list"), exist_ok=True)
     with open(W("list/list.txt"), "w") as f:
         f.write("ads.example\n")
@@ -201,6 +201,7 @@ def modules(con, token):
         wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
+        wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)
         wait("a blocked name", lambda: name("ads.example") == "0.0.0.0", 120)
         assert api("GET", "/status/dns-filter", token=token)["filtering"]
         page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
@@ -502,6 +503,8 @@ def main():
         inside = next(i["name"] for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
         c["dns"]["encryptedForwarders"] = [{"name": "dns.quad9.net", "addresses": ["9.9.9.9"]}]
         c["igmpProxy"] = {"upstream": ifs[0]["name"], "downstream": [inside]}
+        next(i for i in c["interfaces"] if i["name"] == inside)["addresses"].append("fd00:77::1/64")
+        c["nat64"] = {"enabled": True, "zone": next(z["name"] for z in c["zones"] if ifs[0]["name"] in z["interfaces"]), "ipv6OnlyNetworks": [inside]}
         c["shaping"] = [{"interface": ifs[0]["name"], "downloadMbit": 100, "uploadMbit": 50}]
         c["radius"] = {"enabled": True, "from": ["inside"]}
         c["radiusClients"] = [{"name": "ap", "address": "192.168.1.2", "secret": "install-test-secret"}]
@@ -509,7 +512,7 @@ def main():
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": c}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
         time.sleep(10)
-        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq", "ngfw-radius"):
+        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq", "ngfw-nat64", "ngfw-dns64", "ngfw-radius"):
             code, out = con.run(f"systemctl is-active {unit} && test $(systemctl show -P NRestarts {unit}) = 0")
             assert code == 0, unit + ": " + con.run(f"journalctl -b -u {unit} -n 20 --no-pager")[1]
         # An access point asks about a device that nobody knows.

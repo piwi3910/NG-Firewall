@@ -1,0 +1,23 @@
+[Unit]
+Description=Translation between IPv6 and IPv4 (NAT64) of NG Firewall
+After=systemd-networkd.service
+ConditionPathExists=/etc/ngfw/generated/tayga.conf
+StartLimitIntervalSec=0
+
+[Service]
+# networkd cannot make the interface, as it would try again at every change.
+ExecStartPre=+/usr/sbin/tayga --mktun --config /etc/ngfw/generated/tayga.conf
+ExecStart=/usr/sbin/tayga --nodetach --config /etc/ngfw/generated/tayga.conf
+ExecStopPost=+/usr/sbin/tayga --rmtun --config /etc/ngfw/generated/tayga.conf
+Restart=always
+RestartSec=2
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+MemoryDenyWriteExecute=yes

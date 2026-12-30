@@ -99,12 +99,24 @@ func relayed(c model.Config) []string {
 	return out
 }
 
+// relays6 reports whether a DHCPv6 server elsewhere serves the devices on name.
+func relays6(c model.Config, name string) bool {
+	return slices.ContainsFunc(model.List(c.DhcpRelay), func(r api.DhcpRelay) bool {
+		_, v6 := model.ByFamily(model.List(r.Servers))
+		return r.Interface == name && len(v6) > 0
+	})
+}
+
 func relaying(c model.Config) string {
 	var b strings.Builder
 	for _, r := range model.List(c.DhcpRelay) {
 		i, _ := model.FindInterface(c, r.Interface)
 		for _, s := range model.List(r.Servers) {
-			fmt.Fprintf(&b, "dhcp-relay=%s,%s\n", model.FirstIPv4(i), s)
+			own := model.FirstIPv4(i)
+			if !isV4(s) {
+				own = model.FirstIPv6(i)
+			}
+			fmt.Fprintf(&b, "dhcp-relay=%s,%s\n", own, s)
 		}
 	}
 	return b.String()
@@ -122,10 +134,24 @@ func relayRules(c model.Config) []string {
 		servers = append(servers, model.List(r.Servers)...)
 	}
 	slices.Sort(servers)
-	return []string{
-		fmt.Sprintf("iifname %s udp dport 67 accept", quoted(ports)),
-		fmt.Sprintf("ip saddr { %s } udp sport 67 udp dport 67 accept", strings.Join(slices.Compact(servers), ", ")),
+	v4, v6 := model.ByFamily(slices.Compact(servers))
+	var out []string
+	if len(v4) > 0 {
+		out = append(out, fmt.Sprintf("iifname %s udp dport 67 accept", quoted(ports)),
+			fmt.Sprintf("ip saddr { %s } udp sport 67 udp dport 67 accept", strings.Join(v4, ", ")))
 	}
+	if len(v6) > 0 {
+		// A server with several addresses can answer from another one.
+		for n, s := range v6 {
+			if a, err := netip.ParseAddr(s); err == nil {
+				v6[n] = netip.PrefixFrom(a, 64).Masked().String()
+			}
+		}
+		v6 = slices.Compact(v6)
+		out = append(out, fmt.Sprintf("iifname %s ip6 saddr fe80::/10 udp dport 547 accept", quoted(ports)),
+			fmt.Sprintf("ip6 saddr { %s } udp dport 547 accept", strings.Join(v6, ", ")))
+	}
+	return out
 }
 
 // TelevisionPorts returns the interfaces of the IGMP proxy, or nothing when it
@@ -169,6 +195,9 @@ func multicastRules(c model.Config) []string {
 	var out []string
 	if up, down := TelevisionPorts(c); up != "" {
 		out = append(out, fmt.Sprintf("iifname %s meta l4proto igmp accept", quoted(append([]string{up}, down...))))
+		if model.Bool(c.IgmpProxy.Ipv6) {
+			out = append(out, fmt.Sprintf("iifname %s icmpv6 type { mld-listener-report, mld-listener-done, mld2-listener-report } ip6 hoplimit 1 accept", quoted(down)))
+		}
 	}
 	if l := quoted(DiscoveryPorts(c)); len(DiscoveryPorts(c)) > 0 {
 		out = append(out,

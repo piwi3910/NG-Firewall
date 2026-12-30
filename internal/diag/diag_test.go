@@ -143,6 +143,44 @@ func TestPolicy(t *testing.T) {
 	}
 }
 
+func TestPolicyWithIPv6(t *testing.T) {
+	c := model.Config{
+		Zones: []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Policies: []api.Policy{
+			{Name: "block", From: "inside", To: "outside", Action: "reject", Destinations: &[]string{"bad"}},
+			{Name: "all", From: "inside", To: "outside", Action: "allow"},
+			{Name: "publish", From: "outside", To: "inside", Action: "allow", Destinations: &[]string{"server"}},
+		},
+		SourceNat:      []api.SourceNat{{Name: "backup", To: "outside", Ipv6: model.Ptr(true)}},
+		DestinationNat: []api.DestinationNat{{Name: "fwd", From: "outside", Protocol: "tcp", Port: "9000", Target: "2001:db8:2::10"}},
+		Nat64:          &api.Nat64{Enabled: model.Ptr(true), Zone: model.Ptr("outside")},
+	}
+	one := func(s string) []ipset.Range { r, _ := ipset.Parse(s); return []ipset.Range{r} }
+	contents := objects.Contents{"bad": one("198.51.100.0/24"), "server": one("2001:db8:2::10")}
+	route := func(a netip.Addr) (Hop, error) {
+		switch s := a.String(); {
+		case s == "2001:db8:1::2":
+			return Hop{"lo", true}, nil
+		case strings.HasPrefix(s, "2001:db8:2:"):
+			return Hop{Interface: "lan0"}, nil
+		case strings.HasPrefix(s, "64:ff9b:"):
+			return Hop{Interface: model.Nat64Interface}, nil
+		}
+		return Hop{Interface: "wan0"}, nil
+	}
+	for _, x := range []struct{ from, to, action, policy, step string }{
+		{"2001:db8:2::5", "2001:db8:9::1", "allow", "all", "Source NAT backup"},
+		{"2001:db8:2::5", "64:ff9b::203.0.113.1", "allow", "all", "translated"},
+		{"2001:db8:2::5", "64:ff9b::198.51.100.7", "reject", "block", "translated"},
+		{"2001:db8:9::1", "2001:db8:1::2", "allow", "publish", "fwd"},
+	} {
+		r, err := Policy(c, contents, route, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: 9000})
+		if err != nil || r.Action != x.action || model.Str(r.Policy) != x.policy || !strings.Contains(strings.Join(r.Steps, "\n"), x.step) {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+	}
+}
+
 func TestPolicyWithInspection(t *testing.T) {
 	c := model.Config{
 		Ips:      &api.Ips{Enabled: model.Ptr(true)},

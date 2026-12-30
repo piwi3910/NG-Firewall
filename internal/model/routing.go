@@ -20,7 +20,7 @@ func CarriesEthernet(t api.InterfaceType) bool {
 
 // IsTunnel reports whether interfaces of type t have tunnel settings.
 func IsTunnel(t api.InterfaceType) bool {
-	return slices.Contains([]api.InterfaceType{api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp}, t)
+	return slices.Contains([]api.InterfaceType{api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeSit, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp}, t)
 }
 
 // TunnelOf returns the tunnel settings of i, never nil.
@@ -189,9 +189,16 @@ var (
 
 func (v *checker) tunnel(i api.Interface) {
 	p := func(f string) []string { return at("interfaces", i.Name, "tunnel", f) }
+	if ByCarrier(i.Type) {
+		v.carrier(i)
+		return
+	}
+	if i.ProviderRule != nil && *i.ProviderRule != (api.ProviderRule{}) {
+		v.add(at("interfaces", i.Name, "providerRule"), "Only 6rd, map-e and map-t interfaces have a rule of the provider")
+	}
 	if !IsTunnel(i.Type) {
 		if i.Tunnel != nil && *i.Tunnel != (api.Tunnel{}) {
-			v.add(at("interfaces", i.Name, "tunnel"), "Only gre, ipip, vxlan, geneve and l2tp interfaces have tunnel settings")
+			v.add(at("interfaces", i.Name, "tunnel"), "An interface of the type %s has no tunnel settings", i.Type)
 		}
 		return
 	}
@@ -234,6 +241,18 @@ func (v *checker) tunnel(i api.Interface) {
 				v.add(p(f), "The number must be between 1 and 4294967295")
 			}
 		}
+	case api.InterfaceTypeSit:
+		if t.Id != nil {
+			v.add(p("id"), "A sit tunnel has no number")
+		}
+		if remote.Is6() {
+			v.add(p("remote"), "A sit tunnel carries IPv6 over IPv4, so its far end has an IPv4 address")
+		}
+		for _, a := range List(i.Addresses) {
+			if pre, err := netip.ParsePrefix(a); err == nil && pre.Addr().Is4() {
+				v.add(at("interfaces", i.Name, "addresses"), "A sit tunnel carries only IPv6. Use ipip for %s", a)
+			}
+		}
 	case api.InterfaceTypeIpip:
 		if t.Id != nil {
 			v.add(p("id"), "An ipip tunnel has no number")
@@ -241,7 +260,7 @@ func (v *checker) tunnel(i api.Interface) {
 		if remote.Is4() {
 			for _, a := range List(i.Addresses) {
 				if pre, err := netip.ParsePrefix(a); err == nil && pre.Addr().Is6() {
-					v.add(at("interfaces", i.Name, "addresses"), "An ipip tunnel over IPv4 carries only IPv4. Use gre for %s", a)
+					v.add(at("interfaces", i.Name, "addresses"), "An ipip tunnel over IPv4 carries only IPv4. Use sit or gre for %s", a)
 				}
 			}
 		}
@@ -255,7 +274,7 @@ func (v *checker) tunnel(i api.Interface) {
 	}
 	if t.Port != nil && (*t.Port < 1 || *t.Port > 65535) {
 		v.add(p("port"), "The port must be between 1 and 65535")
-	} else if t.Port != nil && (i.Type == api.InterfaceTypeGre || i.Type == api.InterfaceTypeIpip) {
+	} else if t.Port != nil && (i.Type == api.InterfaceTypeGre || i.Type == api.InterfaceTypeIpip || i.Type == api.InterfaceTypeSit) {
 		v.add(p("port"), "This type of tunnel does not use a port")
 	}
 	if t.Ttl != nil && (*t.Ttl < 1 || *t.Ttl > 255) {

@@ -1,0 +1,20 @@
+[Unit]
+Description=Translation of IPv4 for a provider with only IPv6 (MAP-T) of NG Firewall
+ConditionPathExists=/run/ngfw/map-t.conf
+StartLimitIntervalSec=0
+
+[Service]
+LoadCredential=map-t.conf:/run/ngfw/map-t.conf
+ExecStart=/usr/sbin/tayga --nodetach --config ${CREDENTIALS_DIRECTORY}/map-t.conf
+Restart=always
+RestartSec=2
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+MemoryDenyWriteExecute=yes

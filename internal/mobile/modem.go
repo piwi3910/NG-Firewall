@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -34,6 +35,8 @@ const (
 	lockPUK       = 4
 	failedNoSIM   = 2
 	ipv4          = 1
+	ipv4v6        = 4
+	methodDHCP    = 3
 	methodStatic  = 2
 	enoughRetries = 3
 )
@@ -150,6 +153,14 @@ func unlock(ctx context.Context, bus *dbus.Conn, m modem, pin, refused string) e
 type bearer struct {
 	address string // with prefix length
 	mtu     uint32
+	six     six
+}
+
+// six is the IPv6 side of a data connection, which can be missing.
+type six struct {
+	address string // with prefix length
+	gateway string
+	ask     bool // the network announces the rest of the address
 }
 
 // connected returns the data connection that already exists with these
@@ -176,23 +187,51 @@ func read(p props, iface string) (bearer, error) {
 		return bearer{}, fmt.Errorf("the modem uses the interface %s for its data", n)
 	}
 	ip := get[props](p, "Ip4Config")
-	b := bearer{fmt.Sprintf("%s/%d", get[string](ip, "address"), get[uint32](ip, "prefix")), get[uint32](ip, "mtu")}
-	if get[uint32](ip, "method") != methodStatic || get[string](ip, "address") == "" {
+	b := bearer{mtu: get[uint32](ip, "mtu"), six: readSix(get[props](p, "Ip6Config"))}
+	if get[uint32](ip, "method") == methodStatic && get[string](ip, "address") != "" {
+		b.address = fmt.Sprintf("%s/%d", get[string](ip, "address"), get[uint32](ip, "prefix"))
+	} else if b.six == (six{}) {
 		return b, errors.New("this modem hands out its address in a way that is not supported")
 	}
 	return b, nil
 }
 
+func readSix(p props) six {
+	a, err := netip.ParseAddr(get[string](p, "address"))
+	method := get[uint32](p, "method")
+	if err != nil || !a.Is6() || method != methodStatic && method != methodDHCP {
+		return six{}
+	}
+	s := six{ask: method == methodDHCP || a.IsLinkLocalUnicast()}
+	bits := int(get[uint32](p, "prefix"))
+	if bits < 1 || bits > 128 {
+		bits = 64
+	}
+	s.address = netip.PrefixFrom(a, bits).String()
+	if g, err := netip.ParseAddr(get[string](p, "gateway")); err == nil && g.Is6() {
+		s.gateway = g.String()
+	}
+	return s
+}
+
 func connect(ctx context.Context, bus *dbus.Conn, m modem, i api.Interface) (bearer, error) {
 	set := model.Mobile(i)
-	args := props{"ip-type": dbus.MakeVariant(uint32(ipv4)), "allow-roaming": dbus.MakeVariant(model.Bool(set.Roaming))}
+	args := props{"allow-roaming": dbus.MakeVariant(model.Bool(set.Roaming))}
 	for k, v := range map[string]string{"apn": model.Str(set.Apn), "user": model.Str(i.Username), "password": model.Str(i.Password)} {
 		if v != "" {
 			args[k] = dbus.MakeVariant(v)
 		}
 	}
 	var path dbus.ObjectPath
-	if err := bus.Object(service, m.path).CallWithContext(ctx, simpleIface+".Connect", 0, args).Store(&path); err != nil {
+	var err error
+	// Not every modem and network can do both.
+	for _, kind := range []uint32{ipv4v6, ipv4} {
+		args["ip-type"] = dbus.MakeVariant(kind)
+		if err = bus.Object(service, m.path).CallWithContext(ctx, simpleIface+".Connect", 0, args).Store(&path); err == nil || ctx.Err() != nil {
+			break
+		}
+	}
+	if err != nil {
 		return bearer{}, fmt.Errorf("connecting failed: %w", err)
 	}
 	p, err := properties(ctx, bus, path, bearerIface)
