@@ -213,7 +213,15 @@ def t_basic():
     plain.update(api("GET", "/config/running"))
     # The first commit brings the links up, which takes a moment.
     wait(lambda: pings("lan", "203.0.113.1"), "the first connection", 10)
+    # This first connection got no answer now and then, so what happens to it is recorded.
+    dump = spawn(["timeout", "20", "tcpdump", "-lnni", "any", "tcp port 80 or arp"], "fw", "first-connection")
+    time.sleep(0.5)
     seen = seen_as("lan", "203.0.113.1", 80)
+    if seen != "203.0.113.2":
+        print("---- the first connection\n" + sh("conntrack -L", "fw", check=False).stdout, sh("ss -tan", "wan").stdout, "and again:", repr(seen_as("lan", "203.0.113.1", 80)), flush=True)
+        time.sleep(0.5)
+        print(open(f"{tmp}/first-connection.log").read(), flush=True)
+    dump.terminate()
     assert seen == "203.0.113.2", f"no source NAT, the sender is {seen!r}"
     assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
     assert not reaches("wan", "192.168.1.10") and not reaches("wan", "2001:db8:2::10")
