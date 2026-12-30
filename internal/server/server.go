@@ -16,6 +16,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
@@ -35,6 +36,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -51,7 +53,8 @@ type Server struct {
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
-	Monitors *monitor.Manager
+	Monitors  *monitor.Manager
+	assistant *assistant.Manager
 	// Central follows a central server, or is one.
 	Central *central.Manager
 	// Bastion lets users reach servers with SSH.
@@ -60,6 +63,8 @@ type Server struct {
 	Traffic *traffic.Log
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
+	// Updates brings new versions of the software.
+	Updates *update.Manager
 	// Ips feeds the intrusion prevention engines.
 	Ips *ips.Manager
 	// DnsFilter gives the DNS filter its settings and shows its screens.
@@ -133,6 +138,8 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case isAuth:
 		code = known
+	case assistantStatus(err) != 0:
+		code = assistantStatus(err)
 	case centralStatus(err) != 0:
 		code = centralStatus(err)
 	case errors.As(err, &se):
@@ -177,7 +184,7 @@ func (s *Server) routes() http.Handler {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
 		},
 	})
-	return http.MaxBytesHandler(routes, maxBody)
+	return withUploads(routes, http.MaxBytesHandler(routes, maxBody))
 }
 
 // Handler returns the handler for HTTPS, or for the local socket.

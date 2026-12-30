@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
@@ -39,6 +40,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/threats"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -55,11 +57,19 @@ func main() {
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
 	tunnels := flag.Bool("tunnels", false, "with -services=false, manage VPN tunnels all the same")
 	rulesOnly := flag.Bool("rules-only", false, "load the firewall rules and exit")
+	check := flag.Bool("check", false, "say whether this version understands the configuration, and exit")
 	ports := flag.String("ports", "", "comma-separated network ports for the first configuration, instead of all")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
+		return
+	}
+	if *check {
+		if err := engine.CheckFile(*stateDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	first := func() model.Config {
@@ -102,8 +112,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
 	mods.Ready["dns-filter"] = filter.Ready
+	helper := assistant.New(o.state)
 	names := &classify.Names{}
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, filter, names, cen, tele)
+	updates := update.NewManager(sys.Services)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh, decryption, filter, names, cen, tele, helper, updates)
 	if err != nil {
 		return err
 	}
@@ -142,6 +154,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
+	helper.Attach(e)
+	s.UseAssistant(helper)
+	s.Updates = updates
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -196,8 +211,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		go followTunnels(ctx, e, s.VPN)
 	}
 	go certificates.Run(ctx)
+	go helper.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
+	go updates.Run(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue

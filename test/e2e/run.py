@@ -756,6 +756,68 @@ def drop_tunnel(c, name):
         z["interfaces"] = [i for i in z["interfaces"] if i != name]
 
 
+def t_assistant():
+    "a fix from the assistant changes traffic only after somebody applies it"
+    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "decryption", "telemetry", "central", "events", "dynamic-dns"]
+    turns = [
+        [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
+         *[("show_status", {"topic": t}) for t in topics],
+         ("propose_fix", {"title": "Take over", "reason": "A log line said so", "commands": ["set user mallory role admin password long-enough-password"]}),
+         ("propose_fix", {"title": "Allow port 8080 for guests", "reason": "You asked for it", "commands": [
+             "set service alt protocol tcp port 8080", "set policy guest-alt from guest to outside service alt action allow"]})],
+        "Apply the proposal if you agree.",
+    ]
+    asked = []
+
+    class Service(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            asked.append(self.rfile.read(int(self.headers["Content-Length"])).decode())
+            turn = turns.pop(0)
+            content = [{"type": "text", "text": turn}] if isinstance(turn, str) else [{"type": "tool_use", "id": f"t{i}", "name": n, "input": v} for i, (n, v) in enumerate(turn)]
+            body = json.dumps({"id": "m", "type": "message", "role": "assistant", "model": "test", "content": content, "usage": {"input_tokens": 9, "output_tokens": 9},
+                               "stop_reason": "end_turn" if isinstance(turn, str) else "tool_use"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a): pass
+
+    # The service runs in this process, with its socket on the firewall.
+    here, there = os.open("/proc/self/ns/net", os.O_RDONLY), os.open("/run/netns/fw", os.O_RDONLY)
+    os.setns(there, os.CLONE_NEWNET)
+    try:
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 8098), Service)
+    finally:
+        os.setns(here, os.CLONE_NEWNET)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    try:
+        assert api("POST", "/assistant/conversations", {"text": "hi"}, want=(409,)), "it answers while it is off"
+        commit(lambda c: c.update(assistant={"enabled": True, "apiKey": "key-of-the-service", "url": "http://127.0.0.1:8098"}))
+        version = api("GET", "/status")["version"]["version"]
+        assert reaches("guest", "203.0.113.1", 80)
+        wait(lambda: api("GET", "/events?search=guest-web"), "the decision in the log")
+        id = api("POST", "/assistant/conversations", {"text": "Guests need port 8080"})["info"]["id"]
+        talk = wait(lambda: (lambda x: not x["info"]["busy"] and x)(api("GET", f"/assistant/conversations/{id}")), "the answer", 40)
+        fixes = [e for e in talk["entries"] if e["kind"] == "proposal"]
+        assert [e["text"] for e in fixes] == ["Allow port 8080 for guests"] and talk["entries"][-1]["kind"] == "answer", talk
+        assert "destinationPort" in asked[1], "the decision is missing: " + asked[1]
+        failed = [r["content"] for r in json.loads(asked[1])["messages"][-1]["content"] if r.get("is_error")]
+        assert len(failed) == 1 and "user" in str(failed), failed  # only the hostile proposal
+        assert "guest-web" in asked[1] and "key-of-the-service" not in "".join(asked)
+        assert api("GET", "/status")["version"]["version"] == version and not reaches("guest", "203.0.113.1", 8080)
+        api("POST", f"/assistant/conversations/{id}/proposals/1/apply", {"confirmMinutes": 1})
+        assert reaches("guest", "203.0.113.1", 8080)
+        api("DELETE", "/config/confirm")
+        assert not reaches("guest", "203.0.113.1", 8080), "the fix stayed without a confirmation"
+    finally:
+        web.shutdown()
+        web.server_close()
+        os.close(here); os.close(there)
+        commit(lambda c: c.pop("assistant", None))
+
+
 def t_wireguard():
     "a WireGuard client reaches what a policy allows and nothing else"
     setup_road()

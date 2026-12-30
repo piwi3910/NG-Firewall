@@ -71,8 +71,11 @@ var needs = map[string]model.Rights{
 	"GetUsers": 0, "CreateToken": 0, "DeleteToken": 0,
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
+	"GetAssistant": model.Manage, "AskAssistant": model.Manage, "CheckWithAssistant": model.Manage, "GetConversation": model.Manage,
+	"ContinueConversation": model.Manage, "DeleteConversation": model.Manage, "ApplyProposal": model.Manage,
 	"GetMetrics":     model.Metrics,
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
+	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
 	"CapturePackets": model.Manage, "TestPolicy": model.Read,
@@ -196,7 +199,7 @@ func watch(ctx context.Context) engine.Guard {
 		changes := model.Diff(old, next)
 		c.detail = describe(changes)
 		if c.Rights&model.Manage == 0 && model.AccessChanged(changes) {
-			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in and the SSH bastion")
+			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in, the SSH bastion and the assistant")
 		}
 		return nil
 	}

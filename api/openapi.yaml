@@ -996,6 +996,85 @@ paths:
             text/plain:
               schema: { type: string }
         default: { $ref: '#/components/responses/Error' }
+  /status/updates:
+    get:
+      operationId: getUpdates
+      tags: [updates]
+      summary: Versions on this firewall and newer ones
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/file:
+    put:
+      operationId: uploadUpdate
+      tags: [updates]
+      summary: Upload an update
+      description: The firewall checks the signature and keeps the file. Install it with another request
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: What was uploaded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateFile' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/check:
+    post:
+      operationId: checkUpdates
+      tags: [updates]
+      summary: Look for a newer version now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/install:
+    post:
+      operationId: installUpdate
+      tags: [updates]
+      summary: Install an update next to the running version
+      description: Traffic goes on meanwhile. The new version is only used after a restart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { type: string, enum: [uploaded, online], description: The uploaded file or the newer version found online }
+                restart: { type: boolean, description: Restart into the new version when it is installed }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /updates/start:
+    post:
+      operationId: startSystem
+      tags: [updates]
+      summary: Restart the firewall into another installed version
+      description: If that version does not work, the firewall restarts again and this one returns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [system]
+              properties:
+                system: { type: string, description: Name of the system }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
   /events:
     get:
       operationId: getEvents
@@ -1139,6 +1218,114 @@ paths:
       summary: Download new signatures now
       responses:
         '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant:
+    get:
+      operationId: getAssistant
+      tags: [status]
+      summary: State of the assistant and its conversations
+      responses:
+        '200':
+          description: State, with the newest conversation first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/conversations:
+    post:
+      operationId: askAssistant
+      tags: [status]
+      summary: Ask the assistant
+      description: |
+        Returns at once. Load the conversation again until it is no longer busy. The assistant only
+        reads. A fix it proposes changes nothing until somebody applies it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Question' }
+      responses:
+        '200':
+          description: The new conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/check:
+    post:
+      operationId: checkWithAssistant
+      tags: [status]
+      summary: Let the assistant look for problems in the configuration and the logs
+      responses:
+        '200':
+          description: The new conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/conversations/{id}:
+    get:
+      operationId: getConversation
+      tags: [status]
+      summary: One conversation with the assistant
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: continueConversation
+      tags: [status]
+      summary: Ask the assistant something more
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Question' }
+      responses:
+        '200':
+          description: Conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteConversation
+      tags: [status]
+      summary: Stop and remove a conversation with the assistant
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Error' }
+  /assistant/conversations/{id}/proposals/{number}/apply:
+    post:
+      operationId: applyProposal
+      tags: [configuration]
+      summary: Apply a fix that the assistant proposed
+      description: |
+        Commits exactly the changes that the proposal lists, without other edits in the draft. Refused
+        when the running configuration changed so that the result would be different.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: number, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyRequest' }
+      responses:
+        '200':
+          description: The new running version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
         default: { $ref: '#/components/responses/Error' }
   /status/decryption:
     get:
@@ -2019,11 +2206,66 @@ components:
       type: string
       description: Letters, digits, dash and underscore, starting with a letter
       pattern: '^[A-Za-z][A-Za-z0-9_-]{0,30}$'
+    UpdateFile:
+      type: object
+      required: [version, built, size, newer]
+      properties:
+        version: { type: string }
+        built: { type: string, format: date-time }
+        size: { type: integer, format: int64, description: Bytes to download or upload }
+        notes: { type: string, description: What is new }
+        newer: { type: boolean, description: It is newer than every version on this firewall }
+    InstalledSystem:
+      type: object
+      required: [name, version, installed, state]
+      properties:
+        name: { type: string, description: Name on the disk }
+        version: { type: string }
+        installed: { type: string, format: date-time }
+        state:
+          type: string
+          enum: [running, trial, ready, previous, failed]
+          description: 'Running now, running on trial, installed but not used yet, the one from before, or one that did not work'
+    UpdateStatus:
+      type: object
+      required: [supported, systems]
+      properties:
+        supported: { type: boolean, description: This firewall can update itself }
+        systems:
+          type: array
+          items: { $ref: '#/components/schemas/InstalledSystem' }
+        uploaded: { $ref: '#/components/schemas/UpdateFile' }
+        online: { $ref: '#/components/schemas/UpdateFile' }
+        checked: { type: string, format: date-time, description: When the firewall last looked for a newer version }
+        checkError: { type: string, description: Why that did not work }
+        job:
+          type: object
+          required: [step, percent]
+          properties:
+            step: { type: string, enum: [downloading, installing, restarting] }
+            percent: { type: integer }
+            error: { type: string, description: The work ended with this error }
+        last:
+          type: object
+          description: How the last change of the version ended
+          required: [version, from, undone, time]
+          properties:
+            version: { type: string, description: The version that was started }
+            from: { type: string, description: The version before }
+            undone: { type: boolean, description: It did not work and the version before is back }
+            reason: { type: string }
+            time: { type: string, format: date-time }
+    Updates:
+      type: object
+      properties:
+        disabled: { type: boolean, description: Do not look for a newer version once a day }
+        url: { type: string, description: Web address of the latest update file. Empty means the releases of NG Firewall }
     Config:
       type: object
       required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]
       properties:
         system: { $ref: '#/components/schemas/System' }
+        updates: { $ref: '#/components/schemas/Updates', description: Where newer versions of the software come from }
         interfaces:
           type: array
           x-cli-name: interface
@@ -2198,6 +2440,7 @@ components:
           description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
         signIn: { $ref: '#/components/schemas/SignIn' }
+        assistant: { $ref: '#/components/schemas/Assistant' }
         telemetry: { $ref: '#/components/schemas/Telemetry' }
         bastion: { $ref: '#/components/schemas/Bastion' }
         sshServers:
@@ -2239,7 +2482,7 @@ components:
           type: string
           enum: [admin, operator, viewer]
           x-cli-name: server-role
-          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in and the SSH bastion either
+          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
     ManagedFirewall:
       type: object
       required: [name]
@@ -2543,6 +2786,95 @@ components:
           description: Accept only users of these mail domains
           items: { type: string }
         defaultGroup: { type: string, x-ref: [groups], x-cli-name: default-group, description: Everyone this service accepts joins this group. Empty means only users and groups named in this configuration can sign in }
+    Assistant:
+      type: object
+      x-cli-name: assistant
+      description: |
+        An outside language model that explains, looks for problems in the configuration and the logs,
+        and proposes fixes. Parts of the configuration, status and logs go to that service. Passwords
+        and keys do not
+      properties:
+        enabled: { type: boolean, description: Use the assistant }
+        apiKey: { type: string, format: password, x-cli-name: api-key, description: Key for the Claude API }
+        model: { type: string, description: Model to use. Empty means claude-opus-5-6 }
+        url: { type: string, description: 'Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic' }
+        withoutLogs: { type: boolean, x-cli-name: without-logs, description: Never send log lines or the audit record }
+        checkHours: { type: integer, minimum: 1, maximum: 720, x-cli-name: check-hours, description: Look for problems by itself every so many hours. Empty means only when asked }
+        dailyTokens: { type: integer, minimum: 10000, maximum: 100000000, x-cli-name: daily-tokens, description: 'Stop for the day after this many tokens, which limits the cost. Empty means 1000000' }
+    AssistantStatus:
+      type: object
+      required: [enabled, model, tokensToday, dailyTokens, conversations]
+      properties:
+        enabled: { type: boolean }
+        model: { type: string }
+        tokensToday: { type: integer }
+        dailyTokens: { type: integer }
+        lastCheck: { type: string, format: date-time, description: When the last regular check started }
+        conversations:
+          type: array
+          items: { $ref: '#/components/schemas/ConversationInfo' }
+    ConversationInfo:
+      type: object
+      required: [id, title, user, started, busy, problems, proposals]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        user: { type: string }
+        started: { type: string, format: date-time }
+        busy: { type: boolean, description: The assistant is still working }
+        problems: { type: integer, description: How many problems it reported }
+        proposals: { type: integer, description: How many proposed fixes nobody applied }
+    Conversation:
+      type: object
+      required: [info, entries]
+      properties:
+        info: { $ref: '#/components/schemas/ConversationInfo' }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/ConversationEntry' }
+    ConversationEntry:
+      type: object
+      required: [kind, time, text]
+      properties:
+        kind:
+          type: string
+          enum: [question, answer, step, problem, proposal, error]
+          description: step is something the assistant looked at, and so was sent to the outside service
+        time: { type: string, format: date-time }
+        text: { type: string, description: Plain text. For everything but question and error it comes from the outside service }
+        severity: { type: string, enum: [high, medium, low] }
+        proposal: { $ref: '#/components/schemas/Proposal' }
+    Proposal:
+      type: object
+      required: [number, reason, commands, changes, warnings]
+      properties:
+        number: { type: integer }
+        reason: { type: string, description: Why, in the words of the assistant }
+        commands:
+          type: array
+          items: { type: string }
+        changes:
+          type: array
+          description: What applying it does. The firewall worked this out itself
+          items: { $ref: '#/components/schemas/Change' }
+        warnings:
+          type: array
+          description: What to look at before applying it. The firewall worked this out itself
+          items: { type: string }
+        applied: { type: integer, description: Version that has this change }
+    Question:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 8000 }
+    ApplyRequest:
+      type: object
+      properties:
+        confirmMinutes:
+          type: integer
+          minimum: 0
+          maximum: 60
+          description: Return to the previous version unless confirmed within this time. 0 keeps the change at once
     System:
       type: object
       description: Settings of the firewall itself
@@ -3359,8 +3691,9 @@ components:
             a configuration that could not be applied, service is a service that stopped, commit is a new
             configuration, sign-in is repeated failed sign-ins, storage is a disk that
             fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-            threat is a device inside that tries to reach a dangerous address
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, threat] }
+            threat is a device inside that tries to reach a dangerous address,
+            update is a newer version, or how a change to one ended
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, threat, update] }
         url:
           type: string
           format: password
