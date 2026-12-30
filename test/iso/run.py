@@ -169,6 +169,8 @@ def modules(con, token):
     time.sleep(60)
     for m in state().values():
         print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
+    # What stays in memory whatever happens, and files that can leave it.
+    print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*ngfw-platform.service/memory.stat')")[1], flush=True)
 
     con.run("systemctl stop ngfw-platform")
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
@@ -177,9 +179,12 @@ def modules(con, token):
     def off(c):
         c["containers"] = c["ips"] = None
         c["policies"][0]["ips"] = None
-    print(f"switching off took {change(token, off):.1f} seconds", flush=True)
-    code, out = con.run("pgrep -af 'k3s|containerd|/pause|suricata'")
-    assert code != 0, "still running after switching it off: " + out
+    took = change(token, off)
+    start = time.time()
+    # The commit does not wait for Kubernetes to end.
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
+    print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
+    assert took < 5, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
@@ -272,6 +277,22 @@ def main():
         assert code == 0, "no fast path: " + out
         code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")
         assert "btrfs" in out and "ext4" in out, out
+
+        # Features with a program of their own, in the limits of their units.
+        draft = api("GET", "/config/draft", token=token)
+        c = draft["config"]
+        inside = next(i["name"] for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
+        c["dns"]["encryptedForwarders"] = [{"name": "dns.quad9.net", "addresses": ["9.9.9.9"]}]
+        c["igmpProxy"] = {"upstream": ifs[0]["name"], "downstream": [inside]}
+        c["shaping"] = [{"interface": ifs[0]["name"], "downloadMbit": 100, "uploadMbit": 50}]
+        rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": c}, token)["revision"]
+        api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        time.sleep(10)
+        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq"):
+            code, out = con.run(f"systemctl is-active {unit} && test $(systemctl show -P NRestarts {unit}) = 0")
+            assert code == 0, unit + ": " + con.run(f"journalctl -b -u {unit} -n 20 --no-pager")[1]
+        code, out = con.run("tc qdisc show | grep cake")
+        assert code == 0, "traffic is not shaped"
 
         # Tunnels exist, lead somewhere, and come back after a restart.
         draft = api("GET", "/config/draft", token=token)

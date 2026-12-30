@@ -5,10 +5,12 @@ web interface and a command line in the style of Cisco and Juniper both use one
 API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
-shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS,
-time, users and sign-in, VPN, services published through a reverse proxy with
-automatic certificates, intrusion prevention and containers. Routing protocols
-come later. Do not rely on it to protect a network yet.
+shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, IPv6 prefix
+delegation, traffic shaping, static routes, DHCP, encrypted and dynamic DNS, device
+discovery between networks, IPTV, monitors, alerts, troubleshooting tools, time, users
+and sign-in, VPN, services published through a reverse proxy with automatic
+certificates, intrusion prevention and containers. Routing protocols come later. Do
+not rely on it to protect a network yet.
 
 ## Try it
 
@@ -73,6 +75,46 @@ Somebody from outside can sign in when the configuration has a user for them
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
 
+## SSH bastion
+
+One place to sign in with SSH and go on to the servers inside. People use their
+own user of the firewall: a password with the second factor, or a public key.
+They never see the password or key of a server. It is off until you turn it on,
+runs as a process without rights on the machine, and only administrators change
+it.
+
+```
+fw# set bastion enabled from inside
+fw# set user ann ssh-key laptop key "ssh-ed25519 AAAA..."
+fw# set ssh-server nas address 192.168.1.10 login root user ann record
+fw# commit
+fw# exit
+fw> show bastion
+```
+
+`show bastion` prints the key of the bastion. Add it to `authorized_keys` of the
+account on the server, or set a password for the server instead. Then:
+
+| Command | What it does |
+| --- | --- |
+| `ssh -p 2222 ann@fw` | Choose from a list of servers |
+| `ssh -p 2222 ann+nas@fw` | Go to one server. Commands, `scp` and `sftp` work too |
+| `ssh -J ann@fw:2222 root@nas` | Pass through with your own account on the server, if it has `tunnel` |
+
+- With `record`, what appears on the screen is kept as an asciicast for 90 days
+  unless you change it. What people type is not kept, except for a command
+  without a screen, of which the first 1 MB in and out is kept. Files that
+  `sftp` and new versions of `scp` copy are not. Tell the people who use it.
+- The bastion remembers the key a server shows at the first connection and
+  refuses another one. After you install a server again, use
+  `clear ssh-host-key nas`. To be safe from the start, set `host-key`.
+- Losing access ends open sessions within seconds, and so does
+  `clear ssh-session`.
+- Users of LDAP and RADIUS can sign in with their password. Google and SAML
+  users need a user with an SSH key here.
+- The firewall itself connects to the servers, so policies between zones do not
+  apply to that part. The users of each server decide.
+
 ## Kubernetes
 
 The [operator](operator/README.md) runs in your own cluster and fills dynamic
@@ -86,6 +128,7 @@ can use them.
 | API specification, the source of the server, client and command line syntax | `api/openapi.yaml` |
 | Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
+| SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
 | Log of decisions and alerts | `internal/traffic` |
@@ -163,6 +206,12 @@ The engine, Suricata 8, is a module. Modules run in containers on K3s, a small
 Kubernetes, and only while the configuration needs them. Kubernetes writes no
 firewall rules, routes or addresses. The firewall starts and forwards without it.
 
+When idle, K3s takes about 550 MB of memory and 4 % of one processor, measured on
+an amd64 virtual machine installed from the ISO. Of the memory, 260 MB always stays
+in use. The rest is mostly its program file, which Linux drops when something else
+needs the room. Intrusion prevention adds 450 to 700 MB. On a board with 2 GB of
+memory or less, leave modules and containers off: nothing of this runs then.
+
 Your own programs can run there too. Each is a device with its own address on a
 bridge, and the zone of the bridge decides what it may do:
 
@@ -180,7 +229,8 @@ taken back on its own. The packages come from `packaging/build-modules.sh`.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, wireguard-tools, strongSwan, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
+dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack,
+dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```
 make web test       # build the web interface, run the unit tests

@@ -623,6 +623,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bastion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The SSH bastion, who uses it now and the server keys it remembers */
+        get: operations["getBastionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End an SSH session
+         * @description Takes a few seconds.
+         */
+        delete: operations["endSshSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/host-keys/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget the remembered key of an SSH server
+         * @description For administrators, after a server was installed again. The bastion then remembers the key
+         *     that the server shows at the next connection.
+         */
+        delete: operations["forgetSshHostKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded SSH sessions, newest first
+         * @description For administrators. The newest 500.
+         */
+        get: operations["getSshRecordings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/bastion/recordings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an SSH recording
+         * @description For administrators. The file is an asciicast, which asciinema and other players show.
+         */
+        get: operations["getSshRecording"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/vpn": {
         parameters: {
             query?: never;
@@ -686,7 +784,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Tracked connections, the ones with the most traffic first */
+        get: operations["getConnections"];
         put?: never;
         post?: never;
         /**
@@ -695,6 +794,123 @@ export interface paths {
          *     until they close. Use this to make them pass the policies again.
          */
         delete: operations["clearConnections"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Traffic of each inside device now
+         * @description Measuring starts with the first request and stops half a minute after the last, so the first
+         *     answer has no speeds yet. Traffic between two inside networks counts for both devices.
+         */
+        get: operations["getTraffic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dynamic-dns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last update of each dynamic DNS name */
+        get: operations["getDynamicDns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent events, newest first */
+        get: operations["getAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/alert-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test message
+         * @description Uses the settings in the draft, so they can be tried before a commit.
+         */
+        post: operations["testAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/policy-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which rule would this traffic hit?
+         * @description Works out the answer from the configuration, the routes in force and the current contents of objects. Sends nothing.
+         */
+        post: operations["testPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Record packets on an interface
+         * @description The answer streams while packets arrive. It ends after the given time or number of packets, or
+         *     when the client goes away. Recording on a VLAN, bridge, bond or PPPoE interface turns the fast path off
+         *     meanwhile, because packets on the fast path are not visible there.
+         */
+        get: operations["capturePackets"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1042,6 +1258,143 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        BastionStatus: {
+            enabled: boolean;
+            /** @description The service answers */
+            running: boolean;
+            /** @description Key of the bastion. Put it in ~/.ssh/authorized_keys on servers without a password here */
+            publicKey?: string;
+            /** @description What users see when they connect to the bastion for the first time */
+            fingerprint?: string;
+            sessions: components["schemas"]["SshSession"][];
+            /** @description Keys of servers that were seen at the first connection */
+            hostKeys: components["schemas"]["SshHostKey"][];
+        };
+        SshSession: {
+            id: string;
+            user: string;
+            /** @description Where the user is */
+            address: string;
+            server: string;
+            /** @enum {string} */
+            kind: "shell" | "command" | "files" | "tunnel";
+            command?: string;
+            /** Format: date-time */
+            started: string;
+            recorded: boolean;
+        };
+        SshHostKey: {
+            server: string;
+            address: string;
+            key: string;
+            fingerprint: string;
+        };
+        SshRecording: {
+            id: string;
+            user: string;
+            address: string;
+            server: string;
+            /** @description Empty for a shell */
+            command?: string;
+            /** Format: date-time */
+            started: string;
+            seconds: number;
+            /**
+             * Format: int64
+             * @description In bytes
+             */
+            size: number;
+        };
+        ConnectionList: {
+            /** @description Connections that match, also beyond the limit */
+            total: number;
+            connections: components["schemas"]["Connection"][];
+        };
+        Connection: {
+            protocol: string;
+            /** @description State of a TCP connection, such as ESTABLISHED */
+            state?: string;
+            source: string;
+            sourcePort?: number;
+            /** @description Address the sender asked for */
+            destination: string;
+            destinationPort?: number;
+            /** @description Set when source NAT replaced the sender */
+            translatedSource?: string;
+            /** @description Set when port forwarding replaced the destination */
+            translatedDestination?: string;
+            /** Format: int64 */
+            sentBytes: number;
+            /** Format: int64 */
+            receivedBytes: number;
+            /** @description Handled by the kernel flow table */
+            fastPath: boolean;
+            expiresSeconds?: number;
+        };
+        DeviceTraffic: {
+            address: string;
+            name?: string;
+            mac?: string;
+            interface: string;
+            connections: number;
+            /**
+             * Format: int64
+             * @description Towards the device
+             */
+            receiveBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description From the device
+             */
+            sendBitsPerSecond: number;
+        };
+        DynamicDnsStatus: {
+            hostname: string;
+            /** @description What was published last */
+            addresses: string[];
+            /** Format: date-time */
+            updated?: string;
+            /** @description Why the last update failed. It is tried again */
+            error?: string;
+        };
+        AlertEvent: {
+            /** Format: date-time */
+            time: string;
+            event: string;
+            message: string;
+            /** @description The event reports that a problem is over */
+            resolved?: boolean;
+            /** @description Why the message could not be sent yet */
+            error?: string;
+        };
+        PolicyTest: {
+            /** @description Address of the sender */
+            source: string;
+            /** @description Address the sender asks for */
+            destination: string;
+            /** @enum {string} */
+            protocol: "tcp" | "udp" | "icmp";
+            /** @description Destination port, for tcp and udp */
+            port?: number;
+            /** @description Where the traffic comes in. Empty follows the route to the source */
+            interface?: string;
+            /** @description Use the draft instead of the running configuration */
+            draft?: boolean;
+        };
+        PolicyTestResult: {
+            /** @description What happens - allow, deny or reject */
+            action: string;
+            /** @description One sentence for people */
+            reason: string;
+            /** @description The policy that decides. Empty when none matches */
+            policy?: string;
+            /** @description Zone of the sender */
+            from?: string;
+            /** @description Zone of the destination */
+            to?: string;
+            /** @description What happens to the traffic, in order */
+            steps: string[];
+        };
         /**
          * @description Decision of a policy, an alert of intrusion prevention, or something else that happened on the firewall
          * @enum {string}
@@ -1267,6 +1620,16 @@ export interface components {
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
             ntp: components["schemas"]["Ntp"];
+            /** @description Pass DHCP requests of an interface on to a server elsewhere */
+            dhcpRelay?: components["schemas"]["DhcpRelay"][];
+            /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
+            shaping?: components["schemas"]["Shaping"][];
+            /** @description Names on the internet that follow the address of this firewall */
+            dynamicDns?: components["schemas"]["DynamicDns"][];
+            mdns?: components["schemas"]["Mdns"];
+            igmpProxy?: components["schemas"]["IgmpProxy"];
+            /** @description Where to send a message when something needs attention */
+            alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
@@ -1284,10 +1647,13 @@ export interface components {
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
+            bastion?: components["schemas"]["Bastion"];
+            /** @description Servers that users reach through the SSH bastion */
+            sshServers?: components["schemas"]["SshServer"][];
         };
         /**
-         * @description What a user may do. admin does everything, operator does everything except users and sign-in,
-         *     viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
+         * @description What a user may do. admin does everything, operator does everything except users, sign-in and
+         *     the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
          *     the firewall
          * @enum {string}
          */
@@ -1319,6 +1685,64 @@ export interface components {
             recoveryCodes?: string;
             /** @description API tokens. Make them with the token command or in the web interface */
             tokens?: components["schemas"]["Token"][];
+            /** @description Public keys that sign this user in to the SSH bastion. With a second factor, the code is asked too */
+            sshKeys?: components["schemas"]["SshKey"][];
+        };
+        SshKey: {
+            /** @description Name of the key, such as laptop */
+            name: string;
+            /**
+             * @description Public key on one line, such as "ssh-ed25519 AAAA..."
+             * @default
+             */
+            key: string;
+        };
+        /**
+         * @description One place to sign in with SSH and go on to the servers inside. Users sign in with their own
+         *     password, second factor or key, and never see the password or key of a server
+         */
+        Bastion: {
+            /** @description Run the bastion */
+            enabled?: boolean;
+            /** @description Zones that may connect to the bastion. No policy is needed */
+            from?: string[];
+            /** @description Address objects that may connect. Empty means any */
+            sources?: string[];
+            /** @description Port of the bastion. Empty means 2222 */
+            port?: number;
+            /** @description End a session without traffic after this time. Empty means never */
+            idleMinutes?: number;
+            /** @description How long recordings are kept. Empty means 90 */
+            recordingDays?: number;
+        };
+        SshServer: {
+            name: components["schemas"]["Name"];
+            /** @description Free text. Users see it when they choose a server */
+            description?: string;
+            /** @description Refuse connections to this server */
+            disabled?: boolean;
+            /**
+             * @description Host name or IP address
+             * @default
+             */
+            address: string;
+            /** @description SSH port of the server. Empty means 22 */
+            port?: number;
+            /** @description Users and groups that may use this server. Empty means nobody */
+            users?: string[];
+            /** @description Account on the server. Empty means the same name as the user */
+            login?: string;
+            /**
+             * Format: password
+             * @description Password of that account. Empty means the key of the bastion
+             */
+            password?: string;
+            /** @description Public key of the server. Empty means the one it shows at the first connection, which is then remembered */
+            hostKey?: string;
+            /** @description Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not */
+            record?: boolean;
+            /** @description Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there */
+            tunnel?: boolean;
         };
         Token: {
             /** @description Name of the token */
@@ -1440,12 +1864,12 @@ export interface components {
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
             vlanId?: number;
-            /** @description Interfaces joined by this bridge */
+            /** @description Interfaces joined by this bridge or bond */
             members?: string[];
             /** @description PPPoE user name from the internet provider */
             username?: string;
@@ -1464,6 +1888,18 @@ export interface components {
             addresses?: string[];
             /** @description Largest packet size */
             mtu?: number;
+            /**
+             * @description How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
+             * @default lacp
+             * @enum {string}
+             */
+            bondMode: "lacp" | "active-backup";
+            /** @description Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For PPPoE and DHCP */
+            requestPrefix?: number;
+            /** @description Take an IPv6 network from the prefix that this interface got, and announce it to the devices here */
+            prefixFrom?: string;
+            /** @description Which /64 of the prefix to use here. Empty picks the VLAN number, or a free one */
+            prefixId?: number;
             /** @description Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way */
             anySource?: boolean;
             wireguard?: components["schemas"]["WireguardSettings"];
@@ -1617,7 +2053,7 @@ export interface components {
             values?: string[];
             /** @description Objects joined by a group */
             members?: string[];
-            /** @description Address of a feed. One host */
+            /** @description Address of a feed. One host, network or range per line */
             url?: string;
             /** @description How often to update a dns or feed object */
             refreshMinutes?: number;
@@ -1793,7 +2229,7 @@ export interface components {
             interface?: string;
             /** @description Dynamic address object to change */
             object?: string;
-            /** @description Host */
+            /** @description Host, network or range to add to or remove from the object */
             address?: string;
         };
         Schedule: {
@@ -1850,6 +2286,25 @@ export interface components {
             dnsServers?: string[];
             /** @description Devices that always get the same address */
             reservations?: components["schemas"]["Reservation"][];
+            /** @description Further DHCP options to hand out */
+            options?: components["schemas"]["DhcpOption"][];
+        };
+        DhcpOption: {
+            /** @description Option number, such as 66 for a TFTP server or 42 for time servers */
+            code: string;
+            /**
+             * @description Text, a number, addresses separated by commas, or bytes such as 01:04:00
+             * @default
+             */
+            value: string;
+            /** @description Send it also to devices that do not ask for it */
+            always?: boolean;
+        };
+        DhcpRelay: {
+            /** @description Interface with the devices */
+            interface: string;
+            /** @description IPv4 addresses of the DHCP servers */
+            servers?: string[];
         };
         Reservation: {
             /** @description Host name of the device */
@@ -1873,6 +2328,25 @@ export interface components {
             domain?: string;
             /** @description Names this firewall answers itself */
             hosts?: components["schemas"]["DnsHost"][];
+            /**
+             * @description Servers to ask over DNS over TLS. When there is one, everything goes to these and the plain
+             *     forwarders are only used to find the time servers, because encryption needs the right time
+             */
+            encryptedForwarders?: components["schemas"]["EncryptedForwarder"][];
+            /** @description Domains to ask other servers for, such as one inside a VPN */
+            domains?: components["schemas"]["ForwardDomain"][];
+        };
+        EncryptedForwarder: {
+            /** @description Name in the certificate of the server, such as dns.quad9.net */
+            name: string;
+            /** @description IP addresses of the server */
+            addresses?: string[];
+        };
+        ForwardDomain: {
+            /** @description Domain with everything below it, such as corp.example */
+            name: string;
+            /** @description IP addresses of the DNS servers that know it */
+            servers?: string[];
         };
         DnsHost: {
             /** @description Host name */
@@ -1887,6 +2361,108 @@ export interface components {
         Ntp: {
             /** @description Time servers this firewall follows */
             servers: string[];
+        };
+        Shaping: {
+            /** @description Interface of the internet connection */
+            interface: string;
+            /**
+             * @description Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+             * @default 0
+             */
+            downloadMbit: number;
+            /**
+             * @description Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches
+             * @default 0
+             */
+            uploadMbit: number;
+            /** @description Bytes the line adds to each packet. The default of 44 is safe for all common lines */
+            overhead?: number;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        DynamicDns: {
+            /** @description Name to keep up to date, such as home.example.com */
+            hostname: string;
+            /**
+             * @description Interface whose address to publish
+             * @default
+             */
+            interface: string;
+            /**
+             * @description Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
+             * @default cloudflare
+             * @enum {string}
+             */
+            provider: "cloudflare" | "dyndns2" | "url";
+            /** @description Host name of the DynDNS service, such as dynupdate.no-ip.com */
+            server?: string;
+            /** @description Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in */
+            url?: string;
+            /** @description User name for the service */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+             */
+            password?: string;
+            /** @description Also publish the IPv6 address */
+            ipv6?: boolean;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        /** @description Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast */
+        Mdns: {
+            /** @description Interfaces whose devices find each other. A policy must still allow the connections */
+            interfaces?: string[];
+        };
+        /** @description Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers */
+        IgmpProxy: {
+            /** @description Interface where the television comes in */
+            upstream?: string;
+            /** @description Interfaces with television receivers */
+            downstream?: string[];
+        };
+        AlertTarget: {
+            name: components["schemas"]["Name"];
+            /**
+             * @description How to send the message
+             * @default email
+             * @enum {string}
+             */
+            type: "email" | "webhook";
+            /**
+             * @description What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
+             *     a configuration that could not be applied, service is a service that stopped, commit is a new
+             *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
+             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule
+             */
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule")[];
+            /**
+             * Format: password
+             * @description Address of the webhook. It is stored as a secret because it often holds a key
+             */
+            url?: string;
+            /** @description E-mail addresses to send to */
+            recipients?: string[];
+            /** @description E-mail address to send from */
+            sender?: string;
+            /** @description Mail server with optional port, such as smtp.gmail.com:587 */
+            server?: string;
+            /**
+             * @description Encryption towards the mail server. Usual ports are 587 for starttls and 465 for tls
+             * @default starttls
+             * @enum {string}
+             */
+            security: "starttls" | "tls" | "none";
+            /** @description User name for the mail server */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password for the mail server. Reads return ******** and sending that back keeps the stored password
+             */
+            password?: string;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
@@ -3064,6 +3640,113 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getBastionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the bastion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BastionStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endSshSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session will end */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetSshHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSshRecordings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recordings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshRecording"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSshRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recording */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-asciicast": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getVpnStatus: {
         parameters: {
             query?: never;
@@ -3133,6 +3816,35 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getConnections: {
+        parameters: {
+            query?: {
+                /** @description Only connections with this address or network on either side */
+                address?: string;
+                /** @description Only connections to this port */
+                port?: number;
+                /** @description Such as tcp, udp or icmp */
+                protocol?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     clearConnections: {
         parameters: {
             query?: never;
@@ -3148,6 +3860,153 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTraffic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Devices, the busiest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceTraffic"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDynamicDns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DynamicDnsStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertEvent"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the alert */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyTest"];
+            };
+        };
+        responses: {
+            /** @description What the firewall would do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyTestResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    capturePackets: {
+        parameters: {
+            query: {
+                interface: string;
+                /** @description A file for Wireshark, or one line per packet */
+                format?: "pcap" | "text";
+                /** @description Only packets from or to this address or network */
+                address?: string;
+                /** @description Only packets from or to this port */
+                port?: number;
+                protocol?: "tcp" | "udp" | "icmp" | "arp";
+                seconds?: number;
+                packets?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.tcpdump.pcap": string;
+                    "text/plain": string;
+                };
             };
             default: components["responses"]["Error"];
         };

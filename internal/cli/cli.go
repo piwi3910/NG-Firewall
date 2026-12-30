@@ -186,11 +186,13 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
-		if _, err := conf.Pick(arg(ws, 1), []string{"connections"}); err != nil {
-			return errors.New("use: clear connections")
-		}
-		r, err := c.Client.ClearConnections(ctx)
-		return read(r, err, nil)
+		return c.clear(ctx, ws[1:])
+	case "save-recording":
+		return c.saveRecording(ctx, ws[1:])
+	case "test":
+		return c.test(ctx, ws[1:])
+	case "capture":
+		return c.capture(ctx, ws[1:])
 	case "update":
 		if _, err := conf.Pick(arg(ws, 1), []string{"signatures"}); err != nil {
 			return errors.New("use: update signatures")
@@ -377,6 +379,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Address, l.Mac, or(l.Hostname, "-"), stamp(l.Expires))
 			}
 		})
+	case "connections":
+		return c.showConnections(ctx, ws[1:])
+	case "traffic":
+		return c.showTraffic(ctx)
+	case "dynamic-dns":
+		return c.showDynamicDNS(ctx)
+	case "alerts":
+		return c.showAlerts(ctx)
 	case "vpn":
 		return c.showVPN(ctx)
 	case "vpn-certificate":
@@ -389,6 +399,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showUsers(ctx)
 	case "devices":
 		return c.showDevices(ctx)
+	case "bastion":
+		return c.showBastion(ctx)
+	case "recordings":
+		return c.showRecordings(ctx)
 	case "audit":
 		return c.showAudit(ctx, arg(ws, 1))
 	case "history":

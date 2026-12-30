@@ -82,6 +82,15 @@ var features = []func(v *checker){
 	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
+	(*checker).bastion,
+	(*checker).bonds,
+	(*checker).prefixes,
+	(*checker).shaping,
+	(*checker).dhcpExtras,
+	(*checker).dnsExtras,
+	(*checker).dynamicDns,
+	(*checker).multicast,
+	(*checker).alerts,
 	(*checker).ips,
 	(*checker).containers,
 	(*checker).published,
@@ -181,7 +190,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		}
 		switch i.Mode {
 		case api.InterfaceModeStatic:
-			if len(List(i.Addresses)) == 0 && i.Type != api.InterfaceTypePppoe {
+			if len(List(i.Addresses)) == 0 && i.Type != api.InterfaceTypePppoe && Str(i.PrefixFrom) == "" {
 				v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
 			}
 		case api.InterfaceModeDhcp, api.InterfaceModeNone:
@@ -208,8 +217,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if i.Type != api.InterfaceTypeVlan && i.VlanId != nil {
 			v.add(p("vlanId"), "Only VLAN interfaces have a VLAN number")
 		}
-		if i.Type != api.InterfaceTypeBridge && len(List(i.Members)) > 0 {
-			v.add(p("members"), "Only bridges have members")
+		if i.Type != api.InterfaceTypeBridge && i.Type != api.InterfaceTypeBond && len(List(i.Members)) > 0 {
+			v.add(p("members"), "Only bridges and bonds have members")
 		}
 		if i.Type != api.InterfaceTypePppoe && (Str(i.Username) != "" || Str(i.Password) != "") {
 			v.add(p("username"), "Only PPPoE interfaces have a user name and password")
@@ -226,7 +235,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				vlans[k] = i.Name
 			}
-		case api.InterfaceTypeBridge:
+		case api.InterfaceTypeBridge, api.InterfaceTypeBond:
 			refs(v, ifaces, "interface", List(i.Members), p("members"))
 			for _, m := range List(i.Members) {
 				if other, dup := bridgeOf[m]; dup && other != i.Name {
@@ -235,10 +244,12 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				bridgeOf[m] = i.Name
 				if mi, ok := ifaces[m]; ok {
 					if mi.Type == api.InterfaceTypePppoe || mi.Type == api.InterfaceTypeBridge || Tunnel(mi.Type) || mi.Type == api.InterfaceTypeCloudflared {
-						v.add(p("members"), "%s cannot be a bridge member", m)
+						v.add(p("members"), "%s cannot be a member", m)
+					} else if i.Type == api.InterfaceTypeBond && mi.Type != api.InterfaceTypeEthernet {
+						v.add(p("members"), "%s is not a physical port", m)
 					}
 					if mi.Mode != api.InterfaceModeNone {
-						v.add(p("members"), "Set the mode of %s to none. The bridge holds the address", m)
+						v.add(p("members"), "Set the mode of %s to none. %s holds the address", m, i.Name)
 					}
 				}
 			}
@@ -335,7 +346,7 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 			}
 			zoneOf[i] = z.Name
 			if b := member[i]; b != "" {
-				v.add(at("zones", z.Name, "interfaces"), "%s is a member of %s. Put the bridge in the zone", i, b)
+				v.add(at("zones", z.Name, "interfaces"), "%s is a member of %s. Put %s in the zone", i, b, b)
 			}
 		}
 		if z.Access != nil {

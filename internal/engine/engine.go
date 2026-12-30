@@ -386,6 +386,13 @@ func (e *Engine) Draft() api.Draft {
 	return e.view()
 }
 
+// DraftConfig returns the draft with its secrets, for use inside the service.
+func (e *Engine) DraftConfig() model.Config {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return model.Clone(e.draft.Config)
+}
+
 // SetDraft replaces the draft if it still has the given revision.
 func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
@@ -427,7 +434,7 @@ func (e *Engine) Discard() (api.Draft, error) {
 }
 
 // Load copies a committed version into the draft. Users keep the passwords,
-// second factors and tokens they have now.
+// second factors, tokens and SSH keys they have now.
 func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

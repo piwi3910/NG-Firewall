@@ -14,11 +14,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -42,6 +47,8 @@ type Server struct {
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
+	// Bastion lets users reach servers with SSH.
+	Bastion *broker.Broker
 	// Traffic is the log of decisions and alerts.
 	Traffic *traffic.Log
 	// Platform runs the modules and containers.
@@ -50,6 +57,9 @@ type Server struct {
 	Ips *ips.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
+	// FastPath says whether the rules use the kernel flow table.
+	FastPath bool
+	network  network
 }
 
 // New creates a server that serves web. The audit record goes next to
@@ -66,11 +76,20 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
 		s.auth.Sweep()
 	}
+	s.auth.OnBlocked = func(addr string) {
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+	}
+	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
+	s.network.alerts = alert.New()
+	s.network.devices = diag.NewDevices()
 	return s, nil
 }
 
 // Auth checks passwords for other services, such as the VPN.
 func (s *Server) Auth() *auth.Auth { return s.auth }
+
+// Audit is the record of who did what.
+func (s *Server) Audit() *audit.Log { return s.audit }
 
 type statusError struct {
 	code int
@@ -109,7 +128,7 @@ func writeError(w http.ResponseWriter, err error) {
 		code = http.StatusConflict
 	case errors.As(err, &vpnError):
 		code = http.StatusUnprocessableEntity
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound), errors.Is(err, certs.ErrNotFound):
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound), errors.Is(err, broker.ErrNotFound), errors.Is(err, certs.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge

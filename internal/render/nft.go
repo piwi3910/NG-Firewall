@@ -96,12 +96,40 @@ func usedObjects(c model.Config) map[string]bool {
 	return used
 }
 
-// FastPathPorts returns the physical ports whose traffic can use the kernel
-// flow table. VLANs, bridges and PPPoE on top of them are found by the kernel.
+// FastPathPorts returns the ports whose traffic can use the kernel flow table:
+// physical ports, and bonds in place of their members. VLANs, bridges and PPPoE
+// on top of them are found by the kernel. A port with a shaped connection stays
+// out, because the flow table takes packets before they reach the shaper.
 func FastPathPorts(c model.Config) []string {
+	member := map[string]bool{}
+	for _, i := range c.Interfaces {
+		if i.Type == api.InterfaceTypeBond {
+			for _, m := range model.List(i.Members) {
+				member[m] = true
+			}
+		}
+	}
+	shaped := map[string]bool{}
+	var mark func(name string)
+	mark = func(name string) {
+		i, ok := model.FindInterface(c, name)
+		if !ok || shaped[name] {
+			return
+		}
+		shaped[name] = true
+		mark(model.Str(i.Parent))
+		if i.Type == api.InterfaceTypeBridge {
+			for _, m := range model.List(i.Members) {
+				mark(m)
+			}
+		}
+	}
+	for _, s := range ActiveShaping(c) {
+		mark(s.Interface)
+	}
 	var out []string
 	for _, i := range c.Interfaces {
-		if i.Type == api.InterfaceTypeEthernet {
+		if (i.Type == api.InterfaceTypeEthernet || i.Type == api.InterfaceTypeBond) && !member[i.Name] && !shaped[i.Name] {
 			out = append(out, i.Name)
 		}
 	}
@@ -128,6 +156,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 		n.line("  flowtable fast {")
 		n.line("    hook ingress priority filter")
 		n.line("    devices = %s", quoted(fastPath))
+		n.line("    counter")
 		n.line("  }")
 	}
 	for _, p := range c.Policies {
@@ -149,6 +178,16 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 	n.nat(zones)
 	n.line("}")
 	return n.String()
+}
+
+// FastPathOff takes ports off the fast path, so all packets pass the normal way.
+func FastPathOff(ports []string) string {
+	return fmt.Sprintf("delete flowtable %s fast { devices = %s; }\n", Table, quoted(ports))
+}
+
+// FastPathOn puts ports back that FastPathOff removed.
+func FastPathOn(ports []string) string {
+	return fmt.Sprintf("add flowtable %s fast { hook ingress priority filter; devices = %s; counter; }\n", Table, quoted(ports))
 }
 
 func (n *nft) sets() {

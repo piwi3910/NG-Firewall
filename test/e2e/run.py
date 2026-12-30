@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end test of the firewall in network namespaces.
 
+Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, ssh, sshd and
+sshpass. It builds an
 Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, haproxy and openssl. It builds an
 internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
@@ -55,6 +57,12 @@ def api(method, path, body=None, want=(200, 204)):
     if r.status not in want:
         raise RuntimeError(f"{method} {path}: {r.status} {out}")
     return out
+
+
+def api_text(path):
+    c = Unix("ngfw")
+    c.request("GET", "/api/v1" + path)
+    return c.getresponse().read().decode()
 
 
 def edit(change):
@@ -112,7 +120,7 @@ def listen(ns, port, name):
         " address_family=10; allow_reuse_address=True; daemon_threads=True\n"
         f"S(('::',{port}),H).serve_forever()\n"
     )
-    spawn([sys.executable, "-c", code], ns, name)
+    return spawn([sys.executable, "-c", code], ns, name)
 
 
 def seen_as(ns, addr, port):
@@ -162,7 +170,7 @@ def setup():
     sh("ip route add default via 192.168.20.1", "guest")
     sh("ip -6 route add 2001:db8:2::/64 via 2001:db8:1::2", "wan")
     sh("ip route add 192.168.0.0/16 via 203.0.113.2", "wan")  # lets the outside try
-    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1", "fw")
+    sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 net.netfilter.nf_conntrack_acct=1", "fw")
     for ns, port in [("wan", 80), ("wan", 8080), ("lan", 80), ("lan", 8443), ("guest", 80)]:
         listen(ns, port, f"listen-{ns}-{port}")
 
@@ -388,6 +396,105 @@ def t_users():
     def gone(c):
         c["policies"] = [p for p in c["policies"] if not p.get("users")]
     commit(gone)
+
+
+def t_bastion():
+    "users sign in to the SSH bastion and reach only their servers, which are recorded"
+    d = f"{tmp}/ssh"
+    os.makedirs(d); os.makedirs("/run/sshd", exist_ok=True)
+    os.chmod(d, 0o755)
+    for k in ("host", "other", "ann", "bob"):
+        sh(f"ssh-keygen -q -t ed25519 -N '' -f {d}/{k}")
+    pub = lambda k: open(f"{d}/{k}.pub").read().strip()
+    def server(key):
+        return spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2200", "-h", f"{d}/{key}", "-o", f"AuthorizedKeysFile={d}/authorized",
+                      "-o", "UsePAM=yes", "-o", "StrictModes=no", "-o", "PidFile=none", "-o", "PermitRootLogin=yes", "-o", "Subsystem=sftp internal-sftp"], "lan", "sshd")
+    host = server("host")
+    def f(c):
+        c["users"] += [{"name": "ann", "password": "correct horse battery", "sshKeys": [{"name": "laptop", "key": pub("ann")}]},
+                       {"name": "bob", "sshKeys": [{"name": "laptop", "key": pub("bob")}]}]
+        c["groups"].append({"name": "admins", "members": ["ann"]})
+        c["bastion"] = {"enabled": True, "from": ["guest"]}
+        c["sshServers"] = [{"name": "nas", "address": "192.168.1.10", "port": 2200, "login": "root", "users": ["admins"], "record": True, "description": "Storage"},
+                           {"name": "jump", "address": "192.168.1.10", "port": 2200, "users": ["ann"], "tunnel": True},
+                           {"name": "gone", "address": "192.168.1.10", "port": 2299, "users": ["bob"]}]
+    commit(f)
+    status = lambda: api("GET", "/status/bastion")
+    open(f"{d}/authorized", "w").write(status()["publicKey"] + "\n" + pub("ann") + "\n")
+    binary = os.path.join(os.path.dirname(args.ngfwd), "ngfw-bastion")
+    os.makedirs(f"{tmp}/recordings")
+    os.makedirs(f"{tmp}/root/var/lib", exist_ok=True)
+    os.symlink(f"{tmp}/recordings", f"{tmp}/root/var/lib/ngfw-bastion")
+    service = spawn([binary, "-listen", ":2222", "-socket", f"{tmp}/run/bastion.sock", "-recordings", f"{tmp}/recordings"], "fw", "bastion")
+    wait(lambda: reaches("guest", "192.168.20.1", 2222, timeout=1), "the bastion", 30)
+    assert not reaches("wan", "203.0.113.2", 2222, timeout=1), "open to a zone that is not named"
+    opts = f"-F none -o StrictHostKeyChecking=no -o UserKnownHostsFile={d}/known -o IdentitiesOnly=yes"
+    def ssh(who, cmd="", key=None, extra="", password=None, stdin=None):
+        way = f"-o BatchMode=yes -i {d}/{key}" if key else "-o PubkeyAuthentication=no"
+        before = f"sshpass -p '{password}' " if password else ""
+        r = subprocess.run(f"ip netns exec guest {before}ssh {opts} {way} -p 2222 {extra} {who}@192.168.20.1 {cmd}", shell=True, capture_output=True, text=True, timeout=60, input=stdin)
+        return r.returncode, r.stdout, r.stderr
+    try:
+        r = ssh("ann+nas", "'echo hi; echo bad >&2; exit 7'", "ann")
+        assert r[:2] == (7, "hi\n") and "bad" in r[2], r
+        r = ssh("ann+nas", "whoami", password="correct horse battery")
+        assert r[:2] == (0, "root\n"), r
+        assert ssh("ann+nas", "whoami", password="wrong")[0] != 0 and ssh("ann+nas", "whoami", "bob")[0] == 255
+        r = ssh("bob+nas", "whoami", "bob")
+        assert r[0] == 255 and "no server" in r[2], r
+        r = ssh("bob+gone", "whoami", "bob")
+        assert r[0] == 255 and "does not answer" in r[2], r
+        # The list of servers, on a terminal.
+        r = ssh("ann", "", "ann", "-tt", stdin="nas\recho $((40+2)) $TERM; exit\r")
+        assert "Storage" in r[1] and "42" in r[1] and "gone" not in r[1], r
+        # Files, in both ways and with old and new scp.
+        open(f"{d}/file", "wb").write(os.urandom(3_000_000))
+        for old in ("", "-O"):
+            sh(f"scp {old} {opts} -i {d}/ann -P 2222 {d}/file ann+nas@192.168.20.1:{d}/copy", "guest")
+            sh(f"scp {old} {opts} -i {d}/ann -P 2222 ann+nas@192.168.20.1:{d}/copy {d}/back", "guest")
+            sh(f"cmp {d}/file {d}/back")
+            os.remove(f"{d}/copy")
+        # Passing through, with the user's own key on the server.
+        jump = lambda name, port: sh(f"ssh {opts} -i {d}/ann -o ProxyCommand='ssh {opts} -i {d}/ann -p 2222 -W %h:%p ann@192.168.20.1' -p {port} root@{name} echo through", "guest", check=False)
+        r = jump("jump", 22)
+        assert r.stdout == "through\n", r.stderr
+        assert jump("nas", 22).returncode == 255 and jump("192.168.1.10", 80).returncode == 255, "a tunnel that was not allowed"
+        # Recordings.
+        rec = api("GET", "/status/bastion/recordings")
+        assert len(rec) >= 4 and {r["user"] for r in rec} == {"ann"} and all(r["server"] == "nas" for r in rec), rec
+        screen = next(r for r in rec if not r.get("command"))
+        text = open(f"{tmp}/recordings/{screen['id']}.cast").read()
+        assert "42" in text and json.loads(text.splitlines()[0])["version"] == 2, text
+        assert max(r["size"] for r in rec) < 5_000_000, rec
+        # Ending a session, and losing access.
+        def held():
+            n = len(status()["sessions"])
+            p = subprocess.Popen(f"ip netns exec guest ssh {opts} -i {d}/ann -tt -p 2222 ann+nas@192.168.20.1 sleep 300", shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            procs.append(p)
+            wait(lambda: len(status()["sessions"]) == n + 1, "the session", 20)
+            return p
+        p = held()
+        api("DELETE", f"/status/bastion/sessions/{status()['sessions'][0]['id']}")
+        assert "administrator ended" in p.communicate(timeout=20)[0]
+        wait(lambda: not status()["sessions"], "the end of the session")
+        p = held()
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=[]))
+        assert "no longer" in p.communicate(timeout=20)[0]
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "admins").update(members=["ann"]))
+        # A server with another key than before.
+        host.terminate(); host.wait()
+        host = server("other")
+        wait(lambda: reaches("fw", "192.168.1.10", 2200), "the other server")
+        r = ssh("ann+nas", "whoami", "ann")
+        assert r[0] == 255 and "another key" in r[2], r
+        api("DELETE", "/status/bastion/host-keys/nas")
+        assert ssh("ann+nas", "whoami", "ann")[1] == "root\n"
+        done = [a["action"] for a in api("GET", "/audit")]
+        assert "Sign in to the SSH bastion" in done and "Open an SSH session" in done and "End an SSH session" in done, done
+    finally:
+        service.terminate(); host.terminate()
+        commit(lambda c: (c.pop("bastion"), c.pop("sshServers")))
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/bastion.env") and not reaches("guest", "192.168.20.1", 2222, timeout=1)
 
 
 def t_invalid():
@@ -687,11 +794,12 @@ def t_cloudflared():
     file = f"{tmp}/root/etc/ngfw/generated/cloudflared.token"
     dns = f"{tmp}/root/etc/ngfw/generated/cloudflared.resolv"
     p = spawn(["sh", "-c", f'mount --bind {dns} /etc/resolv.conf && exec "$@"', "sh", f"{bins}/cloudflared", "tunnel", "--no-autoupdate", "--metrics", f"{inner}:20241", "--edge", "203.0.113.1:7844", "--protocol", "http2", "run", "--token-file", file], ns, "cloudflared")
+    dns_server = None
     try:
         wait(lambda: "Not connected" in status()["error"], "its state", 60)
         assert not reaches(ns, "203.0.113.1", 7844) and not reaches(ns, "192.168.1.10"), "it gets out without a policy"
         if not reaches("fw", "10.255.77.1", 53):  # only another test starts dnsmasq
-            listen("fw", 53, "dns")
+            dns_server = listen("fw", 53, "dns")
             wait(lambda: reaches("fw", "10.255.77.1", 53), "a DNS server")
         assert reaches(ns, "10.255.77.1", 53), "no DNS"
         assert not reaches(ns, "10.255.77.1", 443), "the firewall itself"
@@ -705,6 +813,8 @@ def t_cloudflared():
         commit(lambda c: drop_tunnel(c, "cf0"))
     finally:
         p.terminate()
+        if dns_server:  # dnsmasq of later tests needs the port
+            dns_server.terminate(); dns_server.wait()
         sh(f"nsenter --net=/run/netns/fw {net} down")
     assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
 
@@ -839,34 +949,394 @@ def t_fast():
         offloaded(ns, "203.0.113.1")
 
 
+def generated(name):
+    return open(f"{tmp}/root/etc/ngfw/generated/{name}").read()
+
+
+def speed_mbit(client, *more):
+    spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    r = json.loads(sh(f"iperf3 -c 203.0.113.1 -t 4 -O 1 -J {' '.join(more)}", client, timeout=60).stdout)
+    return r["end"]["sum_received"]["bits_per_second"] / 1e6
+
+
+def t_shaping():
+    "shaping holds both directions at the set speed, and lets go again"
+    commit(lambda c: c.update(shaping=[{"interface": "wan0", "downloadMbit": 30, "uploadMbit": 10}]))
+    wait(lambda: "cake" in sh("tc qdisc show dev wan0", "fw").stdout, "the shaper")
+    time.sleep(1)
+    up, down = speed_mbit("lan"), speed_mbit("lan", "-R")
+    assert 7 < up < 10.5 and 22 < down < 31, f"up {up:.1f}, down {down:.1f} Mbit/s"
+    commit(lambda c: c.update(shaping=[]))
+    wait(lambda: "cake" not in sh("tc qdisc show dev wan0", "fw").stdout and "shp-" not in sh("ip link", "fw").stdout, "the end of shaping")
+    assert speed_mbit("lan") > 35, "still slow"
+
+
+MDNS = """
+import socket, struct, sys, time
+me, how = sys.argv[1], sys.argv[2]
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("", 5353)); s.settimeout(4)
+s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton("224.0.0.251") + socket.inet_aton(me))
+s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(me)); s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 0)
+q, a = b"\\0\\0\\0\\0-question", b"\\0\\0\\x84\\0-answer!!"
+if how == "device":
+    s.settimeout(15); print("ready", flush=True)
+    while True:
+        d, src = s.recvfrom(999)
+        # Answers go to the sender alone when it asks for that.
+        if d == q: s.sendto(a, src if "alone" in sys.argv else ("224.0.0.251", 5353))
+s.sendto(q, ("224.0.0.251", 5353))
+n = 0
+try:
+    while True:
+        if s.recvfrom(999)[0] == a: n += 1
+        s.settimeout(1)
+except TimeoutError: pass
+print("answers", n)
+"""
+
+
+def t_discovery():
+    "devices find each other across networks, but only where it is on"
+    ask = lambda: subprocess.run(["ip", "netns", "exec", "guest", sys.executable, "-c", MDNS, "192.168.20.10", "ask"], capture_output=True, text=True).stdout.strip()
+    for how in ([], ["alone"]):
+        dev = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c", MDNS, "192.168.1.10", "device", *how], stdout=subprocess.PIPE, text=True)
+        procs.append(dev)
+        dev.stdout.readline()
+        if not how:
+            assert ask() == "answers 0", "found without the setting"
+            commit(lambda c: c.update(mdns={"interfaces": ["lan0", "guest20"]}))
+            wait(lambda: ":5353" in sh("ss -lun", "fw").stdout, "the repeater")
+            time.sleep(0.5)
+        got = ask()
+        assert got == "answers 1", f"{got}, {how}"
+        dev.kill(); dev.wait()
+
+
+def t_television():
+    "multicast reaches a receiver that asks for it, when a policy allows it"
+    def f(c):
+        c["igmpProxy"] = {"upstream": "wan0", "downstream": ["lan0"]}
+        c["addresses"].append({"name": "television", "type": "static", "values": ["239.1.1.0/24"]})
+        c["policies"].append({"name": "television", "from": "outside", "to": "inside", "destinations": ["television"], "action": "allow"})
+    commit(f)
+    open(f"{tmp}/igmpproxy.conf", "w").write(generated("igmpproxy.conf"))
+    spawn(["igmpproxy", "-n", f"{tmp}/igmpproxy.conf"], "fw", "igmpproxy")
+    send = "import socket,time\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.setsockopt(0,33,8)\ns.setsockopt(0,32,socket.inet_aton('203.0.113.1'))\nwhile 1:\n for g in ('239.1.1.5','239.2.2.5'): s.sendto(b'tv',(g,5000))\n time.sleep(.1)"
+    spawn([sys.executable, "-c", send], "wan", "tv")
+    def watch(group):
+        code = f"import socket\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('',5000));s.settimeout(8)\ns.setsockopt(0,35,socket.inet_aton('{group}')+socket.inet_aton('192.168.1.10'))\nprint(s.recv(9).decode())"
+        return subprocess.run(["ip", "netns", "exec", "lan", sys.executable, "-c", code], capture_output=True, text=True).stdout.strip()
+    time.sleep(2)
+    assert watch("239.1.1.5") == "tv", sh("ip mroute", "fw").stdout or "no multicast route"
+    assert watch("239.2.2.5") == "", "a group that no policy allows"
+
+
+def dnsmasq(ns, conf, name):
+    open(f"{tmp}/{name}.conf", "w").write(conf.replace("/var/lib/ngfw/", f"{tmp}/") + "\nuser=root\n")
+    return spawn(["dnsmasq", "-k", f"--conf-file={tmp}/{name}.conf", f"--pid-file={tmp}/{name}.pid", "--log-facility=-"], ns, name)
+
+
+def lease(ns, dev, script="/bin/true"):
+    if os.path.exists(f"{tmp}/dhclient-{ns}.leases"):
+        os.remove(f"{tmp}/dhclient-{ns}.leases")
+    r = subprocess.run(["ip", "netns", "exec", ns, "timeout", "15", "dhclient", "-1", "-v", "-sf", script, "-lf", f"{tmp}/dhclient-{ns}.leases", "-pf", f"{tmp}/dhclient.pid", dev], capture_output=True, text=True)
+    sh(f"kill $(cat {tmp}/dhclient.pid)", check=False)
+    return r.stderr
+
+
+def t_relay():
+    "DHCP options are handed out, and a relay reaches a server in another network"
+    def options(c):
+        next(d for d in c["dhcp"] if d["interface"] == "guest20")["options"] = [{"code": "66", "value": "boot.example"}, {"code": "42", "value": "192.168.20.7,192.168.20.8"}, {"code": "252", "value": "http://x/wpad", "always": True}]
+    commit(options)
+    p = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+    script = f"{tmp}/dhcp-script"
+    open(script, "w").write(f"#!/bin/sh\nenv > {tmp}/dhcp-env\n"); os.chmod(script, 0o755)
+    try:
+        time.sleep(1)
+        assert "bound to 192.168.20.1" in lease("guest", "v20", script)
+        env = open(f"{tmp}/dhcp-env").read()
+        assert "new_ntp_servers=192.168.20.7 192.168.20.8" in env and "252" in env, env
+    finally:
+        p.terminate(); p.wait()
+    def relay(c):
+        c["dhcp"] = [d for d in c["dhcp"] if d["interface"] != "guest20"]
+        c["dhcpRelay"] = [{"interface": "guest20", "servers": ["192.168.1.10"]}]
+    commit(relay)
+    p = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+    q = dnsmasq("lan", "port=0\nbind-interfaces\ninterface=trunk\ndhcp-range=192.168.20.77,192.168.20.77,255.255.255.0,2m\ndhcp-leasefile=/var/lib/ngfw/other", "dhcp-server")
+    try:
+        time.sleep(1)
+        out = lease("guest", "v20")
+        assert "bound to 192.168.20.77" in out, out[-400:]
+    finally:
+        p.terminate(); q.terminate(); p.wait()
+
+
+DOT = """
+import socket, ssl, struct, sys, threading
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(sys.argv[1])
+l = socket.create_server(("0.0.0.0", 853))
+def serve(c):
+    try:
+        c = ctx.wrap_socket(c, server_side=True)
+        while True:
+            n = c.recv(2)
+            if len(n) < 2: return
+            q = c.recv(struct.unpack("!H", n)[0])
+            end = q.index(b"\\0", 12) + 5
+            typ = struct.unpack("!H", q[end-4:end-2])[0]
+            ans = b"\\xc0\\x0c\\0\\x01\\0\\x01\\0\\0\\0\\x3c\\0\\x04\\x5d\\xb8\\xd7\\x0e" if typ == 1 else b""
+            r = q[:2] + b"\\x81\\x80\\0\\x01" + (b"\\0\\x01" if ans else b"\\0\\0") + b"\\0\\0\\0\\0" + q[12:end] + ans
+            c.sendall(struct.pack("!H", len(r)) + r)
+    except Exception as e: print(e, flush=True)
+while True: threading.Thread(target=serve, args=(l.accept()[0],), daemon=True).start()
+"""
+
+
+def t_encrypted_dns():
+    "names are asked over TLS, a wrong certificate is refused, and a chosen domain goes elsewhere"
+    sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout {tmp}/dot.key -out {tmp}/dot.crt -days 2 -subj /CN=dns.test -addext subjectAltName=DNS:dns.test")
+    open(f"{tmp}/dot.pem", "w").write(open(f"{tmp}/dot.crt").read() + open(f"{tmp}/dot.key").read())
+    spawn([sys.executable, "-c", DOT, f"{tmp}/dot.pem"], "wan", "dot")
+    other = dnsmasq("lan", "no-resolv\nbind-interfaces\ninterface=trunk\nno-hosts\naddress=/corp.example/192.168.1.99", "corp-dns")
+    ask = lambda n: sh(f"dig +short +time=3 +tries=1 @192.168.1.1 {n}", "lan", check=False).stdout.strip()
+    try:
+        for name, want in (("dns.test", "93.184.215.14"), ("other.test", "")):
+            def f(c):
+                c["dns"]["encryptedForwarders"] = [{"name": name, "addresses": ["203.0.113.1"]}]
+                c["dns"]["domains"] = [{"name": "corp.example", "servers": ["192.168.1.10"]}]
+                c["dns"]["forwarders"] = ["203.0.113.1"]
+            commit(f)
+            conf = generated("unbound.conf").replace("/etc/ssl/certs/ca-certificates.crt", f"{tmp}/dot.crt")
+            open(f"{tmp}/unbound.conf", "w").write(conf)
+            u = spawn(["unbound", "-d", "-p", "-c", f"{tmp}/unbound.conf"], "fw", "unbound")
+            d = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+            try:
+                wait(lambda: ask("www.corp.example") == "192.168.1.99", "the chosen server")
+                got = ask("www.example.net")
+                assert got == want or (want == "" and "93.184" not in got), f"{name}: {got}"
+            finally:
+                u.terminate(); d.terminate(); u.wait(); d.wait()
+    finally:
+        other.terminate()
+
+
+def t_alerts():
+    "an alert reaches a webhook, also when that was away for a while"
+    commit(lambda c: c.update(alerts=[{"name": "phone", "type": "webhook", "url": "http://203.0.113.1:8222/hook", "events": ["commit"]}]))
+    commit(lambda c: c["system"].update(hostname="renamed"), comment="new name")
+    wait(lambda: any(e.get("error") for e in api("GET", "/status/alerts")), "the first try", 20)
+    code = "import http.server as h\nclass H(h.BaseHTTPRequestHandler):\n def do_POST(s): print(s.path, s.rfile.read(int(s.headers['content-length'])).decode(), flush=True); s.send_response(200); s.end_headers()\nh.HTTPServer(('',8222),H).serve_forever()"
+    spawn([sys.executable, "-c", code], "wan", "webhook")
+    said = lambda: open(f"{tmp}/webhook.log").read()
+    wait(lambda: "/hook" in said() and "new name" in said(), "the message", 45)
+    assert not any(e.get("error") for e in api("GET", "/status/alerts") if "new name" in e["message"])
+    commit(lambda c: c.update(alerts=[]))
+
+
+def t_tools():
+    "the troubleshooting tools show what really happens"
+    ask = lambda **q: api("POST", "/tools/policy-test", q)
+    for ns, src, dst, port in [("lan", "192.168.1.10", "203.0.113.1", 80), ("lan", "192.168.1.10", "198.51.100.8", 80), ("guest", "192.168.20.10", "203.0.113.1", 80),
+                               ("guest", "192.168.20.10", "192.168.1.10", 80), ("lan", "192.168.1.10", "192.168.1.1", 443), ("guest", "192.168.20.10", "192.168.20.1", 443),
+                               ("wan", "203.0.113.1", "203.0.113.2", 443), ("wan", "203.0.113.1", "192.168.1.10", 80), ("lan", "2001:db8:2::10", "2001:db8:1::1", 80)]:
+        said = ask(source=src, destination=dst, protocol="tcp", port=port)
+        assert (said["action"] == "allow") == reaches(ns, dst, port, timeout=1), f"{src} to {dst}: {said}"
+    # The answer follows the user of the device, like the rules do.
+    mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+    def user(c):
+        c["users"].append({"name": "tester"})
+        c["devices"] = [{"name": "tested", "user": "tester", "macs": [mac]}]
+        c["policies"][:0] = [{"name": "by-user", "from": "inside", "to": "guest", "users": ["tester"], "action": "allow"}]
+    def other(c): c["devices"][0]["macs"] = ["02:00:00:00:00:98"]
+    for change, want in ((user, True), (other, False)):
+        commit(change)
+        said = ask(source="192.168.1.10", destination="192.168.20.10", protocol="tcp", port=80)
+        assert (said["action"] == "allow") == want == reaches("lan", "192.168.20.10"), said
+    def undo(c):
+        c["policies"], c["devices"] = [p for p in c["policies"] if p["name"] != "by-user"], []
+        c["users"] = [u for u in c["users"] if u["name"] != "tester"]
+    commit(undo)
+    s = subprocess.Popen(["ip", "netns", "exec", "wan", "iperf3", "-s", "-1", "-p", "5201"], stdout=subprocess.DEVNULL); procs.append(s)
+    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "40", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
+    try:
+        d = {}
+        def measured():
+            d.update({x["address"]: x for x in api("GET", "/status/traffic")})
+            return 6e6 < d.get("192.168.1.10", {}).get("sendBitsPerSecond", 0) < 11e6
+        wait(measured, "the traffic of a device", 25)
+        assert "203.0.113.1" not in d, d
+        l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
+        assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
+        # On the fast path, packets are hidden on a VLAN but not in a recording.
+        for iface in ("wan0", "lan0"):
+            h = Unix("ngfw")
+            h.request("GET", f"/api/v1/tools/capture?interface={iface}&port=5201&packets=20&seconds=5&format=text")
+            r = h.getresponse()
+            assert r.status == 200 and r.read().decode().count("5201") >= 20, iface
+    finally:
+        for p in (c, s):
+            p.kill(); p.wait()
+
+
+def t_capture_vlan():
+    "a recording on a VLAN sees connections of the fast path, which then return to it"
+    commit(lambda c: c["policies"].insert(0, {"name": "guest-speed", "from": "guest", "to": "outside", "action": "allow"}))
+    s = spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
+    wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+    p = spawn(["iperf3", "-c", "203.0.113.1", "-t", "15", "-b", "20M"], "guest", "iperf-client")
+    offload = lambda: "OFFLOAD" in sh("conntrack -L -p tcp --dport 5201", "fw").stdout
+    wait(offload, "the fast path")
+    count = lambda: int(sh("cat /sys/class/net/guest20/statistics/rx_packets", "fw").stdout)
+    h = Unix("ngfw")
+    h.request("GET", "/api/v1/tools/capture?interface=guest20&port=5201&packets=200&seconds=5")
+    data = h.getresponse().read()
+    assert data[:4] in (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4") and len(data) > 200 * 60, len(data)
+    time.sleep(1.5)
+    a = count(); time.sleep(1); b = count()
+    assert b - a < 50, f"{b - a} packets a second still take the slow way"
+    assert p.wait() == 0
+    # A port that is shaped during a recording does not return to the fast path.
+    r = threading.Thread(target=lambda: api_text("/tools/capture?interface=guest20&port=9&seconds=6&format=text"))
+    r.start()
+    wait(lambda: "devices" not in sh("nft list flowtables", "fw").stdout, "the recording")
+    commit(lambda c: c.update(shaping=[{"interface": "wan0", "downloadMbit": 30, "uploadMbit": 10}]))
+    r.join()
+    on = sh("nft list flowtables", "fw").stdout
+    assert "lan0" in on and "wan0" not in on, on
+    commit(lambda c: c.update(shaping=[]))
+
+
+def run_networkd():
+    # Without udev in a namespace, networkd only starts with a read-only /sys.
+    os.makedirs(f"{tmp}/root/etc/systemd/network", exist_ok=True)
+    return spawn(["unshare", "-m", "sh", "-c", "mount -o remount,bind,ro /sys && mkdir -p /run/systemd/netif/links /run/systemd/netif/leases /run/systemd/netif/lldp /etc/systemd/network; "
+                  f"chown -R systemd-network /run/systemd/netif; mount --bind {tmp}/root/etc/systemd/network /etc/systemd/network; SYSTEMD_LOG_LEVEL=debug exec /lib/systemd/systemd-networkd"], "fw", "networkd")
+
+
+pppd = None
+
+
+def dial(change):
+    """Commits change and connects the PPPoE interface dsl of the firewall."""
+    global pppd
+    if not pppd:
+        sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
+        sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
+        os.makedirs("/etc/ppp", exist_ok=True)
+        open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
+        open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
+        spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
+        def add(c):
+            c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
+                                {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
+            next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("dsl")
+        commit(add)
+    else:
+        pppd.terminate(); pppd.wait()
+        wait(lambda: "ppp" not in sh("ip link", "wan").stdout, "the end of the old connection", 40)
+    if change:
+        commit(change)
+    os.makedirs("/etc/ppp/peers", exist_ok=True)
+    shutil.copy(f"{tmp}/root/etc/ppp/peers/ngfw-dsl", "/etc/ppp/peers/ngfw-dsl")
+    sh("ip route del default", "fw", check=False)
+    pppd = spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+    wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
+    sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
+    wait(lambda: pings("lan", "100.64.0.1"), "traffic")
+
+
 def t_pppoe():
     "an internet connection over PPPoE passes traffic on the fast path"
-    sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
-    sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
-    os.makedirs("/etc/ppp", exist_ok=True)
-    secret = '"me@isp" * "p\\"a ss" *\n'
-    open("/etc/ppp/chap-secrets", "a").write(secret)
-    open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n")
-    spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
+    dial(None)
+    offloaded("lan", "100.64.0.1")
+
+
+PD = """
+import socket, struct, sys
+s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.setsockopt(socket.SOL_SOCKET, 25, sys.argv[1].encode()); s.bind(("::", 547))
+s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_JOIN_GROUP, socket.inet_pton(socket.AF_INET6, "ff02::1:2") + struct.pack("@I", socket.if_nametoindex(sys.argv[1])))
+opt = lambda c, d: struct.pack("!HH", c, len(d)) + d
+while True:
+    d, src = s.recvfrom(2000)
+    o, i = {}, 4
+    while i + 4 <= len(d):
+        c, n = struct.unpack("!HH", d[i:i+4]); o[c] = d[i+4:i+4+n]; i += 4 + n
+    print(d[0], sorted(o), flush=True)
+    if d[0] not in (1, 3, 5, 6) or 25 not in o: continue
+    size = o[25][12 + 4 + 8] if len(o[25]) > 24 else 56
+    pd = o[25][:4] + struct.pack("!II", 100, 160) + opt(26, struct.pack("!IIB", 200, 400, size) + socket.inet_pton(socket.AF_INET6, "2001:db8:aa00::"))
+    r = bytes([2 if d[0] == 1 else 7]) + d[1:4] + opt(1, o[1]) + opt(2, b"\\0\\x03\\0\\x01abcdef") + opt(25, pd)
+    if 3 in o: r += opt(3, o[3][:12] + opt(13, struct.pack("!H", 2)))
+    s.sendto(r, src)
+"""
+
+
+def t_prefix():
+    "an IPv6 prefix from a PPPoE provider reaches the VLANs, and devices use it"
     def f(c):
-        c["interfaces"] += [{"name": "isp0", "type": "ethernet", "mode": "none"},
-                            {"name": "dsl", "type": "pppoe", "parent": "isp0", "mode": "none", "username": "me@isp", "password": 'p"a ss'}]
-        next(z for z in c["zones"] if z["name"] == "outside")["interfaces"].append("dsl")
-    commit(f)
-    os.makedirs("/etc/ppp/peers", exist_ok=True)
-    peer = "/etc/ppp/peers/ngfw-dsl"
-    shutil.copy(f"{tmp}/root{peer}", peer)
-    sh("ip route del default", "fw")
-    spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+        i = {x["name"]: x for x in c["interfaces"]}
+        i["dsl"].update(requestPrefix=56)
+        i["lan0"].update(addresses=["192.168.1.1/24"], prefixFrom="dsl")
+        i["guest20"].update(prefixFrom="dsl")
+    d = edit(f)
+    assert not d["problems"], d["problems"]
+    dial(f)
+    server = spawn([sys.executable, "-c", PD, "ppp0"], "wan", "pd-server")
+    n = run_networkd()
+    dns = None
     try:
-        wait(lambda: "100.64.0.1" in sh("ip addr show dsl", "fw", check=False).stdout, "PPPoE", 30)
-        sh("ip route add 198.51.100.0/24 dev dsl", "fw", check=False)
-        wait(lambda: pings("lan", "100.64.0.1"), "traffic")
-        offloaded("lan", "100.64.0.1")
+        wait(lambda: "2001:db8:aa00:14::1" in sh("ip -6 addr show guest20", "fw").stdout, "the network of the VLAN", 40)
+        assert "2001:db8:aa00::1" in sh("ip -6 addr show lan0", "fw").stdout, "the network of the port"
+        assert "inet 100.64.0." in sh("ip addr show dsl", "fw").stdout, "networkd removed the IPv4 address"
+        dns = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+        sh("sysctl -qw net.ipv6.conf.v20.accept_ra=2 net.ipv6.conf.v20.autoconf=1 net.ipv6.conf.v20.forwarding=0", "guest")
+        for x in ("ip link set v20 down", "ip link set v20 up", "ip route replace default via 192.168.20.1"):
+            sh(x, "guest")
+        wait(lambda: "2001:db8:aa00:14:" in sh("ip -6 addr show v20", "guest").stdout, "an address on the device", 30)
+        sh("ip -6 addr add 2001:db8:ff::1/128 dev lo", "wan")
+        sh("ip -6 route add 2001:db8:aa00::/56 dev ppp0", "wan")
+        try:
+            wait(lambda: pings("guest", "2001:db8:ff::1") or reaches("guest", "2001:db8:ff::1", 80, timeout=1), "IPv6 traffic", 15)
+        except RuntimeError:
+            for ns in ("guest", "fw", "wan"):
+                print("----", ns, sh(f"ip -6 -o addr; ip netns exec {ns} ip -6 route", ns, check=False).stdout, flush=True)
+            raise
+        assert not reaches("wan", sh("ip -6 -o addr show v20 scope global", "guest").stdout.split()[3].split("/")[0], 80, timeout=1), "open from outside"
     finally:
-        os.remove(peer)
-        s = open("/etc/ppp/chap-secrets").read().replace(secret, "")
-        open("/etc/ppp/chap-secrets", "w").write(s)
+        for p in (n, server, dns):
+            if p:
+                p.terminate()
+
+
+def t_bond():
+    "two ports joined with LACP carry a network and a VLAN, and survive the loss of one"
+    for k in (1, 2):
+        sh(f"ip link add trunk{k} netns fw type veth peer name bp{k} netns lan")
+    sh("ip link add sw type bond mode 802.3ad miimon 100 lacp_rate fast", "lan")
+    for k in (1, 2):
+        sh(f"ip link set bp{k} down; ip netns exec lan ip link set bp{k} master sw", "lan")
+    sh("ip link set sw up; ip netns exec lan ip addr add 192.168.50.10/24 dev sw; ip netns exec lan ip link add link sw name sw60 type vlan id 60; ip netns exec lan ip link set sw60 up; ip netns exec lan ip addr add 192.168.60.10/24 dev sw60", "lan")
+    def f(c):
+        c["interfaces"] += [{"name": f"trunk{k}", "type": "ethernet", "mode": "none"} for k in (1, 2)]
+        c["interfaces"] += [{"name": "agg", "type": "bond", "members": ["trunk1", "trunk2"], "mode": "static", "addresses": ["192.168.50.1/24"]},
+                            {"name": "agg60", "type": "vlan", "parent": "agg", "vlanId": 60, "mode": "static", "addresses": ["192.168.60.1/24"]}]
+        c["zones"].append({"name": "servers", "interfaces": ["agg", "agg60"], "access": ["ping"]})
+    commit(f)
+    n = run_networkd()
+    try:
+        wait(lambda: pings("lan", "192.168.50.1") and pings("lan", "192.168.60.1"), "traffic on the bond", 40)
+        state = sh("cat /proc/net/bonding/agg", "fw").stdout
+        assert "802.3ad" in state and "Number of ports: 2" in state, state
+        sh("ip link set bp1 down", "lan")
+        wait(lambda: pings("lan", "192.168.50.1") and pings("lan", "192.168.60.1"), "traffic on the other port", 10)
+    finally:
+        n.terminate()
 
 
 def fetch(ns, url, host, connect, headers={}):
@@ -1058,7 +1528,7 @@ try:
     for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
         if only and t is not t_basic and name[2:] not in only:
             continue
-        lacks = "flow table" if t in (t_fast, t_pppoe) and not fast else "PPPoE" if t is t_pppoe and not os.path.exists("/dev/ppp") else ""
+        lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
@@ -1073,7 +1543,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "dnsmasq", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
