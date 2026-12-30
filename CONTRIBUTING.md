@@ -79,6 +79,26 @@ never part of the configuration. Add a `show` command in `internal/cli`.
 Lists use `CollectionPage`, see `collections.tsx`. Add the page to `main.tsx`.
 Write labels for someone who is not a network engineer.
 
+The look is the Azrty Design System, in the Operate colour, dark unless the user
+chooses light. Pages get it from the shared parts and never import `src/azrty`:
+
+- `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Notice`, `Tag`,
+  `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
+  is for what cannot be undone.
+- `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input or
+  select of your own gets `className="field"`.
+- `index.css`: the only colours. Text: `text-ink`, `text-ink-2`, `text-soft`,
+  `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
+  Status: `text-good`, `text-warn`, `text-bad`, always together with a word.
+
+Do not write colour values, fonts or `dark:` variants in a page. Icons come from
+`lucide-react`. Names and addresses as the system writes them use `font-mono` or
+`<Tag mono>`. Labels are in sentence case, buttons start with a verb, numbers
+have a unit, and an unknown value is "—", not 0. If a part is missing, add it to
+`ui.tsx`. The interface must work without internet, so load nothing from outside.
+
+Look at the page in both themes and at 390 pixels wide.
+
 ## 6. Tests
 
 - Unit tests for checks and generated files, next to the code.

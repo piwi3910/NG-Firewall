@@ -1,6 +1,6 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Boxes, Cable, Clock, LogOut, Network, Plug, Route as RouteIcon, Settings, Shield, Tags } from "lucide-react";
-import { StrictMode } from "react";
+import { Activity, ArrowLeftRight, Boxes, Cable, Clock, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Sun, Tags, X } from "lucide-react";
+import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
 import { ApiError, client, take, useSession, useStatus } from "./api";
@@ -11,7 +11,8 @@ import { History } from "./pages/history";
 import { Overview } from "./pages/overview";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
-import { Button, PageHead } from "./ui";
+import { applyTheme, useTheme } from "./theme";
+import { IconButton, PageHead } from "./ui";
 
 const menu = [
   { to: "/", label: "Overview", icon: Activity, page: <Overview /> },
@@ -34,37 +35,55 @@ function Shell({ user }: { user: string }) {
     await take(client.DELETE("/session")).catch(() => {});
     cache.clear();
   };
+  const { theme, toggle } = useTheme();
+  const [open, setOpen] = useState(false); // the menu, on a small screen
+  const name = status.data?.hostname ?? "NG Firewall";
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[14rem_1fr]">
-      <nav aria-label="Main" className="border-line bg-panel max-md:border-b md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:border-r">
-        <div className="flex items-center gap-2.5 px-4 py-4">
-          <img src="/icon.svg" alt="" className="size-7" />
-          <span className="truncate font-semibold">{status.data?.hostname ?? "NG Firewall"}</span>
+    <div className="min-h-dvh md:grid md:grid-cols-[var(--az-sidebar-w)_minmax(0,1fr)]">
+      <aside className="az-sidebar max-md:h-auto max-md:w-full max-md:border-r-0 max-md:border-b max-md:px-4 max-md:py-3 md:sticky md:top-0 md:h-dvh md:overflow-y-auto">
+        <div className="az-sidebar__brand flex items-center gap-3">
+          <img src="/icon.svg" alt="" className="size-8" />
+          <span className="min-w-0 flex-1 truncate text-base font-semibold" title={name}>
+            {name}
+          </span>
+          <IconButton label={open ? "Close the menu" : "Open the menu"} aria-expanded={open} aria-controls="menu" className="md:hidden" onClick={() => setOpen(!open)}>
+            {open ? <X size={18} /> : <Menu size={18} />}
+          </IconButton>
         </div>
-        <ul className="flex gap-1 px-2 max-md:overflow-x-auto max-md:pb-2 md:flex-1 md:flex-col md:gap-0.5">
-          {menu.map((m) => (
-            <li key={m.to}>
-              {m.group && <p className="mt-4 mb-1 px-3 text-xs text-soft max-md:hidden">{m.group}</p>}
-              <NavLink
-                to={m.to}
-                end={m.to === "/"}
-                className={({ isActive }) => `flex min-h-9 items-center gap-2.5 rounded-md px-3 whitespace-nowrap ${isActive ? "bg-raised font-semibold text-accent" : "hover:bg-raised"}`}
-              >
-                <m.icon size={16} /> {m.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-        <div className="flex items-center justify-between border-line px-4 py-2 md:border-t">
-          <span className="text-soft">{user}</span>
-          <Button look="quiet" onClick={leave}>
-            <LogOut size={16} /> Sign out
-          </Button>
+        <div id="menu" className={`md:flex md:flex-1 md:flex-col ${open ? "" : "max-md:hidden"}`}>
+          <nav aria-label="Main" className="mt-7 max-md:mt-3">
+            <ul className="az-nav">
+              {menu.map((m) => (
+                <li key={m.to}>
+                  {m.group && <p className="az-eyebrow mt-5 mb-2 px-3.5">{m.group}</p>}
+                  <NavLink to={m.to} end={m.to === "/"} onClick={() => setOpen(false)} className={({ isActive }) => `az-nav__item hover:no-underline ${isActive ? "az-nav__item--active" : ""}`}>
+                    <m.icon size={17} aria-hidden /> {m.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="az-sidebar__foot pt-6">
+            <div className="az-profile">
+              <span className="az-avatar" aria-hidden>
+                {user.slice(0, 2).toUpperCase()}
+              </span>
+              <span className="az-profile__meta">
+                <b title={user}>{user}</b>
+              </span>
+              <IconButton label={theme === "dark" ? "Use light colours" : "Use dark colours"} onClick={toggle}>
+                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+              </IconButton>
+              <IconButton label="Sign out" onClick={leave}>
+                <LogOut size={15} />
+              </IconButton>
+            </div>
+          </div>
         </div>
-      </nav>
+      </aside>
       <div className="min-w-0">
         <CommitBar />
-        <main className="mx-auto max-w-7xl p-5 md:p-8">
+        <main className="mx-auto max-w-[var(--az-content-max)] p-5 md:p-9">
           <Pages>
             {menu.map((m) => (
               <Route key={m.to} path={m.to} element={m.page} />
@@ -93,6 +112,8 @@ const cache: QueryClient = new QueryClient({
     },
   }),
 });
+
+applyTheme();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
