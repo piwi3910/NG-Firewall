@@ -2,12 +2,13 @@ name: Build
 on:
   push:
     branches: [main] # every other branch is built through its pull request
+    tags: ['[0-9]*'] # such as 0.2.0, published as the release that firewalls find
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 env:
-  VERSION: 0.1.0~build${{ github.run_number }}
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('0.1.0~build{0}', github.run_number) }}
 
 jobs:
   check:
@@ -140,3 +141,20 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }
+
+  # Firewalls look for the file without a version in its name.
+  release:
+    if: github.ref_type == 'tag'
+    needs: [check, traffic, operator, iso]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNED: ${{ secrets.UPDATE_KEY != '' }}
+    steps:
+      - run: '"$SIGNED" || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }'
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'ng-firewall-*', merge-multiple: true, path: files }
+      - run: |
+          for arch in amd64 arm64; do cp files/ng-firewall-*-"$arch".update "files/ng-firewall-$arch.update"; done
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes files/*.iso files/*.iso.sha256 files/ng-firewall-amd64.update files/ng-firewall-arm64.update

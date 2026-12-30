@@ -435,7 +435,8 @@ A slow machine can get more time: write the seconds for a trial to
 `/etc/ngfw/trial-seconds`. Kernel arguments go in `/etc/ngfw/cmdline`, followed by
 `/usr/lib/ngfw/ngfw-update entry`.
 
-Builds from `main` are signed with the repository secret `UPDATE_KEY`, made with
+Pushing a tag such as `0.2.0` publishes a release, once all tests passed. Releases
+and builds from `main` are signed with the repository secret `UPDATE_KEY`, made with
 `ngfw-update key`. A firewall accepts the key of the build it was installed from, so
 losing that key means installing from an ISO again. Other builds use a key that
 nobody keeps.
