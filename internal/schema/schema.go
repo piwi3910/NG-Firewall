@@ -157,3 +157,42 @@ func children(s, schemas *yaml.Node) []*Node {
 	}
 	return out
 }
+
+// Secrets changes every secret in the configuration t, given as generic JSON,
+// with f. path has command line words and entry names.
+func Secrets(t map[string]any, f func(path []string, value string) (string, error)) error {
+	return secrets(Root, t, nil, f)
+}
+
+func secrets(n *Node, at map[string]any, path []string, f func([]string, string) (string, error)) error {
+	for _, c := range n.Children {
+		here := append(slices.Clone(path), c.Name)
+		switch v := at[c.JSON].(type) {
+		case map[string]any:
+			if err := secrets(c, v, here, f); err != nil {
+				return err
+			}
+		case []any:
+			for i, e := range v {
+				if m, ok := e.(map[string]any); ok {
+					if err := secrets(c, m, append(slices.Clone(here), fmt.Sprint(m[c.Key])), f); err != nil {
+						return err
+					}
+				} else if s, ok := e.(string); ok && c.Secret && s != "" {
+					var err error
+					if v[i], err = f(here, s); err != nil {
+						return err
+					}
+				}
+			}
+		case string:
+			if c.Secret && v != "" {
+				var err error
+				if at[c.JSON], err = f(here, v); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}

@@ -57,6 +57,8 @@ in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall
 
 ## Development
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
+
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
 dnsmasq, iperf3, conntrack, dhclient, dig, pppd and pppoe-server.
 

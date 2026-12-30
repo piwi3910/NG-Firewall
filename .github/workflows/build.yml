@@ -28,26 +28,24 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
 
+  # Real traffic on the kernel and tools of Debian 13, in a virtual machine.
   traffic:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q dnsmasq-base iperf3 conntrack isc-dhcp-client dnsutils ppp pppoe netcat-openbsd
-          # Only some kernels keep these modules in a package of their own.
-          sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" || true
-          for m in nf_flow_table nf_flow_table_inet nft_flow_offload pppoe 8021q; do sudo modprobe $m || echo "no module $m"; done
       - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
-      - run: sudo python3 test/e2e/run.py --ngfwd build/ngfwd --require-all
+      - run: |
+          sudo chmod 666 /dev/kvm
+          docker build -q -t ngfw-test test/e2e
+      - run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --require-all
       - name: Speed, as a comparison only because everything shares one machine
+        if: "!cancelled()"
         shell: bash
         run: |
-          sudo apt-get install -y -q suricata suricata-update
-          sudo suricata-update --no-test --no-reload >/dev/null
-          sudo python3 test/e2e/run.py --ngfwd build/ngfwd --speed | tee speed.md
+          set -o pipefail
+          docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --speed | tee speed.md
           grep '^|' speed.md >> "$GITHUB_STEP_SUMMARY"
 
   iso:
@@ -56,8 +54,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: amd64, os: ubuntu-24.04, firmware: "qemu-system-x86 ovmf", minutes: 30, quiet: 4 }
-          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 100, quiet: 20 }
+          - { arch: amd64, os: ubuntu-24.04, firmware: "qemu-system-x86 ovmf", minutes: 12, quiet: 3 }
+          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 70, quiet: 15 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 170
     steps:
@@ -87,6 +85,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils
           sudo python3 test/iso/run.py build/*.iso --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
+      - name: Console of the virtual machine
+        if: failure() || cancelled()
+        run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }

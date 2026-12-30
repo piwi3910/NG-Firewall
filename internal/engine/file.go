@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -32,7 +34,7 @@ func (e *Engine) writeFile(c model.Config) error {
 	if err != nil {
 		return err
 	}
-	if err := conf.Secrets(t, func(_, v string) (string, error) { return e.key.Seal(v), nil }); err != nil {
+	if err := schema.Secrets(t, func(_ []string, v string) (string, error) { return e.key.Seal(v), nil }); err != nil {
 		return err
 	}
 	text, err := conf.Block(t, nil)
@@ -66,10 +68,10 @@ func (e *Engine) readFile() (model.Config, error) {
 
 // fromTree also opens sealed secrets.
 func (e *Engine) fromTree(t conf.Tree) (model.Config, error) {
-	err := conf.Secrets(t, func(where, v string) (string, error) {
+	err := schema.Secrets(t, func(path []string, v string) (string, error) {
 		s, err := e.key.Open(v)
 		if err != nil {
-			return "", fmt.Errorf("%s %w", where, err)
+			return "", fmt.Errorf("%s %w", strings.Join(path, " "), err)
 		}
 		return s, nil
 	})

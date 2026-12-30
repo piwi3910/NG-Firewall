@@ -5,6 +5,7 @@ package model
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
@@ -86,24 +87,29 @@ func Normalize(c *Config) {
 
 // MaskSecrets hides stored secrets.
 func MaskSecrets(c Config) Config {
-	return withSecrets(c, nil, func(string, string) string { return SecretMask })
+	return withSecrets(c, func([]string, string) string { return SecretMask })
 }
 
 // RestoreSecrets puts the secrets of old back where c only has the mask. A
-// mask without an old secret is dropped.
+// mask without a stored secret becomes empty.
 func RestoreSecrets(c *Config, old Config) {
-	*c = withSecrets(*c, toMap(old), func(now, before string) string {
-		if now == SecretMask {
-			return before
+	stored := map[string]string{}
+	withSecrets(old, func(path []string, v string) string {
+		stored[strings.Join(path, "\x00")] = v
+		return v
+	})
+	*c = withSecrets(*c, func(path []string, v string) string {
+		if v == SecretMask {
+			return stored[strings.Join(path, "\x00")]
 		}
-		return now
+		return v
 	})
 }
 
-// withSecrets passes every secret of c, and its value in old, through f.
-func withSecrets(c Config, old map[string]any, f func(now, before string) string) Config {
+// withSecrets returns a copy of c with every secret changed by f.
+func withSecrets(c Config, f func(path []string, v string) string) Config {
 	m := toMap(c)
-	mapSecrets(schema.Root, m, old, f)
+	_ = schema.Secrets(m, func(path []string, v string) (string, error) { return f(path, v), nil })
 	b, err := json.Marshal(m)
 	if err != nil {
 		panic(err)
@@ -112,35 +118,7 @@ func withSecrets(c Config, old map[string]any, f func(now, before string) string
 	if err := json.Unmarshal(b, &out); err != nil {
 		panic(err)
 	}
-	Normalize(&out)
 	return out
-}
-
-func mapSecrets(n *schema.Node, now, old map[string]any, f func(now, before string) string) {
-	for _, c := range n.Children {
-		switch c.Kind {
-		case schema.Object:
-			if m, ok := now[c.JSON].(map[string]any); ok {
-				o, _ := old[c.JSON].(map[string]any)
-				mapSecrets(c, m, o, f)
-			}
-		case schema.Collection:
-			before := entries(c, old[c.JSON])
-			for _, e := range entries(c, now[c.JSON]) {
-				o, _ := find(before, e.key)
-				mapSecrets(c, e.value, o, f)
-			}
-		case schema.Leaf:
-			if s, _ := now[c.JSON].(string); c.Secret && s != "" {
-				before, _ := old[c.JSON].(string)
-				if s = f(s, before); s == "" {
-					delete(now, c.JSON)
-				} else {
-					now[c.JSON] = s
-				}
-			}
-		}
-	}
 }
 
 // Diff lists what changed from a to b.

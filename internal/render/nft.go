@@ -197,6 +197,11 @@ func (n *nft) input(zones map[string]api.Zone) {
 	if len(servers) > 0 {
 		n.line("    iifname %s udp dport 67 accept", quoted(servers))
 	}
+	for _, f := range inputRules {
+		for _, l := range f(n.c) {
+			n.line("    %s", l)
+		}
+	}
 	for _, z := range n.c.Zones {
 		if _, ok := zones[z.Name]; ok && z.Access != nil && len(*z.Access) > 0 {
 			n.line("    iifname %s jump access_%s", quoted(z.Interfaces), z.Name)

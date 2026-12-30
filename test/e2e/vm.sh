@@ -1,0 +1,26 @@
+#!/bin/bash
+# Runs run.py in a virtual machine with the newest installed kernel, for
+# machines whose own kernel lacks what the firewall needs.
+#   test/e2e/vm.sh [options of run.py]
+set -euo pipefail
+dir=$(cd "$(dirname "$0")/../.." && pwd)
+kernel=${KERNEL:-$(basename "$(find /lib/modules -mindepth 1 -maxdepth 1 -name '*[0-9]*' | sort -V | tail -1)")}
+work=$(mktemp -d "$dir/build/vm.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cat >"$work/inside" <<INSIDE
+#!/bin/bash
+mount -t tmpfs tmpfs /run; mkdir -p /run/netns
+for m in nf_flow_table nf_flow_table_inet nft_flow_offload ppp_generic pppoe veth 8021q nf_conntrack nft_ct nft_fib_inet nft_reject_inet nft_masq nft_queue nfnetlink_queue; do modprobe \$m || echo "no module \$m"; done
+[ -e /dev/ppp ] || mknod /dev/ppp c 108 0
+# The test adds a PPPoE account. It must not reach the machine around.
+cp -a /etc/ppp /tmp/ppp && mount --bind /tmp/ppp /etc/ppp
+mkdir -p /tmp/log && mount --bind /tmp/log /var/log
+cd "$dir" && python3 test/e2e/run.py --ngfwd "$dir/build/ngfwd" $*
+echo "\$?" >"$work/code"
+INSIDE
+chmod +x "$work/inside"
+kvm=(); [ -w /dev/kvm ] || kvm=(--disable-kvm)
+uname -r; echo "testing on $kernel"
+# virtme-ng needs a terminal.
+script -qec "vng -r $kernel ${kvm[*]} --cpus $(nproc) --memory 4G --user root --rw --exec '$work/inside'" /dev/null | tr -d '\r'
+exit "$(cat "$work/code" 2>/dev/null || echo 1)"
