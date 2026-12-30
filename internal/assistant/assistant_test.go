@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,9 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
+
+	apispec "github.com/piwi3910/NG-Firewall/api"
 )
 
 type nothing struct{}
@@ -452,5 +456,74 @@ func TestClean(t *testing.T) {
 	}
 	if s := "Failed password for root from 1.2.3.4 port 22"; c.clean(s) != s {
 		t.Errorf("%q became %q", s, c.clean(s))
+	}
+}
+
+// Every secret property of the API file is hidden, also one that a later
+// feature adds.
+func TestEverySecretOfTheAPIFile(t *testing.T) {
+	var secrets []string
+	var fill func(n *schema.Node, path string) map[string]any
+	fill = func(n *schema.Node, path string) map[string]any {
+		out := map[string]any{}
+		for _, c := range n.Children {
+			here := path + "." + c.JSON
+			var v any
+			switch {
+			case c.Secret:
+				s := fmt.Sprintf(`Zq"%d\%s`, len(secrets), here)
+				secrets = append(secrets, s)
+				v = s
+				if c.Kind == schema.List {
+					v = []any{s}
+				}
+			case c.Kind == schema.Object:
+				v = fill(c, here)
+			case c.Kind == schema.Collection:
+				e := fill(c, here)
+				if k := c.ByJSON(c.Key); k != nil && k.Type == "string" {
+					e[c.Key] = "entry"
+				}
+				v = []any{e}
+			default:
+				continue
+			}
+			out[c.JSON] = v
+		}
+		return out
+	}
+	b, err := json.Marshal(fill(schema.Root, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c model.Config
+	if err := json.Unmarshal(b, &c); err != nil {
+		t.Fatal(err)
+	}
+
+	// A secret outside the configuration is one that nothing here can know.
+	if n := strings.Count(string(apispec.YAML), "format: password"); n == 0 || n > len(secrets) {
+		t.Fatalf("the API file has %d secrets and the configuration %d", n, len(secrets))
+	}
+	shown, err := commands(c, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := strings.Join(shown, "\n")
+	clean := newCleaner(c)
+	for _, s := range secrets {
+		if strings.Contains(config, s) || strings.Contains(config, strings.Trim(s, `Zq"`)) {
+			t.Errorf("the configuration shows %s", s)
+		}
+		// In a question, and in a log line inside the answer of a function.
+		line, err := data([]string{"service says " + s + " is wrong"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range []string{clean.clean("why does " + s + " fail"), clean.clean(line)} {
+			if strings.Contains(x, "Zq") || !strings.Contains(x, model.SecretMask) {
+				t.Errorf("%s stays in %q", s, x)
+			}
+		}
 	}
 }

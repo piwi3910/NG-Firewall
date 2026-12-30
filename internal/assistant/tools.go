@@ -200,6 +200,10 @@ var errNoLogs = errors.New("the administrator does not share logs with you. Work
 
 func (m *Manager) configuration(path string) ([]string, error) {
 	c, _ := m.engine.Running()
+	return commands(c, path)
+}
+
+func commands(c model.Config, path string) ([]string, error) {
 	c = model.MaskSecrets(c)
 	c.Assistant = nil
 	t, err := conf.ToTree(c)
