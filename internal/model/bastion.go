@@ -85,6 +85,11 @@ func (v *checker) bastion() {
 	if *b.Port < 1024 || *b.Port > 65535 || *b.Port >= 20000 && *b.Port <= 28000 {
 		v.add(at("bastion", "port"), "Use a port from 1024 to 65535. The firewall needs 20000 to 28000 itself")
 	}
+	for _, s := range Published(c) {
+		if on && s.Port == *b.Port && slices.ContainsFunc(s.From, func(z string) bool { return slices.Contains(List(b.From), z) }) {
+			v.add(at("bastion", "port"), "The published service %s uses this port", s.Name)
+		}
+	}
 	if *b.IdleMinutes < 0 || *b.IdleMinutes > 10080 {
 		v.add(at("bastion", "idleMinutes"), "Use 1 to 10080 minutes")
 	}
@@ -115,12 +120,4 @@ func (v *checker) bastion() {
 			v.add(p("tunnel"), "What happens in a tunnel cannot be recorded. Choose one of the two")
 		}
 	}
-}
-
-func byName[T any](list []T, name func(T) string) map[string]T {
-	out := map[string]T{}
-	for _, x := range list {
-		out[name(x)] = x
-	}
-	return out
 }

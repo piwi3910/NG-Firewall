@@ -4,19 +4,12 @@ package main
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/tls"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"math/big"
 	"net"
 	"os"
 	"os/exec"
@@ -28,6 +21,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -77,9 +71,16 @@ type options struct {
 func run(o options, sys *system.System, first func() model.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	certDir := filepath.Join(o.state, "certificates")
+	sys.Certificates = certDir
+	certificates := certs.New(certDir, certs.ACME{Dir: certDir}, func() {
+		if err := sys.ReloadProxy(ctx); err != nil {
+			slog.Error("the proxy did not load the new certificate", "error", err)
+		}
+	})
 	mon := monitor.New(sys.Services)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
-	e, err := engine.Open(o.state, sys, first, mon, ssh)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, ssh)
 	if err != nil {
 		return err
 	}
@@ -91,7 +92,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		slog.Warn("web interface is not installed", "directory", o.web)
 		webFS = nil
 	}
-	s, err := server.New(e, filepath.Join(o.state, "users.json"), version, webFS)
+	s, err := server.New(e, certificates, filepath.Join(o.state, "users.json"), version, webFS)
 	if err != nil {
 		return err
 	}
@@ -114,7 +115,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	https, err := tls.Listen("tcp", o.listen, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}})
+	https, err := tls.Listen("tcp", o.listen, &tls.Config{
+		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+			if c := certificates.Web(); c != nil {
+				return c, nil
+			}
+			return &cert, nil
+		},
+		MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
+	})
 	if err != nil {
 		return err
 	}
@@ -122,6 +131,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	// started first. ngfw-rules has loaded the rules long before.
 	notify("READY=1")
 	e.Start(ctx)
+	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
@@ -201,7 +211,7 @@ func certificate(dir string) (tls.Certificate, error) {
 	path := filepath.Join(dir, "web.pem")
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		if b, err = selfSigned(); err == nil {
+		if b, err = certs.SelfSigned("NG Firewall", []string{"ngfw", "ngfw.home.arpa"}); err == nil {
 			err = store.Write(path, b, 0o600)
 		}
 	}
@@ -209,34 +219,4 @@ func certificate(dir string) (tls.Certificate, error) {
 		return tls.Certificate{}, err
 	}
 	return tls.X509KeyPair(b, b)
-}
-
-func selfSigned() ([]byte, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, err
-	}
-	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120))
-	if err != nil {
-		return nil, err
-	}
-	t := &x509.Certificate{
-		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: "NG Firewall"},
-		DNSNames:     []string{"ngfw", "ngfw.home.arpa"},
-		NotBefore:    time.Now().Add(-24 * time.Hour),
-		NotAfter:     time.Now().AddDate(10, 0, 0),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-	}
-	der, err := x509.CreateCertificate(rand.Reader, t, t, &key.PublicKey, key)
-	if err != nil {
-		return nil, err
-	}
-	k, err := x509.MarshalPKCS8PrivateKey(key)
-	if err != nil {
-		return nil, err
-	}
-	return append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
-		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: k})...), nil
 }
