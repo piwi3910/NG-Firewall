@@ -198,8 +198,8 @@ can use them.
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
-| Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |

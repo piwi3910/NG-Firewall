@@ -31,14 +31,14 @@ function What({ e }: { e: Event }) {
       <span className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
         {end(e.source, e.sourcePort)} <ArrowRight size={13} aria-label="to" className="text-soft" /> {end(e.destination, e.destinationPort)}
       </span>
-      {e.list && (
-        <p className="text-xs text-soft">
-          The {e.listed} is on the list {e.list}
-        </p>
-      )}
       {(e.serverName || e.decryption) && (
         <p className="max-w-md text-xs break-words text-soft">
           {[e.serverName, e.decryption && results[e.decryption] + (e.decryptionReason ? ` because ${e.decryptionReason}` : "")].filter(Boolean).join(", ")}
+        </p>
+      )}
+      {e.list && (
+        <p className="text-xs text-soft">
+          The {e.listed} is on the list {e.list}
         </p>
       )}
       {e.signature && (

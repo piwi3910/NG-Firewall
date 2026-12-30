@@ -1741,13 +1741,47 @@ components:
         signatureId: { type: string }
         severity: { $ref: '#/components/schemas/IpsSeverity' }
         category: { type: string }
-        list: { type: string, description: Address object of threat blocking that has the address }
-        listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         serverName: { type: string, description: Name of the server the client asked for }
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
+        list: { type: string, description: Address object of threat blocking that has the address }
+        listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
+    DecryptionResult:
+      type: string
+      enum: [decrypted, passed, stopped]
+      description: 'What happened to a connection of a policy that decrypts. Passed went on without being decrypted'
+    DecryptionStatus:
+      type: object
+      required: [running, connections, decrypted, passed, stopped, learned]
+      properties:
+        running: { type: boolean, description: False while no policy in the running configuration decrypts }
+        connections: { type: integer, description: Open connections }
+        decrypted: { type: integer, format: int64, description: Connections decrypted since the start }
+        passed: { type: integer, format: int64, description: Connections passed on without being decrypted }
+        stopped: { type: integer, format: int64, description: Connections stopped because they could not be decrypted }
+        learned:
+          type: array
+          description: What refused to be decrypted, and is left alone for a day
+          items: { $ref: '#/components/schemas/DecryptionRefusal' }
+        authority: { $ref: '#/components/schemas/DecryptionAuthority' }
+    DecryptionRefusal:
+      type: object
+      required: [host, reason, until]
+      properties:
+        source: { type: string, description: Address of the device. Missing when it applies to every device }
+        host: { type: string, description: Name or address of the server }
+        address: { type: string, description: Address of the server. Missing when it applies to every address }
+        reason: { type: string }
+        until: { type: string, format: date-time }
+    DecryptionAuthority:
+      type: object
+      required: [name, fingerprint, expires]
+      properties:
+        name: { type: string }
+        fingerprint: { type: string, description: SHA-256 fingerprint of the certificate }
+        expires: { type: string, format: date-time }
     ThreatFeed:
       type: object
       required: [name, title, description, terms, credit, updateMinutes]
@@ -1812,39 +1846,6 @@ components:
         name: { type: string }
         early: { type: boolean, description: The driver of the network card drops the packets }
         reason: { type: string, description: Why the firewall rules drop them instead }
-    DecryptionResult:
-      type: string
-      enum: [decrypted, passed, stopped]
-      description: 'What happened to a connection of a policy that decrypts. Passed went on without being decrypted'
-    DecryptionStatus:
-      type: object
-      required: [running, connections, decrypted, passed, stopped, learned]
-      properties:
-        running: { type: boolean, description: False while no policy in the running configuration decrypts }
-        connections: { type: integer, description: Open connections }
-        decrypted: { type: integer, format: int64, description: Connections decrypted since the start }
-        passed: { type: integer, format: int64, description: Connections passed on without being decrypted }
-        stopped: { type: integer, format: int64, description: Connections stopped because they could not be decrypted }
-        learned:
-          type: array
-          description: What refused to be decrypted, and is left alone for a day
-          items: { $ref: '#/components/schemas/DecryptionRefusal' }
-        authority: { $ref: '#/components/schemas/DecryptionAuthority' }
-    DecryptionRefusal:
-      type: object
-      required: [host, reason, until]
-      properties:
-        source: { type: string, description: Address of the device. Missing when it applies to every device }
-        host: { type: string, description: Name or address of the server }
-        reason: { type: string }
-        until: { type: string, format: date-time }
-    DecryptionAuthority:
-      type: object
-      required: [name, fingerprint, expires]
-      properties:
-        name: { type: string }
-        fingerprint: { type: string, description: SHA-256 fingerprint of the certificate }
-        expires: { type: string, format: date-time }
     IpsSeverity:
       type: string
       enum: [critical, major, minor, informational]
@@ -2123,8 +2124,8 @@ components:
           description: Where to send a message when something needs attention
           items: { $ref: '#/components/schemas/AlertTarget' }
         ips: { $ref: '#/components/schemas/Ips' }
-        threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         decryption: { $ref: '#/components/schemas/Decryption' }
+        threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         apps:
           type: array
           x-cli-name: app

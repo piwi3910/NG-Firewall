@@ -36,6 +36,8 @@ func covers(names []string, host string) bool {
 // The policy that the CA/Browser Forum gave to extended validation.
 var extendedValidation = asn1.ObjectIdentifier{2, 23, 140, 1, 1}
 
-func isExtendedValidation(c *x509.Certificate) bool {
-	return slices.ContainsFunc(c.PolicyIdentifiers, extendedValidation.Equal)
+// isExtendedValidation reports whether c is such a certificate for host. That of
+// another name does not count, because the client can ask for any.
+func isExtendedValidation(c *x509.Certificate, host string) bool {
+	return c.VerifyHostname(host) == nil && slices.ContainsFunc(c.PolicyIdentifiers, extendedValidation.Equal)
 }

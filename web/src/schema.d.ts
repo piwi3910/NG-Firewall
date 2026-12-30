@@ -1807,6 +1807,11 @@ export interface components {
             signatureId?: string;
             severity?: components["schemas"]["IpsSeverity"];
             category?: string;
+            /** @description Name of the server the client asked for */
+            serverName?: string;
+            decryption?: components["schemas"]["DecryptionResult"];
+            /** @description Why the connection was not decrypted */
+            decryptionReason?: string;
             /** @description Address object of threat blocking that has the address */
             list?: string;
             /**
@@ -1814,15 +1819,57 @@ export interface components {
              * @enum {string}
              */
             listed?: "source" | "destination";
-            /** @description Name of the server the client asked for */
-            serverName?: string;
-            decryption?: components["schemas"]["DecryptionResult"];
-            /** @description Why the connection was not decrypted */
-            decryptionReason?: string;
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
             text?: string;
+        };
+        /**
+         * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+         * @enum {string}
+         */
+        DecryptionResult: "decrypted" | "passed" | "stopped";
+        DecryptionStatus: {
+            /** @description False while no policy in the running configuration decrypts */
+            running: boolean;
+            /** @description Open connections */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Connections decrypted since the start
+             */
+            decrypted: number;
+            /**
+             * Format: int64
+             * @description Connections passed on without being decrypted
+             */
+            passed: number;
+            /**
+             * Format: int64
+             * @description Connections stopped because they could not be decrypted
+             */
+            stopped: number;
+            /** @description What refused to be decrypted, and is left alone for a day */
+            learned: components["schemas"]["DecryptionRefusal"][];
+            authority?: components["schemas"]["DecryptionAuthority"];
+        };
+        DecryptionRefusal: {
+            /** @description Address of the device. Missing when it applies to every device */
+            source?: string;
+            /** @description Name or address of the server */
+            host: string;
+            /** @description Address of the server. Missing when it applies to every address */
+            address?: string;
+            reason: string;
+            /** Format: date-time */
+            until: string;
+        };
+        DecryptionAuthority: {
+            name: string;
+            /** @description SHA-256 fingerprint of the certificate */
+            fingerprint: string;
+            /** Format: date-time */
+            expires: string;
         };
         ThreatFeed: {
             /** @description What a feed object calls it */
@@ -1890,51 +1937,6 @@ export interface components {
             early: boolean;
             /** @description Why the firewall rules drop them instead */
             reason?: string;
-        };
-        /**
-         * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
-         * @enum {string}
-         */
-        DecryptionResult: "decrypted" | "passed" | "stopped";
-        DecryptionStatus: {
-            /** @description False while no policy in the running configuration decrypts */
-            running: boolean;
-            /** @description Open connections */
-            connections: number;
-            /**
-             * Format: int64
-             * @description Connections decrypted since the start
-             */
-            decrypted: number;
-            /**
-             * Format: int64
-             * @description Connections passed on without being decrypted
-             */
-            passed: number;
-            /**
-             * Format: int64
-             * @description Connections stopped because they could not be decrypted
-             */
-            stopped: number;
-            /** @description What refused to be decrypted, and is left alone for a day */
-            learned: components["schemas"]["DecryptionRefusal"][];
-            authority?: components["schemas"]["DecryptionAuthority"];
-        };
-        DecryptionRefusal: {
-            /** @description Address of the device. Missing when it applies to every device */
-            source?: string;
-            /** @description Name or address of the server */
-            host: string;
-            reason: string;
-            /** Format: date-time */
-            until: string;
-        };
-        DecryptionAuthority: {
-            name: string;
-            /** @description SHA-256 fingerprint of the certificate */
-            fingerprint: string;
-            /** Format: date-time */
-            expires: string;
         };
         /** @enum {string} */
         IpsSeverity: "critical" | "major" | "minor" | "informational";
@@ -2138,8 +2140,8 @@ export interface components {
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
-            threatBlocking?: components["schemas"]["ThreatBlocking"];
             decryption?: components["schemas"]["Decryption"];
+            threatBlocking?: components["schemas"]["ThreatBlocking"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
