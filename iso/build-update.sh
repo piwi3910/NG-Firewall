@@ -22,7 +22,7 @@ extra=()
 apt-get install -y -q --download-only --no-install-recommends \
 	-o Dir::State::status="$PWD/$work/status" -o Dir::Cache::archives="$PWD/$work/packages" \
 	-o APT::Sandbox::User=root \
-	"$work"/packages/*.deb openssh-server "linux-image-$arch" initramfs-tools dosfstools \
+	"./$work"/packages/*.deb openssh-server "linux-image-$arch" initramfs-tools dosfstools \
 	"grub-efi-$arch-signed" shim-signed firmware-realtek firmware-bnx2 firmware-bnx2x "${extra[@]}" \
 	'?or(?priority(required),?priority(important))'
 # These exclude each other, so they cannot be part of the list above.

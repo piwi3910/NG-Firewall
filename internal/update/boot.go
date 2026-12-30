@@ -118,6 +118,8 @@ insmod ext2
 insmod btrfs
 insmod loadenv
 insmod search_fs_uuid
+insmod linux
+insmod gzio
 if [ "$grub_platform" = efi ]; then insmod all_video; fi
 %s
 search --no-floppy --fs-uuid --set=disk %s
