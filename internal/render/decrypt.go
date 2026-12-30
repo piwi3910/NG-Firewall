@@ -49,6 +49,23 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 	if len(paths(c)) > 0 {
 		s.WayMask, s.WayBack = pathMask, returnFlag
 	}
+	if model.IdentifiesApps(c) {
+		s.Apps = model.OwnApps(c)
+	}
+	labels := model.DecryptLabels(c)
+	for _, p := range c.Policies {
+		label, ok := labels[p.Name]
+		if !ok {
+			continue
+		}
+		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
+			Decrypt: model.PolicyDecrypts(c, p), Log: model.Bool(p.Log)}
+		if model.Str(p.AddSourceTo) != "" {
+			x.Learn4, x.Learn6 = Table+" "+LearnSet(true, p.Name), Table+" "+LearnSet(false, p.Name)
+		}
+		s.Policies = append(s.Policies, x)
+	}
+	slices.SortFunc(s.Policies, func(a, b decrypt.Policy) int { return a.Label - b.Label })
 	b, _ := json.MarshalIndent(s, "", "  ")
 	r.Files[DecryptFile] = File{Content: string(b) + "\n", Mode: 0o644}
 	r.Units = append(r.Units, Unit{Name: DecryptUnit, Files: []string{DecryptFile}, Reload: true})
@@ -119,32 +136,57 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 			quoted(zones[k.from].Interfaces), portSet(n.c), quoted(zones[k.to].Interfaces), k.from, k.to)
 	}
 	n.line("  }")
+	labels := model.DecryptLabels(n.c)
 	for _, k := range pairs {
-		var ps []api.Policy
-		last := 0
-		for _, p := range n.c.Policies {
-			if p.From == k.from && p.To == k.to && !model.Bool(p.Disabled) {
-				ps = append(ps, p)
-				if model.PolicyDecrypts(n.c, p) {
-					last = len(ps)
+		ps, byApp := model.DecryptWalk(n.c, k.from, k.to)
+		var byAppBefore []string // rules for connections that an earlier policy decrypts for some apps
+		if byApp {
+			for _, p := range ps {
+				if len(model.List(p.Apps)) > 0 && model.PolicyDecrypts(n.c, p) {
+					byAppBefore = append(byAppBefore, fmt.Sprintf("ct label %d goto decrypt_by_app", labels[p.Name]))
 				}
 			}
 		}
-		ps = ps[:last]
 		n.line("  chain decrypt_%s_to_%s {", k.from, k.to)
 		for _, p := range ps {
 			n.line("    jump d_policy_%s", p.Name)
 		}
+		for _, r := range byAppBefore {
+			n.line("    %s", r)
+		}
 		n.line("  }")
 		for _, p := range ps {
 			verdict := "accept"
-			if model.PolicyDecrypts(n.c, p) {
+			switch {
+			case byApp && len(model.List(p.Apps)) > 0:
+				// Goes on, because the app is not known yet.
+				verdict = fmt.Sprintf("ct label set %d return", labels[p.Name])
+			case byApp:
+				verdict = "goto d_decides_" + p.Name
+				n.line("  chain d_decides_%s {", p.Name)
+				n.line("    ct label set %d", labels[p.Name])
+				if model.PolicyDecrypts(n.c, p) {
+					n.line("    goto decrypt_by_app")
+				} else {
+					n.line("    %s", strings.Join(append(byAppBefore, "accept"), "\n    "))
+				}
+				n.line("  }")
+			case model.PolicyDecrypts(n.c, p):
 				verdict = n.redirect(p)
 			}
 			n.line("  chain %s {", n.gate(p, "d_"))
 			n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict), "\n    "))
 			n.line("  }")
 		}
+	}
+
+	if len(labels) > 0 {
+		// The proxy finds the app, and with it the policy. It gets the mode of
+		// inspection from there as well.
+		n.line("  chain decrypt_by_app {")
+		n.line(`    log prefix "A - allow" group %d snaplen 128 ct mark set ct mark and 0x%08x or 0x%08x meta l4proto tcp redirect to :%d`,
+			LogGroup, ^uint32(markMask), marks[api.IpsModeBlock], decryptPorts[api.IpsModeBlock])
+		n.line("  }")
 	}
 
 	// What the client's half of the proxy sends has the addresses and ports of

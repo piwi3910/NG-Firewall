@@ -33,6 +33,7 @@ type Manager struct {
 
 	mu     sync.Mutex
 	active bool
+	chosen map[string]int64
 	wake   chan struct{}
 }
 
@@ -71,6 +72,7 @@ func (m *Manager) Prepare(c model.Config) error {
 func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
 	m.active = model.Decrypts(c)
+	m.chosen = map[string]int64{}
 	m.mu.Unlock()
 	select {
 	case m.wake <- struct{}{}:
@@ -101,6 +103,11 @@ func (m *Manager) Run(ctx context.Context, take func(Report)) {
 				if in.Decode(&x) != nil {
 					break
 				}
+				if x.Decision != nil {
+					m.mu.Lock()
+					m.chosen[x.Decision.Policy]++
+					m.mu.Unlock()
+				}
 				take(x)
 			}
 			_ = r.Body.Close()
@@ -118,6 +125,14 @@ func (m *Manager) ask(ctx context.Context, method, path string) (*http.Response,
 		return nil, err
 	}
 	return m.client.Do(r)
+}
+
+// Matches returns how many connections the proxy assigned to a policy since the
+// configuration came into force. The rules cannot count them.
+func (m *Manager) Matches(policy string) int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.chosen[policy]
 }
 
 // Status asks the proxy how it is doing.

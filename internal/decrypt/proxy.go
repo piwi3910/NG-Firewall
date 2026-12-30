@@ -66,7 +66,7 @@ type rendezvous struct{ from, to netip.AddrPort }
 
 // Proxy decrypts the connections that the firewall rules send to it.
 type Proxy struct {
-	settings  atomic.Pointer[Settings]
+	settings  atomic.Pointer[chooser]
 	issuer    *issuer // devices trust this one
 	untrusted *issuer // nobody trusts this one
 	roots     *x509.CertPool
@@ -83,6 +83,7 @@ type Proxy struct {
 
 	// These differ in tests, which have no firewall rules.
 	original func(*net.TCPConn) (netip.AddrPort, error)
+	marks    func(from, to netip.AddrPort) (marks, error)
 	through  func(ctx context.Context, from, to netip.AddrPort, mark uint32) (client, server *net.TCPConn, err error)
 }
 
@@ -94,7 +95,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	}
 	p := &Proxy{
 		slots: make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
-		reports: make(chan Report, maxReports), original: originalDest,
+		reports: make(chan Report, maxReports), original: originalDest, marks: connectionMarks,
 	}
 	p.buffers.New = func() any { b := make([]byte, bufferSize); return &b }
 	p.through = p.kernel
@@ -122,7 +123,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 }
 
 // Configure changes the settings for new connections.
-func (p *Proxy) Configure(s Settings) { p.settings.Store(&s) }
+func (p *Proxy) Configure(s Settings) { p.settings.Store(newChooser(s)) }
 
 // Accept serves clients that arrive at l until it is closed.
 func (p *Proxy) Accept(l net.Listener, mark uint32) error {
@@ -283,6 +284,16 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	}
 	set := p.settings.Load()
 	ctx := context.Background()
+	var m marks
+	if set.WayMask != 0 || len(set.Policies) > 0 {
+		if m, err = p.marks(from, to); err != nil {
+			// Without them the connection could leave the wrong way, or go
+			// where no policy allows.
+			slog.Error("the policy of a connection is unknown, so it is refused", "error", err)
+			_ = c.SetLinger(0)
+			return
+		}
+	}
 	report := Report{Source: from.Addr().String(), SourcePort: int(from.Port()), Dest: to.Addr().String(), DestPort: int(to.Port())}
 
 	_ = c.SetReadDeadline(time.Now().Add(helloWithin))
@@ -293,6 +304,18 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 			return // the client left
 		}
 	}
+	var chosen *Policy
+	if set.catalog != nil {
+		// Only a policy that depends on the app is worth waiting for one.
+		candidates := set.candidates(m)
+		report.App, first = set.app(c, first, to.Port(), len(candidates) > 0 && len(set.Policies[candidates[0]].Apps) > 0)
+		if len(candidates) > 0 {
+			chosen = choose(set, candidates, report.App)
+			report.Decision = &Decision{Policy: chosen.Name, Action: chosen.Action, Log: chosen.Log}
+			chosen.learn(ctx, from.Addr())
+			mark = chosen.Mark
+		}
+	}
 	_ = c.SetReadDeadline(time.Time{})
 	client := &replayed{TCPConn: c, first: bytes.NewReader(first)}
 	host := strings.ToLower(strings.TrimSuffix(h.name, "."))
@@ -301,10 +324,18 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		host = to.Addr().String()
 	}
 
+	if chosen != nil && chosen.Action != api.PolicyActionAllow {
+		p.report(report)
+		_ = c.SetLinger(0)
+		return
+	}
+	closed := chosen != nil && !chosen.Decrypt // stays as it is, and nobody asked for more
+
 	pass := "" // why the connection is left alone
 	fail := "" // why it cannot be decrypted
 	var s *server
 	switch {
+	case closed:
 	case err != nil:
 		pass = reasonNotTLS
 	case covers(set.ExceptHosts, host):
@@ -322,13 +353,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		}
 	}
 
-	way, err := set.way(from, to)
-	if err != nil {
-		// Without this the connection could leave the wrong way.
-		slog.Error("the way out of a connection is unknown, so it is refused", "error", err)
-		_ = c.SetLinger(0)
-		return
-	}
+	way := set.way(m)
 	dial := func() *net.TCPConn {
 		d := net.Dialer{Timeout: connectWithin}
 		if way != 0 {
@@ -351,7 +376,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	if up == nil {
 		return
 	}
-	if pass == "" && fail == "" {
+	if pass == "" && fail == "" && !closed {
 		var why string
 		s, why = p.connect(ctx, up, h)
 		if why != "" {
@@ -377,7 +402,9 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	defer up.Close()
 
 	if s == nil {
-		report.Result, report.Reason = api.DecryptionResultPassed, pass+fail
+		if !closed {
+			report.Result, report.Reason = api.DecryptionResultPassed, pass+fail
+		}
 		if fail != "" && set.StopOnFailure {
 			report.Result = api.DecryptionResultStopped
 			p.report(report)

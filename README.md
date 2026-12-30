@@ -303,6 +303,9 @@ the configuration, so a new installation has a new certificate.
   `set decryption on-failure deny` stops such connections instead.
 - A site whose own certificate is not in order gives the same warning as before.
 - QUIC is refused on policies that decrypt, so browsers use TCP.
+- A policy can name apps and decrypt, for example only social media. Where the app
+  decides, connections to the encrypted ports go through the proxy, which reads the
+  app from their first data and follows the policy for it.
 - The log names the server and says whether a connection was decrypted, and why not.
 
 Port forwards are never decrypted, and zones with interfaces in a VRF cannot be yet.

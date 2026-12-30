@@ -110,6 +110,22 @@ func TestLogWaitsForDecryption(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 
+	// Where the app decides, the proxy tells the policy, and whether to list it.
+	for _, log := range []bool{true, false} {
+		l, _ = Open(t.TempDir())
+		l.packet(append(attribute(attrPrefix, []byte("A - allow\x00")), attribute(attrPayload, packet())...), map[uint32]string{})
+		r := report
+		r.Result, r.App, r.Decision = "", "ssh", &decrypt.Decision{Policy: "no-ssh", Action: api.PolicyActionDeny, Log: log}
+		l.Decrypted(r)
+		got := l.Find(Query{Limit: 10})
+		if !log && len(got) != 0 || log && (len(got) != 1 || model.Str(got[0].Policy) != "no-ssh" || *got[0].Action != api.EventActionDeny || model.Str(got[0].App) != "ssh" || got[0].Decryption != nil) {
+			t.Fatalf("log %v: got %+v", log, got)
+		}
+		if o, _ := l.owner(c); o.policy != "no-ssh" || o.app != "ssh" {
+			t.Fatalf("alerts get %+v", o)
+		}
+	}
+
 	// The proxy can be faster than the kernel. A connection it stopped was not allowed.
 	l, _ = Open(t.TempDir())
 	report.Result, report.Reason = api.DecryptionResultStopped, "why"

@@ -84,6 +84,12 @@ func (l *Log) Decrypted(r decrypt.Report) {
 		o = l.before[c]
 	}
 	o.decrypted, o.out = &r, via
+	if r.Decision != nil {
+		o.policy = r.Decision.Policy
+	}
+	if r.App != "" {
+		o.app = r.App
+	}
 	l.owners[c] = o
 	l.mu.Unlock()
 	l.write(w.events, &r, via)
@@ -91,6 +97,9 @@ func (l *Log) Decrypted(r decrypt.Report) {
 
 func (l *Log) write(es []api.Event, r *decrypt.Report, via string) {
 	for _, e := range es {
+		if e.Kind == api.EventKindPolicy && e.Policy == nil && (r == nil || r.Decision == nil || !r.Decision.Log) {
+			continue // the policy does not log, or nobody knows it
+		}
 		if r != nil {
 			e.Out = optional(via)
 			decrypted(&e, r)
@@ -102,6 +111,16 @@ func (l *Log) write(es []api.Event, r *decrypt.Report, via string) {
 func decrypted(e *api.Event, r *decrypt.Report) {
 	if r == nil {
 		return
+	}
+	if r.App != "" {
+		e.App = &r.App
+	}
+	if d := r.Decision; d != nil {
+		e.Policy = optional(d.Policy)
+		if e.Kind == api.EventKindPolicy {
+			a := api.EventAction(d.Action)
+			e.Action = &a
+		}
 	}
 	e.ServerName, e.Decryption, e.DecryptionReason = optional(r.Host), optional(r.Result), optional(r.Reason)
 	if e.Kind == api.EventKindPolicy && r.Result == api.DecryptionResultStopped {

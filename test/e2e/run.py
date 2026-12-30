@@ -974,7 +974,7 @@ def t_decrypt():
     open(d + "/test.rules", "w").write('alert http any any -> any any (msg:"TEST hidden"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000011; rev:1;)\n')
     sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=real -keyout {d}/ca.key -out {real}")
     sh(f"openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=site.test -keyout {d}/site.key -out {d}/site.csr")
-    open(d + "/ext", "w").write("subjectAltName=DNS:site.test,DNS:private.test")
+    open(d + "/ext", "w").write("subjectAltName=DNS:site.test,DNS:private.test,DNS:other.test")
     sh(f"openssl x509 -req -in {d}/site.csr -CA {real} -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
     web = ("import http.server,socket,ssl\nclass H(http.server.BaseHTTPRequestHandler):\n def do_GET(self):\n  b=self.client_address[0].replace('::ffff:','').encode()\n  self.send_response(200)\n"
            "  self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)\n def log_message(*a): pass\n"
@@ -1045,16 +1045,42 @@ def t_decrypt():
         commit(lambda c: c["decryption"].update(exceptAddresses=["me"], exceptHosts=[]))
         proxy.send_signal(signal.SIGHUP)
         assert get(real) == "203.0.113.2", "an exception for a device was ignored"
-        commit(lambda c: c["decryption"].update(enabled=False, exceptAddresses=[]))
+
+        # The app decides: one is denied, one decrypted, and the rest stays closed.
+        def by_app(c):
+            c["decryption"]["exceptAddresses"] = []
+            c["apps"] = [{"name": "secret", "domains": ["private.test"]}, {"name": "site", "domains": ["site.test"]}]
+            i = next(i for i, p in enumerate(c["policies"]) if p["name"] == "open")
+            c["policies"][i:i + 1] = [{**policy, "name": "no-secret", "apps": ["secret"], "action": "deny", "ips": None, "decrypt": None},
+                                      {**policy, "name": "open", "apps": ["site"]},
+                                      {**policy, "name": "rest", "ips": None, "decrypt": None}]
+        commit(by_app)
+        proxy.send_signal(signal.SIGHUP)
+        time.sleep(1)
+        assert get(ours) == "203.0.113.2", "the app was not decrypted"
+        assert get(ours, "/attack") == "", "an attack got through"
+        assert get(real, "/attack", host="other.test") == "203.0.113.2", "another app was decrypted"
+        assert get(real, host="private.test") == "", "a denied app got through"
+        found = lambda: {(e.get("policy"), e.get("action"), e.get("app"), e.get("decryption")) for e in log(limit=50)}
+        want = {("open", "allow", "site", "decrypted"), ("open", "block", "site", "decrypted"), ("rest", "allow", "web", None), ("no-secret", "deny", "secret", None)}
+        wait(lambda: want <= found(), "the policies in the log, not " + str(found()))
+        counts = {p["name"]: p["matches"] for p in api("GET", "/status/policies")}
+        assert counts["no-secret"] == 1 and counts["rest"] == 1 and counts["open"] == 2, counts
+        def as_before(c):
+            c["apps"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("no-secret", "rest")]
+            next(p for p in c["policies"] if p["name"] == "open")["apps"] = None
+        commit(as_before)
+        commit(lambda c: c["decryption"].update(enabled=False))
         assert get(real) == "203.0.113.2" and get(real, "/attack") == "203.0.113.2"
         assert not api("GET", "/status/decryption")["running"] and not os.path.exists(f"{tmp}/root/etc/ngfw/generated/decrypt.json")
     finally:
         for p in mine: p.terminate()
         for p in mine: p.wait()
         def undo(c):
-            c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "open")]
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "open", "no-secret", "rest")]
             c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("eight", "me")]
-            c["ips"] = c["decryption"] = None
+            c["ips"] = c["decryption"] = c["apps"] = None
         commit(undo)
     assert "5310" not in sh("ip rule", "fw").stdout, "the proxy left its routes"
 

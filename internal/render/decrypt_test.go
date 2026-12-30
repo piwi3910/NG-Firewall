@@ -48,6 +48,24 @@ func TestDecryptionRules(t *testing.T) {
 	}
 }
 
+func TestDecryptionByApp(t *testing.T) {
+	c := withDecryption()
+	c.Policies[0].Apps = &[]string{"social"}
+	c.Policies[1].Apps = &[]string{"web"}
+	r := Render(c, objects.Contents{})
+	rules := r.Ruleset(nil)
+	has(t, rules, part(rules, "chain d_users_first"), "ct label set 0 return")
+	has(t, rules, part(rules, "chain d_policy_open"), "ct label set 1 return")
+	// What the app policies leave over, also when no policy is left.
+	has(t, rules, part(rules, "chain d_decides_after"), "ct label set 2", "ct label 1 goto decrypt_by_app", "accept")
+	has(t, rules, part(rules, "chain decrypt_in_to_out"), "jump d_policy_after", "ct label 1 goto decrypt_by_app")
+	has(t, rules, part(rules, "chain decrypt_by_app"), `log prefix "A - allow"`, "redirect to :28002")
+	has(t, "settings", r.Files[DecryptFile].Content, `"name": "after"`, `"action": "deny"`)
+	if strings.Contains(r.Files[DecryptFile].Content, `"name": "other"`) {
+		t.Error("a policy between other zones takes part")
+	}
+}
+
 func TestDecryptionFollowsPolicyRoutes(t *testing.T) {
 	c := withDecryption()
 	if f := Render(c, objects.Contents{}).Files[DecryptFile].Content; strings.Contains(f, "wayMask") {

@@ -25,6 +25,50 @@ func Decrypts(c Config) bool {
 	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) })
 }
 
+// maxDecryptLabels is how many labels the kernel has for a connection.
+const maxDecryptLabels = 128
+
+// DecryptWalk returns the policies that decide which connections between two
+// zones are decrypted, in order. byApp says that the app matters for that. Then
+// the proxy has to decide, which sees the first data of a connection.
+func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
+	last, again := 0, false // again: what no app matches goes on to later policies
+	for _, p := range c.Policies {
+		if p.From != from || p.To != to || Bool(p.Disabled) {
+			continue
+		}
+		ps = append(ps, p)
+		if PolicyDecrypts(c, p) {
+			last, again = len(ps), again || len(List(p.Apps)) > 0
+		}
+	}
+	if !again {
+		ps = ps[:last]
+	}
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return len(List(p.Apps)) > 0 })
+}
+
+// DecryptLabels gives a number to each policy that the proxy may have to
+// choose. The rules put the numbers of all policies that match a connection on
+// it.
+func DecryptLabels(c Config) map[string]int {
+	out := map[string]int{}
+	done := map[[2]string]bool{}
+	for _, p := range c.Policies {
+		k := [2]string{p.From, p.To}
+		if p.To == Firewall || done[k] {
+			continue
+		}
+		done[k] = true
+		if ps, byApp := DecryptWalk(c, p.From, p.To); byApp {
+			for _, p := range ps {
+				out[p.Name] = len(out)
+			}
+		}
+	}
+	return out
+}
+
 // DecryptPorts lists the ports or port ranges with encrypted connections.
 func DecryptPorts(c Config) []string {
 	if c.Decryption != nil {
@@ -60,6 +104,9 @@ func (v *checker) decryption() {
 	d := v.c.Decryption
 	if d == nil {
 		return
+	}
+	if n := len(DecryptLabels(v.c)); n > maxDecryptLabels {
+		v.add(at("decryption"), "%d policies take part in choosing by app what to decrypt. At most %d can", n, maxDecryptLabels)
 	}
 	if d.OnFailure != nil && *d.OnFailure != "" && !d.OnFailure.Valid() {
 		v.add(at("decryption", "onFailure"), "Choose allow or deny")

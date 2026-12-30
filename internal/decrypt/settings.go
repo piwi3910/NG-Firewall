@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/apps"
 )
 
 // Mark is the bit of the packet mark on the connection between the two halves
@@ -37,9 +38,30 @@ type Settings struct {
 	WayMask uint32 `json:"wayMask,omitempty"`
 	WayBack uint32 `json:"wayBack,omitempty"`
 
+	// Policies are those that the app of a connection may choose, by label.
+	// Apps are the user's own. Without policies about apps it is null, and
+	// nothing looks for the app.
+	Policies []Policy   `json:"policies,omitempty"`
+	Apps     []apps.App `json:"apps"`
+
 	ExceptHosts   []string `json:"exceptHosts"`
 	DecryptAll    bool     `json:"decryptAll"`
 	StopOnFailure bool     `json:"stopOnFailure"`
+}
+
+// Policy is what the proxy has to know of a policy.
+type Policy struct {
+	// Label is on every connection that matches in all but the app.
+	Label   int              `json:"label"`
+	Name    string           `json:"name"`
+	Apps    []string         `json:"apps,omitempty"`
+	Action  api.PolicyAction `json:"action"`
+	Mark    uint32           `json:"mark"`
+	Decrypt bool             `json:"decrypt"`
+	Log     bool             `json:"log"`
+	// Learn4 and Learn6 are the kernel's lists for the sources, if any.
+	Learn4 string `json:"learn4,omitempty"`
+	Learn6 string `json:"learn6,omitempty"`
 }
 
 // Load reads the settings from a file.
@@ -64,4 +86,14 @@ type Report struct {
 	Reason     string               `json:"reason,omitempty"`
 	// Via is the address the firewall used towards the server.
 	Via string `json:"via,omitempty"`
+	App string `json:"app,omitempty"`
+	// Decision is there when the policy depended on the app.
+	Decision *Decision `json:"decision,omitempty"`
+}
+
+// Decision is the policy that the app of a connection led to.
+type Decision struct {
+	Policy string           `json:"policy,omitempty"` // empty when none matched
+	Action api.PolicyAction `json:"action"`
+	Log    bool             `json:"log"`
 }

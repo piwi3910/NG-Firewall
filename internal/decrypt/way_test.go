@@ -12,18 +12,19 @@ func TestReadsMark(t *testing.T) {
 	b := make([]byte, headers)
 	b = append(b, attribute(3, []byte{1, 2, 3, 4})...)
 	b = append(b, attribute(ctMark, []byte{0x12, 0, 0, 1})...)
+	b = append(b, attribute(ctLabels, []byte{0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80})...)
 	binary.NativeEndian.PutUint32(b, uint32(len(b)))
-	if m, err := readMark(b); err != nil || m != 0x12000001 {
-		t.Errorf("got %#x, %v", m, err)
+	if m, err := readMarks(b); err != nil || m.mark != 0x12000001 || !m.has(5) || !m.has(127) || m.has(4) || m.has(128) {
+		t.Errorf("got %+v, %v", m, err)
 	}
 	for i := range b {
-		_, _ = readMark(b[:i])
+		_, _ = readMarks(b[:i])
 	}
 	bad := make([]byte, headers)
 	binary.NativeEndian.PutUint16(bad[4:], unix.NLMSG_ERROR)
 	missing := -int32(unix.ENOENT)
 	binary.NativeEndian.PutUint32(bad[16:], uint32(missing))
-	if _, err := readMark(bad); err != unix.ENOENT {
+	if _, err := readMarks(bad); err != unix.ENOENT {
 		t.Errorf("got %v", err)
 	}
 }
