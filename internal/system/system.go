@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -143,7 +144,7 @@ func (s *System) ApplyFiles(ctx context.Context, r render.Rendered) error {
 // stale lists files we wrote earlier that r no longer has.
 func (s *System) stale(r render.Rendered) ([]string, error) {
 	var out []string
-	for dir, prefix := range map[string]string{render.NetworkDir: render.FilePrefix, render.PeerDir: render.PeerPrefix} {
+	for dir, prefix := range map[string]string{render.NetworkDir: render.FilePrefix, render.PeerDir: render.PeerPrefix, render.GeneratedDir: ""} {
 		es, err := os.ReadDir(s.Root + dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
@@ -165,12 +166,6 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 			errs = append(errs, err)
 		}
 	}
-	peer := render.PeerDir + "/" + render.PeerPrefix
-	for _, p := range stale {
-		if name, ok := strings.CutPrefix(p, peer); ok {
-			try("systemctl", "stop", "ngfw-pppoe@"+name+".service")
-		}
-	}
 	network := false
 	var recreate []string
 	for _, p := range slices.Concat(changed, stale) {
@@ -189,19 +184,21 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		}
 		try("networkctl", "reload")
 	}
-	for _, n := range r.PPPoE {
-		if slices.Contains(changed, peer+n) {
-			try("systemctl", "restart", "ngfw-pppoe@"+n+".service")
-		} else {
-			try("systemctl", "start", "ngfw-pppoe@"+n+".service")
+	var names []string
+	for _, u := range r.Units {
+		names = append(names, u.Name)
+	}
+	for _, n := range s.lastUnits(names) {
+		if !slices.Contains(names, n) {
+			try("systemctl", "stop", n)
 		}
 	}
-	for file, unit := range map[string]string{render.DnsmasqFile: "ngfw-dnsmasq.service", render.ChronyFile: "chrony.service"} {
-		if slices.Contains(changed, file) {
-			try("systemctl", "restart", unit)
-		} else {
-			try("systemctl", "start", unit)
+	for _, u := range r.Units {
+		action := "start"
+		if slices.ContainsFunc(u.Files, func(f string) bool { return slices.Contains(changed, f) }) {
+			action = "restart"
 		}
+		try("systemctl", action, u.Name)
 	}
 	if h, err := os.Hostname(); err == nil && h != r.Hostname {
 		try("hostnamectl", "set-hostname", r.Hostname)
@@ -212,4 +209,15 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		}
 	}
 	return errors.Join(append(errs, steerHost(r))...)
+}
+
+// lastUnits returns the units of the previous call and remembers names. The
+// list is gone after a restart of the machine, like the units.
+func (s *System) lastUnits(names []string) []string {
+	const list = "/run/ngfw/units"
+	old, _ := os.ReadFile(list)
+	if err := errors.Join(os.MkdirAll(filepath.Dir(list), 0o755), store.Write(list, []byte(strings.Join(names, "\n")), 0o644)); err != nil {
+		slog.Warn("cannot remember the running units", "error", err)
+	}
+	return strings.Fields(string(old))
 }

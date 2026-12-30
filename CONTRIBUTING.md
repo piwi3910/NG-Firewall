@@ -1,0 +1,85 @@
+# Adding a feature
+
+One configuration drives everything. A feature is a section of that
+configuration, the files made from it, and a page to edit it. Work through these
+places in order, and give the feature its own file wherever a list says so.
+
+## 1. Configuration: `api/openapi.yaml`
+
+Add a schema and an optional property to `Config`. Existing configurations must
+stay valid, so do not rename or remove anything, and make new fields optional or
+give them a `default`. A feature that is absent or disabled must use no memory
+and start nothing.
+
+The command line and the configuration file follow from the schema:
+
+| Key | Meaning |
+| --- | --- |
+| `x-cli-name` | The word in the command line. Use the singular for lists |
+| `x-cli-key` | The property that identifies an entry of a list |
+| `x-cli-ordered` | The order of the entries matters |
+| `x-ref` | The lists whose names are allowed, for completion |
+| `format: password` | A secret. It is masked in the API, encrypted in the file and kept when a client sends the mask back. No other code is needed |
+
+Refer to addresses through address objects, so dynamic objects work everywhere.
+Use zones, not interface names, to say who may do something.
+
+Run `make generate`. **Never merge `internal/api/api.gen.go` or
+`web/src/schema.d.ts` by hand:** resolve `api/openapi.yaml`, then generate again.
+
+## 2. Checks: `internal/model/<feature>.go`
+
+Write `func (v *checker) <feature>()` and add it to `features` in `validate.go`.
+Report each mistake with the path of the field and a sentence that says what to
+do. Everything that would make a generated file invalid must be caught here,
+because the values end up in files read by programs that run as root.
+
+## 3. Files and services: `internal/render/<feature>.go`
+
+Write a function that only looks at its input, and add it to `features` in
+`features.go`. It adds to `Rendered`:
+
+- `Files`: below `GeneratedDir`, or with our prefix below `NetworkDir`. Files no
+  longer generated are removed. Give files with secrets mode `0600`.
+- `Units`: systemd units with the files they read. They are started, restarted
+  when a file changes and stopped when no longer listed. Do not enable them in
+  the package. Put unit files in `packaging/units` and restrict what they may do.
+
+Rules that let traffic reach the firewall itself go in `inputRules`. Traffic
+through the firewall is only ever allowed by a policy between zones. Do not add
+a second nftables table that decides about traffic, and do not let another
+program write to the table `inet ngfw`.
+
+A new interface type must work as a zone member. Check that traffic through it
+is still filtered, also when the fast path carries it.
+
+New Debian packages go in `Depends` in `packaging/build-deb.sh`. The ISO picks
+them up from there. Installing must work without internet.
+
+## 4. State: `api/openapi.yaml` and `internal/server/<feature>.go`
+
+What is happening now, such as connected peers, is a `GET` below `/status`. It is
+never part of the configuration. Add a `show` command in `internal/cli`.
+
+## 5. Web interface: `web/src/pages/<feature>.tsx`
+
+Lists use `CollectionPage`, see `collections.tsx`. Add the page to `main.tsx`.
+Write labels for someone who is not a network engineer.
+
+## 6. Tests
+
+- Unit tests for checks and generated files, next to the code.
+- A test with real traffic in `test/e2e/run.py`: what must pass, and what must
+  not. Add the function to the list at the end, and new packages to
+  `test/e2e/Dockerfile`.
+
+`make test` must pass. `test/e2e/vm.sh --only basic,<name>` runs traffic tests in
+a virtual machine when your own kernel lacks something. Do not skip a failing
+test.
+
+## Pull requests
+
+Work on your own branch and keep it to one feature. In lists where several
+branches add a line, keep both lines when merging. Changes to the engine, the
+policy model or the way files are applied affect everybody, so discuss them
+first.
