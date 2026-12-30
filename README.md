@@ -5,10 +5,12 @@ web interface and a command line in the style of Cisco and Juniper both use one
 API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
-shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS,
-time, users and sign-in, and services published through a reverse proxy with
-automatic certificates. Intrusion prevention, VPN and routing protocols come later. Do not rely on
-it to protect a network yet.
+shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, IPv6 prefix
+delegation, traffic shaping, static routes, DHCP, encrypted and dynamic DNS, device
+discovery between networks, IPTV, monitors, alerts, troubleshooting tools, time, users
+and sign-in, VPN, services published through a reverse proxy with automatic
+certificates, intrusion prevention and containers. Routing protocols come later. Do
+not rely on it to protect a network yet.
 
 ## Try it
 
@@ -113,6 +115,12 @@ account on the server, or set a password for the server instead. Then:
 - The firewall itself connects to the servers, so policies between zones do not
   apply to that part. The users of each server decide.
 
+## Kubernetes
+
+The [operator](operator/README.md) runs in your own cluster and fills dynamic
+address objects with its nodes, pods, services, ingresses and gateways, so rules
+can use them.
+
 ## How it works
 
 | Part | Where |
@@ -121,8 +129,12 @@ account on the server, or set a password for the server instead. Then:
 | Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
+| Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
+| Signatures of intrusion prevention | `internal/ips` |
+| Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |
+| Kubernetes operator | `operator` |
 | Debian package and ISO | `packaging`, `iso` |
 
 A change goes into a draft. Committing checks it, applies it as a whole and
@@ -136,13 +148,83 @@ copied or edited file, put it there and run `systemctl restart ngfwd`, or type
 a mistake is set aside and the last good configuration stays in force. Passwords
 in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
 
+## VPN
+
+A tunnel is an interface. Put it in a zone, and policies decide what may pass.
+
+| | WireGuard | IPsec (IKEv2) |
+| --- | --- | --- |
+| Another firewall | a peer with its public key and networks | role `site`, with a shared secret |
+| People | a peer per device, with a file for the WireGuard app | role `users`, with the VPN client built into their system |
+
+```
+fw# set interface vpn0 type wireguard mode static address 10.8.0.1/24
+fw# set interface vpn0 wireguard listen-port 51820 public-address vpn.example.com
+fw# set zone vpn interface vpn0
+fw# set policy vpn-inside from vpn to inside action allow
+fw# vpn-client vpn0 anna-phone user anna
+fw# commit
+```
+
+- The firewall makes its own keys. `show vpn` lists the tunnels and its public
+  keys. What `vpn-client` prints for a device is shown only once.
+- A device can belong to a user. Policies can then name that user, and a
+  disabled user cannot connect. The VPN password of an IPsec device is its own,
+  not the one of the user.
+- IPsec devices must trust the certificate of the firewall:
+  `show vpn-certificate`, or the button on the VPN page. Windows only offers old
+  algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
+- `set interface ts0 type tailscale mode none` joins a Tailscale network, or one
+  with a coordination server of your own such as Headscale. Without an auth key,
+  `show vpn` and the VPN page show where to sign in. Its traffic passes the
+  policies of the firewall as well as the rules of that network. It is slower
+  than the other two, because it does not run in the kernel.
+- `set interface cf0 type cloudflared` with a token publishes services through a
+  Cloudflare Tunnel. The program is treated like a machine of its own: its zone
+  needs access to DNS, a policy to the internet, and one to each service.
+- Networks behind a peer or site get a route by themselves, except 0.0.0.0/0. For
+  a peer with that network, add static routes into the tunnel for what is there,
+  or set `any-source` on it. Other senders count as forged.
+
+## Intrusion prevention, modules and containers
+
+Each policy that allows traffic can also look for attacks in it. `detect` raises
+an alert, `block` also stops the connection:
+
+```
+fw# set ips enabled
+fw# set policy guest-web ips block
+fw# commit
+fw> show ips
+fw> show log follow
+```
+
+`set ips on-failure deny` stops the traffic of blocking policies while the engine
+starts or is down. Without it, that traffic passes without inspection.
+
+The engine, Suricata 8, is a module. Modules run in containers on K3s, a small
+Kubernetes, and only while the configuration needs them. Kubernetes writes no
+firewall rules, routes or addresses. The firewall starts and forwards without it.
+
+Your own programs can run there too. Each is a device with its own address on a
+bridge, and the zone of the bridge decides what it may do:
+
+```
+fw# set interface apps type bridge mode static address 192.168.50.1/24
+fw# set zone apps interface apps
+fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
+```
+
+Each module is a Debian package with its image inside, so it can be updated or
+taken back on its own. The packages come from `packaging/build-modules.sh`.
+
 ## Development
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, iperf3, conntrack, dhclient, dig, pppd, pppoe-server, ssh, sshd and
-sshpass.
+dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack,
+dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```
 make web test       # build the web interface, run the unit tests

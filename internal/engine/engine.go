@@ -136,6 +136,9 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 		v := version{Version: 1, Time: time.Now(), User: "system", Comment: "First start"}
 		// A file copied here before the first start is used as it is.
 		if c, err := e.readFile(); err == nil {
+			if err := e.writeFile(c); err != nil {
+				return nil, err
+			}
 			v.User, v.Comment, v.Config = "file", "Loaded from "+ConfigFile, c
 		} else {
 			v.Config = model.Clone(first())
@@ -202,7 +205,9 @@ func (e *Engine) saveDraft(c model.Config) error {
 }
 
 func (e *Engine) render(c model.Config) render.Rendered {
-	return render.Render(e.routed(c), e.resolve(c))
+	r := render.Render(e.routed(c), e.resolve(c))
+	e.addVPNCertificate(c, &r)
+	return r
 }
 
 // DownJudge is a Follower that knows which monitors are down.
@@ -325,7 +330,7 @@ func (e *Engine) objectsChanged() {
 	contents := e.resolve(c)
 	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
 	if err == nil && (len(c.Routes) > 0 || len(model.Published(c)) > 0) {
-		err = e.sys.ApplyFiles(ctx, render.Render(e.routed(c), contents))
+		err = e.sys.ApplyFiles(ctx, e.render(c))
 	}
 	e.setFault(err)
 }
@@ -381,6 +386,13 @@ func (e *Engine) Draft() api.Draft {
 	return e.view()
 }
 
+// DraftConfig returns the draft with its secrets, for use inside the service.
+func (e *Engine) DraftConfig() model.Config {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return model.Clone(e.draft.Config)
+}
+
 // SetDraft replaces the draft if it still has the given revision.
 func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
@@ -398,6 +410,7 @@ func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Dr
 	if c, err = e.fromTree(t); err != nil {
 		return api.Draft{}, Problems{{Path: []string{"interfaces"}, Message: err.Error()}}
 	}
+	model.MakeSecrets(&c)
 	if _, err := hashPasswords(&c); err != nil {
 		return api.Draft{}, err
 	}

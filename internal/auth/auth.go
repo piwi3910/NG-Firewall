@@ -88,6 +88,8 @@ type failures struct {
 // Auth keeps sessions. They end when the service restarts.
 type Auth struct {
 	engine *engine.Engine
+	// OnBlocked runs when an address has to wait after repeated failures.
+	OnBlocked func(addr string)
 
 	mu        sync.Mutex
 	sessions  map[[32]byte]session
@@ -104,7 +106,7 @@ type Auth struct {
 // New returns the sign-in service for the users of e.
 func New(e *engine.Engine) *Auth {
 	return &Auth{
-		engine: e, sessions: map[[32]byte]session{}, failed: map[string]failures{},
+		engine: e, OnBlocked: func(string) {}, sessions: map[[32]byte]session{}, failed: map[string]failures{},
 		enrolling: map[string]string{}, usedStep: map[string]int64{}, tokenUsed: map[string]time.Time{},
 		signedIn: map[string]time.Time{}, flows: map[string]flow{},
 	}
@@ -153,7 +155,11 @@ func (a *Auth) failure(addr string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	k := where(addr)
-	a.failed[k] = failures{a.failed[k].count + 1, time.Now().Add(failureWindow)}
+	n := a.failed[k].count + 1
+	a.failed[k] = failures{n, time.Now().Add(failureWindow)}
+	if n == maxFailures {
+		go a.OnBlocked(k)
+	}
 }
 
 // Setup sets the password of the first administrator.

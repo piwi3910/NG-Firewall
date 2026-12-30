@@ -1,0 +1,323 @@
+package server
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/alert"
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/diag"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/system"
+)
+
+// network has what the network services keep while the firewall runs.
+type network struct {
+	ddns     *ddns.Updater
+	alerts   *alert.Manager
+	devices  *diag.Devices
+	recorder diag.Recorder
+}
+
+// DynamicDNS and Alerts give access to the services behind the API.
+func (s *Server) DynamicDNS() *ddns.Updater { return s.network.ddns }
+func (s *Server) Alerts() *alert.Manager    { return s.network.alerts }
+
+func (s *Server) GetDynamicDns(context.Context, api.GetDynamicDnsRequestObject) (api.GetDynamicDnsResponseObject, error) {
+	c, _ := s.engine.Running()
+	return api.GetDynamicDns200JSONResponse(s.network.ddns.Status(c)), nil
+}
+
+func (s *Server) GetAlerts(context.Context, api.GetAlertsRequestObject) (api.GetAlertsResponseObject, error) {
+	return api.GetAlerts200JSONResponse(s.network.alerts.Recent()), nil
+}
+
+func (s *Server) TestAlert(ctx context.Context, r api.TestAlertRequestObject) (api.TestAlertResponseObject, error) {
+	d := s.engine.DraftConfig()
+	l := model.List(d.Alerts)
+	i := slices.IndexFunc(l, func(a api.AlertTarget) bool { return a.Name == r.Body.Name })
+	if i < 0 {
+		return nil, fail(http.StatusNotFound, "There is no alert named %q", r.Body.Name)
+	}
+	for _, p := range model.Validate(d) {
+		if len(p.Path) > 1 && p.Path[0] == "alerts" && p.Path[1] == r.Body.Name {
+			return nil, fail(http.StatusUnprocessableEntity, "%s", p.Message)
+		}
+	}
+	if err := alert.Send(ctx, l[i], api.AlertEvent{Time: time.Now(), Event: "test", Message: "This is a test message"}); err != nil {
+		return nil, fail(http.StatusBadGateway, "Not sent: %v", err)
+	}
+	return api.TestAlert204Response{}, nil
+}
+
+// readNetwork reads an address or a network.
+func readNetwork(s *string) (netip.Prefix, error) {
+	if model.Str(s) == "" {
+		return netip.Prefix{}, nil
+	}
+	if a, err := netip.ParseAddr(*s); err == nil && a.Zone() == "" {
+		return netip.PrefixFrom(a, a.BitLen()), nil
+	}
+	p, err := netip.ParsePrefix(*s)
+	if err != nil {
+		return p, fail(http.StatusUnprocessableEntity, "%q is not an address or a network", *s)
+	}
+	return p.Masked(), nil
+}
+
+func between(name string, n *int, from, to, otherwise int) (int, error) {
+	if n == nil {
+		return otherwise, nil
+	}
+	if *n < from || *n > to {
+		return 0, fail(http.StatusUnprocessableEntity, "The %s must be between %d and %d", name, from, to)
+	}
+	return *n, nil
+}
+
+func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequestObject) (api.GetConnectionsResponseObject, error) {
+	pre, err := readNetwork(r.Params.Address)
+	if err != nil {
+		return nil, err
+	}
+	limit, err := between("limit", r.Params.Limit, 1, 5000, 200)
+	if err != nil {
+		return nil, err
+	}
+	l, err := diag.Connections(ctx, diag.Filter{Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit})
+	return api.GetConnections200JSONResponse(l), err
+}
+
+// GetTraffic finds the inside networks from the addresses in force, which
+// includes networks from the provider's IPv6 prefix.
+func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
+	c, _ := s.engine.Running()
+	names := map[string]string{} // by hardware address and by address
+	for _, d := range c.Dhcp {
+		for _, r := range model.List(d.Reservations) {
+			names[r.Address], names[strings.ToLower(r.Mac)] = r.Name, r.Name
+		}
+	}
+	if l, err := leases(); err == nil {
+		for _, x := range l {
+			if x.Hostname != nil {
+				names[x.Address], names[strings.ToLower(x.Mac)] = *x.Hostname, *x.Hostname
+			}
+		}
+	}
+	for _, d := range c.Devices {
+		for _, a := range model.List(d.Addresses) {
+			names[a] = d.Name
+		}
+		for _, m := range model.List(d.Macs) {
+			if mac, err := net.ParseMAC(m); err == nil {
+				names[mac.String()] = d.Name
+			}
+		}
+	}
+	// A way to the internet is not an inside network.
+	outward := map[string]bool{}
+	for _, r := range c.Routes {
+		if gw, err := netip.ParseAddr(r.Gateway); err == nil && strings.HasSuffix(r.Destination, "/0") {
+			outward[model.GatewayInterface(c, gw)] = true
+		}
+	}
+	var inside []diag.Inside
+	for _, i := range c.Interfaces {
+		if i.Mode != api.InterfaceModeStatic || outward[i.Name] {
+			continue
+		}
+		dev, err := net.InterfaceByName(i.Name)
+		if err != nil {
+			continue
+		}
+		as, _ := dev.Addrs()
+		for _, a := range as {
+			if p, err := netip.ParsePrefix(a.String()); err == nil && !p.Addr().IsLinkLocalUnicast() {
+				inside = append(inside, diag.Inside{Interface: i.Name, Network: p.Masked(), Own: p.Addr()})
+			}
+		}
+	}
+	macs := hardware(ctx)
+	out := s.network.devices.Read(inside)
+	for n := range out {
+		d := &out[n]
+		if m := macs[d.Address]; m != "" {
+			d.Mac = &m
+		}
+		name := ""
+		if d.Mac != nil {
+			name = names[*d.Mac]
+		}
+		if name == "" {
+			name = names[d.Address]
+		}
+		if name != "" {
+			d.Name = &name
+		}
+	}
+	return api.GetTraffic200JSONResponse(out), nil
+}
+
+// TestPolicy answers which rule decides about some traffic.
+func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) (api.TestPolicyResponseObject, error) {
+	b := r.Body
+	q := diag.Question{Protocol: string(b.Protocol), Interface: model.Str(b.Interface)}
+	for _, x := range []struct {
+		s  string
+		to *netip.Addr
+	}{{b.Source, &q.Source}, {b.Destination, &q.Destination}} {
+		a, err := netip.ParseAddr(x.s)
+		if err != nil || a.Zone() != "" {
+			return nil, fail(http.StatusUnprocessableEntity, "%q is not an IP address", x.s)
+		}
+		*x.to = a.Unmap()
+	}
+	if q.Source.Is4() != q.Destination.Is4() {
+		return nil, fail(http.StatusUnprocessableEntity, "Both addresses must be IPv4 or both IPv6")
+	}
+	switch q.Protocol {
+	case "tcp", "udp":
+		p, err := between("port", b.Port, 1, 65535, 0)
+		if err != nil {
+			return nil, err
+		} else if p == 0 {
+			return nil, fail(http.StatusUnprocessableEntity, "Enter the destination port")
+		}
+		q.Port = p
+	case "icmp":
+	default:
+		return nil, fail(http.StatusUnprocessableEntity, "Choose tcp, udp or icmp")
+	}
+	q.Hardware = hardware(ctx)[q.Source.String()]
+	c, _ := s.engine.Running()
+	if model.Bool(b.Draft) {
+		c = s.engine.DraftConfig()
+	}
+	res, err := diag.Policy(c, s.engine.Contents(c), func(a netip.Addr) (diag.Hop, error) { return diag.Route(ctx, a) }, q)
+	if err != nil {
+		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
+	}
+	return api.TestPolicy200JSONResponse(res), nil
+}
+
+// CapturePackets checks the request. The answer does the recording.
+func (s *Server) CapturePackets(ctx context.Context, r api.CapturePacketsRequestObject) (api.CapturePacketsResponseObject, error) {
+	p := r.Params
+	pre, err := readNetwork(p.Address)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := net.InterfaceByName(p.Interface); err != nil || strings.HasPrefix(p.Interface, "-") {
+		return nil, fail(http.StatusUnprocessableEntity, "There is no interface named %q", p.Interface)
+	}
+	c := diag.Capture{Interface: p.Interface, Network: pre}
+	if c.Port, err = between("port", p.Port, 1, 65535, 0); err != nil {
+		return nil, err
+	}
+	if c.Seconds, err = between("time", p.Seconds, 1, 3600, 30); err != nil {
+		return nil, err
+	}
+	if c.Packets, err = between("number of packets", p.Packets, 1, 1000000, 10000); err != nil {
+		return nil, err
+	}
+	if p.Protocol != nil {
+		c.Protocol = string(*p.Protocol)
+	}
+	c.Text = p.Format != nil && *p.Format == "text"
+	c.Client, _ = netip.ParseAddr(from(ctx).addr)
+	if a, ok := ctx.Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
+		c.Local = a.AddrPort().Addr().Unmap()
+	}
+	running, _ := s.engine.Running()
+	fast := render.FastPathPorts(running)
+	if s.FastPath && !slices.Contains(fast, p.Interface) && !physical(running, p.Interface) {
+		c.FastPath = system.Present(fast)
+		c.Allowed = func() []string {
+			now, _ := s.engine.Running()
+			return render.FastPathPorts(now)
+		}
+	}
+	from(ctx).detail = "on " + p.Interface
+	return recording{ctx, s, c}, nil
+}
+
+func physical(c model.Config, name string) bool {
+	i, ok := model.FindInterface(c, name)
+	return ok && i.Type == api.InterfaceTypeEthernet
+}
+
+type recording struct {
+	ctx context.Context
+	s   *Server
+	c   diag.Capture
+}
+
+type flushing struct {
+	w http.ResponseWriter
+	c *http.ResponseController
+}
+
+func (f flushing) Write(b []byte) (int, error) {
+	n, err := f.w.Write(b)
+	_ = f.c.Flush()
+	return n, err
+}
+
+// VisitCapturePacketsResponse streams the recording.
+func (r recording) VisitCapturePacketsResponse(w http.ResponseWriter) error {
+	out := flushing{w, http.NewResponseController(w)}
+	err := r.s.network.recorder.Record(r.ctx, r.c, io.Writer(out), func() {
+		if r.c.Text {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		} else {
+			w.Header().Set("Content-Type", "application/vnd.tcpdump.pcap")
+			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s-%s.pcap"`, r.c.Interface, time.Now().Format("20060102-150405")))
+		}
+		w.WriteHeader(http.StatusOK)
+		_ = out.c.Flush()
+	})
+	if errors.Is(err, diag.ErrBusy) {
+		return fail(http.StatusTooManyRequests, "%s", sentence(err.Error()))
+	}
+	return err
+}
+
+func leases() ([]api.Lease, error) {
+	out := []api.Lease{}
+	f, err := os.Open(render.LeaseFile)
+	if err != nil {
+		return out, nil // no lease was given yet
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		w := strings.Fields(sc.Text())
+		if len(w) < 4 {
+			continue
+		}
+		exp, err := strconv.ParseInt(w[0], 10, 64)
+		if err != nil || net.ParseIP(w[2]).To4() == nil {
+			continue
+		}
+		l := api.Lease{Address: w[2], Mac: w[1], Expires: time.Unix(exp, 0)}
+		if w[3] != "*" {
+			l.Hostname = &w[3]
+		}
+		out = append(out, l)
+	}
+	return out, sc.Err()
+}

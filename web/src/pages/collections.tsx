@@ -26,7 +26,8 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 export function Interfaces() {
   const live = useInterfaces();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE" };
+  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", bond: "Joined ports", wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel" };
+  const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
       name="interfaces"
@@ -51,7 +52,7 @@ export function Interfaces() {
               {typeNames[String(i.type)]}
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
-              {i.type === "bridge" && <Words of={i.members} any="no members" />}
+              {is("bridge", "bond")(i) && <Words of={i.members} any="no members" />}
             </>
           ),
         },
@@ -77,13 +78,25 @@ export function Interfaces() {
           key: "type",
           label: "Type",
           type: "choice",
-          options: () => Object.entries(typeNames).map(([value, label]) => ({ value, label })),
+          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
-        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge"), help: "Members need the address setting None" },
+        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need the address setting None" },
+        {
+          key: "bondMode",
+          label: "How to use the ports",
+          type: "choice",
+          show: is("bond"),
+          options: () => [
+            { value: "lacp", label: "All together (LACP)" },
+            { value: "active-backup", label: "One, with the others as backup" },
+          ],
+          none: "All together (LACP)",
+          help: "LACP must also be set up on the switch",
+        },
         { key: "username", label: "User name", show: is("pppoe") },
         { key: "password", label: "Password", type: "password", show: is("pppoe") },
         {
@@ -98,6 +111,17 @@ export function Interfaces() {
           help: "PPPoE and bridge members need None",
         },
         { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
+        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp", help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
+        {
+          key: "prefixFrom",
+          label: "IPv6 network from",
+          type: "choice",
+          none: "None",
+          show: (i) => i.type !== "pppoe" && i.mode === "static",
+          options: (c, item) => c.interfaces.filter((x) => x.requestPrefix && x.name !== item.name).map((x) => ({ value: x.name })),
+          help: "Internet connection whose IPv6 prefix devices here use",
+        },
+        { key: "prefixId", label: "IPv6 network number", type: "number", placeholder: "Automatic", show: (i) => Boolean(i.prefixFrom) && i.mode === "static" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
       ]}
@@ -162,9 +186,10 @@ export function Policies() {
         { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
         {
           head: "Action",
-          cell: (i) => (
+          cell: (i, c) => (
             <span className="flex gap-1">
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
+              {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
           ),
@@ -201,6 +226,18 @@ export function Policies() {
             { value: "deny", label: "Deny, without an answer" },
             { value: "reject", label: "Reject, and tell the sender" },
           ],
+        },
+        {
+          key: "ips",
+          label: "Attacks in this traffic",
+          type: "choice",
+          none: "Do not look for them",
+          options: () => [
+            { value: "detect", label: "Detect: only raise an alert" },
+            { value: "block", label: "Block: also stop the connection" },
+          ],
+          show: (i) => i.action === "allow" && i.to !== "firewall",
+          help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
         },
         {
           key: "addSourceTo",
@@ -370,12 +407,13 @@ export const Routes = () => (
     fresh={() => ({ destination: "", gateway: "" })}
     columns={[
       { head: "Destination", cell: text("destination") },
-      { head: "Gateway", cell: text("gateway") },
+      { head: "Gateway", cell: (i) => (i.interface ? `through ${i.interface}` : String(i.gateway)) },
       { head: "Metric", cell: text("metric") },
     ]}
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the internet" },
-      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2" },
+      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
+      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => i.type === "wireguard" || i.type === "ipsec").map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
@@ -417,6 +455,17 @@ export function Dhcp() {
             { key: "address", label: "Address" },
           ],
         },
+        {
+          key: "options",
+          label: "More options",
+          type: "items",
+          help: "By option number, such as 66 for a TFTP server or 42 for time servers. Separate addresses with commas",
+          fields: [
+            { key: "code", label: "Number" },
+            { key: "value", label: "Value" },
+            { key: "always", label: "Send unasked", type: "check" },
+          ],
+        },
       ]}
     >
       <Panel title="Leases" className="mt-6">
@@ -431,6 +480,24 @@ export function Dhcp() {
           ))}
         </Table>
       </Panel>
+      <CollectionPage
+        part
+        name="dhcpRelay"
+        noun="relay"
+        keyField="interface"
+        title="Relay"
+        about="Passes requests on to a DHCP server in another network, instead of answering them here."
+        empty="No relays."
+        fresh={() => ({ interface: "", servers: [] })}
+        columns={[
+          { head: "Interface", cell: text("interface") },
+          { head: "Servers", cell: (i) => <Words of={i.servers} /> },
+        ]}
+        fields={[
+          { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
+          { key: "servers", label: "DHCP servers", type: "list", placeholder: "192.168.1.10" },
+        ]}
+      />
     </CollectionPage>
   );
 }

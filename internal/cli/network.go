@@ -1,0 +1,321 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
+)
+
+// setting is a word with a value, or alone, in commands such as capture.
+type setting struct {
+	word, help string
+	alone      bool
+	refs       string   // a collection that offers values
+	values     []string // the possible values
+}
+
+var connectionSettings = []setting{
+	{word: "address", help: "Only connections with this address or network"},
+	{word: "port", help: "Only connections to this port"},
+	{word: "protocol", help: "Only this protocol", values: []string{"tcp", "udp", "icmp"}},
+}
+
+var policyTestSettings = []setting{
+	{word: "from", help: "Address of the sender"},
+	{word: "to", help: "Address the sender asks for"},
+	{word: "protocol", help: "Protocol", values: []string{"tcp", "udp", "icmp"}},
+	{word: "port", help: "Destination port"},
+	{word: "interface", help: "Where it comes in. Without it, the route to the sender decides", refs: "interfaces"},
+	{word: "draft", help: "Use the draft instead of the running configuration", alone: true},
+}
+
+var captureSettings = []setting{
+	{word: "address", help: "Only packets from or to this address or network"},
+	{word: "port", help: "Only packets from or to this port"},
+	{word: "protocol", help: "Only this protocol", values: []string{"tcp", "udp", "icmp", "arp"}},
+	{word: "seconds", help: "How long to record. The default is 30"},
+	{word: "packets", help: "How many packets to record at most"},
+	{word: "file", help: "Write a file for Wireshark instead of showing the packets"},
+}
+
+// readSettings reads words such as "port 443 protocol tcp".
+func readSettings(ws []string, known []setting) (map[string]string, error) {
+	var names []string
+	for _, s := range known {
+		names = append(names, s.word)
+	}
+	out := map[string]string{}
+	for i := 0; i < len(ws); i++ {
+		w, err := conf.Pick(ws[i], names)
+		if err != nil {
+			return nil, err
+		}
+		alone := false
+		for _, s := range known {
+			alone = alone || (s.word == w && s.alone)
+		}
+		if alone {
+			out[w] = "true"
+			continue
+		}
+		if i++; i >= len(ws) {
+			return nil, fmt.Errorf("%s: give a value", w)
+		}
+		out[w] = ws[i]
+	}
+	return out, nil
+}
+
+func settingOptions(known []setting) func(*CLI, []string) []Option {
+	return func(c *CLI, ws []string) []Option {
+		used := map[string]bool{}
+		for i := 0; i < len(ws); i++ {
+			for _, s := range known {
+				if s.word != ws[i] {
+					continue
+				}
+				used[s.word] = true
+				if s.alone {
+					break
+				}
+				if i == len(ws)-1 {
+					var out []Option
+					for _, v := range s.values {
+						out = append(out, Option{v, ""})
+					}
+					if s.refs != "" {
+						out = c.entryNames(schema.Root.ByJSON(s.refs), c.tree())
+					}
+					if len(out) == 0 {
+						out = []Option{{"<" + s.word + ">", s.help}}
+					}
+					return out
+				}
+				i++
+				break
+			}
+		}
+		var out []Option
+		for _, s := range known {
+			if !used[s.word] {
+				out = append(out, Option{s.word, s.help})
+			}
+		}
+		return out
+	}
+}
+
+func optional(m map[string]string, k string) *string {
+	if v, ok := m[k]; ok {
+		return &v
+	}
+	return nil
+}
+
+func number(m map[string]string, k string) (*int, error) {
+	v, ok := m[k]
+	if !ok {
+		return nil, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %q is not a number", k, v)
+	}
+	return &n, nil
+}
+
+func endpoint(a string, port *int) string {
+	if port == nil {
+		return a
+	}
+	return fmt.Sprintf("%s port %d", a, *port)
+}
+
+func (c *CLI) showConnections(ctx context.Context, ws []string) error {
+	m, err := readSettings(ws, connectionSettings)
+	if err != nil {
+		return err
+	}
+	port, err := number(m, "port")
+	if err != nil {
+		return err
+	}
+	var l api.ConnectionList
+	r, err := c.Client.GetConnections(ctx, &api.GetConnectionsParams{Address: optional(m, "address"), Port: port, Protocol: optional(m, "protocol"), Limit: model.Ptr(100)})
+	if err := read(r, err, &l); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "PROTOCOL\tSOURCE\tDESTINATION\tSENT\tRECEIVED\tSTATE")
+		for _, x := range l.Connections {
+			state := or(x.State, "-")
+			if x.FastPath {
+				state = "fast path"
+			}
+			dst := endpoint(x.Destination, x.DestinationPort)
+			if x.TranslatedDestination != nil {
+				dst += " (to " + *x.TranslatedDestination + ")"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", x.Protocol, endpoint(x.Source, x.SourcePort), dst, size(x.SentBytes), size(x.ReceivedBytes), state)
+		}
+	})
+	if l.Total > len(l.Connections) {
+		fmt.Fprintf(c.Out, "The largest %d of %d\n", len(l.Connections), l.Total)
+	}
+	return nil
+}
+
+func speed(bits int64) string { return fmt.Sprintf("%.2f Mbit/s", float64(bits)/1e6) }
+
+func (c *CLI) showTraffic(ctx context.Context) error {
+	var l []api.DeviceTraffic
+	r, err := c.Client.GetTraffic(ctx)
+	if err := read(r, err, &l); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "DEVICE\tNAME\tINTERFACE\tRECEIVING\tSENDING\tCONNECTIONS")
+		for _, d := range l {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\n", d.Address, or(d.Name, "-"), d.Interface, speed(d.ReceiveBitsPerSecond), speed(d.SendBitsPerSecond), d.Connections)
+		}
+	})
+	return nil
+}
+
+func (c *CLI) showDynamicDNS(ctx context.Context) error {
+	var l []api.DynamicDnsStatus
+	r, err := c.Client.GetDynamicDns(ctx)
+	if err := read(r, err, &l); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "NAME\tADDRESSES\tUPDATED\tPROBLEM")
+		for _, d := range l {
+			at := "-"
+			if d.Updated != nil {
+				at = stamp(*d.Updated)
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", d.Hostname, strings.Join(d.Addresses, ", "), at, or(d.Error, ""))
+		}
+	})
+	return nil
+}
+
+func (c *CLI) showAlerts(ctx context.Context) error {
+	var l []api.AlertEvent
+	r, err := c.Client.GetAlerts(ctx)
+	if err := read(r, err, &l); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "TIME\tEVENT\tMESSAGE")
+		for _, e := range l {
+			fmt.Fprintf(w, "%s\t%s\t%s\n", stamp(e.Time), e.Event, e.Message)
+			if e.Error != nil {
+				fmt.Fprintf(w, "\t\tNot sent yet: %s\n", *e.Error)
+			}
+		}
+	})
+	return nil
+}
+
+func (c *CLI) test(ctx context.Context, ws []string) error {
+	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert"})
+	if err != nil {
+		return errors.New("use: test policy|alert ...")
+	}
+	if what == "alert" {
+		if len(ws) != 2 {
+			return errors.New("use: test alert <name>")
+		}
+		r, err := c.Client.TestAlert(ctx, api.TestAlertJSONRequestBody{Name: ws[1]})
+		if err := read(r, err, nil); err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, "Sent")
+		return nil
+	}
+	m, err := readSettings(ws[1:], policyTestSettings)
+	if err != nil {
+		return err
+	}
+	if m["from"] == "" || m["to"] == "" {
+		return errors.New("use: test policy from <address> to <address> protocol tcp port 443")
+	}
+	port, err := number(m, "port")
+	if err != nil {
+		return err
+	}
+	q := api.PolicyTest{Source: m["from"], Destination: m["to"], Protocol: "tcp", Port: port, Interface: optional(m, "interface")}
+	if p := m["protocol"]; p != "" {
+		q.Protocol = api.PolicyTestProtocol(p)
+	}
+	if m["draft"] != "" {
+		q.Draft = model.Ptr(true)
+	}
+	var res api.PolicyTestResult
+	r, err := c.Client.TestPolicy(ctx, q)
+	if err := read(r, err, &res); err != nil {
+		return err
+	}
+	for _, s := range res.Steps {
+		fmt.Fprintf(c.Out, "  %s\n", s)
+	}
+	fmt.Fprintf(c.Out, "%s: %s\n", res.Action, res.Reason)
+	return nil
+}
+
+func (c *CLI) capture(ctx context.Context, ws []string) error {
+	if len(ws) == 0 {
+		return errors.New("use: capture <interface> [address <address>] [port <port>] [protocol <protocol>] [seconds <n>] [file <file>]")
+	}
+	m, err := readSettings(ws[1:], captureSettings)
+	if err != nil {
+		return err
+	}
+	p := api.CapturePacketsParams{Interface: ws[0], Address: optional(m, "address"), Format: model.Ptr(api.CapturePacketsParamsFormat("text"))}
+	for k, to := range map[string]**int{"port": &p.Port, "seconds": &p.Seconds, "packets": &p.Packets} {
+		if *to, err = number(m, k); err != nil {
+			return err
+		}
+	}
+	if v := m["protocol"]; v != "" {
+		p.Protocol = model.Ptr(api.CapturePacketsParamsProtocol(v))
+	}
+	name := m["file"]
+	if name != "" {
+		p.Format = model.Ptr(api.CapturePacketsParamsFormat("pcap"))
+	}
+	if p.Seconds == nil {
+		p.Seconds = model.Ptr(30)
+	}
+	fmt.Fprintf(c.Out, "Recording for up to %d seconds\n", *p.Seconds)
+	r, err := c.Client.CapturePackets(ctx, &p)
+	if err != nil || r.StatusCode >= 300 {
+		return read(r, err, nil)
+	}
+	defer r.Body.Close()
+	if name == "" {
+		_, err := io.Copy(c.Out, r.Body)
+		return err
+	}
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(f, r.Body)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	fmt.Fprintf(c.Out, "Wrote %s to %s\n", size(n), name)
+	return nil
+}

@@ -16,7 +16,7 @@ import (
 // and ports with PPPoE, which cards tend to put in a single queue.
 func steer(r render.Rendered, sys string, cpus int) error {
 	var errs []error
-	for _, port := range r.Ports {
+	for _, port := range r.Physical {
 		queues, _ := filepath.Glob(filepath.Join(sys, port, "queues", "rx-*", "rps_cpus"))
 		mask := "0"
 		if cpus > 1 && (len(queues) < cpus || r.PPPoEPorts[port]) {

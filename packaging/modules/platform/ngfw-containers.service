@@ -1,0 +1,10 @@
+[Unit]
+Description=Containers of NG Firewall
+# Kubernetes has to stop first, or it would start them again.
+Before=ngfw-platform.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/lib/ngfw/platform/stop-containers
