@@ -108,16 +108,32 @@ func TestCookieNeedsSameSite(t *testing.T) {
 	w := httptest.NewRecorder()
 	net.h.ServeHTTP(w, r)
 	cookies := w.Result().Cookies()
-	if len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteStrictMode {
+	if len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteStrictMode || cookies[0].Path != "/" {
 		t.Fatalf("cookies: %v", cookies)
 	}
-	r = httptest.NewRequest("DELETE", "https://fw/api/v1/config/draft", nil)
-	r.AddCookie(cookies[0])
-	r.Header.Set("Sec-Fetch-Site", "cross-site")
-	w = httptest.NewRecorder()
-	net.h.ServeHTTP(w, r)
-	if w.Code != 403 {
-		t.Errorf("a request from another site got %d", w.Code)
+	// The screens of the DNS filter use the same session.
+	for want, cookie := range map[int]bool{http.StatusNotFound: true, http.StatusUnauthorized: false} {
+		r = httptest.NewRequest("GET", "https://fw/dns-filter/", nil)
+		if cookie {
+			r.AddCookie(cookies[0])
+		}
+		w = httptest.NewRecorder()
+		net.h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Errorf("the screens answered %d, not %d", w.Code, want)
+		}
+	}
+	for method, path := range map[string]string{"DELETE": "/api/v1/config/draft", "PUT": "/dns-filter/api/v1/allowlist"} {
+		for header, value := range map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://other.example"} {
+			r = httptest.NewRequest(method, "https://fw"+path, strings.NewReader("{}"))
+			r.AddCookie(cookies[0])
+			r.Header.Set(header, value)
+			w = httptest.NewRecorder()
+			net.h.ServeHTTP(w, r)
+			if w.Code != 403 {
+				t.Errorf("a request from another site to %s got %d", path, w.Code)
+			}
+		}
 	}
 }
 

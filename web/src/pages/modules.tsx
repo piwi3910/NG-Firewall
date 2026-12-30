@@ -15,7 +15,7 @@ export function State({ state, message }: { state: ModuleState; message?: string
   );
 }
 
-const names: Record<string, string> = { platform: "Kubernetes", ips: "Intrusion prevention" };
+const names: Record<string, string> = { platform: "Kubernetes", ips: "Intrusion prevention", "dns-filter": "DNS filtering" };
 const memory = (n?: number) => (n === undefined ? "—" : bytes(n));
 const cpu = (n?: number) => (n === undefined ? "—" : `${n.toFixed(1)} %`);
 

@@ -1329,6 +1329,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/dns-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What DNS filtering does now */
+        get: operations["getDnsFilterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ips/update": {
         parameters: {
             query?: never;
@@ -2280,6 +2297,18 @@ export interface components {
             /** @description Why the last download failed. The previous signatures stay in use */
             error?: string;
         };
+        DnsFilterStatus: {
+            /** @description Whether the running configuration filters */
+            enabled: boolean;
+            /** @description Whether names are filtered now. Otherwise the firewall answers without a filter */
+            filtering: boolean;
+            /** @description Whether the screens of the filter answer */
+            screens: boolean;
+            /** @description Whether the filter uses the settings of the running configuration */
+            settled?: boolean;
+            /** @description What is wrong */
+            error?: string;
+        };
         CertificateStatus: {
             name: string;
             domains: string[];
@@ -2497,6 +2526,7 @@ export interface components {
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
+            dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
             /** @description Your own apps, next to those the firewall knows */
@@ -4076,6 +4106,116 @@ export interface components {
             action: "ignore" | "detect" | "block";
             /** @description Free text */
             description?: string;
+        };
+        /** @description DNS filtering for the zones with dns access. The screens of the filter change the same settings */
+        DnsFilter: {
+            /** @description Filter names. While the filter is down, the firewall answers without it */
+            enabled?: boolean;
+            /** @description Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS */
+            intercept?: boolean;
+            /**
+             * @description Answer for a blocked name. Empty means no-address
+             * @default no-address
+             * @enum {string}
+             */
+            answer: "no-address" | "no-such-name" | "refused";
+            /** @description Domains that are never blocked */
+            allow?: string[];
+            safeSearch?: components["schemas"]["SafeSearch"];
+            /** @description Kinds of sites to block */
+            categories?: components["schemas"]["DnsCategory"][];
+            /** @description Block and allow lists of your own */
+            lists?: components["schemas"]["DnsList"][];
+            /** @description Networks and devices with their own categories and lists in place of those for everyone */
+            groups?: components["schemas"]["DnsGroup"][];
+            /** @description Names that get another answer */
+            rewrites?: components["schemas"]["DnsRewrite"][];
+            /** @description Accept the terms of lists that are only free for non-commercial use. Some categories need it */
+            acceptTerms?: boolean;
+        };
+        /** @description Make search engines leave out explicit results */
+        SafeSearch: {
+            /** @description Google */
+            google?: boolean;
+            /** @description Bing */
+            bing?: boolean;
+            /** @description DuckDuckGo */
+            duckduckgo?: boolean;
+            /**
+             * @description YouTube. Empty means no restriction
+             * @enum {string}
+             */
+            youtube?: "moderate" | "strict";
+        };
+        DnsCategory: {
+            /** @description Kind of sites */
+            name: string;
+            /**
+             * @description Block it for everyone, or only for groups that name it
+             * @default everyone
+             * @enum {string}
+             */
+            for: "everyone" | "groups";
+            /** @description Lists to use, by the names the filter gives them. Empty means its usual choice */
+            sources?: string[];
+        };
+        DnsList: {
+            /** @description Name of the list */
+            name: string;
+            /**
+             * @description What to do with the names in it
+             * @default block
+             * @enum {string}
+             */
+            kind: "block" | "allow";
+            /**
+             * @description Web address of the list
+             * @default
+             */
+            url: string;
+            /** @description How often to download it. Empty means once a day */
+            refreshMinutes?: number;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        DnsGroup: {
+            /** @description Name of the group */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Addresses and networks of its devices */
+            networks?: string[];
+            /** @description Categories to block for it. Only these count for its devices */
+            categories?: string[];
+            /** @description Your own lists that count for it. Only these count for its devices */
+            lists?: string[];
+            /** @description Domains that are not blocked for it, besides those for everyone */
+            allow?: string[];
+            safeSearch?: components["schemas"]["SafeSearch"];
+        };
+        DnsRewrite: {
+            /** @description Name of this entry */
+            name: string;
+            /**
+             * @description Name to answer, such as nas.example.com
+             * @default
+             */
+            domain: string;
+            /**
+             * @description Kind of answer
+             * @default A
+             * @enum {string}
+             */
+            type: "A" | "AAAA" | "CNAME";
+            /**
+             * @description Address or other name to answer with
+             * @default
+             */
+            value: string;
+            /** @description Seconds that devices may remember it. Empty means 300 */
+            ttl?: number;
+            /** @description Only for this group */
+            group?: string;
         };
         Container: {
             /** @description Small letters, digits and dashes */
@@ -6231,6 +6371,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IpsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsFilterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsFilterStatus"];
                 };
             };
             default: components["responses"]["Error"];

@@ -12,7 +12,7 @@ work=build/update-$arch
 rm -rf "$work"
 mkdir -p "$work/packages/partial"
 touch "$work/status"
-cp "build/ngfw_${version}_$arch.deb" "build/ngfw-platform_${version}_$arch.deb" "build/ngfw-ips_${version}_$arch.deb" "$work/packages/"
+cp "build/ngfw_${version}_$arch.deb" "build/ngfw-platform_${version}_$arch.deb" "build/ngfw-ips_${version}_$arch.deb" "build/ngfw-dns-filter_${version}_$arch.deb" "$work/packages/"
 sed -i 's/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources
 apt-get update -q
 more=(grub-efi-arm64)
@@ -30,6 +30,6 @@ apt-get install -y -q --download-only --no-install-recommends \
 rm -rf "$work/packages/partial" "$work/packages/lock"
 (cd "$work/packages" && apt-ftparchive packages . >Packages)
 build/ngfw-update pack -key build/update.key -version "$version" -arch "$arch" -notes "$notes" \
-	-install "ngfw,ngfw-platform,ngfw-ips,linux-image-$arch" \
+	-install "ngfw,ngfw-platform,ngfw-ips,ngfw-dns-filter,linux-image-$arch" \
 	"$work/packages" "build/ng-firewall-$version-$arch.update"
 ls -l "build/ng-firewall-$version-$arch.update"

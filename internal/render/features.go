@@ -12,6 +12,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	igmpProxy,
 	vpn, vrfs, frr,
 	ips,
+	dnsFilter,
 	identify,
 	platform,
 	snmp,
@@ -24,11 +25,14 @@ var inputRules = []func(c model.Config) []string{
 	relayRules,
 	multicastRules,
 	vpnInput, tunnelInput, routingInput, overlayInput,
+	dnsFilterInput,
 }
 
 // dstnatRules give nftables rules that send traffic to a service on the
 // firewall itself. They run after the port forwards.
-var dstnatRules = []func(c model.Config) []string{}
+var dstnatRules = []func(c model.Config) []string{
+	dnsFilterRedirect,
+}
 
 // objectUsers list the address objects that these rules refer to.
 var objectUsers = []func(c model.Config) []string{policyRouteObjects, threatObjects}

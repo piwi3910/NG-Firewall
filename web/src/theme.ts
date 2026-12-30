@@ -14,6 +14,11 @@ const stored = (): Theme => {
 /** Azrty consoles are dark unless the user chose otherwise. Call before the first render. */
 export function applyTheme(theme = stored()) {
   document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem("nexora-theme", theme); // the screens of the DNS filter follow it
+  } catch {
+    // They show the theme of the system then.
+  }
 }
 
 export function useTheme() {
