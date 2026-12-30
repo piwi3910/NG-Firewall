@@ -16,6 +16,7 @@ import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
 import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
+import { Guests } from "./pages/guests";
 import { Alerts } from "./pages/alerts";
 import { DnsFilter } from "./pages/dnsfilter";
 import { Decryption, InstallCertificate } from "./pages/decryption";
@@ -81,6 +82,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules /> },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
+  { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests /> },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true },
   { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage /> },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true },

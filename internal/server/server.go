@@ -30,6 +30,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -95,6 +96,8 @@ type Server struct {
 	Threats *threats.Manager
 	// WebFirewall knows what happens to requests for published services.
 	WebFirewall *webfirewall.Manager
+	// Guests lets guest devices through that signed in.
+	Guests *guests.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.

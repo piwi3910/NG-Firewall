@@ -130,6 +130,9 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 	// After the port forwards: who comes in through one does not know our
 	// certificate. The kernel skips this chain for them.
 	n.line("    type nat hook prerouting priority dstnat + 5; policy accept;")
+	if ports := model.GuestInterfaces(n.c); len(ports) > 0 {
+		n.line("    iifname %s jump guest_decrypt", quoted(ports))
+	}
 	n.exceptions("", "accept")
 	for _, k := range pairs {
 		n.line("    iifname %s tcp dport %s fib daddr . mark oifname %s jump decrypt_%s_to_%s",

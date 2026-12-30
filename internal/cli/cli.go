@@ -214,6 +214,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "voucher":
+		return c.voucher(ctx, ws[1:])
 	case "central":
 		return c.central(ctx, ws[1:])
 	case "cluster":
@@ -568,6 +570,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showRadius(ctx)
 	case "recordings":
 		return c.showRecordings(ctx)
+	case "guests":
+		return c.showGuests(ctx)
+	case "vouchers":
+		return c.showVouchers(ctx)
 	case "audit":
 		return c.showAudit(ctx, arg(ws, 1))
 	case "central":

@@ -236,6 +236,93 @@ def t_guest():
     assert m["guest-web"] >= 1, m
 
 
+def echo():
+    # Answers every byte, so a test sees when a connection stops.
+    code = ("import socketserver\n"
+            "class H(socketserver.BaseRequestHandler):\n"
+            " def handle(self):\n"
+            "  while b := self.request.recv(100): self.request.sendall(b)\n"
+            "class S(socketserver.ThreadingTCPServer): allow_reuse_address=True; daemon_threads=True\n"
+            "S(('',5001),H).serve_forever()\n")
+    if not sh("ss -Hltn sport = :5001", "wan").stdout:
+        spawn([sys.executable, "-c", code], "wan", "guest-echo")
+        wait(lambda: sh("ss -Hltn sport = :5001", "wan").stdout, "the echo")
+
+
+def t_guest_login():
+    "guests get no further than a page until they accept, use a voucher or sign in"
+    before = api("GET", "/config/running")
+    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    page = "http://192.168.20.1:28006"
+    def curl(url, *form, more=""):
+        data = " ".join("--data-urlencode " + shlex.quote(f) for f in form)
+        return sh(f"curl -sS -m 5 {more} {data} {url}", "guest", check=False).stdout
+    echo()
+    def talk():
+        "a connection that says when it is open, and ends when nothing answers"
+        p = subprocess.Popen(["ip", "netns", "exec", "guest", sys.executable, "-c",
+            "import socket,time\ns=socket.create_connection(('203.0.113.1',5001),5)\ns.settimeout(4)\nfor n in range(10**6):\n s.sendall(b'x'); assert s.recv(1); n==20 and print('open',flush=True); time.sleep(.02)"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        assert p.stdout.readline() == "open\n"
+        return p
+    def captive():
+        return json.loads(curl(page + "/api"))["captive"]
+    def f(c):
+        c["policies"].append({"name": "guest-more", "from": "guest", "to": "outside", "action": "allow"})
+        c["addresses"].append({"name": "shop", "type": "static", "values": ["198.51.100.8"]})
+        c["guestAccess"] = {"enabled": True, "zones": ["guest"], "methods": ["terms", "voucher"], "terms": ["Be kind."], "allow": ["shop"], "hours": 1}
+    # A connection from before must not go on.
+    commit(lambda c: c["policies"].append({"name": "guest-more", "from": "guest", "to": "outside", "action": "allow"}))
+    old = talk()
+    commit(lambda c: (c["policies"].pop(), f(c)))
+    wait(lambda: captive() is True, "the page")
+    assert old.wait(15) != 0
+    try:
+        assert not reaches("guest", "203.0.113.1", 8080) and not pings("guest", "203.0.113.1") and not reaches("guest", "192.168.1.10", 8443)
+        assert reaches("guest", "198.51.100.8", 80), "an address that needs no sign-in"
+        assert reaches("lan", "203.0.113.1", 80), "the inside is no guest"
+        head = curl("http://203.0.113.1/generate_204", more="-i")
+        assert " 302 " in head and "Location: " + page + "/" in head and "Connection: close" in head, head
+        assert "Be kind." in curl(page + "/")
+        why = api("POST", "/tools/policy-test", {"source": "192.168.20.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 8080})
+        assert why["action"] == "deny" and "sign in" in why["reason"], why
+
+        curl(page + "/", "method=terms")
+        assert captive() is False and reaches("guest", "203.0.113.1", 8080) and reaches("guest", "203.0.113.1", 80)
+        assert not reaches("guest", "192.168.1.10", 80), "policies still decide"
+        d, = api("GET", "/status/guests")["devices"]
+        assert d["mac"] == mac and d["method"] == "terms" and "192.168.20.10" in d["addresses"], d
+
+        # New rules keep who signed in. Signing out ends open connections, also on the fast path.
+        commit(lambda c: c["policies"].append({"name": "another", "from": "guest", "to": "outside", "action": "allow"}))
+        assert reaches("guest", "203.0.113.1", 8080)
+        now = talk()
+        api("DELETE", f"/status/guests/devices/{mac}")
+        assert now.wait(15) != 0
+        assert captive() is True and not reaches("guest", "203.0.113.1", 8080)
+
+        v, = api("POST", "/status/guests/vouchers", {"hours": 2, "description": "Room 1"})
+        assert "not correct" in curl(page + "/", "method=voucher", "voucher=AAAAA-AAAAA")
+        curl(page + "/", "method=voucher", "voucher=" + v["code"].lower().replace("-", " "))
+        assert captive() is False and reaches("guest", "203.0.113.1", 8080)
+        assert api("GET", "/status/guests/vouchers")[0]["used"] == 1
+        api("DELETE", "/status/guests/vouchers/" + v["code"])
+        wait(lambda: captive() is True and not reaches("guest", "203.0.113.1", 8080), "the end of the voucher")
+
+        # The kernel lets nobody through after the time is over.
+        curl(page + "/", "method=terms")
+        sh(f"nft 'delete element inet ngfw guests {{ {mac} }}; add element inet ngfw guests {{ {mac} timeout 1s }}'", "fw")
+        time.sleep(1.5)
+        assert not reaches("guest", "203.0.113.1", 8080)
+    finally:
+        def undo(c):
+            for k in ("policies", "addresses"):
+                c[k] = before[k]
+            c.pop("guestAccess", None)
+        commit(undo)
+    assert reaches("guest", "203.0.113.1", 80), "all is as before"
+    wait(lambda: not sh("ss -Hltn sport = :28006", "fw").stdout, "the page to stop")
+
+
 def t_manage():
     "only zones with access reach the firewall itself"
     assert reaches("lan", "192.168.1.1", 443)
@@ -940,6 +1027,11 @@ def t_cluster():
         assert "serves x0" not in open(f"{tmp}/ngfwd-m2.log").read(), "both worked for a moment"
         assert reaches("pc1", "192.168.60.1", 443), "the firewall cannot be managed"
         assert not reaches("pc1", "192.168.60.1", 8445), "the port for members is open to all"
+
+        code = api("POST", "/status/guests/vouchers", {}, run="run-m1")[0]["code"]
+        wait(lambda: [v["code"] for v in api("GET", "/status/guests/vouchers", run="run-m2")] == [code], "the voucher on the other member")
+        api("DELETE", "/status/guests/vouchers/" + code, run="run-m2")
+        wait(lambda: api("GET", "/status/guests/vouchers", run="run-m1") == [], "the voucher to go on both")
 
         # A policy forbids new connections, so only a known one goes on.
         talk = Talk("pc1", "198.51.100.7", 7000)
@@ -2704,6 +2796,41 @@ def start_proxy():
     return p, ports
 
 
+def guest_password():
+    """A guest signs in with a password on a page with the certificate www."""
+    curl = lambda more, port=28007: sh(f"curl -sS -m 5 --cacert {tmp}/roots.pem --resolve www.example.test:{port}:192.168.20.1 {more} https://www.example.test:{port}/", "guest", check=False)
+    before = api("GET", "/config/running")
+    def f(c):
+        c["users"].append({"name": "visitor"})
+        c["guestAccess"] = {"enabled": True, "zones": ["guest"], "methods": ["user"], "users": ["visitor"], "certificate": "www"}
+        c["policies"].insert(0, {"name": "visitors", "from": "guest", "to": "outside", "users": ["visitor"], "services": ["any-port"], "action": "allow"})
+        c["services"] = (c.get("services") or []) + [{"name": "any-port", "protocol": "tcp", "ports": ["8080"]}]
+        # An earlier test may have left a relay here instead.
+        c["dhcp"] = [d for d in c["dhcp"] if d["interface"] != "guest20"] + [{"interface": "guest20", "start": "192.168.20.100", "end": "192.168.20.110"}]
+        c["dhcpRelay"] = [r for r in c.get("dhcpRelay") or [] if r["interface"] != "guest20"]
+    commit(f)
+    api("POST", "/users/visitor/password", {"password": "a long password"})
+    wait(lambda: "Sign in" in curl("").stdout, "the page with TLS")
+    assert "Location: https://www.example.test:28007/" in sh("curl -sS -m 5 -i http://203.0.113.1/", "guest").stdout
+    conf = generated("dnsmasq.conf")
+    assert "host-record=www.example.test,192.168.20.1" in conf and "114,https://www.example.test:28007/api" in conf
+    sign = lambda p: curl(f"-d method=user -d user=visitor --data-urlencode 'password={p}'").stdout
+    assert "not correct" in sign("wrong password") and not reaches("guest", "203.0.113.1", 8080)
+    sign("a long password")
+    wait(lambda: reaches("guest", "203.0.113.1", 8080), "the policy for the user")
+    assert any(d.get("user") == "visitor" for d in api("GET", "/status/devices"))
+    def off(c): c["users"][-1]["disabled"] = True
+    commit(off)
+    wait(lambda: "Sign in" in curl("").stdout and not reaches("guest", "203.0.113.1", 80, timeout=1) or reaches("guest", "203.0.113.1", 80) and not reaches("guest", "203.0.113.1", 8080), "the end of the user")
+    def undo(c):
+        c.pop("guestAccess")
+        for k in ("users", "policies", "services", "dhcp", "dhcpRelay"):
+            c.pop(k, None)
+            if k in before:
+                c[k] = before[k]
+    commit(undo)
+
+
 def t_published():
     "certificates arrive and published services answer only whom they should"
     global fwd
@@ -2719,6 +2846,7 @@ def t_published():
         c["certificates"] = [{"name": "www", "domains": ["www.example.test"], "challenge": "http", "zone": "outside"}]
     commit(certificate)
     wait(lambda: state("www")["state"] == "valid" and "Pebble" in state("www").get("issuer", ""), "the first certificate", 30)
+    guest_password()
 
     def publish(c):
         c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]

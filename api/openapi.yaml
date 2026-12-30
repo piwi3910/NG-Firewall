@@ -1525,6 +1525,74 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/guests:
+    get:
+      operationId: getGuests
+      tags: [status]
+      summary: Guest devices that are signed in
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuestStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/guests/devices/{mac}:
+    delete:
+      operationId: endGuest
+      tags: [status]
+      summary: Sign a guest device out
+      description: Its connections end too. It can sign in again.
+      parameters:
+        - { name: mac, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
+  /status/guests/vouchers:
+    get:
+      operationId: getVouchers
+      tags: [status]
+      summary: Vouchers for guests, the newest first
+      description: For those who may change the configuration. Vouchers stay in the list for a week after their end.
+      responses:
+        '200':
+          description: Vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Voucher' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createVouchers
+      tags: [status]
+      summary: Make vouchers for guests
+      description: They work at once, without a commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoucherRequest' }
+      responses:
+        '200':
+          description: The new vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Voucher' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/guests/vouchers/{code}:
+    delete:
+      operationId: deleteVoucher
+      tags: [status]
+      summary: Withdraw a voucher
+      description: Devices that used it are signed out.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Withdrawn }
+        default: { $ref: '#/components/responses/Error' }
   /ips/update:
     post:
       operationId: updateSignatures
@@ -2931,6 +2999,7 @@ components:
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         decryption: { $ref: '#/components/schemas/Decryption' }
+        guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         apps:
           type: array
@@ -4852,6 +4921,106 @@ components:
           default: ignore
           description: Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
         description: { type: string, description: Free text }
+    GuestAccess:
+      type: object
+      x-cli-name: guest-access
+      description: |
+        A page where devices in some zones sign in before they get further than the firewall, such as
+        guests on Wi-Fi. After that, policies decide as usual
+      properties:
+        enabled: { type: boolean, description: Let devices in these zones through only after they signed in }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones with guests. Devices must be connected directly, not through another router
+          items: { type: string }
+        methods:
+          type: array
+          x-cli-name: method
+          description: |
+            How guests get in. Any of these is enough. Terms lets in everyone who presses a button,
+            voucher asks for a code, user asks for the name and password of a user
+          items: { type: string, enum: [terms, voucher, user] }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups that may sign in with the method user
+          items: { type: string }
+        hours: { type: integer, minimum: 1, maximum: 8760, description: How long a device stays signed in. Empty means 24. A voucher has its own time }
+        title: { type: string, description: Name of the network at the top of the page. Empty means Guest Wi-Fi }
+        welcome: { type: string, description: A few words below the title }
+        terms:
+          type: array
+          description: Terms that guests accept when they connect. Each entry is a paragraph
+          items: { type: string }
+        destination: { type: string, description: 'Web address that is offered after signing in, such as https://example.com' }
+        certificate:
+          type: string
+          x-ref: [certificates]
+          description: |
+            Certificate for the page, which then has the first name in it as its address. Needed for the
+            method user. Devices also find the page faster
+        allow:
+          type: array
+          x-ref: [addresses]
+          description: Address objects that devices may reach before they signed in. A policy must allow it too
+          items: { type: string }
+        devices:
+          type: array
+          x-cli-name: device
+          x-ref: [devices]
+          description: Devices that never have to sign in, such as a printer
+          items: { type: string }
+    GuestStatus:
+      type: object
+      required: [enabled, devices]
+      properties:
+        enabled: { type: boolean }
+        address: { type: string, description: Web address of the page. Missing when each network has its own }
+        error: { type: string, description: What keeps guests from signing in }
+        devices:
+          type: array
+          description: Devices that are signed in, the latest first
+          items: { $ref: '#/components/schemas/GuestDevice' }
+    GuestDevice:
+      type: object
+      required: [mac, method, addresses, since, until]
+      properties:
+        mac: { type: string, description: Hardware address }
+        addresses:
+          type: array
+          items: { type: string }
+        hostname: { type: string }
+        method: { type: string, enum: [terms, voucher, user] }
+        user: { type: string, description: Who signed in }
+        voucher: { type: string, description: 'The voucher that was used, by its last part only' }
+        description: { type: string, description: Description of the voucher }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+    Voucher:
+      type: object
+      required: [code, hours, devices, used, state, created, createdBy, useBefore]
+      properties:
+        code: { type: string }
+        description: { type: string }
+        hours: { type: integer, description: Time from the first use }
+        devices: { type: integer, description: Devices that may use it }
+        used: { type: integer, description: Devices that used it }
+        state: { type: string, enum: [unused, used, over] }
+        created: { type: string, format: date-time }
+        createdBy: { type: string }
+        useBefore: { type: string, format: date-time, description: Last moment for the first use }
+        until: { type: string, format: date-time, description: End of its time. Missing before the first use }
+    VoucherRequest:
+      type: object
+      properties:
+        count: { type: integer, minimum: 1, maximum: 500, description: How many. Empty means 1 }
+        hours: { type: integer, minimum: 1, maximum: 8760, description: Time from the first use. Empty means 24 }
+        devices: { type: integer, minimum: 1, maximum: 100, description: Devices that may use each. Empty means 1 }
+        useWithinDays: { type: integer, minimum: 1, maximum: 3650, description: Days until an unused one ends. Empty means 365 }
+        description: { type: string, description: 'What they are for, such as a room or an event' }
     DnsFilter:
       type: object
       x-cli-name: dns-filter

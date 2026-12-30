@@ -14,6 +14,8 @@ package accelerate
 import (
 	"encoding/json"
 	"os"
+
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 const (
@@ -36,11 +38,11 @@ const (
 	Tag = 59
 
 	// LinePort is where connections from other sites arrive on the line side.
-	LinePort = 28010
+	LinePort = model.AccelerationPort
 	// HelloPort is where proxies ask each other whether they are there.
-	HelloPort = 28011
+	HelloPort = model.AccelerationHelloPort
 
-	plainPort = 28010 // in the network of the plain side
+	plainPort = model.AccelerationPort // in the network of the plain side
 )
 
 // Settings is the configuration file of the proxy.
