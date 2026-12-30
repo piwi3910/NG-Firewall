@@ -6,7 +6,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, http.client, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import argparse, base64, http.client, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -20,6 +20,7 @@ args = ap.parse_args()
 tmp = tempfile.mkdtemp(prefix="ngfw-e2e-")
 os.chmod(tmp, 0o755)
 procs, passed, failed, skipped = [], [], [], []
+bins = os.path.dirname(os.path.abspath(args.ngfwd))
 
 
 def sh(cmd, ns=None, check=True, timeout=30):
@@ -101,8 +102,8 @@ def skip(what, why):
 def wait(cond, what, seconds=10):
     end = time.time() + seconds
     while time.time() < end:
-        if cond():
-            return
+        if got := cond():
+            return got
         time.sleep(0.1)
     raise RuntimeError("timed out waiting for " + what)
 
@@ -134,7 +135,7 @@ def has_flowtable():
 
 
 # ---- the network ----
-NS = ["fw", "wan", "lan", "guest"]
+NS = ["fw", "wan", "lan", "guest", "road"]
 
 
 def setup():
@@ -174,7 +175,7 @@ def setup():
 
 def start(fast):
     return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-root", f"{tmp}/root", "-listen", ":443",
-                  "-services=false", f"-fast-path={'true' if fast else 'false'}", "-ports", "wan0,lan0"], "fw", "ngfwd")
+                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "wan0,lan0"], "fw", "ngfwd")
 
 
 def configure(c):
@@ -433,6 +434,285 @@ def t_existing():
     api("DELETE", "/status/connections")
     assert say() == "dead"
     commit(lambda cf: next(p for p in cf["policies"] if p["name"] == "inside-to-internet").update(action="allow"))
+
+
+def setup_road():
+    """A place elsewhere on the internet, for the other end of tunnels."""
+    if sh("ip link show road0", "wan", check=False).returncode == 0:
+        return
+    sh("ip link add road0 netns wan type veth peer name eth0 netns road")
+    sh("ip addr add 198.51.100.65/30 dev road0", "wan"); sh("ip link set road0 up", "wan")
+    sh("sysctl -qw net.ipv4.ip_forward=1", "wan")
+    sh("ip addr add 198.51.100.66/30 dev eth0", "road"); sh("ip link set eth0 up", "road")
+    sh("ip addr add 10.60.0.1/32 dev lo", "road")
+    sh("ip route add default via 198.51.100.65", "road")
+    listen("road", 80, "listen-road")
+
+
+def named(items, name):
+    return next(x for x in items if x["name"] == name)
+
+
+def vpn_peer(interface, name):
+    st = next(s for s in api("GET", "/status/vpn") if s["interface"] == interface)
+    assert not st.get("error"), st
+    return named(st["peers"], name)
+
+
+def add_tunnel(c, interface, zone="vpn"):
+    c["interfaces"].append(interface)
+    if not any(z["name"] == zone for z in c["zones"]):
+        c["zones"].append({"name": zone, "interfaces": []})
+    named(c["zones"], zone)["interfaces"].append(interface["name"])
+
+
+def drop_tunnel(c, name):
+    c["interfaces"] = [i for i in c["interfaces"] if i["name"] != name]
+    for z in c["zones"]:
+        z["interfaces"] = [i for i in z["interfaces"] if i != name]
+
+
+def t_wireguard():
+    "a WireGuard client reaches what a policy allows and nothing else"
+    setup_road()
+    def f(c):
+        add_tunnel(c, {"name": "wg0", "type": "wireguard", "mode": "static", "addresses": ["10.8.0.1/24"],
+                       "wireguard": {"listenPort": 51820, "publicAddress": "203.0.113.2", "clientNetworks": ["192.168.0.0/16"]}})
+        c["policies"].append({"name": "vpn-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"})
+    commit(f)
+    sh("ip addr add 10.8.0.1/24 dev wg0", "fw"); sh("ip link set wg0 up", "fw")  # what networkd does
+    client = api("POST", "/vpn/wg0/clients", {"name": "phone"})
+    assert client["address"] == "10.8.0.2/32", client
+    conf = f"{tmp}/road0.conf"
+    open(conf, "w").write(client["config"])
+    sh(f"wg-quick up {conf}", "road")
+    assert not reaches("road", "192.168.1.10"), "the client works before the commit"
+    commit(lambda c: None)
+    wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 20)
+    assert seen_as("road", "192.168.1.10", 80) == "10.8.0.2"
+    assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
+    assert not reaches("road", "192.168.1.1", 443), "the firewall itself"
+    assert not reaches("lan", "10.8.0.2"), "the way back needs its own policy"
+    p = vpn_peer("wg0", "phone")
+    assert p["connected"] and p["rxBytes"] and p["endpoint"].startswith("198.51.100.66:"), p
+    # Another peer must not disturb this one.
+    key = sh("wg genkey | wg pubkey").stdout.strip()
+    commit(lambda c: named(c["interfaces"], "wg0")["wireguard"]["peers"].append({"name": "other", "publicKey": key, "networks": ["10.8.0.9/32"]}))
+    assert vpn_peer("wg0", "phone")["since"] == p["since"] and reaches("road", "192.168.1.10")
+    saved = open(f"{tmp}/state/ngfw.conf").read()
+    assert "private-key sealed:" in saved and "preshared-key sealed:" in saved, saved
+    commit(lambda c: named(named(c["interfaces"], "wg0")["wireguard"]["peers"], "phone").update(disabled=True))
+    assert not reaches("road", "192.168.1.10"), "a disabled peer"
+    sh(f"wg-quick down {conf}", "road")
+    commit(lambda c: drop_tunnel(c, "wg0"))
+    assert sh("ip link show wg0", "fw", check=False).returncode, "the interface is still there"
+
+
+def charon(ns, directory):
+    """Starts strongSwan with its settings in directory."""
+    os.makedirs(f"{directory}/run", exist_ok=True)
+    os.makedirs(f"{directory}/etc/swanctl/conf.d", exist_ok=True)
+    open(f"{directory}/etc/swanctl/swanctl.conf", "w").write("include conf.d/*.conf\n")
+    open(f"{directory}/strongswan.conf", "w").write(
+        "charon-systemd {\n load_modular = yes\n install_routes = %s\n plugins {\n  include /etc/strongswan.d/charon/*.conf\n  vici { socket = unix://%s/run/charon.vici }\n }\n}\n"
+        % ("no" if ns == "fw" else "yes", directory))
+    p = spawn(["env", f"STRONGSWAN_CONF={directory}/strongswan.conf", "/usr/sbin/charon-systemd"], ns, f"charon-{ns}")
+    wait(lambda: os.path.exists(f"{directory}/run/charon.vici"), "strongSwan", 30)
+    return p
+
+
+def swanctl(ns, directory, *what):
+    r = sh(f"env SWANCTL_DIR={directory}/etc/swanctl swanctl {' '.join(what)} --uri unix://{directory}/run/charon.vici", ns, check=False)
+    return r.returncode == 0, r.stdout + r.stderr
+
+
+def xfrm_interface(name):
+    number = next(l for l in open(f"{tmp}/root/etc/systemd/network/10-ngfw-{name}.netdev") if l.startswith("InterfaceId=")).split("=")[1].strip()
+    sh(f"ip link add {name} type xfrm if_id {number}", "fw"); sh(f"ip link set {name} mtu 1400 up", "fw")
+
+
+def t_ipsec():
+    "an IPsec site and an IPsec user reach what a policy allows and nothing else"
+    setup_road()
+    root, road = f"{tmp}/root", f"{tmp}/road"
+    running = [charon("fw", root), charon("road", road)]
+    try:
+        # A site, with another firewall that has a plain policy-based tunnel.
+        open(f"{road}/etc/swanctl/conf.d/site.conf", "w").write("""
+connections { fw { version = 2
+ remote_addrs = 203.0.113.2
+ proposals = aes256gcm16-prfsha384-ecp384
+ local { auth = psk
+  id = branch }
+ remote { auth = psk }
+ children { fw { local_ts = 10.60.0.0/24
+  remote_ts = 192.168.1.0/24
+  esp_proposals = aes256gcm16-ecp384 } } } }
+secrets { ike { secret = "shared \\"secret\\" #1" } }
+""")
+        ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
+        def f(c):
+            add_tunnel(c, {"name": "branch", "type": "ipsec", "mode": "none", "ipsec": {
+                "remoteAddress": "198.51.100.66", "remoteId": "branch", "presharedKey": 'shared "secret" #1',
+                "localNetworks": ["192.168.1.0/24"], "remoteNetworks": ["10.60.0.0/24"]}})
+        commit(f)
+        xfrm_interface("branch"); sh("ip route add 10.60.0.0/24 dev branch", "fw")
+        wait(lambda: vpn_peer("branch", "branch")["connected"], "the site", 30)
+        assert not reaches("lan", "10.60.0.1"), "a tunnel must not bring its own permission"
+        commit(lambda c: c["policies"].append({"name": "to-branch", "from": "inside", "to": "vpn", "action": "allow"}))
+        assert seen_as("lan", "10.60.0.1", 80) == "192.168.1.10"
+        assert sh("nc -z -w 2 -s 10.60.0.1 192.168.1.10 8443", "road", check=False).returncode, "the branch reaches in without a policy"
+        before = vpn_peer("branch", "branch")["since"][:16]
+        # A wrong secret ends the tunnel at once, the right one brings it back.
+        commit(lambda c: named(c["interfaces"], "branch")["ipsec"].update(presharedKey="something else"))
+        assert not vpn_peer("branch", "branch")["connected"] and not reaches("lan", "10.60.0.1")
+        commit(lambda c: named(c["interfaces"], "branch")["ipsec"].update(presharedKey='shared "secret" #1'))
+        wait(lambda: reaches("lan", "10.60.0.1", timeout=1), "the site to come back", 30)
+        commit(lambda c: drop_tunnel(c, "branch"))
+        sh("ip link del branch", "fw")
+        os.remove(f"{road}/etc/swanctl/conf.d/site.conf")
+
+        # A person, with a user name, a password and an address from the pool.
+        def g(c):
+            add_tunnel(c, {"name": "people", "type": "ipsec", "mode": "static", "addresses": ["10.9.0.1/24"], "ipsec": {
+                "role": "users", "serverName": "203.0.113.2", "addressPool": "10.9.0.0/24", "localNetworks": ["192.168.1.0/24"]}})
+            c["policies"].append({"name": "people-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"}) if not any(p["name"] == "vpn-web" for p in c["policies"]) else None
+        edit(g)
+        client = api("POST", "/vpn/people/clients", {"name": "anna"})
+        commit(lambda c: None)
+        xfrm_interface("people"); sh("ip addr add 10.9.0.1/24 dev people", "fw")
+        os.makedirs(f"{road}/etc/swanctl/x509ca", exist_ok=True)
+        c = Unix("ngfw"); c.request("GET", "/api/v1/vpn/ca")
+        open(f"{road}/etc/swanctl/x509ca/fw.pem", "wb").write(c.getresponse().read())
+        open(f"{road}/etc/swanctl/conf.d/person.conf", "w").write("""
+connections { home { version = 2
+ remote_addrs = 203.0.113.2
+ vips = 0.0.0.0
+ local { auth = eap-mschapv2
+  id = "%(username)s"
+  eap_id = "%(username)s" }
+ remote { auth = pubkey
+  id = %(server)s }
+ children { home { remote_ts = 192.168.1.0/24 } } } }
+secrets { eap { id = "%(username)s"
+ secret = "%(password)s" } }
+""" % client)
+        ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
+        ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "20"); assert ok, out
+        assert seen_as("road", "192.168.1.10", 80) == "10.9.0.2", out
+        assert not reaches("road", "192.168.1.10", 8443)
+        p = vpn_peer("people", "anna")
+        assert p["connected"] and p["addresses"] == ["10.9.0.2"], p
+        commit(lambda c: named(c["interfaces"], "people")["ipsec"].update(clients=[]))
+        assert seen_as("road", "192.168.1.10", 80) != "10.9.0.2", "a removed client is still connected"
+        ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "10"); assert not ok, "a removed client can sign in"
+        commit(lambda c: drop_tunnel(c, "people"))
+        sh("ip link del people", "fw")
+    finally:
+        # Other tests cannot commit when a tunnel is left without its service.
+        if any(i["name"] in ("branch", "people") for i in api("GET", "/config/draft")["config"]["interfaces"]):
+            commit(lambda c: (drop_tunnel(c, "branch"), drop_tunnel(c, "people")))
+        for p in running:
+            p.terminate()
+
+
+def tailscale_api(directory, method, path):
+    c = http.client.HTTPConnection("local-tailscaled.sock", timeout=10)
+    c.sock = socket.socket(socket.AF_UNIX); c.sock.settimeout(10); c.sock.connect(f"{directory}/tailscaled.sock")
+    c.request(method, "/localapi/v0/" + path)
+    r = c.getresponse(); data = r.read()
+    assert r.status < 300, (path, r.status, data)
+    return json.loads(data) if data else None
+
+
+def tailscaled(ns, interface, config, directory):
+    """Starts the service like the unit does."""
+    os.makedirs(directory, exist_ok=True)
+    p = spawn([f"{bins}/tailscaled", "--no-logs-no-support", f"--tun={interface}", "--port=41641", f"--config={config}",
+               f"--statedir={directory}/state", f"--socket={directory}/tailscaled.sock"], ns, f"tailscaled-{ns}")
+    wait(lambda: os.path.exists(f"{directory}/tailscaled.sock"), "tailscaled", 30)
+    return p
+
+
+def t_tailscale():
+    "a Tailscale device reaches what a policy allows and nothing else"
+    setup_road()
+    control = "http://198.51.100.65:8090"
+    running = [spawn([f"{bins}/testcontrol", "198.51.100.65:8090"], "wan", "testcontrol")]
+    sign_in = lambda url: sh(f"{sys.executable} -c 'import urllib.request as u; print(u.urlopen(\"{url}\").read().decode())'", "wan").stdout
+    try:
+        def f(c):
+            add_tunnel(c, {"name": "ts0", "type": "tailscale", "mode": "none", "tailscale": {"serverUrl": control, "networks": ["192.168.1.0/24"]}}, "tailnet")
+            c["policies"].append({"name": "tailnet-web", "from": "tailnet", "to": "inside", "services": ["http"], "action": "allow"})
+        commit(f)
+        running.append(tailscaled("fw", "ts0", f"{tmp}/root/etc/ngfw/generated/tailscale.json", f"{tmp}/root/run/ngfw-tailscale"))
+        status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "ts0")
+        url = wait(lambda: status().get("loginUrl"), "the address to sign in", 60)
+        assert "not signed in" in status()["error"], status()
+        assert "true" in sign_in(url)
+        wait(lambda: status().get("addresses") and not status().get("error"), "the firewall to join", 30)
+
+        # A device somewhere else, which accepts the networks of others.
+        road = f"{tmp}/road-tailscale"
+        json.dump({"Version": "alpha0", "Hostname": "phone", "ServerURL": control, "acceptRoutes": True, "acceptDNS": False}, open(f"{tmp}/phone.json", "w"))
+        running.append(tailscaled("road", "ts0", f"{tmp}/phone.json", road))
+        wait(lambda: tailscale_api(road, "GET", "status")["BackendState"] == "NeedsLogin", "the device", 30)
+        tailscale_api(road, "POST", "login-interactive")
+        sign_in(wait(lambda: tailscale_api(road, "GET", "status")["AuthURL"], "the sign-in of the device", 30))
+        wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
+        phone = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
+        assert seen_as("road", "192.168.1.10", 80) == phone, "the address of the device is hidden"
+        assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
+        assert not reaches("road", "192.168.1.1", 443) and not reaches("road", status()["addresses"][0], 443), "the firewall itself"
+        assert not reaches("lan", phone), "the way back needs its own policy"
+        p = named(status()["peers"], "phone")
+        assert p["connected"] and p["endpoint"].startswith("198.51.100.66:") and p["rxBytes"], p
+        assert "tailscale" not in sh("nft list ruleset", "fw").stdout.lower().replace("tailnet", ""), "tailscaled changed the rules"
+        commit(lambda c: drop_tunnel(c, "ts0"))
+        assert not any(s["interface"] == "ts0" for s in api("GET", "/status/vpn"))
+    finally:
+        for p in running:
+            p.terminate()
+
+
+def t_cloudflared():
+    "the Cloudflare Tunnel program reaches Cloudflare and services only through policies"
+    ns, inner = "ngfw-cloudflared", "10.255.77.2"
+    token = base64.b64encode(json.dumps({"a": "1" * 32, "t": "11111111-2222-3333-4444-555555555555", "s": base64.b64encode(b"x" * 32).decode()}).encode()).decode()
+    listen("wan", 7844, "cloudflare")
+    def f(c):
+        add_tunnel(c, {"name": "cf0", "type": "cloudflared", "mode": "static", "addresses": ["10.255.77.1/30"], "cloudflared": {"token": token}}, "cloudflare")
+        named(c["zones"], "cloudflare")["access"] = ["dns"]
+    commit(f)
+    # What the service manager and networkd do.
+    env = " ".join(l.strip() for l in open(f"{tmp}/root/etc/ngfw/generated/cloudflared.env") if not l.startswith("#"))
+    net = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/files/cloudflared-net")
+    sh(f"nsenter --net=/run/netns/fw env {env} {net} up"); sh("ip addr add 10.255.77.1/30 dev cf0", "fw")
+    status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "cf0")
+    assert "does not answer" in status()["error"], status()
+    file = f"{tmp}/root/etc/ngfw/generated/cloudflared.token"
+    dns = f"{tmp}/root/etc/ngfw/generated/cloudflared.resolv"
+    p = spawn(["sh", "-c", f'mount --bind {dns} /etc/resolv.conf && exec "$@"', "sh", f"{bins}/cloudflared", "tunnel", "--no-autoupdate", "--metrics", f"{inner}:20241", "--edge", "203.0.113.1:7844", "--protocol", "http2", "run", "--token-file", file], ns, "cloudflared")
+    try:
+        wait(lambda: "Not connected" in status()["error"], "its state", 60)
+        assert not reaches(ns, "203.0.113.1", 7844) and not reaches(ns, "192.168.1.10"), "it gets out without a policy"
+        if not reaches("fw", "10.255.77.1", 53):  # only another test starts dnsmasq
+            listen("fw", 53, "dns")
+            wait(lambda: reaches("fw", "10.255.77.1", 53), "a DNS server")
+        assert reaches(ns, "10.255.77.1", 53), "no DNS"
+        assert not reaches(ns, "10.255.77.1", 443), "the firewall itself"
+        commit(lambda c: c["policies"].extend([
+            {"name": "cloudflare-out", "from": "cloudflare", "to": "outside", "action": "allow"},
+            {"name": "cloudflare-web", "from": "cloudflare", "to": "inside", "services": ["http"], "action": "allow"},
+            {"name": "to-cloudflare", "from": "inside", "to": "cloudflare", "action": "allow"}]))
+        assert reaches(ns, "203.0.113.1", 7844), "it cannot get to Cloudflare"
+        assert seen_as(ns, "192.168.1.10", 80) == inner and not reaches(ns, "192.168.1.10", 8443)
+        assert not reaches("lan", inner, 20241), "others can ask for its state"
+        commit(lambda c: drop_tunnel(c, "cf0"))
+    finally:
+        p.terminate()
+        sh(f"nsenter --net=/run/netns/fw {net} down")
+    assert sh("ip link show cf0", "fw", check=False).returncode, "the interface is still there"
 
 
 def offloaded(client, target):
@@ -1037,7 +1317,10 @@ try:
         if only and t is not t_basic and name[2:] not in only:
             continue
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
-        why = "there is no " + args.pebble if t is t_published and not os.path.exists(args.pebble) else lacks and f"this kernel has no {lacks}"
+        missing = [b for b in {t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        if t is t_published and not os.path.exists(args.pebble):
+            missing = [args.pebble]
+        why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
         if why:
             skip(t.__doc__, why)
         else:
@@ -1048,7 +1331,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pebble", "haproxy", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

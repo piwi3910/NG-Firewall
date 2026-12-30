@@ -1,0 +1,23 @@
+[Unit]
+Description=Tailscale connection of NG Firewall
+After=systemd-networkd.service network.target
+Conflicts=tailscaled.service
+
+[Service]
+Type=notify
+EnvironmentFile=/etc/ngfw/generated/tailscale.env
+Environment=TS_LOGS_DIR=/run/ngfw-tailscale
+# Nothing about this firewall goes to the logs of Tailscale.
+ExecStart=/usr/lib/ngfw/tailscaled --no-logs-no-support --tun=${INTERFACE} --port=${PORT} --config=/etc/ngfw/generated/tailscale.json --statedir=/var/lib/ngfw/tailscale --socket=/run/ngfw-tailscale/tailscaled.sock
+RuntimeDirectory=ngfw-tailscale
+RuntimeDirectoryMode=0700
+Restart=always
+RestartSec=5
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ngfw
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw

@@ -26,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
 const maxBody = 16 << 20
@@ -38,6 +39,8 @@ type Server struct {
 	audit   *audit.Log
 	web     fs.FS
 	version string
+	// VPN tells the state of the tunnels.
+	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
 	Monitors *monitor.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
@@ -55,7 +58,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		web: web, version: version, OnSetup: func() {},
+		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {},
 	}
 	e.OnReturn = func(v int) {
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
@@ -93,6 +96,7 @@ func writeError(w http.ResponseWriter, err error) {
 	var se *statusError
 	var problems engine.Problems
 	var tooBig *http.MaxBytesError
+	var vpnError *engine.VPNError
 	known, isAuth := auth.HTTPStatus(err)
 	if errors.Is(err, auth.ErrCodeNeeded) {
 		body.Reason = model.Ptr(api.ErrorReasonCodeNeeded)
@@ -107,7 +111,9 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, engine.ErrConflict), errors.Is(err, engine.ErrPending), errors.Is(err, engine.ErrNotPending),
 		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic):
 		code = http.StatusConflict
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound), errors.Is(err, certs.ErrNotFound):
+	case errors.As(err, &vpnError):
+		code = http.StatusUnprocessableEntity
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound), errors.Is(err, certs.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge

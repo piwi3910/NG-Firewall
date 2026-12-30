@@ -10,6 +10,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	pppoeNetwork,
 	encryptedDNS,
 	igmpProxy,
+	vpn,
 }
 
 // inputRules give nftables rules that let traffic reach a service on the
@@ -18,6 +19,7 @@ var inputRules = []func(c model.Config) []string{
 	prefixRules,
 	relayRules,
 	multicastRules,
+	vpnInput,
 }
 
 // dstnatRules give nftables rules that send traffic to a service on the

@@ -34,7 +34,7 @@ func home() model.Config {
 	return c
 }
 
-func has(t *testing.T, text string, lines ...string) {
+func contains(t *testing.T, text string, lines ...string) {
 	t.Helper()
 	for _, l := range lines {
 		if !strings.Contains(text, l) {
@@ -50,13 +50,13 @@ func TestHomeNetwork(t *testing.T) {
 	}
 	r := Render(c, objects.Contents{})
 	file := func(n string) string { return r.Files[n].Content }
-	has(t, file(NetworkDir+"/10-ngfw-lan.netdev"), "Kind=bond", "Mode=802.3ad")
-	has(t, file(NetworkDir+"/10-ngfw-eth1.network"), "Bond=lan")
-	has(t, file(NetworkDir+"/10-ngfw-dsl.network"), "PrefixDelegationHint=::/56", "KeepConfiguration=yes")
-	has(t, file(NetworkDir+"/10-ngfw-iot.network"), "UplinkInterface=dsl\nSubnetId=0x14")
-	has(t, file(NetworkDir+"/10-ngfw-lan.network"), "SubnetId=0x0")
-	has(t, file(NetworkDir+"/10-ngfw-far.network"), "SubnetId=0x1") // VLAN 300 does not fit in a /56
-	has(t, file(DnsmasqFile), "server=9.9.9.9\n", "server=/corp.example/192.168.1.8", "rebind-domain-ok=/corp.example/",
+	contains(t, file(NetworkDir+"/10-ngfw-lan.netdev"), "Kind=bond", "Mode=802.3ad")
+	contains(t, file(NetworkDir+"/10-ngfw-eth1.network"), "Bond=lan")
+	contains(t, file(NetworkDir+"/10-ngfw-dsl.network"), "PrefixDelegationHint=::/56", "KeepConfiguration=yes")
+	contains(t, file(NetworkDir+"/10-ngfw-iot.network"), "UplinkInterface=dsl\nSubnetId=0x14")
+	contains(t, file(NetworkDir+"/10-ngfw-lan.network"), "SubnetId=0x0")
+	contains(t, file(NetworkDir+"/10-ngfw-far.network"), "SubnetId=0x1") // VLAN 300 does not fit in a /56
+	contains(t, file(DnsmasqFile), "server=9.9.9.9\n", "server=/corp.example/192.168.1.8", "rebind-domain-ok=/corp.example/",
 		"dhcp-option=tag:if-lan,66,192.168.1.5\n", "dhcp-option=tag:if-lan,3\n", "dhcp-option-force=tag:if-lan,43,01:04\n",
 		"dhcp-relay=192.168.20.1,192.168.1.9\n", "constructor:lan,ra-stateless", "constructor:iot,ra-stateless", "tag:if6-iot,option6:dns-server\n")
 	if s := file(DnsmasqFile); strings.Contains(s, "option:router") || strings.Contains(s, "no-dhcp-interface=iot") {
@@ -92,9 +92,9 @@ func TestEncryptedDNSNeverFallsBack(t *testing.T) {
 		t.Error("does not run")
 	}
 	s := r.Files[DnsmasqFile].Content
-	has(t, s, "server=127.0.0.1#5335\n", "server=/pool.ntp.org/9.9.9.9\n")
+	contains(t, s, "server=127.0.0.1#5335\n", "server=/pool.ntp.org/9.9.9.9\n")
 	if strings.Contains(s, "server=9.9.9.9\n") {
 		t.Error("plain DNS is still in use")
 	}
-	has(t, r.Files[unboundFile].Content, "forward-addr: 9.9.9.9@853#dns.quad9.net", "forward-addr: 2620:fe::fe@853#dns.quad9.net")
+	contains(t, r.Files[unboundFile].Content, "forward-addr: 9.9.9.9@853#dns.quad9.net", "forward-addr: 2620:fe::fe@853#dns.quad9.net")
 }
