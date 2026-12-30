@@ -209,6 +209,9 @@ func (v *checker) tunnel(i api.Interface) {
 		}
 	} else if i.Type == api.InterfaceTypeL2tp {
 		v.add(p("local"), "An l2tp tunnel needs the address of this firewall")
+	} else if remote.Is6() && (i.Type == api.InterfaceTypeGre || i.Type == api.InterfaceTypeIpip) {
+		// Linux does not choose a sender for these two.
+		v.add(p("local"), "A %s tunnel over IPv6 needs the address of this firewall", i.Type)
 	}
 	if i.Mode == api.InterfaceModeDhcp && !CarriesEthernet(i.Type) {
 		v.add(at("interfaces", i.Name, "mode"), "DHCP does not work on this type of tunnel. Set an address")

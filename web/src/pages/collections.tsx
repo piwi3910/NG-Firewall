@@ -90,7 +90,7 @@ export function Interfaces() {
         { key: "username", label: "User name", show: is("pppoe") },
         { key: "password", label: "Password", type: "password", show: is("pppoe") },
         { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: is(...tunnels), help: "Tunnels do not encrypt. Use a VPN across the internet" },
-        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. L2TP needs it" },
+        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP, and for GRE and IPIP over IPv6" },
         { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
         { key: "tunnel.peerId", label: "Tunnel number of the far end", type: "number", show: is("l2tp"), placeholder: "The same" },
         { key: "tunnel.sessionId", label: "Session number", type: "number", show: is("l2tp"), placeholder: "The tunnel number" },

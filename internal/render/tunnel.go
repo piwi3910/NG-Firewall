@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"net/netip"
+	"strconv"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -32,7 +33,13 @@ func tunnel(i api.Interface) string {
 	var b strings.Builder
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 	b.WriteString(header)
-	p("[NetDev]\nName=%s\nKind=%s", i.Name, kind)
+	name := i.Name
+	if i.Type == api.InterfaceTypeL2tp {
+		// Only the session is an interface. With its name on the tunnel too,
+		// networkd takes one for the other and leaves the interface alone.
+		name = "l2tp-" + strconv.FormatInt(int64(model.Int(t.Id)), 36)
+	}
+	p("[NetDev]\nName=%s\nKind=%s", name, kind)
 	ends := func() {
 		p("Remote=%s", remote)
 		if l := model.Str(t.Local); l != "" {
@@ -71,6 +78,18 @@ func tunnel(i api.Interface) string {
 		p("\n[L2TPSession]\nName=%s\nSessionId=%d\nPeerSessionId=%d", i.Name, or(t.SessionId, id), or(t.PeerSessionId, peer))
 	}
 	return b.String()
+}
+
+// tunnelMtu is the size of packets for tunnels where Linux would not leave room
+// for the headers around them, so that every packet went out in two pieces.
+func tunnelMtu(i api.Interface) int {
+	if i.Type != api.InterfaceTypeVxlan && i.Type != api.InterfaceTypeGeneve {
+		return 0
+	}
+	if remote, err := netip.ParseAddr(model.Str(model.TunnelOf(i).Remote)); err == nil && remote.Is6() {
+		return 1430
+	}
+	return 1450
 }
 
 // tunnelInput lets the packets of tunnels in, only from the far end.

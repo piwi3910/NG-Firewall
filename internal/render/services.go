@@ -140,6 +140,8 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		p("[Link]\nRequiredForOnline=no")
 		if i.Mtu != nil {
 			p("MTUBytes=%d", *i.Mtu)
+		} else if m := tunnelMtu(i); m > 0 {
+			p("MTUBytes=%d", m)
 		}
 		p("\n[Network]")
 		p("ConfigureWithoutCarrier=yes")

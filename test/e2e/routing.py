@@ -4,12 +4,13 @@ systemd-networkd and FRRouting run with the files that ngfwd writes. The
 firewall gets three more networks:
   peer   a router that speaks all routing protocols, on core0
   line2  a second internet line, on wan1
+  far    the far end of the tunnels, which only they lead to
   reda, redb   two hosts in the VRF red, with addresses used elsewhere too
 """
 import ctypes, glob, os, subprocess, time
 from __main__ import api, commit, edit, has_flowtable, listen, offloaded, pings, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
 
-NS = ["peer", "line2", "reda", "redb"]
+NS = ["peer", "line2", "far", "reda", "redb"]
 state = {"networkd": None, "frr": None, "files": {}}
 FRR = "/usr/lib/frr/"
 
@@ -60,14 +61,15 @@ def sync():
         for f in set(old) | set(now):
             if old.get(f) != now.get(f):
                 if f.endswith(".netdev") and f in old:
+                    if "Kind=l2tp" in old[f]:
+                        sh("ip l2tp del tunnel tunnel_id 5", "fw", check=False)
                     sh(f"ip link del {f[8:-7]}", "fw", check=False)
         for f in glob.glob("/etc/systemd/network/*"):
             os.remove(f)
         for f, text in now.items():
             open("/etc/systemd/network/" + f, "w").write(text)
         state["files"] = now
-        # Read-only, networkd does not wait for udev.
-        state["networkd"] = spawn(["sh", "-c", "mount -o remount,ro /sys; exec /lib/systemd/systemd-networkd"], "fw", "networkd")
+        state["networkd"] = spawn(["/lib/systemd/systemd-networkd"], "fw", "networkd")
         time.sleep(2)
     conf = f"{tmp}/root/etc/frr/frr.conf"
     text = open(conf).read()
@@ -90,10 +92,14 @@ def remove(c, *names):
 def start():
     ctypes.CDLL(None).unshare(0x20000)  # own mounts, so nothing here reaches the machine
     sh("mount --make-rprivate /")
-    for d in ("/etc/systemd/network", "/etc/frr", "/run/frr", "/run/systemd"):
+    for d in ("/etc/systemd/network", "/etc/frr", "/run/frr", "/run/systemd", "/run/udev"):
         os.makedirs(d, exist_ok=True)
         sh(f"mount -t tmpfs -o mode=755 tmpfs {d}")
     sh("chown frr:frr /run/frr /etc/frr")
+    # networkd waits until udev has seen an interface, and there is none here.
+    os.makedirs("/run/udev/data")
+    for i in range(1, 300):
+        open(f"/run/udev/data/n{i}", "w").write("I:1\n")
     for m in ("vrf", "ip_gre", "ip6_gre", "ipip", "ip6_tunnel", "vxlan", "geneve", "l2tp_eth", "l2tp_ip", "l2tp_ip6", "nft_fib_inet"):
         sh(f"modprobe {m}", check=False)
     for n in NS:
@@ -114,7 +120,7 @@ def start():
         sh(f"ip addr add 10.9{i + 1}.0.1/16 dev lo", "peer")
     sh("ip addr add 10.66.0.1/16 dev lo", "peer")
     sh("ip addr add 2001:db8:92::1/64 dev lo", "peer")
-    for ns in ("peer", "line2", "reda", "redb"):
+    for ns in NS:
         listen(ns, 80, f"listen-{ns}")
     def f(c):
         # Only the parts these tests are about.
@@ -243,31 +249,37 @@ def t_tunnels():
         for i, (k, (t, _)) in enumerate(kinds.items()):
             c["interfaces"].append({"name": f"t-{k}", "type": k, "mode": "static", "addresses": [f"10.200.{i}.1/24"], "tunnel": {"remote": "203.0.113.1", **t}})
             c["routes"].append({"destination": f"10.210.{i}.0/24", "gateway": f"10.200.{i}.2"})
-        c["interfaces"].append({"name": "t-gre6", "type": "gre", "mode": "static", "addresses": ["10.200.9.1/24"], "tunnel": {"remote": "2001:db8:1::1"}})
+        c["interfaces"].append({"name": "t-gre6", "type": "gre", "mode": "static", "addresses": ["10.200.9.1/24"], "tunnel": {"remote": "2001:db8:1::1", "local": "2001:db8:1::2"}})
         zone(c, "sites", *[f"t-{k}" for k in kinds], "t-gre6")
         allow(c, "inside", "sites")
     apply(f)
-    for i, (k, (_, far)) in enumerate(kinds.items()):
-        if far:
-            sh(f"ip link add far-{k} {far}", "wan")
+    def far(name, *addrs):
+        # Moved away, so nothing but the tunnel leads to these addresses.
+        sh(f"ip link set {name} netns far", "wan")
+        sh(f"ip link set {name} up", "far")
+        for a in addrs:
+            sh(f"ip addr add {a} dev {name}", "far")
+    for i, (k, (_, how)) in enumerate(kinds.items()):
+        if how:
+            sh(f"ip link add far-{k} {how}", "wan")
         else:
             sh("ip l2tp add tunnel tunnel_id 5 peer_tunnel_id 5 encap ip local 203.0.113.1 remote 203.0.113.2", "wan")
             sh(f"ip l2tp add session name far-{k} tunnel_id 5 session_id 5 peer_session_id 5", "wan")
-        sh(f"ip addr add 10.200.{i}.2/24 dev far-{k}", "wan")
-        sh(f"ip addr add 10.210.{i}.1/24 dev lo", "wan")
-        sh(f"ip link set far-{k} up", "wan")
+        far(f"far-{k}", f"10.200.{i}.2/24", f"10.210.{i}.1/24")
     sh("ip link add far-gre6 type ip6gre remote 2001:db8:1::2 local 2001:db8:1::1", "wan")
-    sh("ip addr add 10.200.9.2/24 dev far-gre6", "wan"); sh("ip link set far-gre6 up", "wan")
+    far("far-gre6", "10.200.9.2/24")
     bad = []
     for i, k in enumerate(kinds):
         try:
+            sh(f"ip route replace 192.168.1.0/24 via 10.200.{i}.1", "far")
             wait(lambda: pings("lan", f"10.200.{i}.2"), k, 10)
             assert reaches("lan", f"10.210.{i}.1"), "no traffic to the network behind it"
-            assert not reaches("wan", "192.168.1.10") and not pings("wan", f"10.200.{i}.1"), "it lets traffic in"
+            assert not reaches("far", "192.168.1.10") and not pings("far", f"10.200.{i}.1"), "it lets traffic in"
             # Large packets must fit too.
             assert sh(f"sh -c 'head -c 300000 /dev/zero | nc -N -w 3 10.210.{i}.1 80'", "lan", check=False).returncode == 0, "large packets do not fit"
         except Exception as e:
             bad.append(f"{k}: {e}")
+    sh("ip route replace 192.168.1.0/24 via 10.200.9.1", "far")
     if not pings("lan", "10.200.9.2"):
         bad.append("GRE over IPv6")
     assert not bad, bad

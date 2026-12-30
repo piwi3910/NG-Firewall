@@ -210,7 +210,17 @@ func (n *nft) antiSpoof() {
 		n.line("    iifname %s accept", quoted(open))
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
-	n.line("    fib saddr . iif oif missing drop")
+	if ways := n.waysBack(); len(ways) == 0 {
+		n.line("    fib saddr . iif oif missing drop")
+	} else {
+		// Through a way out of policy routes, anyone may send who is not known
+		// to be elsewhere. The mark makes the lookup use its routing table.
+		for _, w := range ways {
+			n.line(`    iifname "%s" %smeta mark set meta mark and %#x or %#x`, w.iface, w.family, otherMarks, w.mark()|returnFlag)
+		}
+		n.line("    fib saddr . mark . iif oif missing drop")
+		n.line("    meta mark set meta mark and %#x", otherMarks)
+	}
 	n.line("  }")
 }
 

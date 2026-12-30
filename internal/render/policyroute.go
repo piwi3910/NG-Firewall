@@ -159,6 +159,28 @@ func wayRoutes(c model.Config) map[string]string {
 	return out
 }
 
+type wayBack struct {
+	path
+	family string // matches the packets it is for
+}
+
+// waysBack picks, for each interface and IP version, the way out over which
+// answers leave when a connection came in there.
+func (n *nft) waysBack() []wayBack {
+	var out []wayBack
+	have := map[string]bool{}
+	for _, p := range n.paths {
+		for _, v := range []string{"4", "6"} {
+			if p.gw.IsValid() && p.gw.Is4() != (v == "4") || have[p.iface+v] {
+				continue
+			}
+			have[p.iface+v] = true
+			out = append(out, wayBack{p, "meta nfproto ipv" + v + " "})
+		}
+	}
+	return out
+}
+
 // policyRoutes writes the chains that choose the way out of new connections
 // and put its number on every packet.
 func (n *nft) policyRoutes(zones map[string]api.Zone) {
@@ -166,18 +188,13 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 		return
 	}
 	byKey := map[string]path{}
-	back := map[string]path{} // answers go out where the connection came in
 	for _, p := range n.paths {
 		byKey[p.key()] = p
-		if _, ok := back[p.iface]; !ok {
-			back[p.iface] = p
-		}
 	}
+	const only4, only6 = "meta nfproto ipv4 ", "meta nfproto ipv6 "
 	n.line("  chain route_new {")
-	for _, p := range n.paths {
-		if back[p.iface] == p {
-			n.line(`    iifname "%s" ct mark set ct mark and %#x or %#x`, p.iface, otherMarks, p.mark()|returnFlag)
-		}
+	for _, p := range n.waysBack() {
+		n.line(`    iifname "%s" %sct mark set ct mark and %#x or %#x`, p.iface, p.family, otherMarks, p.mark()|returnFlag)
 	}
 	for _, r := range model.List(n.c.PolicyRoutes) {
 		z, ok := zones[r.From]
@@ -193,13 +210,22 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 			}
 			verdict = fmt.Sprintf("ct mark set ct mark and %#x or %#x return", otherMarks, p.mark())
 			if p.gw.Is4() {
-				family = "meta nfproto ipv4 "
+				family = only4
 			} else if p.gw.Is6() {
-				family = "meta nfproto ipv6 "
+				family = only6
 			}
 		}
 		for _, m := range n.match(r.Sources, r.Destinations, r.Services, verdict) {
-			n.line("    iifname %s %s%s", quoted(z.Interfaces), family, m)
+			// A gateway takes only its own kind of packets.
+			v4, v6 := strings.HasPrefix(m, "ip "), strings.HasPrefix(m, "ip6 ")
+			if v4 && family == only6 || v6 && family == only4 {
+				continue
+			}
+			f := family
+			if v4 || v6 {
+				f = ""
+			}
+			n.line("    iifname %s %s%s", quoted(z.Interfaces), f, m)
 		}
 	}
 	n.line("  }")

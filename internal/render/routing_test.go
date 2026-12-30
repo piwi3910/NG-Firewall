@@ -159,6 +159,8 @@ route-policy work from inside source partners service work gateway 198.18.0.1 st
 	rules := r.Ruleset([]string{"eth0"})
 	has(t, rules, `iifname { "eth1" } ip daddr @a4_partners return`, "ip saddr @a4_partners tcp dport { 443 } ct mark set ct mark and 0xffffff or 0x",
 		`oifname != "eth3" drop`, "elements = { 192.168.1.50 }")
+	has(t, rules, "fib saddr . mark . iif oif missing drop")
+	lacks(t, rules, "ip6 saddr @a6_partners tcp", `iifname "eth3" meta nfproto ipv6`)
 	has(t, network(r, "eth3.network"), "Gateway=198.18.0.1\nTable=20", "[RoutingPolicyRule]", "SuppressPrefixLength=0")
 	if a, b := strings.Index(rules, "ip daddr @a4_partners return"), strings.Index(rules, "ip saddr @a4_partners tcp"); a > b {
 		t.Error("policy routes are out of order")
@@ -168,7 +170,7 @@ route-policy work from inside source partners service work gateway 198.18.0.1 st
 func TestTunnels(t *testing.T) {
 	r := result(t, `
 interface g type gre mode static address 10.255.0.1/30 tunnel remote 203.0.113.9 id 7
-interface i6 type ipip mode static address 10.255.0.5/30 tunnel remote 2001:db8::9
+interface i6 type ipip mode static address 10.255.0.5/30 tunnel remote 2001:db8::9 local 2001:db8::1
 interface x type vxlan mode static address 10.255.0.9/30 tunnel remote 203.0.113.9 id 100
 interface n type geneve mode static address 10.255.0.13/30 tunnel remote 203.0.113.9 id 101
 interface l type l2tp mode static address 10.255.0.17/30 tunnel local 192.168.1.1 remote 203.0.113.9 id 5 port 1701
@@ -176,8 +178,9 @@ interface l type l2tp mode static address 10.255.0.17/30 tunnel local 192.168.1.
 	has(t, network(r, "g.netdev"), "Kind=gre", "Remote=203.0.113.9", "Key=7")
 	has(t, network(r, "i6.netdev"), "Kind=ip6tnl", "Mode=any")
 	has(t, network(r, "x.netdev"), "Kind=vxlan", "VNI=100", "DestinationPort=4789")
+	has(t, network(r, "x.network"), "MTUBytes=1450")
 	has(t, network(r, "n.netdev"), "Kind=geneve", "Id=101")
-	has(t, network(r, "l.netdev"), "Kind=l2tp", "TunnelId=5", "SessionId=5", "UDPSourcePort=1701")
+	has(t, network(r, "l.netdev"), "Name=l2tp-5\nKind=l2tp", "[L2TPSession]\nName=l\n", "TunnelId=5", "SessionId=5", "UDPSourcePort=1701")
 	has(t, r.Ruleset(nil), "ip saddr 203.0.113.9 meta l4proto gre accept", "ip saddr 203.0.113.9 udp dport 4789 accept",
 		"ip saddr 203.0.113.9 udp dport 6081 accept", "ip saddr 203.0.113.9 udp dport 1701 accept")
 }
@@ -186,6 +189,7 @@ func TestRoutingProblems(t *testing.T) {
 	for commands, want := range map[string]string{
 		"interface g type gre mode static address 10.255.0.1/30":                                       "tunnel remote",
 		"interface l type l2tp mode none tunnel remote 203.0.113.9 id 5":                               "tunnel local",
+		"interface g type gre mode none tunnel remote 2001:db8::9":                                     "tunnel local",
 		"interface g type gre mode dhcp tunnel remote 203.0.113.9":                                     "mode",
 		"interface e1 type vxlan mode none tunnel remote 203.0.113.9":                                  "tunnel id",
 		"vrf eth0 interface eth3":                                                                      "vrfs eth0",
