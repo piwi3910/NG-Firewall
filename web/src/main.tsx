@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, BadgeCheck, Boxes, Cable, CalendarClock, Clock, Globe, HeartPulse, KeyRound, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, ArrowLeftRight, BadgeCheck, Boxes, Cable, CalendarClock, Clock, Globe, HeartPulse, KeyRound, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, ScrollText, Settings, Shield, SlidersHorizontal, Smartphone, Sparkles, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -8,6 +8,7 @@ import { CommitBar } from "./commit";
 import "./index.css";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
+import { Assistant, AssistantSettings } from "./pages/assistant";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { History } from "./pages/history";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
@@ -39,6 +40,8 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
+  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true },
+  { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself" },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];

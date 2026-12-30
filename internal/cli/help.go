@@ -32,6 +32,9 @@ var operational = []command{
 		leaf("monitors", "Results of the monitors"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
+			return []Option{{"<number>", "1 is the newest"}}
+		}},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients must trust"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
@@ -53,6 +56,14 @@ var operational = []command{
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
 	}}}},
+	{word: "assistant", help: "Ask an outside language model about this firewall", next: []command{
+		{word: "ask", help: "Start a conversation", args: questionArg},
+		{word: "reply", help: "Go on with the last conversation", args: questionArg},
+		leaf("check", "Look for problems in the configuration and the logs"),
+		{word: "apply", help: "Use a fix it proposed in the last conversation", args: func(*CLI, []string) []Option {
+			return []Option{{"<number>", "Proposal, followed by the minutes to confirm, 5 if left out"}}
+		}},
+	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
 	{word: "two-factor", help: "Second factor for signing in", next: []command{

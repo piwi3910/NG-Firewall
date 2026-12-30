@@ -69,6 +69,8 @@ var needs = map[string]model.Rights{
 	"GetUsers": 0, "CreateToken": 0, "DeleteToken": 0,
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
+	"GetAssistant": model.Manage, "AskAssistant": model.Manage, "CheckWithAssistant": model.Manage, "GetConversation": model.Manage,
+	"ContinueConversation": model.Manage, "DeleteConversation": model.Manage, "ApplyProposal": model.Manage,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
 }
 
@@ -188,7 +190,7 @@ func watch(ctx context.Context) engine.Guard {
 		changes := model.Diff(old, next)
 		c.detail = describe(changes)
 		if c.Rights&model.Manage == 0 && model.AccessChanged(changes) {
-			return fail(http.StatusForbidden, "Only an administrator can change users, groups and sign-in")
+			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in and the assistant")
 		}
 		return nil
 	}

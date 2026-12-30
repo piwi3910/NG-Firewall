@@ -106,7 +106,7 @@ func UserRights(c Config, user string, groups []string) Rights {
 // AccessChanged reports whether changes touch who may do what.
 func AccessChanged(changes []api.Change) bool {
 	return slices.ContainsFunc(changes, func(c api.Change) bool {
-		return len(c.Path) > 0 && slices.Contains([]string{"users", "groups", "signIn"}, c.Path[0])
+		return len(c.Path) > 0 && slices.Contains([]string{"users", "groups", "signIn", "assistant"}, c.Path[0])
 	})
 }
 

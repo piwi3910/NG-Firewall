@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -80,7 +81,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, certificates)
+	helper := assistant.New(o.state)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, helper)
 	if err != nil {
 		return err
 	}
@@ -97,6 +99,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	s.Monitors = mon
+	helper.Attach(e)
+	s.UseAssistant(helper)
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -136,6 +140,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		go followTunnels(ctx, e, s.VPN)
 	}
 	go certificates.Run(ctx)
+	go helper.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {

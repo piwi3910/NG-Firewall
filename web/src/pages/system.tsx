@@ -3,7 +3,7 @@ import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-type Part = { key: "system" | "dns" | "ntp" | "acme"; title: string; fields: Field[] };
+type Part = { key: "system" | "dns" | "ntp" | "acme" | "assistant"; title: string; fields: Field[] };
 
 const sections: Part[] = [
   {

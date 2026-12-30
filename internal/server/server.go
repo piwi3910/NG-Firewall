@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
@@ -38,7 +39,8 @@ type Server struct {
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
-	Monitors *monitor.Manager
+	Monitors  *monitor.Manager
+	assistant *assistant.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }
@@ -91,6 +93,8 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case isAuth:
 		code = known
+	case assistantStatus(err) != 0:
+		code = assistantStatus(err)
 	case errors.As(err, &se):
 		code = se.code
 	case errors.As(err, &problems):
