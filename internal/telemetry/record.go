@@ -1,0 +1,143 @@
+package telemetry
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// The severities of syslog that are used.
+const (
+	critical = 2
+	major    = 3
+	warning  = 4
+	notice   = 5
+	info     = 6
+)
+
+// Field is one named value of a log entry.
+type Field struct{ Key, Value string }
+
+// Record is a log entry for other systems.
+type Record struct {
+	Time     time.Time
+	Kind     api.LogKind
+	Severity int
+	Fields   []Field
+}
+
+func (r *Record) add(key, value string) {
+	if value != "" {
+		r.Fields = append(r.Fields, Field{key, value})
+	}
+}
+
+func (r *Record) number(key string, value int) {
+	if value != 0 {
+		r.add(key, strconv.Itoa(value))
+	}
+}
+
+// String writes the fields as key=value, with quotes where needed. A value can
+// come from the outside, so it can never look like another field or line.
+func (r Record) String() string {
+	var b strings.Builder
+	for i, f := range r.Fields {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(f.Key + "=")
+		if strings.ContainsFunc(f.Value, func(c rune) bool { return c <= ' ' || c == '"' || c == '=' || c == '\\' || !unicode.IsPrint(c) }) {
+			b.WriteString(strconv.Quote(f.Value))
+		} else {
+			b.WriteString(f.Value)
+		}
+	}
+	return b.String()
+}
+
+func text[T ~string](v *T) string {
+	if v == nil {
+		return ""
+	}
+	return string(*v)
+}
+
+// Event sends a decision, an alert or something else from the event log.
+func (m *Manager) Event(e api.Event) {
+	kind := api.LogKind(e.Kind)
+	if !m.wants(kind) {
+		return
+	}
+	r := Record{Time: e.Time, Kind: kind, Severity: info}
+	switch {
+	case kind == api.LogKindSystem:
+		r.Severity = notice
+	case kind == api.LogKindIps:
+		r.Severity = notice
+		switch text(e.Severity) {
+		case string(api.IpsSeverityCritical):
+			r.Severity = critical
+		case string(api.IpsSeverityMajor):
+			r.Severity = major
+		case string(api.IpsSeverityMinor):
+			r.Severity = warning
+		}
+	}
+	r.add("action", text(e.Action))
+	r.add("policy", model.Str(e.Policy))
+	r.add("in", model.Str(e.In))
+	r.add("out", model.Str(e.Out))
+	r.add("protocol", model.Str(e.Protocol))
+	r.add("source", model.Str(e.Source))
+	r.number("source_port", model.Int(e.SourcePort))
+	r.add("destination", model.Str(e.Destination))
+	r.number("destination_port", model.Int(e.DestinationPort))
+	r.add("application", model.Str(e.Application))
+	r.add("severity", text(e.Severity))
+	r.add("signature_id", model.Str(e.SignatureId))
+	r.add("signature", model.Str(e.Signature))
+	r.add("category", model.Str(e.Category))
+	r.add("name", model.Str(e.Name))
+	r.add("text", model.Str(e.Text))
+	m.log(r)
+}
+
+// Audit sends an entry of the audit record.
+func (m *Manager) Audit(e api.AuditEntry) {
+	r := Record{Time: e.Time, Kind: api.LogKindAudit, Severity: notice}
+	if !e.Ok {
+		r.Severity = warning
+	}
+	r.add("user", e.User)
+	r.add("token", model.Str(e.Token))
+	r.add("source", model.Str(e.Address))
+	r.add("action", e.Action)
+	r.add("ok", fmt.Sprint(e.Ok))
+	r.add("detail", model.Str(e.Detail))
+	m.log(r)
+}
+
+func connectionRecord(f Flow) Record {
+	r := Record{Time: f.End, Kind: api.LogKindConnection, Severity: info}
+	t := f.Tuple
+	r.add("policy", f.Policy)
+	r.add("in", f.In)
+	r.add("out", f.Out)
+	r.add("protocol", t.Name())
+	r.add("source", t.Source.String())
+	r.number("source_port", int(t.SourcePort))
+	r.add("destination", t.Dest.String())
+	r.number("destination_port", int(t.DestPort))
+	r.add("bytes_sent", fmt.Sprint(f.Total[0].Bytes))
+	r.add("bytes_received", fmt.Sprint(f.Total[1].Bytes))
+	r.add("packets_sent", fmt.Sprint(f.Total[0].Packets))
+	r.add("packets_received", fmt.Sprint(f.Total[1].Packets))
+	r.add("seconds", fmt.Sprintf("%.1f", max(f.End.Sub(f.Began), 0).Seconds()))
+	return r
+}

@@ -31,16 +31,18 @@ const (
 	Operate                    // change and commit the configuration
 	Objects                    // change dynamic objects
 	Manage                     // change users and sign-in, and read the audit record
+	Metrics                    // read the measurements
 )
 
 var roles = []struct {
 	role   api.Role
 	rights Rights
 }{ // highest first
-	{api.RoleAdmin, Read | Operate | Objects | Manage},
-	{api.RoleOperator, Read | Operate | Objects},
-	{api.RoleViewer, Read},
+	{api.RoleAdmin, Read | Operate | Objects | Manage | Metrics},
+	{api.RoleOperator, Read | Operate | Objects | Metrics},
+	{api.RoleViewer, Read | Metrics},
 	{api.RoleUpdater, Objects},
+	{api.RoleMetrics, Metrics},
 }
 
 // RightsOf returns what a role allows.

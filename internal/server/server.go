@@ -24,6 +24,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
@@ -44,7 +45,8 @@ type Server struct {
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Ips feeds the intrusion prevention engines.
-	Ips *ips.Manager
+	Ips       *ips.Manager
+	telemetry *telemetry.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }

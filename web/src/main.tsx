@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, BadgeCheck, Boxes, Bug, Cable, CalendarClock, Clock, Container, Globe, HeartPulse, KeyRound, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, ArrowLeftRight, BadgeCheck, Boxes, Bug, Cable, CalendarClock, Clock, Container, Globe, HeartPulse, KeyRound, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -18,6 +18,7 @@ import { Overview } from "./pages/overview";
 import { Certificates, PublishedServices } from "./pages/publish";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
+import { TelemetryPage } from "./pages/telemetry";
 import { applyTheme, useTheme } from "./theme";
 import { Button, IconButton, PageHead } from "./ui";
 
@@ -45,6 +46,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself" },
+  { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage /> },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];
 

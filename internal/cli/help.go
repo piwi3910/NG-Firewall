@@ -30,6 +30,7 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{

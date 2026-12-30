@@ -128,6 +128,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 		n.line("  flowtable fast {")
 		n.line("    hook ingress priority filter")
 		n.line("    devices = %s", quoted(fastPath))
+		n.line("    counter")
 		n.line("  }")
 	}
 	for _, p := range c.Policies {
@@ -369,7 +370,7 @@ var verdicts = map[api.PolicyAction]string{
 func (n *nft) verdict(p api.Policy) string {
 	v := ""
 	mode := model.PolicyIps(n.c, p)
-	if model.Bool(p.Log) || mode != "" {
+	if model.Bool(p.Log) || mode != "" || model.FollowsConnections(n.c) {
 		v = logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
 	}
 	if mode != "" {

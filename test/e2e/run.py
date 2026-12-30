@@ -389,6 +389,71 @@ def t_users():
     commit(gone)
 
 
+def t_telemetry():
+    "log servers, flow collectors, SNMP and Prometheus learn what happened, and only who should"
+    log, flows = f"{tmp}/syslog.txt", f"{tmp}/flows"
+    os.makedirs(flows, exist_ok=True)
+    receive = spawn([sys.executable, "-c", f"import socket\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('',5514))\nwhile 1: open({log!r},'ab').write(s.recv(65535)+b'\\n')"], "lan", "syslog")
+    capture = spawn(["nfcapd", "-w", flows, "-p", "4739", "-t", "60"], "lan", "nfcapd")
+    blob = spawn([sys.executable, "-c", "import socket\ns=socket.create_server(('',7100))\nwhile 1:\n c,_=s.accept();c.sendall(b'x'*30000000);c.close()"], "wan", "blob")
+    wait(lambda: ":5514" in sh("ss -lun", "lan").stdout and ":4739" in sh("ss -lun", "lan").stdout and ":7100" in sh("ss -ltn", "wan").stdout, "the receivers", 30)
+    password = "long-enough$1"
+    before = sh("sysctl -n net.netfilter.nf_conntrack_acct", "fw").stdout
+    def f(c):
+        c["addresses"].append({"name": "watcher", "type": "static", "values": ["192.168.1.10"]})
+        c["telemetry"] = {"logServers": [{"name": "logs", "host": "192.168.1.10", "port": 5514, "protocol": "udp", "kinds": ["policy", "audit", "connection"]}],
+                          "flowCollectors": [{"name": "flows", "host": "192.168.1.10"}],
+                          "snmp": {"enabled": True, "zones": ["inside"], "sources": ["watcher"], "users": [{"name": "mon", "password": password}]}}
+    commit(f)
+    assert "********" in json.dumps(api("GET", "/config/running")["telemetry"]), "the password is shown"
+    state = lambda: {x["name"]: x for x in api("GET", "/status/telemetry")}
+    wait(lambda: sh("sysctl -n net.netfilter.nf_conntrack_acct", "fw").stdout.strip() == "1", "the counting of traffic")
+    try:
+        assert reaches("guest", "203.0.113.1", 80)
+        assert sh("nc -w 10 203.0.113.1 7100 < /dev/null | wc -c", "lan").stdout.strip() == "30000000"
+        api("DELETE", "/status/connections")
+        said = lambda: open(log).read() if os.path.exists(log) else ""
+        wait(lambda: "policy=guest-web" in said() and " connection - " in said() and "destination_port=7100" in said(), "the log entries", 20)
+        line = next(l for l in said().splitlines() if " connection - " in l and "destination_port=7100" in l)
+        got = dict(w.split("=", 1) for w in line.split(" - ", 2)[2].split() if "=" in w)
+        assert got["policy"] == "inside-to-internet" and got["source"] == "192.168.1.10" and got["in"] == "lan0" and got["out"] == "wan0", line
+        assert int(got["bytes_received"]) >= 30000000, "the fast path was not counted: " + line
+        assert " audit - " in said() and password not in said()
+        wait(lambda: state()["flows"]["sent"] >= 4, "the flow records")
+        capture.send_signal(signal.SIGTERM); capture.wait(20)
+        out = sh(f"nfdump -R {flows} -q -o 'fmt:%sa %da %sp %dp %byt %in %out %nsa' 'port 7100'").stdout
+        rows = [l.split() for l in out.splitlines() if l.strip()]
+        down = [r for r in rows if r[2] == "7100"]; up = [r for r in rows if r[3] == "7100"]
+        assert down and down[0][1] == "192.168.1.10" and "0" != down[0][-2], out
+        assert up and up[0][0] == "192.168.1.10" and up[0][-1] == "203.0.113.2", out
+
+        body = open(f"{tmp}/root/etc/ngfw/generated/snmpd.conf").read()
+        open(f"{tmp}/snmpd.conf", "w").write(body)
+        os.makedirs(f"{tmp}/snmp", exist_ok=True)
+        snmpd = subprocess.Popen(["ip", "netns", "exec", "fw", "env", f"SNMP_PERSISTENT_DIR={tmp}/snmp", f"SNMPCONFPATH={tmp}/snmp", "MIBS=", "snmpd", "-f", "-Le", "-c", f"{tmp}/snmpd.conf", "-I", "-smux,mteTrigger,mteTriggerConf"], stdout=open(f"{tmp}/snmpd.log", "wb"), stderr=subprocess.STDOUT)
+        procs.append(snmpd)
+        ask = lambda ns, a, word, oid: sh(f"snmpwalk -v3 -l authPriv -u mon -a SHA-256 -A '{word}' -x AES -X '{word}' -t 1 -r 0 -On {a} {oid}", ns, check=False)
+        names = ".1.3.6.1.2.1.31.1.1.1.1"
+        wait(lambda: "wan0" in ask("lan", "192.168.1.1", password, names).stdout, "SNMP", 20)
+        assert "lan0" not in ask("lan", "192.168.1.1", "wrong-password", names).stdout
+        assert "ngfwd" not in ask("lan", "192.168.1.1", password, ".1.3.6.1.2.1.25.4").stdout, "shows what runs"
+        for ns, a in (("guest", "192.168.20.1"), ("wan", "203.0.113.2")):
+            assert "lan0" not in ask(ns, a, password, names).stdout, ns + " may ask"
+
+        c = Unix("ngfw"); c.request("GET", "/api/v1/metrics"); r = c.getresponse(); text = r.read().decode()
+        assert r.status == 200 and r.getheader("Content-Type").startswith("text/plain"), text
+        assert 'ngfw_interface_up{interface="wan0",zone="outside"} 1' in text and 'ngfw_policy_connections_total{policy="guest-web"}' in text, text
+    finally:
+        def undo(c):
+            c["telemetry"] = None
+            c["addresses"] = [a for a in c["addresses"] if a["name"] != "watcher"]
+        commit(undo)
+        for p in (receive, capture, blob):
+            p.terminate()
+    assert api("GET", "/status/telemetry") == []
+    wait(lambda: sh("sysctl -n net.netfilter.nf_conntrack_acct", "fw").stdout == before, "the setting to be put back")
+
+
 def t_invalid():
     "an invalid draft is refused and traffic goes on"
     d = edit(lambda c: c["policies"].append({"name": "x", "from": "nowhere", "to": "outside", "action": "allow"}))
@@ -790,7 +855,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pebble", "haproxy", "pppd", "pppoe-server", "dnsmasq", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "pebble", "haproxy", "pppd", "pppoe-server", "dnsmasq", "nfcapd", "snmpd", "syslog", "suricata-block", "suricata-detect", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

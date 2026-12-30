@@ -1,0 +1,228 @@
+package server
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/telemetry"
+)
+
+// UseTelemetry sends the audit record to t, and shows what t does.
+func (s *Server) UseTelemetry(t *telemetry.Manager) {
+	s.telemetry, s.audit.OnAdd = t, t.Audit
+}
+
+func (s *Server) GetMetrics(ctx context.Context, _ api.GetMetricsRequestObject) (api.GetMetricsResponseObject, error) {
+	return api.GetMetrics200TextResponse(telemetry.Text(s.Metrics(ctx))), nil
+}
+
+func (s *Server) GetTelemetryStatus(context.Context, api.GetTelemetryStatusRequestObject) (api.GetTelemetryStatusResponseObject, error) {
+	return api.GetTelemetryStatus200JSONResponse(s.telemetry.Status()), nil
+}
+
+// measures collects metrics in order.
+type measures struct {
+	list []telemetry.Metric
+	at   map[string]int
+}
+
+func (m *measures) add(counter bool, name, help string, value float64, labels ...string) {
+	i, ok := m.at[name]
+	if !ok {
+		i = len(m.list)
+		m.at[name] = i
+		m.list = append(m.list, telemetry.Metric{Name: name, Help: help, Counter: counter})
+	}
+	var fs []telemetry.Field
+	for j := 0; j+1 < len(labels); j += 2 {
+		fs = append(fs, telemetry.Field{Key: labels[j], Value: labels[j+1]})
+	}
+	m.list[i].Samples = append(m.list[i].Samples, telemetry.Sample{Labels: fs, Value: value})
+}
+
+func (m *measures) gauge(name, help string, value float64, labels ...string) {
+	m.add(false, name, help, value, labels...)
+}
+
+func (m *measures) counter(name, help string, value float64, labels ...string) {
+	m.add(true, name, help, value, labels...)
+}
+
+func truth(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// Metrics measures the firewall. What cannot be measured now is left out.
+func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
+	m := &measures{at: map[string]int{}}
+	c, v := s.engine.Running()
+	m.gauge("ngfw_info", "Software of the firewall, always 1", 1, "version", s.version, "architecture", runtime.GOARCH)
+	m.gauge("ngfw_config_version", "Number of the running configuration", float64(v.Version))
+	m.gauge("ngfw_config_fault", "1 when the running configuration is not fully applied", truth(s.engine.Fault() != ""))
+	machine(m)
+	ports(m, c, "/sys/class/net")
+	if st, err := s.GetPolicyStatus(ctx, api.GetPolicyStatusRequestObject{}); err == nil {
+		if l, ok := st.(api.GetPolicyStatus200JSONResponse); ok {
+			for _, p := range l {
+				m.counter("ngfw_policy_connections_total", "New connections that matched a policy, since the last commit", float64(p.Matches), "policy", p.Name)
+			}
+		}
+	}
+	for _, o := range s.engine.Objects().Status("") {
+		m.gauge("ngfw_object_ranges", "Address ranges in an object", float64(o.Count), "object", o.Name)
+		m.gauge("ngfw_object_failed", "1 when the last update of an object failed", truth(o.Error != nil), "object", o.Name)
+	}
+	if s.Monitors != nil {
+		for _, x := range s.Monitors.Status() {
+			if !x.Tested {
+				continue
+			}
+			m.gauge("ngfw_monitor_up", "1 when a monitor reaches its target", truth(x.Up), "monitor", x.Name)
+			if x.Milliseconds != nil {
+				m.gauge("ngfw_monitor_duration_seconds", "Duration of the last successful test", *x.Milliseconds/1000, "monitor", x.Name)
+			}
+		}
+	}
+	if s.certs != nil {
+		for _, x := range s.certs.Status(c) {
+			if x.Expires != nil {
+				m.gauge("ngfw_certificate_expiry_timestamp_seconds", "When the certificate in use expires", float64(x.Expires.Unix()), "certificate", x.Name)
+			}
+		}
+	}
+	if st, err := s.GetPublishedStatus(ctx, api.GetPublishedStatusRequestObject{}); err == nil {
+		if l, ok := st.(api.GetPublishedStatus200JSONResponse); ok {
+			for _, x := range l {
+				m.gauge("ngfw_published_service_up", "1 when a published service has a working server", truth(x.Up), "service", x.Name)
+				m.gauge("ngfw_published_service_connections", "Connections to a published service now", float64(x.Connections), "service", x.Name)
+				m.counter("ngfw_published_service_connections_total", "Connections to a published service", float64(x.TotalConnections), "service", x.Name)
+				m.counter("ngfw_published_service_received_bytes_total", "Received from visitors", float64(x.BytesIn), "service", x.Name)
+				m.counter("ngfw_published_service_sent_bytes_total", "Sent to visitors", float64(x.BytesOut), "service", x.Name)
+			}
+		}
+	}
+	if s.Ips != nil {
+		for _, x := range s.Ips.Status(ctx).Engines {
+			m.gauge("ngfw_ips_running", "1 when an engine of intrusion prevention works", truth(x.Running), "mode", string(x.Mode))
+		}
+	}
+	if s.telemetry != nil {
+		for _, x := range s.telemetry.Status() {
+			l := []string{"destination", x.Name, "type", string(x.Type)}
+			m.counter("ngfw_telemetry_sent_total", "Entries sent to a destination", float64(x.Sent), l...)
+			m.counter("ngfw_telemetry_lost_total", "Entries that a destination did not get", float64(x.Lost), l...)
+		}
+	}
+	return m.list
+}
+
+// hertz is the unit of times in /proc/stat, on every processor we support.
+const hertz = 100
+
+func machine(m *measures) {
+	up, _ := strconv.ParseFloat(readWord("/proc/uptime"), 64)
+	load, _ := strconv.ParseFloat(readWord("/proc/loadavg"), 64)
+	total, used := memory()
+	m.gauge("ngfw_uptime_seconds", "Time since the start of the machine", up)
+	m.gauge("ngfw_load1", "One minute load average", load)
+	m.gauge("ngfw_processors", "Processor cores", float64(runtime.NumCPU()))
+	m.gauge("ngfw_memory_bytes", "Memory of the machine", float64(total))
+	m.gauge("ngfw_memory_used_bytes", "Memory in use", float64(used))
+	if b, err := os.ReadFile("/proc/stat"); err == nil {
+		first, _, _ := strings.Cut(string(b), "\n")
+		f := strings.Fields(first)
+		for i, mode := range []string{"user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal"} {
+			if i+1 < len(f) {
+				n, _ := strconv.ParseFloat(f[i+1], 64)
+				m.counter("ngfw_cpu_seconds_total", "Time of all processor cores together", n/hertz, "mode", mode)
+			}
+		}
+	}
+	if n := readInt("/proc/sys/net/netfilter/nf_conntrack_max"); n > 0 {
+		m.gauge("ngfw_connections", "Tracked connections", float64(readInt("/proc/sys/net/netfilter/nf_conntrack_count")))
+		m.gauge("ngfw_connections_max", "Connections that can be tracked", float64(n))
+	}
+	seen := map[uint64]bool{}
+	for _, dir := range []string{"/", "/var/lib/ngfw"} {
+		var st syscall.Stat_t
+		var fs syscall.Statfs_t
+		if syscall.Stat(dir, &st) != nil || seen[uint64(st.Dev)] || syscall.Statfs(dir, &fs) != nil {
+			continue
+		}
+		seen[uint64(st.Dev)] = true
+		m.gauge("ngfw_disk_bytes", "Size of a file system", float64(fs.Blocks)*float64(fs.Bsize), "path", dir)
+		m.gauge("ngfw_disk_free_bytes", "Free space of a file system", float64(fs.Bavail)*float64(fs.Bsize), "path", dir)
+	}
+	temperatures(m, "/sys/class/hwmon")
+}
+
+func temperatures(m *measures, sys string) {
+	files, _ := filepath.Glob(sys + "/*/temp*_input")
+	seen := map[string]bool{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		n, err := strconv.ParseFloat(strings.TrimSpace(string(b)), 64)
+		if err != nil {
+			continue
+		}
+		chip := filepath.Dir(f)
+		sensor := strings.TrimSuffix(filepath.Base(f), "_input")
+		if l, err := os.ReadFile(chip + "/" + sensor + "_label"); err == nil {
+			sensor = strings.TrimSpace(string(l))
+		}
+		name := readWord(chip + "/name")
+		if seen[name+"\x00"+sensor] {
+			sensor += " " + filepath.Base(chip) // two of the same kind
+		}
+		seen[name+"\x00"+sensor] = true
+		m.gauge("ngfw_temperature_celsius", "Temperature that a sensor reports", n/1000, "chip", name, "sensor", sensor)
+	}
+}
+
+func ports(m *measures, c model.Config, sys string) {
+	zone := map[string]string{}
+	for _, z := range c.Zones {
+		for _, i := range z.Interfaces {
+			zone[i] = z.Name
+		}
+	}
+	for _, i := range c.Interfaces {
+		dir := filepath.Join(sys, i.Name)
+		if _, err := os.Stat(dir); err != nil {
+			m.gauge("ngfw_interface_up", "1 when the link is connected", 0, "interface", i.Name, "zone", zone[i.Name])
+			continue
+		}
+		l := []string{"interface", i.Name, "zone", zone[i.Name]}
+		// Interfaces without a cable, such as PPPoE, say unknown.
+		state := readWord(dir + "/operstate")
+		m.gauge("ngfw_interface_up", "1 when the link is connected", truth(state == "up" || state == "unknown"), l...)
+		if n := readInt(dir + "/speed"); n > 0 {
+			m.gauge("ngfw_interface_speed_bits_per_second", "Speed of the link", float64(n)*1e6, l...)
+		}
+		for _, x := range []struct{ file, name, help string }{
+			{"rx_bytes", "ngfw_interface_received_bytes_total", "Received bytes"},
+			{"tx_bytes", "ngfw_interface_sent_bytes_total", "Sent bytes"},
+			{"rx_packets", "ngfw_interface_received_packets_total", "Received packets"},
+			{"tx_packets", "ngfw_interface_sent_packets_total", "Sent packets"},
+			{"rx_errors", "ngfw_interface_received_errors_total", "Received packets with errors"},
+			{"tx_errors", "ngfw_interface_sent_errors_total", "Packets that could not be sent"},
+			{"rx_dropped", "ngfw_interface_received_dropped_total", "Received packets that were dropped"},
+			{"tx_dropped", "ngfw_interface_sent_dropped_total", "Packets dropped instead of sent"},
+		} {
+			m.counter(x.name, x.help, float64(readInt(dir+"/statistics/"+x.file)), l...)
+		}
+	}
+}

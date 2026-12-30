@@ -28,7 +28,7 @@ const (
 	rootUser   = "root"
 )
 
-const everything = model.Read | model.Operate | model.Objects | model.Manage
+const everything = model.Read | model.Operate | model.Objects | model.Manage | model.Metrics
 
 // caller says who sent a request.
 type caller struct {
@@ -69,6 +69,7 @@ var needs = map[string]model.Rights{
 	"GetUsers": 0, "CreateToken": 0, "DeleteToken": 0,
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
+	"GetMetrics": model.Metrics,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
 }
 

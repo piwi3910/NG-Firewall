@@ -54,6 +54,9 @@ type Log struct {
 	// before has the older half of the connections. Swapping the two forgets
 	// the oldest without looking at each.
 	before map[Conn]owner
+
+	// OnAdd gets every new event. It must return quickly.
+	OnAdd func(api.Event)
 }
 
 // Open reads the latest events from dir and continues there. The log also works
@@ -109,6 +112,9 @@ func (l *Log) keep(e api.Event) {
 
 // Add writes an event. Its number is set here.
 func (l *Log) Add(e api.Event) {
+	if l.OnAdd != nil {
+		l.OnAdd(e)
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	e.Id = l.last + 1
@@ -149,6 +155,12 @@ func (l *Log) Own(c Conn, policy, in, out string) {
 		l.before, l.owners = l.owners, map[Conn]owner{}
 	}
 	l.owners[c] = owner{policy, in, out}
+}
+
+// Owner tells which policy decided about a connection, and its interfaces.
+func (l *Log) Owner(c Conn) (policy, in, out string) {
+	o, _ := l.owner(c)
+	return o.policy, o.in, o.out
 }
 
 func (l *Log) owner(c Conn) (owner, bool) {

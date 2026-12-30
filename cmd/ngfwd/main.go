@@ -31,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
+	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
@@ -86,7 +87,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures)
+	tele := telemetry.New()
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, tele)
 	if err != nil {
 		return err
 	}
@@ -109,6 +111,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	defer decisions.Flush()
 	s.Monitors, s.Platform, s.Ips, s.Traffic = mon, mods, signatures, decisions
+	s.UseTelemetry(tele)
+	tele.Metrics = s.Metrics
+	tele.Owner = func(t telemetry.Tuple) (policy, in, out string) {
+		return decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
+	}
+	decisions.OnAdd = tele.Event
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -151,6 +159,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	e.Start(ctx)
 	go signatures.Run(ctx)
 	go mods.Run(ctx)
+	tele.Run(ctx)
 	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	issue := func() { console(ctx, e, s.SetupCode()) }

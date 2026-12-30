@@ -9,6 +9,7 @@ import (
 var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	ips,
 	platform,
+	snmp,
 }
 
 // inputRules give nftables rules that let traffic reach a service on the
