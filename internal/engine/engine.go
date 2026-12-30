@@ -204,7 +204,27 @@ func (e *Engine) saveDraft(c model.Config) error {
 }
 
 func (e *Engine) render(c model.Config) render.Rendered {
-	return render.Render(e.routed(c), e.resolve(c))
+	contents, placed := e.resolve(c), c
+	for _, f := range e.follow {
+		if p, ok := f.(Placer); ok {
+			c = p.Place(c)
+		}
+	}
+	r := render.Render(e.routed(c), contents)
+	for _, f := range e.follow {
+		if p, ok := f.(Placer); ok {
+			p.Placed(placed, &r)
+		}
+	}
+	return r
+}
+
+// Placer is a Follower that knows what this firewall does in a cluster.
+type Placer interface {
+	// Place returns c for this firewall. It must not change what c refers to.
+	Place(c model.Config) model.Config
+	// Placed takes away what the other member runs with the configuration c.
+	Placed(c model.Config, r *render.Rendered)
 }
 
 // DownJudge is a Follower that knows which monitors are down.
@@ -227,7 +247,8 @@ func (e *Engine) routed(c model.Config) model.Config {
 	return c
 }
 
-// RoutesChanged puts the gateways in force that the monitors call for.
+// RoutesChanged puts in force what a Follower decided, such as the gateways that
+// the monitors call for.
 func (e *Engine) RoutesChanged() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -327,7 +348,7 @@ func (e *Engine) objectsChanged() {
 	contents := e.resolve(c)
 	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
 	if err == nil && (len(c.Routes) > 0 || len(model.Published(c)) > 0) {
-		err = e.sys.ApplyFiles(ctx, render.Render(e.routed(c), contents))
+		err = e.sys.ApplyFiles(ctx, e.render(c))
 	}
 	e.setFault(err)
 }

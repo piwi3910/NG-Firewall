@@ -325,6 +325,49 @@ func (m *Manager) edit(name string, add, remove []string, ttl time.Duration, rep
 	return nil
 }
 
+// Entries are the contents of a dynamic object, for the other member of a
+// cluster.
+type Entries struct {
+	Updated time.Time  `json:"updated"`
+	Entries []dynEntry `json:"entries"`
+}
+
+// Export returns the contents of the dynamic objects that changed at some time.
+func (m *Manager) Export() map[string]Entries {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]Entries{}
+	for _, a := range m.defs {
+		if l := m.objects[a.Name]; l != nil && a.Type == api.AddressTypeDynamic && !l.updated.IsZero() {
+			out[a.Name] = Entries{l.updated, slices.Clone(l.dynamic)}
+		}
+	}
+	return out
+}
+
+// Import takes over the contents that are newer than ours.
+func (m *Manager) Import(in map[string]Entries) {
+	m.mu.Lock()
+	changed := false
+	for _, a := range m.defs {
+		e, ok := in[a.Name]
+		l := m.objects[a.Name]
+		if !ok || l == nil || a.Type != api.AddressTypeDynamic || !e.Updated.After(l.updated) || len(e.Entries) > maxDynamicEntries {
+			continue
+		}
+		e.Entries = slices.DeleteFunc(e.Entries, func(d dynEntry) bool { _, err := ipset.Parse(d.Value); return err != nil })
+		l.dynamic, l.updated, changed = e.Entries, e.Updated, true
+	}
+	if changed {
+		m.save()
+	}
+	m.mu.Unlock()
+	if changed {
+		m.onChange()
+		m.poke()
+	}
+}
+
 // Status describes the running objects. A name limits it to one object.
 func (m *Manager) Status(name string) []api.ObjectStatus {
 	m.mu.Lock()

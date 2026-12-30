@@ -34,7 +34,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, iproute2, udev, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, chrony, ppp, conntrack, conntrackd, iproute2, udev, systemd (>= 257), dbus, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
@@ -49,9 +49,9 @@ cat >"$root/DEBIAN/postinst" <<'POSTINST'
 set -e
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
-	# Ours runs as ngfw-proxy, only when something is published.
+	# Ours run as ngfw-proxy and below ngfw-cluster, only when needed.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		systemctl disable --now haproxy.service || true
+		systemctl disable --now haproxy.service conntrackd.service || true
 	fi
 	if [ -n "$2" ] && systemctl is-enabled --quiet ngfwd.service; then
 		systemctl restart ngfwd.service

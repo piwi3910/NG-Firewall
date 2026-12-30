@@ -26,6 +26,7 @@ tags:
   - name: configuration
   - name: status
   - name: central
+  - name: cluster
 paths:
   /setup:
     get:
@@ -709,6 +710,106 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/CentralPreview' }
         default: { $ref: '#/components/responses/Error' }
+  /status/cluster:
+    get:
+      operationId: getClusterStatus
+      tags: [status]
+      summary: The firewalls of the cluster, and which of them does what
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClusterStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster:
+    post:
+      operationId: createCluster
+      tags: [cluster]
+      summary: Make this firewall the first member of a cluster
+      description: Works at once, without a commit. The firewall keeps its configuration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterCreate' }
+      responses:
+        '204': { description: Made }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/invitations:
+    post:
+      operationId: inviteMember
+      tags: [cluster]
+      summary: Make a code with which a second firewall joins the cluster
+      description: The code works once, for one hour, and only through the cable between the two.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterInvitation' }
+      responses:
+        '200':
+          description: The code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClusterCode' }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/join:
+    post:
+      operationId: joinCluster
+      tags: [cluster]
+      summary: Join a cluster
+      description: |
+        Works at once, without a commit. The configuration of the cluster replaces the one of this
+        firewall, which stays in the history. Both must have network ports with the same names.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterJoin' }
+      responses:
+        '204': { description: Joined }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/leave:
+    post:
+      operationId: leaveCluster
+      tags: [cluster]
+      summary: End the cluster on this firewall
+      description: |
+        For the last member, or for one that was removed. A removed one has the same addresses as the
+        cluster from then on, so disconnect it or change them first.
+      responses:
+        '204': { description: Left }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/members/{name}:
+    delete:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      operationId: removeMember
+      tags: [cluster]
+      summary: Remove a member from the cluster
+      description: Works at once, without a commit. The other member takes over its work first.
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Error' }
+  /cluster/members/{name}/standby:
+    put:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      operationId: setStandby
+      tags: [cluster]
+      summary: Take all work away from a member, or let it work again
+      description: |
+        For an update or repair. It ends when the member restarts. A member on standby still takes
+        over when the other one fails.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClusterStandby' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
   /status/connections:
     delete:
       operationId: clearConnections
@@ -1212,6 +1313,106 @@ components:
           items: { $ref: '#/components/schemas/Device' }
         signIn: { $ref: '#/components/schemas/SignIn' }
         central: { $ref: '#/components/schemas/Central' }
+        cluster: { $ref: '#/components/schemas/Cluster' }
+    Cluster:
+      type: object
+      description: |
+        Two firewalls that act as one. Both have this same configuration, and each address of the
+        interfaces is on one of them at a time
+      properties:
+        link:
+          type: string
+          x-ref: [interfaces]
+          description: Network port with a cable to the other member. Use it for nothing else
+        secret: { type: string, format: password, description: With this the members recognise each other. The cluster makes it }
+        failback:
+          type: boolean
+          description: |
+            Whether a member takes its work back after it returns. Empty means that it does when both members
+            have work of their own (active/active), and otherwise does not (active/backup)
+        members:
+          type: array
+          x-cli-name: member
+          x-cli-key: name
+          x-cli-ordered: true
+          description: The firewalls. The first one does all work that is not given to the other. Add the second one with the invite command or in the web interface
+          items: { $ref: '#/components/schemas/ClusterMember' }
+    ClusterMember:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        key: { type: string, description: Fingerprint that the firewall proves to have. Set when it joins }
+        interfaces:
+          type: array
+          x-cli-name: interface
+          x-ref: [interfaces]
+          description: Interfaces that this member serves while both work, for active/active. Everything else belongs to the first member
+          items: { type: string }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: |
+            Single addresses that this member has while both work, such as 203.0.113.3/24. They must be on an
+            interface. With a public address for each member, both use the same internet line
+          items: { type: string }
+    ClusterCreate:
+      type: object
+      required: [name, link]
+      properties:
+        name: { type: string, description: Name for this firewall in the cluster }
+        link: { type: string, description: Network port with the cable to the other firewall }
+    ClusterInvitation:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name for the second firewall. With the name of a member, the new one takes its place }
+    ClusterCode:
+      type: object
+      required: [code, expires]
+      properties:
+        code: { type: string, description: Works once }
+        expires: { type: string, format: date-time }
+    ClusterJoin:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: The code that the first firewall made }
+    ClusterStandby:
+      type: object
+      required: [standby]
+      properties:
+        standby: { type: boolean }
+    ClusterStatus:
+      type: object
+      required: [members]
+      properties:
+        self: { type: string, description: Name of the member that answers. Missing when there is no cluster or when it was removed from it }
+        removed: { type: boolean, description: This firewall was removed from the cluster and has no addresses }
+        problem: { type: string, description: What keeps the cluster from working }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/ClusterMemberStatus' }
+    ClusterMemberStatus:
+      type: object
+      required: [name, online, inSync, standby, active, failedPorts]
+      properties:
+        name: { type: string }
+        online: { type: boolean }
+        lastContact: { type: string, format: date-time }
+        softwareVersion: { type: string }
+        inSync: { type: boolean, description: Has the configuration of the cluster }
+        refused: { type: string, description: Why it does not have it }
+        fault: { type: string, description: Why its configuration is not fully in force }
+        standby: { type: boolean, description: An administrator took its work away }
+        active:
+          type: array
+          description: Interfaces and single addresses that it serves now
+          items: { type: string }
+        failedPorts:
+          type: array
+          description: Network ports without a connection
+          items: { type: string }
     Central:
       type: object
       description: Central management. A server gives shared configurations to other firewalls, a client follows a server
@@ -1276,7 +1477,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [system, interfaces, zones, users, central]
+          x-cli-omit: [system, interfaces, zones, users, central, cluster]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object

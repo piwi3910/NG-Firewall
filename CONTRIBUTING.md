@@ -71,6 +71,18 @@ Something an administrator may want to know goes through `events.Publish`, which
 feeds alerts and the event list. A feature that watches something should offer it
 as a kind of monitor, and what it can do as a kind of action, if that fits.
 
+Two firewalls can be a cluster with the same configuration. Think of the member
+that has no work now:
+
+- Set `Unit.Interface` on a unit that works for one interface, such as a dial-in.
+  Only the member that serves this interface runs it.
+- What only one firewall in the world may do, such as requesting a certificate or
+  reporting to a server, asks `cluster.Manager.Leads` first.
+- Files a feature makes itself, such as keys, must be on both members. Add them
+  to the shared files in `internal/cluster/link.go`.
+- `internal/cluster` places addresses and static routes in a cluster, not
+  systemd-networkd. An `engine.Placer` changes what one member puts in force.
+
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
 

@@ -203,6 +203,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.token(ctx, ws[1:])
 	case "central":
 		return c.central(ctx, ws[1:])
+	case "cluster":
+		return c.cluster(ctx, ws[1:])
 	case "help":
 		fmt.Fprint(c.Out, helpText)
 	case "exit":
@@ -370,6 +372,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showAudit(ctx, arg(ws, 1))
 	case "central":
 		return c.showCentral(ctx)
+	case "cluster":
+		return c.showCluster(ctx)
 	case "history":
 		h, err := c.history(ctx)
 		if err != nil {

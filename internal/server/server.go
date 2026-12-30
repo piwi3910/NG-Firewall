@@ -19,6 +19,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -39,6 +40,8 @@ type Server struct {
 	Monitors *monitor.Manager
 	// Central follows a central server, or is one.
 	Central *central.Manager
+	// Cluster works with a second firewall.
+	Cluster *cluster.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 }

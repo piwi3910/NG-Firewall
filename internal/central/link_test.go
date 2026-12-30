@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/peer"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
@@ -134,7 +136,7 @@ func newHub(t *testing.T) (*box, string) {
 
 func (b *box) join(hub *box, name string) {
 	b.t.Helper()
-	c, err := hub.Invite(name)
+	c, err := hub.Invite(context.Background(), name)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -324,23 +326,23 @@ func TestBundleThatCutsTheConnectionIsUndone(t *testing.T) {
 
 func TestStrangers(t *testing.T) {
 	hub, port := newHub(t)
-	id, _ := loadIdentity(t.TempDir())
+	id, _ := peer.Load(filepath.Join(t.TempDir(), "key"))
 	s, _ := hub.parts()
-	c, err := dial(context.Background(), id, "127.0.0.1:"+port, s.id.Fingerprint, protoLink)
+	c, err := peer.Dial(context.Background(), id, "127.0.0.1:"+port, s.id.Fingerprint, protoLink)
 	if err == nil {
 		// With TLS 1.3 the refusal arrives with the first read.
 		if _, err = c.Read(make([]byte, 1)); err == nil {
 			t.Error("a firewall that did not join was served")
 		}
 	}
-	if _, err := dial(context.Background(), id, "127.0.0.1:"+port, id.Fingerprint, protoLink); err == nil {
+	if _, err := peer.Dial(context.Background(), id, "127.0.0.1:"+port, id.Fingerprint, protoLink); err == nil {
 		t.Error("a server with another key was accepted")
 	}
 	if _, err := hub.admit(context.Background(), "guess", id.Fingerprint); err == nil {
 		t.Error("a made-up code works")
 	}
-	old, _ := hub.Invite("x")
-	if _, err := hub.Invite("x"); err != nil {
+	old, _ := hub.Invite(context.Background(), "x")
+	if _, err := hub.Invite(context.Background(), "x"); err != nil {
 		t.Fatal(err)
 	}
 	a := start(t, t.TempDir(), &machine{})

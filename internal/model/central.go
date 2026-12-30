@@ -146,7 +146,7 @@ func centralAccess(path []string) bool {
 }
 
 func accessPart(name string) bool {
-	return slices.Contains([]string{"users", "groups", "signIn"}, name)
+	return slices.Contains([]string{"users", "groups", "signIn", "cluster"}, name)
 }
 
 // doubles finds entries without a name or with one that is used before.

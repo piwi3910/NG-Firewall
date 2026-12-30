@@ -83,6 +83,7 @@ var features = []func(v *checker){
 	(*checker).monitoring,
 	(*checker).published,
 	(*checker).central,
+	(*checker).cluster,
 }
 
 // Validate lists everything that prevents c from being committed.
@@ -176,6 +177,9 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		p := func(f string) []string { return at("interfaces", i.Name, f) }
 		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {
 			v.add(at("interfaces", i.Name), "%q is reserved", i.Name)
+		}
+		if strings.HasPrefix(i.Name, ClusterDevice) {
+			v.add(at("interfaces", i.Name), "Names that start with %s are for clusters. Choose another", ClusterDevice)
 		}
 		switch i.Mode {
 		case api.InterfaceModeStatic:

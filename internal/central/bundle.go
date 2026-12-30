@@ -14,6 +14,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/peer"
 )
 
 // format changes when older software would misunderstand a bundle.
@@ -86,7 +87,7 @@ func (b Bundle) sign(key ed25519.PrivateKey) (Signed, error) {
 // open checks that the server with this fingerprint made s for firewall.
 func (s Signed) open(server, firewall string) (Bundle, error) {
 	var b Bundle
-	if len(s.Key) != ed25519.PublicKeySize || fingerprint(s.Key) != server || !ed25519.Verify(s.Key, slices.Concat([]byte(signedAs), s.Payload), s.Signature) {
+	if len(s.Key) != ed25519.PublicKeySize || peer.Fingerprint(s.Key) != server || !ed25519.Verify(s.Key, slices.Concat([]byte(signedAs), s.Payload), s.Signature) {
 		return b, errors.New("the signature is not from the server")
 	}
 	if err := json.NewDecoder(bytes.NewReader(s.Payload)).Decode(&b); err != nil {

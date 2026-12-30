@@ -17,11 +17,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -41,12 +43,23 @@ func main() {
 	root := flag.String("root", "", "write generated files below this directory instead of the system")
 	services := flag.Bool("services", true, "manage network interfaces and services")
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
+	failover := flag.Bool("cluster", false, "run the failover service of a cluster instead")
 	rulesOnly := flag.Bool("rules-only", false, "load the firewall rules and exit")
 	ports := flag.String("ports", "", "comma-separated network ports for the first configuration, instead of all")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
+		return
+	}
+	if *failover {
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer stop()
+		a := cluster.Agent{Plan: *root + render.ClusterFile, Key: cluster.KeyFile(*stateDir), Run: *runDir}
+		if err := a.Loop(ctx); err != nil {
+			slog.Error("stopped", "error", err)
+			os.Exit(1)
+		}
 		return
 	}
 	first := func() model.Config {
@@ -80,11 +93,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	})
 	mon := monitor.New(sys.Services)
 	cen := central.New(o.state, version)
-	e, err := engine.Open(o.state, sys, first, mon, certificates, cen)
+	clu := cluster.New(o.state, o.run, version, certDir)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, cen, clu)
 	if err != nil {
 		return err
 	}
 	cen.Attach(e)
+	clu.Attach(e)
+	clu.Central, clu.Certificates = cen, certificates
+	cen.Active, cen.Replicate, certificates.Active = clu.Leads, clu.Replicate, clu.Leads
 	if o.rulesOnly {
 		return e.Rules(ctx)
 	}
@@ -97,11 +114,26 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	s.Monitors, s.Central = mon, cen
+	s.Monitors, s.Central, s.Cluster = mon, cen, clu
 	cen.API = s.CentralHandler()
+	var own atomic.Pointer[tls.Certificate]
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
+	}
+	own.Store(&cert)
+	clu.NewWebCertificate = func() {
+		c, err := certificate(o.state)
+		if err != nil {
+			slog.Error("the certificate of the other member is not usable", "error", err)
+			return
+		}
+		own.Store(&c)
+	}
+	if sys.Services {
+		clu.Restart = func(ctx context.Context) error {
+			return exec.CommandContext(ctx, "systemctl", "try-restart", "ngfw-dnsmasq.service").Run()
+		}
 	}
 	if err := os.MkdirAll(o.run, 0o755); err != nil {
 		return err
@@ -121,7 +153,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			if c := certificates.Web(); c != nil {
 				return c, nil
 			}
-			return &cert, nil
+			return own.Load(), nil
 		},
 		MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
 	})
@@ -133,6 +165,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	notify("READY=1")
 	e.Start(ctx)
 	go cen.Run(ctx)
+	go clu.Run(ctx)
 	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	issue := func() { console(ctx, e, s.SetupCode()) }
@@ -209,7 +242,7 @@ func notify(msg string) {
 // certificate loads the certificate of the web interface, or makes a
 // self-signed one on the first start.
 func certificate(dir string) (tls.Certificate, error) {
-	path := filepath.Join(dir, "web.pem")
+	path := filepath.Join(dir, cluster.WebCertificate)
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		if b, err = certs.SelfSigned("NG Firewall", []string{"ngfw", "ngfw.home.arpa"}); err == nil {

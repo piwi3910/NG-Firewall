@@ -41,6 +41,9 @@ type Unit struct {
 	Check []string
 	// Reload lets the unit read a changed file without a restart.
 	Reload bool
+	// Interface is what the unit works for. In a cluster, only the member that
+	// serves this interface runs it.
+	Interface string
 }
 
 // Rendered is everything needed to put a configuration in force.
@@ -83,7 +86,7 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 			r.PPPoEPorts[port] = true
 			peer := PeerDir + "/" + PeerPrefix + i.Name
 			r.Files[peer] = File{Content: pppoe(i, c), Mode: 0o600}
-			r.Units = append(r.Units, Unit{Name: "ngfw-pppoe@" + i.Name + ".service", Files: []string{peer}})
+			r.Units = append(r.Units, Unit{Name: "ngfw-pppoe@" + i.Name + ".service", Files: []string{peer}, Interface: i.Name})
 		}
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
@@ -111,6 +114,8 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 	}
 	routes := routesByInterface(c, contents)
+	// The failover service places addresses and routes in a cluster.
+	clustered := model.Clustered(c)
 	for _, i := range c.Interfaces {
 		if i.Type == api.InterfaceTypePppoe {
 			continue // pppd owns it
@@ -139,13 +144,15 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		} else {
 			p("DHCP=no\nIPv6AcceptRA=no")
 		}
-		if i.Mode == api.InterfaceModeNone {
+		if i.Mode == api.InterfaceModeNone && i.Name != model.Str(model.Cluster(c).Link) {
 			p("LinkLocalAddressing=no")
 		} else {
 			p("LinkLocalAddressing=ipv6")
 		}
-		for _, a := range model.List(i.Addresses) {
-			p("Address=%s", a)
+		if !clustered {
+			for _, a := range model.List(i.Addresses) {
+				p("Address=%s", a)
+			}
 		}
 		if br := bridgeOf[i.Name]; br != "" {
 			p("Bridge=%s", br)
@@ -160,6 +167,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
 		}
 		for _, rt := range routes[i.Name] {
+			if clustered {
+				break
+			}
 			p("\n[Route]\nDestination=%s\nGateway=%s", rt.dst, rt.gw)
 			if rt.metric != nil {
 				p("Metric=%d", *rt.metric)

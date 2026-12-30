@@ -59,16 +59,16 @@ def api(method, path, body=None, want=(200, 204), run="run"):
     return out
 
 
-def edit(change):
-    d = api("GET", "/config/draft")
+def edit(change, run="run"):
+    d = api("GET", "/config/draft", run=run)
     change(d["config"])
-    return api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]})
+    return api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]}, run=run)
 
 
-def commit(change, **kw):
-    d = edit(change)
+def commit(change, run="run", **kw):
+    d = edit(change, run)
     assert not d["problems"], d["problems"]
-    return api("POST", "/config/commit", {"revision": d["revision"], **kw})
+    return api("POST", "/config/commit", {"revision": d["revision"], **kw}, run=run)
 
 
 def reaches(ns, addr, port=80, udp=False, timeout=2):
@@ -131,7 +131,7 @@ def has_flowtable():
 
 
 # ---- the network ----
-NS = ["fw", "wan", "lan", "guest", "branch", "office"]
+NS = ["fw", "wan", "lan", "guest", "branch", "office", "m1", "m2", "switch", "net", "pc1", "pc2"]
 
 
 def setup():
@@ -459,6 +459,160 @@ def t_central():
         commit(undo)
 
 
+class Talk:
+    """A connection that says something now and then."""
+    def __init__(self, ns, addr, port):
+        self.p = subprocess.Popen(["ip", "netns", "exec", ns, sys.executable, "-uc",
+            f"import socket,sys\nc=socket.create_connection(('{addr}',{port}));c.settimeout(8)\nfor l in sys.stdin:\n c.sendall(b'x')\n try: print(c.recv(1).decode())\n except Exception as e: print('dead',e)"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        procs.append(self.p)
+        self.check()
+
+    def check(self):
+        """Says something and returns how long the answer took."""
+        t = time.time()
+        self.p.stdin.write("\n"); self.p.stdin.flush()
+        r = self.p.stdout.readline().strip()
+        assert r == "x", "the connection broke: " + r
+        return time.time() - t
+
+
+def start_member(m):
+    os.environ["NGFW_CLUSTER_SETTLE"] = "5s"
+    dirs = ["-state", f"{tmp}/state-{m}", "-run", f"{tmp}/run-{m}", "-root", f"{tmp}/root-{m}"]
+    d = spawn([args.ngfwd, *dirs, "-listen", ":443", "-services=false", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1,x2,c0"], m, "ngfwd-" + m)
+    wait(lambda: ready("run-" + m), m, 60)
+    return d, spawn([args.ngfwd, "-cluster", *dirs], m, "failover-" + m)
+
+
+def t_cluster():
+    "two firewalls share the work, and connections go on when one fails"
+    # The switch joins the same ports of both members with what is behind them.
+    for port, peer, addrs, gw in [("x0", "net", ["192.0.2.1/24", "198.51.100.7/32"], None), ("x1", "pc1", ["192.168.60.10/24"], "192.168.60.1"),
+                                  ("x2", "pc2", ["192.168.61.10/24"], "192.168.61.1"), ("c0", None, [], None)]:
+        sh(f"ip link add br-{port} type bridge", "switch")
+        sh(f"ip link set br-{port} up", "switch")
+        for ns in ["m1", "m2"] + ([peer] if peer else []):
+            dev = "eth0" if ns == peer else port
+            sh(f"ip link add {ns}-{port} netns switch type veth peer name {dev} netns {ns}")
+            sh(f"ip link set {ns}-{port} master br-{port} up", "switch")
+            sh(f"ip link set {dev} up", ns)
+        for a in addrs:
+            sh(f"ip addr add {a} dev eth0", peer)
+        if gw:
+            sh(f"ip route add default via {gw}", peer)
+    for m in ("m1", "m2"):
+        sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1", m)
+        # Packets from the other member come through the cable, as in packaging/files/sysctl.conf.
+        sh("sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >$f; done'", m)
+    for port in (80, 8080):
+        listen("net", port, f"listen-net-{port}")
+    listen("pc1", 80, "listen-pc1")
+    spawn([sys.executable, "-c", "import socketserver\nclass H(socketserver.BaseRequestHandler):\n def handle(self):\n  while d:=self.request.recv(9): self.request.sendall(d)\n"
+           "class S(socketserver.ThreadingTCPServer):\n allow_reuse_address=True; daemon_threads=True\nS(('0.0.0.0',7000),H).serve_forever()"], "net", "echo")
+    ps = [*start_member("m1"), *start_member("m2")]
+    status = lambda m: api("GET", "/status/cluster", run="run-" + m)
+    work = lambda m: next(x["active"] for x in status(m)["members"] if x["name"] == m)
+    has = lambda m, a: f" {a}/" in sh("ip -4 addr show", m).stdout
+    def both(a, b):  # what each member serves
+        return lambda: work("m1") == a and work("m2") == b and [has(m, "192.168.61.1") for m in ("m1", "m2")] == ["x2" in a, "x2" in b]
+    synced = lambda: all(len(status(m)["members"]) == 2 and all(x["online"] and x["inSync"] for x in status(m)["members"]) for m in ("m1", "m2"))
+    def power(m, on):
+        for port in ("x0", "x1", "x2", "c0"):
+            sh(f"ip link set {m}-{port} {'up' if on else 'down'}", "switch")
+    everything = ["x0", "x1", "x2"]
+    try:
+        def base(c):
+            c["interfaces"] = [{"name": "x0", "type": "ethernet", "mode": "static", "addresses": ["192.0.2.2/24"]},
+                               {"name": "x1", "type": "ethernet", "mode": "static", "addresses": ["192.168.60.1/24"]},
+                               {"name": "x2", "type": "ethernet", "mode": "static", "addresses": ["192.168.61.1/24"]},
+                               {"name": "c0", "type": "ethernet", "mode": "none"}]
+            c["zones"] = [{"name": "outside", "interfaces": ["x0"]}, {"name": "inside", "interfaces": ["x1"], "access": ["https", "ping"]}, {"name": "second", "interfaces": ["x2"]}]
+            c["routes"] = [{"destination": "0.0.0.0/0", "gateway": "192.0.2.1"}]
+            c["dhcp"] = []
+            c["sourceNat"] = [{"name": "internet", "to": "outside"}]
+            c["services"] = (c.get("services") or []) + [{"name": "echo", "protocol": "tcp", "ports": ["7000"]}]
+            c["policies"] = [{"name": "one-out", "from": "inside", "to": "outside", "action": "allow"},
+                             {"name": "two-out", "from": "second", "to": "outside", "services": ["http", "echo"], "action": "allow"},
+                             {"name": "two-one", "from": "second", "to": "inside", "services": ["http"], "action": "allow"}]
+        commit(base, "run-m1")
+        api("POST", "/cluster", {"name": "m1", "link": "c0"}, run="run-m1")
+        wait(lambda: seen_as("pc1", "198.51.100.7", 80) == "192.0.2.2", "the first member", 15)
+        code = api("POST", "/cluster/invitations", {"name": "m2"}, run="run-m1")["code"]
+        api("POST", "/cluster/join", {"code": code}, run="run-m2")
+        api("POST", "/cluster/join", {"code": code}, want=(422,), run="run-m2")
+        wait(synced, "both members", 30)
+        wait(both(everything, []), "the first member to keep the work")
+        assert "serves x0" not in open(f"{tmp}/ngfwd-m2.log").read(), "both worked for a moment"
+        assert reaches("pc1", "192.168.60.1", 443), "the firewall cannot be managed"
+        assert not reaches("pc1", "192.168.60.1", 8445), "the port for members is open to all"
+
+        # A policy forbids new connections, so only a known one goes on.
+        talk = Talk("pc1", "198.51.100.7", 7000)
+        commit(lambda c: c["policies"].insert(0, {"name": "no-echo", "from": "inside", "to": "outside", "services": ["echo"], "action": "deny"}), "run-m2")
+        wait(lambda: api("GET", "/config/running", run="run-m1")["policies"][0]["name"] == "no-echo", "the change to reach the other member")
+        assert not reaches("pc1", "198.51.100.7", 7000)
+        talk.check()
+        time.sleep(1)
+
+        sh("ip link set m1-c0 down", "switch")
+        time.sleep(2.5)
+        assert both(everything, [])(), "a broken cable makes both work"
+        assert "cable" in status("m1").get("problem", ""), status("m1")
+        sh("ip link set m1-c0 up", "switch")
+        wait(synced, "the cable", 30)
+        time.sleep(2)
+
+        power("m1", False)
+        gap = talk.check()
+        print(f"     an idle connection answered {gap:.1f} s after the power failed", flush=True)
+        assert gap < 5 and work("m2") == everything, gap
+        assert seen_as("pc1", "198.51.100.7", 80) == "192.0.2.2" and not reaches("pc1", "198.51.100.7", 7000)
+        commit(lambda c: c["system"].update(hostname="changed-apart"), "run-m2")
+        power("m1", True)
+        wait(synced, "the first member to come back", 30)
+        wait(both([], everything), "the first member to stay in reserve")
+        time.sleep(6)
+        assert both([], everything)() and api("GET", "/config/running", run="run-m1")["system"]["hostname"] == "changed-apart"
+        talk.check()
+
+        # Each member has a network now. The first one has the internet.
+        commit(lambda c: c["cluster"]["members"][1].update(interfaces=["x2"]), "run-m1")
+        wait(both(["x0", "x1"], ["x2"]), "both to work", 20)
+        talk.check()
+        assert seen_as("pc2", "198.51.100.7", 80) == "192.0.2.2", "no way across the cable"
+        assert not reaches("pc2", "198.51.100.7", 8080) and seen_as("pc2", "192.168.60.10", 80) == "192.168.61.10"
+        assert not reaches("pc1", "192.168.61.10", 80) and not pings("pc1", "192.168.61.10")
+        across = Talk("pc2", "198.51.100.7", 7000)
+        commit(lambda c: c["policies"][2].update(services=["http"]), "run-m1")
+        wait(lambda: not reaches("pc2", "198.51.100.7", 7000), "the policy")
+        time.sleep(1)
+        power("m2", False)
+        gap = across.check()
+        print(f"     a connection across the cable answered after {gap:.1f} s", flush=True)
+        assert gap < 5 and work("m1") == everything, gap
+        # Where work moves between members that both go on, policies decide again.
+        commit(lambda c: c["policies"][2].update(services=["http", "echo"]), "run-m1")
+        power("m2", True)
+        wait(both(["x0", "x1"], ["x2"]), "the second member to take its work back", 30)
+        across.check()
+        api("PUT", "/cluster/members/m1/standby", {"standby": True}, run="run-m2")
+        wait(both([], everything), "the first member to hand over")
+        assert talk.check() < 1.5 and across.check() < 1.5
+        api("PUT", "/cluster/members/m1/standby", {"standby": False}, run="run-m2")
+        wait(both(["x0", "x1"], ["x2"]), "the first member to work again", 20)
+        assert talk.check() < 1.5 and across.check() < 1.5
+
+        api("DELETE", "/cluster/members/m2", run="run-m1")
+        wait(lambda: work("m1") == everything and status("m2").get("removed") and not has("m2", "192.168.61.1"), "the second member to go", 20)
+        assert reaches("pc2", "198.51.100.7") and talk.check() < 1.5
+        api("POST", "/cluster/leave", run="run-m1")
+        assert status("m1")["members"] == []
+    finally:
+        for p in reversed(ps):
+            p.terminate()
+
+
 def t_invalid():
     "an invalid draft is refused and traffic goes on"
     d = edit(lambda c: c["policies"].append({"name": "x", "from": "nowhere", "to": "outside", "action": "allow"}))
@@ -752,7 +906,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "pebble", "haproxy", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "pebble", "haproxy", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

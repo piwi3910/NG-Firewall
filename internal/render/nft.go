@@ -23,6 +23,8 @@ type nft struct {
 	c        model.Config
 	contents objects.Contents
 	used     map[string]bool // objects that need sets
+	// via has the VLAN to the other member of a cluster, for each interface.
+	via map[string]string
 }
 
 func (n *nft) line(format string, args ...any) {
@@ -112,7 +114,7 @@ func FastPathPorts(c model.Config) []string {
 // Ruleset writes the complete nftables ruleset. fastPath lists the ports to
 // put in the flow table; they must exist when the ruleset is loaded.
 func Ruleset(c model.Config, contents objects.Contents, fastPath []string) string {
-	n := &nft{c: c, contents: contents, used: usedObjects(c)}
+	n := &nft{c: c, contents: contents, used: usedObjects(c), via: viaLink(c)}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -206,6 +208,7 @@ func (n *nft) antiSpoof() {
 	if len(open) > 0 {
 		n.line("    iifname %s accept", quoted(open))
 	}
+	n.trustLink()
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	n.line("    fib saddr . iif oif missing drop")
 	n.line("  }")
@@ -300,15 +303,16 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
 	if fastPath {
-		n.line("    ct state established meta l4proto { tcp, udp } flow add @fast")
+		n.line("    %sct state established meta l4proto { tcp, udp } flow add @fast", n.notAcross())
 	}
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect } drop")
+	n.fromLink()
 	if len(pairs) > 0 {
 		var m []string
 		for _, k := range pairs {
 			for _, a := range zones[k.from].Interfaces {
-				for _, b := range zones[k.to].Interfaces {
+				for _, b := range n.outOf(zones[k.to].Interfaces) {
 					m = append(m, fmt.Sprintf(`"%s" . "%s" : jump from_%s_to_%s`, a, b, k.from, k.to))
 				}
 			}
@@ -496,18 +500,22 @@ func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  }")
 	n.line("  chain srcnat {")
 	n.line("    type nat hook postrouting priority srcnat; policy accept;")
+	n.memberNat()
 	for _, r := range n.c.SourceNat {
 		z, ok := zones[r.To]
 		if model.Bool(r.Disabled) || !ok {
 			continue
 		}
-		from := ""
+		from := []string{""}
 		if f := model.Str(r.From); f != "" {
 			fz, ok := zones[f]
 			if !ok {
 				continue
 			}
-			from = "iifname " + quoted(fz.Interfaces) + " "
+			from = []string{"iifname " + quoted(fz.Interfaces) + " "}
+			if l := n.linkSources(fz, z.Interfaces); l != "" {
+				from = append(from, l)
+			}
 		}
 		action := "masquerade"
 		if a := model.Str(r.Address); a != "" {
@@ -520,8 +528,10 @@ func (n *nft) nat(zones map[string]api.Zone) {
 				sources = append(sources, "ip saddr @"+setName(true, o)+" ")
 			}
 		}
-		for _, s := range sources {
-			n.line("    %soifname %s meta nfproto ipv4 %s%s", from, quoted(z.Interfaces), s, action)
+		for _, f := range from {
+			for _, s := range sources {
+				n.line("    %soifname %s meta nfproto ipv4 %s%s", f, quoted(z.Interfaces), s, action)
+			}
 		}
 	}
 	n.line("  }")
