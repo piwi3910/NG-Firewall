@@ -32,6 +32,7 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
 		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),

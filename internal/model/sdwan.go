@@ -172,6 +172,9 @@ func WithOverlay(c Config) Config {
 			Addresses: &[]string{l.Address.String() + "/128"},
 			Wireguard: &api.WireguardSettings{PrivateKey: Sdwan(c).PrivateKey, ListenPort: Ptr(l.Port), Peers: &peers}})
 	}
+	if Accelerates(c) {
+		names = append(names, AccelerationInterface)
+	}
 	for i, z := range c.Zones {
 		if z.Name == Str(Sdwan(c).Zone) {
 			c.Zones[i].Interfaces = append(slices.Clone(z.Interfaces), names...)

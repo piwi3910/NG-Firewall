@@ -104,6 +104,7 @@ var features = []func(v *checker){
 	(*checker).vrfServices,
 	(*checker).policyRoutes,
 	(*checker).sdwan,
+	(*checker).acceleration,
 	(*checker).routing,
 	(*checker).central,
 	(*checker).threats,

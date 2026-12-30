@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/accelerate"
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
@@ -58,6 +59,8 @@ type Server struct {
 	assistant *assistant.Manager
 	// Sdwan measures the internet lines and chooses between them.
 	Sdwan *sdwan.Manager
+	// Acceleration knows the proxy for connections to other sites.
+	Acceleration *accelerate.Manager
 	// Central follows a central server, or is one.
 	Central *central.Manager
 	// Bastion lets users reach servers with SSH.

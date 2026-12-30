@@ -105,6 +105,16 @@ fw# set policy to-sites from inside to sites action allow
 - A second hub takes over when the first cannot be reached. Policies at the hub
   decide what may pass from site to site.
 - `site office` in a policy route sends traffic to the internet through that hub.
+- **Acceleration** (`set sdwan acceleration enabled`, on both firewalls) makes TCP
+  connections between sites faster over slow, long or lossy lines. The firewalls
+  take over the connection on the line between them: lost packets do not slow it
+  down, the first data goes along with the first packet, and what can be
+  compressed is. Policies, inspection and the log at both ends see the real
+  addresses, and the rest goes on without it when a proxy stops.
+  `show acceleration` tells what it does. Encrypted data does not get smaller.
+  Some things change: a program is connected before the server has answered, so
+  a closed port shows as a connection that ends at once (`except-service` leaves a
+  service alone), and accelerated connections end when a hub or the proxy fails.
 - Limits: four lines for each site and four hubs. No VRFs. What a policy
   route sends into a tunnel does not use the fast path. IPv6 connections to the internet change to another
   provider only with `strict`, because their addresses belong to one provider.
@@ -285,6 +295,7 @@ can use them.
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
+| Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
 | Signatures of intrusion prevention | `internal/ips` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |

@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/accelerate"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
@@ -104,6 +105,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	})
 	mon := monitor.New(sys.Services)
 	wan := sdwan.New(sys.Services || sys.Tunnels)
+	fast := accelerate.NewManager(sys.Root + render.AccelerateSocket)
+	wan.Accelerated, wan.Moved = fast.Ready, fast.Moved
 	cen := central.New(o.state, version)
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
@@ -115,7 +118,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper := assistant.New(o.state)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, names, cen, tele, helper, updates)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, names, cen, tele, helper, updates, fast)
 	if err != nil {
 		return err
 	}
@@ -155,7 +158,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.Threat = s.Threats.Seen
 	helper.Attach(e)
 	s.UseAssistant(helper)
-	s.Updates = updates
+	s.Updates, s.Acceleration = updates, fast
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -212,6 +215,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go certificates.Run(ctx)
 	go helper.Run(ctx)
 	go wan.Run(ctx)
+	go fast.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
 	go updates.Run(ctx)
