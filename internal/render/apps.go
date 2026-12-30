@@ -134,7 +134,7 @@ func (n *nft) inspectWaiting(zones map[string]api.Zone, modes []api.IpsMode) {
 		n.line("    type filter hook forward priority filter + %d; policy accept;", i+2)
 		// Without the engine this goes on. The policy decides about the rest.
 		for _, in := range slices.Sorted(maps.Keys(ways)) {
-			n.line("    ct mark and 0x%08x == 0x%08x %s . oifname { %s } queue flags bypass to %s", appMask, appWaiting, in, strings.Join(ways[in], ", "), queueRange(m, "-"))
+			n.line("    ct mark and 0x%08x == 0x%08x %s . oifname { %s } queue flags bypass %s", appMask, appWaiting, in, strings.Join(ways[in], ", "), toQueue(m))
 		}
 		n.line("  }")
 	}
