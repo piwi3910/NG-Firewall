@@ -187,7 +187,7 @@ def main():
             assert code == 0, unit + ": " + out
         code, out = con.run("nft list flowtables | grep -c devices")
         assert code == 0, "no fast path: " + out
-        code, out = con.run("findmnt -no FSTYPE / /var/lib/ngfw; findmnt -no FSTYPE /var/lib/ngfw")
+        code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")
         assert "btrfs" in out and "ext4" in out, out
 
         # DHCP and DNS from the inside.
@@ -200,6 +200,7 @@ def main():
         os.truncate(W("serial.log"), 0)
         wait("the restart", lambda: "login:" in log(), 900)
         wait("the web interface after the restart", lambda: api("GET", "/setup")["required"] is False, 120)
+        wait("the proxy after the restart", lambda: web() == "503", 60)
         con.login()
         code, out = con.run("systemctl is-active ngfw-rules")
         assert code == 0, out
