@@ -1143,6 +1143,8 @@ export interface components {
             addresses?: string[];
             /** @description Largest packet size */
             mtu?: number;
+            /** @description Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way */
+            anySource?: boolean;
             wireguard?: components["schemas"]["WireguardSettings"];
             ipsec?: components["schemas"]["IpsecSettings"];
         };

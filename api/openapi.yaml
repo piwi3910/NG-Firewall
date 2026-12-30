@@ -1294,6 +1294,7 @@ components:
           description: Address with prefix length, such as 192.168.1.1/24
           items: { type: string }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
+        anySource: { type: boolean, x-cli-name: any-source, description: 'Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way' }
         wireguard: { $ref: '#/components/schemas/WireguardSettings' }
         ipsec: { $ref: '#/components/schemas/IpsecSettings' }
     WireguardSettings:
