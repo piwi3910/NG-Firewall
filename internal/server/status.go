@@ -66,6 +66,9 @@ func (s *Server) GetStatus(context.Context, api.GetStatusRequestObject) (api.Get
 	if f := s.engine.Fault(); f != "" {
 		out.Fault = &f
 	}
+	if n := s.engine.Notice(); n != "" {
+		out.Notice = &n
+	}
 	return out, nil
 }
 

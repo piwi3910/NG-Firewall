@@ -442,7 +442,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "pppd", "pppoe-server", "dnsmasq"):
+        for n in ("ngfwd", "pppd", "pppoe-server", "dnsmasq", "iperf-client", "iperf-server"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

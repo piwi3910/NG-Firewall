@@ -1,0 +1,116 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/store"
+)
+
+// ConfigFile is the configuration as text. It is what the firewall starts
+// with: a change made in it by hand is loaded at the next start.
+const ConfigFile = "ngfw.conf"
+
+const fileHeader = `# Configuration of NG Firewall.
+#
+# Every commit writes this file again, without comments added by hand. After
+# changing it, run: systemctl restart ngfwd
+# A file with a mistake is kept as ngfw.conf.rejected, and the last good
+# configuration stays in force. A new password can be typed as it is.
+
+`
+
+func (e *Engine) writeFile(c model.Config) error {
+	t, err := conf.ToTree(c)
+	if err != nil {
+		return err
+	}
+	if err := conf.Secrets(t, func(_, v string) (string, error) { return e.key.Seal(v), nil }); err != nil {
+		return err
+	}
+	text, err := conf.Block(t, nil)
+	if err != nil {
+		return err
+	}
+	return store.Write(e.path(ConfigFile), []byte(fileHeader+text), 0o600)
+}
+
+func (e *Engine) readFile() (model.Config, error) {
+	var c model.Config
+	b, err := os.ReadFile(e.path(ConfigFile))
+	if err != nil {
+		return c, err
+	}
+	t, err := conf.Parse(string(b))
+	if err != nil {
+		return c, err
+	}
+	if c, err = e.fromTree(t); err != nil {
+		return c, err
+	}
+	if p := model.Validate(c); len(p) > 0 {
+		return c, Problems(p)
+	}
+	return c, nil
+}
+
+// fromTree also opens sealed secrets.
+func (e *Engine) fromTree(t conf.Tree) (model.Config, error) {
+	err := conf.Secrets(t, func(where, v string) (string, error) {
+		s, err := e.key.Open(v)
+		if err != nil {
+			return "", fmt.Errorf("%s %w", where, err)
+		}
+		return s, nil
+	})
+	if err != nil {
+		return model.Config{}, err
+	}
+	c, err := conf.FromTree(t)
+	model.Normalize(&c)
+	return c, err
+}
+
+// followFile takes over changes made in the file while the service was down.
+func (e *Engine) followFile() error {
+	c, err := e.readFile()
+	if errors.Is(err, fs.ErrNotExist) {
+		return e.writeFile(e.running.Config)
+	}
+	if err == nil && len(model.Diff(e.running.Config, c)) == 0 {
+		return nil
+	}
+	if err == nil {
+		err = e.sys.Check(context.Background(), e.render(c))
+	}
+	if err != nil {
+		slog.Error("the configuration file was refused", "error", err)
+		e.state.Notice = fmt.Sprintf("%s was refused and kept as %s.rejected. The last good configuration is in force. %s", ConfigFile, ConfigFile, err)
+		if err := os.Rename(e.path(ConfigFile), e.path(ConfigFile+".rejected")); err != nil {
+			return err
+		}
+		return errors.Join(e.writeFile(e.running.Config), e.saveState())
+	}
+	next := version{
+		Version: e.state.Last + 1, Base: e.running.Version, Time: time.Now(),
+		User: "file", Comment: "Changed in " + ConfigFile, Config: c,
+	}
+	untouched := len(model.Diff(e.running.Config, e.draft.Config)) == 0
+	e.state = state{Current: next.Version, Last: next.Version}
+	if err := errors.Join(e.writeVersion(next), e.saveState()); err != nil {
+		return err
+	}
+	e.running = next
+	slog.Info("loaded the changed configuration file", "version", next.Version)
+	if untouched {
+		return e.saveDraft(c)
+	}
+	return nil
+}

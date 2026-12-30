@@ -56,8 +56,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: amd64, os: ubuntu-24.04, firmware: "qemu-system-x86 ovmf", minutes: 30 }
-          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 100 }
+          - { arch: amd64, os: ubuntu-24.04, firmware: "qemu-system-x86 ovmf", minutes: 30, quiet: 4 }
+          - { arch: arm64, os: ubuntu-24.04-arm, firmware: "qemu-system-arm qemu-efi-aarch64", minutes: 100, quiet: 20 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 170
     steps:
@@ -86,7 +86,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils
-          sudo python3 test/iso/run.py build/*.iso --install-minutes ${{ matrix.minutes }}
+          sudo python3 test/iso/run.py build/*.iso --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }

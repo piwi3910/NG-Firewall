@@ -6,27 +6,28 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-func tree(t *testing.T) Tree {
+func tree(t *testing.T) conf.Tree {
 	t.Helper()
-	x, err := toTree(engine.FirstConfig([]string{"eth0", "eth1"}))
+	x, err := conf.ToTree(engine.FirstConfig([]string{"eth0", "eth1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return x
 }
 
-func do(t *testing.T, x Tree, lines ...string) {
+func do(t *testing.T, x conf.Tree, lines ...string) {
 	t.Helper()
 	for _, l := range lines {
-		ws, err := split(l)
+		ws, err := conf.Split(l)
 		if err != nil {
 			t.Fatal(err)
 		}
-		f := map[string]func(Tree, []string) error{"set": Set, "delete": Delete, "move": Move}[ws[0]]
+		f := map[string]func(conf.Tree, []string) error{"set": conf.Set, "delete": conf.Delete, "move": conf.Move}[ws[0]]
 		if err := f(x, ws[1:]); err != nil {
 			t.Fatalf("%s: %v", l, err)
 		}
@@ -46,7 +47,7 @@ func TestSetMakesAValidConfig(t *testing.T) {
 		"move policy guest-servers before inside-to-internet",
 		"delete address servers value 192.168.1.10",
 	)
-	c, err := fromTree(x)
+	c, err := conf.FromTree(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,14 +70,14 @@ func TestCommandsRebuildTheConfig(t *testing.T) {
 		"set policy empty from inside to inside",
 		"set route 10.0.0.0/8 gateway 192.168.1.2 metric 5",
 	)
-	cmds, err := Commands(x, nil)
+	cmds, err := conf.Commands(x, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	empty, _ := toTree(model.Clone(model.Config{}))
+	empty, _ := conf.ToTree(model.Clone(model.Config{}))
 	do(t, empty, cmds...)
-	a, _ := fromTree(x)
-	b, _ := fromTree(empty)
+	a, _ := conf.FromTree(x)
+	b, _ := conf.FromTree(empty)
 	if a, b := model.Clone(a), model.Clone(b); !reflect.DeepEqual(a, b) {
 		t.Errorf("differs: %+v", model.Diff(a, b))
 	}
@@ -84,11 +85,11 @@ func TestCommandsRebuildTheConfig(t *testing.T) {
 
 func TestMistakesAreExplained(t *testing.T) {
 	for _, l := range []string{"zone", "policy web action maybe", "zones x", "interface eth0 mtu big", "policy p d x", "system"} {
-		if err := Set(tree(t), strings.Fields(l)); err == nil {
+		if err := conf.Set(tree(t), strings.Fields(l)); err == nil {
 			t.Errorf("%q was accepted", l)
 		}
 	}
-	if err := Delete(tree(t), []string{"policy", "nothing"}); err == nil {
+	if err := conf.Delete(tree(t), []string{"policy", "nothing"}); err == nil {
 		t.Error("deleted a policy that does not exist")
 	}
 }

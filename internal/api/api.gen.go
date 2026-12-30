@@ -671,9 +671,12 @@ type Status struct {
 	Hostname string  `json:"hostname"`
 
 	// Load One minute load average
-	Load            float64 `json:"load"`
-	MemoryTotal     int64   `json:"memoryTotal"`
-	MemoryUsed      int64   `json:"memoryUsed"`
+	Load        float64 `json:"load"`
+	MemoryTotal int64   `json:"memoryTotal"`
+	MemoryUsed  int64   `json:"memoryUsed"`
+
+	// Notice Something the administrator should know, such as a refused configuration file. Gone after the next commit
+	Notice          *string `json:"notice,omitempty"`
 	SoftwareVersion string  `json:"softwareVersion"`
 	UptimeSeconds   int64   `json:"uptimeSeconds"`
 	Version         Version `json:"version"`

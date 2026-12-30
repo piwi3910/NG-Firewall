@@ -17,9 +17,11 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/seal"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -64,6 +66,8 @@ type state struct {
 	Current int      `json:"current"`
 	Last    int      `json:"last"`
 	Pending *pending `json:"pending,omitempty"`
+	// Notice is something to tell the administrator, until the next commit.
+	Notice string `json:"notice,omitempty"`
 }
 
 type draft struct {
@@ -85,6 +89,7 @@ type Engine struct {
 	dir     string
 	sys     System
 	objects *objects.Manager
+	key     *seal.Key
 
 	mu      sync.Mutex
 	state   state
@@ -101,10 +106,20 @@ func Open(dir string, sys System, first func() model.Config) (*Engine, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "versions"), 0o700); err != nil {
 		return nil, err
 	}
-	err := store.ReadJSON(e.path("state.json"), &e.state)
+	var err error
+	if e.key, err = seal.Load(e.path("secret.key")); err != nil {
+		return nil, fmt.Errorf("reading the key for secrets: %w", err)
+	}
+	err = store.ReadJSON(e.path("state.json"), &e.state)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		v := version{Version: 1, Time: time.Now(), User: "system", Comment: "First start", Config: model.Clone(first())}
+		v := version{Version: 1, Time: time.Now(), User: "system", Comment: "First start"}
+		// A file copied here before the first start is used as it is.
+		if c, err := e.readFile(); err == nil {
+			v.User, v.Comment, v.Config = "file", "Loaded from "+ConfigFile, c
+		} else {
+			v.Config = model.Clone(first())
+		}
 		e.state = state{Current: 1, Last: 1}
 		if err := errors.Join(e.writeVersion(v), e.saveState()); err != nil {
 			return nil, err
@@ -131,6 +146,9 @@ func Open(dir string, sys System, first func() model.Config) (*Engine, error) {
 	}
 	model.Normalize(&e.draft.Config)
 	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
+	if err := e.followFile(); err != nil {
+		return nil, fmt.Errorf("%s: %w", ConfigFile, err)
+	}
 	return e, nil
 }
 
@@ -216,6 +234,13 @@ func (e *Engine) objectsChanged() {
 // Objects gives access to the contents of address objects.
 func (e *Engine) Objects() *objects.Manager { return e.objects }
 
+// Notice is something to tell the administrator, or nothing.
+func (e *Engine) Notice() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.state.Notice
+}
+
 // Fault says why the running configuration is not in force, or is empty.
 func (e *Engine) Fault() string {
 	e.mu.Lock()
@@ -266,6 +291,14 @@ func (e *Engine) SetDraft(revision int, c model.Config) (api.Draft, error) {
 	}
 	c = model.Clone(c)
 	model.RestoreSecrets(&c, e.draft.Config)
+	// A configuration file loaded on the command line has sealed secrets.
+	t, err := conf.ToTree(c)
+	if err != nil {
+		return api.Draft{}, err
+	}
+	if c, err = e.fromTree(t); err != nil {
+		return api.Draft{}, Problems{{Path: []string{"interfaces"}, Message: err.Error()}}
+	}
 	if err := e.saveDraft(c); err != nil {
 		return api.Draft{}, err
 	}
@@ -332,10 +365,18 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	if confirm > 0 {
 		e.state.Pending = &pending{Previous: oldRunning.Version, Deadline: time.Now().Add(confirm)}
 	}
+	// The file has only confirmed changes. It is written before the state: the
+	// other way round, a crash in between would look like an edited file.
+	if confirm == 0 {
+		if err := e.writeFile(next.Config); err != nil {
+			e.state = oldState
+			return none, err
+		}
+	}
 	// Saved before applying: after a crash halfway, a timed commit is undone.
 	if err := e.saveState(); err != nil {
 		e.state = oldState
-		return none, err
+		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running = next
 	e.objects.Define(next.Config.Addresses)
@@ -345,7 +386,7 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 		e.running = oldRunning
 		e.objects.Define(oldRunning.Config.Addresses)
 		e.setFault(e.sys.Apply(ctx, e.render(oldRunning.Config)))
-		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.saveState())
+		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.writeFile(oldRunning.Config), e.saveState())
 	}
 	e.fault = ""
 	if confirm > 0 {
@@ -392,6 +433,9 @@ func (e *Engine) Confirm() (api.Version, error) {
 	defer e.mu.Unlock()
 	if e.state.Pending == nil {
 		return api.Version{}, ErrNotPending
+	}
+	if err := e.writeFile(e.running.Config); err != nil {
+		return api.Version{}, err
 	}
 	old := e.state
 	e.state.Pending = nil

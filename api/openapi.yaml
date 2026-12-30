@@ -520,6 +520,9 @@ components:
         fault:
           type: string
           description: Set when the running configuration could not be applied
+        notice:
+          type: string
+          description: Something the administrator should know, such as a refused configuration file. Gone after the next commit
     InterfaceStatus:
       type: object
       required: [name, mac, up, addresses, rxBytes, txBytes]

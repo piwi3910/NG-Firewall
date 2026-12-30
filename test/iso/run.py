@@ -10,6 +10,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("iso")
 ap.add_argument("--work", default="build/iso-test")
 ap.add_argument("--install-minutes", type=int, default=30)
+ap.add_argument("--quiet-minutes", type=int, default=5)
 args = ap.parse_args()
 arm = platform.machine() == "aarch64"
 tty = "ttyAMA0" if arm else "ttyS0"
@@ -116,7 +117,11 @@ def main():
     start = time.time()
     vm = qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False)
     try:
-        vm.wait(args.install_minutes * 60)
+        # The installer shows what it does. When it goes quiet, it waits for an answer.
+        while vm.poll() is None:
+            time.sleep(5)
+            if time.time() - os.path.getmtime(W("serial.log")) > args.quiet_minutes * 60 or time.time() - start > args.install_minutes * 60:
+                raise RuntimeError("the installer does not finish")
         print(f"installed in {(time.time() - start) / 60:.1f} minutes", flush=True)
         os.remove(W("serial.log"))
         start = time.time()

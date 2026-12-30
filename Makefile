@@ -6,7 +6,7 @@ ARCH ?= $(shell dpkg --print-architecture)
 all: web test deb
 
 generate:
-	go generate ./...
+	go tool oapi-codegen --config internal/api/oapi.yaml api/openapi.yaml
 	cd web && npm run generate
 
 web:

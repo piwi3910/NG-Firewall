@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
@@ -60,6 +61,9 @@ var configuration = []command{
 	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
 		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
 	}},
+	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {
+		return []Option{{"<file>", "Such as a copy of /etc/ngfw/ngfw.conf"}}
+	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	leaf("cancel", "Return to the version before an unconfirmed commit"),
 	leaf("discard", "Drop all uncommitted changes"),
@@ -89,7 +93,7 @@ func (c *CLI) options(before []string) []Option {
 		cs = configuration
 	}
 	for i, w := range before {
-		name, err := pick(w, words(cs))
+		name, err := conf.Pick(w, words(cs))
 		if err != nil {
 			return nil
 		}
@@ -108,17 +112,17 @@ func (c *CLI) options(before []string) []Option {
 
 func childOptions(n *schema.Node) []Option {
 	var out []Option
-	for _, x := range settable(n) {
+	for _, x := range conf.Settable(n) {
 		out = append(out, Option{x.Name, x.Description})
 	}
 	return out
 }
 
-func (c *CLI) entryNames(n *schema.Node, at Tree) []Option {
+func (c *CLI) entryNames(n *schema.Node, at conf.Tree) []Option {
 	var out []Option
 	list, _ := at[n.JSON].([]any)
 	for _, e := range list {
-		m := e.(Tree)
+		m := e.(conf.Tree)
 		help := ""
 		if d, ok := m["description"].(string); ok {
 			help = d
@@ -156,21 +160,21 @@ func (c *CLI) valueOptions(n *schema.Node) []Option {
 func (c *CLI) setOptions(ws []string) []Option {
 	n, at := schema.Root, c.tree()
 	for i := 0; i < len(ws); i++ {
-		x, err := child(n, ws[i])
+		x, err := conf.Child(n, ws[i])
 		if err != nil {
 			return nil
 		}
 		last := i == len(ws)-1
 		switch x.Kind {
 		case schema.Object:
-			at, _ = at[x.JSON].(Tree)
+			at, _ = at[x.JSON].(conf.Tree)
 			n = x
 		case schema.Collection:
 			if last {
 				return append(append(c.entryNames(x, at), c.refOptions(x)...), Option{"<" + x.Key + ">", x.Description})
 			}
 			i++
-			at, _ = entry(x, at, ws[i])
+			at, _ = conf.Entry(x, at, ws[i])
 			n = x
 		default:
 			if last {
@@ -192,21 +196,21 @@ func (c *CLI) setOptions(ws []string) []Option {
 func (c *CLI) pathOptions(ws []string) []Option {
 	n, at := schema.Root, c.tree()
 	for i := 0; i < len(ws); i++ {
-		x, err := child(n, ws[i])
+		x, err := conf.Child(n, ws[i])
 		if err != nil {
 			return nil
 		}
 		last := i == len(ws)-1
 		switch x.Kind {
 		case schema.Object:
-			at, _ = at[x.JSON].(Tree)
+			at, _ = at[x.JSON].(conf.Tree)
 			n = x
 		case schema.Collection:
 			if last {
 				return c.entryNames(x, at)
 			}
 			i++
-			at, _ = entry(x, at, ws[i])
+			at, _ = conf.Entry(x, at, ws[i])
 			n = x
 		case schema.List:
 			if !last {
@@ -215,7 +219,7 @@ func (c *CLI) pathOptions(ws []string) []Option {
 			var out []Option
 			list, _ := at[x.JSON].([]any)
 			for _, e := range list {
-				out = append(out, Option{text(e), ""})
+				out = append(out, Option{conf.Text(e), ""})
 			}
 			return out
 		default:
@@ -235,7 +239,7 @@ func (c *CLI) moveOptions(ws []string) []Option {
 		}
 		return out
 	}
-	x, err := child(schema.Root, ws[0])
+	x, err := conf.Child(schema.Root, ws[0])
 	if err != nil {
 		return nil
 	}
@@ -251,7 +255,7 @@ func (c *CLI) moveOptions(ws []string) []Option {
 // complete extends the word at the end of line. It returns the new line and
 // the options that remain.
 func (c *CLI) complete(line string) (string, []Option) {
-	ws, err := split(line)
+	ws, err := conf.Split(line)
 	if err != nil {
 		return line, nil
 	}
@@ -283,7 +287,7 @@ func (c *CLI) complete(line string) (string, []Option) {
 	}
 	base := strings.TrimSuffix(line, part)
 	if len(typed) == 1 && len(hits) == len(typed) {
-		return base + quote(common) + " ", hits
+		return base + conf.Quote(common) + " ", hits
 	}
 	if len(common) > len(part) {
 		return base + common, hits

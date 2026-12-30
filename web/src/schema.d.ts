@@ -432,6 +432,8 @@ export interface components {
             version: components["schemas"]["Version"];
             /** @description Set when the running configuration could not be applied */
             fault?: string;
+            /** @description Something the administrator should know, such as a refused configuration file. Gone after the next commit */
+            notice?: string;
         };
         InterfaceStatus: {
             name: string;

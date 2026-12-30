@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
@@ -93,6 +94,9 @@ func Validate(c Config) []api.Problem {
 	keys(v, "routes", c.Routes, func(r api.Route) string { return r.Destination }, nil, "")
 	keys(v, "dhcp", c.Dhcp, func(d api.DhcpServer) string { return d.Interface }, nil, "")
 
+	if where := controlChar(toMap(c)); where != "" {
+		v.add(at(where), "Line breaks and other control characters are not allowed")
+	}
 	v.interfaces(ifaces)
 	v.zones(ifaces)
 	v.addresses(addrs)
@@ -103,6 +107,32 @@ func Validate(c Config) []api.Problem {
 	v.dhcp(ifaces)
 	v.dnsAndNtp()
 	return v.problems
+}
+
+// controlChar finds the top-level part of v with a control character in it.
+func controlChar(v map[string]any) string {
+	var has func(any) bool
+	has = func(v any) bool {
+		switch v := v.(type) {
+		case string:
+			return strings.ContainsFunc(v, unicode.IsControl)
+		case []any:
+			return slices.ContainsFunc(v, has)
+		case map[string]any:
+			for _, e := range v {
+				if has(e) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for k, e := range v {
+		if has(e) {
+			return k
+		}
+	}
+	return ""
 }
 
 func ref[T any](v *checker, known map[string]T, kind, name string, path []string) {

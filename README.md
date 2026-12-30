@@ -48,6 +48,13 @@ A change goes into a draft. Committing checks it, applies it as a whole and
 keeps it as a numbered version. A commit can go back by itself unless it is
 confirmed in time.
 
+The configuration of a firewall is a text file, `/etc/ngfw/ngfw.conf`, in the
+form that `show configuration` prints. Copy it off to keep it safe. To use a
+copied or edited file, put it there and run `systemctl restart ngfwd`, or type
+`load <file>` in configuration mode to look at the difference first. A file with
+a mistake is set aside and the last good configuration stays in force. Passwords
+in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
+
 ## Development
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,

@@ -1,3 +1,4 @@
+// Package cli is the command line of NG Firewall.
 package cli
 
 import (
@@ -6,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +19,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
 // CLI runs commands against the API.
@@ -25,7 +29,7 @@ type CLI struct {
 	ReadPassword func(prompt string) (string, error)
 	configuring  bool
 	draft        *api.Draft
-	cached       Tree
+	cached       conf.Tree
 }
 
 var errExit = errors.New("exit")
@@ -36,7 +40,7 @@ func (e *apiError) Error() string {
 	s := e.body.Message
 	if e.body.Problems != nil {
 		for _, p := range *e.body.Problems {
-			s += fmt.Sprintf("\n  %s: %s", pathWords(p.Path), p.Message)
+			s += fmt.Sprintf("\n  %s: %s", conf.PathWords(p.Path), p.Message)
 		}
 	}
 	return s
@@ -83,7 +87,7 @@ func (c *CLI) load(ctx context.Context) error {
 }
 
 func (c *CLI) keep(d api.Draft) error {
-	t, err := toTree(d.Config)
+	t, err := conf.ToTree(d.Config)
 	if err != nil {
 		return err
 	}
@@ -92,25 +96,25 @@ func (c *CLI) keep(d api.Draft) error {
 }
 
 // tree is the configuration that completions come from.
-func (c *CLI) tree() Tree {
+func (c *CLI) tree() conf.Tree {
 	if c.cached == nil {
 		_ = c.load(context.Background())
 	}
 	return c.cached
 }
 
-func (c *CLI) edit(ctx context.Context, change func(Tree) error) error {
+func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 	if err := c.load(ctx); err != nil {
 		return err
 	}
-	t, err := toTree(c.draft.Config) // a failed change must not stay in the cache
+	t, err := conf.ToTree(c.draft.Config) // a failed change must not stay in the cache
 	if err != nil {
 		return err
 	}
 	if err := change(t); err != nil {
 		return err
 	}
-	cfg, err := fromTree(t)
+	cfg, err := conf.FromTree(t)
 	if err != nil {
 		return err
 	}
@@ -124,7 +128,7 @@ func (c *CLI) edit(ctx context.Context, change func(Tree) error) error {
 
 // Run executes one line. It returns false when the session ends.
 func (c *CLI) Run(ctx context.Context, line string) (bool, error) {
-	ws, err := split(line)
+	ws, err := conf.Split(line)
 	if err != nil || len(ws) == 0 {
 		return true, err
 	}
@@ -147,7 +151,7 @@ func arg(ws []string, i int) string {
 }
 
 func (c *CLI) operational(ctx context.Context, ws []string) error {
-	cmd, err := pick(ws[0], words(operational))
+	cmd, err := conf.Pick(ws[0], words(operational))
 	if err != nil {
 		return err
 	}
@@ -163,7 +167,7 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 			fmt.Fprintf(c.Out, "The draft already has %d change(s). See them with: show | compare\n", n)
 		}
 	case "object":
-		op, err := pick(arg(ws, 2), []string{"add", "remove"})
+		op, err := conf.Pick(arg(ws, 2), []string{"add", "remove"})
 		if len(ws) < 4 || err != nil {
 			return errors.New("use: object <name> add|remove <address>")
 		}
@@ -179,7 +183,7 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
-		if _, err := pick(arg(ws, 1), []string{"connections"}); err != nil {
+		if _, err := conf.Pick(arg(ws, 1), []string{"connections"}); err != nil {
 			return errors.New("use: clear connections")
 		}
 		r, err := c.Client.ClearConnections(ctx)
@@ -254,7 +258,7 @@ func or(s *string, other string) string {
 }
 
 func (c *CLI) show(ctx context.Context, ws []string) error {
-	what, err := pick(arg(ws, 0), words(operational[0].next))
+	what, err := conf.Pick(arg(ws, 0), words(operational[0].next))
 	if err != nil {
 		return fmt.Errorf("use: show %s", strings.Join(words(operational[0].next), "|"))
 	}
@@ -279,6 +283,9 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		}
 		if s.Fault != nil {
 			fmt.Fprintf(c.Out, "FAULT: the running configuration is not fully applied: %s\n", *s.Fault)
+		}
+		if s.Notice != nil {
+			fmt.Fprintf(c.Out, "NOTICE: %s\n", *s.Notice)
 		}
 	case "interfaces":
 		var s []api.InterfaceStatus
@@ -378,7 +385,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		if err := read(r, err, &cfg); err != nil {
 			return err
 		}
-		t, err := toTree(cfg)
+		t, err := conf.ToTree(cfg)
 		if err != nil {
 			return err
 		}
@@ -394,19 +401,19 @@ func (c *CLI) history(ctx context.Context) ([]api.Version, error) {
 }
 
 // print shows a configuration or a part. "| set" gives commands to paste.
-func (c *CLI) print(t Tree, ws []string) error {
+func (c *CLI) print(t conf.Tree, ws []string) error {
 	if i := slices.Index(ws, "|"); i >= 0 {
-		if _, err := pick(arg(ws, i+1), []string{"set"}); err != nil {
+		if _, err := conf.Pick(arg(ws, i+1), []string{"set"}); err != nil {
 			return errors.New("after | use set")
 		}
-		cmds, err := Commands(t, ws[:i])
+		cmds, err := conf.Commands(t, ws[:i])
 		if err != nil {
 			return err
 		}
 		fmt.Fprintln(c.Out, strings.Join(cmds, "\n"))
 		return nil
 	}
-	s, err := Block(t, ws)
+	s, err := conf.Block(t, ws)
 	if err != nil {
 		return err
 	}
@@ -419,7 +426,7 @@ func (c *CLI) compare(changes []api.Change) {
 		fmt.Fprintln(c.Out, "No changes")
 	}
 	for _, x := range changes {
-		p := pathWords(x.Path)
+		p := conf.PathWords(x.Path)
 		switch x.Kind {
 		case api.Moved:
 			fmt.Fprintf(c.Out, "~ %s order: %s\n", p, or(x.After, ""))
@@ -453,7 +460,7 @@ func (c *CLI) confirm(ctx context.Context) error {
 }
 
 func (c *CLI) configure(ctx context.Context, ws []string) error {
-	cmd, err := pick(ws[0], words(configuration))
+	cmd, err := conf.Pick(ws[0], words(configuration))
 	if err != nil {
 		return err
 	}
@@ -463,17 +470,17 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if len(rest) == 0 {
 			return errors.New("say what to set. Type set ? for help")
 		}
-		return c.edit(ctx, func(t Tree) error { return Set(t, rest) })
+		return c.edit(ctx, func(t conf.Tree) error { return conf.Set(t, rest) })
 	case "delete":
-		return c.edit(ctx, func(t Tree) error { return Delete(t, rest) })
+		return c.edit(ctx, func(t conf.Tree) error { return conf.Delete(t, rest) })
 	case "move":
-		return c.edit(ctx, func(t Tree) error { return Move(t, rest) })
+		return c.edit(ctx, func(t conf.Tree) error { return conf.Move(t, rest) })
 	case "show":
 		if err := c.load(ctx); err != nil {
 			return err
 		}
 		if i := slices.Index(rest, "|"); i >= 0 {
-			if p, _ := pick(arg(rest, i+1), []string{"compare", "set"}); p == "compare" {
+			if p, _ := conf.Pick(arg(rest, i+1), []string{"compare", "set"}); p == "compare" {
 				c.compare(c.draft.Changes)
 				return nil
 			}
@@ -501,6 +508,26 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintf(c.Out, "Version %d is in the draft. Type commit to use it\n", h[i+n].Version)
 		return c.keep(d)
+	case "load":
+		if len(rest) != 1 {
+			return errors.New("use: load <file>")
+		}
+		b, err := os.ReadFile(rest[0])
+		if err != nil {
+			return err
+		}
+		t, err := conf.Parse(string(b))
+		if err != nil {
+			return fmt.Errorf("%s: %w", rest[0], err)
+		}
+		if err := c.edit(ctx, func(old conf.Tree) error {
+			clear(old)
+			maps.Copy(old, t)
+			return nil
+		}); err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, "The file is in the draft. Type show | compare to see what changes")
 	case "confirm":
 		return c.confirm(ctx)
 	case "cancel":
@@ -521,7 +548,7 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if len(rest) == 0 {
 			return errors.New("use: run show ...")
 		}
-		if _, err := pick(rest[0], []string{"show"}); err != nil {
+		if _, err := conf.Pick(rest[0], []string{"show"}); err != nil {
 			return errors.New("run works with show commands")
 		}
 		return c.show(ctx, rest[1:])
@@ -542,7 +569,7 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 	}
 	req := api.CommitRequest{Revision: c.draft.Revision}
 	for i := 0; i < len(ws); i++ {
-		w, err := pick(ws[i], []string{"check", "confirmed", "comment"})
+		w, err := conf.Pick(ws[i], []string{"check", "confirmed", "comment"})
 		if err != nil {
 			return err
 		}
