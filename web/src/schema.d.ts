@@ -621,7 +621,7 @@ export interface components {
             expires: string;
         };
         ConnectionList: {
-            /** @description Connections that match */
+            /** @description Connections that match, also beyond the limit */
             total: number;
             connections: components["schemas"]["Connection"][];
         };
@@ -689,7 +689,7 @@ export interface components {
             destination: string;
             /** @enum {string} */
             protocol: "tcp" | "udp" | "icmp";
-            /** @description Destination port */
+            /** @description Destination port, for tcp and udp */
             port?: number;
             /** @description Where the traffic comes in. Empty follows the route to the source */
             interface?: string;
@@ -832,7 +832,7 @@ export interface components {
             values?: string[];
             /** @description Objects joined by a group */
             members?: string[];
-            /** @description Address of a feed. One host */
+            /** @description Address of a feed. One host, network or range per line */
             url?: string;
             /** @description How often to update a dns or feed object */
             refreshMinutes?: number;
@@ -1003,7 +1003,7 @@ export interface components {
             interface?: string;
             /** @description Dynamic address object to change */
             object?: string;
-            /** @description Host */
+            /** @description Host, network or range to add to or remove from the object */
             address?: string;
         };
         Schedule: {

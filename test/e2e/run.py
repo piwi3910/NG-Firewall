@@ -620,11 +620,13 @@ def t_tools():
         assert (said["action"] == "allow") == reaches(ns, dst, port, timeout=1), f"{src} to {dst}: {said}"
     s = subprocess.Popen(["ip", "netns", "exec", "wan", "iperf3", "-s", "-1", "-p", "5201"], stdout=subprocess.DEVNULL); procs.append(s)
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
-    c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "14", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
-    api("GET", "/status/devices")
-    time.sleep(6)
-    d = {x["address"]: x for x in api("GET", "/status/devices")}
-    assert "203.0.113.1" not in d and 6e6 < d["192.168.1.10"]["sendBitsPerSecond"] < 11e6, d
+    c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "40", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
+    d = {}
+    def measured():
+        d.update({x["address"]: x for x in api("GET", "/status/devices")})
+        return 6e6 < d.get("192.168.1.10", {}).get("sendBitsPerSecond", 0) < 11e6
+    wait(measured, "the traffic of a device", 25)
+    assert "203.0.113.1" not in d, d
     l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
     assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
     # On the fast path, packets are hidden on a VLAN but not in a recording.
@@ -633,7 +635,7 @@ def t_tools():
         h.request("GET", f"/api/v1/tools/capture?interface={iface}&port=5201&packets=20&seconds=5&format=text")
         r = h.getresponse()
         assert r.status == 200 and r.read().decode().count("5201") >= 20, iface
-    c.wait()
+    c.kill(); c.wait(); s.kill(); s.wait()
 
 
 def t_capture_vlan():
@@ -658,7 +660,7 @@ def t_capture_vlan():
 def run_networkd():
     # Without udev in a namespace, networkd only starts with a read-only /sys.
     os.makedirs(f"{tmp}/root/etc/systemd/network", exist_ok=True)
-    return spawn(["unshare", "-m", "sh", "-c", "mount -o remount,ro /sys; mkdir -p /run/systemd/netif/links /run/systemd/netif/leases /run/systemd/netif/lldp /etc/systemd/network; "
+    return spawn(["unshare", "-m", "sh", "-c", "mount -o remount,bind,ro /sys && mkdir -p /run/systemd/netif/links /run/systemd/netif/leases /run/systemd/netif/lldp /etc/systemd/network; "
                   f"chown -R systemd-network /run/systemd/netif; mount --bind {tmp}/root/etc/systemd/network /etc/systemd/network; SYSTEMD_LOG_LEVEL=debug exec /lib/systemd/systemd-networkd"], "fw", "networkd")
 
 

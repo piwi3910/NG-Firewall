@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Boxes, Cable, CalendarClock, Clock, HeartPulse, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Sun, Tags, X, Zap } from "lucide-react";
+import { Activity, ArrowLeftRight, AtSign, Bell, Boxes, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Gauge, HeartPulse, LogOut, Menu, Moon, Network, Plug, Route as RouteIcon, Settings, Shield, Stethoscope, Sun, Tags, X, Zap } from "lucide-react";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -7,11 +7,14 @@ import { ApiError, client, take, useSession, useStatus } from "./api";
 import { CommitBar } from "./commit";
 import "./index.css";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
+import { Alerts } from "./pages/alerts";
 import { History } from "./pages/history";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
+import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
+import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { applyTheme, useTheme } from "./theme";
 import { IconButton, PageHead } from "./ui";
 
@@ -25,6 +28,12 @@ const menu = [
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
+  { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping /> },
+  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns /> },
+  { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery /> },
+  { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Diagnosis" },
+  { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot /> },
+  { to: "/alerts", label: "Alerts", icon: Bell, page: <Alerts /> },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors /> },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions /> },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules /> },

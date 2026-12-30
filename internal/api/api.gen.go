@@ -471,7 +471,7 @@ func (e CapturePacketsParamsProtocol) Valid() bool {
 
 // Action defines model for Action.
 type Action struct {
-	// Address Host
+	// Address Host, network or range to add to or remove from the object
 	Address *string `json:"address,omitempty"`
 
 	// Description Free text
@@ -519,7 +519,7 @@ type Address struct {
 	// a list, dynamic is filled through the API while the firewall runs
 	Type AddressType `json:"type"`
 
-	// Url Address of a feed. One host
+	// Url Address of a feed. One host, network or range per line
 	Url *string `json:"url,omitempty"`
 
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
@@ -709,7 +709,7 @@ type Connection struct {
 type ConnectionList struct {
 	Connections []Connection `json:"connections"`
 
-	// Total Connections that match
+	// Total Connections that match, also beyond the limit
 	Total int `json:"total"`
 }
 
@@ -1187,7 +1187,7 @@ type PolicyTest struct {
 	// Interface Where the traffic comes in. Empty follows the route to the source
 	Interface *string `json:"interface,omitempty"`
 
-	// Port Destination port
+	// Port Destination port, for tcp and udp
 	Port     *int               `json:"port,omitempty"`
 	Protocol PolicyTestProtocol `json:"protocol"`
 

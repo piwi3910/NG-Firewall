@@ -725,7 +725,7 @@ components:
       type: object
       required: [total, connections]
       properties:
-        total: { type: integer, description: Connections that match, also beyond the limit }
+        total: { type: integer, description: 'Connections that match, also beyond the limit' }
         connections:
           type: array
           items: { $ref: '#/components/schemas/Connection' }
@@ -783,7 +783,7 @@ components:
         source: { type: string, description: Address of the sender }
         destination: { type: string, description: Address the sender asks for }
         protocol: { type: string, enum: [tcp, udp, icmp] }
-        port: { type: integer, minimum: 1, maximum: 65535, description: Destination port, for tcp and udp }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Destination port, for tcp and udp' }
         interface: { type: string, description: Where the traffic comes in. Empty follows the route to the source }
         draft: { type: boolean, description: Use the draft instead of the running configuration }
     PolicyTestResult:
@@ -1024,7 +1024,7 @@ components:
           x-ref: [addresses]
           description: Objects joined by a group
           items: { type: string }
-        url: { type: string, description: Address of a feed. One host, network or range per line }
+        url: { type: string, description: 'Address of a feed. One host, network or range per line' }
         refreshMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: refresh-minutes, description: How often to update a dns or feed object }
     Service:
       type: object
@@ -1170,7 +1170,7 @@ components:
         url: { type: string, format: password, description: Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key }
         interface: { type: string, x-ref: [interfaces], description: PPPoE or DHCP interface to reconnect }
         object: { type: string, x-ref: [addresses], description: Dynamic address object to change }
-        address: { type: string, description: Host, network or range to add to or remove from the object }
+        address: { type: string, description: 'Host, network or range to add to or remove from the object' }
     Schedule:
       type: object
       required: [name, actions]

@@ -81,17 +81,19 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
     <div className="space-y-2">
       {value.map((entry, i) => (
         <div key={i} className="flex items-end gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
           {field.fields?.map((f) => (
-            <div key={f.key} className="min-w-0 flex-1">
+            <div key={f.key} className="min-w-28 flex-1">
               <Input field={f} item={entry} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? { ...e, [f.key]: v } : e)))} />
             </div>
           ))}
+          </div>
           <IconButton label="Remove" className="mb-1 shrink-0" onClick={() => onChange(value.filter((_, j) => j !== i))}>
             <X size={16} />
           </IconButton>
         </div>
       ))}
-      <Button onClick={() => onChange([...value, Object.fromEntries((field.fields ?? []).map((f) => [f.key, ""]))])}>Add</Button>
+      <Button onClick={() => onChange([...value, Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
     </div>
   );
 }
