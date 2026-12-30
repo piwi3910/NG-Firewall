@@ -21,6 +21,9 @@ import (
 type Manager struct {
 	// Down tells whether a monitor is down.
 	Down func(monitor string) bool
+	// Active tells whether this member of a cluster does the work of an
+	// interface. The modem of the other one stays offline.
+	Active func(iface string) bool
 
 	publish func(kind, name, text string)
 
@@ -31,7 +34,7 @@ type Manager struct {
 
 // New returns a manager that is idle until Follow gets a mobile interface.
 func New(down func(monitor string) bool) *Manager {
-	return &Manager{Down: down, publish: events.Publish, lines: map[string]*line{}}
+	return &Manager{Down: down, Active: func(string) bool { return true }, publish: events.Publish, lines: map[string]*line{}}
 }
 
 type line struct {
@@ -82,7 +85,7 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 	}
 	keep := map[string]bool{}
 	for _, i := range c.Interfaces {
-		if i.Type != api.InterfaceTypeMobile {
+		if i.Type != api.InterfaceTypeMobile || !m.Active(i.Name) {
 			continue
 		}
 		keep[i.Name] = true
@@ -116,7 +119,11 @@ func (m *Manager) Status() []api.MobileStatus {
 	defer m.mu.Unlock()
 	out := []api.MobileStatus{}
 	for _, n := range m.names {
-		out = append(out, m.lines[n].status)
+		if l := m.lines[n]; l != nil {
+			out = append(out, l.status)
+		} else {
+			out = append(out, api.MobileStatus{Name: n, State: "in reserve"})
+		}
 	}
 	return out
 }

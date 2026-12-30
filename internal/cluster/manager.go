@@ -222,7 +222,7 @@ func (m *Manager) Placed(c model.Config, r *render.Rendered) {
 	r.Units = slices.DeleteFunc(r.Units, func(u render.Unit) bool {
 		return u.Interface != "" && !m.serves(c, u.Interface) || u.Leader && !leads
 	})
-	for _, i := range c.Interfaces {
+	for _, i := range model.WithOverlay(c).Interfaces {
 		if !m.serves(c, i.Name) {
 			r.Without(i.Name)
 		}
