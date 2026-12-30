@@ -844,6 +844,11 @@ def cluster_sdwan(talk, power, both, everything):
         sh("ip rule flush protocol 78", m)
 
 
+def shared(m, own=False):
+    """The connections of the other member that conntrackd has here, or its own."""
+    return sh(f"conntrackd -C {tmp}/run-{m}/conntrackd.conf {'-i' if own else '-e'}", m, check=False).stdout
+
+
 def cluster_features(talk, power, both, everything, ps):
     """What the second member does now goes to the first one."""
     before = api("GET", "/config/running", run="run-m2")
@@ -884,7 +889,12 @@ def cluster_features(talk, power, both, everything, ps):
     time.sleep(1)
     power("m2", False)
     for what, t in (("a connection with a policy route", way), ("a connection allowed for its app", ssh), ("an older one", talk)):
-        gap = t.check()
+        try:
+            gap = t.check()
+        except AssertionError as e:
+            for m in ("m1", "m2"):
+                print(f"---- connections at {m}\n" + sh("cat /proc/net/nf_conntrack", m, check=False).stdout + "own:\n" + shared(m, True) + "of the other:\n" + shared(m), flush=True)
+            raise AssertionError(f"{what}: {e}") from e
         assert gap < 7, (what, gap)
     assert reaches("pc1", "198.51.100.7", 7001), "the policy route does not work on the first member"
     t = time.time()
@@ -1003,6 +1013,12 @@ def t_cluster():
 
         # A policy forbids new connections, so only a known one goes on.
         talk = Talk("pc1", "198.51.100.7", 7000)
+        # Both can lose the service that shares connections at the same time.
+        # The one in reserve has to get the open ones again.
+        wait(lambda: "dport=7000" in shared("m2"), "the connection to be shared", 30)
+        sh("pkill -9 -f 'conntrackd -C .*/run-m[12]/'")
+        wait(lambda: not shared("m2"), "the end of the service", 5)
+        wait(lambda: "dport=7000" in shared("m2"), "the connection to be shared again", 30)
         commit(lambda c: c["policies"].insert(0, {"name": "no-echo", "from": "inside", "to": "outside", "services": ["echo"], "action": "deny"}), "run-m2")
         wait(lambda: api("GET", "/config/running", run="run-m1")["policies"][0]["name"] == "no-echo", "the change to reach the other member")
         assert not reaches("pc1", "198.51.100.7", 7000)
