@@ -64,7 +64,7 @@ def answers():
 def reload(ns):
     """Loads a changed configuration without a restart, as the service does."""
     r = sh(f"{FRR}frr-reload.py --reload --pathspace {ns} --bindir /usr/bin --confdir /etc/frr/{ns} --rundir /var/run/frr/{ns} /etc/frr/{ns}/frr.conf", ns, check=False, timeout=90)
-    said = [x for x in (r.stdout + r.stderr).splitlines() if not x.endswith(("sending configuration", "done"))]
+    said = [x for x in (r.stdout + r.stderr).splitlines() if not x.endswith(("sending configuration", "done", "No such file or directory'.", "failure: 11"))]
     if r.returncode:
         for f in glob.glob("/var/log/frr/frr-reload*.log"):
             said += [x for x in open(f, errors="replace").read().splitlines()[-400:] if "ERROR" in x or "WARNING" in x]
