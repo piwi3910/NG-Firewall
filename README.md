@@ -89,8 +89,40 @@ fw# set vrf lab interface eth3
   of them is configured. `show routing` lists the neighbors, `show routes` all
   routes in force. A neighbor needs no policy to reach the firewall.
 - **Tunnels** (`gre`, `ipip`, `sit`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
+- **EVPN** connects many sites with one VXLAN interface. BGP finds the sites and
+  tells where each device is, see below.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
   DNS or time.
+
+### Networks over several sites (EVPN)
+
+```
+fw# set routing bgp as 65001 neighbor 10.0.0.2 as 65001 evpn
+fw# set interface vx-office type vxlan mode none tunnel evpn local 10.0.0.1 id 100
+fw# set interface office type bridge mode static address 10.50.0.1/24 member eth3 member vx-office
+fw# set interface shops type vxlan mode none tunnel evpn local 10.0.0.1 id 4000
+fw# set vrf red interface shops interface eth4
+fw# set vrf red routing bgp as 65001 redistribute connected
+fw# set zone sites interface shops
+```
+
+- **In a bridge**, the interface stretches that network: devices at all sites
+  with the same number are on one network. Policies apply to what enters or leaves
+  the bridge, not between devices on it.
+- **In a VRF**, without a bridge, it routes: each site announces its networks of
+  the VRF, and policies decide about traffic from and to the zone of the interface.
+  To announce the way to the internet, add `network 0.0.0.0/0` to the BGP settings
+  of the VRF, which needs a default route in it.
+- Only the BGP neighbors with `evpn` can send into the tunnel. If other sites
+  send too, such as behind a route reflector, name them with `far-end`, an address
+  object. EVPN does not encrypt. Across the internet, use the address of a VPN
+  interface as `local`.
+- `show evpn` lists the sites and the devices. Other routers work too, if they
+  use VXLAN. Set `route-target` when they do not make it from the number.
+- Tunnel packets are 50 bytes larger. Devices on a stretched network need an MTU
+  of 1450, unless the networks between the sites carry more.
+- It does not work in a cluster yet, and far ends have IPv4 addresses. One
+  firewall is the gateway of a stretched network, not one at each site.
 
 ## IPv6, and IPv4 beside it
 
@@ -283,6 +315,44 @@ Somebody from outside can sign in when the configuration has a user for them
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
 
+## Guest Wi-Fi
+
+Devices in the zones you choose see a page of the firewall first. They get
+further once somebody accepts your terms, enters a voucher or signs in as a user.
+It works with any access points, as long as guests have their own zone, such as a
+VLAN. It is off until you turn it on.
+
+```
+fw# set guest-access enabled zone guest method terms method voucher
+fw# set guest-access title "Seaside Guest House" terms "Use this network fairly."
+fw# set policy guest-internet from guest to outside action allow
+fw# commit
+fw# confirm
+fw# exit
+fw> voucher add count 10 hours 48 for "Room 12"
+fw> show guests
+```
+
+- The zone needs a fixed IPv4 address, `dns` in its access settings, and a policy
+  that says where guests may go. `test policy` tells whether a device waits on
+  the page.
+- **Vouchers** count from the first use. They work at once, without a commit, and
+  the web interface prints them. Deleting one, or `clear guest <hardware
+  address>`, ends its devices and their connections within seconds.
+- **Signing in with a password** works for the users and groups you list, also
+  from LDAP and RADIUS, but not with Google or SAML. The page then needs a
+  `certificate`. The first name in it becomes the address of the page, which the
+  firewall itself answers for guests. Policies can name these users.
+- With a certificate, new phones and laptops also find the page through DHCP
+  (RFC 8910). Without one they find it because pages without TLS lead there.
+- `allow` lists address objects that everybody reaches before signing in, and
+  `devices` lists devices that never sign in, such as a printer.
+
+Limits: a device is known by its hardware address, which can be faked, so this
+keeps honest guests in order and is no lock. Names can be looked up before
+signing in. The buttons of the page are in English. Guests who get their address
+from another router than this firewall cannot use it.
+
 ## Assistant
 
 An outside language model can explain the firewall, look for problems in the
@@ -437,6 +507,44 @@ Everything else follows the work:
 - **Bridges** of several ports use the spanning tree protocol, because both
   members join the same networks. The switches must let it pass.
 
+## Wi-Fi accounts (RADIUS)
+
+Access points and switches can ask the firewall who may join. Each person then
+has a name and password of their own instead of one that everybody knows, and an
+account can end without a change for the others. It is off until you turn it on.
+
+```
+fw# set radius enabled from inside
+fw# set radius-client ap-hall address 192.168.1.10 secret kd83-hhf2-9sla-0dke
+fw# set network-account anna user anna vlan 20 password "blue horse 17"
+fw# set network-account visitor vlan 30 password welcome-2027 expires 2027-01-15T00:00:00Z
+fw# set device printer mac 00:11:22:33:44:55 admit vlan 40
+fw# commit
+fw> show radius
+```
+
+- **Wi-Fi accounts** in the web interface suggests a password and a secret. Write
+  them down, as they are not shown again after saving.
+- On the access point, choose WPA2 or WPA3 Enterprise (802.1X on a switch), with
+  the address of the firewall on that network, port 1812, port 1813 for
+  accounting, and the secret.
+- Devices join with PEAP (MSCHAPv2) or TTLS. They must trust the certificate of the
+  firewall, which `show vpn-certificate` prints, and may ask for its domain,
+  `radius.ngfw.internal`. A device that does not check it can be tricked into
+  giving its password to a false access point.
+- Policies for a user apply to devices that joined with an account of that user,
+  on networks that the firewall itself routes.
+- `admit` lets a printer or camera in by its hardware address, when the access
+  point or switch asks for that. Others can fake such an address, so give those
+  devices a VLAN of their own.
+- Access points are told to ask again every hour. A device that is already
+  connected can stay up to an hour after its account ends, or longer when the
+  access point ignores this. Its user loses the policies at once.
+- The configuration contains the network passwords, because this way of signing
+  in needs them. They are not the passwords of the firewall users.
+- In a cluster both members answer. After a failover the policies know a device
+  again when its access point next asks.
+
 ## SSH bastion
 
 One place to sign in with SSH and go on to the servers inside. People use their
@@ -522,7 +630,9 @@ can use them.
 | API specification, the source of the server, client and command line syntax | `api/openapi.yaml` |
 | Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
+| RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
+| Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | App catalogue | `internal/catalog`, `test/apps` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
@@ -551,6 +661,34 @@ a mistake is set aside and the last good configuration stays in force. Passwords
 in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
 
 ## VPN
+
+### Phones and laptops
+
+**Add phone** on the VPN page shows a QR code for the WireGuard app, and so does
+the command line. The device can connect at once, without a commit. A draft that
+somebody works on stays as it is.
+
+```
+fw> phone anna-phone user anna
+fw> phone visitor days 3 reach internet
+```
+
+- The first phone makes what is missing: the tunnel `phones` with a zone of the
+  same name, and a copy of each policy for your own devices, so a phone may do
+  the same as at home, with the same inspection. Policies for certain addresses
+  are not copied. The copies are ordinary policies: later changes of the
+  originals do not reach them. The web interface and SSH of the firewall stay
+  closed to phones until you give the zone access.
+- A guest gets an end, and with `reach internet` a tunnel of its own,
+  `vpn-guests`, that leads only to the internet. To let a guest stay longer,
+  change `expires` of the device.
+- Phones connect to the first dynamic DNS name, or else to the public address of
+  the firewall. If your provider shares one address between customers they cannot
+  reach it. Use Tailscale then.
+- The settings with the private key are shown only once and not kept. For a lost
+  phone, delete the device and commit.
+
+### Tunnels
 
 A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 

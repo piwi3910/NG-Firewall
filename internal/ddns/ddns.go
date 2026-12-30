@@ -61,7 +61,7 @@ type Updater struct {
 // New creates an updater that remembers in path what it published.
 func New(path string) *Updater {
 	u := &Updater{
-		path: path, cloudflare: "https://api.cloudflare.com/client/v4", addresses: interfaceAddresses,
+		path: path, cloudflare: "https://api.cloudflare.com/client/v4", addresses: Addresses,
 		client:  &http.Client{Timeout: 30 * time.Second},
 		records: map[string]*record{},
 	}
@@ -69,7 +69,8 @@ func New(path string) *Updater {
 	return u
 }
 
-func interfaceAddresses(name string) ([]netip.Addr, error) {
+// Addresses returns the addresses that an interface has now.
+func Addresses(name string) ([]netip.Addr, error) {
 	i, err := net.InterfaceByName(name)
 	if err != nil {
 		return nil, fmt.Errorf("%s is not connected", name)
@@ -89,7 +90,8 @@ func interfaceAddresses(name string) ([]netip.Addr, error) {
 	return out, nil
 }
 
-func public(a netip.Addr) bool {
+// Public reports whether the internet can reach a.
+func Public(a netip.Addr) bool {
 	return a.IsGlobalUnicast() && !a.IsPrivate() && !shared.Contains(a)
 }
 
@@ -97,7 +99,7 @@ func public(a netip.Addr) bool {
 func pick(d api.DynamicDns, all []netip.Addr) ([]netip.Addr, error) {
 	if host, ok := model.HostPart(model.Str(d.HostPart)); ok {
 		for _, a := range all {
-			if public(a) && a.Is6() {
+			if Public(a) && a.Is6() {
 				return []netip.Addr{model.WithHostPart(netip.PrefixFrom(a, 64), host)}, nil
 			}
 		}
@@ -108,7 +110,7 @@ func pick(d api.DynamicDns, all []netip.Addr) ([]netip.Addr, error) {
 		if !v4 && !model.Bool(d.Ipv6) {
 			continue
 		}
-		if i := slices.IndexFunc(all, func(a netip.Addr) bool { return public(a) && a.Is4() == v4 }); i >= 0 {
+		if i := slices.IndexFunc(all, func(a netip.Addr) bool { return Public(a) && a.Is4() == v4 }); i >= 0 {
 			out = append(out, all[i])
 		}
 	}

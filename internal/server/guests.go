@@ -1,0 +1,110 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/guests"
+	"github.com/piwi3910/NG-Firewall/internal/identity"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// UseGuests connects guest access to sign-in and the network.
+func (s *Server) UseGuests(m *guests.Manager) {
+	s.Guests = m
+	m.Check, m.Certificate = s.auth.Check, s.certs.Issued
+	m.Known = func(es []identity.Entry) { s.engine.Identities().Set("guest", es) }
+	m.Neighbours = func(ctx context.Context) ([]guests.Neighbour, error) {
+		seen, err := neighbours(ctx)
+		var out []guests.Neighbour
+		for _, n := range seen {
+			mac, bad := net.ParseMAC(n.Lladdr)
+			addr, wrong := netip.ParseAddr(n.Dst)
+			if bad == nil && wrong == nil && len(mac) == 6 && !slices.Contains(n.State, "FAILED") {
+				out = append(out, guests.Neighbour{Addr: addr, Interface: n.Dev, MAC: mac.String()})
+			}
+		}
+		return out, err
+	}
+}
+
+func guestError(err error) error {
+	switch {
+	case errors.Is(err, guests.ErrNotFound):
+		return fail(404, "%s", sentence(err.Error()))
+	case errors.Is(err, guests.ErrFull):
+		return fail(409, "%s", sentence(err.Error()))
+	}
+	return err
+}
+
+func (s *Server) GetGuests(context.Context, api.GetGuestsRequestObject) (api.GetGuestsResponseObject, error) {
+	out := s.Guests.Status()
+	if len(out.Devices) > 0 {
+		names := map[string]*string{}
+		if ls, err := leases(); err == nil {
+			for _, l := range ls {
+				names[strings.ToLower(l.Mac)] = l.Hostname
+			}
+		}
+		for i := range out.Devices {
+			out.Devices[i].Hostname = names[out.Devices[i].Mac]
+		}
+	}
+	return api.GetGuests200JSONResponse(out), nil
+}
+
+func (s *Server) EndGuest(ctx context.Context, r api.EndGuestRequestObject) (api.EndGuestResponseObject, error) {
+	mac, err := net.ParseMAC(r.Mac)
+	if err != nil {
+		return nil, fail(422, "%q is not a hardware address", r.Mac)
+	}
+	from(ctx).detail = mac.String()
+	return api.EndGuest204Response{}, guestError(s.Guests.End(ctx, mac.String()))
+}
+
+func (s *Server) GetVouchers(context.Context, api.GetVouchersRequestObject) (api.GetVouchersResponseObject, error) {
+	return api.GetVouchers200JSONResponse(s.Guests.Vouchers()), nil
+}
+
+func (s *Server) CreateVouchers(ctx context.Context, r api.CreateVouchersRequestObject) (api.CreateVouchersResponseObject, error) {
+	number := func(p *int, normal, most int, what string) (int, error) {
+		n := normal
+		if p != nil {
+			n = *p
+		}
+		if n < 1 || n > most {
+			return 0, fail(422, "Use 1 to %d %s", most, what)
+		}
+		return n, nil
+	}
+	count, e1 := number(r.Body.Count, 1, 500, "vouchers")
+	hours, e2 := number(r.Body.Hours, 24, 8760, "hours")
+	devices, e3 := number(r.Body.Devices, 1, 1000, "devices")
+	days, e4 := number(r.Body.UseWithinDays, 365, 3650, "days")
+	for _, err := range []error{e1, e2, e3, e4} {
+		if err != nil {
+			return nil, err
+		}
+	}
+	text := strings.TrimSpace(model.Str(r.Body.Description))
+	if len(text) > 200 || strings.ContainsFunc(text, func(r rune) bool { return r < ' ' }) {
+		return nil, fail(422, "Use a description of up to 200 characters on one line")
+	}
+	c := from(ctx)
+	c.detail = strings.TrimSuffix(fmt.Sprintf("%d for %d hours, %s", count, hours, text), ", ")
+	out, err := s.Guests.Add(guests.Voucher{Description: text, Hours: hours, Devices: devices, CreatedBy: c.Name}, count, time.Duration(days)*24*time.Hour)
+	return api.CreateVouchers200JSONResponse(out), guestError(err)
+}
+
+func (s *Server) DeleteVoucher(ctx context.Context, r api.DeleteVoucherRequestObject) (api.DeleteVoucherResponseObject, error) {
+	from(ctx).detail = "ending in " + r.Code[max(0, len(r.Code)-5):]
+	return api.DeleteVoucher204Response{}, guestError(s.Guests.Delete(r.Code))
+}

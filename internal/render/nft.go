@@ -148,10 +148,10 @@ func FastPathPorts(c model.Config) []string {
 // Ruleset writes the complete nftables ruleset. fastPath lists the ports to
 // put in the flow table; they must exist when the ruleset is loaded.
 func Ruleset(c model.Config, contents objects.Contents, fastPath []string) string {
-	return ruleset(c, contents, Steering{}, fastPath)
+	return ruleset(c, contents, Steering{}, nil, fastPath)
 }
 
-func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath []string) string {
+func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, fastPath []string) string {
 	contents = WithNat64(c, contents)
 	n := &nft{c: c, contents: contents, used: usedObjects(c), via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
@@ -187,6 +187,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, fastPath
 		}
 	}
 	n.threats()
+	n.guestChains(guests)
 	n.antiSpoof()
 	n.vrfConnections()
 	n.policyRoutes(zones)
@@ -391,6 +392,8 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
 	n.mobileSix(false)
 	n.hubLoop()
+	// First, so that no translation is a way around it.
+	n.guestGate()
 	n.translated(zones)
 	n.mapT()
 	limited := len(model.ActiveLimits(n.c)) > 0
@@ -688,6 +691,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			n.line("    iifname %s meta nfproto %s %s %s dport %s dnat %s to %s", quoted(ifs), family, dst, r.Protocol, r.Port, ip, target)
 		}
 	}
+	n.guestRedirect()
 	n.prefixNat(zones, false)
 	for _, f := range dstnatRules {
 		for _, l := range f(n.c) {

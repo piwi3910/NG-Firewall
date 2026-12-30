@@ -26,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
@@ -53,6 +54,8 @@ type hello struct {
 	Leads    bool                 `json:"leads"`
 	Files    map[string]string    `json:"files"`   // hashes
 	Objects  map[string]time.Time `json:"objects"` // when they changed
+	// Guests tells whether both know the same guests.
+	Guests string `json:"guests,omitempty"`
 	// Down has the results of the monitors that run on this member.
 	Down map[string]bool `json:"down,omitempty"`
 }
@@ -139,6 +142,12 @@ func (m *Manager) handler() http.Handler {
 		m.engine.Objects().Import(in)
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /guests", func(_ context.Context, in guests.State) (struct{}, error) {
+		if m.Guests != nil {
+			m.Guests.Import(in)
+		}
+		return struct{}{}, nil
+	})
 	handle(mux, "GET /leases", func(context.Context, struct{}) ([]byte, error) {
 		b, err := os.ReadFile(m.leases)
 		if errors.Is(err, os.ErrNotExist) {
@@ -212,6 +221,9 @@ func (m *Manager) hello(s stamp) hello {
 	if m.Monitors != nil {
 		h.Down = m.Monitors.Results()
 	}
+	if m.Guests != nil {
+		h.Guests = m.Guests.Digest()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	h.Refused = m.refused
@@ -233,7 +245,7 @@ const (
 
 // kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", BastionFile, TailscaleFile, DecryptFile}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", BastionFile, TailscaleFile, DecryptFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {
@@ -417,6 +429,11 @@ func (m *Manager) talk(ctx context.Context) {
 	if len(news) > 0 {
 		if err := m.ask(ctx, other, "PUT", "/objects", news, nil); err != nil {
 			slog.Warn("the other member did not take the objects", "error", err)
+		}
+	}
+	if m.Guests != nil && h.Guests != m.Guests.Digest() {
+		if err := m.ask(ctx, other, "PUT", "/guests", m.Guests.Export(), nil); err != nil {
+			slog.Warn("the other member did not take the guests", "error", err)
 		}
 	}
 	if len(m.engine.View().Dhcp) > 0 {

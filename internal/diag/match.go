@@ -45,6 +45,7 @@ type Question struct {
 	Hardware            string // address of the network card of the sender, if known
 	Interface           string // empty follows the route to the source
 	App                 string // empty leaves out the policies that name apps
+	Waiting             bool   // the sender did not sign in as a guest
 }
 
 // services of the firewall itself, as in the access setting of a zone.
@@ -144,6 +145,19 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 			return res, err
 		}
 		break
+	}
+
+	if !hop.Local && slices.Contains(model.GuestInterfaces(c), in) {
+		g, _ := model.Guests(c)
+		switch {
+		case !q.Waiting:
+			step("The sender signed in as a guest, or does not have to")
+		case len(model.List(g.Allow)) > 0 && within(g.Allow, dst):
+			step("The sender did not sign in as a guest, but everybody there may reach this address")
+		default:
+			step("The sender did not sign in as a guest")
+			return decide("deny", "Guests in zone %s sign in first. Policies are not asked before that", from)
+		}
 	}
 
 	catalog := apps.New(model.OwnApps(c))

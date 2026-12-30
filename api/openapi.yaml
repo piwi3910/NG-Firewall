@@ -527,6 +527,18 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/RoutingNeighbor' }
         default: { $ref: '#/components/responses/Error' }
+  /status/evpn:
+    get:
+      operationId: getEvpnStatus
+      tags: [status]
+      summary: Networks shared with other sites over EVPN
+      responses:
+        '200':
+          description: Networks with their far ends and devices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvpnStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/sdwan:
     get:
       operationId: getSdwanStatus
@@ -1015,11 +1027,55 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VpnClient' }
         default: { $ref: '#/components/responses/Error' }
+  /vpn/phones:
+    get:
+      operationId: getPhoneVpn
+      tags: [status]
+      summary: Whether phones can connect from outside, and at which address
+      responses:
+        '200':
+          description: What the first phone would get
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneVpn' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addPhone
+      tags: [configuration]
+      summary: Let a phone or laptop connect, at once
+      description: |
+        Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+        commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+        which hold the private key. The WireGuard app reads them from a QR code of the text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PhoneRequest' }
+      responses:
+        '200':
+          description: Settings for the device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VpnClient' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/radius:
+    get:
+      operationId: getRadiusStatus
+      tags: [status]
+      summary: The RADIUS server, who joined through it and what it answered
+      responses:
+        '200':
+          description: State of the RADIUS server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RadiusStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /vpn/ca:
     get:
       operationId: getVpnCa
       tags: [status]
-      summary: Certificate that IPsec clients must trust
+      summary: Certificate that IPsec clients and devices on networks with the RADIUS server must trust
       responses:
         '200':
           description: Certificate in PEM format
@@ -1468,6 +1524,74 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/guests:
+    get:
+      operationId: getGuests
+      tags: [status]
+      summary: Guest devices that are signed in
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuestStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/guests/devices/{mac}:
+    delete:
+      operationId: endGuest
+      tags: [status]
+      summary: Sign a guest device out
+      description: Its connections end too. It can sign in again.
+      parameters:
+        - { name: mac, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
+  /status/guests/vouchers:
+    get:
+      operationId: getVouchers
+      tags: [status]
+      summary: Vouchers for guests, the newest first
+      description: For those who may change the configuration. Vouchers stay in the list for a week after their end.
+      responses:
+        '200':
+          description: Vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Voucher' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createVouchers
+      tags: [status]
+      summary: Make vouchers for guests
+      description: They work at once, without a commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoucherRequest' }
+      responses:
+        '200':
+          description: The new vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Voucher' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/guests/vouchers/{code}:
+    delete:
+      operationId: deleteVoucher
+      tags: [status]
+      summary: Withdraw a voucher
+      description: Devices that used it are signed out.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Withdrawn }
         default: { $ref: '#/components/responses/Error' }
   /ips/update:
     post:
@@ -2012,6 +2136,42 @@ components:
         received: { type: integer, description: Networks received }
         sent: { type: integer, description: Networks sent }
         error: { type: string, description: Why a BGP session ended last }
+    EvpnStatus:
+      type: object
+      required: [networks, devices, totalDevices]
+      properties:
+        networks:
+          type: array
+          items: { $ref: '#/components/schemas/EvpnNetwork' }
+        devices:
+          type: array
+          description: The first 1000 devices on the stretched networks
+          items: { $ref: '#/components/schemas/EvpnDevice' }
+        totalDevices: { type: integer }
+    EvpnNetwork:
+      type: object
+      required: [id, interface, type, up, farEnds]
+      properties:
+        id: { type: integer, description: Network number }
+        interface: { type: string }
+        type: { type: string, enum: [bridged, routed], description: 'Bridged stretches one network over the sites, routed connects the networks of a VRF' }
+        bridge: { type: string, description: Bridge that a bridged network belongs to }
+        vrf: { type: string, description: Empty for the main routing table }
+        up: { type: boolean, description: BGP announces this network }
+        farEnds:
+          type: array
+          description: Addresses of the sites that have this network too
+          items: { type: string }
+    EvpnDevice:
+      type: object
+      required: [id, mac, addresses]
+      properties:
+        id: { type: integer, description: Network number }
+        mac: { type: string }
+        addresses:
+          type: array
+          items: { type: string }
+        farEnd: { type: string, description: Site where the device is. Empty for a device here }
     Lease:
       type: object
       required: [address, mac, expires]
@@ -2055,6 +2215,44 @@ components:
         title: { type: string }
         category: { type: string }
         own: { type: boolean, description: From the running configuration }
+    RadiusStatus:
+      type: object
+      required: [enabled, running, connected, recent]
+      properties:
+        enabled: { type: boolean }
+        running: { type: boolean, description: The service answers }
+        server: { type: string, description: Name in the certificate. Devices ask for it }
+        connected:
+          type: array
+          description: Devices that joined and whose access point or switch did not say that they left
+          items: { $ref: '#/components/schemas/RadiusSession' }
+        recent:
+          type: array
+          description: The last answers, newest first
+          items: { $ref: '#/components/schemas/RadiusAnswer' }
+    RadiusSession:
+      type: object
+      required: [mac, client, addresses, since, seen]
+      properties:
+        mac: { type: string }
+        account: { type: string, description: Empty for a device that joined by its hardware address }
+        user: { type: string }
+        client: { type: string, description: The access point or switch }
+        vlan: { type: integer }
+        addresses: { type: array, items: { type: string } }
+        since: { type: string, format: date-time }
+        seen: { type: string, format: date-time, description: When it last signed in or was reported }
+    RadiusAnswer:
+      type: object
+      required: [time, accepted, client]
+      properties:
+        time: { type: string, format: date-time }
+        accepted: { type: boolean }
+        client: { type: string, description: The access point or switch }
+        mac: { type: string }
+        account: { type: string, description: Name that was given. Empty for a device that asked by its hardware address }
+        vlan: { type: integer }
+        reason: { type: string, description: Why it was refused }
     BastionStatus:
       type: object
       required: [enabled, running, sessions, hostKeys]
@@ -2568,6 +2766,31 @@ components:
       properties:
         name: { $ref: '#/components/schemas/Name' }
         user: { type: string, description: User the client belongs to }
+        expires: { type: string, description: 'Last moment the client may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
+    PhoneVpn:
+      type: object
+      required: [ready, warnings]
+      properties:
+        ready: { type: boolean, description: The tunnel for phones exists }
+        address: { type: string, description: Internet name or address that phones connect to. Empty means that none was found }
+        zone: { type: string, description: Phones may do what devices in this zone may }
+        warnings:
+          type: array
+          description: What can keep phones from connecting
+          items: { type: string }
+    PhoneRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        user: { type: string, description: User the device belongs to }
+        expires: { type: string, description: 'For a guest: last moment the device may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
+        reach:
+          type: string
+          enum: [home, internet]
+          default: home
+          description: Home lets the device do what devices at home may do. Internet lets it use only the internet connection
+        address: { type: string, description: Internet name or address of this firewall. Empty means the one it finds itself }
     VpnClient:
       type: object
       required: [name]
@@ -2777,6 +3000,7 @@ components:
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         decryption: { $ref: '#/components/schemas/Decryption' }
+        guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         apps:
           type: array
@@ -2838,6 +3062,19 @@ components:
           x-cli-key: name
           description: Servers that users reach through the SSH bastion
           items: { $ref: '#/components/schemas/SshServer' }
+        radius: { $ref: '#/components/schemas/Radius' }
+        radiusClients:
+          type: array
+          x-cli-name: radius-client
+          x-cli-key: name
+          description: Access points and switches that ask the RADIUS server who may join
+          items: { $ref: '#/components/schemas/RadiusClient' }
+        networkAccounts:
+          type: array
+          x-cli-name: network-account
+          x-cli-key: name
+          description: Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server
+          items: { $ref: '#/components/schemas/NetworkAccount' }
         central: { $ref: '#/components/schemas/Central' }
         cluster: { $ref: '#/components/schemas/Cluster' }
     Cluster:
@@ -3155,6 +3392,37 @@ components:
         port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the bastion. Empty means 2222 }
         idleMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: idle-minutes, description: End a session without traffic after this time. Empty means never }
         recordingDays: { type: integer, minimum: 1, maximum: 3650, x-cli-name: recording-days, description: How long recordings are kept. Empty means 90 }
+    Radius:
+      type: object
+      description: |
+        A server that access points and switches ask who may join the network. People join with
+        their own name and password instead of one that everybody knows, and get their own VLAN
+      properties:
+        enabled: { type: boolean, description: Run the RADIUS server }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones with the access points and switches. No policy is needed
+          items: { type: string }
+    RadiusClient:
+      type: object
+      required: [name, address]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        address: { type: string, default: '', description: 'IP address of the access point or switch, or a network with several, such as 192.168.1.0/28' }
+        secret: { type: string, format: password, description: Shared secret of 16 to 64 characters. Enter the same one there }
+    NetworkAccount:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: 'Name to join with. Letters, digits, dot, dash, underscore and @' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Refuse this account without deleting it }
+        expires: { type: string, description: 'Last moment this account may join, such as 2027-12-31T00:00:00Z. Empty means no end' }
+        user: { type: string, x-ref: [users], description: User this account belongs to. Policies for that user then apply to its devices. A disabled user cannot join }
+        password: { type: string, format: password, description: Password for the network, of at least 8 characters. Not the password for signing in to the firewall }
+        vlan: { type: integer, minimum: 1, maximum: 4094, description: VLAN for the devices of this account. Empty means what the access point or switch uses }
     SshServer:
       type: object
       required: [name, address]
@@ -3217,6 +3485,8 @@ components:
           x-cli-name: address
           description: IP addresses, for devices behind another router
           items: { type: string }
+        admit: { type: boolean, description: Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked }
+        vlan: { type: integer, minimum: 1, maximum: 4094, description: VLAN for this device when it joins that way. Empty means what the access point or switch uses }
     SignIn:
       type: object
       x-cli-name: sign-in
@@ -3444,7 +3714,15 @@ components:
       type: object
       description: Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
       properties:
-        remote: { type: string, description: 'Address of the far end. For dslite, map-e and 6rd the name or address of the provider''s gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule)' }
+        remote: { type: string, description: 'Address of the far end. For dslite, map-e and 6rd the name or address of the provider''s gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule). A vxlan interface with evpn has none' }
+        evpn: { type: boolean, description: 'For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn' }
+        farEnds:
+          type: array
+          x-cli-name: far-end
+          x-ref: [addresses]
+          description: Address objects with the far ends. With evpn, only these can send into the tunnel. Empty means the BGP neighbors with evpn
+          items: { type: string }
+        routeTarget: { type: string, x-cli-name: route-target, description: 'Label that says which routes belong to this network with evpn, such as 65001:100. Empty makes one from the network number, which fits other sites that do the same' }
         local: { type: string, description: Address of this firewall to use. Empty follows the route to the far end }
         id: { type: integer, minimum: 0, maximum: 4294967295, description: 'Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp' }
         peerId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-id, description: L2TP tunnel number at the far end. Empty means the same as id }
@@ -4047,6 +4325,7 @@ components:
         nextHopSelf: { type: boolean, x-cli-name: next-hop-self, description: Announce this firewall as the next hop }
         routeReflectorClient: { type: boolean, x-cli-name: route-reflector-client, description: Pass on routes between neighbors of the own autonomous system }
         defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route to this neighbor }
+        evpn: { type: boolean, description: Also exchange EVPN routes. These connect the vxlan interfaces that have evpn. The accept and announce lists do not apply to them }
         accept:
           type: array
           x-ref: [addresses]
@@ -4691,6 +4970,106 @@ components:
           default: ignore
           description: Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
         description: { type: string, description: Free text }
+    GuestAccess:
+      type: object
+      x-cli-name: guest-access
+      description: |
+        A page where devices in some zones sign in before they get further than the firewall, such as
+        guests on Wi-Fi. After that, policies decide as usual
+      properties:
+        enabled: { type: boolean, description: Let devices in these zones through only after they signed in }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones with guests. Devices must be connected directly, not through another router
+          items: { type: string }
+        methods:
+          type: array
+          x-cli-name: method
+          description: |
+            How guests get in. Any of these is enough. Terms lets in everyone who presses a button,
+            voucher asks for a code, user asks for the name and password of a user
+          items: { type: string, enum: [terms, voucher, user] }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups that may sign in with the method user
+          items: { type: string }
+        hours: { type: integer, minimum: 1, maximum: 8760, description: How long a device stays signed in. Empty means 24. A voucher has its own time }
+        title: { type: string, description: Name of the network at the top of the page. Empty means Guest Wi-Fi }
+        welcome: { type: string, description: A few words below the title }
+        terms:
+          type: array
+          description: Terms that guests accept when they connect. Each entry is a paragraph
+          items: { type: string }
+        destination: { type: string, description: 'Web address that is offered after signing in, such as https://example.com' }
+        certificate:
+          type: string
+          x-ref: [certificates]
+          description: |
+            Certificate for the page, which then has the first name in it as its address. Needed for the
+            method user. Devices also find the page faster
+        allow:
+          type: array
+          x-ref: [addresses]
+          description: Address objects that devices may reach before they signed in. A policy must allow it too
+          items: { type: string }
+        devices:
+          type: array
+          x-cli-name: device
+          x-ref: [devices]
+          description: Devices that never have to sign in, such as a printer
+          items: { type: string }
+    GuestStatus:
+      type: object
+      required: [enabled, devices]
+      properties:
+        enabled: { type: boolean }
+        address: { type: string, description: Web address of the page. Missing when each network has its own }
+        error: { type: string, description: What keeps guests from signing in }
+        devices:
+          type: array
+          description: Devices that are signed in, the latest first
+          items: { $ref: '#/components/schemas/GuestDevice' }
+    GuestDevice:
+      type: object
+      required: [mac, method, addresses, since, until]
+      properties:
+        mac: { type: string, description: Hardware address }
+        addresses:
+          type: array
+          items: { type: string }
+        hostname: { type: string }
+        method: { type: string, enum: [terms, voucher, user] }
+        user: { type: string, description: Who signed in }
+        voucher: { type: string, description: 'The voucher that was used, by its last part only' }
+        description: { type: string, description: Description of the voucher }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+    Voucher:
+      type: object
+      required: [code, hours, devices, used, state, created, createdBy, useBefore]
+      properties:
+        code: { type: string }
+        description: { type: string }
+        hours: { type: integer, description: Time from the first use }
+        devices: { type: integer, description: Devices that may use it }
+        used: { type: integer, description: Devices that used it }
+        state: { type: string, enum: [unused, used, over] }
+        created: { type: string, format: date-time }
+        createdBy: { type: string }
+        useBefore: { type: string, format: date-time, description: Last moment for the first use }
+        until: { type: string, format: date-time, description: End of its time. Missing before the first use }
+    VoucherRequest:
+      type: object
+      properties:
+        count: { type: integer, minimum: 1, maximum: 500, description: How many. Empty means 1 }
+        hours: { type: integer, minimum: 1, maximum: 8760, description: Time from the first use. Empty means 24 }
+        devices: { type: integer, minimum: 1, maximum: 100, description: Devices that may use each. Empty means 1 }
+        useWithinDays: { type: integer, minimum: 1, maximum: 3650, description: Days until an unused one ends. Empty means 365 }
+        description: { type: string, description: 'What they are for, such as a room or an event' }
     DnsFilter:
       type: object
       x-cli-name: dns-filter

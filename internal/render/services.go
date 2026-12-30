@@ -69,15 +69,18 @@ type Rendered struct {
 	Hostname string
 	// Steering is part of the rules. The caller fills it in.
 	Steering *Steering
+	// Guests are the guest devices that signed in, which the caller fills in too.
+	Guests *[]SignedIn
 }
 
 // Render produces the files and rules for c.
 func Render(c model.Config, contents objects.Contents) Rendered {
 	c = model.WithOverlay(c)
-	steer := &Steering{}
+	steer, guests := &Steering{}, &[]SignedIn{}
 	r := Rendered{
-		Ruleset:  func(fp []string) string { return ruleset(c, contents, *steer, fp) },
+		Ruleset:  func(fp []string) string { return ruleset(c, contents, *steer, *guests, fp) },
 		Steering: steer,
+		Guests:   guests,
 		Ports:    FastPathPorts(c),
 		Files:    map[string]File{},
 		Hostname: c.System.Hostname,
@@ -165,7 +168,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			continue
 		}
 		if model.IsTunnel(i.Type) {
-			r.Files[base+".netdev"] = File{Content: tunnel(i), Mode: 0o644}
+			if model.EvpnRoutes(c, i) == "" { // else a bridge, see evpn.go
+				r.Files[base+".netdev"] = File{Content: tunnel(i), Mode: 0o644}
+			}
 		}
 		if i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypeBridge || i.Type == api.InterfaceTypeBond {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=%s\n", header, i.Name, i.Type)
@@ -195,7 +200,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("MTUBytes=%d", TunnelMTU(c, i))
 		} else if i.Mtu != nil {
 			p("MTUBytes=%d", *i.Mtu)
-		} else if m := tunnelMtu(i); m > 0 {
+		} else if m := tunnelMtu(c, i); m > 0 {
 			p("MTUBytes=%d", m)
 		}
 		p("\n[Network]")
@@ -290,6 +295,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			}
 		}
 		b.WriteString(ways[i.Name])
+		if model.IsEvpn(i) && bridgeOf[i.Name] != "" {
+			b.WriteString(evpnPort)
+		}
 		r.Files[base+".network"] = File{Content: b.String(), Mode: 0o644}
 	}
 }
@@ -411,7 +419,7 @@ func dnsmasq(c model.Config) string {
 	b.WriteString(header)
 	p("bind-dynamic\nno-hosts\nno-resolv\nbogus-priv\ndomain-needed\nstop-dns-rebind\nrebind-localhost-ok\ncache-size=10000")
 	p("interface=lo")
-	dns := AccessPorts(c, api.ZoneAccessDns)
+	dns, guests := AccessPorts(c, api.ZoneAccessDns), model.GuestInterfaces(c)
 	var dhcp []string
 	for _, d := range c.Dhcp {
 		dhcp = append(dhcp, d.Interface)
@@ -443,6 +451,7 @@ func dnsmasq(c model.Config) string {
 	if model.DnsFiltering(c) {
 		p("host-record=%s,127.0.0.1", DnsFilterProbe)
 	}
+	b.WriteString(guestHost(c))
 	b.WriteString(relaying(c))
 	if len(c.Dhcp) > 0 {
 		p("dhcp-authoritative\ndhcp-leasefile=%s", LeaseFile)
@@ -486,6 +495,9 @@ func dnsmasq(c model.Config) string {
 		if slices.Contains(model.Ipv6Only(c), d.Interface) && !hasOption(d, "108") {
 			// Devices that can do without IPv4 leave it off for half an hour.
 			p("dhcp-option=tag:%s,108,00:00:07:08", tag)
+		}
+		if u := GuestURL(c); u != "" && slices.Contains(guests, d.Interface) && !hasOption(d, "114") {
+			p("dhcp-option=tag:%s,114,%s/api", tag, u)
 		}
 		for _, o := range model.List(d.Options) {
 			kind := "dhcp-option"

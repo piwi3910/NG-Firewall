@@ -5,6 +5,8 @@ import (
 	"context"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 func (s *Server) GetVpnStatus(ctx context.Context, _ api.GetVpnStatusRequestObject) (api.GetVpnStatusResponseObject, error) {
@@ -23,4 +25,18 @@ func (s *Server) GetVpnCa(context.Context, api.GetVpnCaRequestObject) (api.GetVp
 		return nil, err
 	}
 	return api.GetVpnCa200ApplicationxPemFileResponse{Body: bytes.NewReader(b), ContentLength: int64(len(b))}, nil
+}
+
+func (s *Server) GetPhoneVpn(context.Context, api.GetPhoneVpnRequestObject) (api.GetPhoneVpnResponseObject, error) {
+	return api.GetPhoneVpn200JSONResponse(s.engine.PhoneVPN(ddns.Addresses)), nil
+}
+
+func (s *Server) AddPhone(ctx context.Context, r api.AddPhoneRequestObject) (api.AddPhoneResponseObject, error) {
+	c, err := s.engine.AddPhone(ctx, from(ctx).Name, *r.Body, ddns.Addresses, func(change func(*model.Config) error) func(*model.Config) error {
+		return guarded(change, s.managed)
+	})
+	if err == nil {
+		from(ctx).detail = c.Name
+	}
+	return api.AddPhone200JSONResponse(c), err
 }

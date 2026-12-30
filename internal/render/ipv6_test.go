@@ -146,6 +146,22 @@ igmp-proxy upstream eth0 downstream eth1 ipv6 true`)
 	loads(t, rules)
 }
 
+// Guests who did not sign in must not get out by way of the translation.
+func TestGuestsBeforeTranslation(t *testing.T) {
+	r := result(t, `
+nat64 enabled true zone outside ipv6-only-network eth2
+address shop type static value 198.51.100.8
+zone core access dns
+guest-access enabled true zone core method terms allow shop`)
+	rules := r.Ruleset(nil)
+	gate, way := strings.Index(rules, "jump guest_forward"), strings.Index(rules, `iifname "nat64" oifname`)
+	if gate < 0 || way < 0 || gate > way {
+		t.Errorf("the check is at %d, the translation at %d", gate, way)
+	}
+	has(t, r.Files[render.DnsmasqFile].Content+rules, "ip6 daddr @a6_shop return")
+	loads(t, rules)
+}
+
 func TestIPv6Problems(t *testing.T) {
 	for commands, want := range map[string]string{
 		"nat64 enabled true": "nat64 zone",

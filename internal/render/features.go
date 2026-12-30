@@ -11,7 +11,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	encryptedDNS,
 	nat64,
 	igmpProxy,
-	vpn, vrfs, frr,
+	vpn, vrfs, evpn, frr,
 	ips,
 	dnsFilter,
 	identify,
@@ -28,7 +28,7 @@ var inputRules = []func(c model.Config) []string{
 	prefixRules,
 	relayRules,
 	multicastRules,
-	vpnInput, tunnelInput, routingInput, overlayInput,
+	vpnInput, tunnelInput, evpnInput, routingInput, overlayInput,
 	dnsFilterInput,
 	dns64Input,
 	clusterInput,
@@ -42,4 +42,4 @@ var dstnatRules = []func(c model.Config) []string{
 }
 
 // objectUsers list the address objects that these rules refer to.
-var objectUsers = []func(c model.Config) []string{policyRouteObjects, limitObjects, threatObjects}
+var objectUsers = []func(c model.Config) []string{policyRouteObjects, limitObjects, threatObjects, evpnObjects}

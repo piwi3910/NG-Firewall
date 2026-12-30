@@ -202,6 +202,9 @@ func (v *checker) tunnel(i api.Interface) {
 		}
 		return
 	}
+	if IsEvpn(i) {
+		return // see evpn.go
+	}
 	t := TunnelOf(i)
 	remote, err := netip.ParseAddr(Str(t.Remote))
 	if err != nil || remote.Zone() != "" || remote.Is4In6() || remote.IsUnspecified() || remote.IsMulticast() {
