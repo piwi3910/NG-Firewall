@@ -51,6 +51,7 @@ var operational = []command{
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
+		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("modules", "Optional features and what they use"),
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}

@@ -100,6 +100,10 @@ image ips ngfw-ips
 # Running it once also shows that no library is missing.
 suricata=$(docker run --rm --platform "linux/$arch" ngfw-ips -V | sed -n 's/.*version \([0-9.]*\).*/\1/p')
 case $suricata in 8.*) ;; *) echo "unexpected Suricata version: $suricata" >&2; exit 1 ;; esac
+# Hyperscan, or Vectorscan on arm64, makes inspection about six times as fast.
+build=$(docker run --rm --platform "linux/$arch" ngfw-ips --build-info)
+grep -q 'Hyperscan support: *yes' <<<"$build" || { echo "Suricata $suricata for $arch has no fast pattern matcher" >&2; exit 1; }
+echo "Suricata $suricata for $arch has a fast pattern matcher"
 docker tag ngfw-ips "ngfw.local/ips:$suricata-${version//[^A-Za-z0-9._-]/-}"
 module ngfw-ips ips "$suricata" "ngfw.local/ips:$suricata-${version//[^A-Za-z0-9._-]/-}"
 package ngfw-ips "ngfw-platform" "intrusion prevention for NG Firewall" <<'TEXT'

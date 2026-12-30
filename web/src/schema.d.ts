@@ -1201,6 +1201,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/decryption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is decrypted, and what refused it */
+        get: operations["getDecryptionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/decryption/learned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget what refused to be decrypted, and try again */
+        delete: operations["forgetRefusals"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decryption/authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The certificate that devices have to trust
+         * @description Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
+         */
+        get: operations["getDecryptionAuthority"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decryption/authority/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The certificate as a file for a device */
+        get: operations["downloadDecryptionAuthority"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1719,10 +1790,60 @@ export interface components {
             signatureId?: string;
             severity?: components["schemas"]["IpsSeverity"];
             category?: string;
+            /** @description Name of the server the client asked for */
+            serverName?: string;
+            decryption?: components["schemas"]["DecryptionResult"];
+            /** @description Why the connection was not decrypted */
+            decryptionReason?: string;
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
             text?: string;
+        };
+        /**
+         * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+         * @enum {string}
+         */
+        DecryptionResult: "decrypted" | "passed" | "stopped";
+        DecryptionStatus: {
+            /** @description False while no policy in the running configuration decrypts */
+            running: boolean;
+            /** @description Open connections */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Connections decrypted since the start
+             */
+            decrypted: number;
+            /**
+             * Format: int64
+             * @description Connections passed on without being decrypted
+             */
+            passed: number;
+            /**
+             * Format: int64
+             * @description Connections stopped because they could not be decrypted
+             */
+            stopped: number;
+            /** @description What refused to be decrypted, and is left alone for a day */
+            learned: components["schemas"]["DecryptionRefusal"][];
+            authority?: components["schemas"]["DecryptionAuthority"];
+        };
+        DecryptionRefusal: {
+            /** @description Address of the device. Missing when it applies to every device */
+            source?: string;
+            /** @description Name or address of the server */
+            host: string;
+            reason: string;
+            /** Format: date-time */
+            until: string;
+        };
+        DecryptionAuthority: {
+            name: string;
+            /** @description SHA-256 fingerprint of the certificate */
+            fingerprint: string;
+            /** Format: date-time */
+            expires: string;
         };
         /** @enum {string} */
         IpsSeverity: "critical" | "major" | "minor" | "informational";
@@ -1939,6 +2060,7 @@ export interface components {
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
+            decryption?: components["schemas"]["Decryption"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -2576,6 +2698,8 @@ export interface components {
             /** @description Write a log entry for each new connection */
             log?: boolean;
             ips?: components["schemas"]["IpsMode"];
+            /** @description Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall */
+            decrypt?: boolean;
         };
         SourceNat: {
             name: components["schemas"]["Name"];
@@ -3169,6 +3293,25 @@ export interface components {
             sources?: components["schemas"]["IpsSource"][];
             /** @description Signatures to treat differently */
             exceptions?: components["schemas"]["IpsException"][];
+        };
+        /** @description Opens encrypted connections for inspection. Policies choose which traffic */
+        Decryption: {
+            /** @description Decrypt the traffic of policies that ask for it. When off, it is inspected as it is */
+            enabled?: boolean;
+            /** @description Sites that are never decrypted. example.com includes every name below it */
+            exceptHosts?: string[];
+            /** @description Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall */
+            exceptAddresses?: string[];
+            /** @description Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have */
+            decryptAll?: boolean;
+            /**
+             * @description What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+            /** @description Ports or port ranges where encrypted connections are expected. Empty means 443 and 8443 */
+            ports?: string[];
         };
         IpsSource: {
             name: components["schemas"]["Name"];
@@ -5247,6 +5390,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDecryptionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecryptionStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetRefusals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDecryptionAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecryptionAuthority"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadDecryptionAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad */
+                format: "crt" | "pem" | "mobileconfig";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-x509-ca-cert": string;
+                    "application/x-pem-file": string;
+                    "application/x-apple-aspen-config": string;
+                };
             };
             default: components["responses"]["Error"];
         };

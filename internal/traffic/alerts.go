@@ -59,14 +59,14 @@ func (l *Log) alerts(c net.Conn) {
 			continue
 		}
 		if l.explain(&e, c) {
-			l.Add(e)
+			l.finish(e, c)
 			continue
 		}
 		// The kernel collects reports for a moment before it sends them, so an
 		// alert can come before the policy of its connection.
 		time.AfterFunc(ownerDelay, func() {
 			l.explain(&e, c)
-			l.Add(e)
+			l.finish(e, c)
 		})
 	}
 }
@@ -116,11 +116,23 @@ func address(s string) string {
 	return s
 }
 
+// finish writes an alert, or lets it wait for the decrypting proxy.
+func (l *Log) finish(e api.Event, c Conn) {
+	if e.Decryption == nil {
+		if l.joins(c, e) {
+			return
+		}
+		l.explain(&e, c) // the proxy can have told just now
+	}
+	l.Add(e)
+}
+
 // explain adds the policy that allowed the connection.
 func (l *Log) explain(e *api.Event, c Conn) bool {
 	o, ok := l.owner(c)
 	if ok {
 		e.Policy, e.In, e.Out = optional(o.policy), optional(o.in), optional(o.out)
+		decrypted(e, o.decrypted)
 		e.App = optional(o.app)
 	}
 	return ok

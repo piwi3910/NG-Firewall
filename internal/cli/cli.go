@@ -426,6 +426,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "dns-filter":
 		return c.showDnsFilter(ctx)
+	case "decryption":
+		return c.showDecryption(ctx)
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
 	case "modules":

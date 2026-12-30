@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -15,6 +15,7 @@ import { Central } from "./pages/central";
 import { Bastion } from "./pages/bastion";
 import { Alerts } from "./pages/alerts";
 import { DnsFilter } from "./pages/dnsfilter";
+import { Decryption, InstallCertificate } from "./pages/decryption";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
@@ -42,6 +43,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true },
   { to: "/dns-filtering", label: "DNS filtering", icon: Funnel, page: <DnsFilter />, share: true },
+  { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true },
   { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates /> },
@@ -192,7 +194,10 @@ createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
     <QueryClientProvider client={cache}>
       <BrowserRouter>
-        <App />
+        <Pages>
+          <Route path="/certificate" element={<InstallCertificate />} />
+          <Route path="*" element={<App />} />
+        </Pages>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

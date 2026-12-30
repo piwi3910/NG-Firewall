@@ -61,7 +61,8 @@ func tokenOf(r *http.Request) string {
 }
 
 // open lists the operations that work without signing in.
-var open = []string{"GetSetup", "CompleteSetup", "CreateSession", "GetSignInOptions", "StartSignIn", "FinishSignIn", "FinishSamlSignIn", "GetSamlMetadata"}
+var open = []string{"GetSetup", "CompleteSetup", "CreateSession", "GetSignInOptions", "StartSignIn", "FinishSignIn", "FinishSamlSignIn", "GetSamlMetadata",
+	"GetDecryptionAuthority", "DownloadDecryptionAuthority"}
 
 // needs lists the operations with other rules than: reading needs Read, and
 // everything else needs Operate. Zero is for everyone who signed in.

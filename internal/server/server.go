@@ -22,6 +22,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -62,7 +63,9 @@ type Server struct {
 	Ips *ips.Manager
 	// DnsFilter gives the DNS filter its settings and shows its screens.
 	DnsFilter *dnsfilter.Manager
-	telemetry *telemetry.Manager
+	// Decryption knows the authority and the proxy that decrypts.
+	Decryption *decrypt.Manager
+	telemetry  *telemetry.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.

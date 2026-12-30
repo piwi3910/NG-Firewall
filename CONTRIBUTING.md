@@ -64,9 +64,13 @@ Connection and packet marks are shared, so always set them with a mask:
 | --- | --- |
 | `0xff000000` | Policy routing, with rule priorities 500 to 999 and 32770 |
 | `0x00070000` | Inspection |
+| `0x00400000` | Packets between the two halves of the decrypting proxy, with rule priority 400 and conntrack zone 1 |
 | `0x00300000` | Whether the app of a connection is known |
 | `0x00003fff` | The app of a packet on its way through the forward chain |
 | `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
+
+Connection labels (`ct label`) belong to decryption. They say which policies match
+until the app is known.
 
 A feature that needs to know about every configuration, for example to request
 certificates, passes a `Follower` to `engine.Open`.
