@@ -15,3 +15,10 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 var inputRules = []func(c model.Config) []string{
 	vpnInput,
 }
+
+// dstnatRules give nftables rules that send traffic to a service on the
+// firewall itself. They run after the port forwards.
+var dstnatRules = []func(c model.Config) []string{}
+
+// objectUsers list the address objects that these rules refer to.
+var objectUsers = []func(c model.Config) []string{}

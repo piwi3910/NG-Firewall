@@ -317,8 +317,13 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 		}
 	}
 	zoneOf := map[string]string{}
-	manageable := false
+	manageable := slices.ContainsFunc(v.c.Policies, func(p api.Policy) bool {
+		return p.To == Firewall && p.Action == api.Allow && !Bool(p.Disabled)
+	})
 	for _, z := range v.c.Zones {
+		if z.Name == Firewall {
+			v.add(at("zones", z.Name), "This name is reserved for the firewall itself. Choose another")
+		}
 		refs(v, ifaces, "interface", z.Interfaces, at("zones", z.Name, "interfaces"))
 		for _, i := range z.Interfaces {
 			if other, dup := zoneOf[i]; dup && other != z.Name {
@@ -436,7 +441,18 @@ func (v *checker) policies(zones map[string]api.Zone, addrs map[string]api.Addre
 	for _, r := range v.c.Policies {
 		p := func(f string) []string { return at("policies", r.Name, f) }
 		ref(v, zones, "zone", r.From, p("from"))
-		ref(v, zones, "zone", r.To, p("to"))
+		if r.To != Firewall {
+			ref(v, zones, "zone", r.To, p("to"))
+		}
+		if name := Str(r.AddSourceTo); name != "" {
+			ref(v, addrs, "address object", name, p("addSourceTo"))
+			if a, ok := addrs[name]; ok && a.Type != api.AddressTypeDynamic {
+				v.add(p("addSourceTo"), "%s is a %s object. Choose a dynamic one", name, a.Type)
+			}
+		}
+		if r.AddSourceMinutes != nil && (*r.AddSourceMinutes < 1 || *r.AddSourceMinutes > 525600) {
+			v.add(p("addSourceMinutes"), "Remember for 1 to 525600 minutes")
+		}
 		refs(v, addrs, "address object", List(r.Sources), p("sources"))
 		refs(v, addrs, "address object", List(r.Destinations), p("destinations"))
 		refs(v, svcs, "service", List(r.Services), p("services"))

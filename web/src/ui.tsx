@@ -1,94 +1,97 @@
-import { X } from "lucide-react";
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef } from "react";
+import { Check as CheckIcon, CircleCheck, CircleX, TriangleAlert, X } from "lucide-react";
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef } from "react";
 
 const looks = {
-  main: "bg-accent text-on-accent hover:opacity-90",
-  plain: "border border-line bg-panel hover:bg-raised",
-  quiet: "text-soft hover:bg-raised hover:text-ink",
-  danger: "border border-line bg-panel text-bad hover:bg-raised",
+  main: "az-btn--primary",
+  plain: "az-btn--secondary",
+  quiet: "az-btn--ghost",
+  danger: "az-btn--danger",
 };
 
 export function Button({ look = "plain", className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: keyof typeof looks }) {
+  return <button type="button" className={`az-btn ${looks[look]} ${className}`} {...rest} />;
+}
+
+export function IconButton({ label, className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return <button type="button" aria-label={label} title={label} className={`az-iconbtn disabled:pointer-events-none disabled:opacity-40 ${className}`} {...rest} />;
+}
+
+/** A checkbox. Without children it needs an aria-label. */
+export function Check({ children, className = "", ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <button
-      type="button"
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-3 font-medium whitespace-nowrap transition-colors disabled:opacity-45 ${looks[look]} ${className}`}
-      {...rest}
-    />
+    <label className={`az-check relative ${className}`}>
+      <input type="checkbox" className="az-check__input" {...rest} />
+      <span className="az-check__box">
+        <CheckIcon size={12} strokeWidth={3} aria-hidden />
+      </span>
+      {children && <span className="text-ink">{children}</span>}
+    </label>
   );
 }
 
-export function IconButton({ label, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
-  return (
-    <Button look="quiet" aria-label={label} title={label} className="min-w-9 px-0" {...rest}>
-      {children}
-    </Button>
-  );
+const tones = { good: "az-badge--good", warn: "az-badge--warn", bad: "az-badge--bad", plain: "az-badge--neutral" };
+
+/** mono is for names and addresses as the system writes them. */
+export function Tag({ tone = "plain", mono = false, children }: { tone?: keyof typeof tones; mono?: boolean; children: ReactNode }) {
+  return <span className={`az-badge text-xs ${tones[tone]} ${mono ? "font-mono" : ""}`}>{children}</span>;
 }
 
-const tones = {
-  good: "text-good bg-good/12",
-  warn: "text-warn bg-warn/12",
-  bad: "text-bad bg-bad/12",
-  plain: "text-ink bg-raised",
+const notices = {
+  good: { look: "az-alert--good", icon: CircleCheck, color: "text-good" },
+  warn: { look: "az-alert--warn", icon: TriangleAlert, color: "text-warn" },
+  bad: { look: "az-alert--bad", icon: CircleX, color: "text-bad" },
 };
 
-export function Tag({ tone = "plain", children }: { tone?: keyof typeof tones; children: ReactNode }) {
-  return <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${tones[tone]}`}>{children}</span>;
-}
-
-export function Notice({ tone, children }: { tone: "good" | "warn" | "bad"; children: ReactNode }) {
+export function Notice({ tone, children }: { tone: keyof typeof notices; children: ReactNode }) {
+  const n = notices[tone];
   return (
-    <div role={tone === "bad" ? "alert" : "status"} className={`rounded-md px-3 py-2 ${tones[tone]}`}>
-      {children}
+    <div role={tone === "bad" ? "alert" : "status"} className={`az-alert text-ink ${n.look}`}>
+      <n.icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${n.color}`} />
+      <div className="az-alert__body break-words">{children}</div>
     </div>
   );
 }
 
 export function PageHead({ title, about, children }: { title: string; about?: string; children?: ReactNode }) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold">{title}</h1>
-        {about && <p className="mt-1 max-w-2xl text-soft">{about}</p>}
+    <header className="mb-8 flex flex-wrap items-center justify-between gap-5 max-md:mb-6">
+      <div className="min-w-0">
+        <h1 className="text-2xl leading-tight font-semibold tracking-[-0.03em] break-words max-md:text-xl">{title}</h1>
+        {about && <p className="mt-1.5 max-w-2xl text-sm text-soft">{about}</p>}
       </div>
-      {children}
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>
   );
 }
 
 export function Panel({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-lg border border-line bg-panel ${className}`}>
-      {title && <h2 className="border-b border-line px-4 py-3 font-semibold">{title}</h2>}
+    <section className={`az-card overflow-hidden ${className}`}>
+      {title && <h2 className="border-b border-line px-5 py-4 font-semibold">{title}</h2>}
       {children}
     </section>
   );
 }
 
 export function Table({ head, children, empty }: { head: string[]; children: ReactNode[]; empty: string }) {
-  if (children.length === 0) return <p className="px-4 py-10 text-center text-soft">{empty}</p>;
+  if (children.length === 0) return <p className="px-5 py-12 text-center text-sm text-soft">{empty}</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left">
+    <div className="relative overflow-x-auto">
+      <table className="az-table">
         <thead>
-          <tr className="border-b border-line text-xs text-soft">
+          <tr>
             {head.map((h, i) => (
-              <th key={i} className="px-4 py-2.5 font-medium whitespace-nowrap">
-                {h || <span className="sr-only">Actions</span>}
-              </th>
+              <th key={i}>{h || <span className="sr-only">Actions</span>}</th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">{children}</tbody>
+        <tbody>{children}</tbody>
       </table>
     </div>
   );
 }
 
-export const Cell = ({ children, className = "" }: { children?: ReactNode; className?: string }) => (
-  <td className={`px-4 py-2.5 align-middle ${className}`}>{children}</td>
-);
+export const Cell = ({ children, className = "" }: { children?: ReactNode; className?: string }) => <td className={`align-middle first:text-ink ${className}`}>{children}</td>;
 
 export function Dialog({ title, onClose, children, side = false }: { title: string; onClose: () => void; children: ReactNode; side?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -101,15 +104,15 @@ export function Dialog({ title, onClose, children, side = false }: { title: stri
       aria-label={title}
       onClose={onClose}
       onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
-      className={`border-line bg-panel p-0 shadow-xl ${side ? "mr-0 ml-auto h-dvh max-h-none w-full max-w-xl border-l" : "m-auto max-h-[90dvh] w-full max-w-xl rounded-lg border"}`}
+      className={`p-0 ${side ? "az-drawer mr-0 ml-auto h-dvh max-h-none w-full max-w-xl" : "az-modal m-auto max-h-[90dvh] w-full max-w-[min(570px,calc(100vw-24px))] p-0"} not-open:hidden`}
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-panel px-5 py-3">
-        <h2 className="text-base font-semibold">{title}</h2>
+      <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-4">
+        <h2 className="text-lg font-semibold">{title}</h2>
         <IconButton label="Close" onClick={() => ref.current?.close()}>
           <X size={18} />
         </IconButton>
       </div>
-      <div className="p-5">{children}</div>
+      <div className={`w-full p-6 ${side ? "min-h-0 flex-1 overflow-auto" : ""}`}>{children}</div>
     </dialog>
   );
 }

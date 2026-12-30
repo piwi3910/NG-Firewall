@@ -16,6 +16,7 @@ import (
 	"github.com/strongswan/govici/vici"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -99,7 +100,7 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 				st.Error = model.Ptr(err.Error())
 			}
 			for _, p := range model.Peers(i) {
-				if model.Bool(p.Disabled) {
+				if !model.MayConnect(c, p.Disabled, p.User) {
 					continue
 				}
 				l := live[p.PublicKey]
@@ -116,13 +117,44 @@ func (m *Monitor) Status(ctx context.Context, c model.Config) []api.VpnStatus {
 			if ipsecErr != nil {
 				st.Error = model.Ptr(ipsecErr.Error())
 			}
-			st.Peers = ipsecPeers(i, sas)
+			st.Peers = ipsecPeers(c, i, sas)
 		default:
 			continue
 		}
 		out = append(out, st)
 	}
 	return out
+}
+
+// Users tells which user is behind which address inside the tunnels, for
+// policies about users. Both protocols refuse packets with another source.
+func (m *Monitor) Users(ctx context.Context, c model.Config) []identity.Entry {
+	var out []identity.Entry
+	if !slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return model.Tunnel(i.Type) }) {
+		return nil
+	}
+	for _, t := range m.Status(ctx, c) {
+		for _, p := range t.Peers {
+			if model.Str(p.User) == "" {
+				continue
+			}
+			for _, a := range p.Addresses {
+				if addr, ok := single(a); ok {
+					out = append(out, identity.Entry{Addr: addr, User: *p.User})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// single reads an address, or a network that has only one.
+func single(s string) (netip.Addr, bool) {
+	if a, err := netip.ParseAddr(s); err == nil {
+		return a, true
+	}
+	p, err := netip.ParsePrefix(s)
+	return p.Addr(), err == nil && p.IsSingleIP()
 }
 
 // sa is one IPsec connection.
@@ -203,7 +235,7 @@ func (x sa) status(name string) api.VpnPeerStatus {
 	return p
 }
 
-func ipsecPeers(i api.Interface, sas []sa) []api.VpnPeerStatus {
+func ipsecPeers(c model.Config, i api.Interface, sas []sa) []api.VpnPeerStatus {
 	out := []api.VpnPeerStatus{}
 	if !model.ForUsers(i) {
 		best := sa{}
@@ -222,20 +254,20 @@ func ipsecPeers(i api.Interface, sas []sa) []api.VpnPeerStatus {
 		}
 		return append(out, st)
 	}
-	for _, c := range model.Clients(i) {
-		if model.Bool(c.Disabled) {
+	for _, cl := range model.Clients(i) {
+		if !model.MayConnect(c, cl.Disabled, cl.User) {
 			continue
 		}
 		found := false
 		for _, x := range sas { // a client can be connected with several devices
-			if x.name == i.Name && x.identity == c.Name {
-				st := x.status(c.Name)
-				st.User = c.User
+			if x.name == i.Name && x.identity == cl.Name {
+				st := x.status(cl.Name)
+				st.User = cl.User
 				out, found = append(out, st), true
 			}
 		}
 		if !found {
-			out = append(out, api.VpnPeerStatus{Name: c.Name, User: c.User, Addresses: []string{}})
+			out = append(out, api.VpnPeerStatus{Name: cl.Name, User: cl.User, Addresses: []string{}})
 		}
 	}
 	return out
@@ -251,7 +283,7 @@ func (m *Monitor) Follow(ctx context.Context, c model.Config) {
 		var live map[string]wgPeer
 		for _, p := range model.Peers(i) {
 			host, port, err := model.Endpoint(model.Str(p.Endpoint))
-			if err != nil || model.Bool(p.Disabled) {
+			if err != nil || !model.MayConnect(c, p.Disabled, p.User) {
 				continue
 			}
 			if _, err := netip.ParseAddr(host); err == nil {

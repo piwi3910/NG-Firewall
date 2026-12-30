@@ -35,6 +35,7 @@ type Node struct {
 	Required    bool
 	Default     any
 	Refs        []string // collections that offer completions
+	Values      []string // completions besides those
 	Key         string   // identifying property, for Collection
 	Ordered     bool
 	Children    []*Node // of an Object, or of a Collection's entries
@@ -119,6 +120,7 @@ func build(json string, raw, schemas *yaml.Node) *Node {
 		n.Name = v
 	}
 	n.Refs = list(s, "x-ref")
+	n.Values = list(s, "x-cli-values")
 	n.Key = text(s, "x-cli-key")
 	n.Ordered = text(s, "x-cli-ordered") == "true"
 	if d := get(s, "default"); d != nil {

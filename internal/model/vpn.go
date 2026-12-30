@@ -56,6 +56,19 @@ func ForUsers(i api.Interface) bool {
 	return r != nil && *r == api.IpsecUsers
 }
 
+// MayConnect reports whether a VPN client or peer may connect. It may not when
+// it is turned off, or when its user is.
+func MayConnect(c Config, disabled *bool, user *string) bool {
+	if Bool(disabled) {
+		return false
+	}
+	if Str(user) == "" {
+		return true
+	}
+	u, ok := User(c, *user)
+	return ok && !Bool(u.Disabled)
+}
+
 // TunnelID is the number that ties IPsec connections to their interface.
 func TunnelID(name string) uint32 {
 	h := fnv.New32a()
@@ -269,6 +282,7 @@ func (v *checker) wireguard(i api.Interface, ports map[int]string, route func(ne
 		} else if w.ListenPort == nil {
 			v.add(pp("endpoint"), "Neither side can start the connection. Set an endpoint here or a listen port on %s", i.Name)
 		}
+		v.vpnUser(p.User, pp("user"))
 		if len(List(p.Networks)) == 0 {
 			v.add(pp("networks"), "Add the networks behind the peer, or its address")
 		}
@@ -279,6 +293,14 @@ func (v *checker) wireguard(i api.Interface, ports map[int]string, route func(ne
 			}
 			nets[n] = p.Name
 			route(n, i, pp("networks"))
+		}
+	}
+}
+
+func (v *checker) vpnUser(user *string, path []string) {
+	if name := Str(user); name != "" {
+		if _, ok := User(v.c, name); !ok {
+			v.add(path, "There is no user named %q", name)
 		}
 	}
 }
@@ -347,6 +369,7 @@ func (v *checker) ipsecUsers(i api.Interface, route func(netip.Prefix, api.Inter
 			v.add(at("clients", c.Name), "%q is used twice", c.Name)
 		}
 		names[c.Name] = true
+		v.vpnUser(c.User, at("clients", c.Name, "user"))
 		if len(Str(c.Password)) < 8 {
 			v.add(at("clients", c.Name, "password"), "Use at least 8 characters, or leave it empty to get a new password")
 		}

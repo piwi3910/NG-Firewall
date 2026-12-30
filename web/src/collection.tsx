@@ -40,7 +40,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
           <Plus size={16} /> Add {noun}
         </Button>
       </PageHead>
-      <div className="mb-3 space-y-2 empty:hidden">
+      <div className="mb-4 space-y-2 empty:hidden">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {general.map((p) => (
           <Notice key={p.message} tone="bad">
@@ -60,9 +60,9 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                   <Cell key={c.head}>
                     {c.cell(item, config)}
                     {j === 0 && touched && (
-                      <span className="ml-2">
+                      <div className="mt-1.5">
                         <Tag tone="warn">edited</Tag>
-                      </span>
+                      </div>
                     )}
                     {j === 0 &&
                       own.map((p) => (
@@ -126,9 +126,11 @@ export const Words = ({ of, any }: { of: unknown; any?: string }) => {
   const list = (of as string[] | undefined) ?? [];
   if (list.length === 0) return <span className="text-soft">{any ?? ""}</span>;
   return (
-    <span className="flex max-w-xs flex-wrap gap-1">
+    <span className="flex max-w-xs flex-wrap gap-1.5">
       {list.slice(0, 6).map((w) => (
-        <Tag key={w}>{w}</Tag>
+        <Tag key={w} mono>
+          {w}
+        </Tag>
       ))}
       {list.length > 6 && <span className="text-soft">and {list.length - 6} more</span>}
     </span>

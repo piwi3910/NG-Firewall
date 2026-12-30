@@ -95,7 +95,7 @@ func (e *Engine) followFile() error {
 		return nil
 	}
 	if err == nil {
-		err = e.sys.Check(context.Background(), e.render(c))
+		err = e.check(context.Background(), c, e.render(c))
 	}
 	if err != nil {
 		slog.Error("the configuration file was refused", "error", err)

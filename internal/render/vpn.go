@@ -58,14 +58,14 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 		switch {
 		case i.Type == api.Wireguard:
 			r.VPN.Wireguard = append(r.VPN.Wireguard, i.Name)
-			r.Files[WireguardFile(i.Name)] = File{Content: wireguard(i), Mode: 0o600}
+			r.Files[WireguardFile(i.Name)] = File{Content: wireguard(c, i), Mode: 0o600}
 		case i.Type == api.Ipsec && model.ForUsers(i):
 			r.VPN.IPsec, r.VPN.Users = append(r.VPN.IPsec, i.Name), i.Name
 			r.Files[IPsecFile(i.Name)] = File{Content: ipsecUsers(i), Mode: 0o600}
 			var b strings.Builder
 			b.WriteString(header + "secrets {\n")
 			for _, cl := range model.Clients(i) {
-				if model.Bool(cl.Disabled) {
+				if !model.MayConnect(c, cl.Disabled, cl.User) {
 					continue
 				}
 				s := fmt.Sprintf("  eap-%s {\n    id = %s\n    secret = %s\n  }\n", cl.Name, confQuote(cl.Name), confQuote(model.Str(cl.Password)))
@@ -130,14 +130,14 @@ func vpnInput(c model.Config) []string {
 	return out
 }
 
-func wireguard(i api.Interface) string {
+func wireguard(c model.Config, i api.Interface) string {
 	var b strings.Builder
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 	w := model.Wireguard(i)
 	b.WriteString(header)
 	p("[Interface]\nPrivateKey = %s\nListenPort = %d", model.Str(w.PrivateKey), model.Int(w.ListenPort))
 	for _, peer := range model.Peers(i) {
-		if model.Bool(peer.Disabled) {
+		if !model.MayConnect(c, peer.Disabled, peer.User) {
 			continue
 		}
 		// Every setting is written, so that removing one resets it.
@@ -322,12 +322,12 @@ pools {
 }
 
 // tunnelRoutes lists the networks that i leads to by its own settings.
-func tunnelRoutes(i api.Interface) []netip.Prefix {
+func tunnelRoutes(c model.Config, i api.Interface) []netip.Prefix {
 	var words []string
 	switch {
 	case i.Type == api.Wireguard:
 		for _, p := range model.Peers(i) {
-			if !model.Bool(p.Disabled) {
+			if model.MayConnect(c, p.Disabled, p.User) {
 				words = append(words, model.List(p.Networks)...)
 			}
 		}

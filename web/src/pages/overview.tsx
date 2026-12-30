@@ -6,11 +6,11 @@ import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, bytes, durat
 function Meter({ label, value, of, text }: { label: string; value: number; of: number; text: string }) {
   const share = of > 0 ? Math.min(1, value / of) : 0;
   return (
-    <div className="px-4 py-3">
-      <p className="text-soft">{label}</p>
-      <p className="mt-0.5 text-lg font-semibold tabular-nums">{text}</p>
-      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="mt-2 h-1.5 overflow-hidden rounded bg-raised">
-        <div className={`h-full rounded ${share > 0.9 ? "bg-bad" : "bg-accent"}`} style={{ width: `${share * 100}%` }} />
+    <div className="px-5 py-5">
+      <p className="text-xs text-soft">{label}</p>
+      <p className="mt-3 text-xl font-medium tracking-[-0.03em] tabular-nums">{text}</p>
+      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="mt-3 h-[5px] overflow-hidden rounded-full bg-[var(--az-track)]">
+        <div className={`h-full rounded-full ${share > 0.9 ? "bg-[var(--az-bad)]" : share > 0.75 ? "bg-[var(--az-warn)]" : "bg-[var(--az-pillar)]"}`} style={{ width: `${share * 100}%` }} />
       </div>
     </div>
   );
@@ -59,9 +59,9 @@ export function Overview() {
           <Meter label="Processor load" value={s.load} of={s.cpuCount} text={`${s.load.toFixed(2)} of ${s.cpuCount}`} />
           <Meter label="Memory" value={s.memoryUsed} of={s.memoryTotal} text={`${bytes(s.memoryUsed)} of ${bytes(s.memoryTotal)}`} />
           <Meter label="Connections" value={s.connections} of={s.connectionsMax} text={s.connections.toLocaleString()} />
-          <div className="px-4 py-3">
-            <p className="text-soft">Configuration</p>
-            <p className="mt-0.5 text-lg font-semibold">
+          <div className="px-5 py-5">
+            <p className="text-xs text-soft">Configuration</p>
+            <p className="mt-3 text-xl font-medium tracking-[-0.03em]">
               <Link to="/history" className="hover:underline">
                 Version {s.version.version}
               </Link>
@@ -75,12 +75,12 @@ export function Overview() {
           <Table head={["Interface", "Zone", "Link", "Addresses", "Receiving", "Sending", "Received", "Sent"]} empty="No interfaces.">
             {interfaces.map((i) => (
               <tr key={i.name}>
-                <Cell className="font-medium">{i.name}</Cell>
+                <Cell className="font-mono font-medium">{i.name}</Cell>
                 <Cell>{zoneOf(i.name)}</Cell>
                 <Cell>
                   <Tag tone={i.up ? "good" : "plain"}>{i.up ? (i.speedMbps ? `${i.speedMbps} Mbit/s` : "up") : "down"}</Tag>
                 </Cell>
-                <Cell className="text-xs">{i.addresses.filter((a) => !a.startsWith("fe80")).map((a) => <div key={a}>{a}</div>)}</Cell>
+                <Cell className="font-mono text-xs">{i.addresses.filter((a) => !a.startsWith("fe80")).map((a) => <div key={a}>{a}</div>)}</Cell>
                 <Cell className="whitespace-nowrap tabular-nums">{bits(rates.get(i.name)?.[0])}</Cell>
                 <Cell className="whitespace-nowrap tabular-nums">{bits(rates.get(i.name)?.[1])}</Cell>
                 <Cell className="whitespace-nowrap tabular-nums">{bytes(i.rxBytes)}</Cell>
@@ -89,9 +89,9 @@ export function Overview() {
             ))}
           </Table>
         </Panel>
-        <Panel title="Connections" className="pb-4">
-          <p className="max-w-2xl px-4 pt-3 pb-3 text-soft">A commit decides about new connections. Those already allowed go on until they close. End them all to make them pass the policies again.</p>
-          <Button look="danger" className="ml-4" onClick={() => setAsking(true)}>
+        <Panel title="Connections" className="pb-5">
+          <p className="max-w-2xl px-5 pt-4 pb-4 text-sm text-soft">A commit decides about new connections. Those already allowed go on until they close. End them all to make them pass the policies again.</p>
+          <Button look="danger" className="ml-5" onClick={() => setAsking(true)}>
             End all connections
           </Button>
         </Panel>

@@ -26,7 +26,8 @@ const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[key]) : 
 export function Interfaces() {
   const live = useInterfaces();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE" };
+  const typeNames: Record<string, string> = { ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", wireguard: "WireGuard", ipsec: "IPsec" };
+  const onVpnPage = is("wireguard", "ipsec");
   return (
     <CollectionPage
       name="interfaces"
@@ -77,7 +78,7 @@ export function Interfaces() {
           key: "type",
           label: "Type",
           type: "choice",
-          options: () => Object.entries(typeNames).map(([value, label]) => ({ value, label })),
+          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
@@ -173,7 +174,12 @@ export function Policies() {
         nameField,
         descriptionField,
         { key: "from", label: "From zone", type: "choice", options: names("zones") },
-        { key: "to", label: "To zone", type: "choice", options: names("zones") },
+        {
+          key: "to",
+          label: "To zone",
+          type: "choice",
+          options: (c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }],
+        },
         { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
         { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
         { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
@@ -187,6 +193,15 @@ export function Policies() {
             { value: "reject", label: "Reject, and tell the sender" },
           ],
         },
+        {
+          key: "addSourceTo",
+          label: "Remember the source in",
+          type: "choice",
+          none: "Do not remember",
+          options: (c) => c.addresses.filter((a) => a.type === "dynamic").map((a) => ({ value: a.name })),
+          help: "Adds the sender to a dynamic object, for example to block port scanners for a day with another policy",
+        },
+        { key: "addSourceMinutes", label: "Remember for how many minutes", type: "number", placeholder: "60", show: (i) => Boolean(i.addSourceTo) },
         { key: "log", label: "Log new connections", type: "check" },
         disabledField,
       ]}
@@ -346,12 +361,13 @@ export const Routes = () => (
     fresh={() => ({ destination: "", gateway: "" })}
     columns={[
       { head: "Destination", cell: text("destination") },
-      { head: "Gateway", cell: text("gateway") },
+      { head: "Gateway", cell: (i) => (i.interface ? `through ${i.interface}` : String(i.gateway)) },
       { head: "Metric", cell: text("metric") },
     ]}
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the internet" },
-      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2" },
+      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
+      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => i.type === "wireguard" || i.type === "ipsec").map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
     ]}
   />

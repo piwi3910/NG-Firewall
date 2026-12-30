@@ -800,6 +800,12 @@ type Policy struct {
 	// Action Deny drops silently, reject tells the sender
 	Action PolicyAction `json:"action"`
 
+	// AddSourceMinutes How long the source is remembered after its last matching connection. Empty means 60
+	AddSourceMinutes *int `json:"addSourceMinutes,omitempty"`
+
+	// AddSourceTo Dynamic address object that remembers the source of matching traffic, a few seconds later
+	AddSourceTo *string `json:"addSourceTo,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -824,7 +830,7 @@ type Policy struct {
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
-	// To Zone where the traffic leaves
+	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
 	To string `json:"to"`
 
 	// Users Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches

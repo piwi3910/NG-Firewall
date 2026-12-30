@@ -145,6 +145,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 		case <-t.C:
 		}
 		c, _ := e.Running()
+		e.Identities().Set("vpn", m.Users(ctx, c))
 		m.Follow(ctx, c)
 		if time.Since(renewed) > 24*time.Hour && slices.ContainsFunc(c.Interfaces, model.ForUsers) {
 			e.Reapply(ctx)
