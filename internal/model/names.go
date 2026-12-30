@@ -171,7 +171,7 @@ func (v *checker) multicast() {
 	check := func(p []string, name string) {
 		if i, ok := v.byName(name); !ok {
 			v.add(p, "There is no interface named %q", name)
-		} else if i.Mode == api.InterfaceModeNone && i.Type != api.InterfaceTypePppoe {
+		} else if i.Mode == api.InterfaceModeNone && !DialsUp(i.Type) {
 			v.add(p, "%s has no address", name)
 		}
 	}
@@ -183,7 +183,7 @@ func (v *checker) multicast() {
 		}
 		for n, i := range l {
 			check(p, i)
-			if x, _ := v.byName(i); x.Type == api.InterfaceTypePppoe {
+			if x, _ := v.byName(i); DialsUp(x.Type) {
 				v.add(p, "%s goes to the internet. Devices there must not be announced", i)
 			}
 			if slices.Contains(l[:n], i) {

@@ -48,6 +48,9 @@ type state struct {
 // Manager runs the monitors and schedules of the running configuration.
 type Manager struct {
 	services bool // whether we may touch interfaces of this machine
+	// Active reports whether this firewall does the work for an interface, or
+	// what only one of the members of a cluster may do.
+	Active func(iface string) bool
 
 	mu     sync.Mutex
 	ctx    context.Context // nil until Run
@@ -58,6 +61,11 @@ type Manager struct {
 	routes  func()
 	client  *http.Client
 	test    func(ctx context.Context, m api.Monitor) error
+
+	// Power fails while the power is out.
+	Power func() error
+	// Redial connects a mobile connection again.
+	Redial func(name string)
 }
 
 // New returns a manager that does nothing until Run.
@@ -67,6 +75,9 @@ func New(services bool) *Manager {
 		states:   map[string]*state{},
 		client:   &http.Client{Timeout: 30 * time.Second},
 		test:     test,
+		Active:   func(string) bool { return true },
+		Power:    func() error { return nil },
+		Redial:   func(string) {},
 	}
 }
 
@@ -148,7 +159,7 @@ func (m *Manager) Run(ctx context.Context, objs *objects.Manager, routes func())
 		c := m.c
 		m.mu.Unlock()
 		for _, s := range model.List(c.Schedules) {
-			if due(s, next.Local()) {
+			if due(s, next.Local()) && m.Active("") {
 				m.act(s.Actions, "schedule", s.Name, "Schedule "+s.Name+" ran")
 			}
 		}
@@ -204,8 +215,11 @@ func (m *Manager) Status() []api.MonitorStatus {
 }
 
 func (m *Manager) watch(ctx context.Context, name string, s *state) {
+	m.mu.Lock()
+	def := s.def // only its actions and texts can change meanwhile
+	m.mu.Unlock()
 	every := 10 * time.Second
-	if n := model.Int(s.def.IntervalSeconds); n > 0 {
+	if n := model.Int(def.IntervalSeconds); n > 0 {
 		every = time.Duration(n) * time.Second
 	}
 	// Spread the first tests, so many monitors do not work in step.
@@ -216,9 +230,18 @@ func (m *Manager) watch(ctx context.Context, name string, s *state) {
 			return
 		case <-time.After(wait):
 		}
+		if !m.Active(model.Str(def.Interface)) {
+			wait = min(every, time.Second) // the other member tells the result
+			continue
+		}
 		began := time.Now()
 		tctx, cancel := context.WithTimeout(ctx, min(testTimeout, every))
-		err := m.test(tctx, s.def)
+		var err error
+		if def.Type == api.MonitorTypeUps {
+			err = m.Power()
+		} else {
+			err = m.test(tctx, def)
+		}
 		cancel()
 		if ctx.Err() != nil {
 			return
@@ -259,9 +282,7 @@ func (m *Manager) result(name string, s *state, took time.Duration, err error) {
 	if s.down {
 		kind, text, actions = "monitor-down", fmt.Sprintf("Monitor %s is down: %v", name, err), model.List(s.def.OnDown)
 	}
-	switches := slices.ContainsFunc(model.RoutingTables(m.c), func(t model.RoutingIn) bool {
-		return slices.ContainsFunc(t.Routes, func(r api.Route) bool { return model.Str(r.Monitor) == name })
-	})
+	switches := m.switches(name)
 	routes := m.routes
 	m.mu.Unlock()
 	slog.Info("monitor changed", "monitor", name, "down", kind == "monitor-down")
@@ -269,6 +290,54 @@ func (m *Manager) result(name string, s *state, took time.Duration, err error) {
 		routes()
 	}
 	m.act(actions, kind, name, text)
+}
+
+// switches reports whether routes depend on a monitor. The caller holds mu.
+func (m *Manager) switches(name string) bool {
+	return slices.ContainsFunc(model.RoutingTables(m.c), func(t model.RoutingIn) bool {
+		return slices.ContainsFunc(t.Routes, func(r api.Route) bool { return model.Str(r.Monitor) == name })
+	})
+}
+
+// Results tells which monitors are down, of those that are tested here.
+func (m *Manager) Results() map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]bool{}
+	for name, s := range m.states {
+		if !s.tested.IsZero() && m.Active(model.Str(s.def.Interface)) {
+			out[name] = s.down
+		}
+	}
+	return out
+}
+
+var errElsewhere = errors.New("the other member of the cluster gets no answer")
+
+// Adopt takes the results of the other member of a cluster for the monitors
+// that are not tested here. That member also runs the actions.
+func (m *Manager) Adopt(down map[string]bool) {
+	m.mu.Lock()
+	changed := false
+	for name, d := range down {
+		s := m.states[name]
+		if s == nil || m.Active(model.Str(s.def.Interface)) {
+			continue
+		}
+		s.tested, s.err = time.Now(), nil
+		if d {
+			s.err = errElsewhere
+		}
+		if s.since.IsZero() || s.down != d {
+			changed = changed || s.down != d && m.switches(name)
+			s.down, s.since, s.streak = d, s.tested, 0
+		}
+	}
+	routes := m.routes
+	m.mu.Unlock()
+	if changed && routes != nil {
+		routes()
+	}
 }
 
 // act runs actions one after another, without making the caller wait.
@@ -327,10 +396,22 @@ func (m *Manager) do(ctx context.Context, a api.Action, host, kind, name, text s
 			return fmt.Errorf("the service answered %s", resp.Status)
 		}
 	case api.ActionTypeReconnect:
+		m.mu.Lock()
+		dial := slices.ContainsFunc(m.c.Interfaces, func(x api.Interface) bool {
+			return x.Name == model.Str(a.Interface) && x.Type == api.InterfaceTypeMobile
+		})
+		m.mu.Unlock()
+		if dial {
+			m.Redial(model.Str(a.Interface))
+			return nil
+		}
 		if !m.services {
 			return nil
 		}
 		i := model.Str(a.Interface)
+		if !m.Active(i) {
+			return fmt.Errorf("the other member of the cluster has %s", i)
+		}
 		args := []string{"networkctl", "renew", i}
 		m.mu.Lock()
 		pppoe := slices.ContainsFunc(m.c.Interfaces, func(x api.Interface) bool { return x.Name == i && x.Type == api.InterfaceTypePppoe })

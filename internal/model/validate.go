@@ -86,6 +86,10 @@ var features = []func(v *checker){
 	(*checker).bonds,
 	(*checker).prefixes,
 	(*checker).shaping,
+	(*checker).deviceLimits,
+	(*checker).lldp,
+	(*checker).ups,
+	(*checker).mobile,
 	(*checker).dhcpExtras,
 	(*checker).dnsExtras,
 	(*checker).dynamicDns,
@@ -108,6 +112,7 @@ var features = []func(v *checker){
 	(*checker).acceleration,
 	(*checker).routing,
 	(*checker).central,
+	(*checker).cluster,
 	(*checker).threats,
 	(*checker).updates,
 }
@@ -209,9 +214,12 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {
 			v.add(at("interfaces", i.Name), "%q is reserved", i.Name)
 		}
+		if strings.HasPrefix(i.Name, ClusterDevice) {
+			v.add(at("interfaces", i.Name), "Names that start with %s are for clusters. Choose another", ClusterDevice)
+		}
 		switch i.Mode {
 		case api.InterfaceModeStatic:
-			if len(List(i.Addresses)) == 0 && i.Type != api.InterfaceTypePppoe && Str(i.PrefixFrom) == "" {
+			if len(List(i.Addresses)) == 0 && !DialsUp(i.Type) && Str(i.PrefixFrom) == "" {
 				v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
 			}
 		case api.InterfaceModeDhcp, api.InterfaceModeNone:
@@ -239,8 +247,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if i.Type != api.InterfaceTypeBridge && i.Type != api.InterfaceTypeBond && len(List(i.Members)) > 0 {
 			v.add(p("members"), "Only bridges and bonds have members")
 		}
-		if i.Type != api.InterfaceTypePppoe && (Str(i.Username) != "" || Str(i.Password) != "") {
-			v.add(p("username"), "Only PPPoE interfaces have a user name and password")
+		if !DialsUp(i.Type) && (Str(i.Username) != "" || Str(i.Password) != "") {
+			v.add(p("username"), "Only PPPoE and mobile interfaces have a user name and password")
 		}
 		v.tunnel(i)
 		switch i.Type {
@@ -277,6 +285,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 			if i.Mode == api.InterfaceModeDhcp {
 				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}
+		case api.InterfaceTypeMobile: // see mobile.go
 		case api.InterfaceTypePppoe:
 			if i.Mode != api.InterfaceModeNone {
 				v.add(p("mode"), "Set the mode to none. The provider assigns the address")

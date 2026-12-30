@@ -41,6 +41,11 @@ type Unit struct {
 	Check []string
 	// Reload lets the unit read a changed file without a restart.
 	Reload bool
+	// Interface is what the unit works for. In a cluster, only the member that
+	// serves this interface runs it.
+	Interface string
+	// Leader units run only on the member of a cluster that has the first share.
+	Leader bool
 	// Optional units run a module that reports its own state. Nothing waits
 	// for one to start or stop, and when it cannot, the rest of the
 	// configuration stays in force.
@@ -100,7 +105,7 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 			r.PPPoEPorts[port] = true
 			peer := PeerDir + "/" + PeerPrefix + i.Name
 			r.Files[peer] = File{Content: pppoe(i, c), Mode: 0o600}
-			r.Units = append(r.Units, Unit{Name: "ngfw-pppoe@" + i.Name + ".service", Files: []string{peer}})
+			r.Units = append(r.Units, Unit{Name: "ngfw-pppoe@" + i.Name + ".service", Files: []string{peer}, Interface: i.Name})
 		}
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
@@ -134,6 +139,8 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 	}
 	routes := routesByInterface(c, contents)
+	// The failover service places addresses and routes in a cluster.
+	clustered := model.Clustered(c)
 	vrfOf := model.VrfOf(c)
 	ways := wayRoutes(c)
 	for _, i := range c.Interfaces {
@@ -144,6 +151,17 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 				r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name +
 					"\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nDHCP=no\nIPv6AcceptRA=no\nLinkLocalAddressing=no\nLLDP=no\nKeepConfiguration=yes\n" + w, Mode: 0o644}
 			}
+			continue
+		}
+		if i.Type == api.InterfaceTypeMobile {
+			// ngfwd gets its address from the modem.
+			mtu := ""
+			if i.Mtu != nil {
+				mtu = fmt.Sprintf("MTUBytes=%d\n", *i.Mtu)
+			}
+			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name +
+				"\n\n[Link]\nRequiredForOnline=no\nActivationPolicy=manual\n" + mtu +
+				"\n[Network]\nDHCP=no\nIPv6AcceptRA=no\nLinkLocalAddressing=no\nLLDP=no\nKeepConfiguration=yes\n" + ways[i.Name], Mode: 0o644}
 			continue
 		}
 		if model.IsTunnel(i.Type) {
@@ -182,19 +200,25 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 		p("\n[Network]")
 		p("ConfigureWithoutCarrier=yes")
-		p("LLDP=no")
+		if model.Bool(i.Lldp) {
+			p("LLDP=yes\nEmitLLDP=nearest-bridge")
+		} else {
+			p("LLDP=no")
+		}
 		if i.Mode == api.InterfaceModeDhcp {
 			p("DHCP=yes\nIPv6AcceptRA=yes")
 		} else {
 			p("DHCP=no\nIPv6AcceptRA=no")
 		}
-		if i.Mode == api.InterfaceModeNone || model.Tunnel(i.Type) {
+		if i.Mode == api.InterfaceModeNone && i.Name != model.Str(model.Cluster(c).Link) || model.Tunnel(i.Type) {
 			p("LinkLocalAddressing=no")
 		} else {
 			p("LinkLocalAddressing=ipv6")
 		}
-		for _, a := range model.List(i.Addresses) {
-			p("Address=%s", a)
+		if !clustered {
+			for _, a := range model.List(i.Addresses) {
+				p("Address=%s", a)
+			}
 		}
 		if br := bridgeOf[i.Name]; br != "" {
 			p("Bridge=%s", br)
@@ -224,6 +248,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("\n[DHCPPrefixDelegation]\nUplinkInterface=%s\nSubnetId=0x%x\nToken=static:::1\nAnnounce=no", from, prefixes[i.Name])
 		}
 		for _, rt := range routes[i.Name] {
+			if clustered {
+				break
+			}
 			p("\n[Route]\nDestination=%s", rt.dst)
 			if rt.gw.IsValid() {
 				p("Gateway=%s", rt.gw)

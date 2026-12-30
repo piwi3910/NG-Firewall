@@ -15,6 +15,9 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	dnsFilter,
 	identify,
 	platform,
+	cluster,
+	ups,
+	modem,
 	snmp,
 }
 
@@ -26,6 +29,7 @@ var inputRules = []func(c model.Config) []string{
 	multicastRules,
 	vpnInput, tunnelInput, routingInput, overlayInput,
 	dnsFilterInput,
+	clusterInput,
 }
 
 // dstnatRules give nftables rules that send traffic to a service on the
@@ -35,4 +39,4 @@ var dstnatRules = []func(c model.Config) []string{
 }
 
 // objectUsers list the address objects that these rules refer to.
-var objectUsers = []func(c model.Config) []string{policyRouteObjects, threatObjects}
+var objectUsers = []func(c model.Config) []string{policyRouteObjects, limitObjects, threatObjects}

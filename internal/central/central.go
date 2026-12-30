@@ -2,10 +2,12 @@ package central
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,7 +18,11 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/store"
 )
+
+const keyFile = "central.key"
 
 // Names of the two uses of the port of a server, for TLS to agree on.
 const (
@@ -48,20 +54,42 @@ type Manager struct {
 	engine   *engine.Engine
 	// API answers requests that administrators send through the server.
 	API http.Handler
+	// Active says whether this firewall plays its role. In a cluster only one
+	// member does. Nil means yes.
+	Active func() bool
+	// Replicate copies the files of this package to the other member of a
+	// cluster, before somebody relies on them. It may be nil.
+	Replicate func(context.Context)
 
 	wake chan struct{}
-	id   func() (*identity, error)
 
 	mu     sync.Mutex
+	known  *peer.Identity
 	server *server
 	client *client
 }
 
 // New makes a manager that keeps its files in dir.
 func New(dir, software string) *Manager {
-	return &Manager{
-		dir: dir, software: software, time: normal, wake: make(chan struct{}, 1),
-		id: sync.OnceValues(func() (*identity, error) { return loadIdentity(dir) }),
+	return &Manager{dir: dir, software: software, time: normal, wake: make(chan struct{}, 1)}
+}
+
+func (m *Manager) active() bool { return m.Active == nil || m.Active() }
+
+func (m *Manager) id() (*peer.Identity, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.known != nil {
+		return m.known, nil
+	}
+	id, err := peer.Load(m.path(keyFile))
+	m.known = id
+	return id, err
+}
+
+func (m *Manager) replicate(ctx context.Context) {
+	if m.Replicate != nil {
+		m.Replicate(ctx)
 	}
 }
 
@@ -72,6 +100,9 @@ func (m *Manager) Prepare(model.Config) error { return nil }
 
 // Running is part of engine.Follower.
 func (m *Manager) Running(model.Config) { m.kick() }
+
+// Kick makes Run look at Active again.
+func (m *Manager) Kick() { m.kick() }
 
 func (m *Manager) kick() {
 	select {
@@ -89,14 +120,25 @@ func (m *Manager) Run(ctx context.Context) {
 	defer t.Stop()
 	role := ""
 	var now part
-	if !model.IsClient(m.engine.View()) {
+	if m.active() && !model.IsClient(m.engine.View()) {
 		forget(m)
 	}
+	wasActive := m.active()
 	for {
 		c, _ := m.engine.Running()
 		x := model.Central(c)
 		want := ""
+		active := m.active()
+		if active && !wasActive {
+			// The other member may have made or changed the key.
+			m.mu.Lock()
+			m.known = nil
+			m.mu.Unlock()
+		}
+		wasActive = active
 		switch {
+		case !active:
+			want = "none"
 		case model.IsServer(c):
 			want = fmt.Sprint("server ", model.CentralServerPort(c))
 		case model.IsClient(c):
@@ -107,7 +149,7 @@ func (m *Manager) Run(ctx context.Context) {
 				now.stop()
 			}
 			now = nil
-			next, err := m.start(ctx, c)
+			next, err := m.start(ctx, c, active)
 			if err != nil {
 				slog.Error("central management did not start", "error", err)
 				want = "" // try again
@@ -131,10 +173,13 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
-func (m *Manager) start(ctx context.Context, c model.Config) (part, error) {
+func (m *Manager) start(ctx context.Context, c model.Config, active bool) (part, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.server, m.client = nil, nil
+	m.mu.Unlock()
+	if !active {
+		return nil, nil
+	}
 	if !model.IsClient(c) {
 		forget(m)
 	}
@@ -146,14 +191,20 @@ func (m *Manager) start(ctx context.Context, c model.Config) (part, error) {
 		return nil, err
 	}
 	if model.IsServer(c) {
-		m.server, err = startServer(ctx, m, id, model.CentralServerPort(c))
+		s, err := startServer(ctx, m, id, model.CentralServerPort(c))
 		if err != nil {
 			return nil, err
 		}
-		return m.server, nil
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.server = s
+		return s, nil
 	}
-	m.client = startClient(ctx, m, id, model.Central(c))
-	return m.client, nil
+	x := startClient(ctx, m, id, model.Central(c))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.client = x
+	return x, nil
 }
 
 func (m *Manager) parts() (*server, *client) {
@@ -254,3 +305,48 @@ func (m *Manager) Status() api.CentralStatus {
 	}
 	return out
 }
+
+// Export returns the files that another member of a cluster needs to play this
+// role, by name. running is the version in force.
+func (m *Manager) Export() map[string][]byte {
+	out := map[string][]byte{}
+	c, v := m.engine.Running()
+	names := []string{}
+	if model.IsServer(c) || model.IsClient(c) {
+		names = append(names, keyFile)
+	}
+	if model.IsServer(c) {
+		names = append(names, invitationsFile)
+	}
+	for _, n := range names {
+		if b, err := os.ReadFile(m.path(n)); err == nil {
+			out[n] = b
+		}
+	}
+	if !model.IsClient(c) {
+		return out
+	}
+	var s saved
+	if store.ReadJSON(m.path(clientFile), &s) != nil {
+		return out
+	}
+	// Versions have other numbers there, and one on trial is not sent. So only
+	// the record of what is in force counts, from the first version on.
+	n := v.Version
+	if v.ConfirmBy != nil {
+		n--
+	}
+	r := (&client{saved: s}).at(n)
+	s.Records, s.Attempts, s.TriedOn, s.Refused = nil, 0, 0, ""
+	if r.Version != 0 {
+		r.Version = 1
+		s.Records = []record{r}
+	}
+	if b, err := json.Marshal(s); err == nil {
+		out[clientFile] = b
+	}
+	return out
+}
+
+// Files are the names that Export uses.
+var Files = []string{keyFile, invitationsFile, clientFile}

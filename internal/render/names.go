@@ -154,7 +154,7 @@ func igmpProxy(r *Rendered, c model.Config, _ objects.Contents) {
 		}
 	}
 	r.Files[igmpFile] = File{Content: b.String(), Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-igmpproxy.service", Files: []string{igmpFile}})
+	r.Units = append(r.Units, Unit{Name: "ngfw-igmpproxy.service", Files: []string{igmpFile}, Interface: up})
 }
 
 // DiscoveryPorts returns the interfaces whose devices find each other.

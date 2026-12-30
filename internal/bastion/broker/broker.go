@@ -4,6 +4,7 @@
 package broker
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -119,6 +120,27 @@ func (b *Broker) Running(c model.Config) {
 	if err := b.listen(); err != nil {
 		slog.Error("the SSH bastion cannot work", "error", err)
 	}
+}
+
+// Reload reads the keys again, after they came from another member of a
+// cluster. It reports whether the bastion must start again to use them.
+func (b *Broker) Reload() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var s state
+	if b.state.HostKey == nil {
+		return false // read when the bastion starts
+	}
+	if err := store.ReadJSON(b.path, &s); err != nil {
+		slog.Error("the keys of the SSH bastion are not readable", "error", err)
+		return false
+	}
+	if s.Known == nil {
+		s.Known = map[string]hostKey{}
+	}
+	changed := !bytes.Equal(s.HostKey, b.state.HostKey)
+	b.state = s
+	return changed && b.server != nil
 }
 
 func newKey() ([]byte, error) {

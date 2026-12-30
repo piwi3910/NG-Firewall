@@ -69,6 +69,7 @@ Connection and packet marks are shared, so always set them with a mask:
 | `0x00003fff` | The app of a packet on its way through the forward chain |
 | `0x00808000` | Acceleration between sites, on connections and packets, with rule priorities 401 and 410 and conntrack zone 2 |
 | `0x00004000` | Packets between two accelerating firewalls |
+| `0x00200000` | Packets of devices with a speed limit, which skip the fast path |
 | `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
 
 SD-WAN changes the chains `steer_...`, `route_moved` and `route_dead` and the routes with protocol
@@ -86,6 +87,31 @@ A change that has to work at once, without a commit by a person, goes through
 Something an administrator may want to know goes through `events.Publish`, which
 feeds alerts and the event list. A feature that watches something should offer it
 as a kind of monitor, and what it can do as a kind of action, if that fits.
+
+Two firewalls can be a cluster with the same configuration. Think of the member
+that has no work now:
+
+- A unit without a mark runs on both members. That is right for what works by
+  itself on each, such as DNS, time or inspection.
+- Set `Unit.Interface` on a unit that works for one interface, such as a dial-in
+  or a tunnel. Only the member that serves this interface runs it. Set
+  `Unit.Leader` when it works for the whole firewall and only one may run, such
+  as a routing protocol.
+- What only one firewall in the world may do inside `ngfwd`, such as requesting a
+  certificate or reporting to a server, asks `cluster.Manager.Active` first, with
+  the interface it is about or without one.
+- What runs in the background with the configuration gets it from `engine.Here`,
+  or is an `engine.Local`. Add to `Place` in `internal/cluster/manager.go` what
+  must be missing there on a member that does not serve an interface, such as a
+  container with an address in its network.
+- Files a feature makes itself, such as keys, must be on both members. Add them
+  to `kept` in `internal/cluster/link.go`. The first member gives them to the
+  other, so a feature with such files for an interface belongs to the first one.
+- `internal/cluster` places addresses and routes in a cluster, not
+  systemd-networkd. Routes go into `ClusterPlanFile` in `internal/render`. Only
+  what a provider decides stays with systemd-networkd.
+- A mark on a connection goes to the other member. It must mean the same there,
+  so derive it from the configuration and not from an order of events.
 
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.

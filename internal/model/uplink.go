@@ -144,7 +144,7 @@ func (v *checker) shaping() {
 		p := func(f string) []string { return at("shaping", s.Interface, f) }
 		if i, ok := v.byName(s.Interface); !ok {
 			v.add(at("shaping", s.Interface), "There is no interface named %q", s.Interface)
-		} else if i.Mode == api.InterfaceModeNone && i.Type != api.InterfaceTypePppoe {
+		} else if i.Mode == api.InterfaceModeNone && !DialsUp(i.Type) {
 			v.add(at("shaping", s.Interface), "%s has no address. Shape the interface that connects to the internet", s.Interface)
 		}
 		if seen[s.Interface] {

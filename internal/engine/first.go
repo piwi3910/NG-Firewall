@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -15,9 +16,19 @@ func Ports() []string {
 	ifs, _ := net.Interfaces()
 	var out []string
 	for _, i := range ifs {
-		if _, err := os.Stat(filepath.Join("/sys/class/net", i.Name, "device")); err == nil {
-			out = append(out, i.Name)
+		if strings.HasPrefix(i.Name, "ww") {
+			continue // a modem, which needs settings from the user
 		}
+		sys := filepath.Join("/sys/class/net", i.Name)
+		if _, err := os.Stat(filepath.Join(sys, "device")); err != nil {
+			continue
+		}
+		// On boards with a switch, this is the processor's side of it. The
+		// ports of the switch are interfaces of their own.
+		if _, err := os.Stat(filepath.Join(sys, "dsa")); err == nil {
+			continue
+		}
+		out = append(out, i.Name)
 	}
 	slices.Sort(out)
 	return out

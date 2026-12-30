@@ -124,17 +124,27 @@ func PathTables(c model.Config) map[int]string {
 // dropped when the policy route is strict.
 func wayRoutes(c model.Config) map[string]string {
 	out := map[string]string{}
+	pppoe := map[string]bool{}
+	for _, i := range c.Interfaces {
+		pppoe[i.Name] = i.Type == api.InterfaceTypePppoe
+	}
+	clustered := model.Clustered(c)
 	for _, w := range paths(c) {
-		var b strings.Builder
+		var b, rules strings.Builder
 		p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 		table := pathTable + w.id
 		family := "both"
-		switch {
-		case w.gw.Is4():
+		if w.gw.Is4() {
 			family = "ipv4"
+		} else if w.gw.Is6() {
+			family = "ipv6"
+		}
+		switch {
+		case clustered && !w.dhcp && !pppoe[w.iface]:
+			// The failover service places the others, see wayPlan.
+		case w.gw.Is4():
 			p("\n[Route]\nDestination=0.0.0.0/0\nGateway=%s\nTable=%d", w.gw, table)
 		case w.gw.Is6():
-			family = "ipv6"
 			p("\n[Route]\nDestination=::/0\nGateway=%s\nTable=%d", w.gw, table)
 		case w.dhcp:
 			p("\n[Route]\nGateway=_dhcp4\nTable=%d", table)
@@ -144,7 +154,7 @@ func wayRoutes(c model.Config) map[string]string {
 			p("\n[Route]\nDestination=::/0\nTable=%d", table)
 		}
 		rule := func(priority int, more string) {
-			p("\n[RoutingPolicyRule]\nFamily=%s\nPriority=%d\n%s", family, priority, more)
+			fmt.Fprintf(&rules, "\n[RoutingPolicyRule]\nFamily=%s\nPriority=%d\n%s\n", family, priority, more)
 		}
 		// Known networks stay reachable directly, for answers always.
 		base := 254
@@ -159,7 +169,11 @@ func wayRoutes(c model.Config) map[string]string {
 		rule(pathLookup+w.id, fmt.Sprintf("FirewallMark=%#x/%#x\nTable=%d", w.mark(), pathMask, table))
 		// Lets the source check and the fast path find the way of answers.
 		rule(pathInterface, fmt.Sprintf("OutgoingInterface=%s\nTable=%d", w.iface, table))
-		out[w.iface] += b.String()
+		out[w.iface] += b.String() + rules.String()
+		if clustered && pppoe[w.iface] {
+			// The interface is only on one member, the rules must be on both.
+			out[model.Str(model.Cluster(c).Link)] += rules.String()
+		}
 		if w.strict {
 			// This rule must be there also while the way out is not, so all
 			// ports have it.
@@ -169,6 +183,32 @@ func wayRoutes(c model.Config) map[string]string {
 					out[i.Name] += rule
 				}
 			}
+		}
+	}
+	return out
+}
+
+// wayPlan gives the routes of policy routes that the failover service places.
+func wayPlan(c model.Config) []ClusterRoute {
+	var out []ClusterRoute
+	provider := map[string]bool{}
+	for _, i := range c.Interfaces {
+		provider[i.Name] = i.Mode == api.InterfaceModeDhcp || i.Type == api.InterfaceTypePppoe
+	}
+	for _, w := range paths(c) {
+		r := ClusterRoute{Destination: "0.0.0.0/0", Interface: w.iface, Table: pathTable + w.id}
+		switch {
+		case w.gw.IsValid():
+			r.Gateway = w.gw.String()
+			if w.gw.Is6() {
+				r.Destination = "::/0"
+			}
+			out = append(out, r)
+		default:
+			r.Across = provider[w.iface]
+			out = append(out, r)
+			r.Destination = "::/0"
+			out = append(out, r)
 		}
 	}
 	return out
@@ -278,6 +318,12 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 	n.line("    type filter hook prerouting priority mangle; policy accept;")
 	for _, p := range n.waysBack() {
 		n.line(`    ct state new ct direction original iifname "%s" %sct mark set ct mark and %#x or %#x`, p.iface, p.family, otherMarks, p.mark()|returnFlag)
+	}
+	// What the other member of a cluster sends for an interface leaves there.
+	for _, p := range n.waysBack() {
+		if d := n.via[p.iface]; d != "" {
+			n.line(`    ct state new ct direction original iifname "%s" %sct mark set ct mark and %#x or %#x`, d, p.family, otherMarks, p.mark())
+		}
 	}
 	// Traffic for the firewall itself has arrived. In a VRF its addresses are
 	// known only together with the interface.

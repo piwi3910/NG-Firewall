@@ -2,6 +2,7 @@ package central
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/peer"
 )
 
 // written makes a configuration from text, on top of a new firewall.
@@ -163,12 +165,12 @@ func TestFirstSharedConfigurationCounts(t *testing.T) {
 }
 
 func TestSignature(t *testing.T) {
-	id, err := loadIdentity(t.TempDir())
+	id, err := peer.Load(filepath.Join(t.TempDir(), "key"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, _ := loadIdentity(t.TempDir())
-	s, err := bundle(t, shared+"dns domain x.example").sign(id.key)
+	other, _ := peer.Load(filepath.Join(t.TempDir(), "key"))
+	s, err := bundle(t, shared+"dns domain x.example").sign(id.Key)
 	if err != nil {
 		t.Fatal(err)
 	}

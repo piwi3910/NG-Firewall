@@ -27,13 +27,16 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 
 export function Interfaces() {
   const live = useInterfaces();
+  const { data: mobile } = useQuery({ queryKey: ["mobile"], queryFn: () => take(client.GET("/status/mobile")), refetchInterval: 5000 });
+  const { data: neighbors } = useQuery({ queryKey: ["lldp"], queryFn: () => take(client.GET("/status/lldp")), refetchInterval: 10000 });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   const typeNames: Record<string, string> = {
-    ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", bond: "Joined ports",
+    ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Mobile (4G or 5G)", bond: "Joined ports",
     gre: "GRE tunnel", ipip: "IPIP tunnel", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
     wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
   };
   const tunnels = ["gre", "ipip", "vxlan", "geneve", "l2tp"];
+  const dialsUp = is("pppoe", "mobile");
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
@@ -48,6 +51,18 @@ export function Interfaces() {
         {
           head: "Link",
           cell: (i) => {
+            const m = mobile?.find((x) => x.name === i.name);
+            if (m) {
+              const bad = Boolean(m.error);
+              return (
+                <>
+                  <Tag tone={m.connected ? "good" : bad ? "bad" : "plain"}>{m.state}</Tag>
+                  {m.active && <p className="mt-1 text-xs">carries the internet traffic</p>}
+                  {(m.operator || m.technology) && <p className="mt-1 text-xs text-soft">{[m.operator, m.technology, m.signalPercent === undefined ? "" : `signal ${m.signalPercent}%`].filter(Boolean).join(", ")}</p>}
+                  {m.error && <p className="mt-1 max-w-sm text-xs text-bad">{m.error}</p>}
+                </>
+              );
+            }
             const s = live.data?.find((x) => x.name === i.name);
             return s ? <Tag tone={s.up ? "good" : "plain"}>{s.up ? "up" : "down"}</Tag> : <Tag>not present</Tag>;
           },
@@ -70,10 +85,10 @@ export function Interfaces() {
             if (i.mode === "static") return <Words of={i.addresses} />;
             const s = live.data?.find((x) => x.name === i.name);
             const got = s?.addresses.filter((a) => !a.startsWith("fe80")) ?? [];
-            if (i.mode === "none" && i.type !== "pppoe") return <span className="text-soft">none</span>;
+            if (i.mode === "none" && !dialsUp(i)) return <span className="text-soft">none</span>;
             return (
               <>
-                <span className="text-soft">{i.type === "pppoe" ? "from the provider" : "automatic (DHCP)"}</span>
+                <span className="text-soft">{dialsUp(i) ? "from the provider" : "automatic (DHCP)"}</span>
                 <Words of={got} />
               </>
             );
@@ -105,8 +120,21 @@ export function Interfaces() {
           none: "All together (LACP)",
           help: "LACP must also be set up on the switch",
         },
-        { key: "username", label: "User name", show: is("pppoe") },
-        { key: "password", label: "Password", type: "password", show: is("pppoe") },
+        { key: "username", label: "User name", show: dialsUp, help: "Mobile connections rarely need one" },
+        { key: "password", label: "Password", type: "password", show: dialsUp },
+        { key: "mobile.apn", label: "Access point name (APN)", placeholder: "Automatic", show: is("mobile"), help: "Your mobile provider can tell, such as internet" },
+        { key: "mobile.pin", label: "PIN of the SIM card", type: "password", show: is("mobile") },
+        { key: "mobile.onDemand", label: "Connect only when the main connection is out", type: "check", show: is("mobile"), help: "Uses no data before. Taking over then takes about half a minute" },
+        {
+          key: "mobile.monitor",
+          label: "Take over when this monitor is down",
+          type: "choice",
+          none: "Only when the main connection has no link",
+          show: is("mobile"),
+          options: (c, item) => (c.monitors ?? []).filter((m) => m.interface && m.interface !== item.name).map((m) => ({ value: m.name })),
+          help: "A monitor that tests something on the internet over the main connection also notices trouble at the provider",
+        },
+        { key: "mobile.roaming", label: "Also connect abroad (roaming)", type: "check", show: is("mobile"), help: "This can be expensive" },
         { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: is(...tunnels), help: "Tunnels do not encrypt. Use a VPN across the internet" },
         { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP, and for GRE and IPIP over IPv6" },
         { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
@@ -124,7 +152,7 @@ export function Interfaces() {
             { value: "dhcp", label: "Automatic (DHCP)" },
             { value: "none", label: "None" },
           ],
-          help: "PPPoE and bridge members need None",
+          help: "PPPoE, mobile connections and bridge members need None",
         },
         { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
         { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp", help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
@@ -140,8 +168,30 @@ export function Interfaces() {
         { key: "prefixId", label: "IPv6 network number", type: "number", placeholder: "Automatic", show: (i) => Boolean(i.prefixFrom) && i.mode === "static" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
+        { key: "lldp", label: "Show what is connected here (LLDP)", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
       ]}
-    />
+    >
+      {Boolean(neighbors?.length) && (
+        <div className="mt-6">
+          <Panel title="Connected equipment">
+            <Table head={["Interface", "Connected to", "Its port", "Kind", "Address"]} empty="">
+              {(neighbors ?? []).map((n, i) => (
+                <tr key={i}>
+                  <Cell className="font-mono">{n.interface}</Cell>
+                  <Cell>
+                    {n.system}
+                    {n.systemDescription && <p className="max-w-sm text-xs text-soft">{n.systemDescription}</p>}
+                  </Cell>
+                  <Cell>{n.portDescription || n.port}</Cell>
+                  <Cell>{n.kinds?.join(", ")}</Cell>
+                  <Cell className="font-mono">{n.address}</Cell>
+                </tr>
+              ))}
+            </Table>
+          </Panel>
+        </div>
+      )}
+    </CollectionPage>
   );
 }
 

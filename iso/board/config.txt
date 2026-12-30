@@ -1,0 +1,7 @@
+# Raspberry Pi: start U-Boot, which starts Debian like any UEFI machine.
+arm_64bit=1
+kernel=u-boot.bin
+# The device trees are those of Debian's kernel.
+upstream_kernel=1
+enable_uart=1
+disable_overscan=1
