@@ -670,6 +670,58 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/vpn:
+    get:
+      operationId: getVpnStatus
+      tags: [status]
+      summary: VPN tunnels and who is connected
+      responses:
+        '200':
+          description: Tunnels in the running configuration
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VpnStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /vpn/{interface}/clients:
+    post:
+      operationId: addVpnClient
+      tags: [configuration]
+      summary: Add a client to a VPN interface in the draft
+      description: |
+        Picks a free address, makes the keys or the password, and returns what the device needs. The
+        firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+        The client can connect after the next commit.
+      parameters:
+        - name: interface
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VpnClientRequest' }
+      responses:
+        '200':
+          description: Settings for the device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VpnClient' }
+        default: { $ref: '#/components/responses/Error' }
+  /vpn/ca:
+    get:
+      operationId: getVpnCa
+      tags: [status]
+      summary: Certificate that IPsec clients must trust
+      responses:
+        '200':
+          description: Certificate in PEM format
+          content:
+            application/x-pem-file:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
   /status/connections:
     delete:
       operationId: clearConnections
@@ -1091,6 +1143,54 @@ components:
         connections: { type: integer, format: int64 }
         totalConnections: { type: integer, format: int64 }
 
+    VpnStatus:
+      type: object
+      required: [interface, type, peers]
+      properties:
+        interface: { type: string }
+        type: { type: string, description: 'wireguard, ipsec, tailscale or cloudflared' }
+        addresses:
+          type: array
+          description: Addresses that the Tailscale network gave this firewall
+          items: { type: string }
+        loginUrl: { type: string, description: Open this address to add the firewall to the Tailscale network }
+        publicKey: { type: string, description: Key that WireGuard peers need for this firewall }
+        error: { type: string, description: Why the state is not known }
+        peers:
+          type: array
+          items: { $ref: '#/components/schemas/VpnPeerStatus' }
+    VpnPeerStatus:
+      type: object
+      required: [name, connected, addresses, rxBytes, txBytes]
+      properties:
+        name: { type: string }
+        user: { type: string }
+        connected: { type: boolean }
+        endpoint: { type: string, description: Where the peer connects from }
+        addresses:
+          type: array
+          description: Networks or addresses inside the tunnel
+          items: { type: string }
+        since: { type: string, format: date-time, description: Last handshake of WireGuard, or start of the IPsec connection }
+        rxBytes: { type: integer, format: int64 }
+        txBytes: { type: integer, format: int64 }
+    VpnClientRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        user: { type: string, description: User the client belongs to }
+    VpnClient:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        address: { type: string, description: Address inside the tunnel, for WireGuard }
+        config: { type: string, description: Configuration file for the WireGuard app. It holds the private key }
+        server: { type: string, description: Server name to enter in the VPN client, for IPsec }
+        username: { type: string }
+        password: { type: string }
+
     # ---- Configuration ----
     Name:
       type: string
@@ -1383,9 +1483,9 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, gre, ipip, vxlan, geneve, l2tp]
+          enum: [ethernet, vlan, bridge, pppoe, gre, ipip, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
           default: ethernet
-          description: 'A physical port, or an interface built on top of others. Tunnels: gre and ipip carry IP, vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of them encrypts'
+          description: 'A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels'
         parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
         vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
         members:
@@ -1412,6 +1512,10 @@ components:
         tunnel: { $ref: '#/components/schemas/Tunnel' }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
         anySource: { type: boolean, x-cli-name: any-source, description: 'Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way' }
+        wireguard: { $ref: '#/components/schemas/WireguardSettings' }
+        ipsec: { $ref: '#/components/schemas/IpsecSettings' }
+        tailscale: { $ref: '#/components/schemas/TailscaleSettings' }
+        cloudflared: { $ref: '#/components/schemas/CloudflaredSettings' }
     Tunnel:
       type: object
       description: Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
@@ -1424,6 +1528,110 @@ components:
         peerSessionId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-session-id, description: L2TP session number at the far end. Empty means the same as peer-id }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set' }
         ttl: { type: integer, minimum: 1, maximum: 255, description: Hops a tunnel packet may take. 64 unless set }
+    CloudflaredSettings:
+      type: object
+      description: 'Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface'
+      properties:
+        token: { type: string, format: password, description: Token of the tunnel from the Cloudflare dashboard }
+    TailscaleSettings:
+      type: object
+      description: Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
+      properties:
+        authKey: { type: string, format: password, x-cli-name: auth-key, description: Key from the Tailscale admin page. Without one an administrator signs in at the address that the status shows }
+        serverUrl: { type: string, x-cli-name: server-url, description: 'Address of your own coordination server, such as https://headscale.example.com. Empty means Tailscale' }
+        networks:
+          type: array
+          x-cli-name: network
+          description: Networks behind this firewall that the Tailscale network can reach. Approve them there too
+          items: { type: string }
+        exitNode: { type: boolean, x-cli-name: exit-node, description: Offer other devices to use the internet through this firewall }
+        acceptRoutes: { type: boolean, x-cli-name: accept-routes, description: Use the networks that other devices offer }
+    WireguardSettings:
+      type: object
+      description: Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
+      properties:
+        privateKey:
+          type: string
+          format: password
+          x-cli-name: private-key
+          description: Made by the firewall when empty
+        listenPort: { type: integer, minimum: 1, maximum: 65535, x-cli-name: listen-port, description: UDP port that peers connect to. It is open in every zone. Empty means the firewall only connects to others }
+        publicAddress: { type: string, x-cli-name: public-address, description: Internet name or address of this firewall. Goes into the configuration of new clients }
+        clientNetworks:
+          type: array
+          x-cli-name: client-network
+          description: Networks that new clients reach through the tunnel. Empty means all their traffic
+          items: { type: string }
+        clientDns:
+          type: array
+          x-cli-name: client-dns
+          description: DNS servers for new clients. Empty means this firewall, if the zone may use its DNS
+          items: { type: string }
+        peers:
+          type: array
+          x-cli-name: peer
+          x-cli-key: name
+          description: Other firewalls and devices on this tunnel
+          items: { $ref: '#/components/schemas/WireguardPeer' }
+    WireguardPeer:
+      type: object
+      required: [name, publicKey]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Refuse this peer without deleting it }
+        user: { type: string, x-ref: [users], description: User this device belongs to. A disabled user loses access }
+        publicKey: { type: string, default: '', x-cli-name: public-key, description: Public key of the peer }
+        presharedKey: { type: string, format: password, x-cli-name: preshared-key, description: Optional secret that both sides share }
+        networks:
+          type: array
+          x-cli-name: network
+          description: Networks behind the peer, or the address of a device, such as 10.8.0.2/32. The firewall makes routes to them, except to 0.0.0.0/0 and ::/0
+          items: { type: string }
+        endpoint: { type: string, description: 'Where to connect to, such as vpn.example.com:51820. Empty means the peer connects to this firewall' }
+        keepaliveSeconds: { type: integer, minimum: 0, maximum: 65535, x-cli-name: keepalive-seconds, description: Send a packet this often to keep the path open through NAT }
+    IpsecSettings:
+      type: object
+      description: Settings of an IPsec tunnel with IKEv2
+      properties:
+        role: { type: string, enum: [site, users], description: 'Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system' }
+        encryption: { type: string, enum: [modern, compatible], description: 'Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users' }
+        remoteAddress: { type: string, x-cli-name: remote-address, description: Name or address of the other firewall. Empty means it connects to this one }
+        localId: { type: string, x-cli-name: local-id, description: Name this firewall gives itself. Empty means its address }
+        remoteId: { type: string, x-cli-name: remote-id, description: Name the other firewall gives itself. Empty means its address }
+        presharedKey: { type: string, format: password, x-cli-name: preshared-key, description: Secret that both firewalls share }
+        localNetworks:
+          type: array
+          x-cli-name: local-network
+          description: Networks on this side. Empty means all, for a tunnel that follows routes
+          items: { type: string }
+        remoteNetworks:
+          type: array
+          x-cli-name: remote-network
+          description: Networks on the other side. The firewall makes routes to them. Empty means all, add static routes then
+          items: { type: string }
+        serverName: { type: string, x-cli-name: server-name, description: Internet name of this firewall that users connect to }
+        addressPool: { type: string, x-cli-name: address-pool, description: 'Network that users get an address from, such as 10.9.0.0/24' }
+        clientDns:
+          type: array
+          x-cli-name: client-dns
+          description: DNS servers for users. Empty means they keep their own
+          items: { type: string }
+        clients:
+          type: array
+          x-cli-name: client
+          x-cli-key: name
+          description: Who can connect. The name is the user name in the VPN client
+          items: { $ref: '#/components/schemas/IpsecClient' }
+    IpsecClient:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Refuse this client without deleting it }
+        user: { type: string, x-ref: [users], description: User this client belongs to. A disabled user loses access }
+        password: { type: string, format: password, description: VPN password. Made by the firewall when empty. Not the password for signing in to the firewall }
     Zone:
       type: object
       required: [name, interfaces]
@@ -1576,6 +1784,7 @@ components:
       required: [destination, gateway]
       properties:
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
+        interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre and ipip tunnels' }
         gateway: { type: string, default: '', description: Next router }
         metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
         monitor: { type: string, x-ref: [monitors], description: Monitor that tells whether this gateway works }

@@ -339,6 +339,9 @@ func (v *checker) vrfs() {
 			if ifaces[i].Type == api.InterfaceTypePppoe {
 				v.add(p("interfaces"), "%s is a PPPoE connection, which works only in the main routing table", i)
 			}
+			if t := ifaces[i].Type; t == api.InterfaceTypeTailscale || t == api.InterfaceTypeCloudflared {
+				v.add(p("interfaces"), "%s works only in the main routing table", i)
+			}
 		}
 		keys(v, "vrfs", List(x.Routes), func(r api.Route) string { return r.Destination }, nil, "")
 		v.staticRoutes(x.Name, List(x.Routes), addrs, p("routes"))
@@ -454,6 +457,9 @@ func (v *checker) policyRoutes() {
 			i, ok := ifaces[iface]
 			if ok && CarriesEthernet(i.Type) && i.Mode != api.InterfaceModeDhcp {
 				v.add(p("interface"), "%s does not know its next router. Set the gateway instead", iface)
+			}
+			if ok && (i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared) {
+				v.add(p("interface"), "%s cannot take traffic for other networks", iface)
 			}
 			if ok && vrfOf[iface] != vrf {
 				v.add(p("interface"), "%s does not use the same routing table as zone %s", iface, r.From)

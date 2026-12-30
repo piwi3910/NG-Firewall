@@ -79,6 +79,7 @@ const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting
 
 // features check the parts of the configuration that have their own file.
 var features = []func(v *checker){
+	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
 	(*checker).published,
@@ -243,6 +244,10 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 						v.add(p("members"), "Set the mode of %s to none. The bridge holds the address", m)
 					}
 				}
+			}
+		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared:
+			if i.Mode == api.InterfaceModeDhcp {
+				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}
 		case api.InterfaceTypePppoe:
 			if i.Mode != api.InterfaceModeNone {
@@ -510,10 +515,24 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 
 // staticRoutes checks the routes of one VRF, or of the main table.
 func (v *checker) staticRoutes(vrf string, routes []api.Route, addrs map[string]api.Address, path []string) {
+	ifaces, _ := named(v)
+	vrfOf := VrfOf(v.c)
 	for _, r := range routes {
 		p := func(f ...string) []string { return slices.Concat(path, at(r.Destination), f) }
 		gw, err := netip.ParseAddr(r.Gateway)
-		if err != nil || gw.Zone() != "" || gw.Is4In6() {
+		if out := Str(r.Interface); out != "" {
+			ref(v, ifaces, "interface", out, p("interface"))
+			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) && i.Type != api.InterfaceTypeGre && i.Type != api.InterfaceTypeIpip {
+				v.add(p("interface"), "Only a VPN, gre or ipip tunnel can be used without a gateway")
+			} else if ok && vrfOf[out] != vrf {
+				v.add(p("interface"), "%s uses another routing table", out)
+			} else if ok && i.Type == api.InterfaceTypeTailscale {
+				v.add(p("interface"), "Tailscale makes its own routes. Turn on accept-routes on %s instead", out)
+			}
+			if r.Gateway != "" {
+				v.add(p("gateway"), "Give a gateway or an interface, not both")
+			}
+		} else if err != nil || gw.Zone() != "" || gw.Is4In6() {
 			v.add(p("gateway"), "%q is not an IP address", r.Gateway)
 		} else if GatewayInterfaceIn(v.c, vrf, gw) == "" {
 			v.add(p("gateway"), "%s is not in the network of an interface with a static address", gw)

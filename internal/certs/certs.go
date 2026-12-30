@@ -398,20 +398,26 @@ func (m *Manager) request(ctx context.Context, i *item, r Request) {
 // askAuthority finds certificates that the authority wants replaced early,
 // such as after a mistake on its side.
 func (m *Manager) askAuthority(ctx context.Context) {
+	type question struct {
+		item *item
+		req  Request
+		leaf *x509.Certificate
+	}
 	m.mu.Lock()
-	var ask []*item
+	var ask []question
 	for _, i := range m.items {
 		if !i.standIn() && i.tries.Error == "" && time.Since(i.asked) > 6*time.Hour {
 			i.asked = time.Now()
-			ask = append(ask, i)
+			ask = append(ask, question{i, i.req, i.leaf})
 		}
 	}
 	m.mu.Unlock()
-	for _, i := range ask {
+	for _, q := range ask {
 		limit, cancel := context.WithTimeout(ctx, time.Minute)
-		if m.issuer.RenewNow(limit, i.req, i.leaf) {
+		if m.issuer.RenewNow(limit, q.req, q.leaf) {
 			m.mu.Lock()
-			i.early = true
+			// The answer says nothing about a certificate that came since.
+			q.item.early = q.item.early || q.item.leaf == q.leaf
 			m.mu.Unlock()
 			m.poke()
 		}

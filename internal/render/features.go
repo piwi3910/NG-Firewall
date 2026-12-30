@@ -6,11 +6,15 @@ import (
 )
 
 // features add their files and units to the result, one function for each.
-var features = []func(r *Rendered, c model.Config, contents objects.Contents){vrfs, frr}
+var features = []func(r *Rendered, c model.Config, contents objects.Contents){
+	vpn, vrfs, frr,
+}
 
 // inputRules give nftables rules that let traffic reach a service on the
 // firewall itself. They run before the access settings of the zones.
-var inputRules = []func(c model.Config) []string{tunnelInput, routingInput}
+var inputRules = []func(c model.Config) []string{
+	vpnInput, tunnelInput, routingInput,
+}
 
 // dstnatRules give nftables rules that send traffic to a service on the
 // firewall itself. They run after the port forwards.

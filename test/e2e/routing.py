@@ -172,8 +172,11 @@ def t_protocols():
             "rip": {"interfaces": [{"interface": "core0", "password": "rippw"}]}}
     api("POST", "/config/commit", {"revision": edit(f)["revision"]})
     api("PUT", "/objects/partner/entries", {"entries": ["10.91.0.0/16"]})
+    # A changed object reaches the file a moment later.
+    conf = lambda: open(f"{tmp}/root/etc/frr/frr.conf").read()
+    wait(lambda: "10.91.0.0/16" in conf(), "the object in the settings of FRRouting")
     sync()
-    state["frr"] = open(f"{tmp}/root/etc/frr/frr.conf").read()
+    state["frr"] = conf()
     frr("fw", state["frr"])
     # Starting everything at once is slow without hardware virtualisation, and
     # a program that starts late misses its settings. The real service checks.
@@ -185,6 +188,7 @@ def t_protocols():
         assert reaches("lan", net.replace("0.0/16", "0.1")), f"traffic over {p}"
     assert "10.66.0.0/16" not in routes("bgp"), "a network outside the object was accepted"
     api("POST", "/objects/partner/entries", {"add": ["10.66.0.0/16"]})
+    wait(lambda: "10.66.0.0/16" in conf(), "the added network in the settings of FRRouting")
     sync()
     wait(lambda: "10.66.0.0/16" in routes("bgp"), "the network added to the object", 30)
 
