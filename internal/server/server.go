@@ -14,15 +14,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/telemetry"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
@@ -41,8 +51,22 @@ type Server struct {
 	// Monitors gives the results of the monitors.
 	Monitors  *monitor.Manager
 	assistant *assistant.Manager
+	// Central follows a central server, or is one.
+	Central *central.Manager
+	// Bastion lets users reach servers with SSH.
+	Bastion *broker.Broker
+	// Traffic is the log of decisions and alerts.
+	Traffic *traffic.Log
+	// Platform runs the modules and containers.
+	Platform *platform.Manager
+	// Ips feeds the intrusion prevention engines.
+	Ips       *ips.Manager
+	telemetry *telemetry.Manager
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
+	// FastPath says whether the rules use the kernel flow table.
+	FastPath bool
+	network  network
 }
 
 // New creates a server that serves web. The audit record goes next to
@@ -59,11 +83,20 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
 		s.auth.Sweep()
 	}
+	s.auth.OnBlocked = func(addr string) {
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+	}
+	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
+	s.network.alerts = alert.New()
+	s.network.devices = diag.NewDevices()
 	return s, nil
 }
 
 // Auth checks passwords for other services, such as the VPN.
 func (s *Server) Auth() *auth.Auth { return s.auth }
+
+// Audit is the record of who did what.
+func (s *Server) Audit() *audit.Log { return s.audit }
 
 type statusError struct {
 	code int
@@ -95,6 +128,8 @@ func writeError(w http.ResponseWriter, err error) {
 		code = known
 	case assistantStatus(err) != 0:
 		code = assistantStatus(err)
+	case centralStatus(err) != 0:
+		code = centralStatus(err)
 	case errors.As(err, &se):
 		code = se.code
 	case errors.As(err, &problems):
@@ -104,7 +139,7 @@ func writeError(w http.ResponseWriter, err error) {
 		code = http.StatusConflict
 	case errors.As(err, &vpnError):
 		code = http.StatusUnprocessableEntity
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound), errors.Is(err, certs.ErrNotFound):
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound), errors.Is(err, broker.ErrNotFound), errors.Is(err, certs.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge
@@ -123,8 +158,8 @@ func sentence(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// Handler returns the handler for HTTPS, or for the local socket.
-func (s *Server) Handler(local bool) http.Handler {
+// routes answers the API for a caller that is known.
+func (s *Server) routes() http.Handler {
 	strict := api.NewStrictHandlerWithOptions(s, []api.StrictMiddlewareFunc{s.guard}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
@@ -137,8 +172,16 @@ func (s *Server) Handler(local bool) http.Handler {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
 		},
 	})
+	return http.MaxBytesHandler(routes, maxBody)
+}
+
+// Handler returns the handler for HTTPS, or for the local socket.
+func (s *Server) Handler(local bool) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/api/v1/", s.identify(local, http.MaxBytesHandler(routes, maxBody)))
+	mux.Handle("/api/v1/", s.identify(local, s.routes()))
+	if s.Central != nil {
+		mux.Handle(firewallAPI, s.identify(local, http.MaxBytesHandler(http.HandlerFunc(s.passOn), maxBody)))
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
@@ -198,7 +241,7 @@ func (s *Server) GetDraft(context.Context, api.GetDraftRequestObject) (api.GetDr
 }
 
 func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api.PutDraftResponseObject, error) {
-	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, watch(ctx))
+	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, s.guards(ctx)...)
 	return api.PutDraft200JSONResponse(d), err
 }
 
@@ -208,7 +251,7 @@ func (s *Server) DiscardDraft(context.Context, api.DiscardDraftRequestObject) (a
 }
 
 func (s *Server) LoadVersion(ctx context.Context, r api.LoadVersionRequestObject) (api.LoadVersionResponseObject, error) {
-	d, err := s.engine.Load(r.Body.Version, watch(ctx))
+	d, err := s.engine.Load(r.Body.Version, s.guards(ctx)...)
 	return api.LoadVersion200JSONResponse(d), err
 }
 
@@ -220,7 +263,7 @@ func (s *Server) CommitDraft(ctx context.Context, r api.CommitDraftRequestObject
 	if len(comment) > 500 {
 		return nil, fail(http.StatusUnprocessableEntity, "The comment is too long")
 	}
-	v, err := s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes), watch(ctx))
+	v, err := s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes), s.guards(ctx)...)
 	if err == nil {
 		s.auth.Sweep()
 		s.OnSetup()

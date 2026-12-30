@@ -31,6 +31,9 @@ type CLI struct {
 	draft        *api.Draft
 	conversation string // with the assistant, where the last one is not meant
 	cached       conf.Tree
+	// typed returns a channel that closes when the user presses Enter. It is
+	// only set on a terminal, and whoever calls it has to wait for the channel.
+	typed func() <-chan struct{}
 }
 
 var errExit = errors.New("exit")
@@ -184,11 +187,23 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
-		if _, err := conf.Pick(arg(ws, 1), []string{"connections"}); err != nil {
-			return errors.New("use: clear connections")
+		return c.clear(ctx, ws[1:])
+	case "save-recording":
+		return c.saveRecording(ctx, ws[1:])
+	case "test":
+		return c.test(ctx, ws[1:])
+	case "capture":
+		return c.capture(ctx, ws[1:])
+	case "update":
+		if _, err := conf.Pick(arg(ws, 1), []string{"signatures"}); err != nil {
+			return errors.New("use: update signatures")
 		}
-		r, err := c.Client.ClearConnections(ctx)
-		return read(r, err, nil)
+		r, err := c.Client.UpdateSignatures(ctx)
+		if err := read(r, err, nil); err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, "The download has started. See the result with: show ips")
+		return nil
 	case "renew":
 		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
 			return errors.New("use: renew certificate <name>")
@@ -204,6 +219,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "central":
+		return c.central(ctx, ws[1:])
 	case "help":
 		fmt.Fprint(c.Out, helpText)
 	case "exit":
@@ -300,6 +317,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
 			}
 		})
+	case "telemetry":
+		return c.telemetry(ctx)
 	case "monitors":
 		var s []api.MonitorStatus
 		r, err := c.Client.GetMonitorStatus(ctx)
@@ -347,6 +366,73 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				}
 			}
 		})
+	case "routes":
+		var s api.RouteTable
+		p := api.GetRoutesParams{}
+		if t := arg(ws, 1); t != "" {
+			p.Table = &t
+		}
+		r, err := c.Client.GetRoutes(ctx, &p)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "TABLE\tNETWORK\tFROM\tMETRIC\tNEXT ROUTER\tINTERFACE")
+			for _, x := range s.Routes {
+				metric := "-"
+				if x.Metric != nil {
+					metric = strconv.Itoa(*x.Metric)
+				}
+				for i, h := range x.Hops {
+					iface := or(h.Interface, "-")
+					if !h.Active {
+						iface += " (down)"
+					}
+					if i == 0 {
+						fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", x.Table, x.Destination, x.Protocol, metric, or(h.Gateway, "-"), iface)
+					} else {
+						fmt.Fprintf(w, "\t\t\t\t%s\t%s\n", or(h.Gateway, "-"), iface)
+					}
+				}
+			}
+		})
+		if s.Total > len(s.Routes) {
+			fmt.Fprintf(c.Out, "%d more routes are not shown.\n", s.Total-len(s.Routes))
+		}
+	case "routing":
+		var s []api.RoutingNeighbor
+		r, err := c.Client.GetRoutingNeighbors(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "PROTOCOL\tNEIGHBOR\tTABLE\tINTERFACE\tSTATE\tFOR\tRECEIVED\tSENT\tNOTE")
+			count := func(n *int) string {
+				if n == nil {
+					return "-"
+				}
+				return strconv.Itoa(*n)
+			}
+			for _, n := range s {
+				since := "-"
+				if n.UptimeSeconds != nil {
+					since = (time.Duration(*n.UptimeSeconds) * time.Second).String()
+				}
+				note := or(n.Error, or(n.Description, ""))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", n.Protocol, n.Neighbor, or(n.Vrf, "main"), or(n.Interface, "-"),
+					n.State, since, count(n.Received), count(n.Sent), note)
+			}
+		})
+	case "log":
+		return c.log(ctx, ws[1:])
+	case "ips":
+		return c.showIps(ctx)
+	case "apps":
+		return c.showApps(ctx, strings.Join(ws[min(2, len(ws)):], " "))
+	case "modules":
+		return c.showModules(ctx)
+	case "containers":
+		return c.showContainers(ctx)
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -361,6 +447,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		})
 	case "assistant":
 		return c.showAssistant(ctx, arg(ws, 1))
+	case "connections":
+		return c.showConnections(ctx, ws[1:])
+	case "traffic":
+		return c.showTraffic(ctx)
+	case "dynamic-dns":
+		return c.showDynamicDNS(ctx)
+	case "alerts":
+		return c.showAlerts(ctx)
 	case "vpn":
 		return c.showVPN(ctx)
 	case "vpn-certificate":
@@ -373,8 +467,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showUsers(ctx)
 	case "devices":
 		return c.showDevices(ctx)
+	case "bastion":
+		return c.showBastion(ctx)
+	case "recordings":
+		return c.showRecordings(ctx)
 	case "audit":
 		return c.showAudit(ctx, arg(ws, 1))
+	case "central":
+		return c.showCentral(ctx)
 	case "history":
 		h, err := c.history(ctx)
 		if err != nil {
@@ -649,6 +749,15 @@ func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) er
 	t := term.NewTerminal(rw, c.Prompt(host))
 	c.Out = t
 	c.ReadPassword = t.ReadPassword
+	c.typed = func() <-chan struct{} {
+		done := make(chan struct{})
+		t.SetPrompt("")
+		go func() {
+			defer close(done)
+			_, _ = t.ReadLine()
+		}()
+		return done
+	}
 	t.AutoCompleteCallback = func(line string, pos int, key rune) (string, int, bool) {
 		if (key != '\t' && key != '?') || pos != len(line) || strings.Count(line, `"`)%2 == 1 {
 			return "", 0, false

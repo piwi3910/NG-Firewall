@@ -1,0 +1,193 @@
+package render
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/piwi3910/NG-Firewall/internal/classify"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+)
+
+// The app of a connection is not known before its first data. Until then:
+//
+//  1. Policies are checked as always. When the first one that decides could
+//     depend on the app, the connection waits: it is let through, and each
+//     packet with data goes to the classifier.
+//  2. The classifier sends the packet that tells the app through this chain
+//     again, with the number of the app on it, and the policies decide.
+//  3. Without a classifier, the chain "unidentified" lets the policies decide
+//     as for an unknown app.
+const (
+	appMask    = 0x00300000 // on the connection
+	appWaiting = 0x00100000
+	appRefused = 0x00200000
+	appAllowed = 0x00300000
+	// appMaybe is on a packet that an earlier policy would refuse if it
+	// belonged to one of its apps.
+	appMaybe = 0x00001000
+)
+
+// AppsFile has the apps of the configuration for the classifier.
+const AppsFile = GeneratedDir + "/apps.json"
+
+var (
+	appSettled  = fmt.Sprintf("ct mark and 0x%08x != { 0x%08x, 0x%08x } ", appMask, appWaiting, appRefused)
+	appKnown    = fmt.Sprintf("meta mark and 0x%08x != 0 ", classify.AppMask)
+	appUnknown  = fmt.Sprintf("meta mark and 0x%08x == 0 ", classify.AppMask)
+	connectOnly = "tcp flags & (syn | ack) == syn "
+)
+
+// identify writes the apps and runs the classifier while a policy needs it.
+func identify(r *Rendered, c model.Config, _ objects.Contents) {
+	if !model.IdentifiesApps(c) {
+		return
+	}
+	b, _ := json.MarshalIndent(model.OwnApps(c), "", "  ")
+	r.Files[AppsFile] = File{Content: string(b) + "\n", Mode: 0o644}
+	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile}, Reload: true})
+}
+
+// identifyFirst handles packets of connections that wait or were refused.
+func (n *nft) identifyFirst() {
+	n.line("    %sgoto app_known", appKnown)
+	n.line("    ct mark and 0x%08x == 0x%08x drop", appMask, appRefused)
+	n.line("    ct state established ct mark and 0x%08x == 0x%08x goto classify", appMask, appWaiting)
+}
+
+// identified lets connections pass that were allowed with their app, also
+// before the other side has answered.
+func (n *nft) identified(modes []api.IpsMode) {
+	allowed := fmt.Sprintf("ct state new ct mark and 0x%08x == 0x%08x ", appMask, appAllowed)
+	for _, m := range modes {
+		n.line("    %s%sgoto inspect_%s", allowed, inspectedBy(m), m)
+	}
+	n.line("    %saccept", allowed)
+}
+
+// identify writes the chains around the classifier. decide are the rules that
+// find the policies for a packet.
+func (n *nft) identify(decide []string) {
+	n.line("  chain wait_for_app {")
+	n.line("    ct mark set ct mark and 0x%08x or 0x%08x", ^uint32(appMask), appWaiting)
+	n.line("    goto classify")
+	n.line("  }")
+	n.line("  chain classify {")
+	n.line("    %saccept", connectOnly)
+	n.line("    ct direction original queue flags bypass to %d", classify.Queue)
+	n.line("    queue flags bypass to %d", classify.Queue+1)
+	n.line("  }")
+	n.line("  chain app_known {")
+	n.line("    ct mark set ct mark and 0x%08x or 0x%08x", ^uint32(appMask), appRefused)
+	n.line("    %s", strings.Join(append(decide, "drop"), "\n    "))
+	n.line("  }")
+	n.line("  chain refuse {")
+	n.line("    ct state established meta l4proto tcp reject with tcp reset")
+	n.line("    %s", verdicts[api.PolicyActionReject])
+	n.line("  }")
+	n.line("  chain unidentified {")
+	n.line("    type filter hook forward priority filter + 1; policy accept;")
+	n.line("    ct mark and 0x%08x != 0x%08x accept", appMask, appWaiting)
+	n.line("    meta mark and 0x%08x != 0 accept", classify.Seen)
+	n.line("    %saccept", connectOnly)
+	n.line("    ct direction reply accept")
+	n.line("    meta mark set meta mark or 0x%08x goto app_known", classify.Number(n.catalog(), apps.Unknown))
+	n.line("  }")
+}
+
+// inspectWaiting shows the engines what passes before the app is known. They
+// have to see a connection from its start: an engine that first meets it at a
+// request does not match that request, and a request in two parts would hide.
+// Which policy will decide is not known yet, so this looks at the zones.
+func (n *nft) inspectWaiting(zones map[string]api.Zone, modes []api.IpsMode) {
+	for i, m := range modes {
+		ways := map[string][]string{} // by how rules name where a packet comes in
+		add := func(from, to string) {
+			in, w := "iifname", fmt.Sprintf("%q . %q", from, to)
+			if n.vrfOf[from] != "" {
+				in = "meta sdifname"
+			}
+			if !slices.Contains(ways[in], w) {
+				ways[in] = append(ways[in], w)
+			}
+		}
+		for _, p := range n.c.Policies {
+			if model.Bool(p.Disabled) || p.To == model.Firewall || model.PolicyIps(n.c, p) != m {
+				continue
+			}
+			for _, a := range zones[p.From].Interfaces {
+				for _, b := range zones[p.To].Interfaces {
+					add(a, b)
+					add(b, a)
+				}
+			}
+		}
+		if len(ways) == 0 {
+			continue
+		}
+		n.line("  chain waiting_%s {", m)
+		n.line("    type filter hook forward priority filter + %d; policy accept;", i+2)
+		// Without the engine this goes on. The policy decides about the rest.
+		for _, in := range slices.Sorted(maps.Keys(ways)) {
+			n.line("    ct mark and 0x%08x == 0x%08x %s . oifname { %s } queue flags bypass %s", appMask, appWaiting, in, strings.Join(ways[in], ", "), toQueue(m))
+		}
+		n.line("  }")
+	}
+}
+
+func (n *nft) catalog() *apps.Catalog {
+	if n.apps == nil {
+		n.apps = apps.New(model.OwnApps(n.c))
+	}
+	return n.apps
+}
+
+// appGate writes the chain that a packet passes after p matched in all but the
+// app. It reports false when p decides without knowing the app.
+func (n *nft) appGate(p api.Policy, unsure bool, verdict string) bool {
+	names := model.List(p.Apps)
+	allow := p.Action == api.PolicyActionAllow
+	wait := ""
+	switch {
+	case p.To == model.Firewall:
+	case len(names) > 0 && !allow:
+		wait = appUnknown + fmt.Sprintf("meta mark set meta mark or 0x%08x return", appMaybe)
+	case len(names) > 0 || allow && model.Bool(n.c.System.IdentifyApps):
+		wait = appUnknown + "goto wait_for_app"
+	case allow && unsure:
+		wait = fmt.Sprintf("meta mark and 0x%08x == 0x%08x goto wait_for_app", classify.AppMask|appMaybe, appMaybe)
+	}
+	if wait == "" {
+		return false
+	}
+	n.line("  chain app_%s {", p.Name)
+	n.line("    %s", wait)
+	if len(names) > 0 {
+		var numbers []string
+		found, _ := n.catalog().Match(names)
+		for _, i := range found {
+			numbers = append(numbers, fmt.Sprint(i+1))
+		}
+		n.line("    meta mark and 0x%08x != { %s } return", classify.AppMask, strings.Join(numbers, ", "))
+	}
+	n.line("    %s", verdict)
+	n.line("  }")
+	return true
+}
+
+// decided returns the end of the rules of p. It keeps on the connection that
+// it was allowed, so later packets do not ask for the app again.
+func (n *nft) decided(p api.Policy) string {
+	switch p.Action {
+	case api.PolicyActionAllow:
+		return fmt.Sprintf("ct mark set ct mark or 0x%08x accept", appAllowed)
+	case api.PolicyActionReject:
+		return "goto refuse"
+	}
+	return verdicts[p.Action]
+}

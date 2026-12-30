@@ -286,19 +286,21 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		}
 	}
 	if network {
+		if len(recreate) > 0 {
+			// The kernel keeps an L2TP tunnel when its interface is deleted.
+			if out, err := run(ctx, "", "ip", "l2tp", "show", "session"); err == nil {
+				for _, id := range l2tpTunnels(out, recreate) {
+					try("ip", "l2tp", "del", "tunnel", "tunnel_id", id)
+				}
+			}
+		}
 		for _, n := range Present(recreate) {
 			try("networkctl", "delete", n)
 		}
 		try("networkctl", "reload")
 	}
-	var names []string
-	for _, u := range r.Units {
-		names = append(names, u.Name)
-	}
-	for _, n := range s.lastUnits(names) {
-		if !slices.Contains(names, n) {
-			try("systemctl", "stop", n)
-		}
+	for _, a := range stops(s.lastUnits(r.Units), r.Units) {
+		try("systemctl", a...)
 	}
 	for _, u := range r.Units {
 		action := "start"
@@ -308,7 +310,11 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 				action = "reload-or-restart"
 			}
 		}
-		try("systemctl", action, u.Name)
+		if u.Optional {
+			try("systemctl", "--no-block", action, u.Name)
+		} else {
+			try("systemctl", action, u.Name)
+		}
 	}
 	if h, err := os.Hostname(); err == nil && h != r.Hostname {
 		try("hostnamectl", "set-hostname", r.Hostname)
@@ -321,13 +327,73 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 	return errors.Join(append(errs, steerHost(r))...)
 }
 
-// lastUnits returns the units of the previous call and remembers names. The
-// list is gone after a restart of the machine, like the units.
-func (s *System) lastUnits(names []string) []string {
+// l2tpTunnels finds the numbers of the tunnels that carry the interfaces in
+// the output of "ip l2tp show session".
+func l2tpTunnels(out string, interfaces []string) []string {
+	var ids []string
+	id := ""
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 5 && f[0] == "Session" && f[2] == "in" {
+			id = f[4]
+		} else if name, ok := strings.CutPrefix(strings.TrimSpace(l), "interface name: "); ok && slices.Contains(interfaces, name) && id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// stops returns the systemctl commands that end the units of old that are not
+// in now. Modules can take long to end, so nothing waits for them.
+func stops(old []render.Unit, now []render.Unit) [][]string {
+	var out [][]string
+	for _, u := range old {
+		if slices.ContainsFunc(now, func(n render.Unit) bool { return n.Name == u.Name }) {
+			continue
+		}
+		if u.Optional {
+			out = append(out, []string{"--no-block", "stop", u.Name})
+		} else {
+			out = append(out, []string{"stop", u.Name})
+		}
+	}
+	return out
+}
+
+// lastUnits returns the units of the previous call and remembers now. The list
+// is gone after a restart of the machine, like the units.
+func (s *System) lastUnits(now []render.Unit) []render.Unit {
 	const list = "/run/ngfw/units"
 	old, _ := os.ReadFile(list)
-	if err := errors.Join(os.MkdirAll(filepath.Dir(list), 0o755), store.Write(list, []byte(strings.Join(names, "\n")), 0o644)); err != nil {
+	if err := errors.Join(os.MkdirAll(filepath.Dir(list), 0o755), store.Write(list, []byte(listUnits(now)), 0o644)); err != nil {
 		slog.Warn("cannot remember the running units", "error", err)
 	}
-	return strings.Fields(string(old))
+	return parseUnits(string(old))
+}
+
+// A dash in front marks an optional unit.
+func listUnits(us []render.Unit) string {
+	var b strings.Builder
+	for _, u := range us {
+		if u.Optional {
+			b.WriteByte('-')
+		}
+		b.WriteString(u.Name + "\n")
+	}
+	return b.String()
+}
+
+func parseUnits(s string) []render.Unit {
+	var out []render.Unit
+	for _, n := range strings.Fields(s) {
+		name, optional := strings.CutPrefix(n, "-")
+		out = append(out, render.Unit{Name: name, Optional: optional})
+	}
+	return out
+}
+
+// Nft runs commands of nft as one transaction.
+func Nft(ctx context.Context, script string) error {
+	_, err := run(ctx, script, "nft", "-f", "-")
+	return err
 }

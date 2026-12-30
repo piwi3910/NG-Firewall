@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Config, samePath, useDraft, useEdit, useRights } from "./api";
+import { type Config, samePath, useCentral, useDraft, useEdit, useRights } from "./api";
 import { Editor, type Field, type Item } from "./form";
+import { scope } from "./scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 
 type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config];
@@ -19,32 +20,46 @@ export type CollectionProps = {
   fields: Field[];
   fresh: () => Item;
   empty: string;
+  /** The collection is a section of another page. */
+  part?: boolean;
   children?: ReactNode;
   /** The page already has another main button. */
   minor?: boolean;
 };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns, fields, fresh, empty, children, minor }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns, fields, fresh, empty, part, children, minor }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
+  const managed = useCentral().data?.managed ?? [];
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
   const items = (config[name] ?? []) as unknown as Item[];
   const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
   const move = (from: number, to: number) => change((l) => void l.splice(to, 0, ...l.splice(from, 1)));
+  const add = operate && (
+    <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
+      <Plus size={16} /> Add {noun}
+    </Button>
+  );
   const general = problems.filter((p) => p.path[0] === name && p.path.length === 1);
   return (
     <>
-      <PageHead title={title} about={about}>
-        {operate && (
-          <Button look={minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
-            <Plus size={16} /> Add {noun}
-          </Button>
-        )}
-      </PageHead>
+      {part ? (
+        <div className="mt-10 mb-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <p className="mt-1 max-w-2xl text-sm text-soft">{about}</p>
+          </div>
+          {add}
+        </div>
+      ) : (
+        <PageHead title={title} about={about}>
+          {add}
+        </PageHead>
+      )}
       <div className="mb-4 space-y-2 empty:hidden">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {general.map((p) => (
@@ -57,6 +72,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         <Table head={[...columns.map((c) => c.head), ""]} empty={empty}>
           {items.map((item, i) => {
             const key = String(item[keyField]);
+            const central = scope.kind !== "shared" && managed.some((p) => p.length === 2 && samePath(p, [name, key]));
             const own = problems.filter((p) => samePath(p.path, [name, key]));
             const touched = changes.some((c) => samePath(c.path, [name, key]));
             return (
@@ -64,6 +80,11 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                 {columns.map((c, j) => (
                   <Cell key={c.head}>
                     {c.cell(item, config)}
+                    {j === 0 && central && (
+                      <div className="mt-1.5">
+                        <Tag>from the central server</Tag>
+                      </div>
+                    )}
                     {j === 0 && touched && (
                       <div className="mt-1.5">
                         <Tag tone="warn">edited</Tag>
@@ -78,7 +99,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                   </Cell>
                 ))}
                 <Cell className="w-0 py-1">
-                  <div className={operate ? "flex justify-end" : "hidden"}>
+                  <div className={operate && !central ? "flex justify-end" : "hidden"}>
                     {ordered && (
                       <>
                         <IconButton label={`Move ${key} up`} disabled={i === 0 || edit.isPending} onClick={() => move(i, i - 1)}>

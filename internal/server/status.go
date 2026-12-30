@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -14,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -141,29 +139,8 @@ func counters(b []byte) (map[string]int64, error) {
 }
 
 func (s *Server) GetLeases(context.Context, api.GetLeasesRequestObject) (api.GetLeasesResponseObject, error) {
-	out := api.GetLeases200JSONResponse{}
-	f, err := os.Open(render.LeaseFile)
-	if err != nil {
-		return out, nil // no lease was given yet
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		w := strings.Fields(sc.Text())
-		if len(w) < 4 {
-			continue
-		}
-		exp, err := strconv.ParseInt(w[0], 10, 64)
-		if err != nil || net.ParseIP(w[2]).To4() == nil {
-			continue
-		}
-		l := api.Lease{Address: w[2], Mac: w[1], Expires: time.Unix(exp, 0)}
-		if w[3] != "*" {
-			l.Hostname = &w[3]
-		}
-		out = append(out, l)
-	}
-	return out, sc.Err()
+	l, err := leases()
+	return api.GetLeases200JSONResponse(l), err
 }
 
 func (s *Server) ClearConnections(ctx context.Context, _ api.ClearConnectionsRequestObject) (api.ClearConnectionsResponseObject, error) {

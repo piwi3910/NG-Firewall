@@ -82,8 +82,27 @@ var features = []func(v *checker){
 	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
+	(*checker).bastion,
+	(*checker).bonds,
+	(*checker).prefixes,
+	(*checker).shaping,
+	(*checker).dhcpExtras,
+	(*checker).dnsExtras,
+	(*checker).dynamicDns,
+	(*checker).multicast,
+	(*checker).alerts,
+	(*checker).ips,
+	(*checker).apps,
+	(*checker).containers,
 	(*checker).published,
 	(*checker).assistant,
+	(*checker).telemetry,
+	(*checker).vrfs,
+	(*checker).vrfNat,
+	(*checker).vrfServices,
+	(*checker).policyRoutes,
+	(*checker).routing,
+	(*checker).central,
 }
 
 // Validate lists everything that prevents c from being committed.
@@ -112,7 +131,7 @@ func Validate(c Config) []api.Problem {
 	v.services(svcs)
 	v.policies(zones, addrs, svcs)
 	v.nat(zones, addrs)
-	v.routes(ifaces, addrs)
+	v.staticRoutes("", c.Routes, addrs, at("routes"))
 	v.dhcp(ifaces)
 	v.dnsAndNtp()
 	for _, f := range features {
@@ -173,14 +192,19 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		prefix netip.Prefix
 	}
 	var nets []network
+	vrfOf := VrfOf(v.c)
 	for _, i := range v.c.Interfaces {
 		p := func(f string) []string { return at("interfaces", i.Name, f) }
+		if slices.Contains([]string{"gre0", "gretap0", "erspan0", "tunl0", "sit0", "ip6gre0", "ip6tnl0", "ip_vti0", "ip6_vti0"}, i.Name) {
+			// These exist as soon as the first tunnel does, and cannot be set up.
+			v.add(at("interfaces", i.Name), "Linux uses the name %q itself. Choose another one, such as %s1", i.Name, strings.TrimSuffix(i.Name, "0"))
+		}
 		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {
 			v.add(at("interfaces", i.Name), "%q is reserved", i.Name)
 		}
 		switch i.Mode {
 		case api.InterfaceModeStatic:
-			if len(List(i.Addresses)) == 0 && i.Type != api.InterfaceTypePppoe {
+			if len(List(i.Addresses)) == 0 && i.Type != api.InterfaceTypePppoe && Str(i.PrefixFrom) == "" {
 				v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
 			}
 		case api.InterfaceModeDhcp, api.InterfaceModeNone:
@@ -196,10 +220,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		needParent := i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypePppoe
 		if needParent {
 			ref(v, ifaces, "parent interface", Str(i.Parent), p("parent"))
-			if ifaces[Str(i.Parent)].Type == api.InterfaceTypePppoe {
-				v.add(p("parent"), "A PPPoE interface cannot carry other interfaces")
-			} else if Tunnel(ifaces[Str(i.Parent)].Type) || ifaces[Str(i.Parent)].Type == api.InterfaceTypeCloudflared {
-				v.add(p("parent"), "A VPN tunnel cannot carry other interfaces")
+			if x, ok := ifaces[Str(i.Parent)]; ok && !CarriesEthernet(x.Type) {
+				v.add(p("parent"), "%s carries only IP, not other interfaces", x.Name)
 			}
 		} else if Str(i.Parent) != "" {
 			v.add(p("parent"), "Only VLAN and PPPoE interfaces have a parent")
@@ -207,14 +229,15 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if i.Type != api.InterfaceTypeVlan && i.VlanId != nil {
 			v.add(p("vlanId"), "Only VLAN interfaces have a VLAN number")
 		}
-		if i.Type != api.InterfaceTypeBridge && len(List(i.Members)) > 0 {
-			v.add(p("members"), "Only bridges have members")
+		if i.Type != api.InterfaceTypeBridge && i.Type != api.InterfaceTypeBond && len(List(i.Members)) > 0 {
+			v.add(p("members"), "Only bridges and bonds have members")
 		}
 		if i.Type != api.InterfaceTypePppoe && (Str(i.Username) != "" || Str(i.Password) != "") {
 			v.add(p("username"), "Only PPPoE interfaces have a user name and password")
 		}
+		v.tunnel(i)
 		switch i.Type {
-		case api.InterfaceTypeEthernet:
+		case api.InterfaceTypeEthernet, api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp:
 		case api.InterfaceTypeVlan:
 			if id := Int(i.VlanId); id < 1 || id > 4094 {
 				v.add(p("vlanId"), "The VLAN number must be between 1 and 4094")
@@ -225,7 +248,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				vlans[k] = i.Name
 			}
-		case api.InterfaceTypeBridge:
+		case api.InterfaceTypeBridge, api.InterfaceTypeBond:
 			refs(v, ifaces, "interface", List(i.Members), p("members"))
 			for _, m := range List(i.Members) {
 				if other, dup := bridgeOf[m]; dup && other != i.Name {
@@ -233,11 +256,13 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				}
 				bridgeOf[m] = i.Name
 				if mi, ok := ifaces[m]; ok {
-					if mi.Type == api.InterfaceTypePppoe || mi.Type == api.InterfaceTypeBridge || Tunnel(mi.Type) || mi.Type == api.InterfaceTypeCloudflared {
-						v.add(p("members"), "%s cannot be a bridge member", m)
+					if !CarriesEthernet(mi.Type) || mi.Type == api.InterfaceTypeBridge {
+						v.add(p("members"), "%s cannot be a member", m)
+					} else if i.Type == api.InterfaceTypeBond && mi.Type != api.InterfaceTypeEthernet {
+						v.add(p("members"), "%s is not a physical port", m)
 					}
 					if mi.Mode != api.InterfaceModeNone {
-						v.add(p("members"), "Set the mode of %s to none. The bridge holds the address", m)
+						v.add(p("members"), "Set the mode of %s to none. %s holds the address", m, i.Name)
 					}
 				}
 			}
@@ -273,7 +298,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				v.add(p("addresses"), "%s is the network or broadcast address of its network", a)
 			}
 			for _, n := range nets {
-				if n.prefix.Overlaps(pre) && n.iface != i.Name {
+				if n.prefix.Overlaps(pre) && n.iface != i.Name && vrfOf[n.iface] == vrfOf[i.Name] {
 					v.add(p("addresses"), "%s overlaps with %s on %s", a, n.prefix, n.iface)
 				}
 			}
@@ -334,7 +359,7 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 			}
 			zoneOf[i] = z.Name
 			if b := member[i]; b != "" {
-				v.add(at("zones", z.Name, "interfaces"), "%s is a member of %s. Put the bridge in the zone", i, b)
+				v.add(at("zones", z.Name, "interfaces"), "%s is a member of %s. Put %s in the zone", i, b, b)
 			}
 		}
 		if z.Access != nil {
@@ -342,7 +367,7 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 				switch a {
 				case api.ZoneAccessHttps, api.ZoneAccessSsh:
 					manageable = manageable || len(z.Interfaces) > 0
-				case api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp:
+				case api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp, api.ZoneAccessCentral:
 				default:
 					v.add(at("zones", z.Name, "access"), "%q is not a service of the firewall", a)
 				}
@@ -509,26 +534,19 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 	}
 }
 
-// GatewayInterface returns the static interface whose network holds gateway.
-func GatewayInterface(c Config, gateway netip.Addr) string {
-	for _, i := range c.Interfaces {
-		for _, a := range List(i.Addresses) {
-			if p, err := netip.ParsePrefix(a); err == nil && p.Contains(gateway) && p.Addr() != gateway {
-				return i.Name
-			}
-		}
-	}
-	return ""
-}
-
-func (v *checker) routes(ifaces map[string]api.Interface, addrs map[string]api.Address) {
-	for _, r := range v.c.Routes {
-		p := func(f string) []string { return at("routes", r.Destination, f) }
+// staticRoutes checks the routes of one VRF, or of the main table.
+func (v *checker) staticRoutes(vrf string, routes []api.Route, addrs map[string]api.Address, path []string) {
+	ifaces, _ := named(v)
+	vrfOf := VrfOf(v.c)
+	for _, r := range routes {
+		p := func(f ...string) []string { return slices.Concat(path, at(r.Destination), f) }
 		gw, err := netip.ParseAddr(r.Gateway)
 		if out := Str(r.Interface); out != "" {
 			ref(v, ifaces, "interface", out, p("interface"))
-			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) {
-				v.add(p("interface"), "Only a VPN tunnel can be used without a gateway")
+			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) && i.Type != api.InterfaceTypeGre && i.Type != api.InterfaceTypeIpip {
+				v.add(p("interface"), "Only a VPN, gre or ipip tunnel can be used without a gateway")
+			} else if ok && vrfOf[out] != vrf {
+				v.add(p("interface"), "%s uses another routing table", out)
 			} else if ok && i.Type == api.InterfaceTypeTailscale {
 				v.add(p("interface"), "Tailscale makes its own routes. Turn on accept-routes on %s instead", out)
 			}
@@ -537,15 +555,15 @@ func (v *checker) routes(ifaces map[string]api.Interface, addrs map[string]api.A
 			}
 		} else if err != nil || gw.Zone() != "" || gw.Is4In6() {
 			v.add(p("gateway"), "%q is not an IP address", r.Gateway)
-		} else if GatewayInterface(v.c, gw) == "" {
+		} else if GatewayInterfaceIn(v.c, vrf, gw) == "" {
 			v.add(p("gateway"), "%s is not in the network of an interface with a static address", gw)
 		}
 		if _, isObject := addrs[r.Destination]; !isObject {
 			dst, err := netip.ParsePrefix(r.Destination)
 			if err != nil || dst.Addr().Is4In6() {
-				v.add(at("routes", r.Destination), "%q is neither a network nor an address object", r.Destination)
+				v.add(p(), "%q is neither a network nor an address object", r.Destination)
 			} else if dst != dst.Masked() {
-				v.add(at("routes", r.Destination), "Did you mean %s?", dst.Masked())
+				v.add(p(), "Did you mean %s?", dst.Masked())
 			} else if gw.IsValid() && dst.Addr().Is4() != gw.Is4() {
 				v.add(p("gateway"), "The network and the gateway must both be IPv4 or both IPv6")
 			}

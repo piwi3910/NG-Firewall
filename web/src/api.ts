@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
+import { scope } from "./scope";
 
 type Schemas = components["schemas"];
 export type Config = Schemas["Config"];
@@ -9,8 +10,17 @@ export type Problem = Schemas["Problem"];
 export type Change = Schemas["Change"];
 export type Policy = Schemas["Policy"];
 export type Version = Schemas["Version"];
+export type Event = Schemas["Event"];
+export type ModuleState = Schemas["ModuleState"];
 
-export const client = createClient<paths>({ baseUrl: "/api/v1" });
+/** The firewall that serves this page. Signing in and accounts are there. */
+export const home = createClient<paths>({ baseUrl: "/api/v1" });
+
+/** Where the API of the firewall is that the pages work on, for links and downloads. */
+export const base = scope.kind === "firewall" ? `/api/v1/central/firewalls/${encodeURIComponent(scope.name)}/api` : "/api/v1";
+
+/** The firewall that the pages work on. */
+export const client = scope.kind === "firewall" ? createClient<paths>({ baseUrl: base }) : home;
 
 export class ApiError extends Error {
   constructor(
@@ -40,7 +50,7 @@ export async function take<T>(request: Promise<Answer<T>>): Promise<T> {
 }
 
 export const useSession = () =>
-  useQuery({ queryKey: ["session"], queryFn: () => take(client.GET("/session")), retry: false, staleTime: Infinity });
+  useQuery({ queryKey: ["session"], queryFn: () => take(home.GET("/session")), retry: false, staleTime: Infinity });
 
 /** What the signed-in user may do. The firewall checks it again. */
 export function useRights() {
@@ -56,17 +66,56 @@ export const useInterfaces = () =>
 
 export const useHistory = () => useQuery({ queryKey: ["history"], queryFn: () => take(client.GET("/config/history")) });
 
-export const useDraft = () =>
+/** The draft of the firewall, also while working on a shared configuration. */
+export const useWholeDraft = () =>
   useQuery({ queryKey: ["draft"], queryFn: () => take(client.GET("/config/draft")), refetchInterval: 15000 });
 
-/** Changes the draft. The change runs on a copy of the latest draft. */
+/** The other end of central management, or the firewalls this one manages. */
+export const useCentral = () => useQuery({ queryKey: ["central"], queryFn: () => take(client.GET("/status/central")), refetchInterval: 5000 });
+
+/** What the pages edit: the draft, or the shared configuration in it. */
+export function useDraft() {
+  const whole = useWholeDraft();
+  const central = useCentral();
+  if (scope.kind !== "shared" || !whole.data) return whole;
+  const path = ["central", "shared", scope.name, "config"];
+  const inside = <T extends { path: string[] }>(list: T[]) => list.filter((x) => samePath(x.path, path) && x.path.length > path.length).map((x) => ({ ...x, path: x.path.slice(path.length) }));
+  const config = structuredClone(sharedConfig(whole.data.config, scope.name) ?? blank());
+  // Shared policies name zones that exist on the firewalls.
+  const zones = new Set([...whole.data.config.zones.map((z) => z.name), ...(central.data?.firewalls ?? []).flatMap((f) => f.zones ?? [])]);
+  for (const p of config.policies) [p.from, p.to].forEach((z) => z && z !== "firewall" && zones.add(z));
+  config.zones = [...zones].sort().map((name) => ({ name, interfaces: [] }));
+  return { ...whole, data: { ...whole.data, config, changes: inside(whole.data.changes), problems: inside(whole.data.problems) } };
+}
+
+const sharedConfig = (c: Config, name: string) => c.central?.shared?.find((s) => s.name === name)?.config;
+
+const blank = (): Config => ({
+  system: { hostname: "" }, interfaces: [], zones: [], addresses: [], services: [], policies: [], sourceNat: [], destinationNat: [], routes: [], dhcp: [],
+  dns: { forwarders: [] }, ntp: { servers: [] }, users: [], groups: [], devices: [], signIn: {},
+});
+
+/** Changes what the pages edit. The change runs on a copy of the latest draft. */
 export function useEdit() {
+  return useEditWith((config, change: (config: Config) => void) => {
+    if (scope.kind !== "shared") return change(config);
+    const { name } = scope;
+    const s = config.central?.shared?.find((x) => x.name === name);
+    if (!s) throw new ApiError("Somebody deleted this shared configuration.", 0);
+    change((s.config ??= blank()));
+  });
+}
+
+/** Changes the draft of the firewall itself. */
+export const useEditWhole = () => useEditWith((config, change: (config: Config) => void) => change(config));
+
+function useEditWith(apply: (config: Config, change: (config: Config) => void) => void) {
   const cache = useQueryClient();
   return useMutation({
     mutationFn: async (change: (config: Config) => void) => {
       const now = cache.getQueryData<Draft>(["draft"]) ?? (await take(client.GET("/config/draft")));
       const config = structuredClone(now.config);
-      change(config);
+      apply(config, change);
       return take(client.PUT("/config/draft", { body: { revision: now.revision, config } }));
     },
     onSuccess: (draft) => cache.setQueryData(["draft"], draft),

@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -26,6 +27,7 @@ var version = "development"
 func main() {
 	remote := flag.String("connect", "", "address of a firewall to manage over the network")
 	user := flag.String("user", "admin", "user name, with -connect. Set NGFW_TOKEN to use an API token instead")
+	firewall := flag.String("firewall", "", "name of a firewall that this one manages, to work on that one")
 	insecure := flag.Bool("insecure", false, "accept any certificate, with -connect")
 	socket := flag.String("socket", "/run/ngfw/api.sock", "local socket of the firewall service")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -38,7 +40,7 @@ func main() {
 		fmt.Println(version)
 		return
 	}
-	if err := run(*remote, *user, *socket, *insecure, flag.Args()); err != nil {
+	if err := run(*remote, *user, *socket, *firewall, *insecure, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -56,19 +58,23 @@ func askPassword(prompt string) (string, error) {
 	return string(b), err
 }
 
-func connect(ctx context.Context, remote, user, socket string, insecure bool) (*api.Client, error) {
+func connect(ctx context.Context, remote, user, socket, firewall string, insecure bool) (*api.Client, error) {
+	path := "/api/v1"
+	if firewall != "" {
+		path += "/central/firewalls/" + url.PathEscape(firewall) + "/api"
+	}
 	if remote == "" {
 		tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return new(net.Dialer).DialContext(ctx, "unix", socket)
 		}}
-		return api.NewClient("http://ngfw/api/v1", api.WithHTTPClient(&http.Client{Transport: tr}))
+		return api.NewClient("http://ngfw"+path, api.WithHTTPClient(&http.Client{Transport: tr}))
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: insecure}
 	hc := &http.Client{Transport: tr}
 	base := "https://" + remote + "/api/v1"
 	with := func(token string) (*api.Client, error) {
-		return api.NewClient(base, api.WithHTTPClient(hc), api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {
+		return api.NewClient("https://"+remote+path, api.WithHTTPClient(hc), api.WithRequestEditorFn(func(_ context.Context, r *http.Request) error {
 			r.Header.Set("Authorization", "Bearer "+token)
 			return nil
 		}))
@@ -118,9 +124,9 @@ func connect(ctx context.Context, remote, user, socket string, insecure bool) (*
 	}
 }
 
-func run(remote, user, socket string, insecure bool, args []string) error {
+func run(remote, user, socket, firewall string, insecure bool, args []string) error {
 	ctx := context.Background()
-	client, err := connect(ctx, remote, user, socket, insecure)
+	client, err := connect(ctx, remote, user, socket, firewall, insecure)
 	if err != nil {
 		return err
 	}
@@ -148,7 +154,10 @@ func run(remote, user, socket string, insecure bool, args []string) error {
 		}
 		return sc.Err()
 	}
-	host := remote
+	host := firewall
+	if host == "" {
+		host = remote
+	}
 	if host == "" {
 		host, _ = os.Hostname()
 	}
