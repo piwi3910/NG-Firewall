@@ -113,9 +113,9 @@ func frrConfig(c model.Config, contents objects.Contents) string {
 		}
 	}
 	for _, i := range c.Interfaces {
-		if l := f.ifaces[i.Name]; len(l) > 0 {
-			f.line("interface %s\n %s\nexit", i.Name, strings.Join(l, "\n "))
-		}
+		// Also without settings. For an interface that is not in the file, the
+		// reload would try to delete it, fail and leave its old settings.
+		f.line("%s\nexit", strings.Join(append([]string{"interface " + i.Name}, f.ifaces[i.Name]...), "\n "))
 	}
 	return f.String()
 }
