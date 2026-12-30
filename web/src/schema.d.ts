@@ -769,6 +769,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firewalls of the cluster, and which of them does what */
+        get: operations["getClusterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make this firewall the first member of a cluster
+         * @description Works at once, without a commit. The firewall keeps its configuration.
+         */
+        post: operations["createCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a code with which a second firewall joins the cluster
+         * @description The code works once, for one hour, and only through the cable between the two.
+         */
+        post: operations["inviteMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a cluster
+         * @description Works at once, without a commit. The configuration of the cluster replaces the one of this
+         *     firewall, which stays in the history. Both must have network ports with the same names.
+         */
+        post: operations["joinCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the cluster on this firewall
+         * @description For the last member, or for one that was removed. A removed one has the same addresses as the
+         *     cluster from then on, so disconnect it or change them first.
+         */
+        post: operations["leaveCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/members/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member from the cluster
+         * @description Works at once, without a commit. The other member takes over its work first.
+         */
+        delete: operations["removeMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster/members/{name}/standby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take all work away from a member, or let it work again
+         * @description For an update or repair. It ends when the member restarts. A member on standby still takes
+         *     over when the other one fails.
+         */
+        put: operations["setStandby"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/bastion": {
         parameters: {
             query?: never;
@@ -2537,6 +2677,90 @@ export interface components {
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
             central?: components["schemas"]["Central"];
+            cluster?: components["schemas"]["Cluster"];
+        };
+        /**
+         * @description Two firewalls that act as one. Both have this same configuration, and each address of the
+         *     interfaces is on one of them at a time
+         */
+        Cluster: {
+            /** @description Network port with a cable to the other member. Use it for nothing else */
+            link?: string;
+            /**
+             * Format: password
+             * @description With this the members recognise each other. The cluster makes it
+             */
+            secret?: string;
+            /**
+             * @description Whether a member takes its work back after it returns. Empty means that it does when both members
+             *     have work of their own (active/active), and otherwise does not (active/backup)
+             */
+            failback?: boolean;
+            /** @description The firewalls. The first one does all work that is not given to the other. Add the second one with the invite command or in the web interface */
+            members?: components["schemas"]["ClusterMember"][];
+        };
+        ClusterMember: {
+            name: components["schemas"]["Name"];
+            /** @description Fingerprint that the firewall proves to have. Set when it joins */
+            key?: string;
+            /** @description Interfaces that this member serves while both work, for active/active. Everything else belongs to the first member */
+            interfaces?: string[];
+            /**
+             * @description Single addresses that this member has while both work, such as 203.0.113.3/24. They must be on an
+             *     interface. With a public address for each member, both use the same internet line
+             */
+            addresses?: string[];
+        };
+        ClusterCreate: {
+            /** @description Name for this firewall in the cluster */
+            name: string;
+            /** @description Network port with the cable to the other firewall */
+            link: string;
+        };
+        ClusterInvitation: {
+            /** @description Name for the second firewall. With the name of a member */
+            name: string;
+        };
+        ClusterCode: {
+            /** @description Works once */
+            code: string;
+            /** Format: date-time */
+            expires: string;
+        };
+        ClusterJoin: {
+            /** @description The code that the first firewall made */
+            code: string;
+        };
+        ClusterStandby: {
+            standby: boolean;
+        };
+        ClusterStatus: {
+            /** @description Name of the member that answers. Missing when there is no cluster or when it was removed from it */
+            self?: string;
+            /** @description This firewall was removed from the cluster and has no addresses */
+            removed?: boolean;
+            /** @description What keeps the cluster from working */
+            problem?: string;
+            members: components["schemas"]["ClusterMemberStatus"][];
+        };
+        ClusterMemberStatus: {
+            name: string;
+            online: boolean;
+            /** Format: date-time */
+            lastContact?: string;
+            softwareVersion?: string;
+            /** @description Has the configuration of the cluster */
+            inSync: boolean;
+            /** @description Why it does not have it */
+            refused?: string;
+            /** @description Why its configuration is not fully in force */
+            fault?: string;
+            /** @description An administrator took its work away */
+            standby: boolean;
+            /** @description Interfaces and single addresses that it serves now */
+            active: string[];
+            /** @description Network ports without a connection */
+            failedPorts: string[];
         };
         /** @description Central management. A server gives shared configurations to other firewalls, a client follows a server */
         Central: {
@@ -5592,6 +5816,163 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CentralPreview"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getClusterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterCreate"];
+            };
+        };
+        responses: {
+            /** @description Made */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    inviteMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterInvitation"];
+            };
+        };
+        responses: {
+            /** @description The code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterCode"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    joinCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterJoin"];
+            };
+        };
+        responses: {
+            /** @description Joined */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    leaveCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setStandby: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterStandby"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

@@ -22,6 +22,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
@@ -61,6 +62,8 @@ type Server struct {
 	Sdwan *sdwan.Manager
 	// Central follows a central server, or is one.
 	Central *central.Manager
+	// Cluster works with a second firewall.
+	Cluster *cluster.Manager
 	// Bastion lets users reach servers with SSH.
 	Bastion *broker.Broker
 	// Traffic is the log of decisions and alerts.

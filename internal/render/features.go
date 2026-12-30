@@ -15,6 +15,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	dnsFilter,
 	identify,
 	platform,
+	cluster,
 	snmp,
 }
 
@@ -26,6 +27,7 @@ var inputRules = []func(c model.Config) []string{
 	multicastRules,
 	vpnInput, tunnelInput, routingInput, overlayInput,
 	dnsFilterInput,
+	clusterInput,
 }
 
 // dstnatRules give nftables rules that send traffic to a service on the

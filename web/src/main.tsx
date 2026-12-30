@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, Workflow, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, Workflow, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -13,6 +13,7 @@ import { Assistant, AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
+import { Cluster } from "./pages/cluster";
 import { Bastion } from "./pages/bastion";
 import { Alerts } from "./pages/alerts";
 import { DnsFilter } from "./pages/dnsfilter";
@@ -84,6 +85,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
+  { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster /> },
   { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];

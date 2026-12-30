@@ -70,6 +70,27 @@ func TunnelMTU(c model.Config, i api.Interface) int {
 	return 1420
 }
 
+// Without takes the VPN of an interface away, because another member of the
+// cluster runs it. A WireGuard interface stays, but talks to nobody.
+func (r *Rendered) Without(name string) {
+	if f, ok := r.Files[WireguardFile(name)]; ok {
+		f.Content, _, _ = strings.Cut(f.Content, "\n[Peer]")
+		r.Files[WireguardFile(name)] = f
+	}
+	if !slices.Contains(r.VPN.IPsec, name) {
+		return
+	}
+	delete(r.Files, IPsecFile(name))
+	r.VPN.IPsec = slices.DeleteFunc(slices.Clone(r.VPN.IPsec), func(n string) bool { return n == name })
+	if r.VPN.Users == name {
+		delete(r.Files, IPsecClients)
+		r.VPN.Users, r.VPN.Clients = "", map[string]string{}
+	}
+	if len(r.VPN.IPsec) == 0 {
+		r.Units = slices.DeleteFunc(r.Units, func(u Unit) bool { return u.Name == IPsecUnit })
+	}
+}
+
 func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 	r.VPN.Clients = map[string]string{}
 	for _, i := range c.Interfaces {
@@ -83,12 +104,12 @@ func vpn(r *Rendered, c model.Config, _ objects.Contents) {
 			r.Files[CloudflaredDNS] = File{Content: header + "nameserver " + own.Addr().String() + "\n", Mode: 0o644}
 			r.Files[CloudflaredEnv] = File{Content: fmt.Sprintf("%sINTERFACE=%s\nOWN=%s\nPROGRAM=%s\nSTATE=%s:%d\n", header, i.Name, own, program, program.Addr(), CloudflaredPort), Mode: 0o644}
 			r.Units = append(r.Units,
-				Unit{Name: CloudflaredNet, Files: []string{CloudflaredEnv}},
-				Unit{Name: CloudflaredUnit, Files: []string{CloudflaredToken, CloudflaredDNS, CloudflaredEnv}})
+				Unit{Name: CloudflaredNet, Files: []string{CloudflaredEnv}, Interface: i.Name},
+				Unit{Name: CloudflaredUnit, Files: []string{CloudflaredToken, CloudflaredDNS, CloudflaredEnv}, Interface: i.Name})
 		case i.Type == api.InterfaceTypeTailscale:
 			r.Files[TailscaleFile] = File{Content: tailscale(c, i), Mode: 0o600}
 			r.Files[TailscaleEnv] = File{Content: fmt.Sprintf("%sINTERFACE=%s\nPORT=%d\n", header, i.Name, model.TailscalePort), Mode: 0o644}
-			r.Units = append(r.Units, Unit{Name: TailscaleUnit, Files: []string{TailscaleFile, TailscaleEnv}})
+			r.Units = append(r.Units, Unit{Name: TailscaleUnit, Files: []string{TailscaleFile, TailscaleEnv}, Interface: i.Name})
 		case i.Type == api.InterfaceTypeWireguard:
 			r.VPN.Wireguard = append(r.VPN.Wireguard, i.Name)
 			r.Files[WireguardFile(i.Name)] = File{Content: wireguard(c, i), Mode: 0o600}

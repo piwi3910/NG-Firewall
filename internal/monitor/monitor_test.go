@@ -150,3 +150,32 @@ func TestChangingAMonitorThatIsDownReturnsTheRoute(t *testing.T) {
 		}
 	})
 }
+
+func TestTheOtherMemberOfAClusterTests(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var got []events.Event
+		events.Subscribe(func(e events.Event) { got = append(got, e) })
+		var here atomic.Bool
+		var routes, tests atomic.Int32
+		m := New(false)
+		m.Active = func(string) bool { return here.Load() }
+		m.test = func(context.Context, api.Monitor) error { tests.Add(1); return errors.New("no answer") }
+		m.Running(config())
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go m.Run(ctx, nil, func() { routes.Add(1) })
+		time.Sleep(time.Minute)
+		m.Adopt(map[string]bool{"isp": true, "unknown": true})
+		m.Adopt(map[string]bool{"isp": true})
+		if !m.Down("isp") || tests.Load() != 0 || routes.Load() != 1 || len(got) != 0 || len(m.Results()) != 0 {
+			t.Errorf("down %v, %d tests, %d changes of routes, events %v", m.Down("isp"), tests.Load(), routes.Load(), got)
+		}
+		// This firewall takes over and goes on with what it was told.
+		here.Store(true)
+		time.Sleep(time.Minute)
+		m.Adopt(map[string]bool{"isp": false})
+		if !m.Down("isp") || tests.Load() == 0 || routes.Load() != 1 || !m.Results()["isp"] {
+			t.Errorf("down %v after %d tests", m.Down("isp"), tests.Load())
+		}
+	})
+}

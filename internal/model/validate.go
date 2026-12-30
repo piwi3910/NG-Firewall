@@ -107,6 +107,7 @@ var features = []func(v *checker){
 	(*checker).sdwan,
 	(*checker).routing,
 	(*checker).central,
+	(*checker).cluster,
 	(*checker).threats,
 	(*checker).updates,
 }
@@ -207,6 +208,9 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		}
 		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {
 			v.add(at("interfaces", i.Name), "%q is reserved", i.Name)
+		}
+		if strings.HasPrefix(i.Name, ClusterDevice) {
+			v.add(at("interfaces", i.Name), "Names that start with %s are for clusters. Choose another", ClusterDevice)
 		}
 		switch i.Mode {
 		case api.InterfaceModeStatic:

@@ -129,6 +129,9 @@ type Manager struct {
 	dir      string
 	issuer   Issuer
 	onChange func()
+	// Active says whether this firewall requests certificates. In a cluster only
+	// one member does. Nil means yes.
+	Active func() bool
 
 	mu    sync.Mutex
 	items map[string]*item // by name
@@ -243,6 +246,15 @@ func (m *Manager) Running(c model.Config) {
 	m.poke()
 }
 
+// Reload reads all certificates again, after another program wrote them.
+func (m *Manager) Reload(c model.Config) {
+	m.mu.Lock()
+	clear(m.items)
+	m.mu.Unlock()
+	m.Running(c)
+	m.onChange()
+}
+
 func (m *Manager) setWeb() {
 	if i := m.items[m.webName]; i != nil && !i.standIn() {
 		m.web.Store(i.pair)
@@ -257,6 +269,9 @@ func (m *Manager) poke() {
 	default:
 	}
 }
+
+// Wake makes Run look at Active again.
+func (m *Manager) Wake() { m.poke() }
 
 // Web returns the certificate chosen for the web interface, or nil while
 // there is none from an authority.
@@ -341,6 +356,9 @@ func (m *Manager) nextDue() (*item, Request, time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	next := time.Hour
+	if m.Active != nil && !m.Active() {
+		return nil, Request{}, time.Minute
+	}
 	for _, i := range m.items {
 		d := max(time.Until(i.due()), time.Until(m.start))
 		if d <= 0 {
@@ -398,6 +416,9 @@ func (m *Manager) request(ctx context.Context, i *item, r Request) {
 // askAuthority finds certificates that the authority wants replaced early,
 // such as after a mistake on its side.
 func (m *Manager) askAuthority(ctx context.Context) {
+	if m.Active != nil && !m.Active() {
+		return
+	}
 	type question struct {
 		item *item
 		req  Request

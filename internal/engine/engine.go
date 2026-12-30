@@ -212,11 +212,18 @@ func (e *Engine) saveDraft(c model.Config) error {
 }
 
 func (e *Engine) render(c model.Config) render.Rendered {
-	r := render.Render(e.routed(c), e.resolve(c))
-	e.addVPNCertificate(c, &r)
+	contents, here := e.resolve(c), e.place(c)
+	r := render.Render(e.routed(here), contents)
+	e.addVPNCertificate(here, &r)
+	if model.Clustered(c) {
+		r.Files[render.ClusterFile] = render.ClusterPlanFile(e.routed(c), contents)
+	}
 	for _, f := range e.follow {
 		if s, ok := f.(Steerer); ok {
-			*r.Steering = s.Steering(c)
+			*r.Steering = s.Steering(here)
+		}
+		if p, ok := f.(Placer); ok {
+			p.Placed(c, &r)
 		}
 	}
 	return r
@@ -225,6 +232,49 @@ func (e *Engine) render(c model.Config) render.Rendered {
 // Steerer is a Follower that chooses between the lines of SD-WAN.
 type Steerer interface {
 	Steering(c model.Config) render.Steering
+}
+
+func (e *Engine) place(c model.Config) model.Config {
+	for _, f := range e.follow {
+		if p, ok := f.(Placer); ok {
+			c = p.Place(c)
+		}
+	}
+	return c
+}
+
+// Here returns the running configuration without what the other member of a
+// cluster does now.
+func (e *Engine) Here() model.Config {
+	return e.place(e.View())
+}
+
+// Units names the units that run here.
+func (e *Engine) Units() []string {
+	c := e.View()
+	r := render.Render(e.place(c), objects.Contents{})
+	for _, f := range e.follow {
+		if p, ok := f.(Placer); ok {
+			p.Placed(c, &r)
+		}
+	}
+	var out []string
+	for _, u := range r.Units {
+		out = append(out, u.Name)
+	}
+	return out
+}
+
+// Local is a Follower that gets the configuration as Here returns it, also when
+// work moves between the members of a cluster.
+type Local interface{ Local() }
+
+// Placer is a Follower that knows what this firewall does in a cluster.
+type Placer interface {
+	// Place returns c for this firewall. It must not change what c refers to.
+	Place(c model.Config) model.Config
+	// Placed takes away what the other member runs with the configuration c.
+	Placed(c model.Config, r *render.Rendered)
 }
 
 // DownJudge is a Follower that knows which monitors are down.
@@ -260,11 +310,17 @@ func (e *Engine) routed(c model.Config) model.Config {
 	return c
 }
 
-// RoutesChanged puts the gateways in force that the monitors call for.
+// RoutesChanged puts in force what a Follower decided, such as the gateways that
+// the monitors call for.
 func (e *Engine) RoutesChanged() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.setFault(e.sys.ApplyFiles(context.Background(), e.render(e.running.Config)))
+	for _, f := range e.follow {
+		if _, ok := f.(Local); ok {
+			f.Running(e.place(e.running.Config))
+		}
+	}
 }
 
 // check prepares and judges a configuration without changing what is in force.
@@ -280,7 +336,11 @@ func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) e
 // tell lets the followers know which configuration is in force now.
 func (e *Engine) tell() {
 	for _, f := range e.follow {
-		f.Running(e.running.Config)
+		c := e.running.Config
+		if _, ok := f.(Local); ok {
+			c = e.place(c)
+		}
+		f.Running(c)
 	}
 }
 
