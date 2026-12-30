@@ -1202,6 +1202,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Measurements in the text format of Prometheus
+         * @description Works with an API token. The role metrics allows this and nothing else.
+         */
+        get: operations["getMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether log servers, flow collectors and OpenTelemetry receive what is sent */
+        get: operations["getTelemetryStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apps": {
         parameters: {
             query?: never;
@@ -1590,6 +1627,30 @@ export interface components {
             hostname?: string;
             /** Format: date-time */
             expires: string;
+        };
+        TelemetryStatus: {
+            name: string;
+            /** @enum {string} */
+            type: "log-server" | "flow-collector" | "open-telemetry";
+            /**
+             * @description Waiting until there is something to send
+             * @enum {string}
+             */
+            state: "waiting" | "working" | "fault";
+            /**
+             * Format: int64
+             * @description Log entries, flow records or measurements sent since the start of the firewall or the last change of this destination
+             */
+            sent: number;
+            /**
+             * Format: int64
+             * @description Not sent because the destination was away for too long or refused them
+             */
+            lost: number;
+            /** Format: date-time */
+            lastSent?: string;
+            /** @description Why sending fails now */
+            error?: string;
         };
         AppCatalog: {
             categories: components["schemas"]["AppCategory"][];
@@ -2006,6 +2067,7 @@ export interface components {
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
             signIn: components["schemas"]["SignIn"];
+            telemetry?: components["schemas"]["Telemetry"];
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
@@ -2227,11 +2289,11 @@ export interface components {
         };
         /**
          * @description What a user may do. admin does everything, operator does everything except users, sign-in and
-         *     the SSH bastion, viewer only looks, updater only changes dynamic objects. Without a role a user cannot manage
-         *     the firewall
+         *     the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
+         *     the measurements. Without a role a user cannot manage the firewall
          * @enum {string}
          */
-        Role: "admin" | "operator" | "viewer" | "updater";
+        Role: "admin" | "operator" | "viewer" | "updater" | "metrics";
         User: {
             /** @description Name to sign in with. Letters, digits, dot, dash, underscore and @ */
             name: string;
@@ -3487,6 +3549,108 @@ export interface components {
             backup?: boolean;
             /** @description Send it no traffic */
             disabled?: boolean;
+        };
+        /** @description Send logs, measurements and flow records to monitoring tools, and answer SNMP */
+        Telemetry: {
+            /** @description Syslog servers that get log entries */
+            logServers?: components["schemas"]["LogServer"][];
+            /** @description Programs that analyse traffic from IPFIX flow records */
+            flowCollectors?: components["schemas"]["FlowCollector"][];
+            openTelemetry?: components["schemas"]["OpenTelemetry"];
+            snmp?: components["schemas"]["Snmp"];
+        };
+        /** @enum {string} */
+        LogKind: "policy" | "ips" | "system" | "audit" | "connection";
+        LogServer: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Send nothing */
+            disabled?: boolean;
+            /**
+             * @description Host name or address of the server
+             * @default
+             */
+            host: string;
+            /**
+             * @description Only tls hides the log from others on the way
+             * @default tls
+             * @enum {string}
+             */
+            protocol: "tls" | "tcp" | "udp";
+            /** @description Empty means 6514 for tls, 601 for tcp and 514 for udp */
+            port?: number;
+            /** @description Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
+            certificate?: string;
+            /** @description What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
+            kinds?: components["schemas"]["LogKind"][];
+        };
+        FlowCollector: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Send nothing */
+            disabled?: boolean;
+            /**
+             * @description Host name or address of the collector
+             * @default
+             */
+            host: string;
+            /** @description UDP port. Empty means 4739 */
+            port?: number;
+        };
+        /** @description Send measurements and logs to an OpenTelemetry collector or a cloud service */
+        OpenTelemetry: {
+            /** @description Send */
+            enabled?: boolean;
+            /** @description Address for OTLP over HTTP without /v1/metrics, such as https://collector.example.com:4318 */
+            url?: string;
+            /**
+             * Format: password
+             * @description Value of the Authorization header, such as Bearer and a key
+             */
+            authorization?: string;
+            /** @description Certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
+            certificate?: string;
+            /** @description Time between measurements in seconds. Empty means 60 */
+            intervalSeconds?: number;
+            /** @description Do not send measurements */
+            noMetrics?: boolean;
+            /** @description Kinds of log entries to send. Empty means none */
+            logs?: components["schemas"]["LogKind"][];
+        };
+        /** @description Answer monitoring programs over SNMP. They can only read */
+        Snmp: {
+            /** @description Answer SNMP */
+            enabled?: boolean;
+            /** @description Zones that may ask */
+            zones?: string[];
+            /** @description Address objects that may ask. Empty means everyone in these zones */
+            sources?: string[];
+            /** @description Users of SNMP version 3, which encrypts */
+            users?: components["schemas"]["SnmpUser"][];
+            /**
+             * Format: password
+             * @description Password for SNMP version 2c. It travels unencrypted, so use version 3 users where you can. Empty turns version 2c off
+             */
+            community?: string;
+            /** @description Where this firewall is */
+            location?: string;
+            /** @description Who looks after it */
+            contact?: string;
+        };
+        SnmpUser: {
+            name: components["schemas"]["Name"];
+            /**
+             * Format: password
+             * @description Password for authentication with SHA-256, at least 8 characters
+             */
+            password?: string;
+            /**
+             * Format: password
+             * @description Password for encryption with AES-128. Empty means the same password
+             */
+            encryptionPassword?: string;
         };
     };
     responses: {
@@ -5157,6 +5321,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Event"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measurements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTelemetryStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Destinations in use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryStatus"][];
                 };
             };
             default: components["responses"]["Error"];

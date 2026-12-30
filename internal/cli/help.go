@@ -32,6 +32,7 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),

@@ -481,7 +481,7 @@ func (n *nft) verdict(p api.Policy) string {
 		end, allowed = n.decided(p), appAllowed
 	}
 	mode := model.PolicyIps(n.c, p)
-	if model.Bool(p.Log) || mode != "" {
+	if model.Bool(p.Log) || mode != "" || model.FollowsConnections(n.c) {
 		v += logTo(model.Bool(p.Log), p.Name, api.EventAction(p.Action)) + " "
 	}
 	if mode != "" {
