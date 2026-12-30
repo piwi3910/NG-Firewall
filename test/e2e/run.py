@@ -822,6 +822,25 @@ def t_ips():
     wait(lambda: not get(seven, "/attack"), "attacks to be stopped again", 20)
     assert get(seven, "/")
 
+    # Together with the apps, the engine first sees a connection at its first data.
+    def apps(c):
+        c["system"]["identifyApps"] = True
+        named(c["policies"], "stop")["apps"] = ["web"]
+    commit(apps)
+    p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+    wait(lambda: get(seven, "/", 1), "the classifier")
+    last = log()[0]["id"]
+    assert get(eight, "/") and get(eight, "/attack")
+    assert not get(seven, "/attack"), "with apps, the attack got through"
+    parts = f"import socket,time\ns=socket.create_connection(('{seven}',8088),3); s.settimeout(3)\ntry:\n for p in ('GET /att','ack HTTP/1.1\\r\\nHost: x\\r\\n\\r\\n'): s.sendall(p.encode()); time.sleep(0.3)\n print(s.recv(99))\nexcept OSError: print('dead')"
+    assert sh(f"{sys.executable} -c {shlex.quote(parts)}", "lan").stdout.strip() == "dead", "an attack in two parts got through"
+    wait(lambda: {(e.get("policy"), e["action"], e.get("app")) for e in log(kind="ips", after=last)} == {("stop", "block", "web"), ("look", "alert", "web")}, "alerts with their app")
+    def no_apps(c):
+        del c["system"]["identifyApps"], named(c["policies"], "stop")["apps"]
+    commit(no_apps)
+    p.terminate()
+    assert get(seven, "/") and not get(seven, "/attack")
+
     # Alerts still arrive after the control service started again.
     global fwd
     fwd.terminate(); fwd.wait()

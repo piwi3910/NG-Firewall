@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -96,6 +97,38 @@ func (n *nft) identify(decide []string) {
 	n.line("    ct direction reply accept")
 	n.line("    meta mark set meta mark or 0x%08x goto app_known", classify.Number(n.catalog(), apps.Unknown))
 	n.line("  }")
+}
+
+// inspectWaiting shows the engines what passes before the app is known. They
+// have to see a connection from its start: an engine that first meets it at a
+// request does not match that request, and a request in two parts would hide.
+// Which policy will decide is not known yet, so this looks at the zones.
+func (n *nft) inspectWaiting(zones map[string]api.Zone, modes []api.IpsMode) {
+	for i, m := range modes {
+		var ways []string
+		for _, p := range n.c.Policies {
+			if model.Bool(p.Disabled) || p.To == model.Firewall || model.PolicyIps(n.c, p) != m {
+				continue
+			}
+			for _, a := range zones[p.From].Interfaces {
+				for _, b := range zones[p.To].Interfaces {
+					for _, w := range []string{fmt.Sprintf("%q . %q", a, b), fmt.Sprintf("%q . %q", b, a)} {
+						if !slices.Contains(ways, w) {
+							ways = append(ways, w)
+						}
+					}
+				}
+			}
+		}
+		if len(ways) == 0 {
+			continue
+		}
+		n.line("  chain waiting_%s {", m)
+		n.line("    type filter hook forward priority filter + %d; policy accept;", i+2)
+		// Without the engine this goes on. The policy decides about the rest.
+		n.line("    ct mark and 0x%08x == 0x%08x iifname . oifname { %s } queue flags bypass to %s", appMask, appWaiting, strings.Join(ways, ", "), queueRange(m, "-"))
+		n.line("  }")
+	}
 }
 
 func (n *nft) catalog() *apps.Catalog {

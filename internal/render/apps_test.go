@@ -57,6 +57,9 @@ func TestApps(t *testing.T) {
 	if strings.Contains(rules, "chain app_first") || strings.Contains(rules, "chain app_nothing") {
 		t.Error("a policy waits for the app without a reason")
 	}
+	if w := chain(rules, "waiting_block"); !strings.Contains(w, `iifname . oifname { "lan0" . "wan0", "wan0" . "lan0" } queue`) {
+		t.Errorf("the engine does not see connections from their start: %s", w)
+	}
 	c.System.IdentifyApps = model.Ptr(true)
 	all := Render(c, nil).Ruleset(nil)
 	if !strings.Contains(chain(all, "app_first"), "goto wait_for_app") {

@@ -377,6 +377,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("  }")
 	if identify {
 		n.identify(decide)
+		n.inspectWaiting(zones, modes)
 	}
 	n.inspect(modes)
 	n.policies(pairs)
