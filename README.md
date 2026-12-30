@@ -117,8 +117,8 @@ fw> confirm
   itself when nobody confirms it within 5 minutes.
 - **It cannot be talked into more.** Outsiders can write text into logs and host
   names to mislead it. So it has no function that changes something, and a proposal
-  about users, groups, devices, sign-in, secrets, webhooks or the assistant itself is
-  refused. A misled model can still propose something unwise, so read the changes.
+  about users, groups, devices, sign-in, secrets, webhooks, containers, telemetry, the
+  SSH bastion, central management or the assistant itself is refused. A misled model can still propose something unwise, so read the changes.
 - **What leaves the firewall:** your questions and the parts of the configuration,
   status and logs that it asks for, each listed in the conversation. That includes
   addresses and names. Stored passwords and keys are replaced first, and so is what

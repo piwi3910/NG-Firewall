@@ -91,7 +91,10 @@ type Manager struct {
 	engine *engine.Engine
 	// Sources are what the model can ask for by name. Set them before Run.
 	Sources map[string]Source
-	logs    func(ctx context.Context, q logQuery) ([]string, error)
+	// Decisions finds policy decisions and alerts of intrusion prevention with
+	// this text, newest first. Set it before Run.
+	Decisions func(text string, limit int) []api.Event
+	logs      func(ctx context.Context, q logQuery) ([]string, error)
 
 	// The engine calls Running while it is locked, so never call the engine
 	// while holding mu.
@@ -106,7 +109,8 @@ type Manager struct {
 
 // New returns a manager that keeps its counters in dir.
 func New(dir string) *Manager {
-	m := &Manager{path: filepath.Join(dir, "assistant.json"), wake: make(chan struct{}, 1), logs: journal}
+	m := &Manager{path: filepath.Join(dir, "assistant.json"), wake: make(chan struct{}, 1)}
+	m.logs = m.readLogs
 	if err := store.ReadJSON(m.path, &m.kept); err != nil {
 		m.kept = kept{}
 	}

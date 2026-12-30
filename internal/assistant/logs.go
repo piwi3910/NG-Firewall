@@ -3,11 +3,15 @@ package assistant
 import (
 	"bufio"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
 type logQuery struct {
@@ -38,6 +42,43 @@ func (q *logQuery) check() error {
 	return nil
 }
 
+// readLogs returns the newest lines that fit q, oldest first.
+func (m *Manager) readLogs(ctx context.Context, q logQuery) ([]string, error) {
+	if q.Source == "system" {
+		return journal(ctx, q)
+	}
+	if m.Decisions == nil {
+		return nil, errors.New("there is no traffic log")
+	}
+	return decisions(m.Decisions(q.Contains, 1000), q, time.Now())
+}
+
+func decisions(events []api.Event, q logQuery, now time.Time) ([]string, error) {
+	out := []string{}
+	for _, e := range events {
+		if len(out) == q.Lines || now.Sub(e.Time) > time.Duration(q.Minutes)*time.Minute {
+			break
+		}
+		if e.Kind == api.EventKindSystem {
+			continue // these are in the journal
+		}
+		b, err := json.Marshal(e)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, short(string(b)))
+	}
+	slices.Reverse(out)
+	return out, nil
+}
+
+func short(l string) string {
+	if len(l) > lineChars {
+		l = strings.ToValidUTF8(l[:lineChars], "") + "..."
+	}
+	return l
+}
+
 // journal reads the newest lines of the system journal that fit q, oldest
 // first.
 func journal(ctx context.Context, q logQuery) ([]string, error) {
@@ -45,9 +86,6 @@ func journal(ctx context.Context, q logQuery) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	args := []string{"--no-pager", "--quiet", "--reverse", "--output=short-iso", fmt.Sprintf("--since=-%dmin", q.Minutes)}
-	if q.Source == "traffic" {
-		args = append(args, "--dmesg", "--boot=all")
-	}
 	cmd := exec.CommandContext(ctx, "journalctl", args...)
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -69,13 +107,9 @@ func pick(sc *bufio.Scanner, q logQuery) []string {
 	out := []string{}
 	for sc.Scan() && len(out) < q.Lines {
 		l := sc.Text()
-		if (q.Source == "traffic") != strings.Contains(l, "ngfw policy=") || !strings.Contains(strings.ToLower(l), want) {
-			continue
+		if strings.Contains(strings.ToLower(l), want) {
+			out = append(out, short(l))
 		}
-		if len(l) > lineChars {
-			l = strings.ToValidUTF8(l[:lineChars], "") + "..."
-		}
-		out = append(out, l)
 	}
 	return out
 }

@@ -48,7 +48,7 @@ var toolParams = []anthropic.BetaToolUnionParam{
 		"topic": text("One of the topics"),
 	}),
 	tool("read_logs", "Reads the newest log lines, oldest first.", []string{"source"}, map[string]any{
-		"source":   map[string]any{"type": "string", "enum": []string{"traffic", "system"}, "description": "traffic has decisions of policies that log. system has the services, the kernel and who changed what"},
+		"source":   map[string]any{"type": "string", "enum": []string{"traffic", "system"}, "description": "traffic has decisions of policies that log and alerts of intrusion prevention. system has the services, the kernel and who changed what"},
 		"contains": text("Only lines with this text, such as an address or the name of a policy or service"),
 		"minutes":  number("How far back. 1440 if left out"),
 		"lines":    number(fmt.Sprintf("At most this many lines, up to %d. 100 if left out", maxLines)),

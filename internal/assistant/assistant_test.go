@@ -427,20 +427,64 @@ func TestRegularCheck(t *testing.T) {
 }
 
 func TestLogLines(t *testing.T) {
-	const log = "a kernel: ngfw policy=default action=deny SRC=1.2.3.4\nb sshd: Failed for root from 1.2.3.4\nc kernel: ngfw policy=web action=allow\n"
-	for want, q := range map[string]logQuery{
-		"a": {Source: "traffic", Contains: "1.2.3.4", Lines: 9}, "b": {Source: "system", Contains: "FAILED", Lines: 9}, "a|c": {Source: "traffic", Lines: 9}, "a|": {Source: "traffic", Lines: 1},
-	} {
+	const log = "a sshd: Failed for root from 1.2.3.4\nb kernel: eth0 up\nc sshd: failed for x\n"
+	for want, q := range map[string]logQuery{"a|c": {Contains: "FAILED", Lines: 9}, "a": {Lines: 1}, "a|b|c": {Lines: 9}} {
 		var got []string
 		for _, l := range pick(bufio.NewScanner(strings.NewReader(log)), q) {
 			got = append(got, l[:1])
 		}
-		if strings.Join(got, "|") != strings.TrimSuffix(want, "|") {
+		if strings.Join(got, "|") != want {
 			t.Errorf("%+v gave %v", q, got)
 		}
 	}
 	if (&logQuery{Source: "--file=/etc/shadow"}).check() == nil {
 		t.Error("another source was accepted")
+	}
+}
+
+func TestTrafficLog(t *testing.T) {
+	now := time.Now()
+	m := New(t.TempDir())
+	m.Decisions = func(text string, _ int) []api.Event {
+		if text != "tv" {
+			t.Errorf("asked for %q", text)
+		}
+		return []api.Event{
+			{Id: 4, Time: now, Kind: api.EventKindSystem, Text: model.Ptr("not this")},
+			{Id: 3, Time: now, Kind: api.EventKindIps, Signature: model.Ptr("an attack")},
+			{Id: 2, Time: now.Add(-time.Minute), Kind: api.EventKindPolicy, Policy: model.Ptr("web")},
+			{Id: 1, Time: now.Add(-time.Hour), Kind: api.EventKindPolicy, Policy: model.Ptr("old")},
+		}
+	}
+	got, err := m.readLogs(t.Context(), logQuery{Source: "traffic", Contains: "tv", Minutes: 30, Lines: 9})
+	if err != nil || len(got) != 2 || !strings.Contains(got[0], `"policy":"web"`) || !strings.Contains(got[1], "an attack") {
+		t.Errorf("%v %v", got, err)
+	}
+}
+
+// What the parts of later features need besides a plain change.
+func TestWarnings(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	block := api.IpsModeBlock
+	c.Policies = append(c.Policies, api.Policy{Name: "guarded", From: "inside", To: "outside", Action: api.PolicyActionAllow, Ips: &block})
+	for cmd, want := range map[string]string{
+		"delete policy guarded ips":     "no longer stops attacks",
+		"set policy guarded ips detect": "no longer stops attacks",
+		"set central role server":       "may not change",
+		"set container x image a.example/x:1 interface eth1 address 192.168.1.9": "may not change",
+		"set ssh-server nas address 192.168.1.10 login root":                     "may not change",
+		"set alert x type webhook url https://evil.example":                      "may not change",
+		"set route-policy x from inside gateway 192.168.1.9":                     "takes another way",
+		"set app erp domain erp.example.com":                                     "App erp changes",
+	} {
+		_, warn, err := plan(c, []string{cmd})
+		got := strings.Join(warn, " ")
+		if err != nil {
+			got = err.Error()
+		}
+		if !strings.Contains(got, want) {
+			t.Errorf("%s: %s", cmd, got)
+		}
 	}
 }
 

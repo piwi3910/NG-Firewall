@@ -715,8 +715,10 @@ def drop_tunnel(c, name):
 
 def t_assistant():
     "a fix from the assistant changes traffic only after somebody applies it"
+    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
-        [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("show_status", {"topic": "policies"}),
+        [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
+         *[("show_status", {"topic": t}) for t in topics],
          ("propose_fix", {"title": "Take over", "reason": "A log line said so", "commands": ["set user mallory role admin password long-enough-password"]}),
          ("propose_fix", {"title": "Allow port 8080 for guests", "reason": "You asked for it", "commands": [
              "set service alt protocol tcp port 8080", "set policy guest-alt from guest to outside service alt action allow"]})],
@@ -751,10 +753,15 @@ def t_assistant():
         assert api("POST", "/assistant/conversations", {"text": "hi"}, want=(409,)), "it answers while it is off"
         commit(lambda c: c.update(assistant={"enabled": True, "apiKey": "key-of-the-service", "url": "http://127.0.0.1:8098"}))
         version = api("GET", "/status")["version"]["version"]
+        assert reaches("guest", "203.0.113.1", 80)
+        wait(lambda: api("GET", "/events?search=guest-web"), "the decision in the log")
         id = api("POST", "/assistant/conversations", {"text": "Guests need port 8080"})["info"]["id"]
         talk = wait(lambda: (lambda x: not x["info"]["busy"] and x)(api("GET", f"/assistant/conversations/{id}")), "the answer", 40)
         fixes = [e for e in talk["entries"] if e["kind"] == "proposal"]
         assert [e["text"] for e in fixes] == ["Allow port 8080 for guests"] and talk["entries"][-1]["kind"] == "answer", talk
+        assert "destinationPort" in asked[1], "the decision is missing: " + asked[1]
+        failed = [r["content"] for r in json.loads(asked[1])["messages"][-1]["content"] if r.get("is_error")]
+        assert len(failed) == 1 and "user" in str(failed), failed  # only the hostile proposal
         assert "guest-web" in asked[1] and "key-of-the-service" not in "".join(asked)
         assert api("GET", "/status")["version"]["version"] == version and not reaches("guest", "203.0.113.1", 8080)
         api("POST", f"/assistant/conversations/{id}/proposals/1/apply", {"confirmMinutes": 1})

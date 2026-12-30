@@ -18,7 +18,8 @@ import (
 // the assistant.
 var changeable = []string{
 	"interfaces", "zones", "addresses", "services", "policies", "sourceNat", "destinationNat",
-	"routes", "monitors", "schedules", "dhcp", "dns", "ntp", "publishedServices",
+	"routes", "policyRoutes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "mdns", "igmpProxy",
+	"publishedServices", "shaping", "ips", "apps",
 }
 
 // ErrOutdated is returned when a proposal would now do something else than what
@@ -143,6 +144,9 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if is != nil && is.Action == api.PolicyActionAllow {
 				add("Policy %s allows traffic. Check who it lets in, and to where.", name)
 			}
+			if was != nil && was.Ips != nil && is != nil && (is.Ips == nil || *was.Ips == api.IpsModeBlock && *is.Ips != api.IpsModeBlock) {
+				add("Policy %s no longer stops attacks, or no longer looks for them.", name)
+			}
 			if was != nil && was.Action != api.PolicyActionAllow && (is == nil || is.Action == api.PolicyActionAllow) {
 				add("Policy %s no longer blocks traffic.", name)
 			}
@@ -161,8 +165,22 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Zone %s changes, and with it what its networks may reach.", name)
 		case "interfaces":
 			add("Interface %s changes. This can cut off your own access.", name)
+		case "apps":
+			add("App %s changes in every policy that uses it.", name)
 		case "routes":
 			add("Traffic to %s takes another way.", name)
+		case "policyRoutes":
+			add("The traffic of policy route %s takes another way.", name)
+		case "vrfs":
+			add("Networks in VRF %s take other routes. This can cut off your own access.", name)
+		case "routing":
+			add("Routes learned from or told to other routers change, and with them the way traffic takes.")
+		case "dhcpRelay":
+			add("Another server hands out addresses on %s.", name)
+		case "mdns":
+			add("Devices in other networks can see each other's names.")
+		case "ips":
+			add("Intrusion prevention changes. Check that it still stops what you expect.")
 		case "sourceNat":
 			add("Traffic can leave with another sender address.")
 		case "dns":
@@ -184,15 +202,19 @@ func holdsSecret(c model.Config, path []string) bool {
 		return true
 	}
 	coll := schema.Root.ByJSON(path[0])
-	if coll == nil || coll.Kind != schema.Collection {
+	if coll == nil {
 		return false
 	}
-	e, _ := conf.Entry(coll, t, path[1])
-	if e == nil {
-		return false
+	part := t[path[0]]
+	if coll.Kind == schema.Collection {
+		e, _ := conf.Entry(coll, t, path[1])
+		if e == nil {
+			return false
+		}
+		part = []any{e}
 	}
 	found := false
-	_ = schema.Secrets(conf.Tree{path[0]: []any{e}}, func(_ []string, v string) (string, error) {
+	_ = schema.Secrets(conf.Tree{path[0]: part}, func(_ []string, v string) (string, error) {
 		found = true
 		return v, nil
 	})

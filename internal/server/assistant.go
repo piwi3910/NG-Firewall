@@ -8,12 +8,17 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
 // UseAssistant connects the assistant to the status that it may read. Add new
 // kinds of status here. They must only read, and hide secrets.
 func (s *Server) UseAssistant(m *assistant.Manager) {
 	s.assistant = m
+	m.Decisions = func(text string, limit int) []api.Event {
+		return s.Traffic.Find(traffic.Query{Search: text, Limit: limit})
+	}
 	m.Sources = map[string]assistant.Source{
 		"firewall":     {About: "Uptime, load, memory, connections, running version and faults", Read: source(s.GetStatus, api.GetStatusRequestObject{})},
 		"interfaces":   {About: "Network ports with link, addresses and traffic", Read: source(s.GetInterfaceStatus, api.GetInterfaceStatusRequestObject{})},
@@ -25,6 +30,16 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"vpn":          {About: "VPN tunnels and who is connected", Read: source(s.GetVpnStatus, api.GetVpnStatusRequestObject{})},
 		"published":    {About: "Health and traffic of published services", Read: source(s.GetPublishedStatus, api.GetPublishedStatusRequestObject{})},
 		"certificates": {About: "Certificates, when they expire and what went wrong", Read: source(s.GetCertificates, api.GetCertificatesRequestObject{})},
+		"routes":       {About: "Routing tables in force", Read: source(s.GetRoutes, api.GetRoutesRequestObject{})},
+		"neighbors":    {About: "Routers that BGP and OSPF talk to", Read: source(s.GetRoutingNeighbors, api.GetRoutingNeighborsRequestObject{})},
+		"connections":  {About: "The 100 largest connections now", Read: source(s.GetConnections, api.GetConnectionsRequestObject{Params: api.GetConnectionsParams{Limit: model.Ptr(100)}})},
+		"dynamic-dns":  {About: "Last update of each dynamic DNS name", Read: source(s.GetDynamicDns, api.GetDynamicDnsRequestObject{})},
+		"modules":      {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
+		"containers":   {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
+		"ips":          {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
+		"telemetry":    {About: "Whether log servers and collectors receive what is sent", Read: source(s.GetTelemetryStatus, api.GetTelemetryStatusRequestObject{})},
+		"central":      {About: "Central management: managed firewalls, or the connection to the server", Read: source(s.GetCentralStatus, api.GetCentralStatusRequestObject{})},
+		"events":       {About: "Recent events that can raise an alert", Log: true, Read: source(s.GetAlerts, api.GetAlertsRequestObject{})},
 		"history":      {About: "Committed versions of the configuration", Read: source(s.GetHistory, api.GetHistoryRequestObject{})},
 		"audit":        {About: "Who did what on the firewall, the newest 100", Log: true, Read: source(s.GetAudit, api.GetAuditRequestObject{})},
 	}
