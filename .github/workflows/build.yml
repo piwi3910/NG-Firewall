@@ -46,7 +46,7 @@ jobs:
       - run: |
           sudo chmod 666 /dev/kvm
           docker build -q -t ngfw-test test/e2e
-      - run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --require-all --only basic,protocols,tunnels,evpn
+      - run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --require-all
       - name: Speed, as a comparison only because everything shares one machine
         if: "!cancelled()"
         shell: bash
