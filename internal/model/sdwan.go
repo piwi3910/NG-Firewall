@@ -320,6 +320,8 @@ func (v *checker) sdwan() {
 			v.add(p("interface"), "%s is in VRF %s. Lines work only in the main routing table", i.Name, vrfOf[i.Name])
 		case i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared:
 			v.add(p("interface"), "%s cannot take traffic for other networks", i.Name)
+		case i.Type == api.InterfaceTypeMobile && Bool(Mobile(i).OnDemand):
+			v.add(p("interface"), "%s connects only on demand, and a line must always be connected to be measured. Turn off on-demand for it", i.Name)
 		case Str(l.Gateway) == "" && CarriesEthernet(i.Type) && i.Mode != api.InterfaceModeDhcp:
 			v.add(p("gateway"), "%s does not know its next router. Set the gateway", i.Name)
 		case Str(l.Gateway) != "" && (!gw.IsValid() || gw.Zone() != "" || gw.Is4In6()):
