@@ -476,6 +476,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routes in force */
+        get: operations["getRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routers this firewall exchanges routes with */
+        get: operations["getRoutingNeighbors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/monitors": {
         parameters: {
             query?: never;
@@ -1251,6 +1285,53 @@ export interface components {
              */
             matches: number;
         };
+        RouteTable: {
+            /** @description Number of routes that match */
+            total: number;
+            /** @description The first 1000 routes */
+            routes: components["schemas"]["RouteStatus"][];
+        };
+        RouteStatus: {
+            /** @description Main, the name of a VRF, or the way out of a policy route */
+            table: string;
+            destination: string;
+            /** @description Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source */
+            protocol: string;
+            metric?: number;
+            /** @description Ways to the destination. More than one share the traffic */
+            hops: components["schemas"]["RouteHop"][];
+        };
+        RouteHop: {
+            gateway?: string;
+            interface?: string;
+            /** @description The link of the interface is connected */
+            active: boolean;
+        };
+        RoutingNeighbor: {
+            /** @enum {string} */
+            protocol: "bgp" | "ospf" | "ospfv3" | "isis" | "rip" | "ripng" | "bfd";
+            /** @description Empty for the main routing table */
+            vrf?: string;
+            /** @description Address or router ID */
+            neighbor: string;
+            /** @description Address, where it differs from the router ID */
+            address?: string;
+            interface?: string;
+            description?: string;
+            /** @description Autonomous system of a BGP neighbor */
+            as?: number;
+            state: string;
+            /** @description Routes can be exchanged */
+            up: boolean;
+            /** Format: int64 */
+            uptimeSeconds?: number;
+            /** @description Networks received */
+            received?: number;
+            /** @description Networks sent */
+            sent?: number;
+            /** @description Why a BGP session ended last */
+            error?: string;
+        };
         Lease: {
             address: string;
             mac: string;
@@ -1610,6 +1691,11 @@ export interface components {
             destinationNat: components["schemas"]["DestinationNat"][];
             /** @description Static routes */
             routes: components["schemas"]["Route"][];
+            /** @description Send chosen traffic another way than the routing table says. The first match decides */
+            policyRoutes?: components["schemas"]["PolicyRoute"][];
+            /** @description Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses */
+            vrfs?: components["schemas"]["Vrf"][];
+            routing?: components["schemas"]["Routing"];
             /** @description Tests of hosts and services that switch routes and run actions */
             monitors?: components["schemas"]["Monitor"][];
             /** @description What monitors and schedules can do */
@@ -1860,11 +1946,11 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, or a VPN tunnel
+             * @description A physical port, an interface built on top of others, or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "gre" | "ipip" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
@@ -1886,6 +1972,7 @@ export interface components {
             mode: "static" | "dhcp" | "none";
             /** @description Address with prefix length, such as 192.168.1.1/24 */
             addresses?: string[];
+            tunnel?: components["schemas"]["Tunnel"];
             /** @description Largest packet size */
             mtu?: number;
             /**
@@ -1906,6 +1993,25 @@ export interface components {
             ipsec?: components["schemas"]["IpsecSettings"];
             tailscale?: components["schemas"]["TailscaleSettings"];
             cloudflared?: components["schemas"]["CloudflaredSettings"];
+        };
+        /** @description Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface */
+        Tunnel: {
+            /** @description Address of the far end */
+            remote?: string;
+            /** @description Address of this firewall to use. Empty follows the route to the far end */
+            local?: string;
+            /** @description Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp */
+            id?: number;
+            /** @description L2TP tunnel number at the far end. Empty means the same as id */
+            peerId?: number;
+            /** @description L2TP session number. Empty means the same as id */
+            sessionId?: number;
+            /** @description L2TP session number at the far end. Empty means the same as peer-id */
+            peerSessionId?: number;
+            /** @description UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set */
+            port?: number;
+            /** @description Hops a tunnel packet may take. 64 unless set */
+            ttl?: number;
         };
         /** @description Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface */
         CloudflaredSettings: {
@@ -2164,7 +2270,7 @@ export interface components {
         Route: {
             /** @description Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object */
             destination: string;
-            /** @description Send the traffic into this interface instead of to a gateway. For VPN tunnels */
+            /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre and ipip tunnels */
             interface?: string;
             /**
              * @description Next router
@@ -2177,6 +2283,209 @@ export interface components {
             monitor?: string;
             /** @description Next router while the monitor is down */
             backupGateway?: string;
+        };
+        PolicyRoute: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this policy route */
+            disabled?: boolean;
+            /**
+             * @description Zone where the traffic comes in
+             * @default
+             */
+            from: string;
+            /** @description Address objects the traffic comes from. Empty means any */
+            sources?: string[];
+            /** @description Address objects the traffic goes to. Empty means everything that only the default route reaches, so other inside networks stay reachable */
+            destinations?: string[];
+            /** @description Service objects. Empty means any */
+            services?: string[];
+            /** @description Next router. Leave it empty for an interface that knows its own */
+            gateway?: string;
+            /** @description Interface to leave through, for tunnels, PPPoE and DHCP */
+            interface?: string;
+            /** @description Follow the routing table after all. Placed before other policy routes this makes an exception */
+            normal?: boolean;
+            /** @description Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile */
+            strict?: boolean;
+        };
+        Vrf: {
+            /** @description Up to 15 letters, digits, dashes and underscores, starting with a letter */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Interfaces that use this routing table */
+            interfaces: string[];
+            /** @description Static routes in this table */
+            routes?: components["schemas"]["Route"][];
+            routing?: components["schemas"]["Routing"];
+        };
+        /** @description Routing protocols */
+        Routing: {
+            /** @description Identifies this router, written as an IPv4 address. Empty picks an address of the firewall */
+            routerId?: string;
+            bgp?: components["schemas"]["Bgp"];
+            ospf?: components["schemas"]["Ospf"];
+            isis?: components["schemas"]["Isis"];
+            rip?: components["schemas"]["Rip"];
+            bfd?: components["schemas"]["Bfd"];
+        };
+        /** @description Fast detection of dead neighbors, for those with bfd turned on */
+        Bfd: {
+            /** @description Time between packets in milliseconds. 300 unless set */
+            intervalMs?: number;
+            /** @description Lost packets until a neighbor counts as dead. 3 unless set */
+            multiplier?: number;
+        };
+        /** @description BGP, on as soon as the autonomous system is set */
+        Bgp: {
+            /** @description Autonomous system number of this firewall */
+            as?: number;
+            /** @description Networks to announce when the routing table has them */
+            networks?: string[];
+            /** @description Other routes to announce. A default route is never among them */
+            redistribute?: ("connected" | "static" | "ospf" | "isis" | "rip")[];
+            /** @description Equally good ways to use at the same time. 1 unless set */
+            maxPaths?: number;
+            /** @description Routers to exchange routes with */
+            neighbors?: components["schemas"]["BgpNeighbor"][];
+        };
+        BgpNeighbor: {
+            /** @description Address of the neighbor */
+            address: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Keep the session down */
+            disabled?: boolean;
+            /** @description Autonomous system number of the neighbor */
+            as: number;
+            /**
+             * Format: password
+             * @description Shared password for TCP MD5. Reads return ******** and sending that back keeps the stored password
+             */
+            password?: string;
+            /** @description Interface or address of this firewall to connect from */
+            source?: string;
+            /** @description Hops the neighbor may be away, for a neighbor that is not on a connected network */
+            multihop?: number;
+            /** @description Silence after which the session ends. 180 unless set */
+            holdSeconds?: number;
+            /** @description Detect a dead neighbor within a second */
+            bfd?: boolean;
+            /** @description Announce this firewall as the next hop */
+            nextHopSelf?: boolean;
+            /** @description Pass on routes between neighbors of the own autonomous system */
+            routeReflectorClient?: boolean;
+            /** @description Announce a default route to this neighbor */
+            defaultRoute?: boolean;
+            /** @description Address objects. Only networks inside them are accepted. Empty accepts all */
+            accept?: string[];
+            /** @description Address objects. Only networks inside them are announced. Empty announces all */
+            announce?: string[];
+        };
+        /** @description OSPF, on as soon as it has an interface */
+        Ospf: {
+            /** @description Also route IPv6 on these interfaces */
+            ipv6?: boolean;
+            /** @description Other routes to announce. A default route is never among them */
+            redistribute?: ("connected" | "static" | "bgp" | "isis" | "rip")[];
+            /** @description Announce a default route while this firewall has one */
+            defaultRoute?: boolean;
+            /** @description Interfaces that take part */
+            interfaces?: components["schemas"]["OspfInterface"][];
+            /** @description Areas that are not normal ones */
+            areas?: components["schemas"]["OspfArea"][];
+        };
+        OspfInterface: {
+            /** @description Interface */
+            interface: string;
+            /** @description Area, as a number or an address. 0 unless set */
+            area?: string;
+            /** @description Announce the network of this interface without looking for neighbors */
+            passive?: boolean;
+            /** @description Lower is preferred. Follows the speed of the link unless set */
+            cost?: number;
+            /** @description Highest becomes the designated router. 0 never does */
+            priority?: number;
+            /** @description Only one neighbor can be on this link */
+            pointToPoint?: boolean;
+            /**
+             * Format: password
+             * @description Shared password for MD5, up to 16 characters. Not for IPv6
+             */
+            password?: string;
+            /** @description Time between greetings. A neighbor is dead after four. 10 unless set */
+            helloSeconds?: number;
+            /** @description Detect a dead neighbor within a second */
+            bfd?: boolean;
+        };
+        OspfArea: {
+            /** @description Area, as a number or an address */
+            area: string;
+            /**
+             * @description Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own
+             * @default stub
+             * @enum {string}
+             */
+            type: "stub" | "totally-stub" | "nssa";
+        };
+        /** @description IS-IS for IPv4 and IPv6, on as soon as it has an area and an interface */
+        Isis: {
+            /** @description Area address, such as 49.0001 */
+            area?: string;
+            /** @description Identifies this router, such as 1921.6800.1001. Empty derives it from the router ID */
+            systemId?: string;
+            /**
+             * @description Level-2 unless set
+             * @enum {string}
+             */
+            level?: "level-1" | "level-2" | "level-1-2";
+            /** @description Other routes to announce. A default route is never among them */
+            redistribute?: ("connected" | "static" | "bgp" | "ospf" | "rip")[];
+            /** @description Announce a default route while this firewall has one */
+            defaultRoute?: boolean;
+            /** @description Interfaces that take part */
+            interfaces?: components["schemas"]["IsisInterface"][];
+        };
+        IsisInterface: {
+            /** @description Interface */
+            interface: string;
+            /** @description Announce the network of this interface without looking for neighbors */
+            passive?: boolean;
+            /** @description Lower is preferred. 10 unless set */
+            metric?: number;
+            /** @description Only one neighbor can be on this link */
+            pointToPoint?: boolean;
+            /**
+             * Format: password
+             * @description Shared password that neighbors on this link must know
+             */
+            password?: string;
+            /** @description Detect a dead neighbor within a second */
+            bfd?: boolean;
+        };
+        /** @description RIP version 2, on as soon as it has an interface */
+        Rip: {
+            /** @description Also route IPv6 on these interfaces, with RIPng */
+            ipv6?: boolean;
+            /** @description Other routes to announce. A default route is never among them */
+            redistribute?: ("connected" | "static" | "bgp" | "ospf" | "isis")[];
+            /** @description Announce a default route */
+            defaultRoute?: boolean;
+            /** @description Interfaces that take part */
+            interfaces?: components["schemas"]["RipInterface"][];
+        };
+        RipInterface: {
+            /** @description Interface */
+            interface: string;
+            /** @description Listen without announcing */
+            passive?: boolean;
+            /**
+             * Format: password
+             * @description Shared password for MD5, up to 16 characters. Not for IPv6
+             */
+            password?: string;
         };
         Monitor: {
             name: components["schemas"]["Name"];
@@ -3432,6 +3741,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolicyStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRoutes: {
+        parameters: {
+            query?: {
+                /** @description Only this routing table. Main, the name of a VRF, or the way out of a policy route */
+                table?: string;
+                /** @description Only routes from this source, such as bgp */
+                protocol?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Routes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteTable"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRoutingNeighbors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neighbors of all routing protocols and BFD */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingNeighbor"][];
                 };
             };
             default: components["responses"]["Error"];
