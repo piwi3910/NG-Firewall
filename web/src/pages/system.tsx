@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
+import { scope } from "../scope";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
 const sections: { key: "system" | "dns" | "ntp"; title: string; fields: Field[] }[] = [
@@ -71,7 +72,7 @@ export function System() {
     <>
       <PageHead title="System" about="DNS, time and settings of the firewall itself." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        {sections.map((s) => (
+        {sections.filter((s) => scope.kind !== "shared" || s.key !== "system").map((s) => (
           <Section key={s.key} part={s} config={data.config} />
         ))}
       </div>
