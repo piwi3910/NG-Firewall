@@ -1120,6 +1120,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/radius": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The RADIUS server, who joined through it and what it answered */
+        get: operations["getRadiusStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vpn/ca": {
         parameters: {
             query?: never;
@@ -1127,7 +1144,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Certificate that IPsec clients must trust */
+        /** Certificate that IPsec clients and devices on networks with the RADIUS server must trust */
         get: operations["getVpnCa"];
         put?: never;
         post?: never;
@@ -2086,6 +2103,47 @@ export interface components {
             /** @description From the running configuration */
             own?: boolean;
         };
+        RadiusStatus: {
+            enabled: boolean;
+            /** @description The service answers */
+            running: boolean;
+            /** @description Name in the certificate. Devices ask for it */
+            server?: string;
+            /** @description Devices that joined and whose access point or switch did not say that they left */
+            connected: components["schemas"]["RadiusSession"][];
+            /** @description The last answers, newest first */
+            recent: components["schemas"]["RadiusAnswer"][];
+        };
+        RadiusSession: {
+            mac: string;
+            /** @description Empty for a device that joined by its hardware address */
+            account?: string;
+            user?: string;
+            /** @description The access point or switch */
+            client: string;
+            vlan?: number;
+            addresses: string[];
+            /** Format: date-time */
+            since: string;
+            /**
+             * Format: date-time
+             * @description When it last signed in or was reported
+             */
+            seen: string;
+        };
+        RadiusAnswer: {
+            /** Format: date-time */
+            time: string;
+            accepted: boolean;
+            /** @description The access point or switch */
+            client: string;
+            mac?: string;
+            /** @description Name that was given. Empty for a device that asked by its hardware address */
+            account?: string;
+            vlan?: number;
+            /** @description Why it was refused */
+            reason?: string;
+        };
         BastionStatus: {
             enabled: boolean;
             /** @description The service answers */
@@ -2780,6 +2838,11 @@ export interface components {
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
+            radius?: components["schemas"]["Radius"];
+            /** @description Access points and switches that ask the RADIUS server who may join */
+            radiusClients?: components["schemas"]["RadiusClient"][];
+            /** @description Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server */
+            networkAccounts?: components["schemas"]["NetworkAccount"][];
             central?: components["schemas"]["Central"];
             cluster?: components["schemas"]["Cluster"];
         };
@@ -3062,6 +3125,50 @@ export interface components {
             /** @description How long recordings are kept. Empty means 90 */
             recordingDays?: number;
         };
+        /**
+         * @description A server that access points and switches ask who may join the network. People join with
+         *     their own name and password instead of one that everybody knows, and get their own VLAN
+         */
+        Radius: {
+            /** @description Run the RADIUS server */
+            enabled?: boolean;
+            /** @description Zones with the access points and switches. No policy is needed */
+            from?: string[];
+        };
+        RadiusClient: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description IP address of the access point or switch, or a network with several, such as 192.168.1.0/28
+             * @default
+             */
+            address: string;
+            /**
+             * Format: password
+             * @description Shared secret of 16 to 64 characters. Enter the same one there
+             */
+            secret?: string;
+        };
+        NetworkAccount: {
+            /** @description Name to join with. Letters, digits, dot, dash, underscore and @ */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Refuse this account without deleting it */
+            disabled?: boolean;
+            /** @description Last moment this account may join, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
+            /** @description User this account belongs to. Policies for that user then apply to its devices. A disabled user cannot join */
+            user?: string;
+            /**
+             * Format: password
+             * @description Password for the network
+             */
+            password?: string;
+            /** @description VLAN for the devices of this account. Empty means what the access point or switch uses */
+            vlan?: number;
+        };
         SshServer: {
             name: components["schemas"]["Name"];
             /** @description Free text. Users see it when they choose a server */
@@ -3124,6 +3231,10 @@ export interface components {
             macs?: string[];
             /** @description IP addresses, for devices behind another router */
             addresses?: string[];
+            /** @description Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked */
+            admit?: boolean;
+            /** @description VLAN for this device when it joins that way. Empty means what the access point or switch uses */
+            vlan?: number;
         };
         /** @description How users sign in */
         SignIn: {
@@ -6473,6 +6584,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VpnClient"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRadiusStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the RADIUS server */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiusStatus"];
                 };
             };
             default: components["responses"]["Error"];

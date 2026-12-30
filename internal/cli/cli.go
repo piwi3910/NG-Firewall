@@ -556,6 +556,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDevices(ctx)
 	case "bastion":
 		return c.showBastion(ctx)
+	case "radius":
+		return c.showRadius(ctx)
 	case "recordings":
 		return c.showRecordings(ctx)
 	case "audit":

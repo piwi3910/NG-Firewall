@@ -107,13 +107,14 @@ func CA(dir string) ([]byte, error) {
 }
 
 // ServerCertificate returns the certificate and key for a server that clients
-// reach under name. It is replaced when the name changes or the end is near.
-func ServerCertificate(dir, name string) (cert, key []byte, err error) {
+// reach under name, kept in file. It is replaced when the name changes or the
+// end is near.
+func ServerCertificate(dir, file, name string) (cert, key []byte, err error) {
 	ca, err := authority(dir)
 	if err != nil {
 		return nil, nil, err
 	}
-	path := filepath.Join(dir, "vpn-server.pem")
+	path := filepath.Join(dir, file)
 	p, err := load(path)
 	if err != nil || p.cert.VerifyHostname(name) != nil || time.Until(p.cert.NotAfter) < renewBefore || p.cert.CheckSignatureFrom(ca.cert) != nil {
 		t := &x509.Certificate{

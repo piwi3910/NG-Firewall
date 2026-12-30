@@ -2624,6 +2624,9 @@ type Config struct {
 	// Monitors Tests of hosts and services that switch routes and run actions
 	Monitors *[]Monitor `json:"monitors,omitempty"`
 
+	// NetworkAccounts Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server
+	NetworkAccounts *[]NetworkAccount `json:"networkAccounts,omitempty"`
+
 	// Ntp Time service. Zones with ntp access can use this firewall as their time server
 	Ntp Ntp `json:"ntp"`
 
@@ -2635,6 +2638,13 @@ type Config struct {
 
 	// PublishedServices Inside servers offered to other zones through the reverse proxy and load balancer
 	PublishedServices *[]PublishedService `json:"publishedServices,omitempty"`
+
+	// Radius A server that access points and switches ask who may join the network. People join with
+	// their own name and password instead of one that everybody knows, and get their own VLAN
+	Radius *Radius `json:"radius,omitempty"`
+
+	// RadiusClients Access points and switches that ask the RADIUS server who may join
+	RadiusClients *[]RadiusClient `json:"radiusClients,omitempty"`
 
 	// Routes Static routes
 	Routes []Route `json:"routes"`
@@ -2938,6 +2948,9 @@ type Device struct {
 	// Addresses IP addresses, for devices behind another router
 	Addresses *[]string `json:"addresses,omitempty"`
 
+	// Admit Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked
+	Admit *bool `json:"admit,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -2949,6 +2962,9 @@ type Device struct {
 
 	// User User the device belongs to
 	User *string `json:"user,omitempty"`
+
+	// Vlan VLAN for this device when it joins that way. Empty means what the access point or switch uses
+	Vlan *int `json:"vlan,omitempty"`
 }
 
 // DeviceLimit defines model for DeviceLimit.
@@ -4024,6 +4040,30 @@ type MonitorStatus struct {
 // Name Letters, digits, dash and underscore, starting with a letter
 type Name = string
 
+// NetworkAccount defines model for NetworkAccount.
+type NetworkAccount struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Refuse this account without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Expires Last moment this account may join, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
+
+	// Name Name to join with. Letters, digits, dot, dash, underscore and @
+	Name string `json:"name"`
+
+	// Password Password for the network
+	Password *string `json:"password,omitempty"`
+
+	// User User this account belongs to. Policies for that user then apply to its devices. A disabled user cannot join
+	User *string `json:"user,omitempty"`
+
+	// Vlan VLAN for the devices of this account. Empty means what the access point or switch uses
+	Vlan *int `json:"vlan,omitempty"`
+}
+
 // NewPassword defines model for NewPassword.
 type NewPassword struct {
 	Password string `json:"password"`
@@ -4587,6 +4627,81 @@ type PublishedStatus struct {
 // Question defines model for Question.
 type Question struct {
 	Text string `json:"text"`
+}
+
+// Radius A server that access points and switches ask who may join the network. People join with
+// their own name and password instead of one that everybody knows, and get their own VLAN
+type Radius struct {
+	// Enabled Run the RADIUS server
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones with the access points and switches. No policy is needed
+	From *[]string `json:"from,omitempty"`
+}
+
+// RadiusAnswer defines model for RadiusAnswer.
+type RadiusAnswer struct {
+	Accepted bool `json:"accepted"`
+
+	// Account Name that was given. Empty for a device that asked by its hardware address
+	Account *string `json:"account,omitempty"`
+
+	// Client The access point or switch
+	Client string  `json:"client"`
+	Mac    *string `json:"mac,omitempty"`
+
+	// Reason Why it was refused
+	Reason *string   `json:"reason,omitempty"`
+	Time   time.Time `json:"time"`
+	Vlan   *int      `json:"vlan,omitempty"`
+}
+
+// RadiusClient defines model for RadiusClient.
+type RadiusClient struct {
+	// Address IP address of the access point or switch, or a network with several, such as 192.168.1.0/28
+	Address string `json:"address"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Secret Shared secret of 16 to 64 characters. Enter the same one there
+	Secret *string `json:"secret,omitempty"`
+}
+
+// RadiusSession defines model for RadiusSession.
+type RadiusSession struct {
+	// Account Empty for a device that joined by its hardware address
+	Account   *string  `json:"account,omitempty"`
+	Addresses []string `json:"addresses"`
+
+	// Client The access point or switch
+	Client string `json:"client"`
+	Mac    string `json:"mac"`
+
+	// Seen When it last signed in or was reported
+	Seen  time.Time `json:"seen"`
+	Since time.Time `json:"since"`
+	User  *string   `json:"user,omitempty"`
+	Vlan  *int      `json:"vlan,omitempty"`
+}
+
+// RadiusStatus defines model for RadiusStatus.
+type RadiusStatus struct {
+	// Connected Devices that joined and whose access point or switch did not say that they left
+	Connected []RadiusSession `json:"connected"`
+	Enabled   bool            `json:"enabled"`
+
+	// Recent The last answers, newest first
+	Recent []RadiusAnswer `json:"recent"`
+
+	// Running The service answers
+	Running bool `json:"running"`
+
+	// Server Name in the certificate. Devices ask for it
+	Server *string `json:"server,omitempty"`
 }
 
 // RecoveryCodes defines model for RecoveryCodes.
@@ -6859,6 +6974,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
 	GetPublishedStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
+	//
+	// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
+	GetRadiusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRoutes Routes in force
 	//
 	// Corresponds with GET /status/routes (the `GetRoutes` operationId).
@@ -7106,7 +7226,7 @@ type ClientInterface interface {
 	// Corresponds with DELETE /users/{name}/two-factor (the `ResetTwoFactor` operationId).
 	ResetTwoFactor(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetVpnCa Certificate that IPsec clients must trust
+	// GetVpnCa Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	//
 	// Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
 	GetVpnCa(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8723,6 +8843,21 @@ func (c *Client) GetPublishedStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetRadiusStatus The RADIUS server, who joined through it and what it answered
+//
+// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
+func (c *Client) GetRadiusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRadiusStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRoutes Routes in force
 //
 // Corresponds with GET /status/routes (the `GetRoutes` operationId).
@@ -9310,7 +9445,7 @@ func (c *Client) ResetTwoFactor(ctx context.Context, name string, reqEditors ...
 	return c.Client.Do(req)
 }
 
-// GetVpnCa Certificate that IPsec clients must trust
+// GetVpnCa Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 //
 // Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
 func (c *Client) GetVpnCa(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12007,6 +12142,33 @@ func NewGetPublishedStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetRadiusStatusRequest constructs an http.Request for the GetRadiusStatus method
+func NewGetRadiusStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/radius"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetRoutesRequest constructs an http.Request for the GetRoutes method
 func NewGetRoutesRequest(server string, params *GetRoutesParams) (*http.Request, error) {
 	var err error
@@ -13919,6 +14081,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
 	GetPublishedStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublishedStatusResponse, error)
 
+	// GetRadiusStatusWithResponse The RADIUS server, who joined through it and what it answered
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
+	GetRadiusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRadiusStatusResponse, error)
+
 	// GetRoutesWithResponse Routes in force
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14200,7 +14369,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /users/{name}/two-factor (the `ResetTwoFactor` operationId).
 	ResetTwoFactorWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ResetTwoFactorResponse, error)
 
-	// GetVpnCaWithResponse Certificate that IPsec clients must trust
+	// GetVpnCaWithResponse Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17753,6 +17922,54 @@ func (r GetPublishedStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetRadiusStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RadiusStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRadiusStatusResponse) GetJSON200() *RadiusStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRadiusStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRadiusStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRadiusStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRadiusStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRadiusStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRoutesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20438,6 +20655,19 @@ func (c *ClientWithResponses) GetPublishedStatusWithResponse(ctx context.Context
 	return ParseGetPublishedStatusResponse(rsp)
 }
 
+// GetRadiusStatusWithResponse The RADIUS server, who joined through it and what it answered
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
+func (c *ClientWithResponses) GetRadiusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRadiusStatusResponse, error) {
+	rsp, err := c.GetRadiusStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRadiusStatusResponse(rsp)
+}
+
 // GetRoutesWithResponse Routes in force
 //
 // Returns a wrapper object for the known response body format(s).
@@ -20923,7 +21153,7 @@ func (c *ClientWithResponses) ResetTwoFactorWithResponse(ctx context.Context, na
 	return ParseResetTwoFactorResponse(rsp)
 }
 
-// GetVpnCaWithResponse Certificate that IPsec clients must trust
+// GetVpnCaWithResponse Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23440,6 +23670,39 @@ func ParseGetPublishedStatusResponse(rsp *http.Response) (*GetPublishedStatusRes
 	return response, nil
 }
 
+// ParseGetRadiusStatusResponse parses an HTTP response from a GetRadiusStatusWithResponse call
+func ParseGetRadiusStatusResponse(rsp *http.Response) (*GetRadiusStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRadiusStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RadiusStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetRoutesResponse parses an HTTP response from a GetRoutesWithResponse call
 func ParseGetRoutesResponse(rsp *http.Response) (*GetRoutesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24618,6 +24881,9 @@ type ServerInterface interface {
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(w http.ResponseWriter, r *http.Request)
+	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
+	// (GET /status/radius)
+	GetRadiusStatus(w http.ResponseWriter, r *http.Request)
 	// GetRoutes Routes in force
 	// (GET /status/routes)
 	GetRoutes(w http.ResponseWriter, r *http.Request, params GetRoutesParams)
@@ -24696,7 +24962,7 @@ type ServerInterface interface {
 	// ResetTwoFactor Turn off the second factor of another user
 	// (DELETE /users/{name}/two-factor)
 	ResetTwoFactor(w http.ResponseWriter, r *http.Request, name string)
-	// GetVpnCa Certificate that IPsec clients must trust
+	// GetVpnCa Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	// (GET /vpn/ca)
 	GetVpnCa(w http.ResponseWriter, r *http.Request)
 	// GetPhoneVpn Whether phones can connect from outside, and at which address
@@ -26169,6 +26435,20 @@ func (siw *ServerInterfaceWrapper) GetPublishedStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetRadiusStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetRadiusStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRadiusStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRoutes operation middleware
 func (siw *ServerInterfaceWrapper) GetRoutes(w http.ResponseWriter, r *http.Request) {
 
@@ -26976,6 +27256,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/clients", wrapper.AddVpnClient)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/phones", wrapper.GetPhoneVpn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/phones", wrapper.AddPhone)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/radius", wrapper.GetRadiusStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/ca", wrapper.GetVpnCa)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
@@ -29918,6 +30199,44 @@ func (response GetPublishedStatusdefaultJSONResponse) VisitGetPublishedStatusRes
 	return err
 }
 
+type GetRadiusStatusRequestObject struct {
+}
+
+type GetRadiusStatusResponseObject interface {
+	VisitGetRadiusStatusResponse(w http.ResponseWriter) error
+}
+
+type GetRadiusStatus200JSONResponse RadiusStatus
+
+func (response GetRadiusStatus200JSONResponse) VisitGetRadiusStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRadiusStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRadiusStatusdefaultJSONResponse) VisitGetRadiusStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRoutesRequestObject struct {
 	Params GetRoutesParams
 }
@@ -31288,6 +31607,9 @@ type StrictServerInterface interface {
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(ctx context.Context, request GetPublishedStatusRequestObject) (GetPublishedStatusResponseObject, error)
+	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
+	// (GET /status/radius)
+	GetRadiusStatus(ctx context.Context, request GetRadiusStatusRequestObject) (GetRadiusStatusResponseObject, error)
 	// GetRoutes Routes in force
 	// (GET /status/routes)
 	GetRoutes(ctx context.Context, request GetRoutesRequestObject) (GetRoutesResponseObject, error)
@@ -31366,7 +31688,7 @@ type StrictServerInterface interface {
 	// ResetTwoFactor Turn off the second factor of another user
 	// (DELETE /users/{name}/two-factor)
 	ResetTwoFactor(ctx context.Context, request ResetTwoFactorRequestObject) (ResetTwoFactorResponseObject, error)
-	// GetVpnCa Certificate that IPsec clients must trust
+	// GetVpnCa Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	// (GET /vpn/ca)
 	GetVpnCa(ctx context.Context, request GetVpnCaRequestObject) (GetVpnCaResponseObject, error)
 	// GetPhoneVpn Whether phones can connect from outside, and at which address
@@ -33401,6 +33723,30 @@ func (sh *strictHandler) GetPublishedStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPublishedStatusResponseObject); ok {
 		if err := validResponse.VisitGetPublishedStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRadiusStatus operation middleware
+func (sh *strictHandler) GetRadiusStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetRadiusStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRadiusStatus(ctx, request.(GetRadiusStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRadiusStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRadiusStatusResponseObject); ok {
+		if err := validResponse.VisitGetRadiusStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

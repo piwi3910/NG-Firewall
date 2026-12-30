@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end test of the firewall in network namespaces.
 
-Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, ssh, sshd and
-sshpass. It builds an
+Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, ssh, sshd,
+freeradius, eapol_test and sshpass. It builds an
 Needs root, nft, ip, dnsmasq, dhclient, dig, conntrack, nc, haproxy and openssl. It builds an
 internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
@@ -1851,6 +1851,109 @@ def nut(ns, state):
     return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
 
 
+def t_radius():
+    "people and devices join through the RADIUS server, get their VLAN, and policies know them"
+    secret, made = "test-secret-of-the-access-point", "visitor-password"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    mac = json.loads(sh("ip -j link show v20", "guest").stdout)[0]["address"]
+    server = []
+    def serve():
+        """Runs the server as its unit does, with the files of now."""
+        while server:
+            server.pop().terminate()
+        d = f"{tmp}/radius"
+        shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
+        unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
+        for l in unit.splitlines():
+            if l.startswith("LoadCredential="):
+                name, path = l.split("=", 1)[1].split(":")
+                shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
+        command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
+        time.sleep(0.5)  # for the port of the one before
+        server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
+        wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
+    open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
+    def join(password, name="ann", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
+        conf = f"{tmp}/eapol.conf"
+        inner = "auth=MSCHAPV2" if method == "PEAP" else "auth=PAP"
+        open(conf, "w").write(f'''network={{
+ key_mgmt=WPA-EAP
+ eap={method}
+ identity="{name}"
+ anonymous_identity="anonymous"
+ password="{password}"
+ phase2="{inner}"
+ ca_cert="{tmp}/{ca}"
+ domain_match="radius.ngfw.internal"
+}}
+''')
+        r = sh(f"eapol_test -c {conf} -a {server} -s {secret} -M {mac} -t 5", ns, check=False)
+        return r.returncode == 0, r.stdout
+    status = lambda: api("GET", "/status/radius")
+    last = lambda: status()["recent"][0]
+    def f(c):
+        c["users"].append({"name": "ann"})
+        c["radius"] = {"enabled": True, "from": ["inside"]}
+        c["radiusClients"] = [{"name": "ap", "address": "192.168.1.10", "secret": secret}]
+        c["networkAccounts"] = [{"name": "ann", "user": "ann", "password": "Grüße aus Dubai'", "vlan": 20}, {"name": "visitor", "password": made}]
+        c["devices"].append({"name": "printer", "macs": ["00:11:22:33:44:55"], "admit": True, "vlan": 30})
+        c["policies"].insert(0, {"name": "ann-inside", "from": "guest", "to": "inside", "users": ["ann"], "action": "allow"})
+    try:
+        assert not status()["enabled"]
+        commit(f)
+        assert made not in json.dumps(api("GET", "/config/running")), "the password shows"
+        serve()
+        sh("ping -c 1 -W 1 192.168.20.1", "guest", check=False)  # the firewall knows its address
+        assert not reaches("guest", "192.168.1.10"), "inside before joining"
+        for method in ("PEAP", "TTLS"):
+            ok, out = join("Grüße aus Dubai'", method=method)
+            assert ok, out[-3000:]
+            assert out.count("Value: 3230") == 1 and "Attribute 27 (Session-Timeout)" in out, out[-3000:]
+        wait(lambda: last()["accepted"], "the answer to show")
+        x = wait(lambda: [x for x in status()["connected"] if x["addresses"]], "the address")[0]
+        assert x["mac"] == mac and x["user"] == "ann" and x["client"] == "ap" and x["vlan"] == 20 and "192.168.20.10" in x["addresses"], x
+        wait(lambda: reaches("guest", "192.168.1.10"), "the policy for ann", 10)
+
+        # What must not work, and why.
+        n = len(status()["recent"])
+        assert not join("wrong password")[0]
+        wait(lambda: len(status()["recent"]) > n, "the refusal")
+        assert last()["reason"] == "Wrong password" and not status()["connected"], last()
+        wait(lambda: not reaches("guest", "192.168.1.10", timeout=1), "ann to be forgotten", 10)
+        assert not join("x", name="nobody")[0]
+        wait(lambda: last().get("account") == "nobody", "the refusal")
+        assert last()["reason"] == "There is no account with this name", last()
+        sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out {tmp}/other-ca.pem -subj /CN=other -days 2")
+        assert not join("Grüße aus Dubai'", ca="other-ca.pem")[0]
+        wait(lambda: "certificate" in last().get("reason", ""), "the refusal")
+        assert not join("Grüße aus Dubai'", ns="guest", server="192.168.20.1")[0], "from another zone"
+
+        # A device without a password, as access points and switches ask.
+        def ask(name, ns="lan", kind="auth", more=""):
+            return sh(f"""sh -c 'echo "User-Name={name},User-Password={name},Calling-Station-Id={name}{more}" | radclient -r 1 -t 3 -x 192.168.1.1 {kind} {secret}'""", ns, check=False).stdout
+        got = ask("00-11-22-33-44-55")
+        assert "Received Access-Accept" in got and 'Tunnel-Private-Group-Id:0 = "30"' in got, got
+        got = ask("001122334466")
+        assert "Received Access-Reject" in got and "Tunnel" not in got.split("Received")[1], got
+        wait(lambda: last().get("reason") == "This device is not known" and last()["mac"] == "00:11:22:33:44:66", "the unknown device")
+        assert "Received Access-Reject" in ask("visitor"), "a password without encryption"
+        assert [x["mac"] for x in status()["connected"]] == ["00:11:22:33:44:55"], status()
+        assert "Received Accounting-Response" in ask("00-11-22-33-44-55", kind="acct", more=",Acct-Status-Type=Stop,Acct-Session-Id=1")
+        wait(lambda: not status()["connected"], "the printer to leave")
+
+        # An account without a user, which ends.
+        assert join(made, name="visitor")[0]
+        commit(lambda c: named(c["networkAccounts"], "visitor").update(expires="2020-01-01T00:00:00Z"))
+        serve()
+        assert not join(made, name="visitor")[0]
+        wait(lambda: last().get("reason") == "This account is off or has ended", "the end")
+    finally:
+        while server:
+            server.pop().terminate()
+        commit(lambda c: (c.clear(), c.update(keep)))
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/radius-accounts") and not status()["enabled"]
+
+
 def t_ups():
     "a power cut is noticed through the UPS, and the firewall shuts down before the battery is empty"
     def f(c):
@@ -2810,7 +2913,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "radius", "dbus"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
