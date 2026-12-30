@@ -5,9 +5,9 @@ web interface and a command line in the style of Cisco and Juniper both use one
 API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
-shared address objects, NAT, VLANs, bridges, PPPoE, static routes, DHCP, DNS,
-time, users and sign-in, and services published through a reverse proxy with
-automatic certificates. Intrusion prevention, VPN and routing protocols come later. Do not rely on
+shared address objects, NAT, VLANs, bridges, PPPoE, tunnels, static and policy
+routes, VRFs, routing protocols, DHCP, DNS, time, users and sign-in, and services published through a reverse proxy with
+automatic certificates. Intrusion prevention and VPN come later. Do not rely on
 it to protect a network yet.
 
 ## Try it
@@ -33,6 +33,27 @@ fw# show | compare
 fw# commit confirmed 5
 fw# confirm
 ```
+
+## Routing
+
+```
+fw# set route-policy backup-line from inside source cameras gateway 198.51.100.1 strict
+fw# set routing ospf interface eth2 password "a password"
+fw# set routing bgp as 65001 network 10.1.0.0/16 neighbor 192.0.2.1 as 65002 accept partners bfd
+fw# set interface site2 type gre mode static address 10.255.0.1/30 tunnel remote 203.0.113.9
+fw# set vrf lab interface eth3
+```
+
+- **Policy routes** send traffic another way by zone, address objects and
+  service. The first match decides. `strict` drops the traffic while that way is
+  down, `normal` makes an exception. Answers to connections from outside leave
+  where the connection came in.
+- **BGP, OSPF, IS-IS, RIP and BFD** run in FRRouting, which starts only when one
+  of them is configured. `show routing` lists the neighbors, `show routes` all
+  routes in force. A neighbor needs no policy to reach the firewall.
+- **Tunnels** (`gre`, `ipip`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
+- **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
+  DNS or time.
 
 ## Users and sign-in
 

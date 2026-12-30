@@ -161,7 +161,7 @@ def t_protocols():
         " address-family ipv4 unicast", "  redistribute connected route-map bgp", " exit-address-family", "exit",
         "router ospf", " ospf router-id 10.0.0.2", " redistribute connected route-map ospf", "exit",
         "router isis x", " net 49.0001.0000.0000.0002.00", " is-type level-2-only", " metric-style wide", "exit",
-        "router rip", " version 2", " timers basic 2 20 10", " network eth0", " redistribute connected route-map rip", "exit")
+        "router rip", " version 2", " timers basic 5 30 20", " network eth0", " redistribute connected route-map rip", "exit")
     def f(c):
         c["addresses"].append({"name": "partner", "type": "dynamic"})
         c["routing"] = {
