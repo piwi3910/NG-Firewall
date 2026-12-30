@@ -91,13 +91,22 @@ func (m *Manager) Running(c model.Config) {
 		s.def = d
 		next[d.Name] = s
 	}
+	forgot := false
 	for name, s := range m.states {
-		if next[name] != s && s.cancel != nil {
-			s.cancel()
+		if next[name] != s {
+			forgot = forgot || s.down
+			if s.cancel != nil {
+				s.cancel()
+			}
 		}
 	}
 	m.states = next
 	m.launch()
+	// The routes of c were made while such a monitor still counted as down. The
+	// caller holds a lock that routes needs.
+	if forgot && m.routes != nil {
+		go m.routes()
+	}
 }
 
 // sameTest tells whether only the actions or texts of a monitor changed.
