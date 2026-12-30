@@ -156,6 +156,7 @@ export function Policies() {
           ),
         },
         { head: "Source", cell: (i) => <Words of={i.sources} any="any" /> },
+        { head: "User", cell: (i) => <Words of={i.users} any="any" /> },
         { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
         { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
         {
@@ -175,6 +176,14 @@ export function Policies() {
         { key: "from", label: "From zone", type: "choice", options: names("zones") },
         { key: "to", label: "To zone", type: "choice", options: names("zones") },
         { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
+        {
+          key: "users",
+          label: "Users and groups",
+          type: "list",
+          only: true,
+          options: (c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })),
+          help: "Traffic from their devices, sign-ins and VPN connections. Empty means anyone. An unknown device never matches",
+        },
         { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
         { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
         {

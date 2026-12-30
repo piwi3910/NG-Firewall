@@ -1,14 +1,29 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { type Config, client, take } from "../api";
+import { ApiError, type Config, client, take } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { Button, Notice } from "../ui";
+
+const refusals: Record<string, string> = {
+  "not-allowed": "This account may not sign in here. Ask an administrator of the firewall",
+  "no-email": "The service did not confirm your mail address",
+  expired: "Signing in took too long. Try again",
+  unreachable: "The firewall cannot reach the sign-in service. Sign in with a password on the firewall",
+  failed: "The sign-in service did not let you in. Try again",
+};
+
+function refusal() {
+  const code = new URLSearchParams(location.search).get("error");
+  return code ? (refusals[code] ?? refusals.failed) : "";
+}
 
 export function SignIn() {
   const cache = useQueryClient();
   const setup = useQuery({ queryKey: ["setup"], queryFn: () => take(client.GET("/setup")), retry: 2 });
   const [item, setItem] = useState<Item>({ username: "admin" });
-  const [error, setError] = useState("");
+  const [error, setError] = useState(refusal);
+  const [needsCode, setNeedsCode] = useState(false);
+  const outside = useQuery({ queryKey: ["sign-in"], queryFn: () => take(client.GET("/sign-in")) });
   const [busy, setBusy] = useState(false);
   const first = setup.data?.required === true;
   const fields: Field[] = first
@@ -20,6 +35,7 @@ export function SignIn() {
     : [
         { key: "username", label: "User name" },
         { key: "password", label: "Password", type: "password" },
+        ...(needsCode ? [{ key: "code", label: "Code from your authenticator app", help: "Or one of your recovery codes" }] : []),
       ];
   const value = (k: string) => String(item[k] ?? "");
   const send = async () => {
@@ -28,10 +44,14 @@ export function SignIn() {
     setBusy(true);
     try {
       if (first) await take(client.POST("/setup", { body: { code: value("code"), password: value("password") } }));
-      const session = await take(client.POST("/session", { body: { username: first ? "admin" : value("username"), password: value("password") } }));
-      cache.setQueryData(["session"], { username: session.username, expires: session.expires });
+      const session = await take(client.POST("/session", { body: { username: first ? "admin" : value("username"), password: value("password"), code: value("code") || undefined } }));
+      const { token: _, ...rest } = session;
+      history.replaceState(null, "", location.pathname);
+      cache.setQueryData(["session"], rest);
     } catch (e) {
-      setError((e as Error).message);
+      const ask = e instanceof ApiError && e.reason === "code-needed";
+      if (ask) setNeedsCode(true);
+      setError(ask ? "" : (e as Error).message);
       setBusy(false);
       void setup.refetch();
     }
@@ -58,6 +78,12 @@ export function SignIn() {
             <Button look="main" type="submit" className="w-full" disabled={busy}>
               {first ? "Set password and sign in" : "Sign in"}
             </Button>
+            {!first &&
+              outside.data?.map((o) => (
+                <Button key={o.name} className="w-full" onClick={() => location.assign(`/api/v1/sign-in/${o.name}`)}>
+                  Sign in with {o.label}
+                </Button>
+              ))}
           </>
         )}
       </form>
