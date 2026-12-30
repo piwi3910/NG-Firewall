@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -53,7 +54,7 @@ func newServer(t *testing.T) (*Server, client, client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(e, filepath.Join(dir, "users.json"), "test", nil)
+	s, err := New(e, certs.New(dir, nil, func() {}), filepath.Join(dir, "users.json"), "test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

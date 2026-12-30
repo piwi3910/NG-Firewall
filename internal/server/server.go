@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -23,6 +24,7 @@ const maxBody = 16 << 20
 // Server implements the API.
 type Server struct {
 	engine  *engine.Engine
+	certs   *certs.Manager
 	auth    *auth
 	web     fs.FS
 	version string
@@ -31,12 +33,12 @@ type Server struct {
 }
 
 // New creates a server that keeps users in usersPath and serves web.
-func New(e *engine.Engine, usersPath, version string, web fs.FS) (*Server, error) {
+func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.FS) (*Server, error) {
 	a, err := newAuth(usersPath)
 	if err != nil {
 		return nil, err
 	}
-	return &Server{engine: e, auth: a, web: web, version: version, OnSetup: func() {}}, nil
+	return &Server{engine: e, certs: m, auth: a, web: web, version: version, OnSetup: func() {}}, nil
 }
 
 // SetupCode returns the code for the first sign-in, or nothing when done.
@@ -56,7 +58,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, engine.ErrConflict), errors.Is(err, engine.ErrPending), errors.Is(err, engine.ErrNotPending),
 		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic):
 		code = http.StatusConflict
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound):
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound), errors.Is(err, certs.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge

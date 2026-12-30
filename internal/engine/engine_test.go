@@ -236,7 +236,7 @@ func TestFollowersSeeWhatIsInForce(t *testing.T) {
 	if _, err := e.Cancel(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"ngfw", "broken", "ngfw", "edge", "ngfw"}; !slices.Equal(f.running, want) {
+	if want := []string{"ngfw", "edge", "ngfw"}; !slices.Equal(f.running, want) {
 		t.Errorf("running: %v, want %v", f.running, want)
 	}
 	if want := []string{"ngfw", "broken", "edge"}; !slices.Equal(f.prepared, want) {

@@ -31,6 +31,8 @@ var operational = []command{
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		leaf("published-services", "Health and traffic of published services and their servers"),
+		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -40,6 +42,9 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: []command{leaf("connections", "End all tracked connections")}},
+	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
+		return []Option{{"<name>", "Certificate in the running configuration"}}
+	}}}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	leaf("password", "Set the administrator password"),
 	leaf("help", "How to use this command line"),

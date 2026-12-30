@@ -42,7 +42,7 @@ type Follower interface {
 	// Prepare runs before c is checked. It may only add what a check needs,
 	// because c may still be refused. An error stops the commit.
 	Prepare(c model.Config) error
-	// Running runs whenever c comes into force, also after going back.
+	// Running runs after c came into force, also after going back.
 	Running(c model.Config)
 }
 
@@ -205,11 +205,10 @@ func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) e
 	return e.sys.Check(ctx, r)
 }
 
-// define tells everything that follows the running configuration about c.
-func (e *Engine) define(c model.Config) {
-	e.objects.Define(c.Addresses)
+// tell lets the followers know which configuration is in force now.
+func (e *Engine) tell() {
 	for _, f := range e.follow {
-		f.Running(c)
+		f.Running(e.running.Config)
 	}
 }
 
@@ -230,8 +229,9 @@ func (e *Engine) Start(ctx context.Context) {
 			slog.Error("preparing the running configuration failed", "error", err)
 		}
 	}
-	e.define(e.running.Config)
+	e.objects.Define(e.running.Config.Addresses)
 	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
+	e.tell()
 	e.mu.Unlock()
 	go e.objects.Run(ctx)
 }
@@ -258,7 +258,7 @@ func (e *Engine) objectsChanged() {
 	c := e.running.Config
 	contents := e.objects.Resolve(c.Addresses)
 	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
-	if err == nil && len(c.Routes) > 0 {
+	if err == nil && (len(c.Routes) > 0 || len(model.Published(c)) > 0) {
 		err = e.sys.ApplyFiles(ctx, render.Render(c, contents))
 	}
 	e.setFault(err)
@@ -412,16 +412,17 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running = next
-	e.define(next.Config)
+	e.objects.Define(next.Config.Addresses)
 	if err := e.sys.Apply(ctx, r); err != nil {
 		slog.Error("commit failed, returning to the previous version", "error", err)
 		e.state = state{Current: oldRunning.Version, Last: next.Version}
 		e.running = oldRunning
-		e.define(oldRunning.Config)
+		e.objects.Define(oldRunning.Config.Addresses)
 		e.setFault(e.sys.Apply(ctx, e.render(oldRunning.Config)))
 		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.writeFile(oldRunning.Config), e.saveState())
 	}
 	e.fault = ""
+	e.tell()
 	if confirm > 0 {
 		e.arm(next.Version, confirm)
 	}
@@ -455,8 +456,9 @@ func (e *Engine) goBack(ctx context.Context) error {
 	e.state.Current, e.state.Pending = prev.Version, nil
 	e.running = prev
 	serr := e.saveState()
-	e.define(prev.Config)
+	e.objects.Define(prev.Config.Addresses)
 	e.setFault(e.sys.Apply(ctx, e.render(prev.Config)))
+	e.tell()
 	return serr
 }
 

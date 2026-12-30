@@ -45,6 +45,48 @@ func (e AddressType) Valid() bool {
 	}
 }
 
+// Defines values for CertificateChallenge.
+const (
+	CertificateChallengeDns  CertificateChallenge = "dns"
+	CertificateChallengeHttp CertificateChallenge = "http"
+)
+
+// Valid indicates whether the value is a known member of the CertificateChallenge enum.
+func (e CertificateChallenge) Valid() bool {
+	switch e {
+	case CertificateChallengeDns:
+		return true
+	case CertificateChallengeHttp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateStatusState.
+const (
+	Failed     CertificateStatusState = "failed"
+	Requesting CertificateStatusState = "requesting"
+	Valid      CertificateStatusState = "valid"
+	Waiting    CertificateStatusState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the CertificateStatusState enum.
+func (e CertificateStatusState) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Requesting:
+		return true
+	case Valid:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChangeKind.
 const (
 	Added   ChangeKind = "added"
@@ -81,6 +123,54 @@ func (e DestinationNatProtocol) Valid() bool {
 	case DestinationNatProtocolTcp:
 		return true
 	case DestinationNatProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsAccountKeyAlgorithm.
+const (
+	HmacSha256 DnsAccountKeyAlgorithm = "hmac-sha256"
+	HmacSha512 DnsAccountKeyAlgorithm = "hmac-sha512"
+)
+
+// Valid indicates whether the value is a known member of the DnsAccountKeyAlgorithm enum.
+func (e DnsAccountKeyAlgorithm) Valid() bool {
+	switch e {
+	case HmacSha256:
+		return true
+	case HmacSha512:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsAccountProvider.
+const (
+	Cloudflare   DnsAccountProvider = "cloudflare"
+	Digitalocean DnsAccountProvider = "digitalocean"
+	Duckdns      DnsAccountProvider = "duckdns"
+	Gandi        DnsAccountProvider = "gandi"
+	Hetzner      DnsAccountProvider = "hetzner"
+	Rfc2136      DnsAccountProvider = "rfc2136"
+)
+
+// Valid indicates whether the value is a known member of the DnsAccountProvider enum.
+func (e DnsAccountProvider) Valid() bool {
+	switch e {
+	case Cloudflare:
+		return true
+	case Digitalocean:
+		return true
+	case Duckdns:
+		return true
+	case Gandi:
+		return true
+	case Hetzner:
+		return true
+	case Rfc2136:
 		return true
 	default:
 		return false
@@ -153,6 +243,99 @@ func (e PolicyAction) Valid() bool {
 	}
 }
 
+// Defines values for PublishedServerStatusState.
+const (
+	Disabled  PublishedServerStatusState = "disabled"
+	Down      PublishedServerStatusState = "down"
+	Unchecked PublishedServerStatusState = "unchecked"
+	Up        PublishedServerStatusState = "up"
+)
+
+// Valid indicates whether the value is a known member of the PublishedServerStatusState enum.
+func (e PublishedServerStatusState) Valid() bool {
+	switch e {
+	case Disabled:
+		return true
+	case Down:
+		return true
+	case Unchecked:
+		return true
+	case Up:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublishedServiceBalance.
+const (
+	LeastConnections PublishedServiceBalance = "least-connections"
+	RoundRobin       PublishedServiceBalance = "round-robin"
+	Source           PublishedServiceBalance = "source"
+)
+
+// Valid indicates whether the value is a known member of the PublishedServiceBalance enum.
+func (e PublishedServiceBalance) Valid() bool {
+	switch e {
+	case LeastConnections:
+		return true
+	case RoundRobin:
+		return true
+	case Source:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublishedServiceMode.
+const (
+	PublishedServiceModeHttp           PublishedServiceMode = "http"
+	PublishedServiceModeHttps          PublishedServiceMode = "https"
+	PublishedServiceModeTcp            PublishedServiceMode = "tcp"
+	PublishedServiceModeTls            PublishedServiceMode = "tls"
+	PublishedServiceModeTlsPassthrough PublishedServiceMode = "tls-passthrough"
+)
+
+// Valid indicates whether the value is a known member of the PublishedServiceMode enum.
+func (e PublishedServiceMode) Valid() bool {
+	switch e {
+	case PublishedServiceModeHttp:
+		return true
+	case PublishedServiceModeHttps:
+		return true
+	case PublishedServiceModeTcp:
+		return true
+	case PublishedServiceModeTls:
+		return true
+	case PublishedServiceModeTlsPassthrough:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublishedServiceServerTls.
+const (
+	PublishedServiceServerTlsNoVerify PublishedServiceServerTls = "no-verify"
+	PublishedServiceServerTlsNone     PublishedServiceServerTls = "none"
+	PublishedServiceServerTlsVerify   PublishedServiceServerTls = "verify"
+)
+
+// Valid indicates whether the value is a known member of the PublishedServiceServerTls enum.
+func (e PublishedServiceServerTls) Valid() bool {
+	switch e {
+	case PublishedServiceServerTlsNoVerify:
+		return true
+	case PublishedServiceServerTlsNone:
+		return true
+	case PublishedServiceServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceProtocol.
 const (
 	ServiceProtocolGroup ServiceProtocol = "group"
@@ -204,6 +387,18 @@ func (e ZoneAccess) Valid() bool {
 	}
 }
 
+// Acme Account at the authority that issues certificates
+type Acme struct {
+	// AcceptTerms You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/
+	AcceptTerms *bool `json:"acceptTerms,omitempty"`
+
+	// Directory ACME address of the authority. Empty means Let's Encrypt
+	Directory *string `json:"directory,omitempty"`
+
+	// Email Address for messages about your certificates
+	Email *string `json:"email,omitempty"`
+}
+
 // Address A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
 // a change of its contents takes effect everywhere it is used. The contents of dns, feed and
 // dynamic objects change while the firewall runs, without a commit.
@@ -235,6 +430,59 @@ type Address struct {
 // a list, dynamic is filled through the API while the firewall runs
 type AddressType string
 
+// Certificate defines model for Certificate.
+type Certificate struct {
+	// Challenge How you prove that the names are yours. For http, the authority connects to port 80 of this
+	// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+	Challenge CertificateChallenge `json:"challenge"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// DnsAccount Dns - account to add the record with
+	DnsAccount *string `json:"dnsAccount,omitempty"`
+
+	// Domains Names in the certificate, such as www.example.com or *.example.com
+	Domains []string `json:"domains"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Zone Http - zone where the authority comes in, usually the internet
+	Zone *string `json:"zone,omitempty"`
+}
+
+// CertificateChallenge How you prove that the names are yours. For http, the authority connects to port 80 of this
+// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+type CertificateChallenge string
+
+// CertificateStatus defines model for CertificateStatus.
+type CertificateStatus struct {
+	Domains []string `json:"domains"`
+
+	// Error Why the last request failed
+	Error   *string    `json:"error,omitempty"`
+	Expires *time.Time `json:"expires,omitempty"`
+
+	// Issuer Who signed the certificate in use
+	Issuer *string `json:"issuer,omitempty"`
+	Name   string  `json:"name"`
+
+	// Next When it is requested again
+	Next *time.Time `json:"next,omitempty"`
+
+	// SelfSigned The certificate in use was made by the firewall itself
+	SelfSigned *bool `json:"selfSigned,omitempty"`
+
+	// State waiting means that no request was made yet, failed that the last one did not work.
+	// Until the first certificate arrives, one made by the firewall itself is in use
+	State CertificateStatusState `json:"state"`
+}
+
+// CertificateStatusState waiting means that no request was made yet, failed that the last one did not work.
+// Until the first certificate arrives, one made by the firewall itself is in use
+type CertificateStatusState string
+
 // Change defines model for Change.
 type Change struct {
 	After  *string    `json:"after,omitempty"`
@@ -261,8 +509,14 @@ type CommitRequest struct {
 
 // Config defines model for Config.
 type Config struct {
+	// Acme Account at the authority that issues certificates
+	Acme *Acme `json:"acme,omitempty"`
+
 	// Addresses Named hosts and networks
 	Addresses []Address `json:"addresses"`
+
+	// Certificates Certificates the firewall requests and renews
+	Certificates *[]Certificate `json:"certificates,omitempty"`
 
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
 	DestinationNat []DestinationNat `json:"destinationNat"`
@@ -273,6 +527,9 @@ type Config struct {
 	// Dns DNS service of the firewall
 	Dns Dns `json:"dns"`
 
+	// DnsAccounts Access to the DNS provider of your domains
+	DnsAccounts *[]DnsAccount `json:"dnsAccounts,omitempty"`
+
 	// Interfaces Network ports
 	Interfaces []Interface `json:"interfaces"`
 
@@ -281,6 +538,9 @@ type Config struct {
 
 	// Policies Rules for traffic between zones. The first match decides; no match is denied
 	Policies []Policy `json:"policies"`
+
+	// PublishedServices Inside servers offered to other zones through the reverse proxy and load balancer
+	PublishedServices *[]PublishedService `json:"publishedServices,omitempty"`
 
 	// Routes Static routes
 	Routes []Route `json:"routes"`
@@ -369,6 +629,36 @@ type Dns struct {
 	// Hosts Names this firewall answers itself
 	Hosts *[]DnsHost `json:"hosts,omitempty"`
 }
+
+// DnsAccount defines model for DnsAccount.
+type DnsAccount struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// KeyAlgorithm Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
+	KeyAlgorithm *DnsAccountKeyAlgorithm `json:"keyAlgorithm,omitempty"`
+
+	// KeyName Rfc2136 - name of the TSIG key
+	KeyName *string `json:"keyName,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Provider DNS provider, or rfc2136 for a DNS server of your own that takes updates
+	Provider DnsAccountProvider `json:"provider"`
+
+	// Server Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53
+	Server *string `json:"server,omitempty"`
+
+	// Token API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+	Token *string `json:"token,omitempty"`
+}
+
+// DnsAccountKeyAlgorithm Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
+type DnsAccountKeyAlgorithm string
+
+// DnsAccountProvider DNS provider, or rfc2136 for a DNS server of your own that takes updates
+type DnsAccountProvider string
 
 // DnsHost defines model for DnsHost.
 type DnsHost struct {
@@ -568,6 +858,132 @@ type Problem struct {
 	Path []string `json:"path"`
 }
 
+// PublishedServer defines model for PublishedServer.
+type PublishedServer struct {
+	// Address Address or host name of the server. An address object adds a server for each of its addresses
+	Address string `json:"address"`
+
+	// Backup Only use it when all others are down
+	Backup *bool `json:"backup,omitempty"`
+
+	// Disabled Send it no traffic
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Port Port of the server
+	Port int `json:"port"`
+
+	// Weight Share of the work compared with the others. Empty means 1
+	Weight *int `json:"weight,omitempty"`
+}
+
+// PublishedServerStatus defines model for PublishedServerStatus.
+type PublishedServerStatus struct {
+	Address string `json:"address"`
+
+	// Check Result of the last health check
+	Check            *string                    `json:"check,omitempty"`
+	Connections      int64                      `json:"connections"`
+	Name             string                     `json:"name"`
+	State            PublishedServerStatusState `json:"state"`
+	TotalConnections int64                      `json:"totalConnections"`
+}
+
+// PublishedServerStatusState defines model for PublishedServerStatus.State.
+type PublishedServerStatusState string
+
+// PublishedService defines model for PublishedService.
+type PublishedService struct {
+	// Address Address of the firewall it is offered on. Empty means any
+	Address *string `json:"address,omitempty"`
+
+	// Balance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+	Balance *PublishedServiceBalance `json:"balance,omitempty"`
+
+	// Certificate Certificate to show
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this service
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// From Zones that may use this service. No policy is needed
+	From []string `json:"from"`
+
+	// HealthPath Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections
+	HealthPath *string `json:"healthPath,omitempty"`
+
+	// HealthSeconds Time between health checks. Empty means 5
+	HealthSeconds *int `json:"healthSeconds,omitempty"`
+
+	// HostNames Names it answers to, such as www.example.com or *.example.com. Empty means any
+	HostNames *[]string `json:"hostNames,omitempty"`
+
+	// Log Write a log entry for each request or connection
+	Log *bool `json:"log,omitempty"`
+
+	// Mode https and http look at each request and can share a port by host name. tls removes the
+	// encryption from any other protocol. tls-passthrough chooses by host name and leaves the
+	// encryption alone. tcp forwards everything
+	Mode PublishedServiceMode `json:"mode"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Only requests below this path, such as /shop, for https and http
+	Path *string `json:"path,omitempty"`
+
+	// Port Port it is offered on
+	Port int `json:"port"`
+
+	// RedirectHttp Also listen on port 80 and send visitors to https
+	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+
+	// ServerTls Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+	ServerTls *PublishedServiceServerTls `json:"serverTls,omitempty"`
+
+	// Servers Inside servers that share the work
+	Servers []PublishedServer `json:"servers"`
+
+	// Sources Address objects that may use it. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Sticky Keep a visitor on one server with a cookie, for https and http
+	Sticky *bool `json:"sticky,omitempty"`
+}
+
+// PublishedServiceBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+type PublishedServiceBalance string
+
+// PublishedServiceMode https and http look at each request and can share a port by host name. tls removes the
+// encryption from any other protocol. tls-passthrough chooses by host name and leaves the
+// encryption alone. tcp forwards everything
+type PublishedServiceMode string
+
+// PublishedServiceServerTls Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+type PublishedServiceServerTls string
+
+// PublishedStatus defines model for PublishedStatus.
+type PublishedStatus struct {
+	BytesIn  int64 `json:"bytesIn"`
+	BytesOut int64 `json:"bytesOut"`
+
+	// Connections Now. Requests for https and http services
+	Connections int64                   `json:"connections"`
+	Name        string                  `json:"name"`
+	Servers     []PublishedServerStatus `json:"servers"`
+
+	// TotalConnections Since the last change of a published service or certificate. Requests for https and http services
+	TotalConnections int64 `json:"totalConnections"`
+
+	// Up At least one server can answer
+	Up bool `json:"up"`
+}
+
 // Reservation defines model for Reservation.
 type Reservation struct {
 	// Address IPv4 address to give it
@@ -684,6 +1100,9 @@ type Status struct {
 
 // System Settings of the firewall itself
 type System struct {
+	// Certificate Certificate of the web interface. Empty uses one the firewall made itself
+	Certificate *string `json:"certificate,omitempty"`
+
 	// Hostname Name of this firewall
 	Hostname string `json:"hostname"`
 }
@@ -822,6 +1241,19 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// GetCertificates State of the certificates in force
+	//
+	// Corresponds with GET /certificates (the `GetCertificates` operationId).
+	GetCertificates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenewCertificate Request a certificate again now
+	//
+	// Certificates renew by themselves. Use this after solving what made a request fail.
+	// The answer comes at once, the request goes on in the background.
+	//
+	// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
+	RenewCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CommitDraftWithBody Make the draft the running configuration
 	//
@@ -1047,6 +1479,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPublishedStatus Health and traffic of the published services in force
+	//
+	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
+	GetPublishedStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetCertificates State of the certificates in force
+//
+// Corresponds with GET /certificates (the `GetCertificates` operationId).
+func (c *Client) GetCertificates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCertificatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenewCertificate Request a certificate again now
+//
+// Certificates renew by themselves. Use this after solving what made a request fail.
+// The answer comes at once, the request goes on in the background.
+//
+// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
+func (c *Client) RenewCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenewCertificateRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // CommitDraftWithBody Make the draft the running configuration
@@ -1592,6 +2062,82 @@ func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEdito
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// GetPublishedStatus Health and traffic of the published services in force
+//
+// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
+func (c *Client) GetPublishedStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPublishedStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NewGetCertificatesRequest constructs an http.Request for the GetCertificates method
+func NewGetCertificatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/certificates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRenewCertificateRequest constructs an http.Request for the RenewCertificate method
+func NewRenewCertificateRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/certificates/" + pathParam0 + "/renew"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewCommitDraftRequest calls the generic CommitDraft builder with application/json body
@@ -2367,6 +2913,33 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetPublishedStatusRequest constructs an http.Request for the GetPublishedStatus method
+func NewGetPublishedStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/published"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2410,6 +2983,23 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+
+	// GetCertificatesWithResponse State of the certificates in force
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /certificates (the `GetCertificates` operationId).
+	GetCertificatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCertificatesResponse, error)
+
+	// RenewCertificateWithResponse Request a certificate again now
+	//
+	// Certificates renew by themselves. Use this after solving what made a request fail.
+	// The answer comes at once, the request goes on in the background.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
+	RenewCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RenewCertificateResponse, error)
 
 	// CommitDraftWithBodyWithResponse Make the draft the running configuration
 	//
@@ -2667,6 +3257,109 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
+
+	// GetPublishedStatusWithResponse Health and traffic of the published services in force
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
+	GetPublishedStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublishedStatusResponse, error)
+}
+
+type GetCertificatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]CertificateStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCertificatesResponse) GetJSON200() *[]CertificateStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetCertificatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCertificatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCertificatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCertificatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCertificatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RenewCertificateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *CertificateStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RenewCertificateResponse) GetJSON202() *CertificateStatus {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RenewCertificateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RenewCertificateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenewCertificateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenewCertificateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenewCertificateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type CommitDraftResponse struct {
@@ -3793,6 +4486,83 @@ func (r GetPolicyStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetPublishedStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]PublishedStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPublishedStatusResponse) GetJSON200() *[]PublishedStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPublishedStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPublishedStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPublishedStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPublishedStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPublishedStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetCertificatesWithResponse State of the certificates in force
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /certificates (the `GetCertificates` operationId).
+func (c *ClientWithResponses) GetCertificatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCertificatesResponse, error) {
+	rsp, err := c.GetCertificates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCertificatesResponse(rsp)
+}
+
+// RenewCertificateWithResponse Request a certificate again now
+//
+// Certificates renew by themselves. Use this after solving what made a request fail.
+// The answer comes at once, the request goes on in the background.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
+func (c *ClientWithResponses) RenewCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RenewCertificateResponse, error) {
+	rsp, err := c.RenewCertificate(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenewCertificateResponse(rsp)
+}
+
 // CommitDraftWithBodyWithResponse Make the draft the running configuration
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4240,6 +5010,85 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseGetPolicyStatusResponse(rsp)
+}
+
+// GetPublishedStatusWithResponse Health and traffic of the published services in force
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
+func (c *ClientWithResponses) GetPublishedStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublishedStatusResponse, error) {
+	rsp, err := c.GetPublishedStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPublishedStatusResponse(rsp)
+}
+
+// ParseGetCertificatesResponse parses an HTTP response from a GetCertificatesWithResponse call
+func ParseGetCertificatesResponse(rsp *http.Response) (*GetCertificatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCertificatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []CertificateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRenewCertificateResponse parses an HTTP response from a RenewCertificateWithResponse call
+func ParseRenewCertificateResponse(rsp *http.Response) (*RenewCertificateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenewCertificateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest CertificateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseCommitDraftResponse parses an HTTP response from a CommitDraftWithResponse call
@@ -5024,8 +5873,47 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseGetPublishedStatusResponse parses an HTTP response from a GetPublishedStatusWithResponse call
+func ParseGetPublishedStatusResponse(rsp *http.Response) (*GetPublishedStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPublishedStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []PublishedStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetCertificates State of the certificates in force
+	// (GET /certificates)
+	GetCertificates(w http.ResponseWriter, r *http.Request)
+	// RenewCertificate Request a certificate again now
+	// (POST /certificates/{name}/renew)
+	RenewCertificate(w http.ResponseWriter, r *http.Request, name string)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(w http.ResponseWriter, r *http.Request)
@@ -5098,6 +5986,9 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// GetPublishedStatus Health and traffic of the published services in force
+	// (GET /status/published)
+	GetPublishedStatus(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -5108,6 +5999,46 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetCertificates operation middleware
+func (siw *ServerInterfaceWrapper) GetCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenewCertificate operation middleware
+func (siw *ServerInterfaceWrapper) RenewCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenewCertificate(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // CommitDraft operation middleware
 func (siw *ServerInterfaceWrapper) CommitDraft(w http.ResponseWriter, r *http.Request) {
@@ -5481,6 +6412,20 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublishedStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetPublishedStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublishedStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -5624,12 +6569,92 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{name}/entries", wrapper.ReplaceObject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 
 	return m
 }
 
 type ErrorJSONResponse Error
+
+type GetCertificatesRequestObject struct {
+}
+
+type GetCertificatesResponseObject interface {
+	VisitGetCertificatesResponse(w http.ResponseWriter) error
+}
+
+type GetCertificates200JSONResponse []CertificateStatus
+
+func (response GetCertificates200JSONResponse) VisitGetCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificatesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetCertificatesdefaultJSONResponse) VisitGetCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenewCertificateRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RenewCertificateResponseObject interface {
+	VisitRenewCertificateResponse(w http.ResponseWriter) error
+}
+
+type RenewCertificate202JSONResponse CertificateStatus
+
+func (response RenewCertificate202JSONResponse) VisitRenewCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenewCertificatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RenewCertificatedefaultJSONResponse) VisitRenewCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type CommitDraftRequestObject struct {
 	Body *CommitDraftJSONRequestBody
@@ -6527,8 +7552,52 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type GetPublishedStatusRequestObject struct {
+}
+
+type GetPublishedStatusResponseObject interface {
+	VisitGetPublishedStatusResponse(w http.ResponseWriter) error
+}
+
+type GetPublishedStatus200JSONResponse []PublishedStatus
+
+func (response GetPublishedStatus200JSONResponse) VisitGetPublishedStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublishedStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPublishedStatusdefaultJSONResponse) VisitGetPublishedStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetCertificates State of the certificates in force
+	// (GET /certificates)
+	GetCertificates(ctx context.Context, request GetCertificatesRequestObject) (GetCertificatesResponseObject, error)
+	// RenewCertificate Request a certificate again now
+	// (POST /certificates/{name}/renew)
+	RenewCertificate(ctx context.Context, request RenewCertificateRequestObject) (RenewCertificateResponseObject, error)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(ctx context.Context, request CommitDraftRequestObject) (CommitDraftResponseObject, error)
@@ -6601,6 +7670,9 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// GetPublishedStatus Health and traffic of the published services in force
+	// (GET /status/published)
+	GetPublishedStatus(ctx context.Context, request GetPublishedStatusRequestObject) (GetPublishedStatusResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -6643,6 +7715,56 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetCertificates operation middleware
+func (sh *strictHandler) GetCertificates(w http.ResponseWriter, r *http.Request) {
+	var request GetCertificatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCertificates(ctx, request.(GetCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCertificatesResponseObject); ok {
+		if err := validResponse.VisitGetCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenewCertificate operation middleware
+func (sh *strictHandler) RenewCertificate(w http.ResponseWriter, r *http.Request, name string) {
+	var request RenewCertificateRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RenewCertificate(ctx, request.(RenewCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenewCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenewCertificateResponseObject); ok {
+		if err := validResponse.VisitRenewCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // CommitDraft operation middleware
@@ -7276,6 +8398,30 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPolicyStatusResponseObject); ok {
 		if err := validResponse.VisitGetPolicyStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublishedStatus operation middleware
+func (sh *strictHandler) GetPublishedStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetPublishedStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublishedStatus(ctx, request.(GetPublishedStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublishedStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublishedStatusResponseObject); ok {
+		if err := validResponse.VisitGetPublishedStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,132 @@
+package server
+
+import (
+	"context"
+	"encoding/csv"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
+)
+
+func (s *Server) GetCertificates(context.Context, api.GetCertificatesRequestObject) (api.GetCertificatesResponseObject, error) {
+	c, _ := s.engine.Running()
+	return api.GetCertificates200JSONResponse(s.certs.Status(c)), nil
+}
+
+func (s *Server) RenewCertificate(_ context.Context, r api.RenewCertificateRequestObject) (api.RenewCertificateResponseObject, error) {
+	if err := s.certs.Renew(r.Name); err != nil {
+		return nil, err
+	}
+	c, _ := s.engine.Running()
+	for _, x := range s.certs.Status(c) {
+		if x.Name == r.Name {
+			return api.RenewCertificate202JSONResponse(x), nil
+		}
+	}
+	return nil, certs.ErrNotFound
+}
+
+func (s *Server) GetPublishedStatus(ctx context.Context, _ api.GetPublishedStatusRequestObject) (api.GetPublishedStatusResponseObject, error) {
+	c, _ := s.engine.Running()
+	names := []string{}
+	for _, p := range model.Published(c) {
+		names = append(names, p.Name)
+	}
+	if len(names) == 0 {
+		return api.GetPublishedStatus200JSONResponse{}, nil
+	}
+	stats, err := proxyStats(ctx)
+	if err != nil {
+		return nil, fail(http.StatusServiceUnavailable, "The proxy does not answer: %v", err)
+	}
+	return api.GetPublishedStatus200JSONResponse(publishedStatus(names, stats)), nil
+}
+
+// proxyStats asks the proxy for its counters, as CSV.
+func proxyStats(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	conn, err := new(net.Dialer).DialContext(ctx, "unix", render.ProxySocket)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	end, _ := ctx.Deadline()
+	_ = conn.SetDeadline(end)
+	if _, err := io.WriteString(conn, "show stat\n"); err != nil {
+		return "", err
+	}
+	b, err := io.ReadAll(conn)
+	if err == nil && len(b) == 0 {
+		err = errors.New("the answer is empty")
+	}
+	return string(b), err
+}
+
+func publishedStatus(names []string, stats string) []api.PublishedStatus {
+	out := []api.PublishedStatus{}
+	at := map[string]int{}
+	for i, n := range names {
+		at[render.ProxyBackend+n] = i
+		out = append(out, api.PublishedStatus{Name: n, Servers: []api.PublishedServerStatus{}})
+	}
+	r := csv.NewReader(strings.NewReader(strings.TrimPrefix(stats, "# ")))
+	r.FieldsPerRecord = -1
+	head, err := r.Read()
+	if err != nil {
+		return out
+	}
+	for {
+		row, err := r.Read()
+		if err != nil {
+			return out
+		}
+		get := func(name string) string {
+			for i, h := range head {
+				if h == name && i < len(row) {
+					return row[i]
+				}
+			}
+			return ""
+		}
+		num := func(name string) int64 {
+			n, _ := strconv.ParseInt(get(name), 10, 64)
+			return n
+		}
+		i, ok := at[get("pxname")]
+		if !ok {
+			continue
+		}
+		p := &out[i]
+		switch sv := get("svname"); sv {
+		case "FRONTEND":
+		case "BACKEND":
+			p.Up = strings.HasPrefix(get("status"), "UP")
+			p.Connections, p.TotalConnections = num("scur"), num("stot")
+			p.BytesIn, p.BytesOut = num("bin"), num("bout")
+		default:
+			x := api.PublishedServerStatus{Name: sv, Address: get("addr"), State: "down", Connections: num("scur"), TotalConnections: num("stot")}
+			switch st := get("status"); {
+			case strings.HasPrefix(st, "UP"):
+				x.State = "up"
+			case strings.HasPrefix(st, "MAINT"):
+				x.State = "disabled"
+			case st == "no check":
+				x.State = "unchecked"
+			}
+			if why := strings.TrimSpace(get("check_desc") + " " + get("last_chk")); why != "" && x.State == "down" {
+				x.Check = &why
+			}
+			p.Servers = append(p.Servers, x)
+		}
+	}
+}

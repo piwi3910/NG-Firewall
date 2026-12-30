@@ -29,6 +29,8 @@ type System struct {
 	Services bool
 	// NoFastPath leaves out the kernel flow table, for kernels without it.
 	NoFastPath bool
+	// Certificates is where the certificates are, when not in the usual place.
+	Certificates string
 }
 
 func (s *System) ruleset(r render.Rendered) string {
@@ -81,7 +83,40 @@ func (s *System) Check(ctx context.Context, r render.Rendered) error {
 	if err := os.WriteFile(conf, []byte(r.Files[render.DnsmasqFile].Content), 0o600); err != nil {
 		return err
 	}
-	_, err = run(ctx, "", "dnsmasq", "--test", "--conf-file="+conf)
+	if _, err = run(ctx, "", "dnsmasq", "--test", "--conf-file="+conf); err != nil {
+		return err
+	}
+	return s.checkProxy(ctx, r, dir)
+}
+
+// checkProxy lets the proxy judge a copy of its files in dir.
+func (s *System) checkProxy(ctx context.Context, r render.Rendered, dir string) error {
+	if _, ok := r.Files[render.ProxyFile]; !ok {
+		return nil
+	}
+	places := []string{render.GeneratedDir, dir}
+	if s.Certificates != "" {
+		places = append(places, render.CertificateDir, s.Certificates)
+	}
+	move := strings.NewReplacer(places...)
+	for path, f := range r.Files {
+		if path != render.ProxyFile && !strings.HasPrefix(path, render.ProxySources) {
+			continue
+		}
+		if err := os.WriteFile(move.Replace(path), []byte(move.Replace(f.Content)), 0o600); err != nil {
+			return err
+		}
+	}
+	_, err := run(ctx, "", "haproxy", "-c", "-q", "-f", move.Replace(render.ProxyFile))
+	return err
+}
+
+// ReloadProxy lets the proxy read renewed certificates, if it runs.
+func (s *System) ReloadProxy(ctx context.Context) error {
+	if !s.Services {
+		return nil
+	}
+	_, err := run(ctx, "", "systemctl", "try-reload-or-restart", render.ProxyUnit)
 	return err
 }
 
