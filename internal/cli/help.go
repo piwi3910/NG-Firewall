@@ -57,6 +57,7 @@ var operational = []command{
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		leaf("updates", "Installed versions and newer ones"),
 		leaf("modules", "Optional features and what they use"),
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
@@ -98,7 +99,7 @@ var operational = []command{
 		}
 		return settingOptions(captureSettings)(c, ws[1:])
 	}},
-	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
+	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
 	}}}},
@@ -154,7 +155,7 @@ var configuration = []command{
 	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {
 		return []Option{{"<file>", "Such as a copy of /etc/ngfw/ngfw.conf"}}
 	}},
-	{word: "update", help: "Download something now", next: []command{leaf("signatures", "Signatures of intrusion prevention")}},
+	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
 	leaf("cancel", "Return to the version before an unconfirmed commit"),
 	leaf("discard", "Drop all uncommitted changes"),

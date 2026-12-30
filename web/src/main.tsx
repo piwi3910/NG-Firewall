@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Gauge, Globe, HeartPulse, KeyRound, Layers, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, Waypoints, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -29,6 +29,7 @@ import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Threats } from "./pages/threats";
+import { Updates } from "./pages/updates";
 import { scope } from "./scope";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
@@ -75,6 +76,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true },
   { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true },
+  { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
   { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true },
   { to: "/history", label: "History", icon: Clock, page: <History /> },

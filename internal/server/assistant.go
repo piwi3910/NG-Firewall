@@ -34,6 +34,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"neighbors":    {About: "Routers that BGP and OSPF talk to", Read: source(s.GetRoutingNeighbors, api.GetRoutingNeighborsRequestObject{})},
 		"connections":  {About: "The 100 largest connections now", Read: source(s.GetConnections, api.GetConnectionsRequestObject{Params: api.GetConnectionsParams{Limit: model.Ptr(100)}})},
 		"dynamic-dns":  {About: "Last update of each dynamic DNS name", Read: source(s.GetDynamicDns, api.GetDynamicDnsRequestObject{})},
+		"updates":      {About: "Installed versions, newer ones, and how the last update ended", Read: source(s.GetUpdates, api.GetUpdatesRequestObject{})},
 		"modules":      {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
 		"containers":   {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
 		"ips":          {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},

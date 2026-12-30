@@ -108,6 +108,7 @@ const (
 	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
 	AlertTargetEventsStorage  AlertTargetEvents = "storage"
 	AlertTargetEventsThreat   AlertTargetEvents = "threat"
+	AlertTargetEventsUpdate   AlertTargetEvents = "update"
 )
 
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
@@ -130,6 +131,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsStorage:
 		return true
 	case AlertTargetEventsThreat:
+		return true
+	case AlertTargetEventsUpdate:
 		return true
 	default:
 		return false
@@ -580,6 +583,33 @@ func (e EventKind) Valid() bool {
 	case EventKindSystem:
 		return true
 	case EventKindThreat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstalledSystemState.
+const (
+	InstalledSystemStateFailed   InstalledSystemState = "failed"
+	InstalledSystemStatePrevious InstalledSystemState = "previous"
+	InstalledSystemStateReady    InstalledSystemState = "ready"
+	InstalledSystemStateRunning  InstalledSystemState = "running"
+	InstalledSystemStateTrial    InstalledSystemState = "trial"
+)
+
+// Valid indicates whether the value is a known member of the InstalledSystemState enum.
+func (e InstalledSystemState) Valid() bool {
+	switch e {
+	case InstalledSystemStateFailed:
+		return true
+	case InstalledSystemStatePrevious:
+		return true
+	case InstalledSystemStateReady:
+		return true
+	case InstalledSystemStateRunning:
+		return true
+	case InstalledSystemStateTrial:
 		return true
 	default:
 		return false
@@ -1417,6 +1447,27 @@ func (e ThreatBlockingEarlyDrop) Valid() bool {
 	}
 }
 
+// Defines values for UpdateStatusJobStep.
+const (
+	UpdateStatusJobStepDownloading UpdateStatusJobStep = "downloading"
+	UpdateStatusJobStepInstalling  UpdateStatusJobStep = "installing"
+	UpdateStatusJobStepRestarting  UpdateStatusJobStep = "restarting"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStatusJobStep enum.
+func (e UpdateStatusJobStep) Valid() bool {
+	switch e {
+	case UpdateStatusJobStepDownloading:
+		return true
+	case UpdateStatusJobStepInstalling:
+		return true
+	case UpdateStatusJobStepRestarting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ZoneAccess.
 const (
 	ZoneAccessCentral ZoneAccess = "central"
@@ -1504,6 +1555,24 @@ func (e CapturePacketsParamsProtocol) Valid() bool {
 	case CapturePacketsParamsProtocolTcp:
 		return true
 	case CapturePacketsParamsProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstallUpdateJSONBodySource.
+const (
+	InstallUpdateJSONBodySourceOnline   InstallUpdateJSONBodySource = "online"
+	InstallUpdateJSONBodySourceUploaded InstallUpdateJSONBodySource = "uploaded"
+)
+
+// Valid indicates whether the value is a known member of the InstallUpdateJSONBodySource enum.
+func (e InstallUpdateJSONBodySource) Valid() bool {
+	switch e {
+	case InstallUpdateJSONBodySourceOnline:
+		return true
+	case InstallUpdateJSONBodySourceUploaded:
 		return true
 	default:
 		return false
@@ -1610,7 +1679,8 @@ type AlertTarget struct {
 	// a configuration that could not be applied, service is a service that stopped, commit is a new
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-	// threat is a device inside that tries to reach a dangerous address
+	// threat is a device inside that tries to reach a dangerous address,
+	// update is a newer version, or how a change to one ended
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -2174,6 +2244,9 @@ type Config struct {
 	// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
 	// never blocked here
 	ThreatBlocking *ThreatBlocking `json:"threatBlocking,omitempty"`
+
+	// Updates Where newer versions of the software come from
+	Updates *Updates `json:"updates,omitempty"`
 
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
@@ -2785,6 +2858,21 @@ type IgmpProxy struct {
 	// Upstream Interface where the television comes in
 	Upstream *string `json:"upstream,omitempty"`
 }
+
+// InstalledSystem defines model for InstalledSystem.
+type InstalledSystem struct {
+	Installed time.Time `json:"installed"`
+
+	// Name Name on the disk
+	Name string `json:"name"`
+
+	// State Running now, running on trial, installed but not used yet, the one from before, or one that did not work
+	State   InstalledSystemState `json:"state"`
+	Version string               `json:"version"`
+}
+
+// InstalledSystemState Running now, running on trial, installed but not used yet, the one from before, or one that did not work
+type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
@@ -4492,6 +4580,68 @@ type TwoFactorSetup struct {
 	Url string `json:"url"`
 }
 
+// UpdateFile defines model for UpdateFile.
+type UpdateFile struct {
+	Built time.Time `json:"built"`
+
+	// Newer It is newer than every version on this firewall
+	Newer bool `json:"newer"`
+
+	// Notes What is new
+	Notes *string `json:"notes,omitempty"`
+
+	// Size Bytes to download or upload
+	Size    int64  `json:"size"`
+	Version string `json:"version"`
+}
+
+// UpdateStatus defines model for UpdateStatus.
+type UpdateStatus struct {
+	// CheckError Why that did not work
+	CheckError *string `json:"checkError,omitempty"`
+
+	// Checked When the firewall last looked for a newer version
+	Checked *time.Time `json:"checked,omitempty"`
+	Job     *struct {
+		// Error The work ended with this error
+		Error   *string             `json:"error,omitempty"`
+		Percent int                 `json:"percent"`
+		Step    UpdateStatusJobStep `json:"step"`
+	} `json:"job,omitempty"`
+
+	// Last How the last change of the version ended
+	Last *struct {
+		// From The version before
+		From   string    `json:"from"`
+		Reason *string   `json:"reason,omitempty"`
+		Time   time.Time `json:"time"`
+
+		// Undone It did not work and the version before is back
+		Undone bool `json:"undone"`
+
+		// Version The version that was started
+		Version string `json:"version"`
+	} `json:"last,omitempty"`
+	Online *UpdateFile `json:"online,omitempty"`
+
+	// Supported This firewall can update itself
+	Supported bool              `json:"supported"`
+	Systems   []InstalledSystem `json:"systems"`
+	Uploaded  *UpdateFile       `json:"uploaded,omitempty"`
+}
+
+// UpdateStatusJobStep defines model for UpdateStatus.Job.Step.
+type UpdateStatusJobStep string
+
+// Updates defines model for Updates.
+type Updates struct {
+	// Disabled Do not look for a newer version once a day
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Url Web address of the latest update file. Empty means the releases of NG Firewall
+	Url *string `json:"url,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	// Description Free text
@@ -4799,6 +4949,24 @@ type CapturePacketsParamsFormat string
 // CapturePacketsParamsProtocol defines parameters for CapturePackets.
 type CapturePacketsParamsProtocol string
 
+// InstallUpdateJSONBody defines body for InstallUpdate for application/json ContentType.
+type InstallUpdateJSONBody struct {
+	// Restart Restart into the new version when it is installed
+	Restart *bool `json:"restart,omitempty"`
+
+	// Source The uploaded file or the newer version found online
+	Source InstallUpdateJSONBodySource `json:"source"`
+}
+
+// InstallUpdateJSONBodySource defines model for InstallUpdateJSONBody.Source.
+type InstallUpdateJSONBodySource string
+
+// StartSystemJSONBody defines body for StartSystem for application/json ContentType.
+type StartSystemJSONBody struct {
+	// System Name of the system
+	System string `json:"system"`
+}
+
 // AskAssistantJSONRequestBody defines body for AskAssistant for application/json ContentType.
 type AskAssistantJSONRequestBody = Question
 
@@ -4849,6 +5017,12 @@ type DisableTwoFactorJSONRequestBody = Code
 
 // EnableTwoFactorJSONRequestBody defines body for EnableTwoFactor for application/json ContentType.
 type EnableTwoFactorJSONRequestBody = Code
+
+// InstallUpdateJSONRequestBody defines body for InstallUpdate for application/json ContentType.
+type InstallUpdateJSONRequestBody InstallUpdateJSONBody
+
+// StartSystemJSONRequestBody defines body for StartSystem for application/json ContentType.
+type StartSystemJSONRequestBody StartSystemJSONBody
 
 // SetUserPasswordJSONRequestBody defines body for SetUserPassword for application/json ContentType.
 type SetUserPasswordJSONRequestBody = NewPassword
@@ -5482,6 +5656,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/traffic (the `GetTraffic` operationId).
 	GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetUpdates Versions on this firewall and newer ones
+	//
+	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+	GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVpnStatus VPN tunnels and who is connected
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
@@ -5571,6 +5750,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckUpdates Look for a newer version now
+	//
+	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadUpdateWithBody Upload an update
+	//
+	// The firewall checks the signature and keeps the file. Install it with another request
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+	UploadUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallUpdateWithBody Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallUpdate Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdate(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSystemWithBody Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystemWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSystem Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystem(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetUsers Users with their effective role, tokens and sign-ins
 	//
@@ -7048,6 +7277,21 @@ func (c *Client) GetTraffic(ctx context.Context, reqEditors ...RequestEditorFn) 
 	return c.Client.Do(req)
 }
 
+// GetUpdates Versions on this firewall and newer ones
+//
+// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetVpnStatus VPN tunnels and who is connected
 //
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
@@ -7248,6 +7492,116 @@ func (c *Client) EnableTwoFactorWithBody(ctx context.Context, contentType string
 // Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 func (c *Client) EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnableTwoFactorRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckUpdates Look for a newer version now
+//
+// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadUpdateWithBody Upload an update
+//
+// The firewall checks the signature and keeps the file. Install it with another request
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+func (c *Client) UploadUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadUpdateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallUpdateWithBody Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *Client) InstallUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallUpdateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallUpdate Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *Client) InstallUpdate(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSystemWithBody Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *Client) StartSystemWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSystemRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSystem Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *Client) StartSystem(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSystemRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9865,6 +10219,33 @@ func NewGetTrafficRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetUpdatesRequest constructs an http.Request for the GetUpdates method
+func NewGetUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVpnStatusRequest constructs an http.Request for the GetVpnStatus method
 func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -10219,6 +10600,142 @@ func NewEnableTwoFactorRequestWithBody(server string, contentType string, body i
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCheckUpdatesRequest constructs an http.Request for the CheckUpdates method
+func NewCheckUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUploadUpdateRequestWithBody constructs an http.Request for the UploadUpdate method, with any body, and a specified content type
+func NewUploadUpdateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInstallUpdateRequest calls the generic InstallUpdate builder with application/json body
+func NewInstallUpdateRequest(server string, body InstallUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInstallUpdateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewInstallUpdateRequestWithBody constructs an http.Request for the InstallUpdate method, with any body, and a specified content type
+func NewInstallUpdateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/install"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartSystemRequest calls the generic StartSystem builder with application/json body
+func NewStartSystemRequest(server string, body StartSystemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartSystemRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartSystemRequestWithBody constructs an http.Request for the StartSystem method, with any body, and a specified content type
+func NewStartSystemRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/start"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -11207,6 +11724,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/traffic (the `GetTraffic` operationId).
 	GetTrafficWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTrafficResponse, error)
 
+	// GetUpdatesWithResponse Versions on this firewall and newer ones
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+	GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error)
+
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -11304,6 +11828,58 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactorWithResponse(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableTwoFactorResponse, error)
+
+	// CheckUpdatesWithResponse Look for a newer version now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+	CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error)
+
+	// UploadUpdateWithBodyWithResponse Upload an update
+	//
+	// The firewall checks the signature and keeps the file. Install it with another request
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+	UploadUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadUpdateResponse, error)
+
+	// InstallUpdateWithBodyWithResponse Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
+
+	// InstallUpdateWithResponse Install an update next to the running version
+	//
+	// Traffic goes on meanwhile. The new version is only used after a restart
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithResponse(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
+
+	// StartSystemWithBodyWithResponse Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystemWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSystemResponse, error)
+
+	// StartSystemWithResponse Restart the firewall into another installed version
+	//
+	// If that version does not work, the firewall restarts again and this one returns
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/start (the `StartSystem` operationId).
+	StartSystemWithResponse(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSystemResponse, error)
 
 	// GetUsersWithResponse Users with their effective role, tokens and sign-ins
 	//
@@ -14689,6 +15265,54 @@ func (r GetTrafficResponse) ContentType() string {
 	return ""
 }
 
+type GetUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpdatesResponse) GetJSON200() *UpdateStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVpnStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15046,6 +15670,184 @@ func (r EnableTwoFactorResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EnableTwoFactorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckUpdatesResponse) GetJSON200() *UpdateStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UploadUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateFile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UploadUpdateResponse) GetJSON200() *UpdateFile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UploadUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InstallUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartSystemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartSystemResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartSystemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartSystemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartSystemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartSystemResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16529,6 +17331,19 @@ func (c *ClientWithResponses) GetTrafficWithResponse(ctx context.Context, reqEdi
 	return ParseGetTrafficResponse(rsp)
 }
 
+// GetUpdatesWithResponse Versions on this firewall and newer ones
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/updates (the `GetUpdates` operationId).
+func (c *ClientWithResponses) GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error) {
+	rsp, err := c.GetUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpdatesResponse(rsp)
+}
+
 // GetVpnStatusWithResponse VPN tunnels and who is connected
 //
 // Returns a wrapper object for the known response body format(s).
@@ -16697,6 +17512,94 @@ func (c *ClientWithResponses) EnableTwoFactorWithResponse(ctx context.Context, b
 		return nil, err
 	}
 	return ParseEnableTwoFactorResponse(rsp)
+}
+
+// CheckUpdatesWithResponse Look for a newer version now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+func (c *ClientWithResponses) CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error) {
+	rsp, err := c.CheckUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckUpdatesResponse(rsp)
+}
+
+// UploadUpdateWithBodyWithResponse Upload an update
+//
+// The firewall checks the signature and keeps the file. Install it with another request
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
+func (c *ClientWithResponses) UploadUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadUpdateResponse, error) {
+	rsp, err := c.UploadUpdateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadUpdateResponse(rsp)
+}
+
+// InstallUpdateWithBodyWithResponse Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *ClientWithResponses) InstallUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error) {
+	rsp, err := c.InstallUpdateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallUpdateResponse(rsp)
+}
+
+// InstallUpdateWithResponse Install an update next to the running version
+//
+// Traffic goes on meanwhile. The new version is only used after a restart
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *ClientWithResponses) InstallUpdateWithResponse(ctx context.Context, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error) {
+	rsp, err := c.InstallUpdate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallUpdateResponse(rsp)
+}
+
+// StartSystemWithBodyWithResponse Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *ClientWithResponses) StartSystemWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSystemResponse, error) {
+	rsp, err := c.StartSystemWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSystemResponse(rsp)
+}
+
+// StartSystemWithResponse Restart the firewall into another installed version
+//
+// # If that version does not work, the firewall restarts again and this one returns
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/start (the `StartSystem` operationId).
+func (c *ClientWithResponses) StartSystemWithResponse(ctx context.Context, body StartSystemJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSystemResponse, error) {
+	rsp, err := c.StartSystem(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSystemResponse(rsp)
 }
 
 // GetUsersWithResponse Users with their effective role, tokens and sign-ins
@@ -19131,6 +20034,39 @@ func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	return response, nil
 }
 
+// ParseGetUpdatesResponse parses an HTTP response from a GetUpdatesWithResponse call
+func ParseGetUpdatesResponse(rsp *http.Response) (*GetUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetVpnStatusResponse parses an HTTP response from a GetVpnStatusWithResponse call
 func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -19367,6 +20303,130 @@ func ParseEnableTwoFactorResponse(rsp *http.Response) (*EnableTwoFactorResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckUpdatesResponse parses an HTTP response from a CheckUpdatesWithResponse call
+func ParseCheckUpdatesResponse(rsp *http.Response) (*CheckUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUploadUpdateResponse parses an HTTP response from a UploadUpdateWithResponse call
+func ParseUploadUpdateResponse(rsp *http.Response) (*UploadUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInstallUpdateResponse parses an HTTP response from a InstallUpdateWithResponse call
+func ParseInstallUpdateResponse(rsp *http.Response) (*InstallUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartSystemResponse parses an HTTP response from a StartSystemWithResponse call
+func ParseStartSystemResponse(rsp *http.Response) (*StartSystemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartSystemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -19807,6 +20867,9 @@ type ServerInterface interface {
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
+	// GetUpdates Versions on this firewall and newer ones
+	// (GET /status/updates)
+	GetUpdates(w http.ResponseWriter, r *http.Request)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -19831,6 +20894,18 @@ type ServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(w http.ResponseWriter, r *http.Request)
+	// CheckUpdates Look for a newer version now
+	// (POST /updates/check)
+	CheckUpdates(w http.ResponseWriter, r *http.Request)
+	// UploadUpdate Upload an update
+	// (PUT /updates/file)
+	UploadUpdate(w http.ResponseWriter, r *http.Request)
+	// InstallUpdate Install an update next to the running version
+	// (POST /updates/install)
+	InstallUpdate(w http.ResponseWriter, r *http.Request)
+	// StartSystem Restart the firewall into another installed version
+	// (POST /updates/start)
+	StartSystem(w http.ResponseWriter, r *http.Request)
 	// GetUsers Users with their effective role, tokens and sign-ins
 	// (GET /users)
 	GetUsers(w http.ResponseWriter, r *http.Request)
@@ -21251,6 +22326,20 @@ func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetUpdates operation middleware
+func (siw *ServerInterfaceWrapper) GetUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVpnStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -21451,6 +22540,62 @@ func (siw *ServerInterfaceWrapper) EnableTwoFactor(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EnableTwoFactor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckUpdates operation middleware
+func (siw *ServerInterfaceWrapper) CheckUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadUpdate operation middleware
+func (siw *ServerInterfaceWrapper) UploadUpdate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallUpdate operation middleware
+func (siw *ServerInterfaceWrapper) InstallUpdate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartSystem operation middleware
+func (siw *ServerInterfaceWrapper) StartSystem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartSystem(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21812,6 +22957,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/updates/file", wrapper.UploadUpdate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/start", wrapper.StartSystem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.GetEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/telemetry", wrapper.GetTelemetryStatus)
@@ -24573,6 +25723,44 @@ func (response GetTrafficdefaultJSONResponse) VisitGetTrafficResponse(w http.Res
 	return err
 }
 
+type GetUpdatesRequestObject struct {
+}
+
+type GetUpdatesResponseObject interface {
+	VisitGetUpdatesResponse(w http.ResponseWriter) error
+}
+
+type GetUpdates200JSONResponse UpdateStatus
+
+func (response GetUpdates200JSONResponse) VisitGetUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpdatesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetUpdatesdefaultJSONResponse) VisitGetUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVpnStatusRequestObject struct {
 }
 
@@ -24876,6 +26064,149 @@ type EnableTwoFactordefaultJSONResponse struct {
 }
 
 func (response EnableTwoFactordefaultJSONResponse) VisitEnableTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckUpdatesRequestObject struct {
+}
+
+type CheckUpdatesResponseObject interface {
+	VisitCheckUpdatesResponse(w http.ResponseWriter) error
+}
+
+type CheckUpdates200JSONResponse UpdateStatus
+
+func (response CheckUpdates200JSONResponse) VisitCheckUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckUpdatesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckUpdatesdefaultJSONResponse) VisitCheckUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUpdateRequestObject struct {
+	Body io.Reader
+}
+
+type UploadUpdateResponseObject interface {
+	VisitUploadUpdateResponse(w http.ResponseWriter) error
+}
+
+type UploadUpdate200JSONResponse UpdateFile
+
+func (response UploadUpdate200JSONResponse) VisitUploadUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUpdatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UploadUpdatedefaultJSONResponse) VisitUploadUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallUpdateRequestObject struct {
+	Body *InstallUpdateJSONRequestBody
+}
+
+type InstallUpdateResponseObject interface {
+	VisitInstallUpdateResponse(w http.ResponseWriter) error
+}
+
+type InstallUpdate202Response struct {
+}
+
+func (response InstallUpdate202Response) VisitInstallUpdateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type InstallUpdatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InstallUpdatedefaultJSONResponse) VisitInstallUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSystemRequestObject struct {
+	Body *StartSystemJSONRequestBody
+}
+
+type StartSystemResponseObject interface {
+	VisitStartSystemResponse(w http.ResponseWriter) error
+}
+
+type StartSystem202Response struct {
+}
+
+func (response StartSystem202Response) VisitStartSystemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type StartSystemdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartSystemdefaultJSONResponse) VisitStartSystemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -25365,6 +26696,9 @@ type StrictServerInterface interface {
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
+	// GetUpdates Versions on this firewall and newer ones
+	// (GET /status/updates)
+	GetUpdates(ctx context.Context, request GetUpdatesRequestObject) (GetUpdatesResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -25389,6 +26723,18 @@ type StrictServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(ctx context.Context, request EnableTwoFactorRequestObject) (EnableTwoFactorResponseObject, error)
+	// CheckUpdates Look for a newer version now
+	// (POST /updates/check)
+	CheckUpdates(ctx context.Context, request CheckUpdatesRequestObject) (CheckUpdatesResponseObject, error)
+	// UploadUpdate Upload an update
+	// (PUT /updates/file)
+	UploadUpdate(ctx context.Context, request UploadUpdateRequestObject) (UploadUpdateResponseObject, error)
+	// InstallUpdate Install an update next to the running version
+	// (POST /updates/install)
+	InstallUpdate(ctx context.Context, request InstallUpdateRequestObject) (InstallUpdateResponseObject, error)
+	// StartSystem Restart the firewall into another installed version
+	// (POST /updates/start)
+	StartSystem(ctx context.Context, request StartSystemRequestObject) (StartSystemResponseObject, error)
 	// GetUsers Users with their effective role, tokens and sign-ins
 	// (GET /users)
 	GetUsers(ctx context.Context, request GetUsersRequestObject) (GetUsersResponseObject, error)
@@ -27290,6 +28636,30 @@ func (sh *strictHandler) GetTraffic(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetUpdates operation middleware
+func (sh *strictHandler) GetUpdates(w http.ResponseWriter, r *http.Request) {
+	var request GetUpdatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUpdates(ctx, request.(GetUpdatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUpdates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUpdatesResponseObject); ok {
+		if err := validResponse.VisitGetUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetVpnStatus operation middleware
 func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetVpnStatusRequestObject
@@ -27505,6 +28875,118 @@ func (sh *strictHandler) EnableTwoFactor(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EnableTwoFactorResponseObject); ok {
 		if err := validResponse.VisitEnableTwoFactorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckUpdates operation middleware
+func (sh *strictHandler) CheckUpdates(w http.ResponseWriter, r *http.Request) {
+	var request CheckUpdatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckUpdates(ctx, request.(CheckUpdatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckUpdates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckUpdatesResponseObject); ok {
+		if err := validResponse.VisitCheckUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadUpdate operation middleware
+func (sh *strictHandler) UploadUpdate(w http.ResponseWriter, r *http.Request) {
+	var request UploadUpdateRequestObject
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadUpdate(ctx, request.(UploadUpdateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadUpdate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadUpdateResponseObject); ok {
+		if err := validResponse.VisitUploadUpdateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallUpdate operation middleware
+func (sh *strictHandler) InstallUpdate(w http.ResponseWriter, r *http.Request) {
+	var request InstallUpdateRequestObject
+
+	var body InstallUpdateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallUpdate(ctx, request.(InstallUpdateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallUpdate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallUpdateResponseObject); ok {
+		if err := validResponse.VisitInstallUpdateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartSystem operation middleware
+func (sh *strictHandler) StartSystem(w http.ResponseWriter, r *http.Request) {
+	var request StartSystemRequestObject
+
+	var body StartSystemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartSystem(ctx, request.(StartSystemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartSystem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartSystemResponseObject); ok {
+		if err := validResponse.VisitStartSystemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
