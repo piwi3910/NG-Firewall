@@ -1870,6 +1870,58 @@ func (e InstallUpdateJSONBodySource) Valid() bool {
 	}
 }
 
+// Acceleration Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+// firewalls need it. Policies decide what may pass, as always
+type Acceleration struct {
+	// Enabled Accelerate connections to and from sites that do this too
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// ExceptAddresses Address objects whose connections to leave alone, on either side
+	ExceptAddresses *[]string `json:"exceptAddresses,omitempty"`
+
+	// ExceptServices Services to leave alone
+	ExceptServices *[]string `json:"exceptServices,omitempty"`
+
+	// Services Accelerate only these services. Empty means all TCP connections
+	Services *[]string `json:"services,omitempty"`
+
+	// Uncompressed Do not compress what this site sends. Saves processor time on fast lines
+	Uncompressed *bool `json:"uncompressed,omitempty"`
+}
+
+// AccelerationSite defines model for AccelerationSite.
+type AccelerationSite struct {
+	Name string `json:"name"`
+
+	// Ready False when that firewall does not accelerate or cannot be reached
+	Ready bool `json:"ready"`
+}
+
+// AccelerationStatus defines model for AccelerationStatus.
+type AccelerationStatus struct {
+	// Connections Accelerated now
+	Connections int                 `json:"connections"`
+	Enabled     bool                `json:"enabled"`
+	Received    AccelerationTraffic `json:"received"`
+
+	// Running False means connections pass without acceleration
+	Running bool                `json:"running"`
+	Sent    AccelerationTraffic `json:"sent"`
+	Sites   []AccelerationSite  `json:"sites"`
+
+	// Total Accelerated since the start
+	Total int64 `json:"total"`
+}
+
+// AccelerationTraffic defines model for AccelerationTraffic.
+type AccelerationTraffic struct {
+	// Bytes What programs sent
+	Bytes int64 `json:"bytes"`
+
+	// OnLine What of it went over the line
+	OnLine int64 `json:"onLine"`
+}
+
 // Acme Account at the authority that issues certificates
 type Acme struct {
 	// AcceptTerms You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/
@@ -2044,6 +2096,22 @@ type AppInfo struct {
 	// Own From the running configuration
 	Own   *bool  `json:"own,omitempty"`
 	Title string `json:"title"`
+}
+
+// AppSetting defines model for AppSetting.
+type AppSetting struct {
+	Help        *string `json:"help,omitempty"`
+	Name        string  `json:"name"`
+	Placeholder *string `json:"placeholder,omitempty"`
+	Required    bool    `json:"required"`
+	Secret      bool    `json:"secret"`
+	Title       string  `json:"title"`
+}
+
+// AppTerms defines model for AppTerms.
+type AppTerms struct {
+	Title string `json:"title"`
+	Url   string `json:"url"`
 }
 
 // ApplyRequest defines model for ApplyRequest.
@@ -2712,6 +2780,9 @@ type Container struct {
 	// Address Free IPv4 address in the network of the bridge
 	Address string `json:"address"`
 
+	// App App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app
+	App *string `json:"app,omitempty"`
+
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
 
@@ -2736,8 +2807,58 @@ type Container struct {
 	// Name Small letters, digits and dashes
 	Name string `json:"name"`
 
+	// User Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall
+	User *int `json:"user,omitempty"`
+
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
+
+	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database
+	WaitFor *string `json:"waitFor,omitempty"`
+}
+
+// ContainerApp defines model for ContainerApp.
+type ContainerApp struct {
+	About string `json:"about"`
+
+	// After What to know or do once it runs
+	After    string `json:"after"`
+	Category string `json:"category"`
+	License  string `json:"license"`
+
+	// MemoryMb Most memory it may use
+	MemoryMb int    `json:"memoryMb"`
+	Name     string `json:"name"`
+
+	// Ports Ports that its users and devices need, such as tcp/443
+	Ports []string `json:"ports"`
+
+	// Problem Why it cannot run on this firewall
+	Problem  *string      `json:"problem,omitempty"`
+	Settings []AppSetting `json:"settings"`
+
+	// Source Who makes the image
+	Source string `json:"source"`
+
+	// Terms What has to be accepted before it is installed
+	Terms   []AppTerms `json:"terms"`
+	Title   string     `json:"title"`
+	Version string     `json:"version"`
+
+	// Warning What could go wrong on this firewall
+	Warning *string `json:"warning,omitempty"`
+	Website string  `json:"website"`
+}
+
+// ContainerData defines model for ContainerData.
+type ContainerData struct {
+	Bytes int64 `json:"bytes"`
+
+	// InUse The container is in the running configuration or in the draft
+	InUse bool `json:"inUse"`
+
+	// Name Name of the container
+	Name string `json:"name"`
 }
 
 // ContainerSetting defines model for ContainerSetting.
@@ -2751,14 +2872,23 @@ type ContainerSetting struct {
 
 // ContainerStatus defines model for ContainerStatus.
 type ContainerStatus struct {
-	Address     *string     `json:"address,omitempty"`
-	CpuPercent  *float64    `json:"cpuPercent,omitempty"`
-	Image       string      `json:"image"`
-	MemoryBytes *int64      `json:"memoryBytes,omitempty"`
-	Message     *string     `json:"message,omitempty"`
-	Name        string      `json:"name"`
-	Restarts    *int        `json:"restarts,omitempty"`
-	State       ModuleState `json:"state"`
+	Address *string `json:"address,omitempty"`
+
+	// App App of the catalogue that it belongs to
+	App         *string  `json:"app,omitempty"`
+	CpuPercent  *float64 `json:"cpuPercent,omitempty"`
+	Image       string   `json:"image"`
+	MemoryBytes *int64   `json:"memoryBytes,omitempty"`
+	Message     *string  `json:"message,omitempty"`
+	Name        string   `json:"name"`
+
+	// Newer Newer version in the catalogue
+	Newer    *string     `json:"newer,omitempty"`
+	Restarts *int        `json:"restarts,omitempty"`
+	State    ModuleState `json:"state"`
+
+	// Web Where to open the app
+	Web *string `json:"web,omitempty"`
 }
 
 // Conversation defines model for Conversation.
@@ -3453,6 +3583,38 @@ type IgmpProxy struct {
 
 	// Upstream Interface where the television comes in
 	Upstream *string `json:"upstream,omitempty"`
+}
+
+// InstallRequest defines model for InstallRequest.
+type InstallRequest struct {
+	// AcceptTerms The person accepts the terms that the app lists
+	AcceptTerms *bool `json:"acceptTerms,omitempty"`
+
+	// Address Address of the app. Empty means a free one
+	Address *string `json:"address,omitempty"`
+
+	// From Zones whose devices may open it. A policy is added for each
+	From *[]string `json:"from,omitempty"`
+
+	// Interface Bridge that connects it. Empty makes a new network for apps, or uses the one made before
+	Interface *string `json:"interface,omitempty"`
+
+	// Name Name of the container. Empty means the name of the app
+	Name     *string             `json:"name,omitempty"`
+	Settings *[]ContainerSetting `json:"settings,omitempty"`
+}
+
+// InstalledApp defines model for InstalledApp.
+type InstalledApp struct {
+	Address string `json:"address"`
+	Draft   Draft  `json:"draft"`
+	Name    string `json:"name"`
+
+	// Notes What to know or do next
+	Notes []string `json:"notes"`
+
+	// Web Where to open it
+	Web *string `json:"web,omitempty"`
 }
 
 // InstalledSystem defines model for InstalledSystem.
@@ -4744,6 +4906,10 @@ type ScheduleDays string
 
 // Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 type Sdwan struct {
+	// Acceleration Makes TCP connections between sites faster on lines that are slow, long or lose packets. Both
+	// firewalls need it. Policies decide what may pass, as always
+	Acceleration *Acceleration `json:"acceleration,omitempty"`
+
 	// DefaultLines Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
 	DefaultLines *[]string `json:"defaultLines,omitempty"`
 
@@ -6051,6 +6217,9 @@ type PutDraftJSONRequestBody = DraftUpdate
 // LoadVersionJSONRequestBody defines body for LoadVersion for application/json ContentType.
 type LoadVersionJSONRequestBody = LoadRequest
 
+// InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
+type InstallContainerAppJSONRequestBody = InstallRequest
+
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
 
@@ -6497,6 +6666,31 @@ type ClientInterface interface {
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
 	GetRunningConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetContainerApps Ready-made apps that can run as containers
+	//
+	// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+	GetContainerApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallContainerAppWithBody Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerAppWithBody(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallContainerApp Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDecryptionAuthority The certificate that devices have to trust
 	//
 	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -6513,6 +6707,19 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEvents(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveInstalledApp Take an app out of the draft
+	//
+	// Removes its containers, and the policies, services and address object that installing it
+	// made, unless something else uses them. Its data stays until it is deleted.
+	//
+	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+	RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+	//
+	// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+	UpdateInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateSignatures Download new signatures now
 	//
@@ -6662,6 +6869,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAccelerationStatus Accelerated connections to other sites
+	//
+	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+	GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -6723,6 +6935,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/connections (the `GetConnections` operationId).
 	GetConnections(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetContainerData Data that containers keep on this firewall
+	//
+	// The data of a container stays when the container is deleted.
+	//
+	// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+	GetContainerData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteContainerData Delete the data of a container that is gone
+	//
+	// This cannot be undone. The container must be missing in the running configuration and in the draft.
+	//
+	// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+	DeleteContainerData(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContainers Your containers
 	//
@@ -7834,6 +8060,61 @@ func (c *Client) GetRunningConfig(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// GetContainerApps Ready-made apps that can run as containers
+//
+// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+func (c *Client) GetContainerApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContainerAppsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallContainerAppWithBody Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *Client) InstallContainerAppWithBody(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallContainerAppRequestWithBody(c.Server, app, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallContainerApp Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *Client) InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallContainerAppRequest(c.Server, app, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDecryptionAuthority The certificate that devices have to trust
 //
 // Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -7871,6 +8152,39 @@ func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format Downloa
 // Corresponds with GET /events (the `GetEvents` operationId).
 func (c *Client) GetEvents(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetEventsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveInstalledApp Take an app out of the draft
+//
+// Removes its containers, and the policies, services and address object that installing it
+// made, unless something else uses them. Its data stays until it is deleted.
+//
+// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+func (c *Client) RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveInstalledAppRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+//
+// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+func (c *Client) UpdateInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateInstalledAppRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -8249,6 +8563,21 @@ func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
+// GetAccelerationStatus Accelerated connections to other sites
+//
+// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccelerationStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAlerts Recent events, newest first
 //
 // Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -8401,6 +8730,40 @@ func (c *Client) ClearConnections(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with GET /status/connections (the `GetConnections` operationId).
 func (c *Client) GetConnections(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetConnectionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetContainerData Data that containers keep on this firewall
+//
+// The data of a container stays when the container is deleted.
+//
+// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+func (c *Client) GetContainerData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContainerDataRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteContainerData Delete the data of a container that is gone
+//
+// This cannot be undone. The container must be missing in the running configuration and in the draft.
+//
+// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+func (c *Client) DeleteContainerData(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteContainerDataRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -10387,6 +10750,80 @@ func NewGetRunningConfigRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetContainerAppsRequest constructs an http.Request for the GetContainerApps method
+func NewGetContainerAppsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/container-apps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInstallContainerAppRequest calls the generic InstallContainerApp builder with application/json body
+func NewInstallContainerAppRequest(server string, app string, body InstallContainerAppJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInstallContainerAppRequestWithBody(server, app, "application/json", bodyReader)
+}
+
+// NewInstallContainerAppRequestWithBody constructs an http.Request for the InstallContainerApp method, with any body, and a specified content type
+func NewInstallContainerAppRequestWithBody(server string, app string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "app", app, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/container-apps/" + pathParam0 + "/install"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetDecryptionAuthorityRequest constructs an http.Request for the GetDecryptionAuthority method
 func NewGetDecryptionAuthorityRequest(server string) (*http.Request, error) {
 	var err error
@@ -10531,6 +10968,74 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveInstalledAppRequest constructs an http.Request for the RemoveInstalledApp method
+func NewRemoveInstalledAppRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/installed-apps/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateInstalledAppRequest constructs an http.Request for the UpdateInstalledApp method
+func NewUpdateInstalledAppRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/installed-apps/" + pathParam0 + "/update"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -11104,6 +11609,33 @@ func NewGetStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAccelerationStatusRequest constructs an http.Request for the GetAccelerationStatus method
+func NewGetAccelerationStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/acceleration"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -11451,6 +11983,67 @@ func NewGetConnectionsRequest(server string, params *GetConnectionsParams) (*htt
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetContainerDataRequest constructs an http.Request for the GetContainerData method
+func NewGetContainerDataRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/container-data"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteContainerDataRequest constructs an http.Request for the DeleteContainerData method
+func NewDeleteContainerDataRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/container-data/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -13326,6 +13919,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
 	GetRunningConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRunningConfigResponse, error)
 
+	// GetContainerAppsWithResponse Ready-made apps that can run as containers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+	GetContainerAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerAppsResponse, error)
+
+	// InstallContainerAppWithBodyWithResponse Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerAppWithBodyWithResponse(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
+
+	// InstallContainerAppWithResponse Add an app to the draft
+	//
+	// Adds the containers of the app, and what else was asked for, to the draft. The app is
+	// downloaded and starts once the draft is committed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+	InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
+
 	// GetDecryptionAuthorityWithResponse The certificate that devices have to trust
 	//
 	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -13348,6 +13968,23 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEventsWithResponse(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*GetEventsResponse, error)
+
+	// RemoveInstalledAppWithResponse Take an app out of the draft
+	//
+	// Removes its containers, and the policies, services and address object that installing it
+	// made, unless something else uses them. Its data stays until it is deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+	RemoveInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error)
+
+	// UpdateInstalledAppWithResponse Bring an app in the draft to the version of the catalogue
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+	UpdateInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateInstalledAppResponse, error)
 
 	// UpdateSignaturesWithResponse Download new signatures now
 	//
@@ -13521,6 +14158,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status (the `GetStatus` operationId).
 	GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error)
 
+	// GetAccelerationStatusWithResponse Accelerated connections to other sites
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+	GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error)
+
 	// GetAlertsWithResponse Recent events, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13602,6 +14246,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/connections (the `GetConnections` operationId).
 	GetConnectionsWithResponse(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*GetConnectionsResponse, error)
+
+	// GetContainerDataWithResponse Data that containers keep on this firewall
+	//
+	// The data of a container stays when the container is deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+	GetContainerDataWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerDataResponse, error)
+
+	// DeleteContainerDataWithResponse Delete the data of a container that is gone
+	//
+	// This cannot be undone. The container must be missing in the running configuration and in the draft.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+	DeleteContainerDataWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error)
 
 	// GetContainersWithResponse Your containers
 	//
@@ -15451,6 +16113,102 @@ func (r GetRunningConfigResponse) ContentType() string {
 	return ""
 }
 
+type GetContainerAppsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ContainerApp
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContainerAppsResponse) GetJSON200() *[]ContainerApp {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContainerAppsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContainerAppsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContainerAppsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContainerAppsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContainerAppsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallContainerAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstalledApp
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InstallContainerAppResponse) GetJSON200() *InstalledApp {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InstallContainerAppResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallContainerAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallContainerAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallContainerAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallContainerAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDecryptionAuthorityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15589,6 +16347,102 @@ func (r GetEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveInstalledAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveInstalledAppResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveInstalledAppResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveInstalledAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveInstalledAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveInstalledAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveInstalledAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateInstalledAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateInstalledAppResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateInstalledAppResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateInstalledAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateInstalledAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateInstalledAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateInstalledAppResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16348,6 +17202,54 @@ func (r GetStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetAccelerationStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccelerationStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccelerationStatusResponse) GetJSON200() *AccelerationStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAccelerationStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccelerationStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccelerationStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccelerationStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccelerationStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAlertsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16794,6 +17696,95 @@ func (r GetConnectionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetConnectionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetContainerDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ContainerData
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContainerDataResponse) GetJSON200() *[]ContainerData {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContainerDataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContainerDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContainerDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContainerDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContainerDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteContainerDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteContainerDataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteContainerDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteContainerDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteContainerDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteContainerDataResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19420,6 +20411,51 @@ func (c *ClientWithResponses) GetRunningConfigWithResponse(ctx context.Context, 
 	return ParseGetRunningConfigResponse(rsp)
 }
 
+// GetContainerAppsWithResponse Ready-made apps that can run as containers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
+func (c *ClientWithResponses) GetContainerAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerAppsResponse, error) {
+	rsp, err := c.GetContainerApps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContainerAppsResponse(rsp)
+}
+
+// InstallContainerAppWithBodyWithResponse Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *ClientWithResponses) InstallContainerAppWithBodyWithResponse(ctx context.Context, app string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error) {
+	rsp, err := c.InstallContainerAppWithBody(ctx, app, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallContainerAppResponse(rsp)
+}
+
+// InstallContainerAppWithResponse Add an app to the draft
+//
+// Adds the containers of the app, and what else was asked for, to the draft. The app is
+// downloaded and starts once the draft is committed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
+func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error) {
+	rsp, err := c.InstallContainerApp(ctx, app, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallContainerAppResponse(rsp)
+}
+
 // GetDecryptionAuthorityWithResponse The certificate that devices have to trust
 //
 // Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -19459,6 +20495,35 @@ func (c *ClientWithResponses) GetEventsWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseGetEventsResponse(rsp)
+}
+
+// RemoveInstalledAppWithResponse Take an app out of the draft
+//
+// Removes its containers, and the policies, services and address object that installing it
+// made, unless something else uses them. Its data stays until it is deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
+func (c *ClientWithResponses) RemoveInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error) {
+	rsp, err := c.RemoveInstalledApp(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveInstalledAppResponse(rsp)
+}
+
+// UpdateInstalledAppWithResponse Bring an app in the draft to the version of the catalogue
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /installed-apps/{name}/update (the `UpdateInstalledApp` operationId).
+func (c *ClientWithResponses) UpdateInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateInstalledAppResponse, error) {
+	rsp, err := c.UpdateInstalledApp(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateInstalledAppResponse(rsp)
 }
 
 // UpdateSignaturesWithResponse Download new signatures now
@@ -19765,6 +20830,19 @@ func (c *ClientWithResponses) GetStatusWithResponse(ctx context.Context, reqEdit
 	return ParseGetStatusResponse(rsp)
 }
 
+// GetAccelerationStatusWithResponse Accelerated connections to other sites
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
+func (c *ClientWithResponses) GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error) {
+	rsp, err := c.GetAccelerationStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccelerationStatusResponse(rsp)
+}
+
 // GetAlertsWithResponse Recent events, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -19905,6 +20983,36 @@ func (c *ClientWithResponses) GetConnectionsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseGetConnectionsResponse(rsp)
+}
+
+// GetContainerDataWithResponse Data that containers keep on this firewall
+//
+// The data of a container stays when the container is deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
+func (c *ClientWithResponses) GetContainerDataWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerDataResponse, error) {
+	rsp, err := c.GetContainerData(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContainerDataResponse(rsp)
+}
+
+// DeleteContainerDataWithResponse Delete the data of a container that is gone
+//
+// This cannot be undone. The container must be missing in the running configuration and in the draft.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
+func (c *ClientWithResponses) DeleteContainerDataWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error) {
+	rsp, err := c.DeleteContainerData(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteContainerDataResponse(rsp)
 }
 
 // GetContainersWithResponse Your containers
@@ -21625,6 +22733,72 @@ func ParseGetRunningConfigResponse(rsp *http.Response) (*GetRunningConfigRespons
 	return response, nil
 }
 
+// ParseGetContainerAppsResponse parses an HTTP response from a GetContainerAppsWithResponse call
+func ParseGetContainerAppsResponse(rsp *http.Response) (*GetContainerAppsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContainerAppsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ContainerApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInstallContainerAppResponse parses an HTTP response from a InstallContainerAppWithResponse call
+func ParseInstallContainerAppResponse(rsp *http.Response) (*InstallContainerAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallContainerAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstalledApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDecryptionAuthorityResponse parses an HTTP response from a GetDecryptionAuthorityWithResponse call
 func ParseGetDecryptionAuthorityResponse(rsp *http.Response) (*GetDecryptionAuthorityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -21713,6 +22887,72 @@ func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Event
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveInstalledAppResponse parses an HTTP response from a RemoveInstalledAppWithResponse call
+func ParseRemoveInstalledAppResponse(rsp *http.Response) (*RemoveInstalledAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveInstalledAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateInstalledAppResponse parses an HTTP response from a UpdateInstalledAppWithResponse call
+func ParseUpdateInstalledAppResponse(rsp *http.Response) (*UpdateInstalledAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateInstalledAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -22255,6 +23495,39 @@ func ParseGetStatusResponse(rsp *http.Response) (*GetStatusResponse, error) {
 	return response, nil
 }
 
+// ParseGetAccelerationStatusResponse parses an HTTP response from a GetAccelerationStatusWithResponse call
+func ParseGetAccelerationStatusResponse(rsp *http.Response) (*GetAccelerationStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccelerationStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccelerationStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
 func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22553,6 +23826,68 @@ func ParseGetConnectionsResponse(rsp *http.Response) (*GetConnectionsResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetContainerDataResponse parses an HTTP response from a GetContainerDataWithResponse call
+func ParseGetContainerDataResponse(rsp *http.Response) (*GetContainerDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContainerDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ContainerData
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteContainerDataResponse parses an HTTP response from a DeleteContainerDataWithResponse call
+func ParseDeleteContainerDataResponse(rsp *http.Response) (*DeleteContainerDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteContainerDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -24034,6 +25369,12 @@ type ServerInterface interface {
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(w http.ResponseWriter, r *http.Request)
+	// GetContainerApps Ready-made apps that can run as containers
+	// (GET /container-apps)
+	GetContainerApps(w http.ResponseWriter, r *http.Request)
+	// InstallContainerApp Add an app to the draft
+	// (POST /container-apps/{app}/install)
+	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(w http.ResponseWriter, r *http.Request)
@@ -24043,6 +25384,12 @@ type ServerInterface interface {
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
+	// RemoveInstalledApp Take an app out of the draft
+	// (DELETE /installed-apps/{name})
+	RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string)
+	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+	// (POST /installed-apps/{name}/update)
+	UpdateInstalledApp(w http.ResponseWriter, r *http.Request, name string)
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(w http.ResponseWriter, r *http.Request)
@@ -24094,6 +25441,9 @@ type ServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
+	// GetAccelerationStatus Accelerated connections to other sites
+	// (GET /status/acceleration)
+	GetAccelerationStatus(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -24124,6 +25474,12 @@ type ServerInterface interface {
 	// GetConnections Tracked connections, the ones with the most traffic first
 	// (GET /status/connections)
 	GetConnections(w http.ResponseWriter, r *http.Request, params GetConnectionsParams)
+	// GetContainerData Data that containers keep on this firewall
+	// (GET /status/container-data)
+	GetContainerData(w http.ResponseWriter, r *http.Request)
+	// DeleteContainerData Delete the data of a container that is gone
+	// (DELETE /status/container-data/{name})
+	DeleteContainerData(w http.ResponseWriter, r *http.Request, name string)
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(w http.ResponseWriter, r *http.Request)
@@ -24848,6 +26204,46 @@ func (siw *ServerInterfaceWrapper) GetRunningConfig(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetContainerApps operation middleware
+func (siw *ServerInterfaceWrapper) GetContainerApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContainerApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallContainerApp operation middleware
+func (siw *ServerInterfaceWrapper) InstallContainerApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "app" -------------
+	var app string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "app", r.PathValue("app"), &app, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "app", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallContainerApp(w, r, app)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDecryptionAuthority operation middleware
 func (siw *ServerInterfaceWrapper) GetDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
 
@@ -24951,6 +26347,58 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveInstalledApp operation middleware
+func (siw *ServerInterfaceWrapper) RemoveInstalledApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveInstalledApp(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateInstalledApp operation middleware
+func (siw *ServerInterfaceWrapper) UpdateInstalledApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateInstalledApp(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25270,6 +26718,20 @@ func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetAccelerationStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAccelerationStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccelerationStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAlerts operation middleware
 func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
 
@@ -25495,6 +26957,46 @@ func (siw *ServerInterfaceWrapper) GetConnections(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetConnections(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContainerData operation middleware
+func (siw *ServerInterfaceWrapper) GetContainerData(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContainerData(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteContainerData operation middleware
+func (siw *ServerInterfaceWrapper) DeleteContainerData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteContainerData(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26460,6 +27962,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/acceleration", wrapper.GetAccelerationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -26511,6 +28014,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/container-data", wrapper.GetContainerData)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/container-data/{name}", wrapper.DeleteContainerData)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
@@ -27686,6 +29195,84 @@ func (response GetRunningConfigdefaultJSONResponse) VisitGetRunningConfigRespons
 	return err
 }
 
+type GetContainerAppsRequestObject struct {
+}
+
+type GetContainerAppsResponseObject interface {
+	VisitGetContainerAppsResponse(w http.ResponseWriter) error
+}
+
+type GetContainerApps200JSONResponse []ContainerApp
+
+func (response GetContainerApps200JSONResponse) VisitGetContainerAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerAppsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetContainerAppsdefaultJSONResponse) VisitGetContainerAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallContainerAppRequestObject struct {
+	App  string `json:"app"`
+	Body *InstallContainerAppJSONRequestBody
+}
+
+type InstallContainerAppResponseObject interface {
+	VisitInstallContainerAppResponse(w http.ResponseWriter) error
+}
+
+type InstallContainerApp200JSONResponse InstalledApp
+
+func (response InstallContainerApp200JSONResponse) VisitInstallContainerAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallContainerAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDecryptionAuthorityRequestObject struct {
 }
 
@@ -27871,6 +29458,84 @@ type GetEventsdefaultJSONResponse struct {
 }
 
 func (response GetEventsdefaultJSONResponse) VisitGetEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveInstalledAppRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RemoveInstalledAppResponseObject interface {
+	VisitRemoveInstalledAppResponse(w http.ResponseWriter) error
+}
+
+type RemoveInstalledApp200JSONResponse Draft
+
+func (response RemoveInstalledApp200JSONResponse) VisitRemoveInstalledAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveInstalledAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveInstalledAppdefaultJSONResponse) VisitRemoveInstalledAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstalledAppRequestObject struct {
+	Name string `json:"name"`
+}
+
+type UpdateInstalledAppResponseObject interface {
+	VisitUpdateInstalledAppResponse(w http.ResponseWriter) error
+}
+
+type UpdateInstalledApp200JSONResponse Draft
+
+func (response UpdateInstalledApp200JSONResponse) VisitUpdateInstalledAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstalledAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateInstalledAppdefaultJSONResponse) VisitUpdateInstalledAppResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -28497,6 +30162,44 @@ func (response GetStatusdefaultJSONResponse) VisitGetStatusResponse(w http.Respo
 	return err
 }
 
+type GetAccelerationStatusRequestObject struct {
+}
+
+type GetAccelerationStatusResponseObject interface {
+	VisitGetAccelerationStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAccelerationStatus200JSONResponse AccelerationStatus
+
+func (response GetAccelerationStatus200JSONResponse) VisitGetAccelerationStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccelerationStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAccelerationStatusdefaultJSONResponse) VisitGetAccelerationStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAlertsRequestObject struct {
 }
 
@@ -28858,6 +30561,77 @@ type GetConnectionsdefaultJSONResponse struct {
 }
 
 func (response GetConnectionsdefaultJSONResponse) VisitGetConnectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerDataRequestObject struct {
+}
+
+type GetContainerDataResponseObject interface {
+	VisitGetContainerDataResponse(w http.ResponseWriter) error
+}
+
+type GetContainerData200JSONResponse []ContainerData
+
+func (response GetContainerData200JSONResponse) VisitGetContainerDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerDatadefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetContainerDatadefaultJSONResponse) VisitGetContainerDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContainerDataRequestObject struct {
+	Name string `json:"name"`
+}
+
+type DeleteContainerDataResponseObject interface {
+	VisitDeleteContainerDataResponse(w http.ResponseWriter) error
+}
+
+type DeleteContainerData204Response struct {
+}
+
+func (response DeleteContainerData204Response) VisitDeleteContainerDataResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteContainerDatadefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteContainerDatadefaultJSONResponse) VisitDeleteContainerDataResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -30591,6 +32365,12 @@ type StrictServerInterface interface {
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(ctx context.Context, request GetRunningConfigRequestObject) (GetRunningConfigResponseObject, error)
+	// GetContainerApps Ready-made apps that can run as containers
+	// (GET /container-apps)
+	GetContainerApps(ctx context.Context, request GetContainerAppsRequestObject) (GetContainerAppsResponseObject, error)
+	// InstallContainerApp Add an app to the draft
+	// (POST /container-apps/{app}/install)
+	InstallContainerApp(ctx context.Context, request InstallContainerAppRequestObject) (InstallContainerAppResponseObject, error)
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(ctx context.Context, request GetDecryptionAuthorityRequestObject) (GetDecryptionAuthorityResponseObject, error)
@@ -30600,6 +32380,12 @@ type StrictServerInterface interface {
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
+	// RemoveInstalledApp Take an app out of the draft
+	// (DELETE /installed-apps/{name})
+	RemoveInstalledApp(ctx context.Context, request RemoveInstalledAppRequestObject) (RemoveInstalledAppResponseObject, error)
+	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
+	// (POST /installed-apps/{name}/update)
+	UpdateInstalledApp(ctx context.Context, request UpdateInstalledAppRequestObject) (UpdateInstalledAppResponseObject, error)
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(ctx context.Context, request UpdateSignaturesRequestObject) (UpdateSignaturesResponseObject, error)
@@ -30651,6 +32437,9 @@ type StrictServerInterface interface {
 	// GetStatus Health of the firewall
 	// (GET /status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
+	// GetAccelerationStatus Accelerated connections to other sites
+	// (GET /status/acceleration)
+	GetAccelerationStatus(ctx context.Context, request GetAccelerationStatusRequestObject) (GetAccelerationStatusResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -30681,6 +32470,12 @@ type StrictServerInterface interface {
 	// GetConnections Tracked connections, the ones with the most traffic first
 	// (GET /status/connections)
 	GetConnections(ctx context.Context, request GetConnectionsRequestObject) (GetConnectionsResponseObject, error)
+	// GetContainerData Data that containers keep on this firewall
+	// (GET /status/container-data)
+	GetContainerData(ctx context.Context, request GetContainerDataRequestObject) (GetContainerDataResponseObject, error)
+	// DeleteContainerData Delete the data of a container that is gone
+	// (DELETE /status/container-data/{name})
+	DeleteContainerData(ctx context.Context, request DeleteContainerDataRequestObject) (DeleteContainerDataResponseObject, error)
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(ctx context.Context, request GetContainersRequestObject) (GetContainersResponseObject, error)
@@ -31701,6 +33496,63 @@ func (sh *strictHandler) GetRunningConfig(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetContainerApps operation middleware
+func (sh *strictHandler) GetContainerApps(w http.ResponseWriter, r *http.Request) {
+	var request GetContainerAppsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContainerApps(ctx, request.(GetContainerAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContainerApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContainerAppsResponseObject); ok {
+		if err := validResponse.VisitGetContainerAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallContainerApp operation middleware
+func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Request, app string) {
+	var request InstallContainerAppRequestObject
+
+	request.App = app
+
+	var body InstallContainerAppJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallContainerApp(ctx, request.(InstallContainerAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallContainerApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallContainerAppResponseObject); ok {
+		if err := validResponse.VisitInstallContainerAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDecryptionAuthority operation middleware
 func (sh *strictHandler) GetDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
 	var request GetDecryptionAuthorityRequestObject
@@ -31770,6 +33622,58 @@ func (sh *strictHandler) GetEvents(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEventsResponseObject); ok {
 		if err := validResponse.VisitGetEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveInstalledApp operation middleware
+func (sh *strictHandler) RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string) {
+	var request RemoveInstalledAppRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveInstalledApp(ctx, request.(RemoveInstalledAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveInstalledApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveInstalledAppResponseObject); ok {
+		if err := validResponse.VisitRemoveInstalledAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateInstalledApp operation middleware
+func (sh *strictHandler) UpdateInstalledApp(w http.ResponseWriter, r *http.Request, name string) {
+	var request UpdateInstalledAppRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateInstalledApp(ctx, request.(UpdateInstalledAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateInstalledApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateInstalledAppResponseObject); ok {
+		if err := validResponse.VisitUpdateInstalledAppResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -32232,6 +34136,30 @@ func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetAccelerationStatus operation middleware
+func (sh *strictHandler) GetAccelerationStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAccelerationStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAccelerationStatus(ctx, request.(GetAccelerationStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccelerationStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccelerationStatusResponseObject); ok {
+		if err := validResponse.VisitGetAccelerationStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAlerts operation middleware
 func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 	var request GetAlertsRequestObject
@@ -32473,6 +34401,56 @@ func (sh *strictHandler) GetConnections(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetConnectionsResponseObject); ok {
 		if err := validResponse.VisitGetConnectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetContainerData operation middleware
+func (sh *strictHandler) GetContainerData(w http.ResponseWriter, r *http.Request) {
+	var request GetContainerDataRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContainerData(ctx, request.(GetContainerDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContainerData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContainerDataResponseObject); ok {
+		if err := validResponse.VisitGetContainerDataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteContainerData operation middleware
+func (sh *strictHandler) DeleteContainerData(w http.ResponseWriter, r *http.Request, name string) {
+	var request DeleteContainerDataRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteContainerData(ctx, request.(DeleteContainerDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteContainerData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteContainerDataResponseObject); ok {
+		if err := validResponse.VisitDeleteContainerDataResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

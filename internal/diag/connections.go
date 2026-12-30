@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/piwi3910/NG-Firewall/internal/accelerate"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 )
@@ -66,7 +67,7 @@ func parseFlow(line string) (flow, bool) {
 		seen[k]++
 		switch k {
 		case "zone":
-			if v == strconv.Itoa(decrypt.Zone) {
+			if v == strconv.Itoa(decrypt.Zone) || v == strconv.Itoa(accelerate.Zone) {
 				return f, false // the inside of a connection that is listed already
 			}
 		case "src", "dst":

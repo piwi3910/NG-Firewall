@@ -172,6 +172,34 @@ func MakeSecrets(c *Config) bool {
 	return made
 }
 
+// TakeSecrets fills in what MakeSecrets would make with what another
+// configuration has there.
+func TakeSecrets(c *Config, from Config) {
+	for n := range c.Interfaces {
+		i := &c.Interfaces[n]
+		o, ok := FindInterface(from, i.Name)
+		if !ok || o.Type != i.Type {
+			continue
+		}
+		if k := Wireguard(o).PrivateKey; i.Type == api.InterfaceTypeWireguard && Str(k) != "" && Str(Wireguard(*i).PrivateKey) == "" {
+			if i.Wireguard == nil {
+				i.Wireguard = &api.WireguardSettings{}
+			}
+			i.Wireguard.PrivateKey = Ptr(*k)
+		}
+		for k, cl := range Clients(*i) {
+			for _, x := range Clients(o) {
+				if x.Name == cl.Name && Str(cl.Password) == "" && Str(x.Password) != "" {
+					(*i.Ipsec.Clients)[k].Password = Ptr(*x.Password)
+				}
+			}
+		}
+	}
+	if s, o := c.Sdwan, from.Sdwan; s != nil && o != nil && Str(s.Name) != "" && Str(s.PrivateKey) == "" && Str(o.PrivateKey) != "" {
+		s.PrivateKey = Ptr(*o.PrivateKey)
+	}
+}
+
 func wireguardKey(s string) bool {
 	b, err := base64.StdEncoding.DecodeString(s)
 	return err == nil && len(b) == 32

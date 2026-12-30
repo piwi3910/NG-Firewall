@@ -74,3 +74,38 @@ func measure(m api.SdwanMeasure) string {
 	}
 	return strings.Join([]string{string(m.State), number(m.LatencyMs, "ms"), number(m.JitterMs, "ms"), number(m.LossPercent, "%"), since}, "\t")
 }
+
+func (c *CLI) showAcceleration(ctx context.Context) error {
+	var s api.AccelerationStatus
+	r, err := c.Client.GetAccelerationStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	switch {
+	case !s.Enabled:
+		fmt.Fprintln(c.Out, "Off. Turn it on with: set sdwan acceleration enabled")
+		return nil
+	case !s.Running:
+		fmt.Fprintln(c.Out, "PROBLEM: not running. Connections pass without it")
+	default:
+		fmt.Fprintf(c.Out, "Running. %d connections open, %d since the start\n", s.Connections, s.Total)
+		for _, x := range []struct {
+			what string
+			api.AccelerationTraffic
+		}{{"Sent", s.Sent}, {"Received", s.Received}} {
+			fmt.Fprintf(c.Out, "%s %.1f MB, which took %.1f MB on the line\n", x.what, float64(x.Bytes)/1e6, float64(x.OnLine)/1e6)
+		}
+	}
+	fmt.Fprintln(c.Out)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SITE\tACCELERATED")
+		for _, x := range s.Sites {
+			state := "yes"
+			if !x.Ready {
+				state = "no, it is off or not reachable there"
+			}
+			fmt.Fprintf(w, "%s\t%s\n", x.Name, state)
+		}
+	})
+	return nil
+}

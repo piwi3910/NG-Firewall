@@ -9,6 +9,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/piwi3910/NG-Firewall/internal/ctmark"
 )
 
 // chooser finds the policy of connections whose policy depends on the app.
@@ -40,10 +41,10 @@ func newChooser(s Settings) *chooser {
 
 // candidates returns the policies that match a connection in all but the app,
 // in order.
-func (c *chooser) candidates(m marks) []int {
+func (c *chooser) candidates(m ctmark.Marks) []int {
 	var out []int
 	for i, p := range c.Policies {
-		if m.has(p.Label) {
+		if m.Has(p.Label) {
 			out = append(out, i)
 		}
 	}
