@@ -24,6 +24,7 @@ install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
 install -Dm644 packaging/files/modules.conf "$root/usr/lib/modules-load.d/ngfw.conf"
 install -Dm644 api/openapi.yaml "$root/usr/share/doc/ngfw/openapi.yaml"
 install -Dm644 LICENSE "$root/usr/share/doc/ngfw/copyright"
+install -Dm644 packaging/files/strongswan.conf "$root/etc/strongswan.d/ngfw.conf"
 ln -s /var/lib/ngfw/ngfw.conf "$root/etc/ngfw/ngfw.conf"
 mkdir "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<CONTROL
@@ -34,12 +35,12 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, dnsmasq-base, chrony, ppp, conntrack, iproute2, udev, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, dnsmasq-base, chrony, ppp, conntrack, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, systemd (>= 257), dbus, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
  Runs a Debian machine as a firewall: zones, policies, shared address objects,
- NAT, VLANs, bridges, PPPoE, DHCP, DNS and time.
+ NAT, VPN, VLANs, bridges, PPPoE, DHCP, DNS and time.
  .
  Installing the package changes nothing on the network of the machine until
  /usr/lib/ngfw/take-over is run.

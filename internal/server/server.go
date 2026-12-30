@@ -16,6 +16,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/vpn"
 )
 
 const maxBody = 16 << 20
@@ -26,6 +27,8 @@ type Server struct {
 	auth    *auth
 	web     fs.FS
 	version string
+	// VPN tells the state of the tunnels.
+	VPN *vpn.Monitor
 	// OnSetup runs after the first password was set.
 	OnSetup func()
 }
@@ -36,7 +39,7 @@ func New(e *engine.Engine, usersPath, version string, web fs.FS) (*Server, error
 	if err != nil {
 		return nil, err
 	}
-	return &Server{engine: e, auth: a, web: web, version: version, OnSetup: func() {}}, nil
+	return &Server{engine: e, auth: a, web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}}, nil
 }
 
 // SetupCode returns the code for the first sign-in, or nothing when done.
@@ -48,6 +51,7 @@ func writeError(w http.ResponseWriter, err error) {
 	var se *statusError
 	var problems engine.Problems
 	var tooBig *http.MaxBytesError
+	var vpnError *engine.VPNError
 	switch {
 	case errors.As(err, &se):
 		code = se.code
@@ -56,7 +60,9 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, engine.ErrConflict), errors.Is(err, engine.ErrPending), errors.Is(err, engine.ErrNotPending),
 		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic):
 		code = http.StatusConflict
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound):
+	case errors.As(err, &vpnError):
+		code = http.StatusUnprocessableEntity
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, engine.ErrNoVPN), errors.Is(err, objects.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge

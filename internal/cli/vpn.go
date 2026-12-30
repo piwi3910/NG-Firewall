@@ -1,0 +1,100 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+)
+
+func vpnClientArgs(c *CLI, ws []string) []Option {
+	switch len(ws) {
+	case 0:
+		var out []Option
+		list, _ := c.tree()["interfaces"].([]any)
+		for _, e := range list {
+			m := e.(conf.Tree)
+			if t := m["type"]; t == "wireguard" || t == "ipsec" {
+				out = append(out, Option{fmt.Sprint(m["name"]), fmt.Sprint(t)})
+			}
+		}
+		return out
+	case 1:
+		return []Option{{"<name>", "Name for the device"}}
+	case 2:
+		return []Option{{"user", "User the device belongs to"}}
+	case 3:
+		return []Option{{"<user>", ""}}
+	}
+	return nil
+}
+
+func (c *CLI) vpnClient(ctx context.Context, ws []string) error {
+	if len(ws) != 2 && (len(ws) != 4 || ws[2] != "user") {
+		return errors.New("use: vpn-client <interface> <name> [user <user>]")
+	}
+	req := api.VpnClientRequest{Name: ws[1]}
+	if len(ws) == 4 {
+		req.User = &ws[3]
+	}
+	var v api.VpnClient
+	r, err := c.Client.AddVpnClient(ctx, ws[0], req)
+	if err := read(r, err, &v); err != nil {
+		return err
+	}
+	if v.Config != nil {
+		fmt.Fprintf(c.Out, "# Configuration for %s. It is shown only now. Type commit to let it connect.\n%s", v.Name, *v.Config)
+	} else {
+		fmt.Fprintf(c.Out, "Server    %s\nUser name %s\nPassword  %s\nThe device must trust the certificate from: show vpn-certificate\nType commit to let it connect\n", or(v.Server, ""), or(v.Username, ""), or(v.Password, ""))
+	}
+	return c.load(ctx)
+}
+
+func (c *CLI) showVPN(ctx context.Context) error {
+	var s []api.VpnStatus
+	r, err := c.Client.GetVpnStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	for _, t := range s {
+		fmt.Fprintf(c.Out, "%s (%s)\n", t.Interface, t.Type)
+		if t.PublicKey != nil {
+			fmt.Fprintf(c.Out, "Public key: %s\n", *t.PublicKey)
+		}
+		if t.Error != nil {
+			fmt.Fprintf(c.Out, "PROBLEM: %s\n", *t.Error)
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "PEER\tSTATE\tFROM\tADDRESSES\tSINCE\tRECEIVED\tSENT")
+			for _, p := range t.Peers {
+				state, since := "down", "-"
+				if p.Connected {
+					state = "up"
+				}
+				if p.Since != nil {
+					since = stamp(*p.Since)
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", p.Name, state, or(p.Endpoint, "-"), strings.Join(p.Addresses, ", "), since, size(p.RxBytes), size(p.TxBytes))
+			}
+		})
+		fmt.Fprintln(c.Out)
+	}
+	if len(s) == 0 {
+		fmt.Fprintln(c.Out, "No VPN tunnels")
+	}
+	return nil
+}
+
+func (c *CLI) showVPNCertificate(ctx context.Context) error {
+	r, err := c.Client.GetVpnCa(ctx)
+	if err != nil || r.StatusCode >= 300 {
+		return read(r, err, nil)
+	}
+	defer r.Body.Close()
+	_, err = io.Copy(c.Out, r.Body)
+	return err
+}

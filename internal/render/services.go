@@ -49,6 +49,7 @@ type Rendered struct {
 	// Units run while the configuration needs them, and restart when one of
 	// their files changes. A unit that is no longer listed is stopped.
 	Units    []Unit
+	VPN      VPN
 	Hostname string
 }
 
@@ -116,12 +117,18 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			}
 			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
 		}
+		if i.Type == api.Ipsec {
+			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=xfrm\n\n[Xfrm]\nInterfaceId=%d\nIndependent=yes\n", header, i.Name, model.TunnelID(i.Name))
+			r.Files[base+".netdev"] = File{Content: dev, Mode: 0o644}
+		}
 		var b strings.Builder
 		p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 		b.WriteString(header)
 		p("[Match]\nName=%s\n", i.Name)
 		p("[Link]\nRequiredForOnline=no")
-		if i.Mtu != nil {
+		if model.Tunnel(i.Type) {
+			p("MTUBytes=%d", TunnelMTU(c, i))
+		} else if i.Mtu != nil {
 			p("MTUBytes=%d", *i.Mtu)
 		}
 		p("\n[Network]")
@@ -132,7 +139,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		} else {
 			p("DHCP=no\nIPv6AcceptRA=no")
 		}
-		if i.Mode == api.InterfaceModeNone {
+		if i.Mode == api.InterfaceModeNone || model.Tunnel(i.Type) {
 			p("LinkLocalAddressing=no")
 		} else {
 			p("LinkLocalAddressing=ipv6")
@@ -153,7 +160,12 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
 		}
 		for _, rt := range routes[i.Name] {
-			p("\n[Route]\nDestination=%s\nGateway=%s", rt.dst, rt.gw)
+			p("\n[Route]\nDestination=%s", rt.dst)
+			if rt.gw.IsValid() {
+				p("Gateway=%s", rt.gw)
+			} else if src := tunnelSource(c, i, rt.dst); src != "" {
+				p("PreferredSource=%s", src)
+			}
 			if rt.metric != nil {
 				p("Metric=%d", *rt.metric)
 			}
@@ -164,16 +176,24 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 
 type route struct {
 	dst    netip.Prefix
-	gw     netip.Addr
+	gw     netip.Addr // not valid for a route into a tunnel
 	metric *int
 }
 
 // routesByInterface expands routes to address objects into single networks.
 func routesByInterface(c model.Config, contents objects.Contents) map[string][]route {
 	out := map[string][]route{}
+	for _, i := range c.Interfaces {
+		if model.Tunnel(i.Type) {
+			for _, d := range tunnelRoutes(i) {
+				out[i.Name] = append(out[i.Name], route{dst: d})
+			}
+		}
+	}
 	for _, r := range c.Routes {
+		dev := model.Str(r.Interface)
 		gw, err := netip.ParseAddr(r.Gateway)
-		if err != nil {
+		if err != nil && dev == "" {
 			continue
 		}
 		var dst []netip.Prefix
@@ -181,12 +201,14 @@ func routesByInterface(c model.Config, contents objects.Contents) map[string][]r
 			dst = []netip.Prefix{p}
 		} else {
 			for _, rg := range contents[r.Destination] {
-				if rg.From.Is4() == gw.Is4() {
+				if !gw.IsValid() || rg.From.Is4() == gw.Is4() {
 					dst = append(dst, rg.Prefixes()...)
 				}
 			}
 		}
-		dev := model.GatewayInterface(c, gw)
+		if dev == "" {
+			dev = model.GatewayInterface(c, gw)
+		}
 		for _, d := range dst {
 			out[dev] = append(out[dev], route{d, gw, r.Metric})
 		}

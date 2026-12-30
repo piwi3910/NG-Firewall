@@ -78,7 +78,9 @@ func keys[T any](v *checker, coll string, items []T, key func(T) string, re *reg
 const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting with a letter"
 
 // features check the parts of the configuration that have their own file.
-var features = []func(v *checker){}
+var features = []func(v *checker){
+	(*checker).vpn,
+}
 
 // Validate lists everything that prevents c from being committed.
 func Validate(c Config) []api.Problem {
@@ -101,7 +103,6 @@ func Validate(c Config) []api.Problem {
 		v.add(at(where), "Line breaks and other control characters are not allowed")
 	}
 	v.interfaces(ifaces)
-	v.vpn()
 	v.zones(ifaces)
 	v.addresses(addrs)
 	v.services(svcs)

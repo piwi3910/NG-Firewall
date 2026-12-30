@@ -31,6 +31,8 @@ var operational = []command{
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("objects", "Current contents of the address objects"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
+		leaf("vpn", "VPN tunnels and who is connected"),
+		leaf("vpn-certificate", "Certificate that IPsec clients must trust"),
 		leaf("history", "Committed versions"),
 		{word: "version", help: "One committed version and what it changed", args: numberArg},
 		showConfig,
@@ -58,6 +60,7 @@ var configuration = []command{
 		}},
 		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
 	}},
+	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
 		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
 	}},
