@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, Stethoscope, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, ArrowLeftRight, AtSign, BadgeCheck, Bell, Boxes, Bug, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Gauge, Globe, HeartPulse, KeyRound, List, LogOut, Menu, Moon, Network, Plug, Puzzle, Route as RouteIcon, ScrollText, Settings, Shield, Smartphone, SquareTerminal, Stethoscope, Sun, Tags, Users as UsersIcon, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes as Pages } from "react-router";
@@ -9,6 +9,7 @@ import "./index.css";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
+import { Bastion } from "./pages/bastion";
 import { Alerts } from "./pages/alerts";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
@@ -54,6 +55,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true },
+  { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself" },
   { to: "/history", label: "History", icon: Clock, page: <History /> },

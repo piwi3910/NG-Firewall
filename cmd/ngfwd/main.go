@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
@@ -85,10 +86,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		}
 	})
 	mon := monitor.New(sys.Services)
+	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	mods.Ready["ips"] = signatures.Ready
-	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures)
+	e, err := engine.Open(o.state, sys, first, mon, certificates, mods, signatures, ssh)
 	if err != nil {
 		return err
 	}
@@ -104,13 +106,14 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	ssh.Use(e.View, s.Auth(), s.Audit())
 	decisions, err := traffic.Open(o.log)
 	if err != nil {
 		// A full or broken disk must not stop the firewall.
 		slog.Error("the traffic log is only kept in memory", "error", err)
 	}
 	defer decisions.Flush()
-	s.Monitors, s.Platform, s.Ips, s.Traffic = mon, mods, signatures, decisions
+	s.Monitors, s.Platform, s.Ips, s.Traffic, s.Bastion = mon, mods, signatures, decisions, ssh
 	cert, err := certificate(o.state)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
@@ -162,6 +165,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	go certificates.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
+	go ssh.Tidy(ctx)
 	issue := func() { console(ctx, e, s.SetupCode()) }
 	if sys.Services {
 		s.OnSetup = issue
