@@ -69,11 +69,11 @@ export function Log() {
             </option>
           ))}
         </select>
-        <input aria-label="Search" type="search" className="field min-w-0 flex-1" maxLength={200} placeholder="Address, policy, port or signature" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input aria-label="Search" type="search" className="field min-w-0 flex-1" maxLength={200} placeholder="Address, policy, app, port or signature" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {events.error && <Notice tone="bad">{events.error.message}</Notice>}
       <Panel>
-        <Table head={["Time", "Result", "What", "Protocol", "Policy", "Interfaces"]} empty={events.isPending ? "Loading…" : search || kind ? "Nothing matches." : "Nothing has been logged yet."}>
+        <Table head={["Time", "Result", "What", "Protocol", "App", "Policy", "Interfaces"]} empty={events.isPending ? "Loading…" : search || kind ? "Nothing matches." : "Nothing has been logged yet."}>
           {(events.data ?? []).map((e) => (
             <tr key={e.id}>
               <Cell className="whitespace-nowrap tabular-nums">{time(e.time)}</Cell>
@@ -82,6 +82,7 @@ export function Log() {
                 <What e={e} />
               </Cell>
               <Cell>{[e.protocol, e.application].filter(Boolean).join(", ")}</Cell>
+              <Cell className="font-mono text-xs">{e.app ?? ""}</Cell>
               <Cell>{e.policy ?? (e.kind === "policy" ? <span className="text-soft">no policy matched</span> : "")}</Cell>
               <Cell className="font-mono text-xs whitespace-nowrap">{[e.in, e.out].filter(Boolean).join(" → ")}</Cell>
             </tr>

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -41,8 +42,8 @@ type Conn struct {
 func (c Conn) back() Conn { return Conn{c.Protocol, c.Dest, c.Source, c.DstPort, c.SrcPort} }
 
 type owner struct {
-	policy, in, out string
-	decrypted       *decrypt.Report
+	policy, in, out, app string
+	decrypted            *decrypt.Report
 }
 
 // Log keeps the latest events in memory and on disk.
@@ -63,6 +64,17 @@ type Log struct {
 	undecided map[Conn]*waiting
 	// early has what the proxy said about connections not seen yet.
 	early map[Conn]*decrypt.Report
+
+	// App gives the name for the number of an app on a packet.
+	App func(number uint32) string
+}
+
+// app reads the app from the mark of a packet. Zero means not known.
+func (l *Log) app(mark uint32) string {
+	if n := mark & classify.AppMask; n != 0 && l.App != nil {
+		return l.App(n)
+	}
+	return ""
 }
 
 // Open reads the latest events from dir and continues there. The log also works
@@ -151,13 +163,13 @@ func (l *Log) Flush() {
 }
 
 // Own remembers which policy allowed a connection.
-func (l *Log) Own(c Conn, policy, in, out string) {
+func (l *Log) Own(c Conn, policy, in, out, app string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.owners) >= keepOwners/2 {
 		l.before, l.owners = l.owners, map[Conn]owner{}
 	}
-	l.owners[c] = owner{policy: policy, in: in, out: out}
+	l.owners[c] = owner{policy: policy, in: in, out: out, app: app}
 }
 
 func (l *Log) owner(c Conn) (owner, bool) {
@@ -206,7 +218,7 @@ func has(e api.Event, s string) bool {
 		return strconv.Itoa(*p)
 	}
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
-		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
+		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
 		model.Str(e.ServerName), result(e), port(e.DestinationPort), port(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true

@@ -9,8 +9,8 @@ shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, I
 prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols,
 DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
-a reverse proxy with automatic certificates, intrusion prevention and containers. Do
-not rely on it to protect a network yet.
+a reverse proxy with automatic certificates, policies by app, intrusion prevention and
+containers. Do not rely on it to protect a network yet.
 
 ## Try it
 
@@ -153,6 +153,7 @@ can use them.
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | Signatures of intrusion prevention | `internal/ips` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Web interface | `web` |
@@ -207,6 +208,37 @@ fw# commit
 - Networks behind a peer or site get a route by themselves, except 0.0.0.0/0. For
   a peer with that network, add static routes into the tunnel for what is there,
   or set `any-source` on it. Other senders count as forged.
+
+## Apps
+
+A policy can name apps, on any port, and whole categories of them:
+
+```
+fw# set policy no-streaming from guests to outside app [ video tiktok ] action reject
+fw# set app erp domain erp.example.com
+fw# set policy work from inside to outside app [ erp teams ] action allow
+fw# commit
+fw> show apps video
+```
+
+The app shows in the first data of a connection: the server name that TLS, QUIC
+and HTTP ask for, or how protocols such as SSH, BitTorrent or WireGuard start.
+Until then the connection waits. The packet that tells the app is held until the
+policies have decided, so it never leaves when the app is forbidden. After that
+the connection takes the fast path like any other.
+
+- `web` stands for websites that no app in the list matches, `unknown` for
+  connections that nothing recognizes, such as encrypted BitTorrent.
+- `set system identify-apps` finds the app of every connection for the log.
+- When the classifier, `ngfw-apps`, does not run, connections count as `unknown`:
+  policies that need an app do not match, the others go on.
+- A browser that encrypts the server name (ECH) shows only the name of its
+  provider, such as Cloudflare. Apps that make calls directly between two people
+  count as `stun`.
+
+The list is in `internal/apps`. The domains come from
+[domain-list-community](https://github.com/v2fly/domain-list-community) (MIT). To
+bring them up to date, run `internal/apps/update.sh`.
 
 ## Intrusion prevention, modules and containers
 

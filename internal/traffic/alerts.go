@@ -133,6 +133,7 @@ func (l *Log) explain(e *api.Event, c Conn) bool {
 	if ok {
 		e.Policy, e.In, e.Out = optional(o.policy), optional(o.in), optional(o.out)
 		decrypted(e, o.decrypted)
+		e.App = optional(o.app)
 	}
 	return ok
 }

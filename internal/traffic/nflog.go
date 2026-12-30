@@ -27,6 +27,7 @@ const (
 	cfgTimeout   = 4
 	commandBind  = 1
 	copyPacket   = 2
+	attrMark     = 2
 	attrInDev    = 4
 	attrOutDev   = 5
 	attrPayload  = 9
@@ -161,7 +162,7 @@ func (l *Log) policies(ctx context.Context, group uint16) error {
 func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	var prefix string
 	var payload []byte
-	var in, out string
+	var in, out, app string
 	for len(attrs) >= 4 {
 		size := int(binary.NativeEndian.Uint16(attrs))
 		if size < 4 || size > len(attrs) {
@@ -171,6 +172,10 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 		switch binary.NativeEndian.Uint16(attrs[2:]) & 0x3fff {
 		case attrPrefix:
 			prefix = strings.TrimRight(string(v), "\x00")
+		case attrMark:
+			if len(v) == 4 {
+				app = l.app(binary.BigEndian.Uint32(v))
+			}
 		case attrPayload:
 			payload = v
 		case attrInDev:
@@ -189,7 +194,7 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	if policy == "-" {
 		policy = ""
 	} else {
-		l.Own(c, policy, in, out)
+		l.Own(c, policy, in, out, app)
 	}
 	switch w[0] {
 	case "I":
@@ -200,6 +205,7 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	}
 	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)
 	e.Policy, e.In, e.Out = optional(policy), optional(in), optional(out)
+	e.App = optional(app)
 	if w[0] == "D" {
 		l.decide(c, e)
 		return

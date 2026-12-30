@@ -45,6 +45,24 @@ func (c *CLI) showModules(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showApps(ctx context.Context, search string) error {
+	var s api.AppCatalog
+	r, err := c.Client.GetApps(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	search = strings.ToLower(search)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "CATEGORY\tAPP\tDESCRIPTION")
+		for _, a := range s.Apps {
+			if strings.Contains(strings.ToLower(a.Category+" "+a.Name+" "+a.Title), search) {
+				fmt.Fprintf(w, "%s\t%s\t%s\n", or(&a.Category, "your own"), a.Name, a.Title)
+			}
+		}
+	})
+	return nil
+}
+
 func (c *CLI) showContainers(ctx context.Context) error {
 	var s []api.ContainerStatus
 	r, err := c.Client.GetContainers(ctx)
@@ -146,6 +164,9 @@ func line(e api.Event) string {
 		action = string(*e.Action)
 	}
 	s := fmt.Sprintf("%s %-6s %s %s > %s policy=%s", at, action, or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort), or(e.Policy, "none"))
+	if e.App != nil {
+		s += " app=" + *e.App
+	}
 	if e.In != nil || e.Out != nil {
 		s += fmt.Sprintf(" %s>%s", or(e.In, "-"), or(e.Out, "-"))
 	}
