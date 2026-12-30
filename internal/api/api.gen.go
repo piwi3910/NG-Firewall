@@ -490,6 +490,84 @@ func (e DnsAccountProvider) Valid() bool {
 	}
 }
 
+// Defines values for DnsCategoryFor.
+const (
+	DnsCategoryForEveryone DnsCategoryFor = "everyone"
+	DnsCategoryForGroups   DnsCategoryFor = "groups"
+)
+
+// Valid indicates whether the value is a known member of the DnsCategoryFor enum.
+func (e DnsCategoryFor) Valid() bool {
+	switch e {
+	case DnsCategoryForEveryone:
+		return true
+	case DnsCategoryForGroups:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsFilterAnswer.
+const (
+	DnsFilterAnswerNoAddress  DnsFilterAnswer = "no-address"
+	DnsFilterAnswerNoSuchName DnsFilterAnswer = "no-such-name"
+	DnsFilterAnswerRefused    DnsFilterAnswer = "refused"
+)
+
+// Valid indicates whether the value is a known member of the DnsFilterAnswer enum.
+func (e DnsFilterAnswer) Valid() bool {
+	switch e {
+	case DnsFilterAnswerNoAddress:
+		return true
+	case DnsFilterAnswerNoSuchName:
+		return true
+	case DnsFilterAnswerRefused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsListKind.
+const (
+	DnsListKindAllow DnsListKind = "allow"
+	DnsListKindBlock DnsListKind = "block"
+)
+
+// Valid indicates whether the value is a known member of the DnsListKind enum.
+func (e DnsListKind) Valid() bool {
+	switch e {
+	case DnsListKindAllow:
+		return true
+	case DnsListKindBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsRewriteType.
+const (
+	DnsRewriteTypeA     DnsRewriteType = "A"
+	DnsRewriteTypeAAAA  DnsRewriteType = "AAAA"
+	DnsRewriteTypeCNAME DnsRewriteType = "CNAME"
+)
+
+// Valid indicates whether the value is a known member of the DnsRewriteType enum.
+func (e DnsRewriteType) Valid() bool {
+	switch e {
+	case DnsRewriteTypeA:
+		return true
+	case DnsRewriteTypeAAAA:
+		return true
+	case DnsRewriteTypeCNAME:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DynamicDnsProvider.
 const (
 	DynamicDnsProviderCloudflare DynamicDnsProvider = "cloudflare"
@@ -1330,6 +1408,24 @@ func (e RoutingNeighborProtocol) Valid() bool {
 	case RoutingNeighborProtocolRip:
 		return true
 	case RoutingNeighborProtocolRipng:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafeSearchYoutube.
+const (
+	SafeSearchYoutubeModerate SafeSearchYoutube = "moderate"
+	SafeSearchYoutubeStrict   SafeSearchYoutube = "strict"
+)
+
+// Valid indicates whether the value is a known member of the SafeSearchYoutube enum.
+func (e SafeSearchYoutube) Valid() bool {
+	switch e {
+	case SafeSearchYoutubeModerate:
+		return true
+	case SafeSearchYoutubeStrict:
 		return true
 	default:
 		return false
@@ -2374,6 +2470,9 @@ type Config struct {
 	// DnsAccounts Access to the DNS provider of your domains
 	DnsAccounts *[]DnsAccount `json:"dnsAccounts,omitempty"`
 
+	// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+	DnsFilter *DnsFilter `json:"dnsFilter,omitempty"`
+
 	// DynamicDns Names on the internet that follow the address of this firewall
 	DynamicDns *[]DynamicDns `json:"dynamicDns,omitempty"`
 
@@ -2880,6 +2979,99 @@ type DnsAccountKeyAlgorithm string
 // DnsAccountProvider DNS provider, or rfc2136 for a DNS server of your own that takes updates
 type DnsAccountProvider string
 
+// DnsCategory defines model for DnsCategory.
+type DnsCategory struct {
+	// For Block it for everyone, or only for groups that name it
+	For DnsCategoryFor `json:"for"`
+
+	// Name Kind of sites
+	Name string `json:"name"`
+
+	// Sources Lists to use, by the names the filter gives them. Empty means its usual choice
+	Sources *[]string `json:"sources,omitempty"`
+}
+
+// DnsCategoryFor Block it for everyone, or only for groups that name it
+type DnsCategoryFor string
+
+// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+type DnsFilter struct {
+	// AcceptTerms Accept the terms of lists that are only free for non-commercial use. Some categories need it
+	AcceptTerms *bool `json:"acceptTerms,omitempty"`
+
+	// Allow Domains that are never blocked
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Answer Answer for a blocked name. Empty means no-address
+	Answer *DnsFilterAnswer `json:"answer,omitempty"`
+
+	// Categories Kinds of sites to block
+	Categories *[]DnsCategory `json:"categories,omitempty"`
+
+	// Enabled Filter names. While the filter is down, the firewall answers without it
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Groups Networks and devices with their own categories and lists in place of those for everyone
+	Groups *[]DnsGroup `json:"groups,omitempty"`
+
+	// Intercept Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS
+	Intercept *bool `json:"intercept,omitempty"`
+
+	// Lists Block and allow lists of your own
+	Lists *[]DnsList `json:"lists,omitempty"`
+
+	// Rewrites Names that get another answer
+	Rewrites *[]DnsRewrite `json:"rewrites,omitempty"`
+
+	// SafeSearch Make search engines leave out explicit results
+	SafeSearch *SafeSearch `json:"safeSearch,omitempty"`
+}
+
+// DnsFilterAnswer Answer for a blocked name. Empty means no-address
+type DnsFilterAnswer string
+
+// DnsFilterStatus defines model for DnsFilterStatus.
+type DnsFilterStatus struct {
+	// Enabled Whether the running configuration filters
+	Enabled bool `json:"enabled"`
+
+	// Error What is wrong
+	Error *string `json:"error,omitempty"`
+
+	// Filtering Whether names are filtered now. Otherwise the firewall answers without a filter
+	Filtering bool `json:"filtering"`
+
+	// Screens Whether the screens of the filter answer
+	Screens bool `json:"screens"`
+
+	// Settled Whether the filter uses the settings of the running configuration
+	Settled *bool `json:"settled,omitempty"`
+}
+
+// DnsGroup defines model for DnsGroup.
+type DnsGroup struct {
+	// Allow Domains that are not blocked for it, besides those for everyone
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Categories Categories to block for it. Only these count for its devices
+	Categories *[]string `json:"categories,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Lists Your own lists that count for it. Only these count for its devices
+	Lists *[]string `json:"lists,omitempty"`
+
+	// Name Name of the group
+	Name string `json:"name"`
+
+	// Networks Addresses and networks of its devices
+	Networks *[]string `json:"networks,omitempty"`
+
+	// SafeSearch Make search engines leave out explicit results
+	SafeSearch *SafeSearch `json:"safeSearch,omitempty"`
+}
+
 // DnsHost defines model for DnsHost.
 type DnsHost struct {
 	// Address IPv4 or IPv6 address
@@ -2888,6 +3080,51 @@ type DnsHost struct {
 	// Name Host name
 	Name string `json:"name"`
 }
+
+// DnsList defines model for DnsList.
+type DnsList struct {
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Kind What to do with the names in it
+	Kind DnsListKind `json:"kind"`
+
+	// Name Name of the list
+	Name string `json:"name"`
+
+	// RefreshMinutes How often to download it. Empty means once a day
+	RefreshMinutes *int `json:"refreshMinutes,omitempty"`
+
+	// Url Web address of the list
+	Url string `json:"url"`
+}
+
+// DnsListKind What to do with the names in it
+type DnsListKind string
+
+// DnsRewrite defines model for DnsRewrite.
+type DnsRewrite struct {
+	// Domain Name to answer, such as nas.example.com
+	Domain string `json:"domain"`
+
+	// Group Only for this group
+	Group *string `json:"group,omitempty"`
+
+	// Name Name of this entry
+	Name string `json:"name"`
+
+	// Ttl Seconds that devices may remember it. Empty means 300
+	Ttl *int `json:"ttl,omitempty"`
+
+	// Type Kind of answer
+	Type DnsRewriteType `json:"type"`
+
+	// Value Address or other name to answer with
+	Value string `json:"value"`
+}
+
+// DnsRewriteType Kind of answer
+type DnsRewriteType string
 
 // Draft defines model for Draft.
 type Draft struct {
@@ -4344,6 +4581,24 @@ type RoutingNeighbor struct {
 
 // RoutingNeighborProtocol defines model for RoutingNeighbor.Protocol.
 type RoutingNeighborProtocol string
+
+// SafeSearch Make search engines leave out explicit results
+type SafeSearch struct {
+	// Bing Bing
+	Bing *bool `json:"bing,omitempty"`
+
+	// Duckduckgo DuckDuckGo
+	Duckduckgo *bool `json:"duckduckgo,omitempty"`
+
+	// Google Google
+	Google *bool `json:"google,omitempty"`
+
+	// Youtube YouTube. Empty means no restriction
+	Youtube *SafeSearchYoutube `json:"youtube,omitempty"`
+}
+
+// SafeSearchYoutube YouTube. Empty means no restriction
+type SafeSearchYoutube string
 
 // Schedule defines model for Schedule.
 type Schedule struct {
@@ -6260,6 +6515,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/devices (the `GetDevices` operationId).
 	GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDnsFilterStatus What DNS filtering does now
+	//
+	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDynamicDns Last update of each dynamic DNS name
 	//
 	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
@@ -7766,6 +8026,21 @@ func (c *Client) ForgetRefusals(ctx context.Context, reqEditors ...RequestEditor
 // Corresponds with GET /status/devices (the `GetDevices` operationId).
 func (c *Client) GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDevicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsFilterStatus What DNS filtering does now
+//
+// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsFilterStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -10601,6 +10876,33 @@ func NewGetDevicesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetDnsFilterStatusRequest constructs an http.Request for the GetDnsFilterStatus method
+func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDynamicDnsRequest constructs an http.Request for the GetDynamicDns method
 func NewGetDynamicDnsRequest(server string) (*http.Request, error) {
 	var err error
@@ -12536,6 +12838,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/devices (the `GetDevices` operationId).
 	GetDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDevicesResponse, error)
+
+	// GetDnsFilterStatusWithResponse What DNS filtering does now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
 
 	// GetDynamicDnsWithResponse Last update of each dynamic DNS name
 	//
@@ -15583,6 +15892,54 @@ func (r GetDevicesResponse) ContentType() string {
 	return ""
 }
 
+type GetDnsFilterStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsFilterStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsFilterStatusResponse) GetJSON200() *DnsFilterStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsFilterStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsFilterStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsFilterStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsFilterStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsFilterStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDynamicDnsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -18341,6 +18698,19 @@ func (c *ClientWithResponses) GetDevicesWithResponse(ctx context.Context, reqEdi
 	return ParseGetDevicesResponse(rsp)
 }
 
+// GetDnsFilterStatusWithResponse What DNS filtering does now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
+func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error) {
+	rsp, err := c.GetDnsFilterStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsFilterStatusResponse(rsp)
+}
+
 // GetDynamicDnsWithResponse Last update of each dynamic DNS name
 //
 // Returns a wrapper object for the known response body format(s).
@@ -20852,6 +21222,39 @@ func ParseGetDevicesResponse(rsp *http.Response) (*GetDevicesResponse, error) {
 	return response, nil
 }
 
+// ParseGetDnsFilterStatusResponse parses an HTTP response from a GetDnsFilterStatusWithResponse call
+func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsFilterStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsFilterStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDynamicDnsResponse parses an HTTP response from a GetDynamicDnsWithResponse call
 func ParseGetDynamicDnsResponse(rsp *http.Response) (*GetDynamicDnsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22240,6 +22643,9 @@ type ServerInterface interface {
 	// GetDevices Devices seen on the connected networks and whose they are
 	// (GET /status/devices)
 	GetDevices(w http.ResponseWriter, r *http.Request)
+	// GetDnsFilterStatus What DNS filtering does now
+	// (GET /status/dns-filter)
+	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(w http.ResponseWriter, r *http.Request)
@@ -23539,6 +23945,20 @@ func (siw *ServerInterfaceWrapper) GetDevices(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetDnsFilterStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsFilterStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDynamicDns operation middleware
 func (siw *ServerInterfaceWrapper) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
 
@@ -24472,6 +24892,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant", wrapper.GetAssistant)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations", wrapper.AskAssistant)
@@ -26730,6 +27151,44 @@ func (response GetDevicesdefaultJSONResponse) VisitGetDevicesResponse(w http.Res
 	return err
 }
 
+type GetDnsFilterStatusRequestObject struct {
+}
+
+type GetDnsFilterStatusResponseObject interface {
+	VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error
+}
+
+type GetDnsFilterStatus200JSONResponse DnsFilterStatus
+
+func (response GetDnsFilterStatus200JSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsFilterStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDynamicDnsRequestObject struct {
 }
 
@@ -28349,6 +28808,9 @@ type StrictServerInterface interface {
 	// GetDevices Devices seen on the connected networks and whose they are
 	// (GET /status/devices)
 	GetDevices(ctx context.Context, request GetDevicesRequestObject) (GetDevicesResponseObject, error)
+	// GetDnsFilterStatus What DNS filtering does now
+	// (GET /status/dns-filter)
+	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
@@ -30022,6 +30484,30 @@ func (sh *strictHandler) GetDevices(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDevicesResponseObject); ok {
 		if err := validResponse.VisitGetDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsFilterStatus operation middleware
+func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsFilterStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsFilterStatus(ctx, request.(GetDnsFilterStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsFilterStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsFilterStatusResponseObject); ok {
+		if err := validResponse.VisitGetDnsFilterStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
