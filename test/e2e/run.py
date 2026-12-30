@@ -1873,7 +1873,7 @@ def t_radius():
         server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
         wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
     open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
-    def join(password, name="ann", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
+    def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
         conf = f"{tmp}/eapol.conf"
         inner = "auth=MSCHAPV2" if method == "PEAP" else "auth=PAP"
         open(conf, "w").write(f'''network={{
@@ -1892,15 +1892,15 @@ def t_radius():
     status = lambda: api("GET", "/status/radius")
     last = lambda: status()["recent"][0]
     def f(c):
-        c["users"].append({"name": "ann"})
+        c["users"].append({"name": "carla"})
         c["radius"] = {"enabled": True, "from": ["inside"]}
         c["radiusClients"] = [{"name": "ap", "address": "192.168.1.10", "secret": secret}]
-        c["networkAccounts"] = [{"name": "ann", "user": "ann", "password": "Grüße aus Dubai'", "vlan": 20}, {"name": "visitor", "password": made}]
-        c["devices"].append({"name": "printer", "macs": ["00:11:22:33:44:55"], "admit": True, "vlan": 30})
-        c["policies"].insert(0, {"name": "ann-inside", "from": "guest", "to": "inside", "users": ["ann"], "action": "allow"})
+        c["networkAccounts"] = [{"name": "carla", "user": "carla", "password": "Grüße aus Dubai'", "vlan": 20}, {"name": "visitor", "password": made}]
+        c["devices"].append({"name": "label-printer", "macs": ["00:11:22:33:44:55"], "admit": True, "vlan": 30})
+        c["policies"].insert(0, {"name": "carla-inside", "from": "guest", "to": "inside", "users": ["carla"], "action": "allow"})
+    assert not status()["enabled"]
+    commit(f)
     try:
-        assert not status()["enabled"]
-        commit(f)
         assert made not in json.dumps(api("GET", "/config/running")), "the password shows"
         serve()
         sh("ping -c 1 -W 1 192.168.20.1", "guest", check=False)  # the firewall knows its address
@@ -1911,15 +1911,15 @@ def t_radius():
             assert out.count("Value: 3230") == 1 and "Attribute 27 (Session-Timeout)" in out, out[-3000:]
         wait(lambda: last()["accepted"], "the answer to show")
         x = wait(lambda: [x for x in status()["connected"] if x["addresses"]], "the address")[0]
-        assert x["mac"] == mac and x["user"] == "ann" and x["client"] == "ap" and x["vlan"] == 20 and "192.168.20.10" in x["addresses"], x
-        wait(lambda: reaches("guest", "192.168.1.10"), "the policy for ann", 10)
+        assert x["mac"] == mac and x["user"] == "carla" and x["client"] == "ap" and x["vlan"] == 20 and "192.168.20.10" in x["addresses"], x
+        wait(lambda: reaches("guest", "192.168.1.10"), "the policy for carla", 10)
 
         # What must not work, and why.
         n = len(status()["recent"])
         assert not join("wrong password")[0]
         wait(lambda: len(status()["recent"]) > n, "the refusal")
         assert last()["reason"] == "Wrong password" and not status()["connected"], last()
-        wait(lambda: not reaches("guest", "192.168.1.10", timeout=1), "ann to be forgotten", 10)
+        wait(lambda: not reaches("guest", "192.168.1.10", timeout=1), "carla to be forgotten", 10)
         assert not join("x", name="nobody")[0]
         wait(lambda: last().get("account") == "nobody", "the refusal")
         assert last()["reason"] == "There is no account with this name", last()
