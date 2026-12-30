@@ -62,6 +62,28 @@ func TestSetMakesAValidConfig(t *testing.T) {
 	}
 }
 
+func TestSetMakesTunnels(t *testing.T) {
+	x := tree(t)
+	key := model.WireguardPublic(model.NewWireguardKey())
+	do(t, x,
+		"set interface wg0 type wireguard mode static address 10.8.0.1/24 wireguard listen-port 51820",
+		"set interface wg0 wireguard peer branch public-key "+key+" network 10.20.0.0/16 endpoint branch.example.com:51820",
+		"set interface site0 type ipsec ipsec remote-address 198.51.100.7 preshared-key long-enough remote-network 10.30.0.0/16",
+		"set zone vpn interface wg0 interface site0",
+	)
+	c, err := conf.FromTree(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model.MakeSecrets(&c)
+	if p := model.Validate(c); len(p) > 0 {
+		t.Errorf("problems: %+v", p)
+	}
+	if p := model.Peers(c.Interfaces[2]); len(p) != 1 || p[0].PublicKey != key {
+		t.Errorf("peers: %+v", p)
+	}
+}
+
 // Every configuration can be written as commands and read back unchanged.
 func TestCommandsRebuildTheConfig(t *testing.T) {
 	x := tree(t)

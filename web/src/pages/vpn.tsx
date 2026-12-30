@@ -252,7 +252,7 @@ export function Vpn() {
           const path = ["interfaces", t.name];
           const settings = t.type;
           const inner = kind === "wireguard" ? "peers" : "clients";
-          const entries = (kind === "wireguard" ? t.wireguard?.peers : kind === "users" ? t.ipsec?.clients : [{ name: t.ipsec?.remoteId || t.ipsec?.remoteAddress || "Other firewall" }]) as Item[] | undefined;
+          const entries = (kind === "wireguard" ? t.wireguard?.peers : kind === "users" ? t.ipsec?.clients : [{ name: t.ipsec?.remoteId || t.ipsec?.remoteAddress || "Other firewall", networks: t.ipsec?.remoteNetworks }]) as Item[] | undefined;
           const own = problems.filter((p) => samePath(p.path, path) && p.path[3] !== inner);
           return (
             <Panel key={t.name}>
@@ -287,7 +287,7 @@ export function Vpn() {
                   </IconButton>
                 </div>
               </div>
-              <div className="space-y-2 px-5 pt-4 empty:hidden">
+              <div className="space-y-3 px-5 py-4 empty:hidden">
                 {own.map((p) => (
                   <Notice key={p.path.join() + p.message} tone="bad">
                     {p.message}
@@ -295,7 +295,7 @@ export function Vpn() {
                 ))}
                 {now?.error && <Notice tone="warn">{now.error}</Notice>}
                 {now?.publicKey && (
-                  <p className="flex flex-wrap items-center gap-2 pb-4 text-sm text-soft">
+                  <p className="flex flex-wrap items-center gap-2 text-sm text-soft">
                     <KeyRound size={14} aria-hidden /> Public key of this firewall <span className="font-mono break-all text-ink">{now.publicKey}</span>
                   </p>
                 )}

@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
@@ -189,15 +189,20 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   onClose: () => void;
 }) {
   const [item, setItem] = useState(initial);
+  // What the inputs hold now, also before the next render.
+  const latest = useRef(initial);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const shown = fields.filter((f) => f.show?.(item) ?? true);
-  const key = keyField ? String(item[keyField] ?? "").trim() : "";
   const save = async () => {
+    // A list takes the typed value when it loses the focus.
+    (document.activeElement as HTMLElement | null)?.blur();
+    const item = latest.current;
+    const key = keyField ? String(item[keyField] ?? "").trim() : "";
     if (keyField && !key) return setError(`Enter: ${fields.find((f) => f.key === keyField)?.label.toLowerCase()}`);
     if (taken?.includes(key)) return setError(`${key} already exists`);
     // Leave out what the chosen type does not use.
-    const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !fields.some((f) => f.key === k && !shown.includes(f))));
+    const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
     if (keyField) kept[keyField] = key;
     for (const f of shown) if (kept[f.key] === "" && initial[f.key] === undefined) delete kept[f.key];
     setSaving(true);
@@ -225,13 +230,17 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
             field={f}
             item={item}
             config={config}
-            onChange={(v) => setItem((old) => ({ ...old, [f.key]: v }))}
+            onChange={(v) => {
+              latest.current = { ...latest.current, [f.key]: v };
+              setItem(latest.current);
+            }}
             problems={path.length ? problems.filter((p) => samePath(p.path, [...path, f.key])).map((p) => p.message) : []}
           />
         ))}
         <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="main" type="submit" disabled={saving}>
+          {/* Keeps the focus where it is, or the button could move away under the pointer before the click. */}
+          <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
             Save to draft
           </Button>
         </div>
