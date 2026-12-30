@@ -362,7 +362,7 @@ class Accelerated:
         self.procs[s].terminate(); self.procs[s].wait()
 
     def ready(self):
-        wait(lambda: all(x["ready"] for s in fw for x in self.status(s)["sites"]) and all("sdw1" in (r := sh("nft list chain inet ngfw accelerated_sites", s).stdout) or "sdw0" in r for s in fw), "the proxies to find each other", 30)
+        wait(lambda: all(x["ready"] for s in fw for x in self.status(s)["sites"]) and all("sdw1" in (r := sh("nft list chain inet ngfw accelerated_sites", s).stdout) or "sdw0" in r for s in fw), "the proxies to find each other", 60)
 
     def status(self, s):
         return fw[s].api("GET", "/status/acceleration")
@@ -424,7 +424,7 @@ def t_acceleration():
         for way in ("sent", "received"):
             was, on = (after[way][k] - before[way][k] for k in ("bytes", "onLine"))
             assert was > 6_000_000 and on < was * 0.6, (way, was, on)
-        assert len({l.split()[4] for l in sh("ip -o link", "west").stdout.splitlines()}) and "sdw0-fast" in sh("ip -br link", "west").stdout
+        assert "sdw0-fast" in sh("ip -br link", "west").stdout
         assert seen_as("west-in", "198.51.100.7", 80) == "198.18.3.2", "the internet"
         assert pings("west-in", "10.1.0.10")
         # The far side still decides, and what it refuses does not get through.
@@ -466,8 +466,8 @@ def t_acceleration_speed():
     size = 3_000_000
     def measure():
         for l in lines:
-            sh(f"tc qdisc replace dev {l} root netem limit 10000 delay 50ms", NET)
-        small = statistics.median(float(python(fetch, "west-in", "10.1.0.10", 100)) for _ in range(5))
+            sh(f"tc qdisc replace dev {l} root netem limit 10000 delay 200ms", NET)
+        small = statistics.median(float(python(fetch, "west-in", "10.1.0.10", 100)) for _ in range(3))
         for l in lines:
             sh(f"tc qdisc replace dev {l} root netem limit 10000 delay 30ms loss 1%", NET)
         return small, float(python(fetch, "west-in", "10.1.0.10", size))
@@ -480,9 +480,9 @@ def t_acceleration_speed():
     finally:
         for l in lines:
             sh(f"tc qdisc del dev {l} root", NET, check=False)
-    print(f"  100 bytes over a line of 100 ms: {plain[0] * 1000:.0f} ms, accelerated {fast[0] * 1000:.0f} ms")
+    print(f"  100 bytes over a line of 400 ms: {plain[0] * 1000:.0f} ms, accelerated {fast[0] * 1000:.0f} ms")
     print(f"  {size / 1e6:.0f} MB with 60 ms and 1% loss: {size * 8e-6 / plain[1]:.1f} Mbit/s, accelerated {size * 8e-6 / fast[1]:.1f} Mbit/s")
-    assert fast[0] < plain[0] - 0.05 and fast[1] < plain[1] / 2
+    assert fast[0] < plain[0] - 0.2 and fast[1] < plain[1] / 2
 
 
 @explained

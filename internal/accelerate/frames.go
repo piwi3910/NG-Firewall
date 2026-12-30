@@ -119,8 +119,8 @@ func encode(line, plain *net.TCPConn, greet string, compress bool, count *counte
 		var timeout net.Error
 		if greet != "" && errors.As(err, &timeout) && timeout.Timeout() {
 			err = writeAll(line, []byte(greet))
-			greet = ""
 			_ = plain.SetReadDeadline(time.Time{})
+			greet = ""
 			opened()
 			if err == nil {
 				continue
@@ -128,6 +128,10 @@ func encode(line, plain *net.TCPConn, greet string, compress bool, count *counte
 		}
 		if err != nil {
 			return err
+		}
+		if greet != "" {
+			// It must not pass between now and reading what is there.
+			_ = plain.SetReadDeadline(time.Time{})
 		}
 		b := buffers.Get().(*buffer)
 		n, err := plain.Read(b.in[header:])
@@ -165,7 +169,6 @@ func encode(line, plain *net.TCPConn, greet string, compress bool, count *counte
 		buffers.Put(b)
 		if greet != "" {
 			greet = ""
-			_ = plain.SetReadDeadline(time.Time{})
 			opened()
 		}
 		switch {

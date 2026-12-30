@@ -159,3 +159,20 @@ func TestRefusesNonsense(t *testing.T) {
 		t.Errorf("got %d bytes", n)
 	}
 }
+
+// The first data can come just when nobody waits for it any more.
+func TestFirstDataInTime(t *testing.T) {
+	to, _, _ := pair(t, true, echo)
+	for i := range 200 {
+		c, err := dial(t.Context(), to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(firstData - time.Millisecond + time.Duration(i)*10*time.Microsecond)
+		_, _ = c.Write([]byte("hello"))
+		_ = c.CloseWrite()
+		if got, err := io.ReadAll(c); err != nil || string(got) != "hello" {
+			t.Fatalf("%d: %q %v", i, got, err)
+		}
+	}
+}
