@@ -160,6 +160,10 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 				add("Policy %s blocks other traffic than before.", name)
 			}
 		case "destinationNat", "publishedServices":
+			if len(x.Path) > 2 && x.Path[2] == "protection" {
+				add("The inspection of requests to %s changes. Check that it still stops attacks.", name)
+				continue
+			}
 			if x.Kind != api.ChangeKindRemoved || len(x.Path) > 2 {
 				add("%s can be reached from another zone, perhaps from the internet.", name)
 			}

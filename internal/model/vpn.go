@@ -165,6 +165,10 @@ func MakeSecrets(c *Config) bool {
 			}
 		}
 	}
+	if s := c.Sdwan; s != nil && Str(s.Name) != "" && Str(s.PrivateKey) == "" {
+		s.PrivateKey = Ptr(NewWireguardKey())
+		made = true
+	}
 	return made
 }
 

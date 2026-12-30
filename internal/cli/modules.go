@@ -142,6 +142,34 @@ func (c *CLI) showDecryption(ctx context.Context) error {
 	return nil
 }
 
+func finding(f api.WebFinding) string {
+	s := fmt.Sprintf("rule %d (%s) %s", f.Rule, f.Severity, f.Message)
+	if f.Field != nil && f.Place != nil {
+		s += fmt.Sprintf(", in %s %q", *f.Place, *f.Field)
+	}
+	return s
+}
+
+func (c *CLI) showWebFirewall(ctx context.Context) error {
+	var s api.WebFirewallStatus
+	r, err := c.Client.GetWebFirewallStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	if !s.Running {
+		fmt.Fprintln(c.Out, "Not running")
+		return nil
+	}
+	fmt.Fprintf(c.Out, "Running with the OWASP Core Rule Set %s\n\n", or(s.Rules, "?"))
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SERVICE\tMODE\tINSPECTED\tSUSPICIOUS\tBLOCKED")
+		for _, x := range s.Services {
+			fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\n", x.Name, x.Mode, x.Inspected, x.Suspicious, x.Blocked)
+		}
+	})
+	return nil
+}
+
 func end(address *string, port *int) string {
 	a := or(address, "?")
 	if port == nil {
@@ -170,6 +198,15 @@ func line(e api.Event) string {
 	action := ""
 	if e.Action != nil {
 		action = string(*e.Action)
+	}
+	if e.Kind == api.EventKindWeb {
+		s := fmt.Sprintf("%s %-6s %s > %s %s reference=%s", at, action, or(e.Source, "?"), or(e.Service, "?"), or(e.Request, "?"), or(e.Reference, "?"))
+		if e.Findings != nil {
+			for _, f := range *e.Findings {
+				s += "\n    " + finding(f)
+			}
+		}
+		return s
 	}
 	s := fmt.Sprintf("%s %-6s %s %s > %s policy=%s", at, action, or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort), or(e.Policy, "none"))
 	if e.App != nil {
@@ -203,10 +240,10 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "system"})
+		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "web", "system"})
 		switch {
 		case err != nil && q.Search != nil:
-			return errors.New("use: show log [follow] [ips|policy|threat|system] [<text>]")
+			return errors.New("use: show log [follow] [ips|policy|threat|web|system] [<text>]")
 		case err != nil:
 			q.Search = &w
 		case k == "follow":

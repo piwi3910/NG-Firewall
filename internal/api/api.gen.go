@@ -571,6 +571,7 @@ const (
 	EventKindPolicy EventKind = "policy"
 	EventKindSystem EventKind = "system"
 	EventKindThreat EventKind = "threat"
+	EventKindWeb    EventKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
@@ -583,6 +584,8 @@ func (e EventKind) Valid() bool {
 	case EventKindSystem:
 		return true
 	case EventKindThreat:
+		return true
+	case EventKindWeb:
 		return true
 	default:
 		return false
@@ -905,6 +908,8 @@ const (
 	LogKindIps        LogKind = "ips"
 	LogKindPolicy     LogKind = "policy"
 	LogKindSystem     LogKind = "system"
+	LogKindThreat     LogKind = "threat"
+	LogKindWeb        LogKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the LogKind enum.
@@ -919,6 +924,10 @@ func (e LogKind) Valid() bool {
 	case LogKindPolicy:
 		return true
 	case LogKindSystem:
+		return true
+	case LogKindThreat:
+		return true
+	case LogKindWeb:
 		return true
 	default:
 		return false
@@ -1057,6 +1066,33 @@ func (e PolicyAction) Valid() bool {
 	case PolicyActionDeny:
 		return true
 	case PolicyActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyRoutePrefer.
+const (
+	PolicyRoutePreferJitter  PolicyRoutePrefer = "jitter"
+	PolicyRoutePreferLatency PolicyRoutePrefer = "latency"
+	PolicyRoutePreferLoss    PolicyRoutePrefer = "loss"
+	PolicyRoutePreferOrder   PolicyRoutePrefer = "order"
+	PolicyRoutePreferShare   PolicyRoutePrefer = "share"
+)
+
+// Valid indicates whether the value is a known member of the PolicyRoutePrefer enum.
+func (e PolicyRoutePrefer) Valid() bool {
+	switch e {
+	case PolicyRoutePreferJitter:
+		return true
+	case PolicyRoutePreferLatency:
+		return true
+	case PolicyRoutePreferLoss:
+		return true
+	case PolicyRoutePreferOrder:
+		return true
+	case PolicyRoutePreferShare:
 		return true
 	default:
 		return false
@@ -1321,6 +1357,30 @@ func (e ScheduleDays) Valid() bool {
 	}
 }
 
+// Defines values for SdwanMeasureState.
+const (
+	SdwanMeasureStateDown       SdwanMeasureState = "down"
+	SdwanMeasureStateUnmeasured SdwanMeasureState = "unmeasured"
+	SdwanMeasureStateUp         SdwanMeasureState = "up"
+	SdwanMeasureStateWaiting    SdwanMeasureState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the SdwanMeasureState enum.
+func (e SdwanMeasureState) Valid() bool {
+	switch e {
+	case SdwanMeasureStateDown:
+		return true
+	case SdwanMeasureStateUnmeasured:
+		return true
+	case SdwanMeasureStateUp:
+		return true
+	case SdwanMeasureStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceProtocol.
 const (
 	ServiceProtocolGroup ServiceProtocol = "group"
@@ -1462,6 +1522,90 @@ func (e UpdateStatusJobStep) Valid() bool {
 	case UpdateStatusJobStepInstalling:
 		return true
 	case UpdateStatusJobStepRestarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFindingPlace.
+const (
+	WebFindingPlaceBody      WebFindingPlace = "body"
+	WebFindingPlaceCookie    WebFindingPlace = "cookie"
+	WebFindingPlaceHeader    WebFindingPlace = "header"
+	WebFindingPlaceParameter WebFindingPlace = "parameter"
+	WebFindingPlacePath      WebFindingPlace = "path"
+	WebFindingPlaceRequest   WebFindingPlace = "request"
+)
+
+// Valid indicates whether the value is a known member of the WebFindingPlace enum.
+func (e WebFindingPlace) Valid() bool {
+	switch e {
+	case WebFindingPlaceBody:
+		return true
+	case WebFindingPlaceCookie:
+		return true
+	case WebFindingPlaceHeader:
+		return true
+	case WebFindingPlaceParameter:
+		return true
+	case WebFindingPlacePath:
+		return true
+	case WebFindingPlaceRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallOnFailure.
+const (
+	WebFirewallOnFailureAllow WebFirewallOnFailure = "allow"
+	WebFirewallOnFailureDeny  WebFirewallOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallOnFailure enum.
+func (e WebFirewallOnFailure) Valid() bool {
+	switch e {
+	case WebFirewallOnFailureAllow:
+		return true
+	case WebFirewallOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallApp.
+const (
+	WebFirewallAppNextcloud WebFirewallApp = "nextcloud"
+	WebFirewallAppWordpress WebFirewallApp = "wordpress"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallApp enum.
+func (e WebFirewallApp) Valid() bool {
+	switch e {
+	case WebFirewallAppNextcloud:
+		return true
+	case WebFirewallAppWordpress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFirewallMode.
+const (
+	WebFirewallModeBlock  WebFirewallMode = "block"
+	WebFirewallModeDetect WebFirewallMode = "detect"
+)
+
+// Valid indicates whether the value is a known member of the WebFirewallMode enum.
+func (e WebFirewallMode) Valid() bool {
+	switch e {
+	case WebFirewallModeBlock:
+		return true
+	case WebFirewallModeDetect:
 		return true
 	default:
 		return false
@@ -2220,6 +2364,9 @@ type Config struct {
 	// Schedules Actions at set times
 	Schedules *[]Schedule `json:"schedules,omitempty"`
 
+	// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
+	Sdwan *Sdwan `json:"sdwan,omitempty"`
+
 	// Services Named protocols and ports
 	Services []Service `json:"services"`
 
@@ -2253,6 +2400,9 @@ type Config struct {
 
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
+
+	// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+	WebFirewall *WebFirewall `json:"webFirewall,omitempty"`
 
 	// Zones Groups of interfaces with the same level of trust
 	Zones []Zone `json:"zones"`
@@ -2755,12 +2905,15 @@ type Event struct {
 	DecryptionReason *string `json:"decryptionReason,omitempty"`
 	Destination      *string `json:"destination,omitempty"`
 	DestinationPort  *int    `json:"destinationPort,omitempty"`
-	Id               int64   `json:"id"`
+
+	// Findings Everything suspicious in the request, the worst first. The first is also the signature
+	Findings *[]WebFinding `json:"findings,omitempty"`
+	Id       int64         `json:"id"`
 
 	// In Interface where the traffic came in
 	In *string `json:"in,omitempty"`
 
-	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
+	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
 
 	// List Address object of threat blocking that has the address
@@ -2779,9 +2932,18 @@ type Event struct {
 	Policy   *string `json:"policy,omitempty"`
 	Protocol *string `json:"protocol,omitempty"`
 
+	// Reference Shown to the visitor whose request was stopped, to find it here
+	Reference *string `json:"reference,omitempty"`
+
+	// Request Method and path of the request, without what comes after the question mark
+	Request *string `json:"request,omitempty"`
+
 	// ServerName Name of the server the client asked for
-	ServerName *string      `json:"serverName,omitempty"`
-	Severity   *IpsSeverity `json:"severity,omitempty"`
+	ServerName *string `json:"serverName,omitempty"`
+
+	// Service Published service that the request was for
+	Service  *string      `json:"service,omitempty"`
+	Severity *IpsSeverity `json:"severity,omitempty"`
 
 	// Signature What the signature found
 	Signature   *string `json:"signature,omitempty"`
@@ -2800,7 +2962,7 @@ type EventAction string
 // EventListed Which of the two addresses is on the list
 type EventListed string
 
-// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, or something else that happened on the firewall
+// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 type EventKind string
 
 // FlowCollector defines model for FlowCollector.
@@ -3194,7 +3356,7 @@ type LogServer struct {
 	// Host Host name or address of the server
 	Host string `json:"host"`
 
-	// Kinds What to send: policy decisions that are logged, ips alerts, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
+	// Kinds What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
 	Kinds *[]LogKind `json:"kinds,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -3553,14 +3715,26 @@ type PolicyRoute struct {
 	// Interface Interface to leave through, for tunnels, PPPoE and DHCP
 	Interface *string `json:"interface,omitempty"`
 
+	// Lines SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider
+	Lines *[]string `json:"lines,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
 	// Normal Follow the routing table after all. Placed before other policy routes this makes an exception
 	Normal *bool `json:"normal,omitempty"`
 
+	// Prefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+	Prefer *PolicyRoutePrefer `json:"prefer,omitempty"`
+
+	// Quality What a line must offer. A line that does not is only used when no other does
+	Quality *string `json:"quality,omitempty"`
+
 	// Services Service objects. Empty means any
 	Services *[]string `json:"services,omitempty"`
+
+	// Site Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it
+	Site *string `json:"site,omitempty"`
 
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
@@ -3568,6 +3742,9 @@ type PolicyRoute struct {
 	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
 	Strict *bool `json:"strict,omitempty"`
 }
+
+// PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+type PolicyRoutePrefer string
 
 // PolicyStatus defines model for PolicyStatus.
 type PolicyStatus struct {
@@ -3797,6 +3974,9 @@ type PublishedService struct {
 
 	// Port Port it is offered on
 	Port int `json:"port"`
+
+	// Protection Look for attacks in the requests, such as SQL injection, for https and http
+	Protection *WebFirewallProtection `json:"protection,omitempty"`
 
 	// RedirectHttp Also listen on port 80 and send visitors to https
 	RedirectHttp *bool `json:"redirectHttp,omitempty"`
@@ -4035,6 +4215,182 @@ type Schedule struct {
 
 // ScheduleDays defines model for Schedule.Days.
 type ScheduleDays string
+
+// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
+type Sdwan struct {
+	// DefaultLines Lines for all other traffic and for the firewall itself. The first that works takes the place of the default route. Empty leaves the routes alone
+	DefaultLines *[]string `json:"defaultLines,omitempty"`
+
+	// Failures Measurements in a row that must fail before a line is down, and succeed before it is up again. Empty means 5
+	Failures *int `json:"failures,omitempty"`
+
+	// IntervalMs Time between two measurements in milliseconds. Empty means 500
+	IntervalMs *int `json:"intervalMs,omitempty"`
+
+	// Lines Internet lines of this firewall that are measured all the time
+	Lines *[]SdwanLine `json:"lines,omitempty"`
+
+	// Name Name of this firewall in the list of sites. Empty means it has no tunnels to other sites
+	Name *string `json:"name,omitempty"`
+
+	// Port First of the 80 UDP ports for tunnels. The same on every firewall. Empty means 51900
+	Port *int `json:"port,omitempty"`
+
+	// PrivateKey Key of this site. Made by the firewall when empty
+	PrivateKey *string `json:"privateKey,omitempty"`
+
+	// Qualities What a kind of traffic needs from a line, for policy routes
+	Qualities *[]SdwanQuality `json:"qualities,omitempty"`
+
+	// SiteQuality What traffic between sites needs. Policy routes can ask for something else
+	SiteQuality *string `json:"siteQuality,omitempty"`
+
+	// Sites All sites, this one too. The list is the same on every firewall
+	Sites *[]SdwanSite `json:"sites,omitempty"`
+
+	// Zone Zone of the tunnels to other sites. Policies decide what may pass
+	Zone *string `json:"zone,omitempty"`
+}
+
+// SdwanChoice defines model for SdwanChoice.
+type SdwanChoice struct {
+	// GoodEnough False when no line offers the quality that is asked for
+	GoodEnough bool `json:"goodEnough"`
+
+	// PolicyRoute Policy route that chose. Empty for all other traffic
+	PolicyRoute *string `json:"policyRoute,omitempty"`
+
+	// To Site or internet
+	To string `json:"to"`
+
+	// Ways Lines in use. Empty means the traffic follows the routing table
+	Ways []string `json:"ways"`
+}
+
+// SdwanLine defines model for SdwanLine.
+type SdwanLine struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Gateway Next router. Leave it empty for PPPoE and DHCP
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Interface of the line
+	Interface string `json:"interface"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Number Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest
+	Number *int `json:"number,omitempty"`
+
+	// Targets Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured
+	Targets *[]string `json:"targets,omitempty"`
+
+	// Weight Share of the connections this line gets where they are divided. Empty means 1
+	Weight *int `json:"weight,omitempty"`
+}
+
+// SdwanLineStatus defines model for SdwanLineStatus.
+type SdwanLineStatus struct {
+	Interface string       `json:"interface"`
+	Measure   SdwanMeasure `json:"measure"`
+	Name      string       `json:"name"`
+}
+
+// SdwanMeasure defines model for SdwanMeasure.
+type SdwanMeasure struct {
+	// JitterMs Variation of that time
+	JitterMs *float64 `json:"jitterMs,omitempty"`
+
+	// LatencyMs Time there and back
+	LatencyMs *float64 `json:"latencyMs,omitempty"`
+
+	// LossPercent Lost packets of the last 60
+	LossPercent *float64          `json:"lossPercent,omitempty"`
+	Since       *time.Time        `json:"since,omitempty"`
+	State       SdwanMeasureState `json:"state"`
+}
+
+// SdwanMeasureState defines model for SdwanMeasure.State.
+type SdwanMeasureState string
+
+// SdwanQuality defines model for SdwanQuality.
+type SdwanQuality struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// JitterMs Largest variation of that time in milliseconds
+	JitterMs *int `json:"jitterMs,omitempty"`
+
+	// LatencyMs Longest time there and back in milliseconds
+	LatencyMs *int `json:"latencyMs,omitempty"`
+
+	// LossPercent Largest share of lost packets in percent
+	LossPercent *int `json:"lossPercent,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
+
+// SdwanSite defines model for SdwanSite.
+type SdwanSite struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Direct Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub
+	Direct *bool `json:"direct,omitempty"`
+
+	// Hub Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own
+	Hub *int `json:"hub,omitempty"`
+
+	// Lines Internet lines of the site
+	Lines *[]SdwanSiteLine `json:"lines,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Networks Networks at the site that the others can reach, such as 10.1.0.0/16
+	Networks *[]string `json:"networks,omitempty"`
+
+	// PublicKey Public key of the site. The command show sdwan there prints it
+	PublicKey *string `json:"publicKey,omitempty"`
+}
+
+// SdwanSiteLine defines model for SdwanSiteLine.
+type SdwanSiteLine struct {
+	// Address Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address
+	Address *string `json:"address,omitempty"`
+
+	// Number Number of the line, from 1 to 4
+	Number string `json:"number"`
+}
+
+// SdwanStatus defines model for SdwanStatus.
+type SdwanStatus struct {
+	Choices []SdwanChoice `json:"choices"`
+
+	// Error Why the last change of lines could not be put in force
+	Error *string           `json:"error,omitempty"`
+	Lines []SdwanLineStatus `json:"lines"`
+
+	// PublicKey Key that other sites need for this one
+	PublicKey *string             `json:"publicKey,omitempty"`
+	Tunnels   []SdwanTunnelStatus `json:"tunnels"`
+}
+
+// SdwanTunnelStatus defines model for SdwanTunnelStatus.
+type SdwanTunnelStatus struct {
+	Interface string `json:"interface"`
+
+	// Line Line of this firewall
+	Line    string       `json:"line"`
+	Measure SdwanMeasure `json:"measure"`
+
+	// RemoteLine Number of the line of the other site
+	RemoteLine int    `json:"remoteLine"`
+	Site       string `json:"site"`
+}
 
 // Service defines model for Service.
 type Service struct {
@@ -4798,6 +5154,97 @@ type Vrf struct {
 
 	// Routing Routing protocols
 	Routing *Routing `json:"routing,omitempty"`
+}
+
+// WebFinding defines model for WebFinding.
+type WebFinding struct {
+	// Category Kind of attack, such as SQL injection
+	Category *string `json:"category,omitempty"`
+
+	// Field Name of the parameter, cookie or header. Its value is never kept, because it can be a password
+	Field   *string `json:"field,omitempty"`
+	Message string  `json:"message"`
+
+	// Place Where in the request
+	Place *WebFindingPlace `json:"place,omitempty"`
+
+	// Rule Number of the rule
+	Rule     int         `json:"rule"`
+	Severity IpsSeverity `json:"severity"`
+}
+
+// WebFindingPlace Where in the request
+type WebFindingPlace string
+
+// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+type WebFirewall struct {
+	// OnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+	OnFailure *WebFirewallOnFailure `json:"onFailure,omitempty"`
+}
+
+// WebFirewallOnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
+type WebFirewallOnFailure string
+
+// WebFirewallApp An application whose normal requests look like attacks, and that has ready-made exceptions
+type WebFirewallApp string
+
+// WebFirewallMode Detect only writes to the log what it would stop, block stops it
+type WebFirewallMode string
+
+// WebFirewallProtection Look for attacks in the requests, such as SQL injection, for https and http
+type WebFirewallProtection struct {
+	// Apps Applications that run there, for their ready-made exceptions
+	Apps *[]WebFirewallApp `json:"apps,omitempty"`
+
+	// Exceptions Normal requests that were taken for an attack
+	Exceptions *[]WebFirewallRuleException `json:"exceptions,omitempty"`
+
+	// Level How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1
+	Level *int `json:"level,omitempty"`
+
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode *WebFirewallMode `json:"mode,omitempty"`
+}
+
+// WebFirewallRuleException What to leave alone. Each setting makes the exception smaller, and at least one is needed
+type WebFirewallRuleException struct {
+	// Field Only this parameter, cookie or header. Empty means the whole request
+	Field *string `json:"field,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Only requests below this path, such as /admin. Empty means all
+	Path *string `json:"path,omitempty"`
+
+	// Rule Number of the rule, from the log. Empty means every rule
+	Rule *int `json:"rule,omitempty"`
+}
+
+// WebFirewallServiceStatus defines model for WebFirewallServiceStatus.
+type WebFirewallServiceStatus struct {
+	// Blocked Requests that were stopped
+	Blocked int64 `json:"blocked"`
+
+	// Inspected Requests since the inspection started
+	Inspected int64 `json:"inspected"`
+
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode WebFirewallMode `json:"mode"`
+	Name string          `json:"name"`
+
+	// Suspicious Requests that looked like an attack
+	Suspicious int64 `json:"suspicious"`
+}
+
+// WebFirewallStatus defines model for WebFirewallStatus.
+type WebFirewallStatus struct {
+	// Rules Version of the OWASP Core Rule Set
+	Rules *string `json:"rules,omitempty"`
+
+	// Running False while no published service in the running configuration uses it
+	Running  bool                       `json:"running"`
+	Services []WebFirewallServiceStatus `json:"services"`
 }
 
 // WireguardPeer defines model for WireguardPeer.
@@ -5638,6 +6085,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	//
+	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+	GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
 	// Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
@@ -5665,6 +6117,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	//
+	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+	GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -7229,6 +7686,21 @@ func (c *Client) GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestE
 	return c.Client.Do(req)
 }
 
+// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+//
+// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+func (c *Client) GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSdwanStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 //
 // Corresponds with GET /status/telemetry (the `GetTelemetryStatus` operationId).
@@ -7297,6 +7769,21 @@ func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWebFirewallStatus What the web application firewall inspected and stopped
+//
+// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+func (c *Client) GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWebFirewallStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -10138,6 +10625,33 @@ func NewGetRoutingNeighborsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetSdwanStatusRequest constructs an http.Request for the GetSdwanStatus method
+func NewGetSdwanStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/sdwan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTelemetryStatusRequest constructs an http.Request for the GetTelemetryStatus method
 func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -10256,6 +10770,33 @@ func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/vpn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWebFirewallStatusRequest constructs an http.Request for the GetWebFirewallStatus method
+func NewGetWebFirewallStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/web-firewall"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -11700,6 +12241,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/routing (the `GetRoutingNeighbors` operationId).
 	GetRoutingNeighborsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRoutingNeighborsResponse, error)
 
+	// GetSdwanStatusWithResponse Quality of the internet lines and tunnels, and which are in use
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+	GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error)
+
 	// GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -11737,6 +12285,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+	GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error)
 
 	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -15121,6 +15676,54 @@ func (r GetRoutingNeighborsResponse) ContentType() string {
 	return ""
 }
 
+type GetSdwanStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SdwanStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSdwanStatusResponse) GetJSON200() *SdwanStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSdwanStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSdwanStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSdwanStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSdwanStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSdwanStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTelemetryStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15355,6 +15958,54 @@ func (r GetVpnStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetVpnStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWebFirewallStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebFirewallStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWebFirewallStatusResponse) GetJSON200() *WebFirewallStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWebFirewallStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWebFirewallStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWebFirewallStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWebFirewallStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWebFirewallStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -17289,6 +17940,19 @@ func (c *ClientWithResponses) GetRoutingNeighborsWithResponse(ctx context.Contex
 	return ParseGetRoutingNeighborsResponse(rsp)
 }
 
+// GetSdwanStatusWithResponse Quality of the internet lines and tunnels, and which are in use
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
+func (c *ClientWithResponses) GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error) {
+	rsp, err := c.GetSdwanStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSdwanStatusResponse(rsp)
+}
+
 // GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17355,6 +18019,19 @@ func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
+func (c *ClientWithResponses) GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error) {
+	rsp, err := c.GetWebFirewallStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWebFirewallStatusResponse(rsp)
 }
 
 // GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
@@ -19935,6 +20612,39 @@ func ParseGetRoutingNeighborsResponse(rsp *http.Response) (*GetRoutingNeighborsR
 	return response, nil
 }
 
+// ParseGetSdwanStatusResponse parses an HTTP response from a GetSdwanStatusWithResponse call
+func ParseGetSdwanStatusResponse(rsp *http.Response) (*GetSdwanStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSdwanStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SdwanStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTelemetryStatusResponse parses an HTTP response from a GetTelemetryStatusWithResponse call
 func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -20083,6 +20793,39 @@ func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []VpnStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWebFirewallStatusResponse parses an HTTP response from a GetWebFirewallStatusWithResponse call
+func ParseGetWebFirewallStatusResponse(rsp *http.Response) (*GetWebFirewallStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWebFirewallStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebFirewallStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -20858,6 +21601,9 @@ type ServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(w http.ResponseWriter, r *http.Request)
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	// (GET /status/sdwan)
+	GetSdwanStatus(w http.ResponseWriter, r *http.Request)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
@@ -20873,6 +21619,9 @@ type ServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	// (GET /status/web-firewall)
+	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
@@ -22284,6 +23033,20 @@ func (siw *ServerInterfaceWrapper) GetRoutingNeighbors(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetSdwanStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetSdwanStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSdwanStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTelemetryStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -22345,6 +23108,20 @@ func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVpnStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWebFirewallStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetWebFirewallStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWebFirewallStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22927,6 +23704,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -22979,6 +23757,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.GetConversation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.ContinueConversation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations/{id}/proposals/{number}/apply", wrapper.ApplyProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/web-firewall", wrapper.GetWebFirewallStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
@@ -25609,6 +26388,44 @@ func (response GetRoutingNeighborsdefaultJSONResponse) VisitGetRoutingNeighborsR
 	return err
 }
 
+type GetSdwanStatusRequestObject struct {
+}
+
+type GetSdwanStatusResponseObject interface {
+	VisitGetSdwanStatusResponse(w http.ResponseWriter) error
+}
+
+type GetSdwanStatus200JSONResponse SdwanStatus
+
+func (response GetSdwanStatus200JSONResponse) VisitGetSdwanStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSdwanStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSdwanStatusdefaultJSONResponse) VisitGetSdwanStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTelemetryStatusRequestObject struct {
 }
 
@@ -25788,6 +26605,44 @@ type GetVpnStatusdefaultJSONResponse struct {
 }
 
 func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebFirewallStatusRequestObject struct {
+}
+
+type GetWebFirewallStatusResponseObject interface {
+	VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error
+}
+
+type GetWebFirewallStatus200JSONResponse WebFirewallStatus
+
+func (response GetWebFirewallStatus200JSONResponse) VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebFirewallStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWebFirewallStatusdefaultJSONResponse) VisitGetWebFirewallStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -26687,6 +27542,9 @@ type StrictServerInterface interface {
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(ctx context.Context, request GetRoutingNeighborsRequestObject) (GetRoutingNeighborsResponseObject, error)
+	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
+	// (GET /status/sdwan)
+	GetSdwanStatus(ctx context.Context, request GetSdwanStatusRequestObject) (GetSdwanStatusResponseObject, error)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
@@ -26702,6 +27560,9 @@ type StrictServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetWebFirewallStatus What the web application firewall inspected and stopped
+	// (GET /status/web-firewall)
+	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
@@ -28564,6 +29425,30 @@ func (sh *strictHandler) GetRoutingNeighbors(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetSdwanStatus operation middleware
+func (sh *strictHandler) GetSdwanStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetSdwanStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSdwanStatus(ctx, request.(GetSdwanStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSdwanStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSdwanStatusResponseObject); ok {
+		if err := validResponse.VisitGetSdwanStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTelemetryStatus operation middleware
 func (sh *strictHandler) GetTelemetryStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetTelemetryStatusRequestObject
@@ -28677,6 +29562,30 @@ func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWebFirewallStatus operation middleware
+func (sh *strictHandler) GetWebFirewallStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetWebFirewallStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWebFirewallStatus(ctx, request.(GetWebFirewallStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWebFirewallStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWebFirewallStatusResponseObject); ok {
+		if err := validResponse.VisitGetWebFirewallStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

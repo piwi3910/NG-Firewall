@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Pause, Play } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { client, type Event, take } from "../api";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 
@@ -9,6 +10,7 @@ const kinds = [
   { value: "policy", label: "Decisions of policies" },
   { value: "ips", label: "Attack alerts" },
   { value: "threat", label: "Blocked threats" },
+  { value: "web", label: "Requests to published services" },
   { value: "system", label: "The firewall itself" },
 ] as const;
 
@@ -23,6 +25,18 @@ function What({ e }: { e: Event }) {
       <>
         <span className="font-medium text-ink">{e.name ?? "Firewall"}</span>
         <p className="text-soft">{e.text}</p>
+      </>
+    );
+  if (e.kind === "web")
+    return (
+      <>
+        <p className="max-w-md break-words text-ink">{e.signature ?? "Suspicious request"}</p>
+        <span className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+          {end(e.source)} <ArrowRight size={13} aria-label="to" className="text-soft" /> {e.service}
+        </span>
+        <p className="max-w-md text-xs break-words text-soft">
+          {e.request}, <Link to="/web-firewall">details</Link>
+        </p>
       </>
     );
   return (
@@ -62,7 +76,7 @@ export function Log() {
   });
   return (
     <>
-      <PageHead title="Log" about="What policies decided, and what intrusion prevention and threat blocking found, newest first. Policies only appear here when their log setting is on.">
+      <PageHead title="Log" about="What policies decided, and what intrusion prevention, threat blocking and the web firewall found, newest first. Policies only appear here when their log setting is on.">
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>
@@ -75,7 +89,7 @@ export function Log() {
             </option>
           ))}
         </select>
-        <input aria-label="Search" type="search" className="field min-w-0 flex-1" maxLength={200} placeholder="Address, policy, app, port or signature" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input aria-label="Search" type="search" className="field min-w-0 flex-1" maxLength={200} placeholder="Address, policy, app, port, signature or reference" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {events.error && <Notice tone="bad">{events.error.message}</Notice>}
       <Panel>

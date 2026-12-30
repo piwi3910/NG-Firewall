@@ -116,6 +116,13 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 			}
 		}
 	}
+	if s.WebFirewall != nil {
+		for _, x := range s.WebFirewall.Status(ctx).Services {
+			m.counter("ngfw_web_firewall_inspected_requests_total", "Requests inspected by the web application firewall", float64(x.Inspected), "service", x.Name)
+			m.counter("ngfw_web_firewall_suspicious_requests_total", "Requests that looked like an attack", float64(x.Suspicious), "service", x.Name)
+			m.counter("ngfw_web_firewall_blocked_requests_total", "Requests that were stopped", float64(x.Blocked), "service", x.Name)
+		}
+	}
 	if s.Ips != nil {
 		for _, x := range s.Ips.Status(ctx).Engines {
 			m.gauge("ngfw_ips_running", "1 when an engine of intrusion prevention works", truth(x.Running), "mode", string(x.Mode))
