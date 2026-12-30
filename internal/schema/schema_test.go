@@ -4,7 +4,7 @@ import "testing"
 
 func TestOmit(t *testing.T) {
 	shared := Root.At("central.shared.config")
-	for path, want := range map[string]bool{"policies": true, "routing.bgp": true, "routing.routerId": false, "zones": false, "central": false} {
+	for path, want := range map[string]bool{"policies": true, "apps": true, "system.identifyApps": false, "routing.bgp": true, "routing.routerId": false, "zones": false, "central": false} {
 		if got := shared.At(path) != nil; got != want {
 			t.Errorf("%s can be shared: %v", path, got)
 		}

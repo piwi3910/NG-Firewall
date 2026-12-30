@@ -470,3 +470,26 @@ func TestRestartWhileABundleIsOnTrial(t *testing.T) {
 		t.Error("the commit of the draft took the shared default away")
 	}
 }
+
+func TestSharedPolicyWithASharedApp(t *testing.T) {
+	hub, _ := newHub(t)
+	a := start(t, t.TempDir(), &machine{})
+	a.join(hub, "a")
+	a.set("app erp domain old.example", "app mine domain mine.example", "system identify-apps")
+	hub.set("central shared all all config app erp domain erp.example",
+		"central shared all config policy no-erp from inside to outside app erp action reject")
+	eventually(t, "the app", func() bool {
+		c := a.config()
+		return len(c.Policies) == 2 && c.Policies[0].Name == "no-erp" && slices.ContainsFunc(model.List(c.Apps), func(x api.App) bool { return x.Name == "erp" && x.Domains[0] == "erp.example" })
+	})
+	a.kept()
+	if c := a.config(); len(*c.Apps) != 2 || !model.Bool(c.System.IdentifyApps) {
+		t.Errorf("the firewall lost something of its own: %+v", *c.Apps)
+	}
+	// The server lets go, and the app of the firewall returns.
+	hub.set("delete central shared all")
+	eventually(t, "its own app", func() bool {
+		c := a.config()
+		return len(c.Policies) == 1 && slices.ContainsFunc(model.List(c.Apps), func(x api.App) bool { return x.Name == "erp" && x.Domains[0] == "old.example" })
+	})
+}

@@ -12,6 +12,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	igmpProxy,
 	vpn, vrfs, frr,
 	ips,
+	identify,
 	platform,
 }
 

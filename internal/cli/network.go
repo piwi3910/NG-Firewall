@@ -32,6 +32,7 @@ var connectionSettings = []setting{
 var policyTestSettings = []setting{
 	{word: "from", help: "Address of the sender"},
 	{word: "to", help: "Address the sender asks for"},
+	{word: "app", help: "App, for policies that name apps"},
 	{word: "protocol", help: "Protocol", values: []string{"tcp", "udp", "icmp"}},
 	{word: "port", help: "Destination port"},
 	{word: "interface", help: "Where it comes in. Without it, the route to the sender decides", refs: "interfaces"},
@@ -255,7 +256,7 @@ func (c *CLI) test(ctx context.Context, ws []string) error {
 	if err != nil {
 		return err
 	}
-	q := api.PolicyTest{Source: m["from"], Destination: m["to"], Protocol: "tcp", Port: port, Interface: optional(m, "interface")}
+	q := api.PolicyTest{Source: m["from"], Destination: m["to"], Protocol: "tcp", Port: port, Interface: optional(m, "interface"), App: optional(m, "app")}
 	if p := m["protocol"]; p != "" {
 		q.Protocol = api.PolicyTestProtocol(p)
 	}

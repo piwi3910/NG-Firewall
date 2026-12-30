@@ -1,0 +1,77 @@
+package model
+
+import (
+	"regexp"
+	"slices"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/apps"
+)
+
+// maxApps keeps the numbers of all apps below what fits in a packet mark.
+const maxApps = 2000
+
+// OwnApps returns the apps of the configuration for the classifier.
+func OwnApps(c Config) []apps.App {
+	out := []apps.App{}
+	for _, a := range List(c.Apps) {
+		title := Str(a.Description)
+		if title == "" {
+			title = a.Name
+		}
+		out = append(out, apps.App{Name: a.Name, Title: title, Domains: a.Domains})
+	}
+	return out
+}
+
+// IdentifiesApps reports whether the rules need to know the app of any
+// connection.
+func IdentifiesApps(c Config) bool {
+	return Bool(c.System.IdentifyApps) || slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
+		return !Bool(p.Disabled) && p.To != Firewall && len(List(p.Apps)) > 0
+	})
+}
+
+var domainRE = regexp.MustCompile(`^(\*\.)?([a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
+
+func (v *checker) apps() {
+	own := List(v.c.Apps)
+	keys(v, "apps", own, func(a api.App) string { return a.Name }, nameRE, nameRule)
+	known := map[string]bool{}
+	for _, a := range apps.Builtin() {
+		known[a.Name], known[a.Category] = true, true
+	}
+	if len(own) > maxApps {
+		v.add(at("apps"), "Use at most %d apps", maxApps)
+	}
+	for _, a := range own {
+		if known[a.Name] {
+			v.add(at("apps", a.Name), "The firewall already has an app or category with this name")
+		}
+		if len(a.Domains) == 0 {
+			v.add(at("apps", a.Name, "domains"), "Add at least one domain")
+		}
+		for _, d := range a.Domains {
+			if len(d) > 253 || !domainRE.MatchString(d) {
+				v.add(at("apps", a.Name, "domains"), "%q is not a domain", d)
+			}
+		}
+	}
+	for _, a := range own {
+		known[a.Name] = true
+	}
+	for _, p := range v.c.Policies {
+		list := List(p.Apps)
+		if len(list) > 0 && p.To == Firewall {
+			v.add(at("policies", p.Name, "apps"), "Traffic to the firewall itself has no app")
+		}
+		for i, a := range list {
+			if !known[a] {
+				v.add(at("policies", p.Name, "apps"), "There is no app or category named %q", a)
+			}
+			if slices.Contains(list[:i], a) {
+				v.add(at("policies", p.Name, "apps"), "%q is listed twice", a)
+			}
+		}
+	}
+}
