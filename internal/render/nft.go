@@ -178,6 +178,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 			n.line("  set %s { type %s; flags dynamic,timeout; timeout %s; size 65535; }", LearnSet(v4, p.Name), typ, learnTimeout)
 		}
 	}
+	n.threats()
 	n.antiSpoof()
 	n.vrfConnections()
 	n.policyRoutes(zones)

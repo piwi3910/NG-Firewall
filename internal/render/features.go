@@ -35,4 +35,4 @@ var dstnatRules = []func(c model.Config) []string{
 }
 
 // objectUsers list the address objects that these rules refer to.
-var objectUsers = []func(c model.Config) []string{policyRouteObjects}
+var objectUsers = []func(c model.Config) []string{policyRouteObjects, threatObjects}

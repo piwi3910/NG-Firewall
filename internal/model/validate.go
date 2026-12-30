@@ -104,6 +104,7 @@ var features = []func(v *checker){
 	(*checker).policyRoutes,
 	(*checker).routing,
 	(*checker).central,
+	(*checker).threats,
 }
 
 // Validate lists everything that prevents c from being committed.
@@ -392,6 +393,9 @@ func (v *checker) addresses(addrs map[string]api.Address) {
 		if Str(a.Url) != "" && a.Type != api.AddressTypeFeed {
 			v.add(p("url"), "Only a feed has a URL")
 		}
+		if a.Catalog != nil && *a.Catalog != "" && a.Type != api.AddressTypeFeed {
+			v.add(p("catalog"), "Only a feed can be a ready-made list")
+		}
 		if a.RefreshMinutes != nil && (*a.RefreshMinutes < 1 || *a.RefreshMinutes > 10080) {
 			v.add(p("refreshMinutes"), "Refresh between every 1 and 10080 minutes")
 		}
@@ -423,6 +427,15 @@ func (v *checker) addresses(addrs map[string]api.Address) {
 				v.add(p("members"), "The group contains itself")
 			}
 		case api.AddressTypeFeed:
+			if a.Catalog != nil && *a.Catalog != "" {
+				if !a.Catalog.Valid() {
+					v.add(p("catalog"), "There is no ready-made list %q", *a.Catalog)
+				}
+				if Str(a.Url) != "" {
+					v.add(p("url"), "Use either a ready-made list or a URL")
+				}
+				break
+			}
 			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 				v.add(p("url"), "Enter an http or https address")
 			}
