@@ -367,6 +367,10 @@ class Accelerated:
     def status(self, s):
         return fw[s].api("GET", "/status/acceleration")
 
+    def totals(self):
+        time.sleep(2.5)  # the firewall asks its proxy once a second
+        return {s: self.status(s)["total"] for s in fw}
+
     def __exit__(self, *_):
         for s in fw:
             self.end(s)
@@ -410,9 +414,10 @@ def t_acceleration():
     wait(lambda: sh("ss -Hltn sport = :7100", "hq-in").stdout, "the server")
     with Accelerated() as a:
         def grows(sites, f):
-            before = {s: a.status(s)["total"] for s in sites}
+            before = a.totals()
             got = f()
-            assert all(a.status(s)["total"] > before[s] for s in sites), ("not accelerated", {s: a.status(s) for s in sites}, before)
+            after = a.totals()
+            assert all(after[s] > before[s] for s in sites), ("not accelerated", before, after)
             return got
         assert grows(["west", "hq"], lambda: seen_as("west-in", "10.1.0.10", 80)) == "10.2.0.10"
         assert grows(["west", "hq"], lambda: seen_as("hq-in", "10.2.0.10", 80)) == "10.1.0.10"
@@ -450,8 +455,8 @@ def t_acceleration():
         grows(["west", "hq"], lambda: seen_as("west-in", "10.1.0.10", 80))
         # What is left out stays out.
         west.commit(lambda c: c["sdwan"]["acceleration"].update(exceptServices=["calls"]))
-        n = a.status("west")["total"]
-        assert reaches("west-in", "10.1.0.10", 5060) and a.status("west")["total"] == n
+        before = a.totals()
+        assert reaches("west-in", "10.1.0.10", 5060) and a.totals() == before
         assert "10.1.0.10" not in sh("conntrack -L -w 2 -p tcp --dport 5060", "west", check=False).stdout
     assert seen_as("west-in", "10.1.0.10", 80) == "10.2.0.10"
     assert "sdw0-fast" not in sh("ip -br link", "west").stdout and "lookup 531" not in sh("ip rule", "west").stdout
@@ -492,9 +497,9 @@ def t_acceleration_moves():
     def route(c): c["policyRoutes"] = [{"name": "calls", "from": "inside", "services": ["calls"], "lines": ["fiber", "lte"]}]
     west.commit(route)
     with Accelerated() as a:
-        n = a.status("west")["total"]
+        n = a.totals()["west"]
         streams = [Stream("west-in", "10.1.0.10", 7000), Stream("west-in", "10.1.0.10", 5060), Stream("hq-in", "10.2.0.10", 7000)]
-        assert a.status("west")["total"] == n + 3
+        assert a.totals()["west"] == n + 3
         cut("west-fiber")
         try:
             wait(lambda: west.line("fiber")["state"] == "down", "the line to count as down", 20)
