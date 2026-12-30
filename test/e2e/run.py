@@ -2581,6 +2581,9 @@ def guest_password():
         c["guestAccess"] = {"enabled": True, "zones": ["guest"], "methods": ["user"], "users": ["visitor"], "certificate": "www"}
         c["policies"].insert(0, {"name": "visitors", "from": "guest", "to": "outside", "users": ["visitor"], "services": ["any-port"], "action": "allow"})
         c["services"] = (c.get("services") or []) + [{"name": "any-port", "protocol": "tcp", "ports": ["8080"]}]
+        # An earlier test may have left a relay here instead.
+        c["dhcp"] = [d for d in c["dhcp"] if d["interface"] != "guest20"] + [{"interface": "guest20", "start": "192.168.20.100", "end": "192.168.20.110"}]
+        c["dhcpRelay"] = [r for r in c.get("dhcpRelay") or [] if r["interface"] != "guest20"]
     commit(f)
     api("POST", "/users/visitor/password", {"password": "a long password"})
     wait(lambda: "Sign in" in curl("").stdout, "the page with TLS")
@@ -2597,8 +2600,10 @@ def guest_password():
     wait(lambda: "Sign in" in curl("").stdout and not reaches("guest", "203.0.113.1", 80, timeout=1) or reaches("guest", "203.0.113.1", 80) and not reaches("guest", "203.0.113.1", 8080), "the end of the user")
     def undo(c):
         c.pop("guestAccess")
-        for k in ("users", "policies", "services"):
-            c[k] = before[k]
+        for k in ("users", "policies", "services", "dhcp", "dhcpRelay"):
+            c.pop(k, None)
+            if k in before:
+                c[k] = before[k]
     commit(undo)
 
 
