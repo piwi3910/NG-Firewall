@@ -63,6 +63,10 @@ Connection and packet marks are shared, so always set them with a mask:
 A feature that needs to know about every configuration, for example to request
 certificates, passes a `Follower` to `engine.Open`.
 
+Something an administrator may want to know goes through `events.Publish`, which
+feeds alerts and the event list. A feature that watches something should offer it
+as a kind of monitor, and what it can do as a kind of action, if that fits.
+
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
 
@@ -103,7 +107,8 @@ Look at the page in both themes and at 390 pixels wide.
 
 - Unit tests for checks and generated files, next to the code.
 - A test with real traffic in `test/e2e/run.py`: what must pass, and what must
-  not. Add the function to the list at the end, and new packages to
+  not. Functions named `t_...` run in the order of the file. Each must work
+  after `t_basic` alone and undo what it changed. New packages go in
   `test/e2e/Dockerfile`.
 
 `make test` must pass. `test/e2e/vm.sh --only basic,<name>` runs traffic tests in

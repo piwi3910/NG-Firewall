@@ -329,10 +329,11 @@ def t_feed():
     spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "feed")
     wait(lambda: reaches("fw", "127.0.0.1", 8099), "the web server", 30)
     commit(lambda c: (c["addresses"].append({"name": "list", "type": "feed", "url": "http://127.0.0.1:8099/list.txt"}),
-                      c["addresses"][-2]["members"].append("list")))
+                      c["policies"].insert(0, {"name": "listed", "from": "inside", "to": "outside", "destinations": ["list"], "action": "reject"})))
     wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the list", 20)
     st = {o["name"]: o for o in api("GET", "/objects")}
-    assert st["list"]["count"] == 2 and st["blocked"]["count"] == 2, st  # neighbours are merged
+    assert st["list"]["count"] == 2, st
+    commit(lambda c: c["policies"].pop(0))
 
 
 def t_spoof():
@@ -496,24 +497,16 @@ try:
         speed()
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
-    chosen = lambda t: not only or t is t_basic or t.__name__[2:] in only
-    for t in (t_basic, t_guest, t_manage, t_dhcp_dns, t_port_forward, t_objects, t_dynamic, t_scanner, t_monitor, t_feed, t_spoof, t_invalid, t_going_back, t_existing):
-        if chosen(t):
+    for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
+        if only and t is not t_basic and name[2:] not in only:
+            continue
+        lacks = "flow table" if t in (t_fast, t_pppoe) and not fast else "PPPoE" if t is t_pppoe and not os.path.exists("/dev/ppp") else ""
+        if lacks:
+            skip(t.__doc__, f"this kernel has no {lacks}")
+        else:
             test(t)
-    if not chosen(t_fast):
-        pass
-    elif fast:
-        test(t_fast)
-    else:
-        skip(t_fast.__doc__, "this kernel has no flow table")
-    if not chosen(t_pppoe):
-        pass
-    elif fast and os.path.exists("/dev/ppp"):
-        test(t_pppoe)
-    else:
-        skip(t_pppoe.__doc__, "this kernel has no PPPoE")
     import routing
-    more = [t for t in routing.tests if chosen(t)]
+    more = [t for t in routing.tests if not only or t.__name__[2:] in only]
     if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "vrf", "table", "7"], capture_output=True).returncode:
         for t in more:
             skip(t.__doc__, "this kernel has no VRFs")
