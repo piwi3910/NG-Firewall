@@ -1124,6 +1124,47 @@ def t_wireguard():
     assert sh("ip link show wg0", "fw", check=False).returncode, "the interface is still there"
 
 
+def t_phones():
+    "a phone joins with one step, and a guest reaches only the internet until the end"
+    setup_road()
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    edit(lambda c: c["system"].update(hostname="not-yet"))  # somebody else is in the middle of something
+    now = api("GET", "/vpn/phones")
+    assert not now["ready"] and now["address"] == "203.0.113.2" and now["zone"] == "inside", now
+
+    def join(name, tunnel, **kw):
+        client = api("POST", "/vpn/phones", {"name": name, **kw})
+        own = named(api("GET", "/config/running")["interfaces"], tunnel)["addresses"][0]
+        sh(f"ip addr replace {own} dev {tunnel}", "fw"); sh(f"ip link set {tunnel} up", "fw")  # what networkd does
+        conf = f"{tmp}/{name}.conf"
+        assert f"DNS = {own[:-3]}\n" in client["config"], client
+        open(conf, "w").write("".join(l for l in client["config"].splitlines(True) if not l.startswith("DNS")))
+        sh(f"wg-quick up {conf}", "road")
+        return conf, client["address"].split("/")[0], own[:-3]
+    try:
+        conf, addr, gateway = join("anna-phone", "phones")
+        wait(lambda: reaches("road", "192.168.1.10"), "the phone at home", 20)
+        assert seen_as("road", "192.168.1.10", 80) == addr
+        assert seen_as("road", "203.0.113.1", 80) == "203.0.113.2", "the internet through the tunnel"
+        # No DNS service runs in this test. Refused means the rules let the question through.
+        assert "refused" in sh(f"dig +time=2 +tries=1 @{gateway} nas.home.arpa", "road", check=False).stdout, "names at home"
+        assert not reaches("road", "192.168.1.1", 443), "the web interface"
+        d = api("GET", "/config/draft")
+        assert [c["path"][0] for c in d["changes"]] == ["system"] and api("GET", "/config/running")["system"]["hostname"] != "not-yet", d["changes"]
+        sh(f"wg-quick down {conf}", "road")
+        end = time.time() + 45
+        conf, _, _ = join("visitor", "vpn-guests", reach="internet", expires=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(end)))
+        wait(lambda: reaches("road", "203.0.113.1"), "the internet for the guest", 20)
+        assert not reaches("road", "192.168.1.10"), "a guest inside"
+        wait(lambda: not reaches("road", "203.0.113.1"), "the end of the visit", 70)
+        assert time.time() >= end - 1, "too early"
+    finally:
+        for n in ("anna-phone", "visitor"):
+            sh(f"wg-quick down {tmp}/{n}.conf", "road", check=False)
+        commit(lambda c: (c.clear(), c.update(keep)))
+    assert sh("ip link show phones", "fw", check=False).returncode, "the tunnel is still there"
+
+
 def charon(ns, directory):
     """Starts strongSwan with its settings in directory."""
     os.makedirs(f"{directory}/run", exist_ok=True)

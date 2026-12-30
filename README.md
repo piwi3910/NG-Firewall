@@ -469,6 +469,34 @@ in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall
 
 ## VPN
 
+### Phones and laptops
+
+**Add phone** on the VPN page shows a QR code for the WireGuard app, and so does
+the command line. The device can connect at once, without a commit. A draft that
+somebody works on stays as it is.
+
+```
+fw> phone anna-phone user anna
+fw> phone visitor days 3 reach internet
+```
+
+- The first phone makes what is missing: the tunnel `phones` with a zone of the
+  same name, and a copy of each policy for your own devices, so a phone may do
+  the same as at home, with the same inspection. Policies for certain addresses
+  are not copied. The copies are ordinary policies: later changes of the
+  originals do not reach them. The web interface and SSH of the firewall stay
+  closed to phones until you give the zone access.
+- A guest gets an end, and with `reach internet` a tunnel of its own,
+  `vpn-guests`, that leads only to the internet. To let a guest stay longer,
+  change `expires` of the device.
+- Phones connect to the first dynamic DNS name, or else to the public address of
+  the firewall. If your provider shares one address between customers they cannot
+  reach it. Use Tailscale then.
+- The settings with the private key are shown only once and not kept. For a lost
+  phone, delete the device and commit.
+
+### Tunnels
+
 A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
 | | WireGuard | IPsec (IKEv2) |

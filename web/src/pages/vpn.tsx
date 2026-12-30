@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Download, ExternalLink, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { Download, ExternalLink, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { components } from "../schema";
 import { type Config, type Problem, base, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
-import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
+import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
+import { PhonePanel } from "./phones";
 
 type Schemas = components["schemas"];
 type Interface = Schemas["Interface"];
@@ -128,20 +129,6 @@ function store(c: Config, item: Item, before?: string) {
   else if (!z.interfaces.includes(next.name)) z.interfaces.push(next.name);
 }
 
-const CopyButton = ({ text }: { text: string }) => {
-  const [done, setDone] = useState(false);
-  return (
-    <Button
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setDone(true);
-      }}
-    >
-      <Copy size={16} /> {done ? "Copied" : "Copy"}
-    </Button>
-  );
-};
-
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   <div>
     <dt className="text-sm text-soft">{label}</dt>
@@ -255,12 +242,13 @@ export function Vpn() {
           <Notice tone="bad">{edit.error.message}</Notice>
         </div>
       )}
+      <PhonePanel />
       {tunnels.length === 0 && (
-        <Panel>
+        <Panel className="mt-6">
           <p className="px-5 py-12 text-center text-sm text-soft">No tunnels yet.</p>
         </Panel>
       )}
-      <div className="space-y-6">
+      <div className="mt-6 space-y-6">
         {tunnels.map((t) => {
           const kind = kindOf(t);
           const now = live.data?.find((s) => s.interface === t.name);

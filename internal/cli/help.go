@@ -120,6 +120,7 @@ var operational = []command{
 		}},
 	}},
 	leaf("confirm", "Keep a commit that waits for confirmation"),
+	{word: "phone", help: "Let a phone or laptop connect from anywhere, with a QR code. Works at once", args: phoneArgs},
 	{word: "password", help: "Change your password, or as an administrator that of another user", args: (*CLI).userNames},
 	{word: "two-factor", help: "Second factor for signing in", next: []command{
 		leaf("enable", "Set up an authenticator app for yourself"),

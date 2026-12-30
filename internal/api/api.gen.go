@@ -1144,6 +1144,24 @@ func (e OspfAreaType) Valid() bool {
 	}
 }
 
+// Defines values for PhoneRequestReach.
+const (
+	PhoneRequestReachHome     PhoneRequestReach = "home"
+	PhoneRequestReachInternet PhoneRequestReach = "internet"
+)
+
+// Valid indicates whether the value is a known member of the PhoneRequestReach enum.
+func (e PhoneRequestReach) Valid() bool {
+	switch e {
+	case PhoneRequestReachHome:
+		return true
+	case PhoneRequestReachInternet:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyAction.
 const (
 	PolicyActionAllow  PolicyAction = "allow"
@@ -4149,6 +4167,42 @@ type PasswordChange struct {
 	New     string `json:"new"`
 }
 
+// PhoneRequest defines model for PhoneRequest.
+type PhoneRequest struct {
+	// Address Internet name or address of this firewall. Empty means the one it finds itself
+	Address *string `json:"address,omitempty"`
+
+	// Expires For a guest: last moment the device may connect, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Reach Home lets the device do what devices at home may do. Internet lets it use only the internet connection
+	Reach *PhoneRequestReach `json:"reach,omitempty"`
+
+	// User User the device belongs to
+	User *string `json:"user,omitempty"`
+}
+
+// PhoneRequestReach Home lets the device do what devices at home may do. Internet lets it use only the internet connection
+type PhoneRequestReach string
+
+// PhoneVpn defines model for PhoneVpn.
+type PhoneVpn struct {
+	// Address Internet name or address that phones connect to. Empty means that none was found
+	Address *string `json:"address,omitempty"`
+
+	// Ready The tunnel for phones exists
+	Ready bool `json:"ready"`
+
+	// Warnings What can keep phones from connecting
+	Warnings []string `json:"warnings"`
+
+	// Zone Phones may do what devices in this zone may
+	Zone *string `json:"zone,omitempty"`
+}
+
 // Policy defines model for Policy.
 type Policy struct {
 	// Action Deny drops silently, reject tells the sender
@@ -5692,6 +5746,9 @@ type VpnClient struct {
 
 // VpnClientRequest defines model for VpnClientRequest.
 type VpnClientRequest struct {
+	// Expires Last moment the client may connect, such as 2027-12-31T00:00:00Z. Empty means no end
+	Expires *string `json:"expires,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
@@ -6089,6 +6146,9 @@ type SetUserPasswordJSONRequestBody = NewPassword
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenRequest
+
+// AddPhoneJSONRequestBody defines body for AddPhone for application/json ContentType.
+type AddPhoneJSONRequestBody = PhoneRequest
 
 // AddVpnClientJSONRequestBody defines body for AddVpnClient for application/json ContentType.
 type AddVpnClientJSONRequestBody = VpnClientRequest
@@ -7050,6 +7110,33 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
 	GetVpnCa(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPhoneVpn Whether phones can connect from outside, and at which address
+	//
+	// Corresponds with GET /vpn/phones (the `GetPhoneVpn` operationId).
+	GetPhoneVpn(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddPhoneWithBody Let a phone or laptop connect, at once
+	//
+	// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+	// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+	// which hold the private key. The WireGuard app reads them from a QR code of the text.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+	AddPhoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddPhone Let a phone or laptop connect, at once
+	//
+	// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+	// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+	// which hold the private key. The WireGuard app reads them from a QR code of the text.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+	AddPhone(ctx context.Context, body AddPhoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddVpnClientWithBody Add a client to a VPN interface in the draft
 	//
@@ -9228,6 +9315,63 @@ func (c *Client) ResetTwoFactor(ctx context.Context, name string, reqEditors ...
 // Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
 func (c *Client) GetVpnCa(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnCaRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPhoneVpn Whether phones can connect from outside, and at which address
+//
+// Corresponds with GET /vpn/phones (the `GetPhoneVpn` operationId).
+func (c *Client) GetPhoneVpn(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPhoneVpnRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddPhoneWithBody Let a phone or laptop connect, at once
+//
+// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+// which hold the private key. The WireGuard app reads them from a QR code of the text.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+func (c *Client) AddPhoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddPhoneRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddPhone Let a phone or laptop connect, at once
+//
+// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+// which hold the private key. The WireGuard app reads them from a QR code of the text.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+func (c *Client) AddPhone(ctx context.Context, body AddPhoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddPhoneRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12867,6 +13011,73 @@ func NewGetVpnCaRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetPhoneVpnRequest constructs an http.Request for the GetPhoneVpn method
+func NewGetPhoneVpnRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vpn/phones"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddPhoneRequest calls the generic AddPhone builder with application/json body
+func NewAddPhoneRequest(server string, body AddPhoneJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddPhoneRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddPhoneRequestWithBody constructs an http.Request for the AddPhone method, with any body, and a specified content type
+func NewAddPhoneRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vpn/phones"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewAddVpnClientRequest calls the generic AddVpnClient builder with application/json body
 func NewAddVpnClientRequest(server string, pInterface string, body AddVpnClientJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13995,6 +14206,35 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /vpn/ca (the `GetVpnCa` operationId).
 	GetVpnCaWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnCaResponse, error)
+
+	// GetPhoneVpnWithResponse Whether phones can connect from outside, and at which address
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /vpn/phones (the `GetPhoneVpn` operationId).
+	GetPhoneVpnWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPhoneVpnResponse, error)
+
+	// AddPhoneWithBodyWithResponse Let a phone or laptop connect, at once
+	//
+	// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+	// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+	// which hold the private key. The WireGuard app reads them from a QR code of the text.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+	AddPhoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPhoneResponse, error)
+
+	// AddPhoneWithResponse Let a phone or laptop connect, at once
+	//
+	// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+	// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+	// which hold the private key. The WireGuard app reads them from a QR code of the text.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+	AddPhoneWithResponse(ctx context.Context, body AddPhoneJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPhoneResponse, error)
 
 	// AddVpnClientWithBodyWithResponse Add a client to a VPN interface in the draft
 	//
@@ -18746,6 +18986,102 @@ func (r GetVpnCaResponse) ContentType() string {
 	return ""
 }
 
+type GetPhoneVpnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PhoneVpn
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPhoneVpnResponse) GetJSON200() *PhoneVpn {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPhoneVpnResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPhoneVpnResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPhoneVpnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPhoneVpnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPhoneVpnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddPhoneResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VpnClient
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddPhoneResponse) GetJSON200() *VpnClient {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddPhoneResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddPhoneResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddPhoneResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddPhoneResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddPhoneResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AddVpnClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20598,6 +20934,53 @@ func (c *ClientWithResponses) GetVpnCaWithResponse(ctx context.Context, reqEdito
 		return nil, err
 	}
 	return ParseGetVpnCaResponse(rsp)
+}
+
+// GetPhoneVpnWithResponse Whether phones can connect from outside, and at which address
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /vpn/phones (the `GetPhoneVpn` operationId).
+func (c *ClientWithResponses) GetPhoneVpnWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPhoneVpnResponse, error) {
+	rsp, err := c.GetPhoneVpn(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPhoneVpnResponse(rsp)
+}
+
+// AddPhoneWithBodyWithResponse Let a phone or laptop connect, at once
+//
+// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+// which hold the private key. The WireGuard app reads them from a QR code of the text.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+func (c *ClientWithResponses) AddPhoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPhoneResponse, error) {
+	rsp, err := c.AddPhoneWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddPhoneResponse(rsp)
+}
+
+// AddPhoneWithResponse Let a phone or laptop connect, at once
+//
+// Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+// commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+// which hold the private key. The WireGuard app reads them from a QR code of the text.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /vpn/phones (the `AddPhone` operationId).
+func (c *ClientWithResponses) AddPhoneWithResponse(ctx context.Context, body AddPhoneJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPhoneResponse, error) {
+	rsp, err := c.AddPhone(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddPhoneResponse(rsp)
 }
 
 // AddVpnClientWithBodyWithResponse Add a client to a VPN interface in the draft
@@ -23906,6 +24289,72 @@ func ParseGetVpnCaResponse(rsp *http.Response) (*GetVpnCaResponse, error) {
 	return response, nil
 }
 
+// ParseGetPhoneVpnResponse parses an HTTP response from a GetPhoneVpnWithResponse call
+func ParseGetPhoneVpnResponse(rsp *http.Response) (*GetPhoneVpnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPhoneVpnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PhoneVpn
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddPhoneResponse parses an HTTP response from a AddPhoneWithResponse call
+func ParseAddPhoneResponse(rsp *http.Response) (*AddPhoneResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddPhoneResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VpnClient
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAddVpnClientResponse parses an HTTP response from a AddVpnClientWithResponse call
 func ParseAddVpnClientResponse(rsp *http.Response) (*AddVpnClientResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24250,6 +24699,12 @@ type ServerInterface interface {
 	// GetVpnCa Certificate that IPsec clients must trust
 	// (GET /vpn/ca)
 	GetVpnCa(w http.ResponseWriter, r *http.Request)
+	// GetPhoneVpn Whether phones can connect from outside, and at which address
+	// (GET /vpn/phones)
+	GetPhoneVpn(w http.ResponseWriter, r *http.Request)
+	// AddPhone Let a phone or laptop connect, at once
+	// (POST /vpn/phones)
+	AddPhone(w http.ResponseWriter, r *http.Request)
 	// AddVpnClient Add a client to a VPN interface in the draft
 	// (POST /vpn/{interface}/clients)
 	AddVpnClient(w http.ResponseWriter, r *http.Request, pInterface string)
@@ -26278,6 +26733,34 @@ func (siw *ServerInterfaceWrapper) GetVpnCa(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetPhoneVpn operation middleware
+func (siw *ServerInterfaceWrapper) GetPhoneVpn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPhoneVpn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPhone operation middleware
+func (siw *ServerInterfaceWrapper) AddPhone(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPhone(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddVpnClient operation middleware
 func (siw *ServerInterfaceWrapper) AddVpnClient(w http.ResponseWriter, r *http.Request) {
 
@@ -26491,6 +26974,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings/{id}", wrapper.GetSshRecording)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/vpn", wrapper.GetVpnStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/clients", wrapper.AddVpnClient)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/phones", wrapper.GetPhoneVpn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/phones", wrapper.AddPhone)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/ca", wrapper.GetVpnCa)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
@@ -30456,6 +30941,83 @@ func (response GetVpnCadefaultJSONResponse) VisitGetVpnCaResponse(w http.Respons
 	return err
 }
 
+type GetPhoneVpnRequestObject struct {
+}
+
+type GetPhoneVpnResponseObject interface {
+	VisitGetPhoneVpnResponse(w http.ResponseWriter) error
+}
+
+type GetPhoneVpn200JSONResponse PhoneVpn
+
+func (response GetPhoneVpn200JSONResponse) VisitGetPhoneVpnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPhoneVpndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPhoneVpndefaultJSONResponse) VisitGetPhoneVpnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPhoneRequestObject struct {
+	Body *AddPhoneJSONRequestBody
+}
+
+type AddPhoneResponseObject interface {
+	VisitAddPhoneResponse(w http.ResponseWriter) error
+}
+
+type AddPhone200JSONResponse VpnClient
+
+func (response AddPhone200JSONResponse) VisitAddPhoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPhonedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddPhonedefaultJSONResponse) VisitAddPhoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddVpnClientRequestObject struct {
 	Interface string `json:"interface"`
 	Body      *AddVpnClientJSONRequestBody
@@ -30807,6 +31369,12 @@ type StrictServerInterface interface {
 	// GetVpnCa Certificate that IPsec clients must trust
 	// (GET /vpn/ca)
 	GetVpnCa(ctx context.Context, request GetVpnCaRequestObject) (GetVpnCaResponseObject, error)
+	// GetPhoneVpn Whether phones can connect from outside, and at which address
+	// (GET /vpn/phones)
+	GetPhoneVpn(ctx context.Context, request GetPhoneVpnRequestObject) (GetPhoneVpnResponseObject, error)
+	// AddPhone Let a phone or laptop connect, at once
+	// (POST /vpn/phones)
+	AddPhone(ctx context.Context, request AddPhoneRequestObject) (AddPhoneResponseObject, error)
 	// AddVpnClient Add a client to a VPN interface in the draft
 	// (POST /vpn/{interface}/clients)
 	AddVpnClient(ctx context.Context, request AddVpnClientRequestObject) (AddVpnClientResponseObject, error)
@@ -33552,6 +34120,61 @@ func (sh *strictHandler) GetVpnCa(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnCaResponseObject); ok {
 		if err := validResponse.VisitGetVpnCaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPhoneVpn operation middleware
+func (sh *strictHandler) GetPhoneVpn(w http.ResponseWriter, r *http.Request) {
+	var request GetPhoneVpnRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPhoneVpn(ctx, request.(GetPhoneVpnRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPhoneVpn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPhoneVpnResponseObject); ok {
+		if err := validResponse.VisitGetPhoneVpnResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddPhone operation middleware
+func (sh *strictHandler) AddPhone(w http.ResponseWriter, r *http.Request) {
+	var request AddPhoneRequestObject
+
+	var body AddPhoneJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddPhone(ctx, request.(AddPhoneRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddPhone")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddPhoneResponseObject); ok {
+		if err := validResponse.VisitAddPhoneResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

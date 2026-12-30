@@ -1003,6 +1003,38 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VpnClient' }
         default: { $ref: '#/components/responses/Error' }
+  /vpn/phones:
+    get:
+      operationId: getPhoneVpn
+      tags: [status]
+      summary: Whether phones can connect from outside, and at which address
+      responses:
+        '200':
+          description: What the first phone would get
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneVpn' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addPhone
+      tags: [configuration]
+      summary: Let a phone or laptop connect, at once
+      description: |
+        Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+        commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+        which hold the private key. The WireGuard app reads them from a QR code of the text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PhoneRequest' }
+      responses:
+        '200':
+          description: Settings for the device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VpnClient' }
+        default: { $ref: '#/components/responses/Error' }
   /vpn/ca:
     get:
       operationId: getVpnCa
@@ -2390,6 +2422,31 @@ components:
       properties:
         name: { $ref: '#/components/schemas/Name' }
         user: { type: string, description: User the client belongs to }
+        expires: { type: string, description: 'Last moment the client may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
+    PhoneVpn:
+      type: object
+      required: [ready, warnings]
+      properties:
+        ready: { type: boolean, description: The tunnel for phones exists }
+        address: { type: string, description: Internet name or address that phones connect to. Empty means that none was found }
+        zone: { type: string, description: Phones may do what devices in this zone may }
+        warnings:
+          type: array
+          description: What can keep phones from connecting
+          items: { type: string }
+    PhoneRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        user: { type: string, description: User the device belongs to }
+        expires: { type: string, description: 'For a guest: last moment the device may connect, such as 2027-12-31T00:00:00Z. Empty means no end' }
+        reach:
+          type: string
+          enum: [home, internet]
+          default: home
+          description: Home lets the device do what devices at home may do. Internet lets it use only the internet connection
+        address: { type: string, description: Internet name or address of this firewall. Empty means the one it finds itself }
     VpnClient:
       type: object
       required: [name]

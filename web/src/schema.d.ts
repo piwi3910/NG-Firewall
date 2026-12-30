@@ -1097,6 +1097,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vpn/phones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether phones can connect from outside, and at which address */
+        get: operations["getPhoneVpn"];
+        put?: never;
+        /**
+         * Let a phone or laptop connect, at once
+         * @description Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+         *     commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+         *     which hold the private key. The WireGuard app reads them from a QR code of the text.
+         */
+        post: operations["addPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vpn/ca": {
         parameters: {
             query?: never;
@@ -2574,6 +2597,33 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description User the client belongs to */
             user?: string;
+            /** @description Last moment the client may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
+        };
+        PhoneVpn: {
+            /** @description The tunnel for phones exists */
+            ready: boolean;
+            /** @description Internet name or address that phones connect to. Empty means that none was found */
+            address?: string;
+            /** @description Phones may do what devices in this zone may */
+            zone?: string;
+            /** @description What can keep phones from connecting */
+            warnings: string[];
+        };
+        PhoneRequest: {
+            name: components["schemas"]["Name"];
+            /** @description User the device belongs to */
+            user?: string;
+            /** @description For a guest: last moment the device may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
+            /**
+             * @description Home lets the device do what devices at home may do. Internet lets it use only the internet connection
+             * @default home
+             * @enum {string}
+             */
+            reach: "home" | "internet";
+            /** @description Internet name or address of this firewall. Empty means the one it finds itself */
+            address?: string;
         };
         VpnClient: {
             name: string;
@@ -6367,6 +6417,52 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["VpnClientRequest"];
+            };
+        };
+        responses: {
+            /** @description Settings for the device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnClient"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPhoneVpn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the first phone would get */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneVpn"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneRequest"];
             };
         };
         responses: {

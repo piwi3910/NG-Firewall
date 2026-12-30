@@ -206,6 +206,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.assistant(ctx, ws[1:])
 	case "confirm":
 		return c.confirm(ctx)
+	case "phone":
+		return c.phone(ctx, ws[1:])
 	case "password":
 		return c.password(ctx, arg(ws, 1))
 	case "two-factor":

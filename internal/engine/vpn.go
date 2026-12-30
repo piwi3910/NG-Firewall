@@ -86,7 +86,7 @@ func addIPsecClient(i *api.Interface, req api.VpnClientRequest) (api.VpnClient, 
 		return api.VpnClient{}, vpnError("There is already a client named %s", req.Name)
 	}
 	password := model.NewPassword()
-	clients = append(clients, api.IpsecClient{Name: req.Name, User: req.User, Password: &password})
+	clients = append(clients, api.IpsecClient{Name: req.Name, User: req.User, Expires: req.Expires, Password: &password})
 	i.Ipsec.Clients = &clients
 	return api.VpnClient{Name: req.Name, Server: i.Ipsec.ServerName, Username: &req.Name, Password: &password}, nil
 }
@@ -117,7 +117,7 @@ func addWireguardClient(c model.Config, i *api.Interface, req api.VpnClientReque
 		return api.VpnClient{}, vpnError("Give %s an address first, such as 10.8.0.1/24. Clients get theirs from the same network", i.Name)
 	}
 	private, shared := model.NewWireguardKey(), model.NewWireguardKey() // a shared key is any 32 random bytes
-	peers = append(peers, api.WireguardPeer{Name: req.Name, User: req.User, PublicKey: model.WireguardPublic(private), PresharedKey: &shared, Networks: &addrs})
+	peers = append(peers, api.WireguardPeer{Name: req.Name, User: req.User, Expires: req.Expires, PublicKey: model.WireguardPublic(private), PresharedKey: &shared, Networks: &addrs})
 	i.Wireguard.Peers = &peers
 
 	dns := model.List(w.ClientDns)
