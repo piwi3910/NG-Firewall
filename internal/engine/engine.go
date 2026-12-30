@@ -18,6 +18,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
@@ -31,6 +32,9 @@ const keepVersions = 200
 
 // learnEvery must stay well below the time the kernel keeps a learned source.
 const learnEvery = 2 * time.Second
+
+// expireEvery is how long access can outlast its end.
+const expireEvery = 5 * time.Second
 
 // System is what the engine needs from the machine.
 type System interface {
@@ -367,6 +371,34 @@ func (e *Engine) Start(ctx context.Context) {
 	e.mu.Unlock()
 	go e.objects.Run(ctx)
 	go e.learn(ctx)
+	go e.expire(ctx)
+}
+
+// expire takes access away from users and VPN devices whose time has passed. It
+// looks at the clock instead of waiting, because the clock can be set.
+func (e *Engine) expire(ctx context.Context) {
+	last := model.Expired(e.View())
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(expireEvery):
+		}
+		c := e.View()
+		now := model.Expired(c)
+		if slices.Equal(now, last) {
+			continue
+		}
+		if e.Reapply(ctx) != nil {
+			continue // the fault is in the status. Access must end, so try again
+		}
+		for _, x := range now {
+			if !slices.Contains(last, x) {
+				events.Publish("access-expired", x, "The time of the "+x+" is over. It has no access any more")
+			}
+		}
+		last = now
+	}
 }
 
 // learn moves the sources that policies picked up into their objects.
@@ -406,10 +438,12 @@ func (e *Engine) setFault(err error) {
 }
 
 // Reapply loads the rules again, such as after a network port appeared.
-func (e *Engine) Reapply(ctx context.Context) {
+func (e *Engine) Reapply(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
+	err := e.sys.Apply(ctx, e.render(e.running.Config))
+	e.setFault(err)
+	return err
 }
 
 func (e *Engine) objectsChanged() {
