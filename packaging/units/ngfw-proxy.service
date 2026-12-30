@@ -1,0 +1,28 @@
+[Unit]
+Description=Reverse proxy and load balancer of NG Firewall
+After=systemd-networkd.service
+ConditionPathExists=/etc/ngfw/generated/haproxy.cfg
+RequiresMountsFor=/var/lib/ngfw
+
+[Service]
+Type=notify
+ExecStart=/usr/sbin/haproxy -Ws -f /etc/ngfw/generated/haproxy.cfg
+# Connections of before the change stay with the old process until they end.
+ExecReload=/bin/kill -USR2 $MAINPID
+KillMode=mixed
+SuccessExitStatus=143
+Restart=always
+RestartSec=2
+RuntimeDirectory=ngfw-proxy
+RuntimeDirectoryMode=0700
+LimitNOFILE=65536
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_SYS_CHROOT CAP_DAC_READ_SEARCH CAP_KILL
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes

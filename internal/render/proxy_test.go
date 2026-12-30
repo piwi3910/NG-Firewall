@@ -1,0 +1,145 @@
+package render
+
+import (
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+)
+
+func server(address string) []api.PublishedServer {
+	return []api.PublishedServer{{Name: "one", Address: address, Port: 80}}
+}
+
+func publishing(services ...api.PublishedService) model.Config {
+	c := model.Config{
+		Zones: []api.Zone{
+			{Name: "outside", Interfaces: []string{"wan0"}},
+			{Name: "inside", Interfaces: []string{"lan0"}, Access: &[]api.ZoneAccess{"https"}},
+		},
+		Addresses:    []api.Address{{Name: "office", Type: "static"}, {Name: "pods", Type: "dynamic"}},
+		Acme:         &api.Acme{AcceptTerms: model.Ptr(true)},
+		Certificates: &[]api.Certificate{{Name: "web", Domains: []string{"example.com", "*.example.com"}, Challenge: "http", Zone: model.Ptr("outside")}},
+	}
+	c.PublishedServices = &services
+	return c
+}
+
+var contents = objects.Contents{
+	"office": {ipset.FromPrefix(prefix("198.51.100.0/24")), ipset.FromPrefix(prefix("2001:db8::/32"))},
+	"pods":   {mustRange("10.1.0.4-10.1.0.6")},
+}
+
+// accepted lets HAProxy itself judge the configuration, where it is installed.
+func accepted(t *testing.T, c model.Config) string {
+	t.Helper()
+	r := Rendered{Files: map[string]File{}}
+	proxy(&r, c, contents)
+	text := r.Files[ProxyFile].Content
+	if _, err := exec.LookPath("haproxy"); err != nil {
+		t.Log("haproxy is not installed, so it did not check the file")
+		return text
+	}
+	dir := t.TempDir()
+	if err := certs.New(dir, nil, nil).Prepare(c); err != nil {
+		t.Fatal(err)
+	}
+	move := strings.NewReplacer(GeneratedDir, dir, CertificateDir, dir)
+	for path, f := range r.Files {
+		if err := os.WriteFile(move.Replace(path), []byte(move.Replace(f.Content)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := exec.Command("haproxy", "-c", "-q", "-f", filepath.Join(dir, "haproxy.cfg")).CombinedOutput(); err != nil || len(out) > 0 {
+		t.Fatalf("haproxy: %v\n%s\n%s", err, out, text)
+	}
+	return text
+}
+
+func TestEveryModeIsAcceptedByHAProxy(t *testing.T) {
+	verify, none, least, source := api.PublishedServiceServerTls("verify"), api.PublishedServiceServerTls("no-verify"), api.PublishedServiceBalance("least-connections"), api.PublishedServiceBalance("source")
+	text := accepted(t, publishing(
+		api.PublishedService{Name: "shop", From: []string{"outside", "inside"}, Mode: "https", Port: 443, Certificate: model.Ptr("web"), HostNames: &[]string{"Shop.example.com", "*.example.com"},
+			RedirectHttp: model.Ptr(true), Sticky: model.Ptr(true), HealthPath: model.Ptr("/health?full=1"), ServerTls: &verify, Balance: &least, Log: model.Ptr(true),
+			Servers: []api.PublishedServer{{Name: "a", Address: "nas.home.arpa", Port: 8443, Weight: model.Ptr(3)}, {Name: "b", Address: "2001:db8::5", Port: 8443, Backup: model.Ptr(true)}, {Name: "c", Address: "10.0.0.1", Port: 1, Disabled: model.Ptr(true)}}},
+		api.PublishedService{Name: "admin", From: []string{"outside"}, Mode: "https", Port: 443, Certificate: model.Ptr("web"), HostNames: &[]string{"shop.example.com"}, Path: model.Ptr("/admin/"), Sources: &[]string{"office"}, Servers: server("pods")},
+		api.PublishedService{Name: "plain", From: []string{"outside"}, Mode: "http", Port: 80, Servers: server("10.0.0.2")},
+		api.PublishedService{Name: "vault", From: []string{"outside"}, Mode: "tls-passthrough", Port: 8443, HostNames: &[]string{"vault.example.com"}, Sources: &[]string{"office"}, Log: model.Ptr(true), Servers: server("10.0.0.3")},
+		api.PublishedService{Name: "imap", From: []string{"outside"}, Mode: "tls", Port: 993, Certificate: model.Ptr("web"), ServerTls: &none, Balance: &source, Servers: server("10.0.0.4")},
+		api.PublishedService{Name: "git", From: []string{"outside"}, Mode: "tcp", Port: 2222, Sources: &[]string{"office"}, Servers: server("10.0.0.5")},
+	))
+	for _, want := range []string{"one-10.1.0.4 10.1.0.4:80", "one-10.1.0.6 10.1.0.6:80", "server b [2001:db8::5]:8443", "strict-sni"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q is missing", want)
+		}
+	}
+	// The most exact match decides, whatever the order in the configuration.
+	order := regexp.MustCompile(`str\((\w+)\) if !\{ var\(txn.svc\)`).FindAllStringSubmatch(text[strings.Index(text, "# Zone outside, any address, port 443"):], 3)
+	if len(order) != 3 || order[0][1] != "admin" || order[1][1] != "shop" || order[2][1] != "shop" {
+		t.Errorf("order: %v", order)
+	}
+}
+
+func TestZonesDoNotShareAListener(t *testing.T) {
+	c := publishing(
+		api.PublishedService{Name: "public", From: []string{"outside"}, Mode: "http", Port: 8080, HostNames: &[]string{"a.example.com"}, Servers: server("10.0.0.1")},
+		api.PublishedService{Name: "private", From: []string{"inside"}, Mode: "http", Port: 8080, HostNames: &[]string{"b.example.com"}, Servers: server("10.0.0.2")},
+	)
+	ls := model.Listeners(c)
+	if len(ls) != 2 || ls[0].Local == ls[1].Local || len(ls[0].Services) != 1 || len(ls[1].Services) != 1 {
+		t.Fatalf("listeners: %+v", ls)
+	}
+	before := map[string]int{ls[0].Zone: ls[0].Local, ls[1].Zone: ls[1].Local}
+	*c.PublishedServices = append(*c.PublishedServices, api.PublishedService{Name: "more", From: []string{"outside", "inside"}, Mode: "tcp", Port: 25, Servers: server("10.0.0.3")})
+	for _, l := range model.Listeners(c) {
+		if l.Port == 8080 && before[l.Zone] != l.Local {
+			t.Errorf("the port of %s changed", l.Zone)
+		}
+	}
+}
+
+func TestRedirectRules(t *testing.T) {
+	c := publishing(
+		api.PublishedService{Name: "web", From: []string{"outside", "inside"}, Mode: "https", Port: 443, Certificate: model.Ptr("web"), Servers: server("10.0.0.1")},
+		api.PublishedService{Name: "one", From: []string{"outside"}, Address: model.Ptr("203.0.113.9"), Mode: "tcp", Port: 25, Sources: &[]string{"office"}, Servers: server("10.0.0.1")},
+	)
+	got := regexp.MustCompile(`redirect to :2\d{4}`).ReplaceAllString(strings.Join(proxyRedirects(c), "\n"), "redirect")
+	want := `iifname { "wan0" } ip daddr 203.0.113.9 ip saddr @a4_office tcp dport 25 redirect
+iifname { "lan0" } fib daddr type local fib daddr . iif type != local tcp dport 443 redirect
+iifname { "wan0" } fib daddr type local tcp dport 443 redirect
+iifname { "wan0" } fib daddr type local tcp dport 80 redirect`
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if len(proxyRedirects(model.Config{})) != 0 || len(proxyInput(model.Config{})) != 0 {
+		t.Error("rules without a published service")
+	}
+}
+
+func TestNothingRunsWithoutServices(t *testing.T) {
+	c := publishing(api.PublishedService{Name: "off", Disabled: model.Ptr(true), From: []string{"outside"}, Mode: "http", Port: 80, Servers: server("10.0.0.1")})
+	r := Rendered{Files: map[string]File{}}
+	proxy(&r, c, nil)
+	if len(r.Files) != 0 || len(r.Units) != 0 {
+		t.Errorf("%+v", r)
+	}
+}
+
+func prefix(s string) netip.Prefix { return netip.MustParsePrefix(s) }
+
+func mustRange(s string) ipset.Range {
+	r, err := ipset.Parse(s)
+	if err != nil {
+		panic(err)
+	}
+	return r
+}

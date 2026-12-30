@@ -21,6 +21,7 @@ test:
 # Checks real traffic between network namespaces. Needs root.
 e2e:
 	CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+	CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
 	python3 test/e2e/run.py --ngfwd build/ngfwd
 
 operator-image:

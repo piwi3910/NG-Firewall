@@ -17,6 +17,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -28,6 +29,7 @@ const maxBody = 16 << 20
 // Server implements the API.
 type Server struct {
 	engine  *engine.Engine
+	certs   *certs.Manager
 	auth    *auth.Auth
 	audit   *audit.Log
 	web     fs.FS
@@ -40,12 +42,12 @@ type Server struct {
 
 // New creates a server that serves web. The audit record goes next to
 // usersPath, which is where earlier versions kept users.
-func New(e *engine.Engine, usersPath, version string, web fs.FS) (*Server, error) {
+func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.FS) (*Server, error) {
 	if err := takeOver(e, usersPath); err != nil {
 		return nil, err
 	}
 	s := &Server{
-		engine: e, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
+		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
 		web: web, version: version, OnSetup: func() {},
 	}
 	e.OnReturn = func(v int) {
@@ -92,7 +94,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, engine.ErrConflict), errors.Is(err, engine.ErrPending), errors.Is(err, engine.ErrNotPending),
 		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic):
 		code = http.StatusConflict
-	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound):
+	case errors.Is(err, engine.ErrNoVersion), errors.Is(err, objects.ErrNotFound), errors.Is(err, certs.ErrNotFound):
 		code = http.StatusNotFound
 	case errors.As(err, &tooBig):
 		code = http.StatusRequestEntityTooLarge

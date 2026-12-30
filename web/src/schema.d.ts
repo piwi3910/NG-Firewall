@@ -551,6 +551,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/published": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health and traffic of the published services in force */
+        get: operations["getPublishedStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of the certificates in force */
+        get: operations["getCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{name}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a certificate again now
+         * @description Certificates renew by themselves. Use this after solving what made a request fail.
+         *     The answer comes at once, the request goes on in the background.
+         */
+        post: operations["renewCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/devices": {
         parameters: {
             query?: never;
@@ -846,6 +901,61 @@ export interface components {
             /** Format: date-time */
             expires: string;
         };
+        CertificateStatus: {
+            name: string;
+            domains: string[];
+            /**
+             * @description waiting means that no request was made yet, failed that the last one did not work.
+             *     Until the first certificate arrives, one made by the firewall itself is in use
+             * @enum {string}
+             */
+            state: "valid" | "requesting" | "waiting" | "failed";
+            /** @description Who signed the certificate in use */
+            issuer?: string;
+            /** @description The certificate in use was made by the firewall itself */
+            selfSigned?: boolean;
+            /** Format: date-time */
+            expires?: string;
+            /**
+             * Format: date-time
+             * @description When it is requested again
+             */
+            next?: string;
+            /** @description Why the last request failed */
+            error?: string;
+        };
+        PublishedStatus: {
+            name: string;
+            /** @description At least one server can answer */
+            up: boolean;
+            /**
+             * Format: int64
+             * @description Now. Requests for https and http services
+             */
+            connections: number;
+            /**
+             * Format: int64
+             * @description Since the last change of a published service or certificate. Requests for https and http services
+             */
+            totalConnections: number;
+            /** Format: int64 */
+            bytesIn: number;
+            /** Format: int64 */
+            bytesOut: number;
+            servers: components["schemas"]["PublishedServerStatus"][];
+        };
+        PublishedServerStatus: {
+            name: string;
+            address: string;
+            /** @enum {string} */
+            state: "up" | "down" | "unchecked" | "disabled";
+            /** @description Result of the last health check */
+            check?: string;
+            /** Format: int64 */
+            connections: number;
+            /** Format: int64 */
+            totalConnections: number;
+        };
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
         Config: {
@@ -876,6 +986,13 @@ export interface components {
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
             ntp: components["schemas"]["Ntp"];
+            acme?: components["schemas"]["Acme"];
+            /** @description Access to the DNS provider of your domains */
+            dnsAccounts?: components["schemas"]["DnsAccount"][];
+            /** @description Certificates the firewall requests and renews */
+            certificates?: components["schemas"]["Certificate"][];
+            /** @description Inside servers offered to other zones through the reverse proxy and load balancer */
+            publishedServices?: components["schemas"]["PublishedService"][];
             /** @description People and programs that manage the firewall, use its VPN or appear in policies */
             users: components["schemas"]["User"][];
             /** @description Users with the same role or the same policies */
@@ -1026,6 +1143,8 @@ export interface components {
         System: {
             /** @description Name of this firewall */
             hostname: string;
+            /** @description Certificate of the web interface. Empty uses one the firewall made itself */
+            certificate?: string;
         };
         Interface: {
             /** @description Port name as Debian reports it, or a name you choose for a VLAN, bridge or PPPoE interface */
@@ -1360,6 +1479,131 @@ export interface components {
         Ntp: {
             /** @description Time servers this firewall follows */
             servers: string[];
+        };
+        /** @description Account at the authority that issues certificates */
+        Acme: {
+            /** @description Address for messages about your certificates */
+            email?: string;
+            /** @description You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/ */
+            acceptTerms?: boolean;
+            /** @description ACME address of the authority. Empty means Let's Encrypt */
+            directory?: string;
+        };
+        DnsAccount: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description DNS provider, or rfc2136 for a DNS server of your own that takes updates
+             * @default cloudflare
+             * @enum {string}
+             */
+            provider: "cloudflare" | "digitalocean" | "duckdns" | "gandi" | "hetzner" | "rfc2136";
+            /**
+             * Format: password
+             * @description API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+             */
+            token?: string;
+            /** @description Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53 */
+            server?: string;
+            /** @description Rfc2136 - name of the TSIG key */
+            keyName?: string;
+            /**
+             * @description Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
+             * @enum {string}
+             */
+            keyAlgorithm?: "hmac-sha256" | "hmac-sha512";
+        };
+        Certificate: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Names in the certificate, such as www.example.com or *.example.com */
+            domains: string[];
+            /**
+             * @description How you prove that the names are yours. For http, the authority connects to port 80 of this
+             *     firewall. For dns, the firewall adds a DNS record; a name with * needs this
+             * @default http
+             * @enum {string}
+             */
+            challenge: "http" | "dns";
+            /** @description Http - zone where the authority comes in, usually the internet */
+            zone?: string;
+            /** @description Dns - account to add the record with */
+            dnsAccount?: string;
+        };
+        PublishedService: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this service */
+            disabled?: boolean;
+            /** @description Zones that may use this service. No policy is needed */
+            from: string[];
+            /** @description Address objects that may use it. Empty means any */
+            sources?: string[];
+            /** @description Address of the firewall it is offered on. Empty means any */
+            address?: string;
+            /**
+             * @description Port it is offered on
+             * @default 443
+             */
+            port: number;
+            /**
+             * @description https and http look at each request and can share a port by host name. tls removes the
+             *     encryption from any other protocol. tls-passthrough chooses by host name and leaves the
+             *     encryption alone. tcp forwards everything
+             * @default https
+             * @enum {string}
+             */
+            mode: "https" | "http" | "tls" | "tls-passthrough" | "tcp";
+            /** @description Certificate to show */
+            certificate?: string;
+            /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
+            hostNames?: string[];
+            /** @description Only requests below this path, such as /shop, for https and http */
+            path?: string;
+            /** @description Also listen on port 80 and send visitors to https */
+            redirectHttp?: boolean;
+            /** @description Inside servers that share the work */
+            servers: components["schemas"]["PublishedServer"][];
+            /**
+             * @description Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+             * @enum {string}
+             */
+            serverTls?: "none" | "verify" | "no-verify";
+            /**
+             * @description How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+             * @enum {string}
+             */
+            balance?: "round-robin" | "least-connections" | "source";
+            /** @description Keep a visitor on one server with a cookie, for https and http */
+            sticky?: boolean;
+            /** @description Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections */
+            healthPath?: string;
+            /** @description Time between health checks. Empty means 5 */
+            healthSeconds?: number;
+            /** @description Write a log entry for each request or connection */
+            log?: boolean;
+        };
+        PublishedServer: {
+            name: components["schemas"]["Name"];
+            /**
+             * @description Address or host name of the server. An address object adds a server for each of its addresses
+             * @default
+             */
+            address: string;
+            /**
+             * @description Port of the server
+             * @default 80
+             */
+            port: number;
+            /** @description Share of the work compared with the others. Empty means 1 */
+            weight?: number;
+            /** @description Only use it when all others are down */
+            backup?: boolean;
+            /** @description Send it no traffic */
+            disabled?: boolean;
         };
     };
     responses: {
@@ -2230,6 +2474,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Lease"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPublishedStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published services */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Certificates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    renewCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateStatus"];
                 };
             };
             default: components["responses"]["Error"];
