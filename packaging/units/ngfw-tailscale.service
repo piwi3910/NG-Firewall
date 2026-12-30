@@ -6,6 +6,7 @@ Conflicts=tailscaled.service
 [Service]
 Type=notify
 EnvironmentFile=/etc/ngfw/generated/tailscale.env
+Environment=TS_LOGS_DIR=/run/ngfw-tailscale
 # Nothing about this firewall goes to the logs of Tailscale.
 ExecStart=/usr/lib/ngfw/tailscaled --no-logs-no-support --tun=${INTERFACE} --port=${PORT} --config=/etc/ngfw/generated/tailscale.json --statedir=/var/lib/ngfw/tailscale --socket=/run/ngfw-tailscale/tailscaled.sock
 RuntimeDirectory=ngfw-tailscale

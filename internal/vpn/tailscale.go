@@ -89,7 +89,7 @@ func describeTailscale(s tailscaleState, st *api.VpnStatus) {
 	case "NeedsMachineAuth":
 		problem = "Approve this firewall on the admin page of the Tailscale network"
 	default:
-		problem = "Tailscale is starting"
+		problem = strings.Join(append([]string{"Tailscale is starting"}, s.Health...), ". ")
 	}
 	if problem != "" {
 		// The rest of its messages follow from this.
