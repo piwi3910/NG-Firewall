@@ -112,6 +112,11 @@ system() {
 	in_system grub-install --target=arm64-efi --efi-directory=/boot/efi --removable --no-nvram \
 		--modules="part_msdos part_gpt fat ext2 btrfs search_fs_uuid"
 	in_system update-grub
+	if ! grep -q "vmlinuz.*root=" "$root/boot/grub/grub.cfg"; then
+		echo "the boot menu has no Linux:" >&2
+		ls -l "$root/boot" >&2
+		return 1
+	fi
 
 	# Every firewall makes its own.
 	rm -f "$root"/etc/ssh/ssh_host_* "$root/var/lib/dbus/machine-id" "$root/var/lib/systemd/random-seed"
