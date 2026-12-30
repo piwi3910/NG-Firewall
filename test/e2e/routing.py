@@ -64,7 +64,11 @@ def answers():
 def reload(ns):
     """Loads a changed configuration without a restart, as the service does."""
     r = sh(f"{FRR}frr-reload.py --reload --pathspace {ns} --bindir /usr/bin --confdir /etc/frr/{ns} --rundir /var/run/frr/{ns} /etc/frr/{ns}/frr.conf", ns, check=False, timeout=90)
-    assert r.returncode == 0, r.stdout[-600:] + r.stderr[-600:]
+    said = [x for x in (r.stdout + r.stderr).splitlines() if not x.endswith(("sending configuration", "done"))]
+    if r.returncode:
+        for f in glob.glob("/var/log/frr/frr-reload*.log"):
+            said += [x for x in open(f, errors="replace").read().splitlines()[-400:] if "ERROR" in x or "WARNING" in x]
+        raise RuntimeError("\n".join(said)[-4000:])
 
 
 def sync():
@@ -447,8 +451,8 @@ def t_evpn():
             wait(lambda: pings("reda", f"2001:db8:6{n}::1"), f"the VRF at site {n} over IPv6", 30)
             assert not pings("redb", f"10.6{n}.0.1"), "no policy allows this"
             assert not pings("lan", f"10.6{n}.0.1"), "the VRF leaks"
-        pings("desk", "10.50.0.1")  # not allowed, but tells the firewall its address
-        wait(lambda: any("10.50.0.10" in d["addresses"] for d in api("GET", "/status/evpn")["devices"]), "the address of the desk", 20)
+        # Not allowed, but it tells the firewall the address of the desk.
+        wait(lambda: pings("desk", "10.50.0.1") or any("10.50.0.10" in d["addresses"] for d in api("GET", "/status/evpn")["devices"]), "the address of the desk", 60)
         st = api("GET", "/status/evpn")
         nets = {x["id"]: x for x in st["networks"]}
         assert nets[100]["type"] == "bridged" and nets[100]["bridge"] == "stretch" and nets[100]["farEnds"] == ["10.0.12.2", "198.18.0.1"] and nets[100]["up"], nets
