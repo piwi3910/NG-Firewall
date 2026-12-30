@@ -63,9 +63,13 @@ fw> configure
 fw# set zone guest interface eth2
 fw# set policy guest-web from guest to outside service web action allow
 fw# show | compare
-fw# commit confirmed 5
+fw# commit
 fw# confirm
 ```
+
+`commit` goes back to the previous version after 5 minutes, unless you type `confirm`.
+So a change that cuts off your own connection undoes itself. `commit confirmed 20`
+waits 20 minutes. Scripts use `commit permanent`, which keeps the change without asking.
 
 ## Routing
 
@@ -522,6 +526,10 @@ fw# commit
 - A device can belong to a user. Policies can then name that user, and a
   disabled user cannot connect. The VPN password of an IPsec device is its own,
   not the one of the user.
+- A user, a WireGuard peer and an IPsec client can have an end, such as
+  `set user anna expires 2027-01-31T18:00:00Z`. Within seconds after it they are
+  refused everywhere, as if turned off. They stay in the configuration, so a
+  later end lets them in again.
 - IPsec devices must trust the certificate of the firewall:
   `show vpn-certificate`, or the button on the VPN page. Windows only offers old
   algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
