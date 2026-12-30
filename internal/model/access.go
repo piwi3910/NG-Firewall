@@ -16,6 +16,8 @@ import (
 // AdminUser is the name of the first administrator.
 const AdminUser = "admin"
 
+var attributeRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*$`)
+
 var userRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
 
 // UserName reports whether s can name a user, a group or a token.
@@ -135,6 +137,17 @@ func Providers(c Config) []api.Provider {
 	return *c.SignIn.Providers
 }
 
+// Directory reports whether p checks passwords typed on this firewall, instead
+// of sending the browser elsewhere.
+func Directory(p api.Provider) bool {
+	return p.Type == api.ProviderTypeLdap || p.Type == api.ProviderTypeRadius
+}
+
+// ReservedUser reports whether a name has a meaning of its own.
+func ReservedUser(name string) bool {
+	return slices.Contains([]string{"root", "system", "file", "unknown"}, name)
+}
+
 // Google reports whether p is Google, which has rules of its own.
 func Google(p api.Provider) bool {
 	return strings.TrimSuffix(Str(p.Issuer), "/") == "https://accounts.google.com"
@@ -160,7 +173,7 @@ func (v *checker) access() {
 	admins := false
 	for _, u := range c.Users {
 		p := func(f ...string) []string { return append(at("users", u.Name), f...) }
-		if slices.Contains([]string{"root", "system", "file"}, u.Name) {
+		if ReservedUser(u.Name) {
 			v.add(p(), "%q is reserved", u.Name)
 		}
 		if _, both := groups[u.Name]; both {
@@ -272,7 +285,7 @@ func (v *checker) signIn(groups map[string]api.Group) {
 	ps := Providers(v.c)
 	if u := Str(s.Url); u != "" && !webAddress(u) {
 		v.add(at("signIn", "url"), "%q is not an https address", u)
-	} else if u == "" && len(ps) > 0 {
+	} else if u == "" && slices.ContainsFunc(ps, func(p api.Provider) bool { return !Directory(p) }) {
 		v.add(at("signIn", "url"), "Outside sign-in services need the address of this web interface")
 	}
 	for i, x := range ps {
@@ -317,6 +330,38 @@ func (v *checker) signIn(groups map[string]api.Group) {
 			}
 			if _, err := Certificate(Str(x.Certificate)); err != nil {
 				v.add(p("certificate"), "Enter the certificate of the service, or a metadata address")
+			}
+		case api.ProviderTypeLdap:
+			if u, err := url.Parse(Str(x.Server)); err != nil || u.Scheme != "ldap" && u.Scheme != "ldaps" || u.Hostname() == "" || u.User != nil || strings.Trim(u.Path, "/") != "" {
+				v.add(p("server"), "Enter an address such as ldaps://dc1.example.com")
+			}
+			if Str(x.BaseDn) == "" {
+				v.add(p("baseDn"), "Enter where to look for users, such as dc=example,dc=com")
+			}
+			if a := Str(x.UserAttribute); a != "" && !attributeRE.MatchString(a) {
+				v.add(p("userAttribute"), "%q is not the name of an attribute", a)
+			}
+			if (Str(x.BindUser) == "") != (Str(x.BindPassword) == "") {
+				v.add(p("bindPassword"), "Enter both the account and its password, or neither")
+			}
+			if s := Str(x.Certificate); s != "" {
+				if _, err := Certificate(s); err != nil {
+					v.add(p("certificate"), "This is not a certificate")
+				}
+			}
+		case api.ProviderTypeRadius:
+			host := Str(x.Server)
+			if h, port, err := net.SplitHostPort(host); err == nil {
+				host = h
+				if _, _, err := PortRange(port); err != nil {
+					host = ""
+				}
+			}
+			if _, err := netip.ParseAddr(strings.Trim(host, "[]")); err != nil && !HostName(host) {
+				v.add(p("server"), "Enter the name or address of the server")
+			}
+			if Str(x.Secret) == "" {
+				v.add(p("secret"), "Enter the secret shared with the server")
 			}
 		default:
 			v.add(p("type"), "%q is not a type of service", x.Type)

@@ -256,10 +256,12 @@ func (s *Server) CreateSession(ctx context.Context, r api.CreateSessionRequestOb
 	if _, ok := model.User(s.engine.View(), r.Body.Username); ok {
 		c.Name = r.Body.Username
 	}
-	if err := s.auth.Check(c.addr, r.Body.Username, r.Body.Password, model.Str(r.Body.Code)); err != nil {
+	login, err := s.auth.Check(c.addr, r.Body.Username, r.Body.Password, model.Str(r.Body.Code))
+	if err != nil {
 		return nil, err
 	}
-	token, expires := s.auth.Open(c.addr, r.Body.Username)
+	c.Name, c.detail = login.User, login.Provider
+	token, expires := s.auth.Open(c.addr, login)
 	who, _ := s.auth.Lookup(token)
 	out := describeSession(who)
 	out.Token = &token

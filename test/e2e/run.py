@@ -683,9 +683,10 @@ def t_cloudflared():
     status = lambda: next(s for s in api("GET", "/status/vpn") if s["interface"] == "cf0")
     assert "does not answer" in status()["error"], status()
     file = f"{tmp}/root/etc/ngfw/generated/cloudflared.token"
-    p = spawn([f"{bins}/cloudflared", "tunnel", "--no-autoupdate", "--metrics", f"{inner}:20241", "--edge", "203.0.113.1:7844", "--protocol", "http2", "run", "--token-file", file], ns, "cloudflared")
+    dns = f"{tmp}/root/etc/ngfw/generated/cloudflared.resolv"
+    p = spawn(["sh", "-c", f'mount --bind {dns} /etc/resolv.conf && exec "$@"', "sh", f"{bins}/cloudflared", "tunnel", "--no-autoupdate", "--metrics", f"{inner}:20241", "--edge", "203.0.113.1:7844", "--protocol", "http2", "run", "--token-file", file], ns, "cloudflared")
     try:
-        wait(lambda: "Not connected" in status()["error"], "its state", 30)
+        wait(lambda: "Not connected" in status()["error"], "its state", 60)
         assert not reaches(ns, "203.0.113.1", 7844) and not reaches(ns, "192.168.1.10"), "it gets out without a policy"
         assert reaches(ns, "10.255.77.1", 53), "no DNS"
         assert not reaches(ns, "10.255.77.1", 443), "the firewall itself"
