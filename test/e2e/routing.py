@@ -394,12 +394,12 @@ def site(ns, local, n, asn):
 
 def forged(ns, mac):
     """Whether a tunnel packet from ns reaches the desk. It poses as a device on the stretched network."""
-    dump = subprocess.Popen(["ip", "netns", "exec", "desk", "timeout", "6", "tcpdump", "-lnni", "eth0", "ether", "src", mac], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    dump = subprocess.Popen(["ip", "netns", "exec", "desk", "timeout", "6", "tcpdump", "-lnnei", "eth0", "ether", "src", mac], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     time.sleep(2)
     frame = b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) + b"\x88\xb5" + bytes(50)
     packet = b"\x08\0\0\0" + (100 << 8).to_bytes(4, "big") + frame
     sh(f"python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); [s.sendto(bytes.fromhex(\"{packet.hex()}\"), (\"10.0.12.1\", 4789)) for _ in range(3)]'", ns)
-    return bool(dump.communicate()[0])
+    return mac in dump.communicate()[0]
 
 
 def t_evpn():
