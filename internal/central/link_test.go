@@ -2,6 +2,7 @@ package central
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"net"
 	"net/http"
@@ -367,4 +368,40 @@ func TestRequestsThroughTheServer(t *testing.T) {
 		t.Fatal(err, w)
 	}
 	w.Body.Close()
+}
+
+func TestOnlyNewerBundlesForThisFirewallAreTaken(t *testing.T) {
+	hub, _ := newHub(t)
+	a := start(t, t.TempDir(), &machine{})
+	a.join(hub, "a")
+	hub.set("central shared all all config dns domain one.example")
+	a.domain("one.example")
+	a.kept()
+	hub.stop() // from here on only this test sends
+	s, _ := hub.parts()
+	stranger, _ := loadIdentity(t.TempDir())
+	try := func(name string, key ed25519.PrivateKey, change func(*Bundle)) {
+		b := a.client.heldB
+		b.Issued = b.Issued.Add(time.Hour)
+		change(&b)
+		signed, err := b.sign(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "unsigned" {
+			signed.Signature = nil
+		}
+		if code, err := a.client.receive(signed); err == nil || code != 422 {
+			t.Errorf("%s: %d %v", name, code, err)
+		}
+	}
+	key := s.id.key
+	try("unsigned", key, func(*Bundle) {})
+	try("of a stranger", stranger.key, func(*Bundle) {})
+	try("for another firewall", key, func(b *Bundle) { b.Firewall = "b" })
+	try("the same again", key, func(b *Bundle) { b.Issued = a.client.heldB.Issued })
+	try("older", key, func(b *Bundle) { b.Issued = a.client.heldB.Issued.Add(-time.Second) })
+	if a.client.saved.Candidate != nil || model.Str(a.config().Dns.Domain) != "one.example" {
+		t.Error("something of it was taken")
+	}
 }
