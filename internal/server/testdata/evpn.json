@@ -1,0 +1,33 @@
+[
+  {
+    "vni":100,
+    "type":"L2",
+    "vrf":"default",
+    "vxlanInterface":"vx100",
+    "ifindex":5,
+    "sviInterface":"br100",
+    "sviIfindex":4,
+    "vtepIp":"10.0.12.1",
+    "mcastGroup":"0.0.0.0",
+    "advertiseGatewayMacip":"No",
+    "advertiseSviMacip":"No",
+    "numMacs":2,
+    "numArpNd":1,
+    "numRemoteVteps":[
+      "10.0.12.2"
+    ]
+  },
+  {
+    "vni":4000,
+    "type":"L3",
+    "localVtepIp":"10.0.12.1",
+    "vxlanIntf":"vx4000",
+    "sviIntf":"br4000",
+    "state":"Up",
+    "vrf":"red",
+    "sysMac":"42:56:28:b0:20:f5",
+    "routerMac":"42:56:28:b0:20:f5",
+    "vniFilter":"none",
+    "l2Vnis":[]
+  }
+]

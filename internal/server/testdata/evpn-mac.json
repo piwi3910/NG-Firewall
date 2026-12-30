@@ -1,0 +1,23 @@
+{
+  "100":{
+    "numMacs":2,
+    "macs":{
+      "12:a9:b3:6c:37:07":{
+        "type":"local",
+        "intf":"hva",
+        "localSequence":0,
+        "remoteSequence":0,
+        "detectionCount":0,
+        "isDuplicate":false
+      },
+      "2e:4e:12:d0:21:2f":{
+        "type":"remote",
+        "remoteVtep":"10.0.12.2",
+        "localSequence":0,
+        "remoteSequence":0,
+        "detectionCount":0,
+        "isDuplicate":false
+      }
+    }
+  }
+}

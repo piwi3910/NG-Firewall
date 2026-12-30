@@ -40,6 +40,7 @@ var operational = []command{
 		leaf("objects", "Current contents of the address objects"),
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
+		leaf("evpn", "Networks shared with other sites, and where devices are"),
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "1 is the newest"}}
