@@ -1575,7 +1575,8 @@ def t_dns_filter():
     d = tempfile.mkdtemp(dir=tmp)
     os.chmod(d, 0o755)
     open(d + "/list.txt", "w").write("ads.example\ntracker.example\n")
-    running = [spawn([sys.executable, "-m", "http.server", "8099", "-d", d], "fw", "list")]
+    running = [spawn([sys.executable, "-m", "http.server", "8055", "-d", d], "fw", "list")]
+    wait(lambda: reaches("fw", "127.0.0.1", 8055), "the web server", 30)
     running.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", "--user=root", "--pid-file=", "--listen-address=203.0.113.1", "--bind-interfaces",
                           "--address=/ads.example/9.9.9.1", "--address=/shop.example/9.9.9.2", "--address=/tracker.example/9.9.9.3"], "wan", "dns-outside"))
     def ask(n, ns="lan", at="192.168.1.1"):
@@ -1586,7 +1587,7 @@ def t_dns_filter():
     def f(c):
         c["dns"].pop("encryptedForwarders", None)  # from another test, whose server is gone
         c["dns"]["forwarders"] = ["203.0.113.1"]
-        c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test list", "kind": "block", "url": "http://127.0.0.1:8099/list.txt"}]}
+        c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test list", "kind": "block", "url": "http://127.0.0.1:8055/list.txt"}]}
     def screen(method, path, body=None):
         c = Unix("ngfw")
         c.request(method, "/dns-filter" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json", "Cookie": "__Host-ngfw=secret"})
@@ -1691,7 +1692,7 @@ def t_alerts():
     spawn([sys.executable, "-c", code], "wan", "webhook")
     said = lambda: open(f"{tmp}/webhook.log").read()
     wait(lambda: "/hook" in said() and "new name" in said(), "the message", 45)
-    assert not any(e.get("error") for e in api("GET", "/status/alerts") if "new name" in e["message"])
+    wait(lambda: not any(e.get("error") for e in api("GET", "/status/alerts") if "new name" in e["message"]), "the end of the error")
     commit(lambda c: c.update(alerts=[]))
 
 
