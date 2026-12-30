@@ -103,8 +103,11 @@ export function Decryption() {
       <Panel title="Left alone after a refusal" className="mt-6">
         <Table head={["Server", "Device", "Why", "Until"]} empty="Nothing refused to be decrypted.">
           {(s?.learned ?? []).map((l) => (
-            <tr key={`${l.source} ${l.host}`}>
-              <Cell className="font-mono text-xs break-all">{l.host}</Cell>
+            <tr key={`${l.source} ${l.address} ${l.host}`}>
+              <Cell className="font-mono text-xs break-all">
+                {l.host}
+                {l.address && l.address !== l.host && ` at ${l.address}`}
+              </Cell>
               <Cell className="font-mono text-xs">{l.source ?? "all"}</Cell>
               <Cell>{l.reason}</Cell>
               <Cell className="whitespace-nowrap">{when(l.until)}</Cell>

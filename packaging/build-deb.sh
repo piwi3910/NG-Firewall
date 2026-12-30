@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw ngfw-bastion ngfw-apps; do
+for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update; do
 	case $cmd in
 	ngfwd) dir=usr/sbin ;;
 	ngfw) dir=usr/bin ;;
@@ -39,6 +39,15 @@ install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
+install -Dm755 packaging/files/update-grub "$root/usr/lib/ngfw/update-grub"
+install -Dm755 packaging/files/initramfs-hook "$root/usr/share/initramfs-tools/hooks/ngfw"
+install -Dm755 packaging/files/initramfs-trial "$root/usr/share/initramfs-tools/scripts/init-top/ngfw"
+# Firewalls accept updates that are signed with this key.
+if [ -f build/update.key ]; then
+	install -d "$root/usr/share/ngfw/update-keys"
+	go run ./cmd/ngfw-update public build/update.key >"$root/usr/share/ngfw/update-keys/release.pub"
+	chmod 644 "$root/usr/share/ngfw/update-keys/release.pub"
+fi
 install -Dm755 packaging/files/cloudflared-net "$root/usr/lib/ngfw/cloudflared-net"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
 install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/60-ngfw.conf"
@@ -59,7 +68,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), dbus, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, tcpdump, unbound, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, dbus, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
@@ -100,6 +109,7 @@ if [ "$1" = remove ]; then
 fi
 if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
 POSTRM
+echo "activate-noawait update-initramfs" >"$root/DEBIAN/triggers"
 chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
 mkdir -p build
 dpkg-deb --root-owner-group -Zxz --build "$root" "build/ngfw_${version}_$arch.deb"

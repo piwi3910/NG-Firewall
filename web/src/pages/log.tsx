@@ -10,6 +10,7 @@ const kinds = [
   { value: "policy", label: "Decisions of policies" },
   { value: "ips", label: "Attack alerts" },
   { value: "web", label: "Requests to published services" },
+  { value: "threat", label: "Blocked threats" },
   { value: "system", label: "The firewall itself" },
 ] as const;
 
@@ -49,6 +50,11 @@ function What({ e }: { e: Event }) {
           {[e.serverName, e.decryption && results[e.decryption] + (e.decryptionReason ? ` because ${e.decryptionReason}` : "")].filter(Boolean).join(", ")}
         </p>
       )}
+      {e.list && (
+        <p className="text-xs text-soft">
+          The {e.listed} is on the list {e.list}
+        </p>
+      )}
       {e.signature && (
         <p className="text-xs text-soft">
           {[e.severity, e.category, `signature ${e.signatureId}`].filter(Boolean).join(", ")}
@@ -70,7 +76,7 @@ export function Log() {
   });
   return (
     <>
-      <PageHead title="Log" about="What policies decided and what intrusion prevention and the web firewall found, newest first. Policies only appear here when their log setting is on.">
+      <PageHead title="Log" about="What policies decided, and what intrusion prevention, threat blocking and the web firewall found, newest first. Policies only appear here when their log setting is on.">
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>

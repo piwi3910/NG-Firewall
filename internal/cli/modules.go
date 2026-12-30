@@ -136,7 +136,7 @@ func (c *CLI) showDecryption(ctx context.Context) error {
 	c.table(func(w io.Writer) {
 		fmt.Fprintln(w, "LEFT ALONE\tDEVICE\tUNTIL\tREASON")
 		for _, l := range s.Learned {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", l.Host, or(l.Source, "all"), stamp(l.Until), l.Reason)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", learnedHost(l), or(l.Source, "all"), stamp(l.Until), l.Reason)
 		}
 	})
 	return nil
@@ -187,6 +187,14 @@ func line(e api.Event) string {
 	if e.Kind == api.EventKindSystem {
 		return at + " " + or(e.Text, "")
 	}
+	if e.Kind == api.EventKindThreat {
+		listed := ""
+		if e.Listed != nil {
+			listed = string(*e.Listed)
+		}
+		return fmt.Sprintf("%s %-6s %s %s > %s list=%s listed=%s %s", at, "block", or(e.Protocol, "?"), end(e.Source, e.SourcePort), end(e.Destination, e.DestinationPort),
+			or(e.List, "?"), listed, or(e.In, "-"))
+	}
 	action := ""
 	if e.Action != nil {
 		action = string(*e.Action)
@@ -232,10 +240,10 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "system", "web"})
+		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "system", "web"})
 		switch {
 		case err != nil && q.Search != nil:
-			return errors.New("use: show log [follow] [ips|policy|system|web] [<text>]")
+			return errors.New("use: show log [follow] [ips|policy|threat|system|web] [<text>]")
 		case err != nil:
 			q.Search = &w
 		case k == "follow":
@@ -293,4 +301,12 @@ func (c *CLI) events(ctx context.Context, q *api.GetEventsParams) (int64, error)
 		fmt.Fprintln(c.Out, "Nothing is logged")
 	}
 	return 0, nil
+}
+
+// learnedHost names a server, with its address where the entry is only about that.
+func learnedHost(l api.DecryptionRefusal) string {
+	if a := or(l.Address, ""); a != "" && a != l.Host {
+		return l.Host + " at " + a
+	}
+	return l.Host
 }
