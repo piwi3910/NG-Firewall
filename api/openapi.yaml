@@ -527,6 +527,18 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/RoutingNeighbor' }
         default: { $ref: '#/components/responses/Error' }
+  /status/evpn:
+    get:
+      operationId: getEvpnStatus
+      tags: [status]
+      summary: Networks shared with other sites over EVPN
+      responses:
+        '200':
+          description: Networks with their far ends and devices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvpnStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/sdwan:
     get:
       operationId: getSdwanStatus
@@ -2056,6 +2068,42 @@ components:
         received: { type: integer, description: Networks received }
         sent: { type: integer, description: Networks sent }
         error: { type: string, description: Why a BGP session ended last }
+    EvpnStatus:
+      type: object
+      required: [networks, devices, totalDevices]
+      properties:
+        networks:
+          type: array
+          items: { $ref: '#/components/schemas/EvpnNetwork' }
+        devices:
+          type: array
+          description: The first 1000 devices on the stretched networks
+          items: { $ref: '#/components/schemas/EvpnDevice' }
+        totalDevices: { type: integer }
+    EvpnNetwork:
+      type: object
+      required: [id, interface, type, up, farEnds]
+      properties:
+        id: { type: integer, description: Network number }
+        interface: { type: string }
+        type: { type: string, enum: [bridged, routed], description: 'Bridged stretches one network over the sites, routed connects the networks of a VRF' }
+        bridge: { type: string, description: Bridge that a bridged network belongs to }
+        vrf: { type: string, description: Empty for the main routing table }
+        up: { type: boolean, description: BGP announces this network }
+        farEnds:
+          type: array
+          description: Addresses of the sites that have this network too
+          items: { type: string }
+    EvpnDevice:
+      type: object
+      required: [id, mac, addresses]
+      properties:
+        id: { type: integer, description: Network number }
+        mac: { type: string }
+        addresses:
+          type: array
+          items: { type: string }
+        farEnd: { type: string, description: Site where the device is. Empty for a device here }
     Lease:
       type: object
       required: [address, mac, expires]
@@ -3595,7 +3643,15 @@ components:
       type: object
       description: Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
       properties:
-        remote: { type: string, description: Address of the far end }
+        remote: { type: string, description: Address of the far end. A vxlan interface with evpn has none }
+        evpn: { type: boolean, description: 'For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn' }
+        farEnds:
+          type: array
+          x-cli-name: far-end
+          x-ref: [addresses]
+          description: Address objects with the far ends. With evpn, only these can send into the tunnel. Empty means the BGP neighbors with evpn
+          items: { type: string }
+        routeTarget: { type: string, x-cli-name: route-target, description: 'Label that says which routes belong to this network with evpn, such as 65001:100. Empty makes one from the network number, which fits other sites that do the same' }
         local: { type: string, description: Address of this firewall to use. Empty follows the route to the far end }
         id: { type: integer, minimum: 0, maximum: 4294967295, description: 'Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp' }
         peerId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-id, description: L2TP tunnel number at the far end. Empty means the same as id }
@@ -4177,6 +4233,7 @@ components:
         nextHopSelf: { type: boolean, x-cli-name: next-hop-self, description: Announce this firewall as the next hop }
         routeReflectorClient: { type: boolean, x-cli-name: route-reflector-client, description: Pass on routes between neighbors of the own autonomous system }
         defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route to this neighbor }
+        evpn: { type: boolean, description: Also exchange EVPN routes. These connect the vxlan interfaces that have evpn. The accept and announce lists do not apply to them }
         accept:
           type: array
           x-ref: [addresses]

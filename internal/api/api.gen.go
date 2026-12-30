@@ -679,6 +679,24 @@ func (e EventKind) Valid() bool {
 	}
 }
 
+// Defines values for EvpnNetworkType.
+const (
+	EvpnNetworkTypeBridged EvpnNetworkType = "bridged"
+	EvpnNetworkTypeRouted  EvpnNetworkType = "routed"
+)
+
+// Valid indicates whether the value is a known member of the EvpnNetworkType enum.
+func (e EvpnNetworkType) Valid() bool {
+	switch e {
+	case EvpnNetworkTypeBridged:
+		return true
+	case EvpnNetworkTypeRouted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstalledSystemState.
 const (
 	InstalledSystemStateFailed   InstalledSystemState = "failed"
@@ -2287,6 +2305,9 @@ type BgpNeighbor struct {
 	// Disabled Keep the session down
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// Evpn Also exchange EVPN routes. These connect the vxlan interfaces that have evpn. The accept and announce lists do not apply to them
+	Evpn *bool `json:"evpn,omitempty"`
+
 	// HoldSeconds Silence after which the session ends. 180 unless set
 	HoldSeconds *int `json:"holdSeconds,omitempty"`
 
@@ -3562,6 +3583,51 @@ type EventListed string
 
 // EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 type EventKind string
+
+// EvpnDevice defines model for EvpnDevice.
+type EvpnDevice struct {
+	Addresses []string `json:"addresses"`
+
+	// FarEnd Site where the device is. Empty for a device here
+	FarEnd *string `json:"farEnd,omitempty"`
+
+	// Id Network number
+	Id  int    `json:"id"`
+	Mac string `json:"mac"`
+}
+
+// EvpnNetwork defines model for EvpnNetwork.
+type EvpnNetwork struct {
+	// Bridge Bridge that a bridged network belongs to
+	Bridge *string `json:"bridge,omitempty"`
+
+	// FarEnds Addresses of the sites that have this network too
+	FarEnds []string `json:"farEnds"`
+
+	// Id Network number
+	Id        int    `json:"id"`
+	Interface string `json:"interface"`
+
+	// Type Bridged stretches one network over the sites, routed connects the networks of a VRF
+	Type EvpnNetworkType `json:"type"`
+
+	// Up BGP announces this network
+	Up bool `json:"up"`
+
+	// Vrf Empty for the main routing table
+	Vrf *string `json:"vrf,omitempty"`
+}
+
+// EvpnNetworkType Bridged stretches one network over the sites, routed connects the networks of a VRF
+type EvpnNetworkType string
+
+// EvpnStatus defines model for EvpnStatus.
+type EvpnStatus struct {
+	// Devices The first 1000 devices on the stretched networks
+	Devices      []EvpnDevice  `json:"devices"`
+	Networks     []EvpnNetwork `json:"networks"`
+	TotalDevices int           `json:"totalDevices"`
+}
 
 // FlowCollector defines model for FlowCollector.
 type FlowCollector struct {
@@ -5763,6 +5829,12 @@ type TokenStatus struct {
 
 // Tunnel Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface
 type Tunnel struct {
+	// Evpn For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn
+	Evpn *bool `json:"evpn,omitempty"`
+
+	// FarEnds Address objects with the far ends. With evpn, only these can send into the tunnel. Empty means the BGP neighbors with evpn
+	FarEnds *[]string `json:"farEnds,omitempty"`
+
 	// Id Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp
 	Id *int `json:"id,omitempty"`
 
@@ -5778,8 +5850,11 @@ type Tunnel struct {
 	// Port UDP port. Vxlan uses 4789 and geneve 6081 unless set. L2tp uses UDP only when set
 	Port *int `json:"port,omitempty"`
 
-	// Remote Address of the far end
+	// Remote Address of the far end. A vxlan interface with evpn has none
 	Remote *string `json:"remote,omitempty"`
+
+	// RouteTarget Label that says which routes belong to this network with evpn, such as 65001:100. Empty makes one from the network number, which fits other sites that do the same
+	RouteTarget *string `json:"routeTarget,omitempty"`
 
 	// SessionId L2TP session number. Empty means the same as id
 	SessionId *int `json:"sessionId,omitempty"`
@@ -7154,6 +7229,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
 	GetDynamicDns(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEvpnStatus Networks shared with other sites over EVPN
+	//
+	// Corresponds with GET /status/evpn (the `GetEvpnStatus` operationId).
+	GetEvpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInterfaceStatus Network ports present on the machine
 	//
@@ -9061,6 +9141,21 @@ func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEd
 // Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
 func (c *Client) GetDynamicDns(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDynamicDnsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetEvpnStatus Networks shared with other sites over EVPN
+//
+// Corresponds with GET /status/evpn (the `GetEvpnStatus` operationId).
+func (c *Client) GetEvpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEvpnStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -12492,6 +12587,33 @@ func NewGetDynamicDnsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetEvpnStatusRequest constructs an http.Request for the GetEvpnStatus method
+func NewGetEvpnStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/evpn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInterfaceStatusRequest constructs an http.Request for the GetInterfaceStatus method
 func NewGetInterfaceStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -14679,6 +14801,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
 	GetDynamicDnsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsResponse, error)
+
+	// GetEvpnStatusWithResponse Networks shared with other sites over EVPN
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/evpn (the `GetEvpnStatus` operationId).
+	GetEvpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEvpnStatusResponse, error)
 
 	// GetInterfaceStatusWithResponse Network ports present on the machine
 	//
@@ -18481,6 +18610,54 @@ func (r GetDynamicDnsResponse) ContentType() string {
 	return ""
 }
 
+type GetEvpnStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EvpnStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEvpnStatusResponse) GetJSON200() *EvpnStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetEvpnStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEvpnStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEvpnStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEvpnStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEvpnStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInterfaceStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21646,6 +21823,19 @@ func (c *ClientWithResponses) GetDynamicDnsWithResponse(ctx context.Context, req
 	return ParseGetDynamicDnsResponse(rsp)
 }
 
+// GetEvpnStatusWithResponse Networks shared with other sites over EVPN
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/evpn (the `GetEvpnStatus` operationId).
+func (c *ClientWithResponses) GetEvpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEvpnStatusResponse, error) {
+	rsp, err := c.GetEvpnStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEvpnStatusResponse(rsp)
+}
+
 // GetInterfaceStatusWithResponse Network ports present on the machine
 //
 // Returns a wrapper object for the known response body format(s).
@@ -24708,6 +24898,39 @@ func ParseGetDynamicDnsResponse(rsp *http.Response) (*GetDynamicDnsResponse, err
 	return response, nil
 }
 
+// ParseGetEvpnStatusResponse parses an HTTP response from a GetEvpnStatusWithResponse call
+func ParseGetEvpnStatusResponse(rsp *http.Response) (*GetEvpnStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEvpnStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EvpnStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInterfaceStatusResponse parses an HTTP response from a GetInterfaceStatusWithResponse call
 func ParseGetInterfaceStatusResponse(rsp *http.Response) (*GetInterfaceStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -26210,6 +26433,9 @@ type ServerInterface interface {
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(w http.ResponseWriter, r *http.Request)
+	// GetEvpnStatus Networks shared with other sites over EVPN
+	// (GET /status/evpn)
+	GetEvpnStatus(w http.ResponseWriter, r *http.Request)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
@@ -27811,6 +28037,20 @@ func (siw *ServerInterfaceWrapper) GetDynamicDns(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetEvpnStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetEvpnStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEvpnStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInterfaceStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetInterfaceStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -28724,6 +28964,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/evpn", wrapper.GetEvpnStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/acceleration", wrapper.GetAccelerationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
@@ -31631,6 +31872,44 @@ func (response GetDynamicDnsdefaultJSONResponse) VisitGetDynamicDnsResponse(w ht
 	return err
 }
 
+type GetEvpnStatusRequestObject struct {
+}
+
+type GetEvpnStatusResponseObject interface {
+	VisitGetEvpnStatusResponse(w http.ResponseWriter) error
+}
+
+type GetEvpnStatus200JSONResponse EvpnStatus
+
+func (response GetEvpnStatus200JSONResponse) VisitGetEvpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEvpnStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetEvpnStatusdefaultJSONResponse) VisitGetEvpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInterfaceStatusRequestObject struct {
 }
 
@@ -33375,6 +33654,9 @@ type StrictServerInterface interface {
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
+	// GetEvpnStatus Networks shared with other sites over EVPN
+	// (GET /status/evpn)
+	GetEvpnStatus(ctx context.Context, request GetEvpnStatusRequestObject) (GetEvpnStatusResponseObject, error)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
@@ -35485,6 +35767,30 @@ func (sh *strictHandler) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDynamicDnsResponseObject); ok {
 		if err := validResponse.VisitGetDynamicDnsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEvpnStatus operation middleware
+func (sh *strictHandler) GetEvpnStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetEvpnStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEvpnStatus(ctx, request.(GetEvpnStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEvpnStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEvpnStatusResponseObject); ok {
+		if err := validResponse.VisitGetEvpnStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

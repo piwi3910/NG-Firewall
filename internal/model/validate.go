@@ -112,6 +112,7 @@ var features = []func(v *checker){
 	(*checker).sdwan,
 	(*checker).acceleration,
 	(*checker).routing,
+	(*checker).evpn,
 	(*checker).central,
 	(*checker).cluster,
 	(*checker).threats,

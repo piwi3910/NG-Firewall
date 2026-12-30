@@ -132,6 +132,12 @@ routing rip interface eth2 password rippw
 	has(t, r.Ruleset(nil), "ip saddr 10.0.12.2", "tcp dport 179 accept", `iifname { "eth2" } meta l4proto 89 accept`)
 }
 
+// FRRouting keeps the settings of an interface that the file does not name.
+func TestInterfaceWithoutProtocol(t *testing.T) {
+	r := result(t, "routing ospf interface eth2")
+	has(t, r.Files[render.FrrFile].Content, "interface eth2\n ip ospf area", "interface eth3\nexit\n")
+}
+
 // A list that is empty must let nothing through, not everything.
 func TestEmptyObjectAcceptsNothing(t *testing.T) {
 	r := result(t, "routing bgp as 65001 neighbor 10.0.12.2 as 65002 accept partners")

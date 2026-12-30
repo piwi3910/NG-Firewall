@@ -89,8 +89,40 @@ fw# set vrf lab interface eth3
   of them is configured. `show routing` lists the neighbors, `show routes` all
   routes in force. A neighbor needs no policy to reach the firewall.
 - **Tunnels** (`gre`, `ipip`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
+- **EVPN** connects many sites with one VXLAN interface. BGP finds the sites and
+  tells where each device is, see below.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
   DNS or time.
+
+### Networks over several sites (EVPN)
+
+```
+fw# set routing bgp as 65001 neighbor 10.0.0.2 as 65001 evpn
+fw# set interface vx-office type vxlan mode none tunnel evpn local 10.0.0.1 id 100
+fw# set interface office type bridge mode static address 10.50.0.1/24 member eth3 member vx-office
+fw# set interface shops type vxlan mode none tunnel evpn local 10.0.0.1 id 4000
+fw# set vrf red interface shops interface eth4
+fw# set vrf red routing bgp as 65001 redistribute connected
+fw# set zone sites interface shops
+```
+
+- **In a bridge**, the interface stretches that network: devices at all sites
+  with the same number are on one network. Policies apply to what enters or leaves
+  the bridge, not between devices on it.
+- **In a VRF**, without a bridge, it routes: each site announces its networks of
+  the VRF, and policies decide about traffic from and to the zone of the interface.
+  To announce the way to the internet, add `network 0.0.0.0/0` to the BGP settings
+  of the VRF, which needs a default route in it.
+- Only the BGP neighbors with `evpn` can send into the tunnel. If other sites
+  send too, such as behind a route reflector, name them with `far-end`, an address
+  object. EVPN does not encrypt. Across the internet, use the address of a VPN
+  interface as `local`.
+- `show evpn` lists the sites and the devices. Other routers work too, if they
+  use VXLAN. Set `route-target` when they do not make it from the number.
+- Tunnel packets are 50 bytes larger. Devices on a stretched network need an MTU
+  of 1450, unless the networks between the sites carry more.
+- It does not work in a cluster yet, and far ends have IPv4 addresses. One
+  firewall is the gateway of a stretched network, not one at each site.
 
 ## Mobile backup, power and devices
 

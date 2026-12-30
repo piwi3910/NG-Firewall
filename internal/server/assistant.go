@@ -33,6 +33,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"certificates": {About: "Certificates, when they expire and what went wrong", Read: source(s.GetCertificates, api.GetCertificatesRequestObject{})},
 		"routes":       {About: "Routing tables in force", Read: source(s.GetRoutes, api.GetRoutesRequestObject{})},
 		"neighbors":    {About: "Routers that BGP and OSPF talk to", Read: source(s.GetRoutingNeighbors, api.GetRoutingNeighborsRequestObject{})},
+		"evpn":         {About: "Networks shared with other sites over EVPN, their far ends and where devices are", Read: source(s.GetEvpnStatus, api.GetEvpnStatusRequestObject{})},
 		"connections":  {About: "The 100 largest connections now", Read: source(s.GetConnections, api.GetConnectionsRequestObject{Params: api.GetConnectionsParams{Limit: model.Ptr(100)}})},
 		"dynamic-dns":  {About: "Last update of each dynamic DNS name", Read: source(s.GetDynamicDns, api.GetDynamicDnsRequestObject{})},
 		"sdwan":        {About: "SD-WAN: quality of each internet line, which line traffic uses, and connections to other sites", Read: source(s.GetSdwanStatus, api.GetSdwanStatusRequestObject{})},

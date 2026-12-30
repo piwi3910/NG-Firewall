@@ -165,7 +165,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			continue
 		}
 		if model.IsTunnel(i.Type) {
-			r.Files[base+".netdev"] = File{Content: tunnel(i), Mode: 0o644}
+			if model.EvpnRoutes(c, i) == "" { // else a bridge, see evpn.go
+				r.Files[base+".netdev"] = File{Content: tunnel(i), Mode: 0o644}
+			}
 		}
 		if i.Type == api.InterfaceTypeVlan || i.Type == api.InterfaceTypeBridge || i.Type == api.InterfaceTypeBond {
 			dev := fmt.Sprintf("%s[NetDev]\nName=%s\nKind=%s\n", header, i.Name, i.Type)
@@ -195,7 +197,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("MTUBytes=%d", TunnelMTU(c, i))
 		} else if i.Mtu != nil {
 			p("MTUBytes=%d", *i.Mtu)
-		} else if m := tunnelMtu(i); m > 0 {
+		} else if m := tunnelMtu(c, i); m > 0 {
 			p("MTUBytes=%d", m)
 		}
 		p("\n[Network]")
@@ -265,6 +267,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			}
 		}
 		b.WriteString(ways[i.Name])
+		if model.IsEvpn(i) && bridgeOf[i.Name] != "" {
+			b.WriteString(evpnPort)
+		}
 		r.Files[base+".network"] = File{Content: b.String(), Mode: 0o644}
 	}
 }

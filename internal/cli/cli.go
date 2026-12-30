@@ -500,6 +500,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 					n.State, since, count(n.Received), count(n.Sent), note)
 			}
 		})
+	case "evpn":
+		return c.showEvpn(ctx)
 	case "log":
 		return c.log(ctx, ws[1:])
 	case "threats":

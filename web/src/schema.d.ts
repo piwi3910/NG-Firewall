@@ -510,6 +510,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/evpn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Networks shared with other sites over EVPN */
+        get: operations["getEvpnStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/sdwan": {
         parameters: {
             query?: never;
@@ -2190,6 +2207,38 @@ export interface components {
             /** @description Why a BGP session ended last */
             error?: string;
         };
+        EvpnStatus: {
+            networks: components["schemas"]["EvpnNetwork"][];
+            /** @description The first 1000 devices on the stretched networks */
+            devices: components["schemas"]["EvpnDevice"][];
+            totalDevices: number;
+        };
+        EvpnNetwork: {
+            /** @description Network number */
+            id: number;
+            interface: string;
+            /**
+             * @description Bridged stretches one network over the sites, routed connects the networks of a VRF
+             * @enum {string}
+             */
+            type: "bridged" | "routed";
+            /** @description Bridge that a bridged network belongs to */
+            bridge?: string;
+            /** @description Empty for the main routing table */
+            vrf?: string;
+            /** @description BGP announces this network */
+            up: boolean;
+            /** @description Addresses of the sites that have this network too */
+            farEnds: string[];
+        };
+        EvpnDevice: {
+            /** @description Network number */
+            id: number;
+            mac: string;
+            addresses: string[];
+            /** @description Site where the device is. Empty for a device here */
+            farEnd?: string;
+        };
         Lease: {
             address: string;
             mac: string;
@@ -3664,8 +3713,14 @@ export interface components {
         };
         /** @description Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface */
         Tunnel: {
-            /** @description Address of the far end */
+            /** @description Address of the far end. A vxlan interface with evpn has none */
             remote?: string;
+            /** @description For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn */
+            evpn?: boolean;
+            /** @description Address objects with the far ends. With evpn, only these can send into the tunnel. Empty means the BGP neighbors with evpn */
+            farEnds?: string[];
+            /** @description Label that says which routes belong to this network with evpn, such as 65001:100. Empty makes one from the network number, which fits other sites that do the same */
+            routeTarget?: string;
             /** @description Address of this firewall to use. Empty follows the route to the far end */
             local?: string;
             /** @description Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp */
@@ -4252,6 +4307,8 @@ export interface components {
             routeReflectorClient?: boolean;
             /** @description Announce a default route to this neighbor */
             defaultRoute?: boolean;
+            /** @description Also exchange EVPN routes. These connect the vxlan interfaces that have evpn. The accept and announce lists do not apply to them */
+            evpn?: boolean;
             /** @description Address objects. Only networks inside them are accepted. Empty accepts all */
             accept?: string[];
             /** @description Address objects. Only networks inside them are announced. Empty announces all */
@@ -6090,6 +6147,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoutingNeighbor"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEvpnStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Networks with their far ends and devices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvpnStatus"];
                 };
             };
             default: components["responses"]["Error"];
