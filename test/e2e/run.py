@@ -1569,7 +1569,7 @@ def t_ups():
         for p in ps:
             p.terminate()
         commit(lambda c: (c.pop("ups", None), c.update(monitors=[])))
-    assert not ups()["configured"]
+    wait(lambda: not ups()["configured"], "the end of watching")
 
 
 def t_mobile():
@@ -1580,7 +1580,7 @@ def t_mobile():
     test = listen("wan", 8113, "provider")
     modem = subprocess.Popen([f"{bins}/fakemodem"], stdout=open(f"{tmp}/fakemodem.log", "ab"), stderr=subprocess.STDOUT); procs.append(modem)
     said = lambda: open(f"{tmp}/fakemodem.log").read()
-    state, far = lambda: (api("GET", "/status/mobile") or [{"connected": False, "active": False, "state": ""}])[0], "198.51.100.7"
+    state, far = lambda: (api("GET", "/status/mobile") or [{"connected": False, "active": False, "state": ""}])[0], "198.51.100.8"  # an earlier test blocks .7
     def f(c):
         c["monitors"] = [{"name": "provider", "type": "tcp", "target": "203.0.113.1", "port": 8113, "interface": "wan0", "intervalSeconds": 2, "failures": 2}]
         c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"apn": "internet", "pin": "1111", "monitor": "provider"}})
@@ -1626,7 +1626,7 @@ def t_mobile():
         c["monitors"] = []
     commit(g)
     wait(lambda: "100.64.9.2" not in sh("ip addr show wwan0", "fw").stdout, "the end of the connection", 20)
-    assert not api("GET", "/status/mobile")
+    wait(lambda: not api("GET", "/status/mobile"), "the end of watching")
 
 
 MDNS = """
