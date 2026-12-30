@@ -21,7 +21,7 @@ const (
 	// NetworksFile tells which bridge and address each container has.
 	NetworksFile = GeneratedDir + "/container-networks.json"
 	// PauseImage holds the network of a container. It comes with the package.
-	PauseImage = "ngfw.local/pause:1"
+	PauseImage = "ngfw.local/pause:2"
 
 	platformAddress = "198.18.0.1"
 )

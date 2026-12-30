@@ -518,6 +518,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showModules(ctx)
 	case "containers":
 		return c.showContainers(ctx)
+	case "container-data":
+		return c.showContainerData(ctx)
+	case "app-catalog":
+		return c.showCatalog(ctx, arg(ws, 1))
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -699,6 +703,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.commit(ctx, rest)
 	case "vpn-client":
 		return c.vpnClient(ctx, rest)
+	case "app":
+		return c.app(ctx, rest)
 	case "rollback":
 		n, err := strconv.Atoi(arg(rest, 0))
 		if err != nil {

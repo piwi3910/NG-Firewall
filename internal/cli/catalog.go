@@ -1,0 +1,263 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
+)
+
+const appUsage = "use: app install <app> [name <name>] [interface <bridge>] [address <address>] [from <zone>]... [set <setting>=<value>]... [accept-terms], app update <name>, or app remove <name>"
+
+var appCommands = []command{
+	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
+	{word: "update", help: "Bring an app in the draft to the version of the catalogue", args: installedArg},
+	{word: "remove", help: "Take an app out of the draft. Its data stays", args: installedArg},
+}
+
+func (c *CLI) catalog(ctx context.Context) ([]api.ContainerApp, error) {
+	var s []api.ContainerApp
+	r, err := c.Client.GetContainerApps(ctx)
+	return s, read(r, err, &s)
+}
+
+func catalogArg(c *CLI, ws []string) []Option {
+	if len(ws) > 0 {
+		return nil
+	}
+	l, _ := c.catalog(context.Background())
+	var out []Option
+	for _, a := range l {
+		out = append(out, Option{a.Name, a.About})
+	}
+	return out
+}
+
+func installArgs(c *CLI, ws []string) []Option {
+	if len(ws) == 0 {
+		return catalogArg(c, ws)
+	}
+	names := func(section string) []Option {
+		var out []Option
+		list, _ := c.tree()[section].([]any)
+		for _, e := range list {
+			if m := e.(conf.Tree); section != "interfaces" || m["type"] == "bridge" {
+				out = append(out, Option{fmt.Sprint(m["name"]), ""})
+			}
+		}
+		return out
+	}
+	switch ws[len(ws)-1] {
+	case "interface":
+		return names("interfaces")
+	case "from":
+		return names("zones")
+	case "name":
+		return []Option{{"<name>", "Name of the container"}}
+	case "address":
+		return []Option{{"<address>", "Free address in the network of the bridge"}}
+	case "set":
+		l, _ := c.catalog(context.Background())
+		var out []Option
+		for _, a := range l {
+			if a.Name == ws[0] {
+				for _, s := range a.Settings {
+					out = append(out, Option{s.Name + "=", s.Title})
+				}
+			}
+		}
+		return out
+	}
+	return []Option{
+		{"name", "Name of the container. Without it, the name of the app"},
+		{"interface", "Bridge that connects it. Without it, a network of its own for apps"},
+		{"address", "Address of the app. Without it, a free one"},
+		{"from", "Zone whose devices may open it. Can be repeated"},
+		{"set", "Setting that the app asks for. Can be repeated"},
+		{"accept-terms", "You accept the terms that show app-catalog lists"},
+	}
+}
+
+func installedArg(c *CLI, ws []string) []Option {
+	if len(ws) > 0 {
+		return nil
+	}
+	var out []Option
+	list, _ := c.tree()["containers"].([]any)
+	for _, e := range list {
+		m := e.(conf.Tree)
+		if a, _ := m["app"].(string); a != "" && !strings.Contains(a, "/") {
+			out = append(out, Option{fmt.Sprint(m["name"]), a})
+		}
+	}
+	return out
+}
+
+func dataArg(c *CLI, ws []string) []Option {
+	if len(ws) > 0 {
+		return nil
+	}
+	l, _ := c.containerData(context.Background())
+	var out []Option
+	for _, d := range l {
+		if !d.InUse {
+			out = append(out, Option{d.Name, size(d.Bytes)})
+		}
+	}
+	return out
+}
+
+func (c *CLI) showCatalog(ctx context.Context, name string) error {
+	l, err := c.catalog(ctx)
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "APP\tVERSION\tMEMORY UP TO\tDESCRIPTION")
+			for _, a := range l {
+				about := a.About
+				if a.Problem != nil {
+					about = "Not on this firewall: " + *a.Problem
+				}
+				fmt.Fprintf(w, "%s\t%s\t%d MB\t%s\n", a.Name, a.Version, a.MemoryMb, about)
+			}
+		})
+		return nil
+	}
+	i := slices.IndexFunc(l, func(a api.ContainerApp) bool { return a.Name == name })
+	if i < 0 {
+		return fmt.Errorf("there is no app %q in the catalogue", name)
+	}
+	a := l[i]
+	c.table(func(w io.Writer) {
+		line := func(k, v string) { fmt.Fprintf(w, "%s\t%s\n", k, v) }
+		line("App", a.Title+" "+a.Version)
+		line("About", a.About)
+		line("Website", a.Website)
+		line("License", a.License)
+		line("Image", a.Source)
+		line("Memory", fmt.Sprintf("up to %d MB", a.MemoryMb))
+		line("Ports", strings.Join(a.Ports, ", "))
+		for _, t := range a.Terms {
+			line("Terms to accept", t.Title+", "+t.Url)
+		}
+		for _, s := range a.Settings {
+			need := "optional"
+			if s.Required {
+				need = "required"
+			}
+			line("Setting "+s.Name, s.Title+", "+need)
+		}
+		if a.Problem != nil {
+			line("Problem", *a.Problem)
+		}
+		if a.Warning != nil {
+			line("Warning", *a.Warning)
+		}
+		line("Afterwards", a.After)
+	})
+	return nil
+}
+
+func (c *CLI) containerData(ctx context.Context) ([]api.ContainerData, error) {
+	var s []api.ContainerData
+	r, err := c.Client.GetContainerData(ctx)
+	return s, read(r, err, &s)
+}
+
+func (c *CLI) showContainerData(ctx context.Context) error {
+	l, err := c.containerData(ctx)
+	if err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "CONTAINER\tSIZE\tSTATE")
+		for _, d := range l {
+			state := "in use"
+			if !d.InUse {
+				state = "left behind. Delete it with: clear container-data " + d.Name
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\n", d.Name, size(d.Bytes), state)
+		}
+	})
+	return nil
+}
+
+func (c *CLI) app(ctx context.Context, ws []string) error {
+	op, err := conf.Pick(arg(ws, 0), words(appCommands))
+	if err != nil || len(ws) < 2 || op != "install" && len(ws) != 2 {
+		return errors.New(appUsage)
+	}
+	switch op {
+	case "update", "remove":
+		var d api.Draft
+		if op == "update" {
+			r, err := c.Client.UpdateInstalledApp(ctx, ws[1])
+			if err := read(r, err, &d); err != nil {
+				return err
+			}
+		} else {
+			r, err := c.Client.RemoveInstalledApp(ctx, ws[1])
+			if err := read(r, err, &d); err != nil {
+				return err
+			}
+			fmt.Fprintf(c.Out, "%s goes with the next commit. Its data stays. See: show container-data\n", ws[1])
+		}
+		return c.keep(d)
+	}
+	var q api.InstallRequest
+	var from []string
+	var settings []api.ContainerSetting
+	for i := 2; i < len(ws); i++ {
+		k, err := conf.Pick(ws[i], []string{"name", "interface", "address", "from", "set", "accept-terms"})
+		if err != nil {
+			return errors.New(appUsage)
+		}
+		if k == "accept-terms" {
+			yes := true
+			q.AcceptTerms = &yes
+			continue
+		}
+		i++
+		v := arg(ws, i)
+		if v == "" {
+			return errors.New(appUsage)
+		}
+		switch k {
+		case "name":
+			q.Name = &v
+		case "interface":
+			q.Interface = &v
+		case "address":
+			q.Address = &v
+		case "from":
+			from = append(from, v)
+		case "set":
+			name, value, ok := strings.Cut(v, "=")
+			if !ok {
+				return errors.New(appUsage)
+			}
+			settings = append(settings, api.ContainerSetting{Name: name, Value: value})
+		}
+	}
+	q.From, q.Settings = &from, &settings
+	var a api.InstalledApp
+	r, err := c.Client.InstallContainerApp(ctx, ws[1], q)
+	if err := read(r, err, &a); err != nil {
+		return err
+	}
+	fmt.Fprintf(c.Out, "%s is in the draft, with the address %s. Commit it to download and start it\n", a.Name, a.Address)
+	if a.Web != nil {
+		fmt.Fprintf(c.Out, "Open it at %s\n", *a.Web)
+	}
+	for _, n := range a.Notes {
+		fmt.Fprintln(c.Out, n)
+	}
+	return c.keep(a.Draft)
+}

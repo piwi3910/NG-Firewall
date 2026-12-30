@@ -1,0 +1,20 @@
+# Starts every app of the catalogue. It downloads some gigabytes, so it only runs
+# when the catalogue changes.
+name: Apps
+on:
+  pull_request:
+    paths: [internal/catalog/apps.yaml, test/apps/**, .github/workflows/apps.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apps:
+    concurrency: { group: "apps-${{ matrix.os }}-${{ github.ref }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo python3 test/apps/run.py
