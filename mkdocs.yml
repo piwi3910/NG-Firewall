@@ -67,6 +67,7 @@ nav:
       - Decoy: decoy.md
       - Unusual behaviour: unusual-behaviour.md
       - Automatic blocks: automatic-blocks.md
+      - Floods and port scans: limits.md
       - DNS filtering: dns-filtering.md
   - Network:
       - Address plan: address-plan.md

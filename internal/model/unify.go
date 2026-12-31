@@ -35,14 +35,14 @@ func Made(name string) bool { return strings.ContainsAny(name, "/.") }
 
 // HasParts reports whether p does more than to decide.
 func HasParts(p api.Policy) bool {
-	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || p.Action == api.PolicyActionContinue
+	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || p.Guard != nil || p.Action == api.PolicyActionContinue
 }
 
 func unified(c Config) bool {
 	return len(List(c.NetworkTranslations)) > 0 ||
 		slices.ContainsFunc(List(c.Standards), func(s api.Standard) bool { return s.Sender != nil || s.WayOut != nil || s.Ips != nil }) ||
 		slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
-			return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || p.Ips != nil && *p.Ips == api.IpsModeOff || p.Action == api.PolicyActionContinue && !Bool(p.Log)
+			return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || p.Ips != nil && *p.Ips == api.IpsModeOff || p.Action == api.PolicyActionContinue && !Bool(p.Log) && p.Guard == nil
 		})
 }
 
@@ -152,8 +152,8 @@ func (l *lowering) policy(i int, p api.Policy) {
 		}
 		l.senders = append(l.senders, sourceNat(senderFor(plain), sender))
 	}
-	// Policies that go on stay in the list only to write to the log.
-	if p.Action != api.PolicyActionContinue || Bool(p.Log) {
+	// Policies that go on stay in the list only to write to the log and to limit.
+	if p.Action != api.PolicyActionContinue || Bool(p.Log) || p.Guard != nil {
 		l.policies = append(l.policies, plain)
 	}
 }
@@ -422,7 +422,7 @@ func PublishMode(s api.SendTo) api.PublishedServiceMode {
 // in the zone where the traffic comes in share one entry.
 func (l *lowering) publish(i int, p api.Policy) {
 	s := p.SendTo
-	x := api.PublishedService{Name: p.Name, Description: p.Description, Disabled: p.Disabled, Log: p.Log, LogKeyword: p.LogKeyword, Sources: p.Sources,
+	x := api.PublishedService{Name: p.Name, Description: p.Description, Disabled: p.Disabled, Log: p.Log, LogKeyword: p.LogKeyword, Sources: p.Sources, Guard: p.Guard,
 		Mode: PublishMode(*s), Certificate: s.Certificate, HostNames: s.HostNames, Path: s.Path, RedirectHttp: s.RedirectHttp, Servers: []api.PublishedServer{}}
 	if p.From != "" {
 		x.From = []string{p.From}

@@ -111,9 +111,10 @@ func (v *checker) keyword(k *string, path []string) {
 func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool, profiles map[string]api.WebFirewallProfile, where func(...string) []string) {
 	goesOn := p.Action == api.PolicyActionContinue
 	v.keyword(p.LogKeyword, where("logKeyword"))
+	v.guard(p, where)
 	if goesOn {
-		if !Bool(p.Log) && p.SendTo == nil && p.Sender == nil && p.WayOut == nil {
-			v.add(where("action"), "Without a log entry, server, sender or way out this does nothing")
+		if !Bool(p.Log) && p.SendTo == nil && p.Sender == nil && p.WayOut == nil && p.Guard == nil {
+			v.add(where("action"), "Without a log entry, limits, server, sender or way out this does nothing")
 		}
 		for f, set := range map[string]bool{"apps": len(List(p.Apps)) > 0, "setTag": Str(p.SetTag) != "", "addSourceTo": Str(p.AddSourceTo) != "", "ips": p.Ips != nil} {
 			if set {

@@ -84,7 +84,8 @@ type Question struct {
 	Waiting             bool   // the sender did not sign in as a guest
 	// Isolated has the end that is in quarantine, if one is.
 	Isolated netip.Addr
-	Blocked  bool // everything from the sender is dropped for a while
+	Held     []Held // senders that policies block
+	Blocked  bool   // everything from the sender is dropped for a while
 }
 
 // services of the firewall itself, as in the access setting of a zone.
@@ -194,6 +195,13 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	if q.Blocked && slices.Contains(model.BlockInterfaces(c), in) {
 		step("%s is blocked for a while, because it tried to get in", q.Source)
 		return decide("deny", "%s is blocked for a while. Policies are not asked", q.Source)
+	}
+	for _, h := range q.Held {
+		if !h.Holds(q.Source) || len(h.Policy.From) > 0 && !slices.Contains(h.Policy.From, from) {
+			continue
+		}
+		step("%s went over a limit of the policy %s", q.Source, h.Policy.Name)
+		return decide("deny", "%s is blocked for a while, because it went over a limit of the policy %s", q.Source, h.Policy.Name)
 	}
 	if t, ok := render.FindThreat(c, contents, in, q.Source, q.Destination); ok {
 		step("Threat blocking drops it, because the %s is on the list %s", t.Listed, t.List)
@@ -368,6 +376,13 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 			}
 			if len(why) > 0 {
 				step("Policy %s does not match: %s", p.Name, strings.Join(why, ", "))
+				continue
+			}
+			if p.Guard != nil {
+				step("Policy %s drops it if the sender goes over a limit", p.Name)
+			}
+			if p.Action == api.PolicyActionContinue && !model.Bool(p.Log) {
+				step("Policy %s leaves the decision to the policies below", p.Name)
 				continue
 			}
 			if p.Action == api.PolicyActionContinue {

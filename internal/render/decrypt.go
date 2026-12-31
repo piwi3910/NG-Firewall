@@ -174,6 +174,9 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 		if byApp {
 			for _, p := range ps {
 				if len(model.List(p.Apps)) > 0 && model.PolicyIntercepts(n.c, p) {
+					if p.Guard != nil {
+						byAppBefore = append(byAppBefore, fmt.Sprintf("ct label %d jump guard_%s", labels[p.Name], p.Name))
+					}
 					byAppBefore = append(byAppBefore, fmt.Sprintf("ct label %d goto decrypt_by_app", labels[p.Name]))
 				}
 			}
@@ -197,6 +200,9 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 				n.line("  chain d_decides_%s {", p.Name)
 				n.line("    ct label set %d", labels[p.Name])
 				if model.PolicyIntercepts(n.c, p) {
+					if p.Guard != nil {
+						n.line("    jump guard_%s", p.Name)
+					}
 					n.line("    goto decrypt_by_app")
 				} else {
 					n.line("    %s", strings.Join(append(byAppBefore, "accept"), "\n    "))
@@ -272,14 +278,14 @@ func (n *nft) toProxy(p api.Policy, prefix string, verdict func(what string) str
 	v += setTag(n.c, p.SetTag) + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x ", ^uint32(markMask), marks[model.PolicyIps(n.c, p)])
 	v = verdict(v)
 	if model.Str(p.AddSourceTo) == "" {
-		return v
+		return n.guarded(p, prefix, v)
 	}
 	n.line("  chain %smatched_%s {", prefix, p.Name)
 	n.line("    update @%s { ip saddr }", LearnSet(true, p.Name))
 	n.line("    update @%s { ip6 saddr }", LearnSet(false, p.Name))
 	n.line("    %s", v)
 	n.line("  }")
-	return "goto " + prefix + "matched_" + p.Name
+	return n.guarded(p, prefix, "goto "+prefix+"matched_"+p.Name)
 }
 
 // ownServers writes the chain that sends connections to our own servers to the

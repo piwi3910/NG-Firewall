@@ -71,15 +71,16 @@ function Live({ config }: { config: Config }) {
   return (
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
-      {s.data?.enabled && (
+      {s.data && (s.data.enabled || s.data.senders.length > 0) && (
         <Panel title="Blocked now" className="mb-6">
           <Table head={["Sender", "Why", "Since", "Until", ""]} empty="No sender is blocked.">
             {s.data.senders.map((x) => (
-              <tr key={x.address}>
+              <tr key={`${x.address} ${x.policy ?? ""}`}>
                 <Cell className="font-mono">{x.address}</Cell>
                 <Cell>
                   <p className="max-w-md">{x.text}</p>
                   {x.by && <p className="text-xs text-soft">by {x.by}</p>}
+                  {x.policy && <p className="text-xs text-soft">Only new connections from its zone</p>}
                 </Cell>
                 <Cell className="whitespace-nowrap">{when(x.since)}</Cell>
                 <Cell className="whitespace-nowrap">{when(x.until)}</Cell>
@@ -93,7 +94,7 @@ function Live({ config }: { config: Config }) {
               </tr>
             ))}
           </Table>
-          {operate && (
+          {operate && s.data.enabled && (
             <div className="border-t border-line px-5 py-3">
               <Button onClick={() => setAdding(true)}>
                 <Plus className="size-4" /> Block sender

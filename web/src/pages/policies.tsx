@@ -57,6 +57,8 @@ const Chip = ({ to, state, tone, title, children }: { to: string; state?: unknow
 );
 
 const senderWords = (s: NonNullable<Policy["sender"]>) => (s.use === "keep" ? "sender unchanged" : s.use === "address" ? `sender ${s.address ?? "?"}` : "sender: address of the way out");
+const guardWords = (g: NonNullable<Policy["guard"]>) =>
+  `each sender: ${[g.newPerMinute && `${g.newPerMinute} new a minute`, g.open && `${g.open} open`, g.scans && `${g.scans} targets a minute`].filter(Boolean).join(", ")}${g.then === "block" ? `, or blocked for ${g.minutes ?? 10} min` : ""}`;
 const wayWords = (w: NonNullable<Policy["wayOut"]>) =>
   w.normal ? "way out: routing table" : `way out: ${[w.lines?.join(", ") || w.interface || w.gateway || "any line", w.site && `through ${w.site}`, w.prefer && w.prefer !== "order" && prefer[w.prefer], w.quality].filter(Boolean).join(", ")}${w.strict ? ", or drop" : ""}`;
 
@@ -107,6 +109,7 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
       )}
       {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag>{wayWords(p.wayOut)}</Tag>)}
       {p.sender && <Tag>{senderWords(p.sender)}</Tag>}
+      {p.guard && (p.guard.then === "block" ? <Chip to="/blocked" state={state} tone="good" title="Show who is blocked">{guardWords(p.guard)}</Chip> : <Tag>{guardWords(p.guard)}</Tag>)}
       {(p.during ?? []).map((t) => (
         <Chip key={t} to={openAt("/time-ranges", "timeRanges", t)} state={state}>
           only {t}
@@ -122,7 +125,7 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
 const acts = { allow: { tone: "good", label: "allow" }, deny: { tone: "bad", label: "deny" }, reject: { tone: "bad", label: "reject" }, continue: { tone: "plain", label: "log only" }, apply: { tone: "plain", label: "rule set" } } as const;
 const Act = ({ p }: { p: Policy }) => {
   const { tone, label } = acts[p.action];
-  return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut) ? "goes on" : label}</Tag>;
+  return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut || p.guard) ? "goes on" : label}</Tag>;
 };
 
 /** The columns that rows of policies share, after the name. */

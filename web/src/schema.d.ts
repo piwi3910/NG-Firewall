@@ -3858,6 +3858,11 @@ export interface components {
             policy?: string;
             /** @description Keyword of the policy that wrote this entry */
             keyword?: string;
+            /**
+             * @description Limit of the policy that the sender went over, so the connection was dropped
+             * @enum {string}
+             */
+            limit?: "new" | "open" | "scan";
             /** @description Interface where the traffic came in */
             in?: string;
             /** @description Interface where the traffic leaves */
@@ -6501,6 +6506,7 @@ export interface components {
             signIn?: components["schemas"]["VisitorSignIn"];
             wayOut?: components["schemas"]["PolicyWayOut"];
             sender?: components["schemas"]["PolicySender"];
+            guard?: components["schemas"]["PolicyGuard"];
             /** @description Dynamic address object that remembers the source of matching traffic, a few seconds later */
             addSourceTo?: string;
             /** @description How long the source is remembered after its last matching connection. Empty means 60 */
@@ -6545,6 +6551,25 @@ export interface components {
             path?: string;
             /** @description Also listen on port 80 and send visitors to https */
             redirectHttp?: boolean;
+        };
+        /**
+         * @description Limits for each sender, against floods and scans. With the action continue they also hold where no
+         *     policy allows the traffic. Senders on the internet count by their /64 network with IPv6
+         */
+        PolicyGuard: {
+            /** @description New connections in a minute */
+            newPerMinute?: number;
+            /** @description Connections that are open at the same time */
+            open?: number;
+            /** @description Different targets in a minute, each an address with a port. Whoever tries more is looking for a way in */
+            scans?: number;
+            /**
+             * @description What happens above a limit. Limit drops the new connections that are too many. Block drops all new connections of the sender from this zone for a while, whatever they are for. Empty means limit
+             * @enum {string}
+             */
+            then?: "limit" | "block";
+            /** @description How long block lasts. Empty means 10 */
+            minutes?: number;
         };
         /** @description Look for attacks in the requests, such as SQL injection. Needs a pool with https or http */
         PolicyWebFirewall: {
@@ -8217,9 +8242,10 @@ export interface components {
              * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
              *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
              *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
-             *     volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
+             *     volume are unusual behaviour, scan is contact with many devices or ports, and flood is going over
+             *     the limits of a policy. Empty means attack
              */
-            reasons?: ("attack" | "threat" | "decoy" | "dns" | "country" | "volume" | "scan")[];
+            reasons?: ("attack" | "threat" | "decoy" | "dns" | "country" | "volume" | "scan" | "flood")[];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
@@ -8344,6 +8370,7 @@ export interface components {
             exceptions?: string[];
         };
         BlockedStatus: {
+            /** @description Automatic blocks are on. Policies can block senders without that */
             enabled: boolean;
             /** @description Blocked senders, the latest first */
             senders: components["schemas"]["BlockedSender"][];
@@ -8357,6 +8384,8 @@ export interface components {
             text: string;
             /** @description Who blocked it by hand */
             by?: string;
+            /** @description Policy whose limits it went over. Only that zone is closed to it, for new connections */
+            policy?: string;
             /** Format: date-time */
             since: string;
             /** Format: date-time */
@@ -8887,6 +8916,7 @@ export interface components {
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
             signIn?: components["schemas"]["VisitorSignIn"];
+            guard?: components["schemas"]["PolicyGuard"];
             /** @description Set by policies */
             users?: string[];
         };
