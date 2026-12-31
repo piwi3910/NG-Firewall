@@ -1613,14 +1613,14 @@ def t_quarantine():
     commit(f)
     try:
         open_ = talk()
-        assert reaches("lan", "203.0.113.1", 80) and reaches("lan", "198.51.100.7", 80) and reaches("lan", "192.168.1.1", 53)
+        assert reaches("lan", "203.0.113.1", 80) and reaches("lan", "198.51.100.7", 80) and pings("lan", "192.168.1.1")
         attack("192.168.1.10", "Minor")
         attack("192.168.1.10")
         wait(held, "the quarantine")
         d = held()[0]
         assert d["id"] == mac and "192.168.1.10" in d["addresses"] and "TEST worm" in d["text"], d
         assert open_.wait(15) != 0, "an open connection went on"
-        assert not reaches("lan", "203.0.113.1", 80) and not pings("lan", "203.0.113.1") and not reaches("lan", "192.168.1.1", 53)
+        assert not reaches("lan", "203.0.113.1", 80) and not pings("lan", "203.0.113.1") and not pings("lan", "192.168.1.1")
         assert reaches("lan", "198.51.100.8", 80), "what stays reachable"
         assert reaches("lan", "192.168.1.1", 443), "nobody could undo a mistake"
         assert {"attack", "quarantine"} <= set(alerts()), alerts()
@@ -1661,7 +1661,7 @@ def t_decoy():
         wait(alerts, "the alert")
         assert "192.168.1.10" in alerts()[0]["message"] and "port 22" in alerts()[0]["message"], alerts()
         assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
-        assert reaches("lan", "192.168.1.1", 53) and reaches("lan", "203.0.113.1", 80)
+        assert reaches("lan", "192.168.1.1", 443) and reaches("lan", "203.0.113.1", 80)
         assert reaches("guest", trap, 445), "from other zones too"
         commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["attack", "decoy"]}))
         knock(445)
