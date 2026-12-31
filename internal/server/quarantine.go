@@ -32,6 +32,22 @@ func (s *Server) UseQuarantine(m *quarantine.Manager) {
 		}
 		return out, err
 	}
+	m.Near = func(ctx context.Context, p netip.Prefix) bool {
+		for a := range gateways(ctx) {
+			if p.Contains(a) {
+				return true
+			}
+		}
+		as, _ := net.InterfaceAddrs()
+		return slices.ContainsFunc(as, func(a net.Addr) bool {
+			n, ok := a.(*net.IPNet)
+			if !ok {
+				return false
+			}
+			own, _ := netip.AddrFromSlice(n.IP)
+			return p.Contains(own.Unmap())
+		})
+	}
 	m.Find = func(ctx context.Context, a netip.Addr) (quarantine.Place, error) {
 		ns, err := m.Neighbours(ctx)
 		if err != nil {
@@ -79,7 +95,7 @@ func gateways(ctx context.Context) map[netip.Addr]bool {
 func quarantineError(err error) error {
 	var no quarantine.Refusal
 	switch {
-	case errors.Is(err, quarantine.ErrNotFound):
+	case errors.Is(err, quarantine.ErrNotFound), errors.Is(err, quarantine.ErrNotBlocked):
 		return fail(404, "%s", sentence(err.Error()))
 	case errors.As(err, &no):
 		return fail(422, "%s", sentence(err.Error()))
@@ -103,21 +119,50 @@ func (s *Server) GetQuarantine(context.Context, api.GetQuarantineRequestObject) 
 	return api.GetQuarantine200JSONResponse(out), nil
 }
 
-func (s *Server) AddToQuarantine(ctx context.Context, r api.AddToQuarantineRequestObject) (api.AddToQuarantineResponseObject, error) {
-	text := strings.TrimSpace(model.Str(r.Body.Text))
+// byHand checks a request to cut something off.
+func byHand(r *api.QuarantineRequest) (address, text string, err error) {
+	text = strings.TrimSpace(model.Str(r.Text))
 	if len(text) > 200 || strings.ContainsFunc(text, func(r rune) bool { return r < ' ' }) {
-		return nil, fail(422, "Use a reason of up to 200 characters on one line")
+		return "", "", fail(422, "Use a reason of up to 200 characters on one line")
 	}
-	if m := r.Body.Minutes; m != nil && (*m < 1 || *m > 525600) {
-		return nil, fail(422, "Use 1 to 525600 minutes")
+	if r.Minutes != nil && (*r.Minutes < 1 || *r.Minutes > 525600) {
+		return "", "", fail(422, "Use 1 to 525600 minutes")
+	}
+	return strings.TrimSpace(r.Address), text, nil
+}
+
+func (s *Server) AddToQuarantine(ctx context.Context, r api.AddToQuarantineRequestObject) (api.AddToQuarantineResponseObject, error) {
+	address, text, err := byHand(r.Body)
+	if err != nil {
+		return nil, err
 	}
 	c := from(ctx)
-	c.detail = strings.TrimSuffix(r.Body.Address+", "+text, ", ")
-	d, err := s.Quarantine.Add(ctx, strings.TrimSpace(r.Body.Address), r.Body.Minutes, text, c.Name)
+	c.detail = strings.TrimSuffix(address+", "+text, ", ")
+	d, err := s.Quarantine.Add(ctx, address, r.Body.Minutes, text, c.Name)
 	return api.AddToQuarantine200JSONResponse(d), quarantineError(err)
 }
 
 func (s *Server) ReleaseFromQuarantine(ctx context.Context, r api.ReleaseFromQuarantineRequestObject) (api.ReleaseFromQuarantineResponseObject, error) {
 	from(ctx).detail = r.Device
 	return api.ReleaseFromQuarantine204Response{}, quarantineError(s.Quarantine.Release(ctx, r.Device))
+}
+
+func (s *Server) GetBlocked(context.Context, api.GetBlockedRequestObject) (api.GetBlockedResponseObject, error) {
+	return api.GetBlocked200JSONResponse(s.Quarantine.Blocked()), nil
+}
+
+func (s *Server) BlockSender(ctx context.Context, r api.BlockSenderRequestObject) (api.BlockSenderResponseObject, error) {
+	address, text, err := byHand(r.Body)
+	if err != nil {
+		return nil, err
+	}
+	c := from(ctx)
+	c.detail = strings.TrimSuffix(address+", "+text, ", ")
+	d, err := s.Quarantine.Block(ctx, address, r.Body.Minutes, text, c.Name)
+	return api.BlockSender200JSONResponse(d), quarantineError(err)
+}
+
+func (s *Server) UnblockSender(ctx context.Context, r api.UnblockSenderRequestObject) (api.UnblockSenderResponseObject, error) {
+	from(ctx).detail = r.Params.Address
+	return api.UnblockSender204Response{}, quarantineError(s.Quarantine.Unblock(ctx, r.Params.Address))
 }

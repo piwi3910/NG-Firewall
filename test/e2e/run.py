@@ -1674,6 +1674,39 @@ def t_decoy():
     wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
 
 
+def t_blocked():
+    "a sender outside that keeps guessing passwords is blocked for everything, until it is let back"
+    before = api("GET", "/config/running")
+    held = lambda: [x["address"] for x in api("GET", "/status/blocked")["senders"]]
+    def f(c):
+        c["blockAttackers"] = {"enabled": True, "zones": ["outside"], "exceptions": ["friend"]}
+        c["addresses"].append({"name": "friend", "type": "static", "values": ["198.51.100.8"]})
+        c["policies"][:0] = [{"name": "ping-us", "from": "outside", "to": "firewall", "action": "allow"}]
+    commit(f)
+    def guess(ns, source, to):
+        for _ in range(12):
+            sh(f"curl -sk -m 3 --interface {source} -H 'Content-Type: application/json' -d '{{\"username\":\"admin\",\"password\":\"wrong\"}}' https://{to}/api/v1/session", ns, check=False)
+    hits = lambda source: sh(f"ping -c1 -W1 -I {source} 203.0.113.2", "wan", check=False).returncode == 0
+    try:
+        assert hits("198.51.100.7") and hits("198.51.100.8")
+        guess("wan", "198.51.100.8", "203.0.113.2")
+        guess("wan", "198.51.100.7", "203.0.113.2")
+        wait(lambda: held() == ["198.51.100.7"], "the block")
+        assert not hits("198.51.100.7") and hits("198.51.100.8"), "the wrong sender is blocked"
+        assert not reaches("lan", "198.51.100.7", 80) and reaches("lan", "203.0.113.1", 80)
+        why = api("POST", "/tools/policy-test", {"source": "198.51.100.7", "destination": "203.0.113.2", "protocol": "tcp", "port": 443})
+        assert why["action"] == "deny" and "blocked" in why["reason"], why
+        commit(lambda c: c["blockAttackers"].update(minutes=30))
+        assert not hits("198.51.100.7"), "new rules forgot it"
+        api("DELETE", "/status/blocked?address=198.51.100.7")
+        assert held() == [] and hits("198.51.100.7")
+        api("POST", "/status/blocked", {"address": "2001:db8:1::1"}, want=(422,))
+        assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
+        api("POST", "/status/blocked", {"address": "192.168.1.10"}, want=(422,))
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()

@@ -224,6 +224,10 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.token(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
+	case "block":
+		return c.block(ctx, ws[1:])
+	case "unblock":
+		return c.unblock(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -531,6 +535,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.log(ctx, ws[1:])
 	case "quarantine":
 		return c.showQuarantine(ctx)
+	case "blocked":
+		return c.showBlocked(ctx)
 	case "threats":
 		return c.showThreats(ctx)
 	case "threat-feeds":

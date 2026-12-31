@@ -39,6 +39,13 @@ export const status = {
     enabled: true,
     devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.131"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
+  "/status/blocked": () => ({
+    enabled: true,
+    senders: [
+      { address: "203.0.113.66", reason: "sign-in", text: "Repeated failed sign-ins", since: ago(7), until: ago(-53) },
+      { address: "2001:db8:66:1::/64", reason: "manual", text: "Keeps trying", by: "admin", since: ago(190), until: ago(-1250) },
+    ],
+  }),
   "/status/devices": [
     { mac: "02:00:00:00:00:20", addresses: ["192.168.1.120"], interface: "eth1", hostname: "laptop" },
     { mac: "02:00:00:00:00:31", addresses: ["192.168.1.131"], interface: "eth1", hostname: "television" },

@@ -44,12 +44,15 @@ const (
 	Attack = "attack"
 	Threat = "threat"
 	Decoy  = "decoy"
+	SignIn = "sign-in"
 	Manual = "manual"
 )
 
 var (
 	// ErrNotFound is returned for a device that is not in quarantine.
 	ErrNotFound = errors.New("this device is not in quarantine")
+	// ErrNotBlocked is returned for a sender that is not blocked.
+	ErrNotBlocked = errors.New("this sender is not blocked")
 )
 
 // Refusal says why something cannot go into quarantine.
@@ -68,6 +71,7 @@ type Finding struct {
 
 	// stopped means that nothing got through, so one from outside is no news.
 	stopped bool
+	block   bool // the sender may be blocked for it, if it is on the internet
 	quiet   bool // no alert, because there is one already
 }
 
@@ -90,7 +94,9 @@ type Neighbour struct {
 // Manager keeps the list of devices in quarantine.
 type Manager struct {
 	// What it needs from the rest of the firewall.
-	Nft        func(ctx context.Context, script string) error
+	Nft func(ctx context.Context, script string) error
+	// Near reports whether the firewall or a router that it uses is in a network.
+	Near       func(ctx context.Context, p netip.Prefix) bool
 	Cut        func(ctx context.Context, match func(netip.Addr) bool) error
 	Neighbours func(ctx context.Context) ([]Neighbour, error)
 	Find       func(ctx context.Context, a netip.Addr) (Place, error)
@@ -159,7 +165,7 @@ func (m *Manager) Place(c model.Config) model.Config { return c }
 // Placed is part of engine.Placer. New rules begin with the devices that were
 // in quarantine before.
 func (m *Manager) Placed(c model.Config, r *render.Rendered) {
-	if _, on := model.Quarantine(c); !on {
+	if !uses(c) {
 		return
 	}
 	excepted := m.excepted(c)
@@ -169,24 +175,38 @@ func (m *Manager) Placed(c model.Config, r *render.Rendered) {
 	*r.Quarantine = m.list(m.active(c, excepted, time.Now()))
 }
 
-// excepted returns a function that finds devices that never go into quarantine.
-func (m *Manager) excepted(c model.Config) func(mac string, as []netip.Addr) bool {
+// uses reports whether c has anything for this package to do.
+func uses(c model.Config) bool {
+	_, a := model.Quarantine(c)
+	_, b := model.BlockAttackers(c)
+	return a || b
+}
+
+// excepted returns a function that finds devices that never go into quarantine,
+// and senders that are never blocked.
+func (m *Manager) excepted(c model.Config) func(d Device, as []netip.Addr) bool {
 	q, _ := model.Quarantine(c)
-	names := model.List(q.Exceptions)
-	if len(names) == 0 {
-		return func(string, []netip.Addr) bool { return false }
+	b, _ := model.BlockAttackers(c)
+	inside, outside := model.List(q.Exceptions), model.List(b.Exceptions)
+	if len(inside)+len(outside) == 0 {
+		return func(Device, []netip.Addr) bool { return false }
 	}
 	contents := m.Contents(c)
-	var ranges []ipset.Range
-	var macs []string
-	for _, n := range names {
-		ranges = append(ranges, contents[n]...)
-		macs = append(macs, objects.MACs(c, n)...)
+	all := func(names []string) (ranges []ipset.Range, macs []string) {
+		for _, n := range names {
+			ranges = append(ranges, contents[n]...)
+			macs = append(macs, objects.MACs(c, n)...)
+		}
+		return ipset.Merge(ranges), macs
 	}
-	ranges = ipset.Merge(ranges)
-	return func(mac string, as []netip.Addr) bool {
-		return mac != "" && slices.ContainsFunc(macs, func(x string) bool { return strings.EqualFold(x, mac) }) ||
-			slices.ContainsFunc(as, func(a netip.Addr) bool { return ipset.Contains(ranges, a) })
+	devices, macs := all(inside)
+	senders, _ := all(outside)
+	return func(d Device, as []netip.Addr) bool {
+		if d.Blocked.IsValid() {
+			return slices.ContainsFunc(append(slices.Clone(as), d.Addr), func(a netip.Addr) bool { return ipset.Contains(senders, a) })
+		}
+		return d.MAC != "" && slices.ContainsFunc(macs, func(x string) bool { return strings.EqualFold(x, d.MAC) }) ||
+			slices.ContainsFunc(as, func(a netip.Addr) bool { return ipset.Contains(devices, a) })
 	}
 }
 
@@ -195,20 +215,23 @@ func (m *Manager) addresses(d Device) []netip.Addr {
 	if as, ok := m.seen[d.ID]; ok {
 		return as
 	}
-	if !d.Addr.IsValid() {
+	if !d.Addr.IsValid() || d.Blocked.IsValid() {
 		return nil
 	}
 	return []netip.Addr{d.Addr}
 }
 
 // active returns the devices that c keeps in quarantine now. It needs m.mu.
-func (m *Manager) active(c model.Config, excepted func(string, []netip.Addr) bool, now time.Time) map[string]Device {
+func (m *Manager) active(c model.Config, excepted func(Device, []netip.Addr) bool, now time.Time) map[string]Device {
 	out := map[string]Device{}
-	if _, on := model.Quarantine(c); !on {
-		return out
-	}
+	_, devices := model.Quarantine(c)
+	_, senders := model.BlockAttackers(c)
 	for id, d := range m.state {
-		if now.Before(d.Until) && !d.Released && !excepted(d.MAC, m.addresses(d)) {
+		on := devices
+		if d.Blocked.IsValid() {
+			on = senders
+		}
+		if on && now.Before(d.Until) && !d.Released && !excepted(d, m.addresses(d)) {
 			out[id] = d
 		}
 	}
@@ -219,7 +242,7 @@ func (m *Manager) active(c model.Config, excepted func(string, []netip.Addr) boo
 func (m *Manager) list(in map[string]Device) []render.Isolated {
 	out := []render.Isolated{}
 	for _, id := range slices.Sorted(maps.Keys(in)) {
-		out = append(out, render.Isolated{MAC: in[id].MAC, Addrs: slices.Clone(m.addresses(in[id])), Until: in[id].Until})
+		out = append(out, render.Isolated{MAC: in[id].MAC, Addrs: slices.Clone(m.addresses(in[id])), Until: in[id].Until, Blocked: in[id].Blocked})
 	}
 	return out
 }
@@ -236,7 +259,7 @@ func (m *Manager) refresh(ctx context.Context) error {
 	if !busy {
 		return nil
 	}
-	_, on := model.Quarantine(c)
+	on := uses(c)
 	if on {
 		m.look(ctx, c)
 	}
@@ -248,20 +271,23 @@ func (m *Manager) refresh(ctx context.Context) error {
 	// Addresses too, because a device can have got another one.
 	sent := fmt.Sprint(list)
 	var cut []netip.Addr
+	var senders []netip.Prefix
 	for id, d := range now {
-		if _, was := m.held[id]; !was {
+		if _, was := m.held[id]; !was && d.Blocked.IsValid() {
+			senders = append(senders, d.Blocked)
+		} else if !was {
 			cut = append(cut, m.addresses(d)...)
 		}
 	}
 	m.mu.Unlock()
 	if on && (again || sent != m.sent) {
-		if err := m.Nft(ctx, render.QuarantineUpdate(list)); err != nil {
+		if err := m.Nft(ctx, render.QuarantineUpdate(c, list)); err != nil {
 			return err
 		}
 		m.sent = sent
 	}
 	for id, d := range m.held {
-		if _, still := now[id]; !still && m.Leads() {
+		if _, still := now[id]; !still && !d.Blocked.IsValid() && m.Leads() {
 			events.Publish("quarantine-over", id, m.name(d)+" is no longer in quarantine")
 		}
 	}
@@ -269,9 +295,11 @@ func (m *Manager) refresh(ctx context.Context) error {
 	m.mu.Lock()
 	maps.DeleteFunc(m.seen, func(id string, _ []netip.Addr) bool { _, ok := m.state[id]; return !ok })
 	m.mu.Unlock()
-	if len(cut) > 0 {
+	if len(cut)+len(senders) > 0 {
 		// The fast path does not look at the list.
-		if err := m.Cut(ctx, func(a netip.Addr) bool { return slices.Contains(cut, a) }); err != nil {
+		if err := m.Cut(ctx, func(a netip.Addr) bool {
+			return slices.Contains(cut, a) || slices.ContainsFunc(senders, func(p netip.Prefix) bool { return p.Contains(a) })
+		}); err != nil {
 			slog.Error("connections of a device in quarantine may go on", "error", err)
 		}
 	}
@@ -361,6 +389,7 @@ func (m *Manager) Event(e api.Event) {
 	}
 	m.mu.Lock()
 	q, on := model.Quarantine(m.c)
+	b, blocks := model.BlockAttackers(m.c)
 	m.mu.Unlock()
 	reasons := model.List(q.Reasons)
 	if e.Kind == api.EventKindThreat {
@@ -381,7 +410,8 @@ func (m *Manager) Event(e api.Event) {
 	rank := ranks[*e.Severity]
 	f := Finding{
 		Addr: a, Reason: Attack, stopped: e.Action != nil && *e.Action == api.EventActionBlock, quiet: rank < ranks[api.IpsSeverityMajor],
-		Act: on && rank >= least && (len(reasons) == 0 || slices.Contains(reasons, api.QuarantineReasonsAttack)),
+		block: blocks && rank >= ranks[api.IpsSeverityMajor] && model.Blocks(b, api.BlockAttackersReasonsAttack),
+		Act:   on && rank >= least && (len(reasons) == 0 || slices.Contains(reasons, api.QuarantineReasonsAttack)),
 	}
 	if f.quiet && !f.Act {
 		return
@@ -410,12 +440,18 @@ func (m *Manager) judge(ctx context.Context, f Finding) {
 	if !f.quiet && !p.Own && !(p.Outside && f.stopped) {
 		m.tell(f)
 	}
-	if !f.Act || p.Outside {
-		return
-	}
 	m.mu.Lock()
 	c := m.c
 	m.mu.Unlock()
+	if f.block {
+		b, _ := model.BlockAttackers(c)
+		if _, err := m.putSender(ctx, c, f, p, model.BlockTime(b), ""); err != nil {
+			slog.Debug("a sender is not blocked", "address", f.Addr, "reason", err)
+		}
+	}
+	if !f.Act || p.Outside {
+		return
+	}
 	q, on := model.Quarantine(c)
 	if !on {
 		return
@@ -455,7 +491,6 @@ func (m *Manager) put(c model.Config, f Finding, p Place, long time.Duration, by
 
 // enter does the work of put, and returns what to tell people.
 func (m *Manager) enter(c model.Config, f Finding, p Place, long time.Duration, by string) (Device, string, error) {
-	manual := f.Reason == Manual
 	switch {
 	case p.Own:
 		return Device{}, "", refuse("%s belongs to the firewall itself", f.Addr)
@@ -463,20 +498,35 @@ func (m *Manager) enter(c model.Config, f Finding, p Place, long time.Duration, 
 		return Device{}, "", refuse("%s is a router that the firewall uses, so everything behind it would be cut off", f.Addr)
 	case !slices.Contains(model.QuarantineInterfaces(c), p.Interface):
 		return Device{}, "", refuse("%s is not in a zone that you chose for quarantine", f.Addr)
-	case m.excepted(c)(p.MAC, []netip.Addr{f.Addr}):
+	case m.excepted(c)(Device{MAC: p.MAC}, []netip.Addr{f.Addr}):
 		return Device{}, "", refuse("%s is an exception", f.Addr)
 	}
+	d, in, err := m.keep(Device{ID: cmp.Or(p.MAC, f.Addr.String()), MAC: p.MAC, Addr: f.Addr, Interface: p.Interface, Reason: f.Reason, Text: f.Text, By: by}, long)
+	if err != nil || in {
+		return d, "", err
+	}
+	who := ""
+	if by != "" {
+		who = by + ": "
+	}
+	return d, fmt.Sprintf("%s is in quarantine until %s. %s%s", m.name(d), d.Until.In(model.Location(c)).Format("2006-01-02 15:04"), who, d.Text), nil
+}
+
+// keep writes d down for a time that starts now. in reports that it was there
+// already.
+func (m *Manager) keep(d Device, long time.Duration) (_ Device, in bool, _ error) {
 	now := time.Now().UTC()
-	d := Device{ID: cmp.Or(p.MAC, f.Addr.String()), MAC: p.MAC, Addr: f.Addr, Interface: p.Interface, Reason: f.Reason, Text: f.Text, By: by, Since: now, Until: now.Add(long), Changed: now}
+	d.Since, d.Until, d.Changed = now, now.Add(long), now
+	manual := d.Reason == Manual
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	old, known := m.state[d.ID]
-	in := known && !old.Released && now.Before(old.Until)
+	in = known && !old.Released && now.Before(old.Until)
 	switch {
 	case !manual && known && old.Released && now.Sub(old.Changed) < calm:
-		return Device{}, "", refuse("somebody released %s less than an hour ago", f.Addr)
+		return Device{}, false, refuse("somebody released %s less than an hour ago", d.Addr)
 	case !manual && in && d.Until.Sub(old.Until) < time.Minute:
-		return old, "", nil
+		return old, true, nil
 	case in && !manual:
 		// The first reason stays, and so does the person who did it.
 		old.Until, old.Changed = d.Until, now
@@ -487,22 +537,15 @@ func (m *Manager) enter(c model.Config, f Finding, p Place, long time.Duration, 
 	if !known && len(m.state) >= maxDevices {
 		m.state.purge(now.Add(keepOver))
 		if len(m.state) >= maxDevices {
-			return Device{}, "", refuse("too many devices are in quarantine")
+			return Device{}, false, refuse("there are too many already")
 		}
 	}
 	m.state[d.ID] = d
-	if !in {
-		m.seen[d.ID] = []netip.Addr{f.Addr}
+	if !in && !d.Blocked.IsValid() {
+		m.seen[d.ID] = []netip.Addr{d.Addr}
 	}
 	m.save()
-	if in {
-		return d, "", nil
-	}
-	who := ""
-	if by != "" {
-		who = by + ": "
-	}
-	return d, fmt.Sprintf("%s is in quarantine until %s. %s%s", m.name(d), d.Until.In(model.Location(c)).Format("2006-01-02 15:04"), who, d.Text), nil
+	return d, in, nil
 }
 
 // ---- by hand ----
@@ -570,7 +613,7 @@ func (m *Manager) Release(ctx context.Context, device string) error {
 	found := false
 	m.mu.Lock()
 	for k, d := range m.state {
-		if d.Released || !now.Before(d.Until) || k != id && !(a.IsValid() && slices.Contains(m.addresses(d), a.Unmap())) {
+		if d.Blocked.IsValid() || d.Released || !now.Before(d.Until) || k != id && !(a.IsValid() && slices.Contains(m.addresses(d), a.Unmap())) {
 			continue
 		}
 		d.Released, d.Until, d.Changed = true, now, now
@@ -627,7 +670,9 @@ func (m *Manager) Status() api.QuarantineStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, d := range m.active(c, excepted, time.Now()) {
-		out.Devices = append(out.Devices, m.status(d))
+		if !d.Blocked.IsValid() {
+			out.Devices = append(out.Devices, m.status(d))
+		}
 	}
 	slices.SortFunc(out.Devices, func(a, b api.QuarantinedDevice) int {
 		return cmp.Or(b.Since.Compare(a.Since), strings.Compare(a.Id, b.Id))
@@ -647,6 +692,9 @@ func (m *Manager) Which(c model.Config, mac string, from, to netip.Addr) netip.A
 	other := netip.Addr{}
 	for _, d := range m.active(c, excepted, time.Now()) {
 		as := m.addresses(d)
+		if d.Blocked.IsValid() {
+			continue
+		}
 		if mac != "" && d.MAC == mac || slices.Contains(as, from) {
 			return from
 		}

@@ -21,6 +21,9 @@ const (
 	isolatedMACs = "quarantine_mac"
 	isolatedIPv4 = "quarantine_ip4"
 	isolatedIPv6 = "quarantine_ip6"
+
+	blockedIPv4 = "blocked_ip4"
+	blockedIPv6 = "blocked_ip6"
 )
 
 // QuarantineOpen are the ports where a device in quarantine may still manage the
@@ -33,6 +36,8 @@ type Isolated struct {
 	MAC   string
 	Addrs []netip.Addr
 	Until time.Time
+	// Blocked is a sender on the internet instead, and the rest is empty.
+	Blocked netip.Prefix
 }
 
 func init() {
@@ -44,11 +49,18 @@ func init() {
 
 // isolatedElements lists what belongs in each set.
 func isolatedElements(in []Isolated) map[string]string {
-	left := map[string]map[string]int{isolatedMACs: {}, isolatedIPv4: {}, isolatedIPv6: {}}
+	left := map[string]map[string]int{isolatedMACs: {}, isolatedIPv4: {}, isolatedIPv6: {}, blockedIPv4: {}, blockedIPv6: {}}
 	for _, d := range in {
 		s := int(time.Until(d.Until).Seconds())
 		if s <= 0 {
 			continue
+		}
+		if d.Blocked.IsValid() {
+			set := blockedIPv6
+			if d.Blocked.Addr().Is4() {
+				set = blockedIPv4
+			}
+			left[set][d.Blocked.Masked().String()] = max(s, left[set][d.Blocked.Masked().String()])
 		}
 		if d.MAC != "" {
 			left[isolatedMACs][d.MAC] = max(s, left[isolatedMACs][d.MAC])
@@ -72,12 +84,19 @@ func isolatedElements(in []Isolated) map[string]string {
 	return out
 }
 
-// QuarantineUpdate writes the commands that replace the devices in quarantine,
-// in one step.
-func QuarantineUpdate(in []Isolated) string {
+// QuarantineUpdate writes the commands that replace the devices in quarantine
+// and the blocked senders, in one step.
+func QuarantineUpdate(c model.Config, in []Isolated) string {
 	es := isolatedElements(in)
+	var sets []string
+	if _, on := model.Quarantine(c); on {
+		sets = append(sets, isolatedMACs, isolatedIPv4, isolatedIPv6)
+	}
+	if _, on := model.BlockAttackers(c); on {
+		sets = append(sets, blockedIPv4, blockedIPv6)
+	}
 	var b strings.Builder
-	for _, set := range []string{isolatedMACs, isolatedIPv4, isolatedIPv6} {
+	for _, set := range sets {
 		fmt.Fprintf(&b, "flush set %s %s\n", Table, set)
 		if es[set] != "" {
 			fmt.Fprintf(&b, "add element %s %s { %s }\n", Table, set, es[set])
@@ -88,6 +107,7 @@ func QuarantineUpdate(in []Isolated) string {
 
 // quarantineChains writes the chains that quarantineGate jumps to.
 func (n *nft) quarantineChains(in []Isolated) {
+	n.blockSenders(in)
 	q, on := model.Quarantine(n.c)
 	if !on {
 		return
@@ -133,4 +153,31 @@ func (n *nft) quarantineGate(hook string) {
 		n.line("    ip daddr @%s jump quarantine_forward", isolatedIPv4)
 		n.line("    ip6 daddr @%s jump quarantine_forward", isolatedIPv6)
 	}
+}
+
+// blockSenders drops everything from blocked senders before the kernel tracks
+// connections, so a flood costs little.
+func (n *nft) blockSenders(in []Isolated) {
+	ports := model.BlockInterfaces(n.c)
+	if _, on := model.BlockAttackers(n.c); !on {
+		return
+	}
+	es := isolatedElements(in)
+	for _, s := range [][2]string{{blockedIPv4, "ipv4_addr"}, {blockedIPv6, "ipv6_addr"}} {
+		n.line("  set %s {", s[0])
+		n.line("    type %s", s[1])
+		n.line("    flags interval,timeout")
+		if es[s[0]] != "" {
+			n.line("    elements = { %s }", es[s[0]])
+		}
+		n.line("  }")
+	}
+	if len(ports) == 0 {
+		return
+	}
+	n.line("  chain blocked {")
+	n.line("    type filter hook prerouting priority raw - 5; policy accept;")
+	n.line("    iifname %s ip saddr @%s drop", quoted(ports), blockedIPv4)
+	n.line("    iifname %s ip6 saddr @%s drop", quoted(ports), blockedIPv6)
+	n.line("  }")
 }

@@ -340,6 +340,24 @@ func (e BgpRedistribute) Valid() bool {
 	}
 }
 
+// Defines values for BlockAttackersReasons.
+const (
+	BlockAttackersReasonsAttack BlockAttackersReasons = "attack"
+	BlockAttackersReasonsSignIn BlockAttackersReasons = "sign-in"
+)
+
+// Valid indicates whether the value is a known member of the BlockAttackersReasons enum.
+func (e BlockAttackersReasons) Valid() bool {
+	switch e {
+	case BlockAttackersReasonsAttack:
+		return true
+	case BlockAttackersReasonsSignIn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CentralRole.
 const (
 	CentralRoleClient CentralRole = "client"
@@ -3757,6 +3775,55 @@ type BgpNeighbor struct {
 	Tag *string `json:"tag,omitempty"`
 }
 
+// BlockAttackers Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+// in either direction, whatever policies say
+type BlockAttackers struct {
+	// Enabled Block senders that try to get in
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Exceptions Address objects that are never blocked here, such as your office
+	Exceptions *[]string `json:"exceptions,omitempty"`
+
+	// Minutes How long it lasts after the last time. Empty means 60
+	Minutes *int `json:"minutes,omitempty"`
+
+	// Reasons What blocks a sender. Sign-in is repeated failed sign-ins to the firewall, in the web
+	// interface, with SSH and on the SSH bastion. Attack is one that intrusion prevention finds,
+	// major or critical. Empty means sign-in
+	Reasons *[]BlockAttackersReasons `json:"reasons,omitempty"`
+
+	// Zones Zones where the internet comes in. Senders in other zones are never blocked here
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// BlockAttackersReasons defines model for BlockAttackers.Reasons.
+type BlockAttackersReasons string
+
+// BlockedSender defines model for BlockedSender.
+type BlockedSender struct {
+	// Address Its address, or its network with IPv6
+	Address string `json:"address"`
+
+	// By Who blocked it by hand
+	By *string `json:"by,omitempty"`
+
+	// Reason Sign-in, attack, manual for a person, or another part of the firewall
+	Reason string    `json:"reason"`
+	Since  time.Time `json:"since"`
+
+	// Text What happened
+	Text  string    `json:"text"`
+	Until time.Time `json:"until"`
+}
+
+// BlockedStatus defines model for BlockedStatus.
+type BlockedStatus struct {
+	Enabled bool `json:"enabled"`
+
+	// Senders Blocked senders, the latest first
+	Senders []BlockedSender `json:"senders"`
+}
+
 // Central Central management. A server gives shared configurations to other firewalls, a client follows a server
 type Central struct {
 	// Addresses Where the firewalls reach the server, such as central.example.com or 203.0.113.5:8444. Several are tried in turn
@@ -4087,6 +4154,10 @@ type Config struct {
 	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 	// password, second factor or key, and never see the password or key of a server
 	Bastion *Bastion `json:"bastion,omitempty"`
+
+	// BlockAttackers Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+	// in either direction, whatever policies say
+	BlockAttackers *BlockAttackers `json:"blockAttackers,omitempty"`
 
 	// Central Central management. A server gives shared configurations to other firewalls, a client follows a server
 	Central *Central `json:"central,omitempty"`
@@ -8393,6 +8464,12 @@ type GetEventsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// UnblockSenderParams defines parameters for UnblockSender.
+type UnblockSenderParams struct {
+	// Address Its address, or the network in the list
+	Address string `form:"address" json:"address"`
+}
+
 // GetConnectionsParams defines parameters for GetConnections.
 type GetConnectionsParams struct {
 	// Address Only connections with this address or network on either side
@@ -8527,6 +8604,9 @@ type CreateSessionJSONRequestBody = Credentials
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
+
+// BlockSenderJSONRequestBody defines body for BlockSender for application/json ContentType.
+type BlockSenderJSONRequestBody = QuarantineRequest
 
 // CreateVouchersJSONRequestBody defines body for CreateVouchers for application/json ContentType.
 type CreateVouchersJSONRequestBody = VoucherRequest
@@ -9295,6 +9375,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnblockSender Let a sender back
+	//
+	// What the firewall finds in the next hour does not block it again.
+	//
+	// Corresponds with DELETE /status/blocked (the `UnblockSender` operationId).
+	UnblockSender(ctx context.Context, params *UnblockSenderParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBlocked Senders on the internet that are blocked for a while
+	//
+	// Corresponds with GET /status/blocked (the `GetBlocked` operationId).
+	GetBlocked(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BlockSenderWithBody Block a sender now
+	//
+	// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+	BlockSenderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BlockSender Block a sender now
+	//
+	// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+	BlockSender(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	//
@@ -11362,6 +11472,76 @@ func (c *Client) GetSshRecording(ctx context.Context, id string, reqEditors ...R
 // Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 func (c *Client) EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEndSshSessionRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnblockSender Let a sender back
+//
+// What the firewall finds in the next hour does not block it again.
+//
+// Corresponds with DELETE /status/blocked (the `UnblockSender` operationId).
+func (c *Client) UnblockSender(ctx context.Context, params *UnblockSenderParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnblockSenderRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBlocked Senders on the internet that are blocked for a while
+//
+// Corresponds with GET /status/blocked (the `GetBlocked` operationId).
+func (c *Client) GetBlocked(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBlockedRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BlockSenderWithBody Block a sender now
+//
+// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+func (c *Client) BlockSenderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBlockSenderRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BlockSender Block a sender now
+//
+// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+func (c *Client) BlockSender(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBlockSenderRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15095,6 +15275,123 @@ func NewEndSshSessionRequest(server string, id string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewUnblockSenderRequest constructs an http.Request for the UnblockSender method
+func NewUnblockSenderRequest(server string, params *UnblockSenderParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/blocked"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBlockedRequest constructs an http.Request for the GetBlocked method
+func NewGetBlockedRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/blocked"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewBlockSenderRequest calls the generic BlockSender builder with application/json body
+func NewBlockSenderRequest(server string, body BlockSenderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBlockSenderRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBlockSenderRequestWithBody constructs an http.Request for the BlockSender method, with any body, and a specified content type
+func NewBlockSenderRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/blocked"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetCentralStatusRequest constructs an http.Request for the GetCentralStatus method
 func NewGetCentralStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -18048,6 +18345,40 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSessionWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*EndSshSessionResponse, error)
+
+	// UnblockSenderWithResponse Let a sender back
+	//
+	// What the firewall finds in the next hour does not block it again.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/blocked (the `UnblockSender` operationId).
+	UnblockSenderWithResponse(ctx context.Context, params *UnblockSenderParams, reqEditors ...RequestEditorFn) (*UnblockSenderResponse, error)
+
+	// GetBlockedWithResponse Senders on the internet that are blocked for a while
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/blocked (the `GetBlocked` operationId).
+	GetBlockedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBlockedResponse, error)
+
+	// BlockSenderWithBodyWithResponse Block a sender now
+	//
+	// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+	BlockSenderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BlockSenderResponse, error)
+
+	// BlockSenderWithResponse Block a sender now
+	//
+	// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+	BlockSenderWithResponse(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*BlockSenderResponse, error)
 
 	// GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
 	//
@@ -21797,6 +22128,143 @@ func (r EndSshSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EndSshSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UnblockSenderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UnblockSenderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UnblockSenderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnblockSenderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnblockSenderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnblockSenderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBlockedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BlockedStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBlockedResponse) GetJSON200() *BlockedStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBlockedResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBlockedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBlockedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBlockedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBlockedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BlockSenderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BlockedSender
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BlockSenderResponse) GetJSON200() *BlockedSender {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r BlockSenderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BlockSenderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BlockSenderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BlockSenderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BlockSenderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25995,6 +26463,64 @@ func (c *ClientWithResponses) EndSshSessionWithResponse(ctx context.Context, id 
 	return ParseEndSshSessionResponse(rsp)
 }
 
+// UnblockSenderWithResponse Let a sender back
+//
+// What the firewall finds in the next hour does not block it again.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/blocked (the `UnblockSender` operationId).
+func (c *ClientWithResponses) UnblockSenderWithResponse(ctx context.Context, params *UnblockSenderParams, reqEditors ...RequestEditorFn) (*UnblockSenderResponse, error) {
+	rsp, err := c.UnblockSender(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnblockSenderResponse(rsp)
+}
+
+// GetBlockedWithResponse Senders on the internet that are blocked for a while
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/blocked (the `GetBlocked` operationId).
+func (c *ClientWithResponses) GetBlockedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBlockedResponse, error) {
+	rsp, err := c.GetBlocked(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBlockedResponse(rsp)
+}
+
+// BlockSenderWithBodyWithResponse Block a sender now
+//
+// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+func (c *ClientWithResponses) BlockSenderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BlockSenderResponse, error) {
+	rsp, err := c.BlockSenderWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBlockSenderResponse(rsp)
+}
+
+// BlockSenderWithResponse Block a sender now
+//
+// Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/blocked (the `BlockSender` operationId).
+func (c *ClientWithResponses) BlockSenderWithResponse(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*BlockSenderResponse, error) {
+	rsp, err := c.BlockSender(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBlockSenderResponse(rsp)
+}
+
 // GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
 //
 // Returns a wrapper object for the known response body format(s).
@@ -29253,6 +29779,101 @@ func ParseEndSshSessionResponse(rsp *http.Response) (*EndSshSessionResponse, err
 	return response, nil
 }
 
+// ParseUnblockSenderResponse parses an HTTP response from a UnblockSenderWithResponse call
+func ParseUnblockSenderResponse(rsp *http.Response) (*UnblockSenderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnblockSenderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBlockedResponse parses an HTTP response from a GetBlockedWithResponse call
+func ParseGetBlockedResponse(rsp *http.Response) (*GetBlockedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBlockedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BlockedStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseBlockSenderResponse parses an HTTP response from a BlockSenderWithResponse call
+func ParseBlockSenderResponse(rsp *http.Response) (*BlockSenderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BlockSenderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BlockedSender
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCentralStatusResponse parses an HTTP response from a GetCentralStatusWithResponse call
 func ParseGetCentralStatusResponse(rsp *http.Response) (*GetCentralStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31468,6 +32089,15 @@ type ServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(w http.ResponseWriter, r *http.Request, id string)
+	// UnblockSender Let a sender back
+	// (DELETE /status/blocked)
+	UnblockSender(w http.ResponseWriter, r *http.Request, params UnblockSenderParams)
+	// GetBlocked Senders on the internet that are blocked for a while
+	// (GET /status/blocked)
+	GetBlocked(w http.ResponseWriter, r *http.Request)
+	// BlockSender Block a sender now
+	// (POST /status/blocked)
+	BlockSender(w http.ResponseWriter, r *http.Request)
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(w http.ResponseWriter, r *http.Request)
@@ -33029,6 +33659,67 @@ func (siw *ServerInterfaceWrapper) EndSshSession(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// UnblockSender operation middleware
+func (siw *ServerInterfaceWrapper) UnblockSender(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UnblockSenderParams
+
+	// ------------- Required query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnblockSender(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBlocked operation middleware
+func (siw *ServerInterfaceWrapper) GetBlocked(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBlocked(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BlockSender operation middleware
+func (siw *ServerInterfaceWrapper) BlockSender(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlockSender(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCentralStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetCentralStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -34466,6 +35157,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/quarantine", wrapper.GetQuarantine)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/quarantine", wrapper.AddToQuarantine)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/quarantine/{device}", wrapper.ReleaseFromQuarantine)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/blocked", wrapper.UnblockSender)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/blocked", wrapper.GetBlocked)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/blocked", wrapper.BlockSender)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant", wrapper.GetAssistant)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations", wrapper.AskAssistant)
@@ -37099,6 +37793,116 @@ func (response EndSshSessiondefaultJSONResponse) VisitEndSshSessionResponse(w ht
 	return err
 }
 
+type UnblockSenderRequestObject struct {
+	Params UnblockSenderParams
+}
+
+type UnblockSenderResponseObject interface {
+	VisitUnblockSenderResponse(w http.ResponseWriter) error
+}
+
+type UnblockSender204Response struct {
+}
+
+func (response UnblockSender204Response) VisitUnblockSenderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnblockSenderdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UnblockSenderdefaultJSONResponse) VisitUnblockSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBlockedRequestObject struct {
+}
+
+type GetBlockedResponseObject interface {
+	VisitGetBlockedResponse(w http.ResponseWriter) error
+}
+
+type GetBlocked200JSONResponse BlockedStatus
+
+func (response GetBlocked200JSONResponse) VisitGetBlockedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBlockeddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBlockeddefaultJSONResponse) VisitGetBlockedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockSenderRequestObject struct {
+	Body *BlockSenderJSONRequestBody
+}
+
+type BlockSenderResponseObject interface {
+	VisitBlockSenderResponse(w http.ResponseWriter) error
+}
+
+type BlockSender200JSONResponse BlockedSender
+
+func (response BlockSender200JSONResponse) VisitBlockSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockSenderdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response BlockSenderdefaultJSONResponse) VisitBlockSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCentralStatusRequestObject struct {
 }
 
@@ -39666,6 +40470,15 @@ type StrictServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(ctx context.Context, request EndSshSessionRequestObject) (EndSshSessionResponseObject, error)
+	// UnblockSender Let a sender back
+	// (DELETE /status/blocked)
+	UnblockSender(ctx context.Context, request UnblockSenderRequestObject) (UnblockSenderResponseObject, error)
+	// GetBlocked Senders on the internet that are blocked for a while
+	// (GET /status/blocked)
+	GetBlocked(ctx context.Context, request GetBlockedRequestObject) (GetBlockedResponseObject, error)
+	// BlockSender Block a sender now
+	// (POST /status/blocked)
+	BlockSender(ctx context.Context, request BlockSenderRequestObject) (BlockSenderResponseObject, error)
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(ctx context.Context, request GetCentralStatusRequestObject) (GetCentralStatusResponseObject, error)
@@ -41720,6 +42533,87 @@ func (sh *strictHandler) EndSshSession(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EndSshSessionResponseObject); ok {
 		if err := validResponse.VisitEndSshSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnblockSender operation middleware
+func (sh *strictHandler) UnblockSender(w http.ResponseWriter, r *http.Request, params UnblockSenderParams) {
+	var request UnblockSenderRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnblockSender(ctx, request.(UnblockSenderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnblockSender")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnblockSenderResponseObject); ok {
+		if err := validResponse.VisitUnblockSenderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBlocked operation middleware
+func (sh *strictHandler) GetBlocked(w http.ResponseWriter, r *http.Request) {
+	var request GetBlockedRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBlocked(ctx, request.(GetBlockedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBlocked")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBlockedResponseObject); ok {
+		if err := validResponse.VisitGetBlockedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BlockSender operation middleware
+func (sh *strictHandler) BlockSender(w http.ResponseWriter, r *http.Request) {
+	var request BlockSenderRequestObject
+
+	var body BlockSenderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BlockSender(ctx, request.(BlockSenderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BlockSender")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BlockSenderResponseObject); ok {
+		if err := validResponse.VisitBlockSenderResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

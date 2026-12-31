@@ -226,3 +226,49 @@ func TestMembersAgree(t *testing.T) {
 		t.Error("the release did not reach the other member")
 	}
 }
+
+func TestBlock(t *testing.T) {
+	c := config()
+	c.Zones = append(c.Zones, api.Zone{Name: "internet", Interfaces: []string{"wan0"}})
+	c.BlockAttackers = &api.BlockAttackers{Enabled: model.Ptr(true), Zones: &[]string{"internet"}, Reasons: &[]api.BlockAttackersReasons{"sign-in", "attack"}}
+	w := start(t, t.TempDir(), c)
+	w.Find = func(_ context.Context, a netip.Addr) (Place, error) {
+		if a == first {
+			return Place{Interface: "lan0", MAC: macA}, nil
+		}
+		return Place{Interface: "wan0", Outside: true}, nil
+	}
+	w.Near = func(_ context.Context, p netip.Prefix) bool { return p.Contains(netip.MustParseAddr("2001:db8:7::1")) }
+	w.Failed("2001:db8:66:1::/64")
+	w.Failed("2001:db8:7::/64")
+	w.Failed(first.String())
+	w.see(t, api.EventKindIps, outside, api.IpsSeverityMajor, api.EventActionBlock)
+	var got []string
+	for _, x := range w.Blocked().Senders {
+		got = append(got, x.Address)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{outside.String(), "2001:db8:66:1::/64"}) {
+		t.Errorf("blocked: %v", got)
+	}
+	if n := len(w.Status().Devices); n != 0 || len(w.events) != 0 {
+		t.Errorf("%d devices in quarantine, events: %s", n, w.kinds())
+	}
+	if !strings.Contains(w.nft, "blocked_ip6 { 2001:db8:66:1::/64 timeout 3") || !strings.Contains(w.nft, "blocked_ip4 { 198.51.100.1/32 timeout 3") {
+		t.Errorf("the kernel got\n%s", w.nft)
+	}
+	if !w.IsBlocked(c, netip.MustParseAddr("2001:db8:66:1::9")) || w.IsBlocked(c, first) {
+		t.Error("the policy test is wrong")
+	}
+	if err := w.Unblock(t.Context(), "2001:db8:66:1::/64"); err != nil {
+		t.Fatal(err)
+	}
+	w.Failed("2001:db8:66:1::/64")
+	w.see(t, api.EventKindIps, outside, api.IpsSeverityMajor, api.EventActionBlock)
+	if n := len(w.Blocked().Senders); n != 1 {
+		t.Errorf("%d blocked after one was let back", n)
+	}
+	if err := w.Unblock(t.Context(), "192.0.2.77"); !errors.Is(err, ErrNotBlocked) {
+		t.Error(err)
+	}
+}

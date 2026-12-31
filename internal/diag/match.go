@@ -83,6 +83,7 @@ type Question struct {
 	Waiting             bool   // the sender did not sign in as a guest
 	// Isolated has the end that is in quarantine, if one is.
 	Isolated netip.Addr
+	Blocked  bool // everything from the sender is dropped for a while
 }
 
 // services of the firewall itself, as in the access setting of a zone.
@@ -178,6 +179,10 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	res.From = &from
 	step("Comes in on %s, zone %s", in, from)
 
+	if q.Blocked && slices.Contains(model.BlockInterfaces(c), in) {
+		step("%s is blocked for a while, because it tried to get in", q.Source)
+		return decide("deny", "%s is blocked for a while. Policies are not asked", q.Source)
+	}
 	if t, ok := render.FindThreat(c, contents, in, q.Source, q.Destination); ok {
 		step("Threat blocking drops it, because the %s is on the list %s", t.Listed, t.List)
 		return decide("deny", "The %s is on the list %s of dangerous addresses. Policies are not asked", t.Listed, t.List)

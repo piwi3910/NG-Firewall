@@ -60,3 +60,30 @@ func TestDecoyRules(t *testing.T) {
 		t.Error("nobody answers")
 	}
 }
+
+func TestBlockedSenders(t *testing.T) {
+	c := model.Config{
+		Interfaces:     []api.Interface{{Name: "wan0", Type: "ethernet", Mode: "dhcp"}},
+		Zones:          []api.Zone{{Name: "internet", Interfaces: []string{"wan0"}}},
+		BlockAttackers: &api.BlockAttackers{Enabled: model.Ptr(true), Zones: &[]string{"internet"}},
+	}
+	r := Render(c, objects.Contents{})
+	in := []Isolated{
+		{Blocked: netip.MustParsePrefix("203.0.113.9/32"), Until: time.Now().Add(time.Hour)},
+		{Blocked: netip.MustParsePrefix("2001:db8:9::/64"), Until: time.Now().Add(time.Hour)},
+	}
+	*r.Quarantine = in
+	rules := r.Ruleset([]string{"wan0"})
+	for _, want := range []string{"203.0.113.9/32 timeout 35", "2001:db8:9::/64 timeout 35", `iifname { "wan0" } ip saddr @blocked_ip4 drop`} {
+		if !strings.Contains(rules, want) {
+			t.Errorf("no %q in\n%s", want, rules)
+		}
+	}
+	if up := QuarantineUpdate(c, in); strings.Contains(up, isolatedMACs) || !strings.Contains(up, "add element inet ngfw blocked_ip4 { 203.0.113.9/32 timeout") {
+		t.Errorf("wrong update\n%s", up)
+	}
+	c.BlockAttackers.Enabled = nil
+	if off := Render(c, objects.Contents{}); strings.Contains(off.Ruleset(nil), "blocked_ip") {
+		t.Error("there are rules while it is off")
+	}
+}

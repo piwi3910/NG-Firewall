@@ -1988,6 +1988,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Senders on the internet that are blocked for a while */
+        get: operations["getBlocked"];
+        put?: never;
+        /**
+         * Block a sender now
+         * @description Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+         */
+        post: operations["blockSender"];
+        /**
+         * Let a sender back
+         * @description What the firewall finds in the next hour does not block it again.
+         */
+        delete: operations["unblockSender"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ips/update": {
         parameters: {
             query?: never;
@@ -3399,6 +3424,7 @@ export interface components {
             threatBlocking?: components["schemas"]["ThreatBlocking"];
             quarantine?: components["schemas"]["Quarantine"];
             decoy?: components["schemas"]["Decoy"];
+            blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -5524,6 +5550,45 @@ export interface components {
             enabled?: boolean;
             /** @description Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250 */
             addresses?: string[];
+        };
+        /**
+         * @description Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+         *     in either direction, whatever policies say
+         */
+        BlockAttackers: {
+            /** @description Block senders that try to get in */
+            enabled?: boolean;
+            /** @description Zones where the internet comes in. Senders in other zones are never blocked here */
+            zones?: string[];
+            /**
+             * @description What blocks a sender. Sign-in is repeated failed sign-ins to the firewall, in the web
+             *     interface, with SSH and on the SSH bastion. Attack is one that intrusion prevention finds,
+             *     major or critical. Empty means sign-in
+             */
+            reasons?: ("sign-in" | "attack")[];
+            /** @description How long it lasts after the last time. Empty means 60 */
+            minutes?: number;
+            /** @description Address objects that are never blocked here, such as your office */
+            exceptions?: string[];
+        };
+        BlockedStatus: {
+            enabled: boolean;
+            /** @description Blocked senders, the latest first */
+            senders: components["schemas"]["BlockedSender"][];
+        };
+        BlockedSender: {
+            /** @description Its address, or its network with IPv6 */
+            address: string;
+            /** @description Sign-in, attack, manual for a person, or another part of the firewall */
+            reason: string;
+            /** @description What happened */
+            text: string;
+            /** @description Who blocked it by hand */
+            by?: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
         };
         QuarantineStatus: {
             enabled: boolean;
@@ -8839,6 +8904,74 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    blockSender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineRequest"];
+            };
+        };
+        responses: {
+            /** @description The sender */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedSender"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unblockSender: {
+        parameters: {
+            query: {
+                /** @description Its address, or the network in the list */
+                address: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unblocked */
             204: {
                 headers: {
                     [name: string]: unknown;

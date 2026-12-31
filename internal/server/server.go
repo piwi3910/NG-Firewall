@@ -127,7 +127,10 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		s.auth.Sweep()
 	}
 	s.auth.OnBlocked = func(addr string) {
-		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It has to wait before it can try again")
+		if s.Quarantine != nil {
+			s.Quarantine.Failed(addr)
+		}
 	}
 	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
 	s.network.alerts = alert.New()

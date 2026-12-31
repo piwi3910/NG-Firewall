@@ -217,6 +217,7 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 	}
 	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
 	if s.Quarantine != nil {
+		q.Blocked = s.Quarantine.IsBlocked(c, q.Source)
 		q.Isolated = s.Quarantine.Which(c, q.Hardware, q.Source, q.Destination)
 	}
 	res, err := diag.Policy(c, s.engine.Contents(c), diag.System{

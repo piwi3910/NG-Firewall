@@ -1771,6 +1771,45 @@ paths:
       responses:
         '204': { description: Released }
         default: { $ref: '#/components/responses/Error' }
+  /status/blocked:
+    get:
+      operationId: getBlocked
+      tags: [status]
+      summary: Senders on the internet that are blocked for a while
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BlockedStatus' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: blockSender
+      tags: [status]
+      summary: Block a sender now
+      description: Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuarantineRequest' }
+      responses:
+        '200':
+          description: The sender
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BlockedSender' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: unblockSender
+      tags: [status]
+      summary: Let a sender back
+      description: What the firewall finds in the next hour does not block it again.
+      parameters:
+        - { name: address, in: query, required: true, description: 'Its address, or the network in the list', schema: { type: string } }
+      responses:
+        '204': { description: Unblocked }
+        default: { $ref: '#/components/responses/Error' }
   /ips/update:
     post:
       operationId: updateSignatures
@@ -3252,6 +3291,7 @@ components:
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         quarantine: { $ref: '#/components/schemas/Quarantine' }
         decoy: { $ref: '#/components/schemas/Decoy' }
+        blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array
           x-cli-name: app
@@ -5554,6 +5594,54 @@ components:
           x-cli-name: address
           description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
           items: { type: string }
+    BlockAttackers:
+      type: object
+      x-cli-name: block-attackers
+      description: |
+        Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+        in either direction, whatever policies say
+      properties:
+        enabled: { type: boolean, description: Block senders that try to get in }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones where the internet comes in. Senders in other zones are never blocked here
+          items: { type: string }
+        reasons:
+          type: array
+          x-cli-name: reason
+          description: |
+            What blocks a sender. Sign-in is repeated failed sign-ins to the firewall, in the web
+            interface, with SSH and on the SSH bastion. Attack is one that intrusion prevention finds,
+            major or critical. Empty means sign-in
+          items: { type: string, enum: [sign-in, attack] }
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: How long it lasts after the last time. Empty means 60 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: Address objects that are never blocked here, such as your office
+          items: { type: string }
+    BlockedStatus:
+      type: object
+      required: [enabled, senders]
+      properties:
+        enabled: { type: boolean }
+        senders:
+          type: array
+          description: Blocked senders, the latest first
+          items: { $ref: '#/components/schemas/BlockedSender' }
+    BlockedSender:
+      type: object
+      required: [address, reason, text, since, until]
+      properties:
+        address: { type: string, description: 'Its address, or its network with IPv6' }
+        reason: { type: string, description: 'Sign-in, attack, manual for a person, or another part of the firewall' }
+        text: { type: string, description: What happened }
+        by: { type: string, description: Who blocked it by hand }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
     QuarantineStatus:
       type: object
       required: [enabled, devices]

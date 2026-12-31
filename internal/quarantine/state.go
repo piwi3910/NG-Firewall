@@ -19,7 +19,7 @@ const (
 	// calm is how long nothing puts a device back that a person released.
 	calm = time.Hour
 
-	maxDevices = 5000
+	maxDevices = 10000
 )
 
 // Device is a device in quarantine. ID is its hardware address, or its address
@@ -29,13 +29,15 @@ type Device struct {
 	MAC       string     `json:"mac,omitempty"`
 	Addr      netip.Addr `json:"addr,omitzero"` // the one it was found with
 	Interface string     `json:"interface,omitempty"`
-	Reason    string     `json:"reason"`
-	Text      string     `json:"text"`
-	By        string     `json:"by,omitempty"`
-	Since     time.Time  `json:"since"`
-	Until     time.Time  `json:"until"`
-	Released  bool       `json:"released,omitempty"`
-	Changed   time.Time  `json:"changed"`
+	// Blocked is a sender on the internet instead of a device.
+	Blocked  netip.Prefix `json:"blocked,omitzero"`
+	Reason   string       `json:"reason"`
+	Text     string       `json:"text"`
+	By       string       `json:"by,omitempty"`
+	Since    time.Time    `json:"since"`
+	Until    time.Time    `json:"until"`
+	Released bool         `json:"released,omitempty"`
+	Changed  time.Time    `json:"changed"`
 }
 
 // State has the devices by ID. The members of a cluster share it.
