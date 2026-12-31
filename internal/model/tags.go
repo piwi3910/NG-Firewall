@@ -197,6 +197,17 @@ func (v *checker) liveObjects(tags map[string]api.Tag, zones map[string]api.Zone
 		follow(api.AddressTypeDevice, "devices", "device", a.Devices, func(p []string) { refs(v, devices, "device", *a.Devices, p) })
 		follow(api.AddressTypeUser, "users", "user or group", a.Users, func(p []string) { refs(v, people, "user or group", *a.Users, p) })
 		follow(api.AddressTypeTag, "tags", "tag", a.Tags, func(p []string) { refs(v, tags, "tag", *a.Tags, p) })
+		var countries *[]string
+		for _, x := range List(a.Countries) {
+			countries = Ptr(append(List(countries), string(x)))
+		}
+		follow(api.AddressTypeCountry, "countries", "country", countries, func(p []string) {
+			for _, x := range *a.Countries {
+				if !x.Valid() {
+					v.add(p, "%q is not a country. Use two capital letters, such as BE", x)
+				}
+			}
+		})
 	}
 	// A tag object has the destinations of routes, so a route to one would
 	// define itself.

@@ -210,8 +210,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 		if model.Bool(r.Disabled) || !tagged(r.Tags) || r.From != from || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
 			continue
 		}
-		a, b, err := model.PortRange(r.Port)
-		if err != nil || port < a || port > b {
+		if !model.Forwards(c, r, port) || !sends(r.Sources) {
 			continue
 		}
 		if want := model.Str(r.Address); (want != "" && want != dst.String()) || (want == "" && !hop.Local) {
@@ -324,7 +323,10 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 			res.Policy = &p.Name
 			setTag("Policy", p.Name, model.Str(p.SetTag))
 			if p.Action == "allow" {
-				sourceNat(c, sends, tagged, step, from, to, q.Source)
+				sourceNat(c, func(r api.SourceNat) bool {
+					// The hardware address is gone when the packet leaves.
+					return within(r.Sources, q.Source) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port) && tagged(r.Tags)
+				}, step, from, to, q.Source)
 			}
 			_, _ = decide(string(p.Action), "Policy %s decides: %s", p.Name, p.Action)
 			return true
@@ -400,13 +402,17 @@ func isUser(c model.Config, contents objects.Contents, p api.Policy, q Question)
 		})
 }
 
-func sourceNat(c model.Config, sends, tagged func(*[]string) bool, step func(string, ...any), from, to string, src netip.Addr) {
+func sourceNat(c model.Config, matches func(api.SourceNat) bool, step func(string, ...any), from, to string, src netip.Addr) {
 	for _, r := range c.SourceNat {
-		if model.Bool(r.Disabled) || r.To != to || (model.Str(r.From) != "" && *r.From != from) || !sends(r.Sources) || !tagged(r.Tags) {
+		if model.Bool(r.Disabled) || r.To != to || (model.Str(r.From) != "" && *r.From != from) || !matches(r) {
 			continue
 		}
 		inside, outside, prefix := model.PrefixNat(r)
 		a := model.Str(r.Address)
+		if model.Bool(r.Keep) {
+			step("Source NAT %s leaves the sender as it is", r.Name)
+			return
+		}
 		switch {
 		case prefix && !inside.Contains(src):
 			continue

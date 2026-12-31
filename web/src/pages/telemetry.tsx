@@ -6,6 +6,7 @@ import { choices, Editor, type Field, Input, type Item } from "../form";
 import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, disabledField, nameField, names } from "./collections";
+import { fixedObjects } from "../objects";
 
 type Telemetry = NonNullable<Config["telemetry"]>;
 type List = "logServers" | "flowCollectors";
@@ -22,7 +23,7 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
     fields: [
       nameField,
       descriptionField,
-      { key: "host", label: "Server", placeholder: "logs.example.com", help: "Host name or address of a syslog server" },
+      { key: "host", label: "Server", options: fixedObjects, placeholder: "logs.example.com", help: "Host name or address of a syslog server" },
       {
         key: "protocol",
         label: "How to send",
@@ -46,7 +47,7 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
     fields: [
       nameField,
       descriptionField,
-      { key: "host", label: "Collector", placeholder: "flows.example.com", help: "Host name or address of a program that reads IPFIX" },
+      { key: "host", label: "Collector", options: fixedObjects, placeholder: "flows.example.com", help: "Host name or address of a program that reads IPFIX" },
       { key: "port", label: "UDP port", type: "number", placeholder: "4739" },
       disabledField,
     ],

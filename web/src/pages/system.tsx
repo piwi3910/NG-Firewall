@@ -3,6 +3,7 @@ import { type Config, client, samePath, take, useAction, useDraft, useEdit, useR
 import { type Field, flatten, Input, type Item, unflatten } from "../form";
 import { scope } from "../scope";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
+import { fixedObjects } from "../objects";
 
 export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64"; title: string; about?: string; fields: Field[] };
 
@@ -33,7 +34,7 @@ const sections: Part[] = [
     key: "dns",
     title: "DNS",
     fields: [
-      { key: "forwarders", label: "Forward to", type: "list", placeholder: "9.9.9.9", help: "Servers that answer names this firewall does not know" },
+      { key: "forwarders", label: "Forward to", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "Servers that answer names this firewall does not know" },
       {
         key: "encryptedForwarders",
         label: "Forward encrypted to",
@@ -41,7 +42,7 @@ const sections: Part[] = [
         help: "DNS over TLS. The provider cannot see or change the questions. The servers above are then only used to find the time servers",
         fields: [
           { key: "name", label: "Name", placeholder: "dns.quad9.net" },
-          { key: "addresses", label: "Addresses", type: "list", placeholder: "9.9.9.9" },
+          { key: "addresses", label: "Addresses", type: "list", options: fixedObjects, placeholder: "9.9.9.9" },
         ],
       },
       {
@@ -51,7 +52,7 @@ const sections: Part[] = [
         help: "Such as the domain of an office behind a VPN",
         fields: [
           { key: "name", label: "Domain", placeholder: "corp.example" },
-          { key: "servers", label: "Servers", type: "list", placeholder: "10.0.0.53" },
+          { key: "servers", label: "Servers", type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
         ],
       },
       { key: "domain", label: "Local domain", placeholder: "home.arpa" },
@@ -62,7 +63,7 @@ const sections: Part[] = [
         help: "The firewall answers these itself",
         fields: [
           { key: "name", label: "Name" },
-          { key: "address", label: "Address" },
+          { key: "address", label: "Address", options: fixedObjects },
         ],
       },
     ],

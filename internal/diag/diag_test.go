@@ -357,3 +357,41 @@ func TestPolicyWithTagsAndPolicyRoutes(t *testing.T) {
 		t.Errorf("in a VRF: %+v %v", r, err)
 	}
 }
+
+func TestPolicyWithNatConditions(t *testing.T) {
+	c := model.Config{
+		Zones:     []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Addresses: []api.Address{{Name: "office", Type: "static"}},
+		Services:  []api.Service{{Name: "mail", Protocol: "tcp", Ports: &[]string{"25", "587"}}},
+		Policies:  []api.Policy{{Name: "out", From: "inside", To: "outside", Action: "allow"}, {Name: "in", From: "outside", To: "inside", Action: "allow"}},
+		SourceNat: []api.SourceNat{
+			{Name: "keep", To: "outside", Destinations: &[]string{"office"}, Keep: model.Ptr(true)},
+			{Name: "mail", To: "outside", Services: &[]string{"mail"}, Address: model.Ptr("203.0.113.9")},
+			{Name: "rest", To: "outside"},
+		},
+		DestinationNat: []api.DestinationNat{{Name: "fwd", From: "outside", Protocol: "tcp", Port: "mail", Target: "192.168.1.9", Sources: &[]string{"office"}}},
+	}
+	one, _ := ipset.Parse("198.51.100.0/24")
+	sys := System{Route: func(a netip.Addr, _ string) (Hop, error) {
+		switch {
+		case a.String() == "203.0.113.2":
+			return Hop{Interface: "lo", Local: true}, nil
+		case strings.HasPrefix(a.String(), "192.168.1."):
+			return Hop{Interface: "lan0"}, nil
+		}
+		return Hop{Interface: "wan0", Default: true}, nil
+	}}
+	for _, x := range []struct {
+		from, to string
+		port     int
+		want     string
+	}{
+		{"192.168.1.5", "198.51.100.1", 25, "keep leaves"}, {"192.168.1.5", "192.0.2.1", 25, "mail changes the sender to 203.0.113.9"}, {"192.168.1.5", "192.0.2.1", 80, "rest changes"},
+		{"198.51.100.4", "203.0.113.2", 587, "fwd sends it to 192.168.1.9 port 587"}, {"192.0.2.4", "203.0.113.2", 587, "for the firewall itself"}, {"198.51.100.4", "203.0.113.2", 80, "for the firewall itself"},
+	} {
+		r, err := Policy(c, objects.Contents{"office": {one}}, sys, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: x.port})
+		if err != nil || !strings.Contains(strings.Join(r.Steps, "\n"), x.want) {
+			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+	}
+}

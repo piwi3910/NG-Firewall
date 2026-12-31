@@ -66,7 +66,6 @@ line in the style of Cisco and Juniper both use one API.
 
 ## Not there yet
 
-- Address objects by country (geo-IP).
 - Uploading your own certificate. Certificates are requested with ACME.
 - The Raspberry Pi 5, whose network port needs a newer kernel than Debian 13 has.
 

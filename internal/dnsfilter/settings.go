@@ -247,6 +247,19 @@ func rewriteKey(group *string, name, typ, value string) string {
 	return strings.Join([]string{model.Str(group), domain(name), typ, domain(value)}, " ")
 }
 
+// keepNames leaves address objects in groups whose networks are still theirs.
+// The filter only knows the networks.
+func keepNames(c model.Config, groups, old *[]api.DnsGroup) {
+	at := index(old, func(x api.DnsGroup) string { return x.Name })
+	for i, g := range model.Items(groups) {
+		if n, ok := at[g.Name]; ok {
+			if before := (*old)[n].Networks; model.SameNetworks(c, model.List(before), model.List(g.Networks)) {
+				(*groups)[i].Networks = before
+			}
+		}
+	}
+}
+
 // adopt puts the settings of d into f. What the filter does not know, such as
 // whether it is on, stays as it is in f.
 func adopt(f api.DnsFilter, d document) api.DnsFilter {

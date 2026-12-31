@@ -616,7 +616,9 @@ func (m *Manager) take(ctx context.Context, now current, user string, terms bool
 		if c.DnsFilter != nil {
 			f = *c.DnsFilter
 		}
+		old := f.Groups
 		f = change(f)
+		keepNames(*c, f.Groups, old)
 		c.DnsFilter = &f
 		return nil
 	})

@@ -2,14 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import createClient from "openapi-fetch";
 import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type Config, client, home, samePath, take, useDraft, useEdit, useEditWhole } from "../api";
-import { type Column, Words } from "../collection";
+import { type Config, client, home, samePath, take, useDraft, useEdit, useEditWhole, useRename } from "../api";
+import { type Column, Removal, Uses, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import type { components, paths } from "../schema";
 import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameField, names } from "./collections";
 import { mono } from "./live";
+import { fixedObjects } from "../objects";
 
 type Status = components["schemas"]["SdwanStatus"];
 type Measure = components["schemas"]["SdwanMeasure"];
@@ -47,8 +48,8 @@ const lists: List[] = [
       { ...nameField, placeholder: "fiber" },
       descriptionField,
       { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
-      { key: "gateway", label: "Next router", placeholder: "198.51.100.1", help: "Leave this empty for PPPoE and DHCP" },
-      { key: "targets", label: "Measure with", type: "list", placeholder: "9.9.9.9", help: "Addresses on the internet that answer ping. The line works while one of them answers. Two from different owners are best" },
+      { key: "gateway", label: "Next router", options: fixedObjects, placeholder: "198.51.100.1", help: "Leave this empty for PPPoE and DHCP" },
+      { key: "targets", label: "Measure with", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "Addresses on the internet that answer ping. The line works while one of them answers. Two from different owners are best" },
       { key: "number", label: "Number for tunnels", type: "number", placeholder: "1", help: "From 1 to 4, the same as in the entry of this site below. Traffic between sites prefers the lowest. Not needed without other sites" },
       { key: "weight", label: "Share of the connections", type: "number", placeholder: "1", help: "Where connections are divided over lines, a line with 3 gets three times as many as one with 1" },
     ],
@@ -89,7 +90,7 @@ const lists: List[] = [
       { ...nameField, placeholder: "warehouse" },
       descriptionField,
       { key: "publicKey", label: "Public key", help: "This page shows it on the firewall of that site" },
-      { key: "networks", label: "Networks others can reach there", type: "list", placeholder: "10.1.0.0/16" },
+      { key: "networks", label: "Networks others can reach there", type: "list", options: fixedObjects, placeholder: "10.1.0.0/16" },
       { key: "hub", label: "Hub number", type: "number", placeholder: "Not a hub", help: "From 1 to 4. All sites connect to the hubs, which pass traffic on between them. The lowest number is preferred, the others take over" },
       { key: "direct", label: "Connect directly to other sites that allow it too", type: "check", show: (i) => !i.hub, help: "Otherwise traffic to them goes through a hub" },
       {
@@ -98,7 +99,7 @@ const lists: List[] = [
         type: "items",
         fields: [
           { key: "number", label: "Number", placeholder: "1" },
-          { key: "address", label: "Name or address", placeholder: "None of its own" },
+          { key: "address", label: "Name or address", options: fixedObjects, placeholder: "None of its own" },
         ],
         help: "Leave the address empty for a line that cannot be reached from the internet, such as 4G. Of two sites that connect, one needs an address",
       },
@@ -135,7 +136,9 @@ export function Sdwan() {
   const draft = useDraft();
   const edit = useEdit();
   const live = useQuery({ queryKey: ["sdwan"], queryFn: () => take(client.GET("/status/sdwan")), refetchInterval: 2000, enabled: !shared });
+  const rename = useRename();
   const [open, setOpen] = useState<Open | null>(null);
+  const [leaving, setLeaving] = useState<{ list: List; name: string } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems } = draft.data;
   const now = (config.sdwan ?? {}) as Item;
@@ -148,7 +151,7 @@ export function Sdwan() {
       c.sdwan = Object.keys(s).length ? (s as Config["sdwan"]) : undefined;
     });
   const changeList = (list: List, f: (l: Item[]) => Item[]) => change((s) => void (s[list.key] = f([...((s[list.key] as Item[]) ?? [])])));
-  const save = (item: Item) => {
+  const save = async (item: Item) => {
     const { list, old } = open as Open;
     if (open?.acceleration)
       return change((s) => {
@@ -156,12 +159,13 @@ export function Sdwan() {
         s.acceleration = Object.keys(a).length ? a : undefined;
       });
     if (!list) return change((s) => shownSettings.forEach((f) => void (s[f.key] = item[f.key])));
-    return changeList(list, (l) => {
+    await changeList(list, (l) => {
       const i = l.findIndex((x) => x.name === old);
       if (i < 0) l.push(item);
-      else l[i] = item;
+      else l[i] = { ...item, name: old };
       return l;
     });
+    if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: `sdwan.${list.key}`, from: old, to: String(item.name) });
   };
   const wrong = (path: string[]) =>
     problems
@@ -227,7 +231,7 @@ export function Sdwan() {
                         <IconButton label={`Edit ${key}`} onClick={() => setOpen({ title: `Edit ${list.noun} ${key}`, list, item, old: key })}>
                           <Pencil size={16} />
                         </IconButton>
-                        <IconButton label={`Delete ${key}`} disabled={edit.isPending} onClick={() => void changeList(list, (l) => l.filter((x) => x.name !== key)).catch(() => {})}>
+                        <IconButton label={`Delete ${key}`} disabled={edit.isPending} onClick={() => setLeaving({ list, name: key })}>
                           <Trash2 size={16} />
                         </IconButton>
                       </div>
@@ -266,6 +270,17 @@ export function Sdwan() {
           taken={open.list && itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
           onClose={() => setOpen(null)}
           onSave={save}
+        >
+          {open.list && open.old !== undefined && <Uses collection={`sdwan.${open.list.key}`} name={open.old} />}
+        </Editor>
+      )}
+      {leaving && (
+        <Removal
+          collection={`sdwan.${leaving.list.key}`}
+          name={leaving.name}
+          noun={leaving.list.noun}
+          onClose={() => setLeaving(null)}
+          onRemove={() => changeList(leaving.list, (l) => l.filter((x) => x.name !== leaving.name))}
         />
       )}
     </>

@@ -77,6 +77,7 @@ type Manager struct {
 	onChange func()
 	// Users finds the addresses that users and groups have now.
 	Users     func(c model.Config, names []string) []ipset.Range
+	countries sync.Mutex // the file with the addresses of countries
 	addresses func(name string) ([]netip.Prefix, error)
 	run       runner
 
@@ -145,6 +146,9 @@ func ready(a api.Address) (feeds.Feed, bool) {
 
 // every is the time between two updates of a.
 func every(a api.Address) time.Duration {
+	if a.Type == api.AddressTypeCountry {
+		return 24 * time.Hour
+	}
 	if a.Type != api.AddressTypeDns && a.Type != api.AddressTypeFeed {
 		return interfaceRefresh
 	}
@@ -183,7 +187,7 @@ func (m *Manager) Define(c model.Config) {
 		if l == nil || l.source != src {
 			l = &live{source: src}
 		}
-		if _, catalog := ready(a); !catalog {
+		if _, catalog := ready(a); !catalog && a.Type != api.AddressTypeCountry {
 			l.next = time.Time{}
 		} else if !l.updated.IsZero() {
 			// A commit or a restart is no reason to download again.
@@ -577,6 +581,8 @@ func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address) ([]i
 		return m.uses(ctx, objectMACs(c, a))
 	case api.AddressTypeTag:
 		return m.tagged(ctx, c, a)
+	case api.AddressTypeCountry:
+		return m.within(ctx, a)
 	}
 	if a.Type == api.AddressTypeDns {
 		var rs []ipset.Range

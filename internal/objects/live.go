@@ -31,6 +31,8 @@ func follows(c model.Config, a api.Address) string {
 			s += fmt.Sprintf(" %d", n)
 		}
 		return s
+	case api.AddressTypeCountry:
+		return "country " + strings.Join(countryCodes(a), " ")
 	}
 	return ""
 }

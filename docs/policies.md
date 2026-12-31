@@ -42,6 +42,7 @@ ones.
 | `interface` | The networks of an interface, also when the provider changes the prefix |
 | `zone` | The networks on the interfaces of a zone and those behind them, without the default route |
 | `device`, `user` | The addresses that devices, users and groups have now, and the hardware address where the sender is asked for |
+| `country` | The networks used in some countries, such as `set address benelux type country country BE country NL country LU` |
 | `tag` | The networks of all routes with a [tag](tags.md) |
 
 An object without contents matches nobody.
@@ -60,7 +61,31 @@ The API and the [Kubernetes operator](kubernetes.md) fill dynamic objects too. A
 it: `add-source-to` puts the sender of matching traffic into an object, for example to keep somebody
 out who tries a forbidden port.
 
-Addresses by country are not available yet. A `feed` with a country list of your choice does the same.
+Lists of countries come from DB-IP every month, see [IP Geolocation by DB-IP](https://db-ip.com)
+(CC BY 4.0). A VPN or a mobile network can hide where somebody is.
+
+### Objects in place of typed addresses
+
+Static objects, groups of them and names from the [address plan](address-plan.md) also stand for typed
+addresses: gateways, DNS and DHCP servers, the target of a port forward, networks behind a VPN, SD-WAN
+sites, BGP networks, RADIUS clients, SSH servers and log servers.
+
+```
+fw# set address nas value 192.168.1.10
+fw# set address core-router value 192.168.1.2
+fw# set destination-nat web from outside protocol tcp port 443 target nas
+fw# set route 10.20.0.0/16 gateway core-router
+```
+
+Where one address is needed, the object must have exactly one. A host name that is also the name of
+an object with several addresses stays a host name.
+
+### Renaming, and where something is used
+
+`rename address nas to store` gives an entry another name, also everywhere it is used, and
+`references address nas` lists those places. Both work for zones, services, interfaces, users, tags and
+all other named entries, and the web interface does the same. What a dynamic object holds at the
+moment does not move to its new name.
 
 ## Services
 
@@ -112,6 +137,9 @@ A new firewall shares its internet address among all devices with one source NAT
 - **`source-nat`** replaces the sender. Without `address` it uses the one of the outgoing interface.
 - **`destination-nat`** forwards a port. The target port can differ with `target-port`. It needs a
   policy for the inside address as well, see [Port forwards](home-network.md#port-forwards).
+- Both take `source` objects and `tag`. A source NAT rule also matches `destination` and `service`, and
+  with `keep` it leaves the sender unchanged, such as towards a VPN. The port of a port forward can be a
+  service object.
 - IPv6 needs no NAT. For lines without a prefix, see [IPv6](ipv6.md).
 
 ## Fast path

@@ -132,6 +132,30 @@ function useEditWith(apply: (config: Config, change: (config: Config) => void) =
   });
 }
 
+const sharedName = scope.kind === "shared" ? scope.name : undefined;
+
+/** Gives an entry of the draft another name, also everywhere it is used. */
+export function useRename() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async (x: { collection: string; from: string; to: string }) => {
+      const now = cache.getQueryData<Draft>(["draft"]) ?? (await take(client.GET("/config/draft")));
+      return take(client.POST("/config/draft/rename", { body: { ...x, shared: sharedName, revision: now.revision } }));
+    },
+    onSuccess: (draft) => cache.setQueryData(["draft"], draft),
+    onError: () => cache.invalidateQueries({ queryKey: ["draft"] }),
+  });
+}
+
+/** Where the draft uses an entry. */
+export const useReferences = (collection: string, name: string) => {
+  const revision = useQueryClient().getQueryData<Draft>(["draft"])?.revision;
+  return useQuery({
+    queryKey: ["references", collection, name, revision],
+    queryFn: () => take(client.GET("/config/draft/references", { params: { query: { collection, name, shared: sharedName } } })),
+  });
+};
+
 /** Runs a request that changes more than the draft, then loads all again. */
 export function useAction<A, T>(run: (arg: A) => Promise<T>) {
   const cache = useQueryClient();

@@ -725,6 +725,10 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.edit(ctx, func(t conf.Tree) error { return conf.Delete(t, rest) })
 	case "move":
 		return c.edit(ctx, func(t conf.Tree) error { return conf.Move(t, rest) })
+	case "rename":
+		return c.rename(ctx, rest)
+	case "references":
+		return c.references(ctx, rest)
 	case "show":
 		if err := c.load(ctx); err != nil {
 			return err

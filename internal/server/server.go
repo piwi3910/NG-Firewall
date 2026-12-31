@@ -286,6 +286,24 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 	return api.PutDraft200JSONResponse(d), err
 }
 
+func (s *Server) RenameEntry(ctx context.Context, r api.RenameEntryRequestObject) (api.RenameEntryResponseObject, error) {
+	// The draft is read here, with its secrets, which belong to names.
+	c, err := model.Rename(s.engine.RawDraft(), model.Str(r.Body.Shared), r.Body.Collection, r.Body.From, r.Body.To)
+	if err != nil {
+		return nil, fail(http.StatusUnprocessableEntity, "%v", err)
+	}
+	d, err := s.engine.SetDraft(r.Body.Revision, c, s.guards(ctx)...)
+	return api.RenameEntry200JSONResponse(d), err
+}
+
+func (s *Server) GetReferences(_ context.Context, r api.GetReferencesRequestObject) (api.GetReferencesResponseObject, error) {
+	l, err := model.References(s.engine.RawDraft(), model.Str(r.Params.Shared), r.Params.Collection, r.Params.Name)
+	if err != nil {
+		return nil, fail(http.StatusUnprocessableEntity, "%v", err)
+	}
+	return api.GetReferences200JSONResponse(l), nil
+}
+
 func (s *Server) DiscardDraft(context.Context, api.DiscardDraftRequestObject) (api.DiscardDraftResponseObject, error) {
 	d, err := s.engine.Discard()
 	return api.DiscardDraft200JSONResponse(d), err
