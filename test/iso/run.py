@@ -813,7 +813,9 @@ def install(drives):
                f"passwd/root-password={PASSWORD}", f"passwd/root-password-again={PASSWORD}", "partman-auto/disk=/dev/vda",
                "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
                *(["ngfw.mirror=vdb"] if args.mirror else []), "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
-    return qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=drives)
+    # A virtual ARM machine has no IDE: its CD is one more virtio drive, which must come after the disk to leave it /dev/vda.
+    cd = ("-drive", f"file={args.iso},if=none,id=cd,media=cdrom,readonly=on", "-device", "virtio-blk-pci,drive=cd,addr=12") if arm else ("-cdrom", args.iso)
+    return qemu(*cd, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=drives)
 
 
 def finish(vm):
