@@ -94,7 +94,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
       {code ? (
         <div className="space-y-5">
           <p>Connect the cable between the two. On the other firewall, open Cluster and paste this code, or type it in the command line as shown. It works once, until {when(invite.data?.expires ?? "")}.</p>
-          <p className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">cluster join {code}</p>
+          <p data-private className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">cluster join {code}</p>
           <div className="flex justify-end gap-2">
             <Button onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {})}>
               <Copy size={16} /> {copied ? "Copied" : "Copy the code"}

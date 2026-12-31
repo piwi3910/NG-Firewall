@@ -21,8 +21,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/anthropics/anthropic-sdk-go/v2"
-
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
@@ -47,6 +45,8 @@ var (
 	ErrBusy = errors.New("the assistant is still working. Wait for its answer")
 	// ErrApplied is returned for a proposal that somebody applied already.
 	ErrApplied = errors.New("this was applied already")
+	// ErrNoService is returned when the draft has no address of a service.
+	ErrNoService = errors.New("enter the address of the service first, and save it to the draft")
 	// ErrSpent is returned when the tokens of the day are used up.
 	ErrSpent = errors.New("the assistant used its tokens for today. Raise the daily limit, or wait until tomorrow")
 )
@@ -74,7 +74,8 @@ type conversation struct {
 	entries   []api.ConversationEntry
 	proposals []*proposal
 	model     string // stays the same, as does everything already said
-	history   []anthropic.BetaMessageParam
+	screen    string // what was sent of it last
+	history   []message
 	cancel    context.CancelFunc
 }
 
@@ -207,7 +208,7 @@ func (m *Manager) regular() {
 	m.kept.LastCheck = time.Now()
 	m.save()
 	m.mu.Unlock()
-	_, err := m.start(Checker, "Regular check", checkQuestion, func(c api.ConversationInfo, err error) {
+	_, err := m.start(Checker, "Regular check", checkQuestion, nil, func(c api.ConversationInfo, err error) {
 		if err != nil {
 			events.Publish("assistant", "check", "The regular check by the assistant did not finish. Open the assistant to see why.")
 		} else if c.Problems > 0 {
@@ -256,7 +257,7 @@ func (m *Manager) Status() api.AssistantStatus {
 		set = model.Assistant(model.Config{})
 	}
 	out := api.AssistantStatus{
-		Enabled: model.Bool(set.Enabled), Model: *set.Model,
+		Enabled: model.Bool(set.Enabled), Model: *set.Model, WithoutLogs: model.Bool(set.WithoutLogs),
 		TokensToday: m.spent(), DailyTokens: *set.DailyTokens, Conversations: []api.ConversationInfo{},
 	}
 	if !m.kept.LastCheck.IsZero() {
@@ -320,20 +321,20 @@ func (m *Manager) Delete(id string) error {
 }
 
 // Ask starts a conversation.
-func (m *Manager) Ask(user, text string) (api.Conversation, error) {
+func (m *Manager) Ask(user, text string, screen *api.Screen) (api.Conversation, error) {
 	title := strings.Join(strings.Fields(plain(text)), " ")
 	if r := []rune(title); len(r) > 80 {
 		title = string(r[:79]) + "…"
 	}
-	return m.start(user, title, text, nil)
+	return m.start(user, title, text, screen, nil)
 }
 
 // Check starts a conversation that looks for problems.
 func (m *Manager) Check(user string) (api.Conversation, error) {
-	return m.start(user, "Check of the firewall", checkQuestion, nil)
+	return m.start(user, "Check of the firewall", checkQuestion, nil, nil)
 }
 
-func (m *Manager) start(user, title, text string, done func(api.ConversationInfo, error)) (api.Conversation, error) {
+func (m *Manager) start(user, title, text string, screen *api.Screen, done func(api.ConversationInfo, error)) (api.Conversation, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.ready(); err != nil {
@@ -350,12 +351,12 @@ func (m *Manager) start(user, title, text string, done func(api.ConversationInfo
 		m.all = slices.Delete(m.all, i, i+1)
 	}
 	m.all = append(m.all, c)
-	m.turn(c, text, done)
+	m.turn(c, text, screen, done)
 	return c.view(), nil
 }
 
 // Continue asks something more in a conversation.
-func (m *Manager) Continue(id, text string) (api.Conversation, error) {
+func (m *Manager) Continue(id, text string, screen *api.Screen) (api.Conversation, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c := m.find(id)
@@ -368,7 +369,7 @@ func (m *Manager) Continue(id, text string) (api.Conversation, error) {
 	if err := m.ready(); err != nil {
 		return api.Conversation{}, err
 	}
-	m.turn(c, text, nil)
+	m.turn(c, text, screen, nil)
 	return c.view(), nil
 }
 
@@ -394,22 +395,26 @@ func (m *Manager) ready() error {
 
 // turn sends text and works on the answer in the background. The caller holds
 // mu.
-func (m *Manager) turn(c *conversation, text string, done func(api.ConversationInfo, error)) {
+func (m *Manager) turn(c *conversation, text string, screen *api.Screen, done func(api.ConversationInfo, error)) {
 	ctx, cancel := context.WithCancel(m.ctx)
 	c.cancel, c.info.Busy = cancel, true
 	shown := text
 	if text == checkQuestion {
 		shown = "Look for problems in the configuration and the logs."
 	}
-	c.add(api.ConversationEntryKindQuestion, shown)
+	e := c.add(api.ConversationEntryKindQuestion, shown)
 	set := m.set
+	if screen != nil {
+		e.Screen = model.Ptr(plain(screen.Title))
+		text += c.look(*screen, model.Bool(set.WithoutLogs))
+	}
 	go func() {
 		defer cancel()
 		err := m.answer(ctx, c, set, text)
 		m.mu.Lock()
 		if err != nil && ctx.Err() == nil {
-			slog.Warn("the assistant stopped", "error", err)
-			c.add(api.ConversationEntryKindError, explain(err))
+			slog.Warn("the assistant stopped", "error", m.cleaner().clean(err.Error()))
+			c.add(api.ConversationEntryKindError, m.explain(err))
 		}
 		c.info.Busy = false
 		info := c.describe()
@@ -418,6 +423,23 @@ func (m *Manager) turn(c *conversation, text string, done func(api.ConversationI
 			done(info, err)
 		}
 	}()
+}
+
+// look describes the page that somebody has open. Names of devices and log lines
+// on it come from outsiders, so it is wrapped as data. The caller holds mu.
+func (c *conversation) look(s api.Screen, withoutLogs bool) string {
+	if withoutLogs {
+		s.Text = nil // many pages show parts of the logs
+	}
+	v, err := data(s)
+	if err != nil {
+		return ""
+	}
+	if v == c.screen {
+		return "\n\nThe page that is open is the same as before."
+	}
+	c.screen = v
+	return "\n\nThe page that is open:\n" + v
 }
 
 // add notes something in a conversation. The caller holds mu.

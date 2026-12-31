@@ -135,7 +135,7 @@ func (c *CLI) showAssistant(ctx context.Context, which string) error {
 		return nil
 	}
 	if !s.Enabled {
-		fmt.Fprintln(c.Out, "The assistant is off. Set assistant api-key and assistant enabled to use it")
+		fmt.Fprintln(c.Out, "The assistant is off. To use it: set assistant enabled url <address> api-key <key> model <name>")
 		return nil
 	}
 	fmt.Fprintf(c.Out, "Model %s, %d of %d tokens used today\n", s.Model, s.TokensToday, s.DailyTokens)

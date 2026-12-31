@@ -140,7 +140,7 @@ function Create({ config, onPrint, onClose }: { config: Config; onPrint: (v: Vou
       <Dialog title="New vouchers" onClose={onClose}>
         <ul className="space-y-1 font-mono text-lg">
           {add.data.map((v) => (
-            <li key={v.code}>{v.code}</li>
+            <li key={v.code} data-private>{v.code}</li>
           ))}
         </ul>
         <div className="mt-6 flex justify-end gap-2">
@@ -206,7 +206,9 @@ function Vouchers() {
       <Table head={["Code", "State", "Time", "Devices", "Ends", "For", ""]} empty="No vouchers yet.">
         {list.data.map((v) => (
           <tr key={v.code}>
-            <Cell className="font-mono whitespace-nowrap">{v.code}</Cell>
+            <Cell className="font-mono whitespace-nowrap">
+              <span data-private>{v.code}</span>
+            </Cell>
             <Cell>
               <Tag tone={tones[v.state]}>{v.state}</Tag>
             </Cell>

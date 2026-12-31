@@ -92,7 +92,7 @@ func assistantStatus(err error) int {
 	switch {
 	case errors.Is(err, assistant.ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, assistant.ErrOff), errors.Is(err, assistant.ErrBusy), errors.Is(err, assistant.ErrApplied), errors.Is(err, assistant.ErrOutdated):
+	case errors.Is(err, assistant.ErrOff), errors.Is(err, assistant.ErrBusy), errors.Is(err, assistant.ErrApplied), errors.Is(err, assistant.ErrOutdated), errors.Is(err, assistant.ErrNoService):
 		return http.StatusConflict
 	case errors.Is(err, assistant.ErrSpent):
 		return http.StatusTooManyRequests
@@ -105,7 +105,15 @@ func question(q *api.Question) (string, error) {
 	if t == "" || len([]rune(t)) > 8000 {
 		return "", fail(http.StatusUnprocessableEntity, "Ask something in at most 8000 characters")
 	}
+	if s := q.Screen; s != nil && (len(s.Page) > 500 || len(s.Title) > 500 || len([]rune(model.Str(s.Text))) > 20000) {
+		return "", fail(http.StatusUnprocessableEntity, "The description of the page is too long")
+	}
 	return t, nil
+}
+
+func (s *Server) GetAssistantModels(ctx context.Context, _ api.GetAssistantModelsRequestObject) (api.GetAssistantModelsResponseObject, error) {
+	m, err := s.assistant.Models(ctx)
+	return api.GetAssistantModels200JSONResponse(m), err
 }
 
 func (s *Server) GetAssistant(context.Context, api.GetAssistantRequestObject) (api.GetAssistantResponseObject, error) {
@@ -117,7 +125,7 @@ func (s *Server) AskAssistant(ctx context.Context, r api.AskAssistantRequestObje
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.assistant.Ask(from(ctx).Name, t)
+	c, err := s.assistant.Ask(from(ctx).Name, t, r.Body.Screen)
 	return api.AskAssistant200JSONResponse(c), err
 }
 
@@ -136,7 +144,7 @@ func (s *Server) ContinueConversation(_ context.Context, r api.ContinueConversat
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.assistant.Continue(r.Id, t)
+	c, err := s.assistant.Continue(r.Id, t, r.Body.Screen)
 	return api.ContinueConversation200JSONResponse(c), err
 }
 

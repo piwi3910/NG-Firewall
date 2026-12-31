@@ -1,26 +1,47 @@
 # Assistant
 
 An outside language model can explain the firewall, look for problems in the
-configuration and the logs, and propose fixes. It is off until you turn it on.
-It needs a key for the Claude API, which you pay for:
+configuration and the logs, and propose fixes. You can ask it on every page of the
+web interface about what is on your screen. It is off until you turn it on.
+
+It works with any service or program that is compatible with OpenAI: it must speak
+the Chat Completions API, with a model that can call functions. That can be a
+service on the internet, a gateway of your company, or a program such as Ollama on
+your own network, so that nothing leaves the house.
 
 === "Web interface"
 
-    1. **Assistant › Assistant settings**: choose **On** and enter the key. **Save to draft** and commit.
-    2. **Assistant › Assistant**: ask, or choose **Check the firewall**. **Review and apply** shows what a proposal changes.
+    1. **Firewall itself › Assistant**: enter the address of the service, such as `https://api.openai.com/v1`, and its key. **Save to draft**.
+    2. **Show its models** tests the address and the key. Choose a model.
+    3. Choose **On** and commit.
 
-    ![The settings of the assistant](images/gui/assistant/assistant-settings.png)
+    ![The settings of the assistant](images/gui/assistant/assistant.png)
 
 === "Command line"
 
     ```
-    fw# set assistant enabled api-key <key>
+    fw# set assistant enabled url https://api.openai.com/v1 api-key <key> model example-model
     fw# commit
     fw> assistant check
     fw> assistant ask "Why can the TV not reach the NAS?"
     fw> assistant apply 1
     fw> confirm
     ```
+
+## Ask about what you see
+
+**Assistant** at the top of every page opens the chat on the right. It stays open
+while you go to other pages. In a dialog, the button with the stars next to **Close**
+does the same, so you can ask about a policy while you edit it.
+
+![The assistant next to the policies](images/gui/assistant/_panel.png)
+
+With **Include this screen**, your question comes with the name of the page and
+what it shows, also in the dialog that is open. Turn it off for a question that
+has nothing to do with it. **Check the whole firewall** looks for problems
+everywhere. **Review and apply** shows what a proposed fix changes.
+
+## What it can do and what it gets
 
 - **It only reads.** A fix is a proposal until an administrator applies it. The
   list of changes and the warnings come from the firewall, not from the model, and
@@ -31,13 +52,22 @@ It needs a key for the Claude API, which you pay for:
   about users, groups, devices, sign-in, secrets, webhooks, decryption, containers,
   telemetry, the SSH bastion, central management or the assistant itself is refused. A
   misled model can still propose something unwise, so read the changes.
-- **What leaves the firewall:** your questions and the parts of the configuration,
+- **What the service gets:** your questions, the text of the page, and the parts of the configuration,
   status and logs that it asks for, each listed in the conversation. That includes
   addresses and names. Stored passwords and keys are replaced first, and so is what
-  looks like one in a log. `without-logs` keeps the logs and the audit record here.
+  looks like one in a log. Password fields, and keys and codes that a page shows only
+  once, are left out. `without-logs` keeps the logs, the audit record and the text of
+  pages here. The service then only gets the name of the page.
+- **The address** needs `https://`. `http://` works only with an IP address on your
+  own network, such as `http://192.168.1.20:11434/v1`. The key and the questions then
+  cross that network unencrypted.
 - `check-hours 24` looks for problems every day and reports an event when it finds
   some. `daily-tokens` limits the cost.
 
 Only administrators can use it. Conversations are kept in memory and are gone
-after a restart. It works with one Claude model at a time, `claude-opus-5-6` unless
-you set another.
+after a restart.
+
+Before, it worked only with the Claude API. Those settings keep working: a key of
+Anthropic without an address gets `https://api.anthropic.com/v1`, the
+OpenAI-compatible address of that service. If you had entered an address of your own,
+enter the OpenAI-compatible one of that gateway.

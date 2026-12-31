@@ -14,19 +14,20 @@ func TestOnlyAdministratorsUseTheAssistant(t *testing.T) {
 	m.Attach(s.engine)
 	s.UseAssistant(m)
 	for _, r := range []struct{ method, path, body string }{
-		{"GET", "/assistant", ""}, {"POST", "/assistant/check", ""}, {"POST", "/assistant/conversations", `{"text":"hi"}`},
+		{"GET", "/assistant", ""}, {"GET", "/assistant/models", ""}, {"POST", "/assistant/check", ""}, {"POST", "/assistant/conversations", `{"text":"hi"}`},
 		{"GET", "/assistant/conversations/x", ""}, {"POST", "/assistant/conversations/x", `{"text":"hi"}`}, {"DELETE", "/assistant/conversations/x", ""},
 		{"POST", "/assistant/conversations/x/proposals/1/apply", `{}`},
 	} {
 		net.do(r.method, r.path, "", r.body, 401)
 	}
-	for _, op := range []string{"GetAssistant", "AskAssistant", "CheckWithAssistant", "GetConversation", "ContinueConversation", "DeleteConversation", "ApplyProposal"} {
+	for _, op := range []string{"GetAssistant", "GetAssistantModels", "AskAssistant", "CheckWithAssistant", "GetConversation", "ContinueConversation", "DeleteConversation", "ApplyProposal"} {
 		if needs[op] != model.Manage {
 			t.Errorf("%s does not need an administrator", op)
 		}
 	}
 	local.do("GET", "/assistant", "", "", 200)
 	local.do("POST", "/assistant/conversations", "", `{"text":"hi"}`, 409) // it is off
+	local.do("GET", "/assistant/models", "", "", 409)                      // no address
 	local.do("GET", "/assistant/conversations/x", "", "", 404)
 	local.do("POST", "/assistant/conversations/x/proposals/1/apply", "", `{"confirmMinutes":99}`, 422)
 }

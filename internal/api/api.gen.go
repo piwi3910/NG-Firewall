@@ -5582,7 +5582,7 @@ type ApplyRequest struct {
 // and proposes fixes. Parts of the configuration, status and logs go to that service. Passwords
 // and keys do not
 type Assistant struct {
-	// ApiKey Key for the Claude API
+	// ApiKey Key for the service. A program of your own may need none
 	ApiKey *string `json:"apiKey,omitempty"`
 
 	// CheckHours Look for problems by itself every so many hours. Empty means only when asked
@@ -5594,14 +5594,21 @@ type Assistant struct {
 	// Enabled Use the assistant
 	Enabled *bool `json:"enabled,omitempty"`
 
-	// Model Model to use. Empty means claude-opus-5-6
+	// Model Name of the model as the service calls it. It must be able to call functions
 	Model *string `json:"model,omitempty"`
 
-	// Url Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic
+	// Url Address of any service that speaks the Chat Completions API of OpenAI, such as https://api.openai.com/v1. A program on your own network can also have an address like http://192.168.1.20:11434/v1
 	Url *string `json:"url,omitempty"`
 
 	// WithoutLogs Never send log lines or the audit record
 	WithoutLogs *bool `json:"withoutLogs,omitempty"`
+}
+
+// AssistantModels defines model for AssistantModels.
+type AssistantModels struct {
+	// Error Why the service did not answer
+	Error  *string  `json:"error,omitempty"`
+	Models []string `json:"models"`
 }
 
 // AssistantStatus defines model for AssistantStatus.
@@ -5614,6 +5621,9 @@ type AssistantStatus struct {
 	LastCheck   *time.Time `json:"lastCheck,omitempty"`
 	Model       string     `json:"model"`
 	TokensToday int        `json:"tokensToday"`
+
+	// WithoutLogs Log lines stay here, and so does the text of pages
+	WithoutLogs bool `json:"withoutLogs"`
 }
 
 // AuditEntry defines model for AuditEntry.
@@ -6981,11 +6991,14 @@ type Conversation struct {
 // ConversationEntry defines model for ConversationEntry.
 type ConversationEntry struct {
 	// Kind step is something the assistant looked at, and so was sent to the outside service
-	Kind     ConversationEntryKind      `json:"kind"`
-	Proposal *Proposal                  `json:"proposal,omitempty"`
+	Kind     ConversationEntryKind `json:"kind"`
+	Proposal *Proposal             `json:"proposal,omitempty"`
+
+	// Screen The page that was open when it was asked
+	Screen   *string                    `json:"screen,omitempty"`
 	Severity *ConversationEntrySeverity `json:"severity,omitempty"`
 
-	// Text Plain text. For everything but question and error it comes from the outside service
+	// Text Plain text. For everything but question it comes from the outside service
 	Text string    `json:"text"`
 	Time time.Time `json:"time"`
 }
@@ -10371,7 +10384,9 @@ type QuarantinedDevice struct {
 
 // Question defines model for Question.
 type Question struct {
-	Text string `json:"text"`
+	// Screen What the user looks at while asking, so that the question can be about it
+	Screen *Screen `json:"screen,omitempty"`
+	Text   string  `json:"text"`
 }
 
 // Radius A server that access points and switches ask who may join the network. People join with
@@ -10799,6 +10814,18 @@ type Schedule struct {
 
 // ScheduleDays defines model for Schedule.Days.
 type ScheduleDays string
+
+// Screen What the user looks at while asking, so that the question can be about it
+type Screen struct {
+	// Page Address of the page in the web interface
+	Page string `json:"page"`
+
+	// Text What it shows. Not used when logs must stay on the firewall
+	Text *string `json:"text,omitempty"`
+
+	// Title Name of the page, and of the dialog that is open on it
+	Title string `json:"title"`
+}
 
 // Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 type Sdwan struct {
@@ -13536,6 +13563,13 @@ type ClientInterface interface {
 	// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
 	ApplyProposal(ctx context.Context, id string, number int, body ApplyProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAssistantModels Models of the service in the draft
+	//
+	// Asks the service with the address and key in the draft, so it also shows whether they work.
+	//
+	// Corresponds with GET /assistant/models (the `GetAssistantModels` operationId).
+	GetAssistantModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAudit Who did what, newest first
 	//
 	// For administrators. Covers sign-ins and every request that changes something.
@@ -15250,6 +15284,23 @@ func (c *Client) ApplyProposalWithBody(ctx context.Context, id string, number in
 // Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
 func (c *Client) ApplyProposal(ctx context.Context, id string, number int, body ApplyProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewApplyProposalRequest(c.Server, id, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAssistantModels Models of the service in the draft
+//
+// Asks the service with the address and key in the draft, so it also shows whether they work.
+//
+// Corresponds with GET /assistant/models (the `GetAssistantModels` operationId).
+func (c *Client) GetAssistantModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAssistantModelsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -19220,6 +19271,33 @@ func NewApplyProposalRequestWithBody(server string, id string, number int, conte
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetAssistantModelsRequest constructs an http.Request for the GetAssistantModels method
+func NewGetAssistantModelsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/assistant/models"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -25536,6 +25614,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /assistant/conversations/{id}/proposals/{number}/apply (the `ApplyProposal` operationId).
 	ApplyProposalWithResponse(ctx context.Context, id string, number int, body ApplyProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyProposalResponse, error)
 
+	// GetAssistantModelsWithResponse Models of the service in the draft
+	//
+	// Asks the service with the address and key in the draft, so it also shows whether they work.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /assistant/models (the `GetAssistantModels` operationId).
+	GetAssistantModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAssistantModelsResponse, error)
+
 	// GetAuditWithResponse Who did what, newest first
 	//
 	// For administrators. Covers sign-ins and every request that changes something.
@@ -27692,6 +27779,54 @@ func (r ApplyProposalResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ApplyProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAssistantModelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssistantModels
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAssistantModelsResponse) GetJSON200() *AssistantModels {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAssistantModelsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAssistantModelsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAssistantModelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAssistantModelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAssistantModelsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -35677,6 +35812,21 @@ func (c *ClientWithResponses) ApplyProposalWithResponse(ctx context.Context, id 
 	return ParseApplyProposalResponse(rsp)
 }
 
+// GetAssistantModelsWithResponse Models of the service in the draft
+//
+// Asks the service with the address and key in the draft, so it also shows whether they work.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /assistant/models (the `GetAssistantModels` operationId).
+func (c *ClientWithResponses) GetAssistantModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAssistantModelsResponse, error) {
+	rsp, err := c.GetAssistantModels(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAssistantModelsResponse(rsp)
+}
+
 // GetAuditWithResponse Who did what, newest first
 //
 // For administrators. Covers sign-ins and every request that changes something.
@@ -38988,6 +39138,39 @@ func ParseApplyProposalResponse(rsp *http.Response) (*ApplyProposalResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Version
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAssistantModelsResponse parses an HTTP response from a GetAssistantModelsWithResponse call
+func ParseGetAssistantModelsResponse(rsp *http.Response) (*GetAssistantModelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAssistantModelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssistantModels
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44446,6 +44629,9 @@ type ServerInterface interface {
 	// ApplyProposal Apply a fix that the assistant proposed
 	// (POST /assistant/conversations/{id}/proposals/{number}/apply)
 	ApplyProposal(w http.ResponseWriter, r *http.Request, id string, number int)
+	// GetAssistantModels Models of the service in the draft
+	// (GET /assistant/models)
+	GetAssistantModels(w http.ResponseWriter, r *http.Request)
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(w http.ResponseWriter, r *http.Request, params GetAuditParams)
@@ -45127,6 +45313,20 @@ func (siw *ServerInterfaceWrapper) ApplyProposal(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ApplyProposal(w, r, id, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAssistantModels operation middleware
+func (siw *ServerInterfaceWrapper) GetAssistantModels(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAssistantModels(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -48924,6 +49124,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/blocked", wrapper.BlockSender)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant", wrapper.GetAssistant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant/models", wrapper.GetAssistantModels)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations", wrapper.AskAssistant)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/check", wrapper.CheckWithAssistant)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/assistant/conversations/{id}", wrapper.DeleteConversation)
@@ -49237,6 +49438,44 @@ type ApplyProposaldefaultJSONResponse struct {
 }
 
 func (response ApplyProposaldefaultJSONResponse) VisitApplyProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssistantModelsRequestObject struct {
+}
+
+type GetAssistantModelsResponseObject interface {
+	VisitGetAssistantModelsResponse(w http.ResponseWriter) error
+}
+
+type GetAssistantModels200JSONResponse AssistantModels
+
+func (response GetAssistantModels200JSONResponse) VisitGetAssistantModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssistantModelsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAssistantModelsdefaultJSONResponse) VisitGetAssistantModelsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -55683,6 +55922,9 @@ type StrictServerInterface interface {
 	// ApplyProposal Apply a fix that the assistant proposed
 	// (POST /assistant/conversations/{id}/proposals/{number}/apply)
 	ApplyProposal(ctx context.Context, request ApplyProposalRequestObject) (ApplyProposalResponseObject, error)
+	// GetAssistantModels Models of the service in the draft
+	// (GET /assistant/models)
+	GetAssistantModels(ctx context.Context, request GetAssistantModelsRequestObject) (GetAssistantModelsResponseObject, error)
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(ctx context.Context, request GetAuditRequestObject) (GetAuditResponseObject, error)
@@ -56452,6 +56694,30 @@ func (sh *strictHandler) ApplyProposal(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApplyProposalResponseObject); ok {
 		if err := validResponse.VisitApplyProposalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAssistantModels operation middleware
+func (sh *strictHandler) GetAssistantModels(w http.ResponseWriter, r *http.Request) {
+	var request GetAssistantModelsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAssistantModels(ctx, request.(GetAssistantModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAssistantModels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAssistantModelsResponseObject); ok {
+		if err := validResponse.VisitGetAssistantModelsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

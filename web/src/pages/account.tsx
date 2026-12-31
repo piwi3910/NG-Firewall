@@ -67,7 +67,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
           <>
             <Notice tone="good">The second factor is on.</Notice>
             <p>Keep these codes in a safe place. Each works once if you lose the app. They are not shown again.</p>
-            <pre className="rounded-md bg-raised p-3">{recovery.join("\n")}</pre>
+            <pre data-private className="rounded-md bg-raised p-3">{recovery.join("\n")}</pre>
             <div className="flex justify-end">
               <Button look="main" onClick={() => (setRecovery(null), setSetup(null), setCode(""), onDone?.())}>
                 I have saved them
@@ -85,7 +85,7 @@ export function TwoFactor({ on, onDone }: { on: boolean; onDone?: () => void }) 
             <p>Scan this with an authenticator app, then enter the code it shows.</p>
             <img alt="QR code for an authenticator app" className="size-48 rounded-md" src={`data:image/svg+xml,${encodeURIComponent(renderSVG(setup.url, { border: 2 }))}`} />
             <p className="text-soft">
-              Or type this secret: <code className="break-all">{setup.secret}</code>
+              Or type this secret: <code data-private className="break-all">{setup.secret}</code>
             </p>
             {input}
             <div className="flex justify-end">
@@ -166,7 +166,7 @@ function Tokens({ user }: { user: string }) {
         {made && (
           <Notice tone="good">
             Copy the token now. It is not shown again.
-            <code className="mt-1 block break-all">{made}</code>
+            <code data-private className="mt-1 block break-all">{made}</code>
           </Notice>
         )}
         {fields.map((f) => (

@@ -164,6 +164,9 @@ that only serve a person at the keyboard are not welcome: see `packaging/files/h
 What is happening now, such as connected peers, is a `GET` below `/status`. It is
 never part of the configuration. Add a `show` command in `internal/cli`.
 
+The assistant gets the text of the page that is open. Put `data-private` on an
+element that shows a key, code or password, and it is left out.
+
 If the assistant should be able to look at it, add it to `UseAssistant` in
 `internal/server/assistant.go`. The assistant may only propose changes to the
 parts listed in `changeable` in `internal/assistant/propose.go`. Leave out what

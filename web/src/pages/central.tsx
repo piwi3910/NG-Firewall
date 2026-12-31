@@ -191,7 +191,7 @@ function Invite({ onClose, name: given = "" }: { onClose: () => void; name?: str
       {code ? (
         <div className="space-y-5">
           <p>On the other firewall, open Central management and paste this code, or type it in the command line as shown. It works once, until {when(invite.data?.expires ?? "")}.</p>
-          <p className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">central join {code}</p>
+          <p data-private className="rounded-md border border-line bg-panel p-3 font-mono text-sm break-all select-all">central join {code}</p>
           <div className="flex justify-end gap-2">
             {/* Browsers only allow copying on pages with a trusted certificate or not at all. The text can be selected. */}
             <Button onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {})}>
