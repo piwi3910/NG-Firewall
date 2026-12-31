@@ -40,7 +40,8 @@ console and with SSH, in zones with `ssh` access. They get the command line and
 nothing else: no shell, no files, no `scp` and no forwarding. Use the password, or a
 key added with `set user ann ssh-key`. The code of a second factor is asked after
 that. Only root gets a shell, on the console with its password and with SSH only with
-a key in `/root/.ssh/authorized_keys`. Names with other characters than letters,
+a key in `/root/.ssh/authorized_keys`. With a password, SSH refuses root
+and says so. Names with other characters than letters,
 digits, dash and underscore, and names that Linux itself uses, only work in the web
 interface. So do users who exist only at an outside service.
 

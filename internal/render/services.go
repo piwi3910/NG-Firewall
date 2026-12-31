@@ -216,14 +216,9 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		} else {
 			p("LLDP=no")
 		}
-		if i.Mode == api.InterfaceModeDhcp {
-			p("DHCP=yes\nIPv6AcceptRA=yes")
-		} else if asksPrefix(i) {
-			p("DHCP=ipv6\nIPv6AcceptRA=yes")
-		} else {
-			p("DHCP=no\nIPv6AcceptRA=no")
-		}
-		if i.Mode == api.InterfaceModeNone && i.Name != model.Str(model.Cluster(c).Link) || model.Tunnel(i.Type) {
+		learn, sections := learning(c, i)
+		b.WriteString(learn)
+		if model.IPv6Mode(i) == api.InterfaceIpv6ModeOff && i.Name != model.Str(model.Cluster(c).Link) || model.Tunnel(i.Type) {
 			p("LinkLocalAddressing=no")
 		} else {
 			p("LinkLocalAddressing=ipv6")
@@ -256,20 +251,7 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		for _, v := range vlansOn[i.Name] {
 			p("VLAN=%s", v)
 		}
-		if i.Mode == api.InterfaceModeDhcp {
-			// The firewall uses its own DNS and NTP settings.
-			p("\n[DHCPv4]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
-			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
-			b.WriteString(prefixRequest(i))
-			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
-		} else if asksPrefix(i) {
-			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
-			b.WriteString(prefixRequest(i))
-			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
-			if slices.ContainsFunc(c.Routes, func(r api.Route) bool { return r.Destination == "::/0" }) {
-				p("UseGateway=no")
-			}
-		}
+		b.WriteString(sections)
 		if from != "" {
 			// dnsmasq announces the network to the devices.
 			p("\n[DHCPPrefixDelegation]\nUplinkInterface=%s\nSubnetId=0x%x\nToken=static:::1\nAnnounce=no", from, prefixes[i.Name])
@@ -381,6 +363,10 @@ func pppoe(i api.Interface, c model.Config) string {
 	if i.Mtu != nil {
 		mtu = min(*i.Mtu, 1492)
 	}
+	ipv6 := "+ipv6"
+	if model.IPv6Mode(i) == api.InterfaceIpv6ModeOff {
+		ipv6 = "noipv6"
+	}
 	lines := []string{
 		"plugin pppoe.so",
 		"nic-" + model.Str(i.Parent),
@@ -391,7 +377,7 @@ func pppoe(i api.Interface, c model.Config) string {
 		"noauth",
 		"noipdefault",
 		"defaultroute",
-		"+ipv6",
+		ipv6,
 		fmt.Sprintf("mtu %d", mtu),
 		fmt.Sprintf("mru %d", mtu),
 		"noaccomp",
@@ -402,7 +388,7 @@ func pppoe(i api.Interface, c model.Config) string {
 		"lcp-echo-interval 10",
 		"lcp-echo-failure 3",
 	}
-	if i.RequestPrefix != nil {
+	if pppoeManaged(i) {
 		lines = append(lines, "defaultroute6")
 	}
 	return header + strings.Join(lines, "\n") + "\n"

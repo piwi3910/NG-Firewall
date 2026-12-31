@@ -61,9 +61,20 @@ func ForwardPorts(c Config, r api.DestinationNat) ([]string, error) {
 		}
 		return []string{fmt.Sprintf("%d-%d", from, to)}, nil
 	}
-	for _, s := range c.Services {
-		if s.Name != r.Port {
-			continue
+	services := withServices(c).Services
+	find := func(name string) (api.Service, bool) {
+		i := slices.IndexFunc(services, func(s api.Service) bool { return s.Name == name })
+		if i < 0 {
+			return api.Service{}, false
+		}
+		return services[i], true
+	}
+	if s, ok := find(r.Port); ok {
+		// Of a service with two protocols, such as dns, take the one of the port forward.
+		if s.Protocol == api.ServiceProtocolGroup {
+			if part, ok := find(s.Name + "-" + string(r.Protocol)); ok && slices.Contains(List(s.Members), part.Name) {
+				s = part
+			}
 		}
 		if string(s.Protocol) != string(r.Protocol) || len(List(s.Ports)) == 0 {
 			return nil, fmt.Errorf("%s is not a %s service with ports", r.Port, r.Protocol)
@@ -268,18 +279,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if strings.HasPrefix(i.Name, ClusterDevice) {
 			v.add(at("interfaces", i.Name), "Names that start with %s are for clusters. Choose another", ClusterDevice)
 		}
-		switch i.Mode {
-		case api.InterfaceModeStatic:
-			if len(List(i.Addresses)) == 0 && !DialsUp(i.Type) && Str(i.PrefixFrom) == "" {
-				v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
-			}
-		case api.InterfaceModeDhcp, api.InterfaceModeNone:
-			if len(List(i.Addresses)) > 0 {
-				v.add(p("addresses"), "Addresses need the mode static")
-			}
-		default:
-			v.add(p("mode"), "%q is not a mode", i.Mode)
-		}
+		v.addressing(i)
 		if i.Mtu != nil && (*i.Mtu < 1280 || *i.Mtu > 9216) {
 			v.add(p("mtu"), "The MTU must be between 1280 and 9216")
 		}
@@ -329,6 +329,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 					if mi.Mode != api.InterfaceModeNone {
 						v.add(p("members"), "Set the mode of %s to none. %s holds the address", m, i.Name)
+					} else if !Bare(mi) {
+						v.add(p("members"), "Turn IPv6 of %s off. %s holds the address", m, i.Name)
 					}
 				}
 			}
@@ -525,11 +527,11 @@ func (v *checker) services(svcs map[string]api.Service) {
 					v.add(p("ports"), "%v", err)
 				}
 			}
-		case api.ServiceProtocolIcmp, api.ServiceProtocolGroup:
+		case api.ServiceProtocolIcmp, api.ServiceProtocolEsp, api.ServiceProtocolAh, api.ServiceProtocolGre, api.ServiceProtocolGroup:
 			if len(List(s.Ports)) > 0 {
 				v.add(p("ports"), "Only tcp and udp services have ports")
 			}
-			if s.Protocol == api.ServiceProtocolIcmp {
+			if s.Protocol != api.ServiceProtocolGroup {
 				break
 			}
 			if len(List(s.Members)) == 0 {

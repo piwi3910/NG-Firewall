@@ -100,11 +100,12 @@ func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.Allo
 // Effective returns c as the features see it, with what the address plan says
 // filled in. Subnets and allocations become address objects, interfaces get the
 // addresses that they name, and DHCP and DNS learn about the planned devices.
+// The services that every firewall knows join those of c.
 // Names of address objects give way to their addresses where a feature needs those.
 // It leaves c alone, and the result can go through it again unchanged. The
 // configuration that is stored and shown never went through it.
 func Effective(c Config) Config {
-	c = withAddresses(c)
+	c = withServices(withAddresses(c))
 	if len(List(c.Subnets)) == 0 && len(List(c.Allocations)) == 0 {
 		return c
 	}

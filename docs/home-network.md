@@ -17,10 +17,10 @@ See [Changing the configuration](configuration.md).
 
 === "Web interface"
 
-    1. **Network › Interfaces**: edit the internet port `eth0` and set **Address** to **None**.
+    1. **Network › Interfaces**: edit the internet port `eth0`. Set **IPv4 address** to **None** and **IPv6 address** to **Off**.
     2. **Add interface** with the type **PPPoE** and the login of your provider. It is on `eth0`,
        or on the VLAN of the provider, as in the picture.
-    3. Edit `eth1` and choose `dsl` as **IPv6 network from**.
+    3. Edit `eth1` and choose `dsl` as **IPv6 network from**, below **Part of the provider's prefix**.
     4. **Network › Zones**: edit `outside` and replace `eth0` with `dsl`.
 
     ![The new PPPoE interface](images/gui/home-network/interfaces+dsl.png)
@@ -54,9 +54,9 @@ See [Changing the configuration](configuration.md).
 
 === "Web interface"
 
-    1. **Network › Interfaces**: edit `eth0`. Set **Address** to **Fixed**, enter the address, and empty the
-       IPv6 prefix.
-    2. Edit `eth1` and set **IPv6 network from** to **None**.
+    1. **Network › Interfaces**: edit `eth0`. Set **IPv4 address** to **Fixed** and enter the address. **IPv6 address** is a
+       choice of its own: **Off** without IPv6, or what your provider offers.
+    2. Without IPv6, edit `eth1` and set **IPv6 address** to **Link-local only**.
     3. **Network › Static routes**: choose **Add route** to `0.0.0.0/0` with the gateway of the provider.
 
     ![The internet port with a fixed address](images/gui/home-network/interfaces=eth0.png)

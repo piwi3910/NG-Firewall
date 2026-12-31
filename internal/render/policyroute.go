@@ -37,7 +37,8 @@ type path struct {
 	id     int // 1 to 127
 	iface  string
 	gw     netip.Addr // not valid for an interface that needs no gateway
-	dhcp   bool       // the gateway comes from the provider
+	dhcp   bool       // the IPv4 gateway comes from the provider
+	learns bool       // the IPv6 gateway comes from the provider
 	all    bool       // also replaces more specific routes
 	strict bool
 	vrf    string
@@ -82,7 +83,10 @@ func paths(c model.Config) []path {
 		have[p.key()] = true
 		p.vrf = vrfOf[p.iface]
 		for _, i := range c.Interfaces {
-			p.dhcp = p.dhcp || i.Name == p.iface && i.Mode == api.InterfaceModeDhcp
+			if i.Name == p.iface && !model.DialsUp(i.Type) {
+				p.dhcp = i.Mode == api.InterfaceModeDhcp
+				p.learns = model.LearnsIPv6(i) && (p.dhcp || model.SetsIPv6(i))
+			}
 		}
 		out = append(out, p)
 	}
@@ -141,15 +145,19 @@ func wayRoutes(c model.Config) map[string]string {
 			family = "ipv6"
 		}
 		switch {
-		case clustered && !w.dhcp && !dialled[w.iface]:
+		case clustered && !w.dhcp && (w.gw.IsValid() || !w.learns) && !dialled[w.iface]:
 			// The failover service places the others, see wayPlan.
 		case w.gw.Is4():
 			p("\n[Route]\nDestination=0.0.0.0/0\nGateway=%s\nTable=%d", w.gw, table)
 		case w.gw.Is6():
 			p("\n[Route]\nDestination=::/0\nGateway=%s\nTable=%d", w.gw, table)
-		case w.dhcp:
-			p("\n[Route]\nGateway=_dhcp4\nTable=%d", table)
-			p("\n[Route]\nGateway=_ipv6ra\nTable=%d", table)
+		case w.dhcp || w.learns:
+			if w.dhcp {
+				p("\n[Route]\nGateway=_dhcp4\nTable=%d", table)
+			}
+			if w.learns {
+				p("\n[Route]\nGateway=_ipv6ra\nTable=%d", table)
+			}
 		default:
 			p("\n[Route]\nDestination=0.0.0.0/0\nScope=link\nTable=%d", table)
 			if !mobile[w.iface] { // which carries IPv4 only
@@ -196,7 +204,7 @@ func wayPlan(c model.Config) []ClusterRoute {
 	var out []ClusterRoute
 	provider, mobile := map[string]bool{}, map[string]bool{}
 	for _, i := range c.Interfaces {
-		provider[i.Name] = i.Mode == api.InterfaceModeDhcp || model.DialsUp(i.Type)
+		provider[i.Name] = model.FromProvider(i)
 		mobile[i.Name] = i.Type == api.InterfaceTypeMobile
 	}
 	for _, w := range paths(c) {

@@ -44,6 +44,12 @@ export type Field = {
   show?: (item: Item) => boolean;
   /** In an Editor: the column it stands in. Columns are next to each other. */
   at?: string;
+  /** In an Editor: what the input starts with when the property has no value yet. */
+  start?: (item: Item) => unknown;
+  /** In an Editor: what else changes with a new value. */
+  then?: (value: unknown) => Item;
+  /** In an Editor: this list shows only these values of the property. Another field with the same key has the rest. */
+  part?: (value: string, config: Config) => boolean;
   /** In an Editor: rarely needed, so it is below "More settings". */
   more?: boolean;
   /** Inputs of each entry, for type items. */
@@ -359,7 +365,11 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   onClose: () => void;
   children?: ReactNode;
 }) {
-  const [item, setItem] = useState(() => flatten(initial, fields));
+  const [item, setItem] = useState(() => {
+    const flat = flatten(initial, fields);
+    for (const f of fields) if (f.start && flat[f.key] === undefined) flat[f.key] = f.start(flat);
+    return flat;
+  });
   // What the inputs hold now, also before the next render.
   const latest = useRef(item);
   const [error, setError] = useState("");
@@ -374,6 +384,9 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
     if (taken?.includes(key)) return setError(`${key} already exists`);
     // Leave out what the chosen type does not use.
     const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
+    // The same for the values of a list that has several inputs.
+    for (const f of fields.filter((f) => f.part && !shown.includes(f) && kept[f.key])) kept[f.key] = (kept[f.key] as string[]).filter((v) => !f.part!(v, config));
+    for (const f of shown) if (f.part && !given(kept[f.key])) delete kept[f.key];
     if (keyField) kept[keyField] = key;
     for (const f of shown) if (kept[f.key] === "" && (initial[f.key] === undefined || f.key.includes("."))) delete kept[f.key];
     setSaving(true);
@@ -386,15 +399,24 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
     }
   };
   const [expanded, setExpanded] = useState(() => fields.some((f) => f.more && given(item[f.key])));
-  const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []);
+  const valuesOf = (f: Field) => ((item[f.key] as string[] | undefined) ?? []).filter((v) => !f.part || f.part(v, config));
+  /** Whether a problem is about this input, when several have the same property. */
+  const about = (f: Field, message: string) => {
+    if (!f.part) return true;
+    const others = shown.filter((o) => o !== f && o.key === f.key);
+    const names = (o: Field) => message.includes(o.at ?? o.label) || valuesOf(o).some((v) => message.includes(v));
+    return names(f) || !others.some(names);
+  };
+  const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")]) && about(f, p.message)).map((p) => p.message) : []);
   const input = (f: Field) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
       <Input
         field={f}
-        item={item}
+        item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
         config={config}
         onChange={(v) => {
-          latest.current = { ...latest.current, [f.key]: v };
+          const rest = f.part ? ((latest.current[f.key] as string[] | undefined) ?? []).filter((x) => !f.part!(x, config)) : [];
+          latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...f.then?.(v) };
           setItem(latest.current);
         }}
         problems={problemsOf(f)}
