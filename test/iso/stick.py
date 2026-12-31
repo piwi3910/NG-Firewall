@@ -76,7 +76,7 @@ shutil.copy(args.iso, W("stick.img"))
 os.truncate(W("stick.img"), 64 * 10**9)
 
 # The question for the password comes after the answers on the stick were read.
-question = r"(?i)root password"
+question = r"Set up users and passwords"
 with VM("uefi", uefi=True) as vm:
     # An Enter that comes before the other keys starts the first entry, which is silent here.
     vm.wait("menu", "executed automatically in", 60)
