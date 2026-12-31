@@ -22,7 +22,7 @@ class VM:
         for f in (self.log, W("monitor")):
             if os.path.exists(f):
                 os.remove(f)
-        cmd = ["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-smp", "2", "-m", "3072", "-display", "none", "-nic", "none",
+        cmd = ["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-smp", "2", "-m", "3072", "-display", "none", "-nic", "user,model=e1000e,restrict=on", "-nic", "user,model=igb,restrict=on",
                "-drive", f"file={W('disk.qcow2')},if=none,id=disk", "-device", "nvme,drive=disk,serial=disk,bootindex=2",
                "-serial", "file:" + self.log, "-monitor", f"unix:{W('monitor')},server=on,wait=off", *extra]
         if SLOW == 1:
