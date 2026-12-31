@@ -3291,8 +3291,11 @@ type AppInfo struct {
 	Name     string `json:"name"`
 
 	// Own From the running configuration
-	Own   *bool  `json:"own,omitempty"`
-	Title string `json:"title"`
+	Own *bool `json:"own,omitempty"`
+
+	// PartOf Other categories and apps that stand for this one too
+	PartOf *[]string `json:"partOf,omitempty"`
+	Title  string    `json:"title"`
 }
 
 // AppSetting defines model for AppSetting.

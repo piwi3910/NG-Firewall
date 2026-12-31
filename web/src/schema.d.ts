@@ -2538,6 +2538,8 @@ export interface components {
             category: string;
             /** @description From the running configuration */
             own?: boolean;
+            /** @description Other categories and apps that stand for this one too */
+            partOf?: string[];
         };
         RadiusStatus: {
             enabled: boolean;

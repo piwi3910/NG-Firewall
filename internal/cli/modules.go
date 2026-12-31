@@ -11,6 +11,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // followEvery is how often to ask for new log entries.
@@ -55,7 +56,7 @@ func (c *CLI) showApps(ctx context.Context, search string) error {
 	c.table(func(w io.Writer) {
 		fmt.Fprintln(w, "CATEGORY\tAPP\tDESCRIPTION")
 		for _, a := range s.Apps {
-			if strings.Contains(strings.ToLower(a.Category+" "+a.Name+" "+a.Title), search) {
+			if strings.Contains(strings.ToLower(a.Category+" "+a.Name+" "+a.Title+" "+strings.Join(model.List(a.PartOf), " ")), search) {
 				fmt.Fprintf(w, "%s\t%s\t%s\n", or(&a.Category, "your own"), a.Name, a.Title)
 			}
 		}

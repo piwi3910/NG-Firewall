@@ -1,0 +1,16 @@
+# Asks DNS whether the domains that we typed ourselves exist, when they change.
+name: App domains
+on:
+  pull_request:
+    paths: [internal/apps/apps.txt, internal/apps/check.py, .github/workflows/app-domains.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domains:
+    concurrency: { group: "domains-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 internal/apps/check.py

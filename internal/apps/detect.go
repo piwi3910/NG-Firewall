@@ -11,6 +11,7 @@ const (
 	ICMP   = 1
 	TCP    = 6
 	UDP    = 17
+	GRE    = 47
 	ESP    = 50
 	AH     = 51
 	ICMPv6 = 58
@@ -91,6 +92,8 @@ func (f *Flow) Add(fromClient bool, seq uint32, data []byte) (Result, bool) {
 		return Result{App: "ping"}, true
 	case ESP, AH:
 		return Result{App: "ipsec"}, true
+	case GRE:
+		return Result{App: "gre"}, true
 	case TCP, UDP:
 	default:
 		return Result{App: Unknown}, true
@@ -110,15 +113,17 @@ func (f *Flow) Add(fromClient bool, seq uint32, data []byte) (Result, bool) {
 	default:
 		// The client decides. A greeting only helps to understand it.
 		if f.server == "" {
-			f.server = greeting(data)
+			f.server = greeting(f.port, data)
 		}
 		if f.server != "" && !f.client.started {
-			return Result{App: f.server}, true
+			r, ok = Result{App: f.server}, true
 		}
 	}
 	if ok {
 		if a, found := f.catalog.ByHost(r.Host); found {
 			r.App = a.Name
+		} else if f.catalog.own[r.App] {
+			r.App = Unknown // only its domains make an own app
 		}
 		return r, true
 	}
@@ -129,7 +134,7 @@ func (f *Flow) Add(fromClient bool, seq uint32, data []byte) (Result, bool) {
 }
 
 // greeting recognizes protocols where the server speaks first.
-func greeting(b []byte) string {
+func greeting(port uint16, b []byte) string {
 	switch {
 	case bytes.HasPrefix(b, []byte("SSH-")):
 		return "ssh"
@@ -146,13 +151,18 @@ func greeting(b []byte) string {
 	case isTelnet(b):
 		return "telnet"
 	}
-	return ""
+	return tcpServer(port, b)
 }
 
 func isTelnet(b []byte) bool { return len(b) >= 3 && b[0] == 0xff && b[1] >= 0xfb && b[1] <= 0xfe }
 
 // tlsPorts tell what encrypted connections without a known server name are.
-var tlsPorts = map[uint16]string{853: "dns-encrypted", 465: "smtp", 993: "imap", 995: "pop3", 990: "ftp", 5061: "sip", 5349: "stun", 8883: "mqtt", 1194: "openvpn"}
+var tlsPorts = map[uint16]string{853: "dns-encrypted", 465: "smtp", 993: "imap", 995: "pop3", 990: "ftp", 5061: "sip", 5349: "stun", 8883: "mqtt", 1194: "openvpn",
+	636: "ldap", 3269: "ldap", 563: "nntp", 2083: "radius", 4460: "ntp", 5671: "amqp", 5986: "winrm", 6514: "syslog", 6697: "irc", 64738: "mumble"}
+
+// alpn tells what encrypted connections are by the protocol they ask for.
+var alpn = map[string]string{"dot": "dns-encrypted", "imap": "imap", "pop3": "pop3", "ftp": "ftp", "mqtt": "mqtt", "x-amzn-mqtt-ca": "mqtt", "irc": "irc", "ntske/1": "ntp",
+	"postgresql": "postgresql", "tds/8.0": "mssql", "xmpp-client": "xmpp", "xmpp-server": "xmpp", "smb": "smb", "coap": "coap", "stun.turn": "stun", "stun.nat-discovery": "stun", "radius/1.1": "radius"}
 
 func (f *Flow) tcp() (Result, bool) {
 	b := f.client.data
@@ -167,11 +177,8 @@ func (f *Flow) tcp() (Result, bool) {
 		case HelloFound:
 			app := tlsPorts[f.port]
 			for _, p := range h.ALPN {
-				switch p {
-				case "dot":
-					app = "dns-encrypted"
-				case "imap", "pop3", "ftp", "mqtt":
-					app = p
+				if alpn[p] != "" {
+					app = alpn[p]
 				}
 			}
 			if app == "" {
@@ -190,7 +197,7 @@ func (f *Flow) tcp() (Result, bool) {
 		return is("ssh")
 	case has("\x13BitTorrent protocol"):
 		return is("bittorrent")
-	case len(b) >= 6 && b[0] == 3 && b[1] == 0 && b[5] == 0xe0:
+	case len(b) >= 6 && b[0] == 3 && b[1] == 0 && b[5] == 0xe0 && f.port != 102:
 		return is("rdp")
 	case len(b) >= 8 && b[0] == 0 && (b[4] == 0xff || b[4] == 0xfe) && string(b[5:8]) == "SMB":
 		return is("smb")
@@ -208,6 +215,9 @@ func (f *Flow) tcp() (Result, bool) {
 		return is("telnet")
 	case has("EHLO ") || has("HELO ") || has("LHLO "):
 		return is("smtp")
+	}
+	if app := tcpClient(f.port, b); app != "" {
+		return is(app)
 	}
 	if f.server != "" {
 		return is(f.server)
@@ -256,6 +266,9 @@ func text(b []byte) (r Result, ok, more bool) {
 		return Result{App: "bittorrent"}, true, false
 	}
 	r = Result{App: "web"}
+	if strings.HasPrefix(words[1%len(words)], "/wsman") {
+		r.App = "winrm"
+	}
 	if words[0] == "CONNECT" && len(words) > 1 {
 		r.Host = hostOnly(words[1])
 		return r, true, false
@@ -336,6 +349,9 @@ func (f *Flow) udp(fromClient bool, b []byte) (Result, bool) {
 	}
 	if r, ok, _ := text(b); ok && r.App == "sip" {
 		return r, true
+	}
+	if app := udpProtocol(f.port, b); fromClient && app != "" {
+		return is(app)
 	}
 	return Result{}, false
 }
