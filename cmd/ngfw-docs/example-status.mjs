@@ -61,6 +61,13 @@ export const status = {
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
     checked: ago(90),
   }),
+  "/status/drives": {
+    supported: true, state: "single",
+    drives: [
+      { name: "sda", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0001", state: "system" },
+      { name: "sdb", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0002", state: "free" },
+    ],
+  },
   "/status/alerts": () => [
     { time: ago(35), event: "link", message: "eth2 has no link" },
     { time: ago(2 * day), event: "commit", message: "admin committed version 12" },

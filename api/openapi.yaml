@@ -1355,6 +1355,53 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UpdateStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/drives:
+    get:
+      operationId: getDrives
+      tags: [status]
+      summary: The drives of the firewall, and whether they are mirrored
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DriveStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /drives/mirror:
+    post:
+      operationId: mirrorDrive
+      tags: [updates]
+      summary: Erase a drive and keep everything on it too
+      description: The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drive]
+              properties:
+                drive: { type: string, description: 'Name of the drive, such as sdb. Everything on it is erased' }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /drives/remove:
+    post:
+      operationId: removeDrive
+      tags: [updates]
+      summary: Take a drive out of the mirror and erase it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drive]
+              properties:
+                drive: { type: string, description: 'Name of the drive, or missing for those that are gone' }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
   /updates/file:
     put:
       operationId: uploadUpdate
@@ -3010,6 +3057,42 @@ components:
           type: string
           enum: [running, trial, ready, previous, failed]
           description: 'Running now, running on trial, installed but not used yet, the one from before, or one that did not work'
+    Drive:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string, description: 'Such as sda, or missing' }
+        size: { type: integer, format: int64, description: Bytes }
+        model: { type: string }
+        serial: { type: string }
+        state:
+          type: string
+          enum: [system, good, rebuilding, failed, missing, free, unusable]
+          description: system is the only drive in use, good has everything, and free can be used for a mirror
+        reason: { type: string, description: Why it cannot be used }
+        used: { type: boolean, description: There is something on this free drive }
+        percent: { type: integer, description: How much of a rebuilding drive is up to date }
+    DriveStatus:
+      type: object
+      required: [supported, state, drives]
+      properties:
+        supported: { type: boolean, description: This firewall can mirror its drives }
+        reason: { type: string, description: Why it cannot }
+        state:
+          type: string
+          enum: [single, preparing, mirrored, rebuilding, degraded]
+          description: In the state degraded, a drive failed or is missing
+        drives:
+          type: array
+          items: { $ref: '#/components/schemas/Drive' }
+        job:
+          type: object
+          required: [step, percent]
+          properties:
+            step: { type: string, enum: [copying, restarting, moving-data, adding, removing] }
+            percent: { type: integer }
+            error: { type: string, description: The work ended with this error }
+        undone: { type: string, description: Why the firewall returned to its first drive }
     UpdateStatus:
       type: object
       required: [supported, systems]

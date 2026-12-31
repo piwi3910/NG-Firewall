@@ -1474,6 +1474,93 @@ func (e DnsRewriteType) Valid() bool {
 	}
 }
 
+// Defines values for DriveState.
+const (
+	DriveStateFailed     DriveState = "failed"
+	DriveStateFree       DriveState = "free"
+	DriveStateGood       DriveState = "good"
+	DriveStateMissing    DriveState = "missing"
+	DriveStateRebuilding DriveState = "rebuilding"
+	DriveStateSystem     DriveState = "system"
+	DriveStateUnusable   DriveState = "unusable"
+)
+
+// Valid indicates whether the value is a known member of the DriveState enum.
+func (e DriveState) Valid() bool {
+	switch e {
+	case DriveStateFailed:
+		return true
+	case DriveStateFree:
+		return true
+	case DriveStateGood:
+		return true
+	case DriveStateMissing:
+		return true
+	case DriveStateRebuilding:
+		return true
+	case DriveStateSystem:
+		return true
+	case DriveStateUnusable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveStatusJobStep.
+const (
+	DriveStatusJobStepAdding     DriveStatusJobStep = "adding"
+	DriveStatusJobStepCopying    DriveStatusJobStep = "copying"
+	DriveStatusJobStepMovingData DriveStatusJobStep = "moving-data"
+	DriveStatusJobStepRemoving   DriveStatusJobStep = "removing"
+	DriveStatusJobStepRestarting DriveStatusJobStep = "restarting"
+)
+
+// Valid indicates whether the value is a known member of the DriveStatusJobStep enum.
+func (e DriveStatusJobStep) Valid() bool {
+	switch e {
+	case DriveStatusJobStepAdding:
+		return true
+	case DriveStatusJobStepCopying:
+		return true
+	case DriveStatusJobStepMovingData:
+		return true
+	case DriveStatusJobStepRemoving:
+		return true
+	case DriveStatusJobStepRestarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveStatusState.
+const (
+	DriveStatusStateDegraded   DriveStatusState = "degraded"
+	DriveStatusStateMirrored   DriveStatusState = "mirrored"
+	DriveStatusStatePreparing  DriveStatusState = "preparing"
+	DriveStatusStateRebuilding DriveStatusState = "rebuilding"
+	DriveStatusStateSingle     DriveStatusState = "single"
+)
+
+// Valid indicates whether the value is a known member of the DriveStatusState enum.
+func (e DriveStatusState) Valid() bool {
+	switch e {
+	case DriveStatusStateDegraded:
+		return true
+	case DriveStatusStateMirrored:
+		return true
+	case DriveStatusStatePreparing:
+		return true
+	case DriveStatusStateRebuilding:
+		return true
+	case DriveStatusStateSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Dscp.
 const (
 	DscpAf11 Dscp = "af11"
@@ -4877,6 +4964,62 @@ type DraftUpdate struct {
 	Revision int    `json:"revision"`
 }
 
+// Drive defines model for Drive.
+type Drive struct {
+	Model *string `json:"model,omitempty"`
+
+	// Name Such as sda, or missing
+	Name string `json:"name"`
+
+	// Percent How much of a rebuilding drive is up to date
+	Percent *int `json:"percent,omitempty"`
+
+	// Reason Why it cannot be used
+	Reason *string `json:"reason,omitempty"`
+	Serial *string `json:"serial,omitempty"`
+
+	// Size Bytes
+	Size *int64 `json:"size,omitempty"`
+
+	// State system is the only drive in use, good has everything, and free can be used for a mirror
+	State DriveState `json:"state"`
+
+	// Used There is something on this free drive
+	Used *bool `json:"used,omitempty"`
+}
+
+// DriveState system is the only drive in use, good has everything, and free can be used for a mirror
+type DriveState string
+
+// DriveStatus defines model for DriveStatus.
+type DriveStatus struct {
+	Drives []Drive `json:"drives"`
+	Job    *struct {
+		// Error The work ended with this error
+		Error   *string            `json:"error,omitempty"`
+		Percent int                `json:"percent"`
+		Step    DriveStatusJobStep `json:"step"`
+	} `json:"job,omitempty"`
+
+	// Reason Why it cannot
+	Reason *string `json:"reason,omitempty"`
+
+	// State In the state degraded, a drive failed or is missing
+	State DriveStatusState `json:"state"`
+
+	// Supported This firewall can mirror its drives
+	Supported bool `json:"supported"`
+
+	// Undone Why the firewall returned to its first drive
+	Undone *string `json:"undone,omitempty"`
+}
+
+// DriveStatusJobStep defines model for DriveStatus.Job.Step.
+type DriveStatusJobStep string
+
+// DriveStatusState In the state degraded, a drive failed or is missing
+type DriveStatusState string
+
 // Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
 type Dscp string
 
@@ -8234,6 +8377,18 @@ type GetReferencesParams struct {
 // DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
 type DownloadDecryptionAuthorityParamsFormat string
 
+// MirrorDriveJSONBody defines body for MirrorDrive for application/json ContentType.
+type MirrorDriveJSONBody struct {
+	// Drive Name of the drive, such as sdb. Everything on it is erased
+	Drive string `json:"drive"`
+}
+
+// RemoveDriveJSONBody defines body for RemoveDrive for application/json ContentType.
+type RemoveDriveJSONBody struct {
+	// Drive Name of the drive, or missing for those that are gone
+	Drive string `json:"drive"`
+}
+
 // GetEventsParams defines parameters for GetEvents.
 type GetEventsParams struct {
 	// Kind Only events of this kind
@@ -8368,6 +8523,12 @@ type RenameEntryJSONRequestBody = RenameRequest
 
 // InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
 type InstallContainerAppJSONRequestBody = InstallRequest
+
+// MirrorDriveJSONRequestBody defines body for MirrorDrive for application/json ContentType.
+type MirrorDriveJSONRequestBody MirrorDriveJSONBody
+
+// RemoveDriveJSONRequestBody defines body for RemoveDrive for application/json ContentType.
+type RemoveDriveJSONRequestBody RemoveDriveJSONBody
 
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
@@ -8927,6 +9088,38 @@ type ClientInterface interface {
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MirrorDriveWithBody Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MirrorDrive Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDrive(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDriveWithBody Take a drive out of the mirror and erase it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDrive Take a drive out of the mirror and erase it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
@@ -9210,6 +9403,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	//
+	// Corresponds with GET /status/drives (the `GetDrives` operationId).
+	GetDrives(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDynamicDns Last update of each dynamic DNS name
 	//
@@ -10633,6 +10831,78 @@ func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format Downloa
 	return c.Client.Do(req)
 }
 
+// MirrorDriveWithBody Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *Client) MirrorDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMirrorDriveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MirrorDrive Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *Client) MirrorDrive(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMirrorDriveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveDriveWithBody Take a drive out of the mirror and erase it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *Client) RemoveDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDriveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveDrive Take a drive out of the mirror and erase it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *Client) RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDriveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Corresponds with GET /events (the `GetEvents` operationId).
@@ -11357,6 +11627,21 @@ func (c *Client) GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDnsFilterStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDrives The drives of the firewall, and whether they are mirrored
+//
+// Corresponds with GET /status/drives (the `GetDrives` operationId).
+func (c *Client) GetDrives(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDrivesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -13860,6 +14145,86 @@ func NewDownloadDecryptionAuthorityRequest(server string, format DownloadDecrypt
 	return req, nil
 }
 
+// NewMirrorDriveRequest calls the generic MirrorDrive builder with application/json body
+func NewMirrorDriveRequest(server string, body MirrorDriveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMirrorDriveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMirrorDriveRequestWithBody constructs an http.Request for the MirrorDrive method, with any body, and a specified content type
+func NewMirrorDriveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/drives/mirror"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveDriveRequest calls the generic RemoveDrive builder with application/json body
+func NewRemoveDriveRequest(server string, body RemoveDriveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRemoveDriveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRemoveDriveRequestWithBody constructs an http.Request for the RemoveDrive method, with any body, and a specified content type
+func NewRemoveDriveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/drives/remove"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetEventsRequest constructs an http.Request for the GetEvents method
 func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request, error) {
 	var err error
@@ -15210,6 +15575,33 @@ func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/dns-filter"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDrivesRequest constructs an http.Request for the GetDrives method
+func NewGetDrivesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/drives"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -17431,6 +17823,38 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthorityWithResponse(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadDecryptionAuthorityResponse, error)
 
+	// MirrorDriveWithBodyWithResponse Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error)
+
+	// MirrorDriveWithResponse Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithResponse(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error)
+
+	// RemoveDriveWithBodyWithResponse Take a drive out of the mirror and erase it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
+
+	// RemoveDriveWithResponse Take a drive out of the mirror and erase it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
+
 	// GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -17784,6 +18208,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
+
+	// GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/drives (the `GetDrives` operationId).
+	GetDrivesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDrivesResponse, error)
 
 	// GetDynamicDnsWithResponse Last update of each dynamic DNS name
 	//
@@ -20113,6 +20544,88 @@ func (r DownloadDecryptionAuthorityResponse) ContentType() string {
 	return ""
 }
 
+type MirrorDriveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MirrorDriveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MirrorDriveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MirrorDriveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MirrorDriveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MirrorDriveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveDriveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveDriveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveDriveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveDriveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveDriveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveDriveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21922,6 +22435,54 @@ func (r GetDnsFilterStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDnsFilterStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDrivesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DriveStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDrivesResponse) GetJSON200() *DriveStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDrivesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDrivesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDrivesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDrivesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDrivesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25002,6 +25563,62 @@ func (c *ClientWithResponses) DownloadDecryptionAuthorityWithResponse(ctx contex
 	return ParseDownloadDecryptionAuthorityResponse(rsp)
 }
 
+// MirrorDriveWithBodyWithResponse Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *ClientWithResponses) MirrorDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error) {
+	rsp, err := c.MirrorDriveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMirrorDriveResponse(rsp)
+}
+
+// MirrorDriveWithResponse Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *ClientWithResponses) MirrorDriveWithResponse(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error) {
+	rsp, err := c.MirrorDrive(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMirrorDriveResponse(rsp)
+}
+
+// RemoveDriveWithBodyWithResponse Take a drive out of the mirror and erase it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *ClientWithResponses) RemoveDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error) {
+	rsp, err := c.RemoveDriveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDriveResponse(rsp)
+}
+
+// RemoveDriveWithResponse Take a drive out of the mirror and erase it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *ClientWithResponses) RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error) {
+	rsp, err := c.RemoveDrive(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDriveResponse(rsp)
+}
+
 // GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25624,6 +26241,19 @@ func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetDnsFilterStatusResponse(rsp)
+}
+
+// GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/drives (the `GetDrives` operationId).
+func (c *ClientWithResponses) GetDrivesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDrivesResponse, error) {
+	rsp, err := c.GetDrives(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDrivesResponse(rsp)
 }
 
 // GetDynamicDnsWithResponse Last update of each dynamic DNS name
@@ -27770,6 +28400,64 @@ func ParseDownloadDecryptionAuthorityResponse(rsp *http.Response) (*DownloadDecr
 	return response, nil
 }
 
+// ParseMirrorDriveResponse parses an HTTP response from a MirrorDriveWithResponse call
+func ParseMirrorDriveResponse(rsp *http.Response) (*MirrorDriveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MirrorDriveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveDriveResponse parses an HTTP response from a RemoveDriveWithResponse call
+func ParseRemoveDriveResponse(rsp *http.Response) (*RemoveDriveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveDriveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetEventsResponse parses an HTTP response from a GetEventsWithResponse call
 func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -29010,6 +29698,39 @@ func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DnsFilterStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDrivesResponse parses an HTTP response from a GetDrivesWithResponse call
+func ParseGetDrivesResponse(rsp *http.Response) (*GetDrivesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDrivesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DriveStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -30709,6 +31430,12 @@ type ServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat)
+	// MirrorDrive Erase a drive and keep everything on it too
+	// (POST /drives/mirror)
+	MirrorDrive(w http.ResponseWriter, r *http.Request)
+	// RemoveDrive Take a drive out of the mirror and erase it
+	// (POST /drives/remove)
+	RemoveDrive(w http.ResponseWriter, r *http.Request)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
@@ -30829,6 +31556,9 @@ type ServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	// (GET /status/drives)
+	GetDrives(w http.ResponseWriter, r *http.Request)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(w http.ResponseWriter, r *http.Request)
@@ -31752,6 +32482,34 @@ func (siw *ServerInterfaceWrapper) DownloadDecryptionAuthority(w http.ResponseWr
 	handler.ServeHTTP(w, r)
 }
 
+// MirrorDrive operation middleware
+func (siw *ServerInterfaceWrapper) MirrorDrive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MirrorDrive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveDrive operation middleware
+func (siw *ServerInterfaceWrapper) RemoveDrive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveDrive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEvents operation middleware
 func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Request) {
 
@@ -32576,6 +33334,20 @@ func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDnsFilterStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDrives operation middleware
+func (siw *ServerInterfaceWrapper) GetDrives(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrives(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33702,6 +34474,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/drives", wrapper.GetDrives)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/mirror", wrapper.MirrorDrive)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/remove", wrapper.RemoveDrive)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/updates/file", wrapper.UploadUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
@@ -35290,6 +36065,72 @@ func (response DownloadDecryptionAuthoritydefaultJSONResponse) VisitDownloadDecr
 	return err
 }
 
+type MirrorDriveRequestObject struct {
+	Body *MirrorDriveJSONRequestBody
+}
+
+type MirrorDriveResponseObject interface {
+	VisitMirrorDriveResponse(w http.ResponseWriter) error
+}
+
+type MirrorDrive202Response struct {
+}
+
+func (response MirrorDrive202Response) VisitMirrorDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type MirrorDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response MirrorDrivedefaultJSONResponse) VisitMirrorDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveDriveRequestObject struct {
+	Body *RemoveDriveJSONRequestBody
+}
+
+type RemoveDriveResponseObject interface {
+	VisitRemoveDriveResponse(w http.ResponseWriter) error
+}
+
+type RemoveDrive202Response struct {
+}
+
+func (response RemoveDrive202Response) VisitRemoveDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type RemoveDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveDrivedefaultJSONResponse) VisitRemoveDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEventsRequestObject struct {
 	Params GetEventsParams
 }
@@ -36752,6 +37593,44 @@ type GetDnsFilterStatusdefaultJSONResponse struct {
 }
 
 func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDrivesRequestObject struct {
+}
+
+type GetDrivesResponseObject interface {
+	VisitGetDrivesResponse(w http.ResponseWriter) error
+}
+
+type GetDrives200JSONResponse DriveStatus
+
+func (response GetDrives200JSONResponse) VisitGetDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDrivesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDrivesdefaultJSONResponse) VisitGetDrivesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -38731,6 +39610,12 @@ type StrictServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(ctx context.Context, request DownloadDecryptionAuthorityRequestObject) (DownloadDecryptionAuthorityResponseObject, error)
+	// MirrorDrive Erase a drive and keep everything on it too
+	// (POST /drives/mirror)
+	MirrorDrive(ctx context.Context, request MirrorDriveRequestObject) (MirrorDriveResponseObject, error)
+	// RemoveDrive Take a drive out of the mirror and erase it
+	// (POST /drives/remove)
+	RemoveDrive(ctx context.Context, request RemoveDriveRequestObject) (RemoveDriveResponseObject, error)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
@@ -38851,6 +39736,9 @@ type StrictServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	// (GET /status/drives)
+	GetDrives(ctx context.Context, request GetDrivesRequestObject) (GetDrivesResponseObject, error)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
@@ -40115,6 +41003,68 @@ func (sh *strictHandler) DownloadDecryptionAuthority(w http.ResponseWriter, r *h
 	}
 }
 
+// MirrorDrive operation middleware
+func (sh *strictHandler) MirrorDrive(w http.ResponseWriter, r *http.Request) {
+	var request MirrorDriveRequestObject
+
+	var body MirrorDriveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MirrorDrive(ctx, request.(MirrorDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MirrorDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MirrorDriveResponseObject); ok {
+		if err := validResponse.VisitMirrorDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveDrive operation middleware
+func (sh *strictHandler) RemoveDrive(w http.ResponseWriter, r *http.Request) {
+	var request RemoveDriveRequestObject
+
+	var body RemoveDriveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveDrive(ctx, request.(RemoveDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveDriveResponseObject); ok {
+		if err := validResponse.VisitRemoveDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEvents operation middleware
 func (sh *strictHandler) GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams) {
 	var request GetEventsRequestObject
@@ -41131,6 +42081,30 @@ func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDnsFilterStatusResponseObject); ok {
 		if err := validResponse.VisitGetDnsFilterStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDrives operation middleware
+func (sh *strictHandler) GetDrives(w http.ResponseWriter, r *http.Request) {
+	var request GetDrivesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDrives(ctx, request.(GetDrivesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDrives")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDrivesResponseObject); ok {
+		if err := validResponse.VisitGetDrivesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
