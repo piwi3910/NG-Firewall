@@ -358,7 +358,17 @@ def hardened(con):
     out = check("ss -Hltnp | grep -v -e '127.0.0' -e '\\[::1\\]'", "nothing listens")
     print(out, flush=True)
     who = set(re.findall(r'users:\(\("([^"]+)"', out))
-    assert who <= {"ngfwd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled"}, who
+    assert who <= {"ngfwd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled", "unbound"}, who
+    # DNS64 listens everywhere, because questions are redirected to it. Nobody
+    # reaches it another way, and unbound listens for nothing else.
+    ports = {l.split()[3].rsplit(":", 1)[1] for l in out.splitlines() if '"unbound"' in l}
+    assert ports <= {"5364"}, ports
+    for port in ports:
+        try:
+            socket.create_connection(("192.168.1.1", int(port)), 3).close()
+        except OSError:
+            continue
+        raise AssertionError(f"port {port} of unbound can be reached")
     print(con.run("df -h / /var/log /var/lib/ngfw; dpkg-query -W | wc -l; dpkg-query -W -f '${Installed-Size} ${Package}\\n' | sort -rn | head -25 | paste -sd' '; systemd-analyze security --no-pager | grep -e ngfw -e ssh -e snmp | cut -c1-60")[1], flush=True)
 
 
