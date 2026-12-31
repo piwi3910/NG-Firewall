@@ -74,7 +74,7 @@ func (s *Server) UploadUpdate(ctx context.Context, r api.UploadUpdateRequestObje
 
 func (s *Server) InstallUpdate(ctx context.Context, r api.InstallUpdateRequestObject) (api.InstallUpdateResponseObject, error) {
 	from(ctx).detail = string(r.Body.Source)
-	if err := s.Updates.Install(r.Body.Source, model.Bool(r.Body.Restart)); err != nil {
+	if err := s.Updates.Install(r.Body.Source, model.Bool(r.Body.Restart), model.Bool(r.Body.Complete)); err != nil {
 		return nil, updateError(err)
 	}
 	return api.InstallUpdate202Response{}, nil

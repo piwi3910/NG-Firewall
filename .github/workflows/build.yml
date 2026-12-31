@@ -224,6 +224,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: needs.plan.outputs.install == 'true'
         with: { name: "test-updates-${{ matrix.arch }}", path: "build/test.pub\nbuild/test-*.update", compression-level: 0, retention-days: 1 }
+      # Those that need no restart, for the workflow Upgrade.
+      - uses: actions/upload-artifact@v7
+        if: matrix.arch == 'amd64'
+        with: { name: test-patches, path: "build/test.pub\nbuild/test-a.broken.update\nbuild/test-b.live.update", compression-level: 0, retention-days: 1 }
 
   # An earlier version takes the update, goes back, and comes again.
   upgrade:
