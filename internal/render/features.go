@@ -9,6 +9,7 @@ import (
 var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	pppoeNetwork,
 	encryptedDNS,
+	ownDNS,
 	nat64,
 	igmpProxy,
 	vpn, vrfs, evpn, frr,
