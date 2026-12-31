@@ -3,6 +3,7 @@
 # installer has just filled. An answer can be on the kernel command line, such as
 # ngfw.mirror=sdb.
 set -e
+# shellcheck source=/dev/null # it is in the installer
 . /usr/share/debconf/confmodule
 set -x
 root=$(sed -n 's|^\(/dev/[^ ]*\) /target .*|\1|p' /proc/mounts | tail -n 1)
@@ -27,7 +28,6 @@ if [ -z "$answer" ]; then
 	db_subst ngfw/mirror drives "${drives#, }"
 	db_subst ngfw/mirror names "${names#, }"
 	db_input critical ngfw/mirror || true
-	# shellcheck disable=SC2119 # no arguments
 	db_go || true
 	db_get ngfw/mirror
 	answer=$RET
