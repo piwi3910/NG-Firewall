@@ -18,7 +18,7 @@ const maxEvpnDevices = 1000
 
 // GetEvpnStatus asks FRRouting which sites and devices it knows.
 func (s *Server) GetEvpnStatus(ctx context.Context, _ api.GetEvpnStatusRequestObject) (api.GetEvpnStatusResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	return api.GetEvpnStatus200JSONResponse(evpnStatus(c, func(command string) []byte {

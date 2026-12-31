@@ -209,6 +209,8 @@ def modules(con, token):
         page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
+        # So the next start does not prepare them again.
+        wait("the signatures on the disk", lambda: con.run("ls /var/lib/ngfw-platform/signatures/*/*.hs >/dev/null && du -sh /var/lib/ngfw-platform/signatures")[0] == 0, 120)
     except RuntimeError:
         print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token))
         con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
@@ -603,6 +605,44 @@ def main():
         assert code == 0, out
         assert "from-cli" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]]
 
+        # The time zone, and why a connection to a provider does not come up.
+        def commit(change):
+            draft = api("GET", "/config/draft", token=token)
+            change(draft["config"])
+            rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
+            api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        def dial(c):
+            c["system"]["timezone"] = "Asia/Dubai"
+            c["interfaces"].append({"name": "dsl", "type": "pppoe", "mode": "static", "parent": ifs[0]["name"], "username": "me", "password": "none"})
+        commit(dial)
+        code, out = con.run("date +%Z%z")
+        assert "+0400" in out, "the time zone is not in force: " + out
+        reason = lambda: next((i.get("problem", "") for i in api("GET", "/status/interfaces", token=token) if i["name"] == "dsl"), "")
+        wait("the reason why PPPoE does not connect", lambda: "Nothing answers on" in reason(), 90)
+        commit(lambda c: c["interfaces"].pop())
+
+        # Joined ports are made anew when their settings change. What is on top has to follow.
+        code, out = con.run("ip link add spare type dummy")
+        assert code == 0, out
+        def join(c):
+            c["interfaces"] += [{"name": "spare", "type": "ethernet", "mode": "none"},
+                                {"name": "joined", "type": "bond", "mode": "static", "members": ["spare"], "addresses": ["10.61.0.1/24"], "bondMode": "active-backup"},
+                                {"name": "ontop", "type": "vlan", "parent": "joined", "vlanId": 60, "mode": "static", "addresses": ["10.60.0.1/24"]}]
+        has = lambda name, a: any(i["name"] == name and a in i["addresses"] for i in api("GET", "/status/interfaces", token=token))
+        commit(join)
+        wait("a VLAN on joined ports", lambda: has("ontop", "10.60.0.1/24") and has("joined", "10.61.0.1/24"), 30)
+        commit(lambda c: c["interfaces"][-2].update(bondMode="lacp"))
+        time.sleep(3)
+        try:
+            wait("the VLAN after a change of the joined ports", lambda: has("ontop", "10.60.0.1/24") and has("joined", "10.61.0.1/24"), 30)
+        except RuntimeError:
+            print(con.run("ip -br addr; journalctl -u systemd-networkd -n 40 --no-pager -o cat")[1], flush=True)
+            raise
+        commit(lambda c: c.update(interfaces=c["interfaces"][:-3]))
+        con.run("ip link del spare")
+        code, out = con.run("systemctl is-failed ngfw-pppoe@dsl")
+        assert code != 0, "a stopped connection counts as broken: " + out
+
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)
         draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "protection": {"mode": "block"}, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
@@ -729,7 +769,7 @@ def main():
         modules(con, token)
 
         # Rules are in force before the service runs, also after a restart.
-        con.s.sendall(b"systemctl reboot\n")
+        api("POST", "/system/power", {"action": "restart"}, token)
         time.sleep(10)
         os.truncate(W("serial.log"), 0)
         wait("the restart", lambda: "login:" in log(), 900)

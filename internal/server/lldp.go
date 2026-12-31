@@ -18,7 +18,7 @@ var lldpKinds = []string{"other", "repeater", "bridge", "access point", "router"
 
 // GetLinkNeighbors asks systemd-networkd, which speaks LLDP on the ports.
 func (s *Server) GetLinkNeighbors(ctx context.Context, _ api.GetLinkNeighborsRequestObject) (api.GetLinkNeighborsResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	if !model.UsesLldp(c) {
 		return api.GetLinkNeighbors200JSONResponse{}, nil
 	}

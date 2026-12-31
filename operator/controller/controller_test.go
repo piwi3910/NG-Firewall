@@ -341,3 +341,19 @@ func TestProblems(t *testing.T) {
 		t.Error("nobody took over:", got)
 	}
 }
+
+// A firewall reports only the first ranges of a large object, so a change
+// further on does not show.
+func TestChangeBeyondTheReport(t *testing.T) {
+	b := setup(t)
+	want := []string{"10.0.0.1", "10.0.0.3", "10.0.0.5"}
+	b.wall.objects["web"].Entries, b.wall.objects["web"].Count = want[:2], 3
+	same, all, err := b.Firewall.holds(t.Context(), "web", want)
+	if err != nil || !same || all {
+		t.Error(same, all, err)
+	}
+	b.wall.objects["web"].Entries = want
+	if same, all, err = b.Firewall.holds(t.Context(), "web", want); err != nil || !same || !all {
+		t.Error(same, all, err)
+	}
+}

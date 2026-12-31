@@ -58,35 +58,28 @@ All of it is listed in [Commands](reference/commands.md) and [Settings](referenc
 
 `/etc/ngfw/ngfw.conf` is the real configuration, as readable text in the form that `show
 configuration` prints. The firewall loads it at every start. Only root can open it, because only root
-has a shell.
+has a shell. Passwords in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
 
 ### Make a copy
 
-You need two files. Passwords in the configuration are encrypted with a key that stays on the
-firewall, so without the second file you would type them again:
+On the page **History**, choose **Download a backup** and give it a password of at least 10
+characters. It protects the passwords and keys in the file, and with it the file works on any
+firewall, also after a new installation. Without a password, only this firewall can read them.
+From the command line, `backup <file>` does the same with `ngfw -connect` on your own computer.
 
-- `/etc/ngfw/ngfw.conf`
-- `/var/lib/ngfw/secret.key`
+Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
+data of containers.
 
-Put your SSH key in `/root/.ssh/authorized_keys` at the console once. Then, from your computer:
+### Use a copy
 
-```
-ssh root@192.168.1.1 cat /etc/ngfw/ngfw.conf > ngfw.conf
-ssh root@192.168.1.1 cat /var/lib/ngfw/secret.key > secret.key
-```
+On the page **History**, choose **Load a file**. It goes into the draft, so you see the differences before
+you commit. In configuration mode of `ngfw -connect`, `load <file>` and `show | compare` do the same.
 
-Keep them apart from each other, and the key as safe as a password. Without a key for root, `ssh
-admin@192.168.1.1 "show configuration" > ngfw.txt` gives a copy with the passwords left out.
+### Edit it on the firewall
 
-### Use a copy or edit it
-
-As root on the firewall, put the file in its place and run `systemctl restart ngfwd`. On a machine that
-was installed again, put `secret.key` back first. A file with a mistake is set aside as
-`ngfw.conf.rejected`, and the last good configuration stays in force. A new password can be typed into
-the file as it is, and is encrypted at the start.
-
-To look at the differences before using a file, type `ngfw` in the shell of root, then `configure`,
-`load <file>` and `show | compare`.
+In an emergency, root can change `/etc/ngfw/ngfw.conf` itself and run `systemctl restart ngfwd`. A file
+with a mistake is set aside as `ngfw.conf.rejected`, and the last good configuration stays in force. A new
+password can be typed into the file as it is, and is encrypted at the start.
 
 Interfaces have the names of the machine they were made on. On other hardware, change them first.
 

@@ -37,7 +37,7 @@ func (s *Server) DynamicDNS() *ddns.Updater { return s.network.ddns }
 func (s *Server) Alerts() *alert.Manager    { return s.network.alerts }
 
 func (s *Server) GetDynamicDns(context.Context, api.GetDynamicDnsRequestObject) (api.GetDynamicDnsResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	return api.GetDynamicDns200JSONResponse(s.network.ddns.Status(c)), nil
 }
 
@@ -97,14 +97,16 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	if err != nil {
 		return nil, err
 	}
-	l, err := diag.Connections(ctx, diag.Filter{Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit})
+	c := s.engine.View()
+	l, err := diag.Connections(ctx, diag.Filter{Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit, Tag: model.Str(r.Params.Tag),
+		TagOf: func(mark uint32) string { return model.TagOfMark(c, mark) }})
 	return api.GetConnections200JSONResponse(l), err
 }
 
 // GetTraffic finds the inside networks from the addresses in force, which
 // includes networks from the provider's IPv6 prefix.
 func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	names := map[string]string{} // by hardware address and by address
 	for _, d := range c.Dhcp {
 		for _, r := range model.List(d.Reservations) {
@@ -179,6 +181,9 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) (api.TestPolicyResponseObject, error) {
 	b := r.Body
 	q := diag.Question{Protocol: string(b.Protocol), Interface: model.Str(b.Interface), App: model.Str(b.App)}
+	if b.Dscp != nil {
+		q.Dscp = string(*b.Dscp)
+	}
 	for _, x := range []struct {
 		s  string
 		to *netip.Addr
@@ -206,12 +211,16 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 		return nil, fail(http.StatusUnprocessableEntity, "Choose tcp, udp or icmp")
 	}
 	q.Hardware = hardware(ctx)[q.Source.String()]
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	if model.Bool(b.Draft) {
-		c = s.engine.DraftConfig()
+		c = model.Effective(s.engine.DraftConfig())
 	}
 	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
-	res, err := diag.Policy(c, s.engine.Contents(c), func(a netip.Addr) (diag.Hop, error) { return diag.Route(ctx, a) }, q)
+	res, err := diag.Policy(c, s.engine.Contents(c), diag.System{
+		Route:    func(a netip.Addr, vrf string) (diag.Hop, error) { return diag.Route(ctx, a, vrf) },
+		Up:       diag.Up,
+		Steering: s.engine.Steering(c),
+	}, q)
 	if err != nil {
 		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
 	}
@@ -246,12 +255,12 @@ func (s *Server) CapturePackets(ctx context.Context, r api.CapturePacketsRequest
 	if a, ok := ctx.Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
 		c.Local = a.AddrPort().Addr().Unmap()
 	}
-	running, _ := s.engine.Running()
+	running := s.engine.Effective()
 	fast := render.FastPathPorts(running)
 	if s.FastPath && !slices.Contains(fast, p.Interface) && !physical(running, p.Interface) {
 		c.FastPath = system.Present(fast)
 		c.Allowed = func() []string {
-			now, _ := s.engine.Running()
+			now := s.engine.Effective()
 			return render.FastPathPorts(now)
 		}
 	}

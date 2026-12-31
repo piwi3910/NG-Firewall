@@ -7,7 +7,8 @@ import { choices, Editor, type Field, type Item } from "../form";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
-import { descriptionField, disabledField, nameColumn, nameField, names, routeTunnels, text } from "./collections";
+import { descriptionField, disabledField, nameColumn, nameField, names, routeTunnels, tagOptions, tagsField, tagWords, text } from "./collections";
+import { live as onFirewall } from "../scope";
 
 const prefer = {
   order: "the first line in the list",
@@ -30,7 +31,7 @@ export const PolicyRoutes = () => (
     columns={[
       nameColumn,
       { head: "From zone", cell: text("from") },
-      { head: "Source", cell: (i) => <Words of={i.sources} any="any" /> },
+      { head: "Source", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
       { head: "Destination", cell: (i) => <Words of={i.destinations} any="whatever takes the default route" /> },
       { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
       {
@@ -53,6 +54,7 @@ export const PolicyRoutes = () => (
       { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
       { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means everything that would take the default route, so other inside networks stay reachable" },
       { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
+      { ...tagsField, help: "One of them is enough. Only tagging rules count, because policies decide later. Empty means any traffic" },
       { key: "normal", label: "Follow the routing table, as an exception to the entries below", type: "check" },
       { key: "gateway", label: "Next router", placeholder: "198.51.100.1", show: (i) => !i.normal && !steered(i), help: "Leave this empty for an interface that knows its own" },
       { key: "interface", label: "Or through interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i.normal && !i.gateway && !steered(i), help: "For PPPoE, DHCP and tunnels" },
@@ -91,6 +93,7 @@ export const Vrfs = () => (
         fields: [
           { key: "destination", label: "Destination", placeholder: "10.20.0.0/16" },
           { key: "gateway", label: "Gateway", placeholder: "192.168.1.2" },
+          { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions },
           { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
           { key: "metric", label: "Metric", type: "number" },
           { key: "monitor", label: "Monitor", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((m) => ({ value: m.name })) },
@@ -124,6 +127,15 @@ const sources = (...protocols: string[]): Field => ({
   options: choices("connected", "static", ...protocols),
   help: "Connected means the networks of the firewall itself",
 });
+const onlyTagged: Field = {
+  key: "redistributeTags",
+  label: "Of those, only routes with these tags",
+  type: "list",
+  only: true,
+  options: tagOptions,
+  show: (i) => Boolean((i.redistribute as string[] | undefined)?.length),
+  help: "Empty announces them all. The networks of the firewall itself have no tag",
+};
 const defaultRoute: Field = { key: "defaultRoute", label: "Announce the way to the internet", type: "check" };
 const flags = (...of: [string, string][]): Column => ({
   head: "Options",
@@ -146,6 +158,7 @@ const parts: Part[] = [
       { key: "as", label: "Autonomous system number", type: "number", placeholder: "65001", help: "BGP is on when this is set. 64512 to 65534 are free for private use" },
       { key: "networks", label: "Networks to announce", type: "list", placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
       sources("ospf", "isis", "rip"),
+      onlyTagged,
       { key: "maxPaths", label: "Equally good ways to use at the same time", type: "number", placeholder: "1" },
     ],
     lists: [
@@ -157,8 +170,8 @@ const parts: Part[] = [
         columns: [
           { head: "Neighbor", cell: (i) => <>{mono(i.address)}{i.description ? <p className="text-xs text-soft">{String(i.description)}</p> : null}</> },
           { head: "System", cell: (i) => mono(i.as) },
-          { head: "Accepts", cell: (i) => <Words of={i.accept} any="any network" /> },
-          { head: "Is told", cell: (i) => <Words of={i.announce} any="all networks" /> },
+          { head: "Accepts", cell: (i) => <><Words of={i.accept} any="any network" />{tagWords({ tags: i.acceptTags })}</> },
+          { head: "Is told", cell: (i) => <><Words of={i.announce} any="all networks" />{tagWords({ tags: i.announceTags })}</> },
           flags(["disabled", "off"], ["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"], ["evpn", "EVPN"]),
         ],
         fields: [
@@ -168,6 +181,9 @@ const parts: Part[] = [
           secret("Both sides need the same"),
           { key: "accept", label: "Accept only networks within", type: "list", only: true, options: names("addresses"), help: "Empty accepts everything it announces" },
           { key: "announce", label: "Announce only networks within", type: "list", only: true, options: names("addresses"), help: "Empty announces all" },
+          { key: "tag", label: "Tag what it announces", type: "choice", none: "No tag", options: tagOptions, help: "A community that stands for another tag comes first" },
+          { key: "acceptTags", label: "Accept only routes with these tags", type: "list", only: true, options: tagOptions, help: "By the community of the tag" },
+          { key: "announceTags", label: "Announce only routes with these tags", type: "list", only: true, options: tagOptions },
           defaultRoute,
           bfd,
           { key: "source", label: "Connect from", options: ports, help: "Interface or address of this firewall. Empty chooses by itself" },
@@ -185,7 +201,7 @@ const parts: Part[] = [
     key: "ospf",
     title: "OSPF",
     about: "Between the routers of one network",
-    settings: [{ key: "ipv6", label: "Also for IPv6 (OSPFv3)", type: "check" }, sources("bgp", "isis", "rip"), defaultRoute],
+    settings: [{ key: "ipv6", label: "Also for IPv6 (OSPFv3)", type: "check" }, sources("bgp", "isis", "rip"), onlyTagged, defaultRoute],
     lists: [
       {
         key: "interfaces",
@@ -235,6 +251,7 @@ const parts: Part[] = [
       { key: "systemId", label: "System ID", placeholder: "From the router ID" },
       { key: "level", label: "Level", type: "choice", none: "level-2", options: choices("level-1", "level-1-2") },
       sources("bgp", "ospf", "rip"),
+      onlyTagged,
       defaultRoute,
     ],
     lists: [
@@ -252,7 +269,7 @@ const parts: Part[] = [
     key: "rip",
     title: "RIP",
     about: "For old and very small devices",
-    settings: [{ key: "ipv6", label: "Also for IPv6 (RIPng)", type: "check" }, sources("bgp", "ospf", "isis"), defaultRoute],
+    settings: [{ key: "ipv6", label: "Also for IPv6 (RIPng)", type: "check" }, sources("bgp", "ospf", "isis"), onlyTagged, defaultRoute],
     lists: [
       {
         key: "interfaces",
@@ -317,7 +334,7 @@ export function Protocols() {
       ));
   const save = (item: Item) => {
     const { part, list, old } = open as Open;
-    if (!part) return change((r) => void Object.assign(r, { routerId: item.routerId, bfd: item.bfd }));
+    if (!part) return change((r) => void Object.assign(r, onFirewall ? { routerId: item.routerId, bfd: item.bfd } : { bfd: item.bfd }));
     if (!list) {
       // The lists of the protocol are not part of its settings.
       return change((r) => void (r[part] = item));
@@ -332,7 +349,7 @@ export function Protocols() {
   return (
     <>
       <PageHead title="Routing protocols" about="Exchange routes with other routers. Each routing table has its own settings.">
-        <Button onClick={() => setOpen({ title: "General settings", fields: general, item: routing })}>
+        <Button onClick={() => setOpen({ title: "General settings", fields: general.filter((f) => onFirewall || f.key !== "routerId"), item: routing })}>
           <Pencil size={16} /> General settings
         </Button>
       </PageHead>
@@ -349,8 +366,8 @@ export function Protocols() {
       )}
       <div className="space-y-6">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        <Neighbors />
-        <Evpn />
+        {onFirewall && <Neighbors />}
+        {onFirewall && <Evpn />}
         {parts.map((part) => {
           const now = (routing[part.key] as Item | undefined) ?? {};
           return (
@@ -443,7 +460,7 @@ function Summary({ fields, item }: { fields: Field[]; item: Item }) {
 }
 
 function Neighbors() {
-  const live = useQuery({ queryKey: ["neighbors"], queryFn: () => take(client.GET("/status/routing")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["neighbors"], queryFn: () => take(client.GET("/status/routing")), refetchInterval: 5000, enabled: onFirewall });
   if (!live.error && !live.data?.length) return null;
   const protocol = { bgp: "BGP", ospf: "OSPF", ospfv3: "OSPFv3", isis: "IS-IS", rip: "RIP", ripng: "RIPng", bfd: "BFD" };
   return (
@@ -473,7 +490,7 @@ function Neighbors() {
 }
 
 function Evpn() {
-  const live = useQuery({ queryKey: ["evpn"], queryFn: () => take(client.GET("/status/evpn")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["evpn"], queryFn: () => take(client.GET("/status/evpn")), refetchInterval: 5000, enabled: onFirewall });
   if (!live.error && !live.data?.networks.length) return null;
   const devices = live.data?.devices ?? [];
   const hidden = (live.data?.totalDevices ?? 0) - devices.length;

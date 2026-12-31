@@ -180,6 +180,7 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 	e.state.Draft = nil
 	model.Normalize(&e.draft.Config)
 	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
+	e.objects.Users = e.identities.Addresses
 	if err := e.followFile(); err != nil {
 		return nil, fmt.Errorf("%s: %w", ConfigFile, err)
 	}
@@ -216,6 +217,7 @@ func (e *Engine) saveDraft(c model.Config) error {
 }
 
 func (e *Engine) render(c model.Config) render.Rendered {
+	c = model.Effective(c)
 	contents, here := e.resolve(c), e.place(c)
 	r := render.Render(e.routed(here), contents)
 	e.addVPNCertificate(here, &r)
@@ -239,6 +241,17 @@ type Steerer interface {
 	Steering(c model.Config) render.Steering
 }
 
+// Steering tells what SD-WAN chooses for a configuration now.
+func (e *Engine) Steering(c model.Config) render.Steering {
+	here := e.place(c)
+	for _, f := range e.follow {
+		if s, ok := f.(Steerer); ok {
+			return s.Steering(here)
+		}
+	}
+	return render.Steering{}
+}
+
 func (e *Engine) place(c model.Config) model.Config {
 	for _, f := range e.follow {
 		if p, ok := f.(Placer); ok {
@@ -251,12 +264,12 @@ func (e *Engine) place(c model.Config) model.Config {
 // Here returns the running configuration without what the other member of a
 // cluster does now.
 func (e *Engine) Here() model.Config {
-	return e.place(e.View())
+	return e.place(e.Effective())
 }
 
 // Units names the units that run here.
 func (e *Engine) Units() []string {
-	c := e.View()
+	c := e.Effective()
 	r := render.Render(e.place(c), objects.Contents{})
 	for _, f := range e.follow {
 		if p, ok := f.(Placer); ok {
@@ -321,15 +334,17 @@ func (e *Engine) RoutesChanged() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.setFault(e.sys.ApplyFiles(context.Background(), e.render(e.running.Config)))
+	c := model.Effective(e.running.Config)
 	for _, f := range e.follow {
 		if _, ok := f.(Local); ok {
-			f.Running(e.place(e.running.Config))
+			f.Running(e.place(c))
 		}
 	}
 }
 
 // check prepares and judges a configuration without changing what is in force.
 func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) error {
+	c = model.Effective(c)
 	for _, f := range e.follow {
 		if err := f.Prepare(c); err != nil {
 			return err
@@ -340,8 +355,9 @@ func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) e
 
 // tell lets the followers know which configuration is in force now.
 func (e *Engine) tell() {
+	effective := model.Effective(e.running.Config)
 	for _, f := range e.follow {
-		c := e.running.Config
+		c := effective
 		if _, ok := f.(Local); ok {
 			c = e.place(c)
 		}
@@ -362,11 +378,11 @@ func (e *Engine) Rules(ctx context.Context) error {
 func (e *Engine) Start(ctx context.Context) {
 	e.mu.Lock()
 	for _, f := range e.follow {
-		if err := f.Prepare(e.running.Config); err != nil {
+		if err := f.Prepare(model.Effective(e.running.Config)); err != nil {
 			slog.Error("preparing the running configuration failed", "error", err)
 		}
 	}
-	e.objects.Define(e.running.Config.Addresses)
+	e.objects.Define(model.Effective(e.running.Config))
 	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
 	e.tell()
 	e.mu.Unlock()
@@ -451,7 +467,7 @@ func (e *Engine) objectsChanged() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	ctx := context.Background()
-	c := e.running.Config
+	c := model.Effective(e.running.Config)
 	contents := e.resolve(c)
 	err := e.sys.UpdateSets(ctx, render.UpdateSets(c, contents))
 	if err == nil && render.FilesUseObjects(c) {
@@ -713,12 +729,12 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running = next
-	e.objects.Define(next.Config.Addresses)
+	e.objects.Define(model.Effective(next.Config))
 	if err := e.sys.Apply(ctx, r); err != nil {
 		slog.Error("commit failed, returning to the previous version", "error", err)
 		e.state = state{Current: oldRunning.Version, Last: next.Version}
 		e.running = oldRunning
-		e.objects.Define(oldRunning.Config.Addresses)
+		e.objects.Define(model.Effective(oldRunning.Config))
 		e.setFault(e.sys.Apply(ctx, e.render(oldRunning.Config)))
 		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.writeFile(oldRunning.Config), e.saveState())
 	}
@@ -758,7 +774,7 @@ func (e *Engine) goBack(ctx context.Context) error {
 	e.state.Current, e.state.Pending = prev.Version, nil
 	e.running = prev
 	serr := e.saveState()
-	e.objects.Define(prev.Config.Addresses)
+	e.objects.Define(model.Effective(prev.Config))
 	e.setFault(e.sys.Apply(ctx, e.render(prev.Config)))
 	e.tell()
 	return serr

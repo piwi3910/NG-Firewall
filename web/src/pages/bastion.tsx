@@ -6,6 +6,7 @@ import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { bytes, Button, Cell, duration, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
+import { live as onFirewall } from "../scope";
 
 const people = (c: Config) => [...c.groups, ...c.users].map((x) => ({ value: x.name }));
 
@@ -71,7 +72,7 @@ function Settings() {
 }
 
 function Live() {
-  const s = useQuery({ queryKey: ["bastion"], queryFn: () => take(client.GET("/status/bastion")), refetchInterval: 5000 });
+  const s = useQuery({ queryKey: ["bastion"], queryFn: () => take(client.GET("/status/bastion")), refetchInterval: 5000, enabled: onFirewall });
   const end = useAction((id: string) => take(client.DELETE("/status/bastion/sessions/{id}", { params: { path: { id } } })));
   const forget = useAction((name: string) => take(client.DELETE("/status/bastion/host-keys/{name}", { params: { path: { name } } })));
   const port = useDraft().data?.config.bastion?.port ?? 2222;
@@ -144,7 +145,7 @@ function Live() {
 }
 
 function Recordings() {
-  const list = useQuery({ queryKey: ["recordings"], queryFn: () => take(client.GET("/status/bastion/recordings")), refetchInterval: 30000 });
+  const list = useQuery({ queryKey: ["recordings"], queryFn: () => take(client.GET("/status/bastion/recordings")), refetchInterval: 30000, enabled: onFirewall });
   if (!list.data?.length) return list.error ? <Notice tone="bad">{list.error.message}</Notice> : null;
   return (
     <Panel title="Recordings">
@@ -175,7 +176,7 @@ export function Bastion() {
     <>
       <PageHead title="SSH bastion" about="One place to sign in with SSH and go on to the servers inside. People use their own account of this firewall, and never see the password or key of a server." />
       <div className="mb-10 space-y-5">
-        <Live />
+        {onFirewall && <Live />}
         <Settings />
       </div>
       <CollectionPage
@@ -196,7 +197,7 @@ export function Bastion() {
         fields={serverFields}
       />
       <div className="mt-10">
-        <Recordings />
+        {onFirewall && <Recordings />}
       </div>
     </>
   );

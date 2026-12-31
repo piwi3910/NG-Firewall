@@ -29,7 +29,7 @@ func (s *Server) GetModules(context.Context, api.GetModulesRequestObject) (api.G
 }
 
 func (s *Server) GetContainers(context.Context, api.GetContainersRequestObject) (api.GetContainersResponseObject, error) {
-	out, c := s.Platform.Containers(), s.engine.View()
+	out, c := s.Platform.Containers(), s.engine.Effective()
 	for i := range out {
 		for _, x := range model.Containers(c) {
 			if x.Name == out[i].Name {

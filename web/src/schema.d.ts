@@ -333,6 +333,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The running configuration as a text file
+         * @description The secrets in the file are encrypted. Without a password only this firewall can read
+         *     them. With one, any firewall can, given the same password.
+         */
+        post: operations["backupConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the draft with a configuration file
+         * @description The running configuration does not change until the draft is committed.
+         */
+        put: operations["loadFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the firewall or shut it down
+         * @description Traffic stops meanwhile. An update that is being installed has to finish first.
+         */
+        post: operations["controlPower"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config/draft/load": {
         parameters: {
             query?: never;
@@ -1285,6 +1346,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/address-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subnets of the address plan, how full they are and who uses them
+         * @description Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+         */
+        get: operations["getAddressPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/free-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lowest free address, range or network in a subnet
+         * @description Changes nothing. Add an allocation or a subnet to the draft to keep it.
+         */
+        post: operations["findFreeAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/policy-test": {
         parameters: {
             query?: never;
@@ -2145,6 +2246,24 @@ export interface components {
             before?: string;
             after?: string;
         };
+        BackupRequest: {
+            /** @description Protects the secrets in the file. Needed to use it on another firewall */
+            password?: string;
+        };
+        ConfigFile: {
+            /** @description Suggested file name */
+            name: string;
+            text: string;
+        };
+        LoadFileRequest: {
+            text: string;
+            /** @description The one the file was made with */
+            password?: string;
+        };
+        PowerRequest: {
+            /** @enum {string} */
+            action: "restart" | "shut-down";
+        };
         LoadRequest: {
             version: number;
         };
@@ -2203,14 +2322,14 @@ export interface components {
             mac: string;
             /** @description Link is connected */
             up: boolean;
-            /** @description Why a connection over the other internet protocol, such as DS-Lite, does not work */
-            problem?: string;
             speedMbps?: number;
             addresses: string[];
             /** Format: int64 */
             rxBytes: number;
             /** Format: int64 */
             txBytes: number;
+            /** @description Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer */
+            problem?: string;
         };
         ObjectStatus: {
             name: string;
@@ -2479,6 +2598,8 @@ export interface components {
             sentBytes: number;
             /** Format: int64 */
             receivedBytes: number;
+            /** @description Tag of the connection */
+            tag?: string;
             /** @description Handled by the kernel flow table */
             fastPath: boolean;
             expiresSeconds?: number;
@@ -2532,6 +2653,7 @@ export interface components {
             interface?: string;
             /** @description Name of an app, for policies that decide by app */
             app?: string;
+            dscp?: components["schemas"]["Dscp"];
             /** @description Use the draft instead of the running configuration */
             draft?: boolean;
         };
@@ -2546,6 +2668,8 @@ export interface components {
             from?: string;
             /** @description Zone of the destination */
             to?: string;
+            /** @description Tag that the connection ends up with */
+            tag?: string;
             /** @description What happens to the traffic, in order */
             steps: string[];
         };
@@ -3111,6 +3235,10 @@ export interface components {
             addresses: components["schemas"]["Address"][];
             /** @description Named protocols and ports */
             services: components["schemas"]["Service"][];
+            /** @description Marks for traffic and routes, such as voice or backup. Tagging rules, policies and routes set them, and most features can match them */
+            tags?: components["schemas"]["Tag"][];
+            /** @description Rules that tag new connections before they are translated and routed. The first match decides */
+            tagging?: components["schemas"]["TagRule"][];
             /** @description Rules for traffic between zones. The first match decides; no match is denied */
             policies: components["schemas"]["Policy"][];
             /** @description Replace the sender's address, such as to share one internet address */
@@ -3131,6 +3259,10 @@ export interface components {
             actions?: components["schemas"]["Action"][];
             /** @description Actions at set times */
             schedules?: components["schemas"]["Schedule"][];
+            /** @description The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
+            subnets?: components["schemas"]["Subnet"][];
+            /** @description Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it */
+            allocations?: components["schemas"]["Allocation"][];
             /** @description DHCP server, per interface. The firewall answers DHCP there without further settings */
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
@@ -3742,6 +3874,8 @@ export interface components {
         System: {
             /** @description Name of this firewall */
             hostname: string;
+            /** @description Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC */
+            timezone?: string;
             /** @description Certificate of the web interface. Empty uses one the firewall made itself */
             certificate?: string;
             /** @description Find out the app of every allowed connection and show it in the log. Policies that name apps work without this */
@@ -3777,7 +3911,7 @@ export interface components {
              * @enum {string}
              */
             mode: "static" | "dhcp" | "none";
-            /** @description Address with prefix length, such as 192.168.1.1/24 */
+            /** @description Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
@@ -3987,17 +4121,27 @@ export interface components {
             /**
              * @description static lists addresses, group joins other objects, dns follows host names, feed downloads
              *     a list, dynamic is filled through the API while the firewall runs, interface follows the
-             *     networks of interfaces, also when the provider changes the IPv6 prefix
+             *     networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
+             *     networks behind a zone, device and user follow the addresses that devices, users and groups
+             *     have now, tag follows the routes with a tag
              * @default static
              * @enum {string}
              */
-            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface";
+            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface" | "zone" | "device" | "user" | "tag";
             /** @description Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names */
             values?: string[];
             /** @description Objects joined by a group */
             members?: string[];
             /** @description Interfaces whose IPv4 and IPv6 networks an interface object holds */
             interfaces?: string[];
+            /** @description Zones for a zone object. It holds the networks on their interfaces and those that static routes and tunnels reach through them, without the default route */
+            zones?: string[];
+            /** @description Devices for a device object */
+            devices?: string[];
+            /** @description Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections */
+            users?: string[];
+            /** @description Tags for a tag object. It holds the networks of all routes with one of them */
+            tags?: string[];
             /** @description For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes */
             hostPart?: string;
             /** @description Address of a feed. One host, network or range per line */
@@ -4025,6 +4169,51 @@ export interface components {
             /** @description Services joined by a group */
             members?: string[];
         };
+        /**
+         * @description Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+         * @enum {string}
+         */
+        Dscp: "cs0" | "cs1" | "cs2" | "cs3" | "cs4" | "cs5" | "cs6" | "cs7" | "af11" | "af12" | "af13" | "af21" | "af22" | "af23" | "af31" | "af32" | "af33" | "af41" | "af42" | "af43" | "ef";
+        Tag: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Identifies the tag on connections, and on routes in OSPF and RIP. Every tag has its own
+             * @default 0
+             */
+            number: number;
+            dscp?: components["schemas"]["Dscp"];
+            /**
+             * Format: int64
+             * @description Number on routes, when other routers use another one than the number above
+             */
+            routeNumber?: number;
+            /** @description BGP community that stands for the tag, such as 65001:100 */
+            community?: string;
+        };
+        TagRule: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule */
+            disabled?: boolean;
+            /** @description Zone where the traffic comes in. Empty means any */
+            from?: string;
+            /** @description Address objects the traffic comes from. Empty means any */
+            sources?: string[];
+            /** @description Address objects the traffic goes to, before a port forward changes it. Empty means any */
+            destinations?: string[];
+            /** @description Service objects. Empty means any */
+            services?: string[];
+            /** @description Priorities (DSCP) that the first packet carries, one of them. Empty means any */
+            dscp?: components["schemas"]["Dscp"][];
+            /**
+             * @description Tag for the connection
+             * @default
+             */
+            tag: string;
+        };
         Policy: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -4051,6 +4240,10 @@ export interface components {
             services?: string[];
             /** @description Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app */
             apps?: string[];
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
+            /** @description Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that */
+            setTag?: string;
             /**
              * @description Deny drops silently, reject tells the sender
              * @default deny
@@ -4082,6 +4275,8 @@ export interface components {
             to: string;
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
             /** @description IPv4 or IPv6 address to use. Empty means the address of the outgoing port */
             address?: string;
             /** @description Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line */
@@ -4102,6 +4297,8 @@ export interface components {
              * @default
              */
             from: string;
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
             /** @description Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall */
             address?: string;
             /**
@@ -4135,6 +4332,8 @@ export interface components {
             gateway: string;
             /** @description Lower wins when routes compete */
             metric?: number;
+            /** @description Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag */
+            tag?: string;
             /** @description Monitor that tells whether this gateway works */
             monitor?: string;
             /** @description Next router while the monitor is down */
@@ -4157,6 +4356,8 @@ export interface components {
             destinations?: string[];
             /** @description Service objects. Empty means any */
             services?: string[];
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
             /** @description Next router. Leave it empty for an interface that knows its own */
             gateway?: string;
             /** @description Interface to leave through, for tunnels, PPPoE and DHCP */
@@ -4396,6 +4597,8 @@ export interface components {
             networks?: string[];
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "ospf" | "isis" | "rip")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Equally good ways to use at the same time. 1 unless set */
             maxPaths?: number;
             /** @description Routers to exchange routes with */
@@ -4435,6 +4638,12 @@ export interface components {
             accept?: string[];
             /** @description Address objects. Only networks inside them are announced. Empty announces all */
             announce?: string[];
+            /** @description Tag for all routes from this neighbor that have none of their own */
+            tag?: string;
+            /** @description Accept only routes with the community of one of these tags. Empty accepts all */
+            acceptTags?: string[];
+            /** @description Announce only routes with one of these tags. Empty announces all */
+            announceTags?: string[];
         };
         /** @description OSPF, on as soon as it has an interface */
         Ospf: {
@@ -4442,6 +4651,8 @@ export interface components {
             ipv6?: boolean;
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "bgp" | "isis" | "rip")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Announce a default route while this firewall has one */
             defaultRoute?: boolean;
             /** @description Interfaces that take part */
@@ -4495,6 +4706,8 @@ export interface components {
             level?: "level-1" | "level-2" | "level-1-2";
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "bgp" | "ospf" | "rip")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Announce a default route while this firewall has one */
             defaultRoute?: boolean;
             /** @description Interfaces that take part */
@@ -4523,6 +4736,8 @@ export interface components {
             ipv6?: boolean;
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "bgp" | "ospf" | "isis")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Announce a default route */
             defaultRoute?: boolean;
             /** @description Interfaces that take part */
@@ -4628,11 +4843,111 @@ export interface components {
             /** @description Why the last test failed */
             error?: string;
         };
+        Subnet: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description The network, such as 10.1.0.0/16 or fd00:1::/48
+             * @default
+             */
+            prefix: string;
+            /** @description Address of the firewall in it. Empty means the first one */
+            gateway?: string;
+            /** @description Managed firewalls that use this subnet and what is inside it. Only they hand out its addresses. Several share one network that reaches all of them. Empty means what the subnet around it says. The host name stands for the central server itself */
+            firewalls?: string[];
+            /** @description Routing table with these addresses. Subnets in different ones may overlap */
+            vrf?: string;
+        };
+        Allocation: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Subnet that the address is from
+             * @default
+             */
+            subnet: string;
+            /**
+             * @description Address, such as 10.1.2.10, or a range or network, such as 10.1.2.100-10.1.2.199, for dhcp and reserved
+             * @default
+             */
+            address: string;
+            /**
+             * @description Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
+             * @default device
+             * @enum {string}
+             */
+            use: "device" | "dhcp" | "reserved";
+            /** @description Hardware address of the device. The DHCP server then always gives it this IPv4 address */
+            mac?: string;
+        };
+        AddressPlan: {
+            /** @description In the order of their addresses, each followed by those inside it */
+            subnets: components["schemas"]["SubnetStatus"][];
+            /** @description What does not fit together, such as a network that two firewalls use */
+            warnings: string[];
+        };
+        SubnetStatus: {
+            name: string;
+            description?: string;
+            prefix: string;
+            vrf?: string;
+            /** @description Number of subnets around it */
+            depth: number;
+            /** @description Who uses it, also when a subnet around it says so */
+            firewalls: string[];
+            /** @description This firewall may take addresses from it */
+            available: boolean;
+            /**
+             * Format: int64
+             * @description Number of addresses. Missing when there are too many to count
+             */
+            total?: number;
+            /**
+             * Format: int64
+             * @description Addresses in use
+             */
+            used?: number;
+            /** Format: double */
+            usedPercent: number;
+            /** @description Lowest free address */
+            nextFree?: string;
+            /** @description What is known about its addresses, in their order. At most 1000 */
+            uses: components["schemas"]["AddressUse"][];
+        };
+        AddressUse: {
+            /** @description Address, range or network */
+            address: string;
+            /**
+             * @description Where this is known from. Seen is a device on the network that no lease or plan explains
+             * @enum {string}
+             */
+            kind: "subnet" | "allocation" | "gateway" | "network" | "interface" | "dhcp" | "reservation" | "container" | "vpn" | "route" | "device" | "lease" | "seen";
+            name: string;
+            mac?: string;
+            vrf?: string;
+            /** @description Managed firewall that reports it. Empty means this one */
+            firewall?: string;
+        };
+        FreeAddressRequest: {
+            subnet: string;
+            /** @description Look for a free network of this size, such as 24, instead of an address */
+            prefixLength?: number;
+            /** @description Look for this many addresses in a row, such as for DHCP */
+            count?: number;
+        };
+        FreeAddress: {
+            /** @description Address, range or network */
+            address: string;
+            /** @description What could not be checked, such as a firewall that is not connected */
+            warnings: string[];
+        };
         DhcpServer: {
             /** @description Port to serve */
             interface: string;
             /**
-             * @description First IPv4 address to hand out. Empty on an interface without IPv4
+             * @description First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
              * @default
              */
             start: string;
@@ -4763,6 +5078,8 @@ export interface components {
             zones?: string[];
             /** @description Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall */
             with?: string[];
+            /** @description Only limit traffic with one of these tags. Empty limits all */
+            tags?: string[];
             /** @description Speed a device can receive with, in Mbit/s. Empty is not limited */
             downloadMbit?: number;
             /** @description Speed a device can send with, in Mbit/s. Empty is not limited */
@@ -4951,9 +5268,15 @@ export interface components {
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
              *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
              *     threat is a device inside that tries to reach a dangerous address,
-             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
+             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+             *     module is an optional feature that stops working, container is one of your containers that does,
+             *     certificate is one that was received or could not be, signatures is a failed download for
+             *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+             *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+             *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+             *     a server behind the SSH bastion with another key
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -6160,6 +6483,79 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    backupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRequest"];
+            };
+        };
+        responses: {
+            /** @description Configuration file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigFile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    loadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoadFileRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    controlPower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PowerRequest"];
+            };
+        };
+        responses: {
+            /** @description It starts within a second */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     loadVersion: {
         parameters: {
             query?: never;
@@ -7253,6 +7649,8 @@ export interface operations {
                 port?: number;
                 /** @description Such as tcp, udp or icmp */
                 protocol?: string;
+                /** @description Only connections with this tag */
+                tag?: string;
                 limit?: number;
             };
             header?: never;
@@ -7377,6 +7775,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAddressPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Address plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    findFreeAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description What is free */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAddress"];
+                };
             };
             default: components["responses"]["Error"];
         };

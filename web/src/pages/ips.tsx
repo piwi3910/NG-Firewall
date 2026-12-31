@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { client, take, useAction, useDraft } from "../api";
-import { scope } from "../scope";
+import { scope, live as onFirewall } from "../scope";
 import type { Field } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
@@ -66,7 +66,7 @@ const lists: Field[] = [
 
 export function Ips() {
   const draft = useDraft();
-  const live = useQuery({ queryKey: ["ips"], queryFn: () => take(client.GET("/status/ips")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["ips"], queryFn: () => take(client.GET("/status/ips")), refetchInterval: 5000, enabled: onFirewall });
   const update = useAction(() => take(client.POST("/ips/update")));
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;

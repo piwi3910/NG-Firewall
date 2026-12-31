@@ -186,24 +186,30 @@ type pod struct {
 			Status  string `json:"status"`
 			Message string `json:"message"`
 		} `json:"conditions"`
-		Containers []struct {
-			Ready    bool `json:"ready"`
-			Restarts int  `json:"restartCount"`
-			State    struct {
-				Waiting *struct {
-					Reason  string `json:"reason"`
-					Message string `json:"message"`
-				} `json:"waiting"`
-				Running *struct{} `json:"running"`
-			} `json:"state"`
-			Last struct {
-				Terminated *struct {
-					ExitCode int    `json:"exitCode"`
-					Reason   string `json:"reason"`
-				} `json:"terminated"`
-			} `json:"lastState"`
-		} `json:"containerStatuses"`
+		// First run one after the other before Containers start.
+		First      []containerState `json:"initContainerStatuses"`
+		Containers []containerState `json:"containerStatuses"`
 	} `json:"status"`
+}
+
+type containerState struct {
+	Ready    bool `json:"ready"`
+	Restarts int  `json:"restartCount"`
+	State    struct {
+		Waiting *struct {
+			Reason  string `json:"reason"`
+			Message string `json:"message"`
+		} `json:"waiting"`
+		Running *struct {
+			Since time.Time `json:"startedAt"`
+		} `json:"running"`
+	} `json:"state"`
+	Last struct {
+		Terminated *struct {
+			ExitCode int    `json:"exitCode"`
+			Reason   string `json:"reason"`
+		} `json:"terminated"`
+	} `json:"lastState"`
 }
 
 func (c *client) pods(ctx context.Context, namespace string) ([]pod, error) {

@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -74,9 +75,13 @@ type Manager struct {
 	resolver *net.Resolver
 	client   *http.Client
 	onChange func()
+	// Users finds the addresses that users and groups have now.
+	Users     func(c model.Config, names []string) []ipset.Range
+	addresses func(name string) ([]netip.Prefix, error)
+	run       runner
 
 	mu      sync.Mutex
-	defs    []api.Address
+	c       model.Config // with the running objects
 	objects map[string]*live
 	wake    chan struct{}
 	changes int
@@ -88,9 +93,9 @@ func New(path string, onChange func()) *Manager {
 		path:     path,
 		resolver: net.DefaultResolver,
 		client:   &http.Client{Timeout: 60 * time.Second},
-		onChange: onChange,
-		objects:  map[string]*live{},
-		wake:     make(chan struct{}, 1),
+		onChange: onChange, addresses: addressesOf, run: execute,
+		objects: map[string]*live{},
+		wake:    make(chan struct{}, 1),
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -113,7 +118,7 @@ func New(path string, onChange func()) *Manager {
 	return m
 }
 
-func source(a api.Address) string {
+func source(c model.Config, a api.Address) string {
 	switch a.Type {
 	case api.AddressTypeDns:
 		return "dns " + strings.Join(model.List(a.Values), " ")
@@ -127,7 +132,7 @@ func source(a api.Address) string {
 	case api.AddressTypeInterface:
 		return "interface " + strings.Join(model.List(a.Interfaces), " ") + " " + model.Str(a.HostPart)
 	}
-	return ""
+	return follows(c, a)
 }
 
 // ready returns the ready-made feed that a names.
@@ -140,7 +145,7 @@ func ready(a api.Address) (feeds.Feed, bool) {
 
 // every is the time between two updates of a.
 func every(a api.Address) time.Duration {
-	if a.Type == api.AddressTypeInterface {
+	if a.Type != api.AddressTypeDns && a.Type != api.AddressTypeFeed {
 		return interfaceRefresh
 	}
 	t := defaultFeedRefresh
@@ -161,16 +166,16 @@ func every(a api.Address) time.Duration {
 }
 
 func refreshed(a api.Address) bool {
-	return a.Type == api.AddressTypeDns || a.Type == api.AddressTypeFeed || a.Type == api.AddressTypeInterface
+	return !slices.Contains([]api.AddressType{api.AddressTypeStatic, api.AddressTypeGroup, api.AddressTypeDynamic}, a.Type)
 }
 
 // Define sets the objects of the running configuration.
-func (m *Manager) Define(defs []api.Address) {
+func (m *Manager) Define(c model.Config) {
 	m.mu.Lock()
-	m.defs = slices.Clone(defs)
+	m.c = c
 	keep := map[string]*live{}
-	for _, a := range defs {
-		src := source(a)
+	for _, a := range c.Addresses {
+		src := source(c, a)
 		if src == "" {
 			continue
 		}
@@ -207,15 +212,16 @@ func (m *Manager) poke() {
 	}
 }
 
-// Resolve returns the contents of every object in defs, which may differ from
-// the running ones while a draft is being checked.
-func (m *Manager) Resolve(defs []api.Address) Contents {
+// Resolve returns the contents of every object in c, which may differ from
+// the running configuration while a draft is being checked.
+func (m *Manager) Resolve(c model.Config) Contents {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.resolve(defs)
+	return m.resolve(c)
 }
 
-func (m *Manager) resolve(defs []api.Address) Contents {
+func (m *Manager) resolve(c model.Config) Contents {
+	defs := c.Addresses
 	byName := map[string]api.Address{}
 	for _, a := range defs {
 		byName[a.Name] = a
@@ -243,7 +249,7 @@ func (m *Manager) resolve(defs []api.Address) Contents {
 				rs = append(rs, get(n, depth+1)...)
 			}
 		default:
-			if l := m.objects[name]; l != nil && l.source == source(a) {
+			if l := m.objects[name]; l != nil && l.source == source(c, a) {
 				rs = slices.Clone(l.ranges)
 				now := time.Now()
 				for _, e := range l.dynamic {
@@ -252,6 +258,7 @@ func (m *Manager) resolve(defs []api.Address) Contents {
 					}
 				}
 			}
+			rs = append(rs, m.known(c, a, func(name string) []ipset.Range { return get(name, depth+1) })...)
 		}
 		rs = ipset.Merge(rs)
 		out[name] = rs
@@ -325,12 +332,12 @@ func (m *Manager) edit(name string, add, remove []string, ttl time.Duration, rep
 		return err
 	}
 	m.mu.Lock()
-	i := slices.IndexFunc(m.defs, func(a api.Address) bool { return a.Name == name })
+	i := slices.IndexFunc(m.c.Addresses, func(a api.Address) bool { return a.Name == name })
 	if i < 0 {
 		m.mu.Unlock()
 		return ErrNotFound
 	}
-	if m.defs[i].Type != api.AddressTypeDynamic {
+	if m.c.Addresses[i].Type != api.AddressTypeDynamic {
 		m.mu.Unlock()
 		return ErrNotDynamic
 	}
@@ -388,7 +395,7 @@ func (m *Manager) Export() map[string]Entries {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := map[string]Entries{}
-	for _, a := range m.defs {
+	for _, a := range m.c.Addresses {
 		if l := m.objects[a.Name]; l != nil && a.Type == api.AddressTypeDynamic && !l.updated.IsZero() {
 			out[a.Name] = Entries{l.updated, slices.Clone(l.dynamic)}
 		}
@@ -400,7 +407,7 @@ func (m *Manager) Export() map[string]Entries {
 func (m *Manager) Import(in map[string]Entries) {
 	m.mu.Lock()
 	changed := false
-	for _, a := range m.defs {
+	for _, a := range m.c.Addresses {
 		e, ok := in[a.Name]
 		l := m.objects[a.Name]
 		if !ok || l == nil || a.Type != api.AddressTypeDynamic || !e.Updated.After(l.updated) || len(e.Entries) > maxDynamicEntries {
@@ -423,9 +430,9 @@ func (m *Manager) Import(in map[string]Entries) {
 func (m *Manager) Status(name string) []api.ObjectStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	contents := m.resolve(m.defs)
+	contents := m.resolve(m.c)
 	out := []api.ObjectStatus{}
-	for _, a := range m.defs {
+	for _, a := range m.c.Addresses {
 		if name != "" && a.Name != name {
 			continue
 		}
@@ -483,7 +490,8 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 	changed := false
 	var due []api.Address
 	m.mu.Lock()
-	for _, a := range m.defs {
+	c := m.c
+	for _, a := range m.c.Addresses {
 		l := m.objects[a.Name]
 		if l == nil {
 			continue
@@ -503,11 +511,11 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			rs, err := m.fetch(ctx, a)
+			rs, err := m.fetch(ctx, c, a)
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			l := m.objects[a.Name]
-			if l == nil || l.source != source(a) {
+			if l == nil || l.source != source(c, a) {
 				return
 			}
 			if err != nil {
@@ -534,7 +542,7 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 			next = t
 		}
 	}
-	for _, a := range m.defs {
+	for _, a := range m.c.Addresses {
 		if l := m.objects[a.Name]; l != nil {
 			if refreshed(a) {
 				earlier(l.next)
@@ -557,11 +565,18 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 	return max(time.Until(next), 0) + 10*time.Millisecond
 }
 
-func (m *Manager) fetch(ctx context.Context, a api.Address) ([]ipset.Range, error) {
+func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address) ([]ipset.Range, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	if a.Type == api.AddressTypeInterface {
-		return networks(a, addressesOf)
+	switch a.Type {
+	case api.AddressTypeInterface:
+		return networks(a, m.addresses)
+	case api.AddressTypeZone:
+		return m.behind(ctx, zoneInterfaces(c, a))
+	case api.AddressTypeDevice, api.AddressTypeUser:
+		return m.uses(ctx, objectMACs(c, a))
+	case api.AddressTypeTag:
+		return m.tagged(ctx, c, a)
 	}
 	if a.Type == api.AddressTypeDns {
 		var rs []ipset.Range

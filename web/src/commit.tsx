@@ -30,6 +30,15 @@ export function Changes({ list, none }: { list: Change[]; none: string }) {
   );
 }
 
+/** Where the firewall is after a commit that takes away the address in the browser. */
+function movesTo(changes: Change[]): string | undefined {
+  const here = window.location.hostname.replace(/[[\]]/g, "");
+  const list = (s?: string) => (s ?? "").split(/[\s,]+/).map((a) => a.split("/")[0] ?? "");
+  const c = changes.find((x) => x.path[0] === "interfaces" && list(x.before).includes(here));
+  if (!c || changes.some((x) => x.path[0] === "interfaces" && list(x.after).includes(here))) return undefined;
+  return list(c.after).find((a) => /^[\d.]+$/.test(a)) ?? "";
+}
+
 function Review({ onClose }: { onClose: () => void }) {
   const draft = useWholeDraft();
   const [comment, setComment] = useState("");
@@ -40,6 +49,7 @@ function Review({ onClose }: { onClose: () => void }) {
   const commit = useAction(() => take(client.POST("/config/commit", { body: { revision: seen?.revision ?? 0, comment: comment || undefined, confirmMinutes: timed ? minutes : 0 } })));
   const discard = useAction(() => take(client.DELETE("/config/draft")));
   if (!seen) return null;
+  const next = movesTo(seen.changes);
   const moved = draft.data && draft.data.revision !== seen.revision;
   return (
     <Dialog side title="Review and commit" onClose={onClose}>
@@ -69,6 +79,14 @@ function Review({ onClose }: { onClose: () => void }) {
                 </li>
               ))}
             </ul>
+          </Notice>
+        )}
+        {next !== undefined && (
+          <Notice tone="warn">
+            <p>
+              This page uses an address that the firewall gives up. After the commit, disconnect your computer from the network and connect it again, so it gets a new address.
+              {next && ` Then open https://${next}, sign in and choose “Keep the change”.`}
+            </p>
           </Notice>
         )}
         <Changes list={seen.changes} none="The draft has no changes." />

@@ -72,17 +72,23 @@ func (e AddressCatalog) Valid() bool {
 
 // Defines values for AddressType.
 const (
+	AddressTypeDevice    AddressType = "device"
 	AddressTypeDns       AddressType = "dns"
 	AddressTypeDynamic   AddressType = "dynamic"
 	AddressTypeFeed      AddressType = "feed"
 	AddressTypeGroup     AddressType = "group"
 	AddressTypeInterface AddressType = "interface"
 	AddressTypeStatic    AddressType = "static"
+	AddressTypeTag       AddressType = "tag"
+	AddressTypeUser      AddressType = "user"
+	AddressTypeZone      AddressType = "zone"
 )
 
 // Valid indicates whether the value is a known member of the AddressType enum.
 func (e AddressType) Valid() bool {
 	switch e {
+	case AddressTypeDevice:
+		return true
 	case AddressTypeDns:
 		return true
 	case AddressTypeDynamic:
@@ -95,6 +101,63 @@ func (e AddressType) Valid() bool {
 		return true
 	case AddressTypeStatic:
 		return true
+	case AddressTypeTag:
+		return true
+	case AddressTypeUser:
+		return true
+	case AddressTypeZone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AddressUseKind.
+const (
+	AddressUseKindAllocation  AddressUseKind = "allocation"
+	AddressUseKindContainer   AddressUseKind = "container"
+	AddressUseKindDevice      AddressUseKind = "device"
+	AddressUseKindDhcp        AddressUseKind = "dhcp"
+	AddressUseKindGateway     AddressUseKind = "gateway"
+	AddressUseKindInterface   AddressUseKind = "interface"
+	AddressUseKindLease       AddressUseKind = "lease"
+	AddressUseKindNetwork     AddressUseKind = "network"
+	AddressUseKindReservation AddressUseKind = "reservation"
+	AddressUseKindRoute       AddressUseKind = "route"
+	AddressUseKindSeen        AddressUseKind = "seen"
+	AddressUseKindSubnet      AddressUseKind = "subnet"
+	AddressUseKindVpn         AddressUseKind = "vpn"
+)
+
+// Valid indicates whether the value is a known member of the AddressUseKind enum.
+func (e AddressUseKind) Valid() bool {
+	switch e {
+	case AddressUseKindAllocation:
+		return true
+	case AddressUseKindContainer:
+		return true
+	case AddressUseKindDevice:
+		return true
+	case AddressUseKindDhcp:
+		return true
+	case AddressUseKindGateway:
+		return true
+	case AddressUseKindInterface:
+		return true
+	case AddressUseKindLease:
+		return true
+	case AddressUseKindNetwork:
+		return true
+	case AddressUseKindReservation:
+		return true
+	case AddressUseKindRoute:
+		return true
+	case AddressUseKindSeen:
+		return true
+	case AddressUseKindSubnet:
+		return true
+	case AddressUseKindVpn:
+		return true
 	default:
 		return false
 	}
@@ -102,19 +165,29 @@ func (e AddressType) Valid() bool {
 
 // Defines values for AlertTargetEvents.
 const (
-	AlertTargetEventsAccess   AlertTargetEvents = "access"
-	AlertTargetEventsCommit   AlertTargetEvents = "commit"
-	AlertTargetEventsFault    AlertTargetEvents = "fault"
-	AlertTargetEventsLink     AlertTargetEvents = "link"
-	AlertTargetEventsMobile   AlertTargetEvents = "mobile"
-	AlertTargetEventsMonitor  AlertTargetEvents = "monitor"
-	AlertTargetEventsPower    AlertTargetEvents = "power"
-	AlertTargetEventsSchedule AlertTargetEvents = "schedule"
-	AlertTargetEventsService  AlertTargetEvents = "service"
-	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
-	AlertTargetEventsStorage  AlertTargetEvents = "storage"
-	AlertTargetEventsThreat   AlertTargetEvents = "threat"
-	AlertTargetEventsUpdate   AlertTargetEvents = "update"
+	AlertTargetEventsAccess              AlertTargetEvents = "access"
+	AlertTargetEventsAssistant           AlertTargetEvents = "assistant"
+	AlertTargetEventsCertificate         AlertTargetEvents = "certificate"
+	AlertTargetEventsCluster             AlertTargetEvents = "cluster"
+	AlertTargetEventsCommit              AlertTargetEvents = "commit"
+	AlertTargetEventsContainer           AlertTargetEvents = "container"
+	AlertTargetEventsFault               AlertTargetEvents = "fault"
+	AlertTargetEventsFirewall            AlertTargetEvents = "firewall"
+	AlertTargetEventsLink                AlertTargetEvents = "link"
+	AlertTargetEventsMobile              AlertTargetEvents = "mobile"
+	AlertTargetEventsModule              AlertTargetEvents = "module"
+	AlertTargetEventsMonitor             AlertTargetEvents = "monitor"
+	AlertTargetEventsPower               AlertTargetEvents = "power"
+	AlertTargetEventsSchedule            AlertTargetEvents = "schedule"
+	AlertTargetEventsSdwan               AlertTargetEvents = "sdwan"
+	AlertTargetEventsService             AlertTargetEvents = "service"
+	AlertTargetEventsSharedConfiguration AlertTargetEvents = "shared-configuration"
+	AlertTargetEventsSignIn              AlertTargetEvents = "sign-in"
+	AlertTargetEventsSignatures          AlertTargetEvents = "signatures"
+	AlertTargetEventsSshHostKey          AlertTargetEvents = "ssh-host-key"
+	AlertTargetEventsStorage             AlertTargetEvents = "storage"
+	AlertTargetEventsThreat              AlertTargetEvents = "threat"
+	AlertTargetEventsUpdate              AlertTargetEvents = "update"
 )
 
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
@@ -122,13 +195,25 @@ func (e AlertTargetEvents) Valid() bool {
 	switch e {
 	case AlertTargetEventsAccess:
 		return true
+	case AlertTargetEventsAssistant:
+		return true
+	case AlertTargetEventsCertificate:
+		return true
+	case AlertTargetEventsCluster:
+		return true
 	case AlertTargetEventsCommit:
 		return true
+	case AlertTargetEventsContainer:
+		return true
 	case AlertTargetEventsFault:
+		return true
+	case AlertTargetEventsFirewall:
 		return true
 	case AlertTargetEventsLink:
 		return true
 	case AlertTargetEventsMobile:
+		return true
+	case AlertTargetEventsModule:
 		return true
 	case AlertTargetEventsMonitor:
 		return true
@@ -136,9 +221,17 @@ func (e AlertTargetEvents) Valid() bool {
 		return true
 	case AlertTargetEventsSchedule:
 		return true
+	case AlertTargetEventsSdwan:
+		return true
 	case AlertTargetEventsService:
 		return true
+	case AlertTargetEventsSharedConfiguration:
+		return true
 	case AlertTargetEventsSignIn:
+		return true
+	case AlertTargetEventsSignatures:
+		return true
+	case AlertTargetEventsSshHostKey:
 		return true
 	case AlertTargetEventsStorage:
 		return true
@@ -184,6 +277,27 @@ func (e AlertTargetType) Valid() bool {
 	case AlertTargetTypeEmail:
 		return true
 	case AlertTargetTypeWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationUse.
+const (
+	AllocationUseDevice   AllocationUse = "device"
+	AllocationUseDhcp     AllocationUse = "dhcp"
+	AllocationUseReserved AllocationUse = "reserved"
+)
+
+// Valid indicates whether the value is a known member of the AllocationUse enum.
+func (e AllocationUse) Valid() bool {
+	switch e {
+	case AllocationUseDevice:
+		return true
+	case AllocationUseDhcp:
+		return true
+	case AllocationUseReserved:
 		return true
 	default:
 		return false
@@ -589,6 +703,81 @@ func (e DnsRewriteType) Valid() bool {
 	case DnsRewriteTypeAAAA:
 		return true
 	case DnsRewriteTypeCNAME:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Dscp.
+const (
+	DscpAf11 Dscp = "af11"
+	DscpAf12 Dscp = "af12"
+	DscpAf13 Dscp = "af13"
+	DscpAf21 Dscp = "af21"
+	DscpAf22 Dscp = "af22"
+	DscpAf23 Dscp = "af23"
+	DscpAf31 Dscp = "af31"
+	DscpAf32 Dscp = "af32"
+	DscpAf33 Dscp = "af33"
+	DscpAf41 Dscp = "af41"
+	DscpAf42 Dscp = "af42"
+	DscpAf43 Dscp = "af43"
+	DscpCs0  Dscp = "cs0"
+	DscpCs1  Dscp = "cs1"
+	DscpCs2  Dscp = "cs2"
+	DscpCs3  Dscp = "cs3"
+	DscpCs4  Dscp = "cs4"
+	DscpCs5  Dscp = "cs5"
+	DscpCs6  Dscp = "cs6"
+	DscpCs7  Dscp = "cs7"
+	DscpEf   Dscp = "ef"
+)
+
+// Valid indicates whether the value is a known member of the Dscp enum.
+func (e Dscp) Valid() bool {
+	switch e {
+	case DscpAf11:
+		return true
+	case DscpAf12:
+		return true
+	case DscpAf13:
+		return true
+	case DscpAf21:
+		return true
+	case DscpAf22:
+		return true
+	case DscpAf23:
+		return true
+	case DscpAf31:
+		return true
+	case DscpAf32:
+		return true
+	case DscpAf33:
+		return true
+	case DscpAf41:
+		return true
+	case DscpAf42:
+		return true
+	case DscpAf43:
+		return true
+	case DscpCs0:
+		return true
+	case DscpCs1:
+		return true
+	case DscpCs2:
+		return true
+	case DscpCs3:
+		return true
+	case DscpCs4:
+		return true
+	case DscpCs5:
+		return true
+	case DscpCs6:
+		return true
+	case DscpCs7:
+		return true
+	case DscpEf:
 		return true
 	default:
 		return false
@@ -1324,6 +1513,24 @@ func (e PolicyTestProtocol) Valid() bool {
 	case PolicyTestProtocolTcp:
 		return true
 	case PolicyTestProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PowerRequestAction.
+const (
+	PowerRequestActionRestart  PowerRequestAction = "restart"
+	PowerRequestActionShutDown PowerRequestAction = "shut-down"
+)
+
+// Valid indicates whether the value is a known member of the PowerRequestAction enum.
+func (e PowerRequestAction) Valid() bool {
+	switch e {
+	case PowerRequestActionRestart:
+		return true
+	case PowerRequestActionShutDown:
 		return true
 	default:
 		return false
@@ -2115,6 +2322,9 @@ type Address struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Devices Devices for a device object
+	Devices *[]string `json:"devices,omitempty"`
+
 	// HostPart For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes
 	HostPart *string `json:"hostPart,omitempty"`
 
@@ -2130,16 +2340,27 @@ type Address struct {
 	// RefreshMinutes How often to update a dns or feed object
 	RefreshMinutes *int `json:"refreshMinutes,omitempty"`
 
+	// Tags Tags for a tag object. It holds the networks of all routes with one of them
+	Tags *[]string `json:"tags,omitempty"`
+
 	// Type static lists addresses, group joins other objects, dns follows host names, feed downloads
 	// a list, dynamic is filled through the API while the firewall runs, interface follows the
-	// networks of interfaces, also when the provider changes the IPv6 prefix
+	// networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
+	// networks behind a zone, device and user follow the addresses that devices, users and groups
+	// have now, tag follows the routes with a tag
 	Type AddressType `json:"type"`
 
 	// Url Address of a feed. One host, network or range per line
 	Url *string `json:"url,omitempty"`
 
+	// Users Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections
+	Users *[]string `json:"users,omitempty"`
+
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
 	Values *[]string `json:"values,omitempty"`
+
+	// Zones Zones for a zone object. It holds the networks on their interfaces and those that static routes and tunnels reach through them, without the default route
+	Zones *[]string `json:"zones,omitempty"`
 }
 
 // AddressCatalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
@@ -2147,8 +2368,37 @@ type AddressCatalog string
 
 // AddressType static lists addresses, group joins other objects, dns follows host names, feed downloads
 // a list, dynamic is filled through the API while the firewall runs, interface follows the
-// networks of interfaces, also when the provider changes the IPv6 prefix
+// networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
+// networks behind a zone, device and user follow the addresses that devices, users and groups
+// have now, tag follows the routes with a tag
 type AddressType string
+
+// AddressPlan defines model for AddressPlan.
+type AddressPlan struct {
+	// Subnets In the order of their addresses, each followed by those inside it
+	Subnets []SubnetStatus `json:"subnets"`
+
+	// Warnings What does not fit together, such as a network that two firewalls use
+	Warnings []string `json:"warnings"`
+}
+
+// AddressUse defines model for AddressUse.
+type AddressUse struct {
+	// Address Address, range or network
+	Address string `json:"address"`
+
+	// Firewall Managed firewall that reports it. Empty means this one
+	Firewall *string `json:"firewall,omitempty"`
+
+	// Kind Where this is known from. Seen is a device on the network that no lease or plan explains
+	Kind AddressUseKind `json:"kind"`
+	Mac  *string        `json:"mac,omitempty"`
+	Name string         `json:"name"`
+	Vrf  *string        `json:"vrf,omitempty"`
+}
+
+// AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
+type AddressUseKind string
 
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
@@ -2173,7 +2423,13 @@ type AlertTarget struct {
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
 	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
 	// threat is a device inside that tries to reach a dangerous address,
-	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
+	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+	// module is an optional feature that stops working, container is one of your containers that does,
+	// certificate is one that was received or could not be, signatures is a failed download for
+	// intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+	// the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+	// central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+	// a server behind the SSH bastion with another key
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -2212,6 +2468,30 @@ type AlertTargetSecurity string
 
 // AlertTargetType How to send the message
 type AlertTargetType string
+
+// Allocation defines model for Allocation.
+type Allocation struct {
+	// Address Address, such as 10.1.2.10, or a range or network, such as 10.1.2.100-10.1.2.199, for dhcp and reserved
+	Address string `json:"address"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Mac Hardware address of the device. The DHCP server then always gives it this IPv4 address
+	Mac *string `json:"mac,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Subnet Subnet that the address is from
+	Subnet string `json:"subnet"`
+
+	// Use Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
+	Use *AllocationUse `json:"use,omitempty"`
+}
+
+// AllocationUse Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
+type AllocationUse string
 
 // App defines model for App.
 type App struct {
@@ -2322,6 +2602,12 @@ type AuditEntry struct {
 	User  string  `json:"user"`
 }
 
+// BackupRequest defines model for BackupRequest.
+type BackupRequest struct {
+	// Password Protects the secrets in the file. Needed to use it on another firewall
+	Password *string `json:"password,omitempty"`
+}
+
 // Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 // password, second factor or key, and never see the password or key of a server
 type Bastion struct {
@@ -2387,6 +2673,9 @@ type Bgp struct {
 
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]BgpRedistribute `json:"redistribute,omitempty"`
+
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
 }
 
 // BgpRedistribute defines model for Bgp.Redistribute.
@@ -2397,11 +2686,17 @@ type BgpNeighbor struct {
 	// Accept Address objects. Only networks inside them are accepted. Empty accepts all
 	Accept *[]string `json:"accept,omitempty"`
 
+	// AcceptTags Accept only routes with the community of one of these tags. Empty accepts all
+	AcceptTags *[]string `json:"acceptTags,omitempty"`
+
 	// Address Address of the neighbor
 	Address string `json:"address"`
 
 	// Announce Address objects. Only networks inside them are announced. Empty announces all
 	Announce *[]string `json:"announce,omitempty"`
+
+	// AnnounceTags Announce only routes with one of these tags. Empty announces all
+	AnnounceTags *[]string `json:"announceTags,omitempty"`
 
 	// As Autonomous system number of the neighbor
 	As int `json:"as"`
@@ -2438,6 +2733,9 @@ type BgpNeighbor struct {
 
 	// Source Interface or address of this firewall to connect from
 	Source *string `json:"source,omitempty"`
+
+	// Tag Tag for all routes from this neighbor that have none of their own
+	Tag *string `json:"tag,omitempty"`
 }
 
 // Central Central management. A server gives shared configurations to other firewalls, a client follows a server
@@ -2756,6 +3054,9 @@ type Config struct {
 	// Alerts Where to send a message when something needs attention
 	Alerts *[]AlertTarget `json:"alerts,omitempty"`
 
+	// Allocations Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it
+	Allocations *[]Allocation `json:"allocations,omitempty"`
+
 	// Apps Your own apps, next to those the firewall knows
 	Apps *[]App `json:"apps,omitempty"`
 
@@ -2886,8 +3187,17 @@ type Config struct {
 	// SshServers Servers that users reach through the SSH bastion
 	SshServers *[]SshServer `json:"sshServers,omitempty"`
 
+	// Subnets The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
+	Subnets *[]Subnet `json:"subnets,omitempty"`
+
 	// System Settings of the firewall itself
 	System System `json:"system"`
+
+	// Tagging Rules that tag new connections before they are translated and routed. The first match decides
+	Tagging *[]TagRule `json:"tagging,omitempty"`
+
+	// Tags Marks for traffic and routes, such as voice or backup. Tagging rules, policies and routes set them, and most features can match them
+	Tags *[]Tag `json:"tags,omitempty"`
 
 	// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
 	Telemetry *Telemetry `json:"telemetry,omitempty"`
@@ -2915,6 +3225,13 @@ type Config struct {
 	Zones []Zone `json:"zones"`
 }
 
+// ConfigFile defines model for ConfigFile.
+type ConfigFile struct {
+	// Name Suggested file name
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
 // Connection defines model for Connection.
 type Connection struct {
 	// Destination Address the sender asked for
@@ -2932,6 +3249,9 @@ type Connection struct {
 
 	// State State of a TCP connection, such as ESTABLISHED
 	State *string `json:"state,omitempty"`
+
+	// Tag Tag of the connection
+	Tag *string `json:"tag,omitempty"`
 
 	// TranslatedDestination Set when port forwarding replaced the destination
 	TranslatedDestination *string `json:"translatedDestination,omitempty"`
@@ -3211,6 +3531,9 @@ type DestinationNat struct {
 	// Protocol Protocol
 	Protocol DestinationNatProtocol `json:"protocol"`
 
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
+
 	// Target Inside IPv4 or IPv6 address to forward to
 	Target string `json:"target"`
 
@@ -3264,6 +3587,9 @@ type DeviceLimit struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Tags Only limit traffic with one of these tags. Empty limits all
+	Tags *[]string `json:"tags,omitempty"`
 
 	// UploadMbit Speed a device can send with, in Mbit/s. Empty is not limited
 	UploadMbit *int `json:"uploadMbit,omitempty"`
@@ -3353,7 +3679,7 @@ type DhcpServer struct {
 	// Reservations Devices that always get the same address
 	Reservations *[]Reservation `json:"reservations,omitempty"`
 
-	// Start First IPv4 address to hand out. Empty on an interface without IPv4
+	// Start First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
 	Start string `json:"start"`
 }
 
@@ -3572,6 +3898,9 @@ type DraftUpdate struct {
 	Config   Config `json:"config"`
 	Revision int    `json:"revision"`
 }
+
+// Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+type Dscp string
 
 // DynamicDns defines model for DynamicDns.
 type DynamicDns struct {
@@ -3792,6 +4121,25 @@ type ForwardDomain struct {
 	Servers *[]string `json:"servers,omitempty"`
 }
 
+// FreeAddress defines model for FreeAddress.
+type FreeAddress struct {
+	// Address Address, range or network
+	Address string `json:"address"`
+
+	// Warnings What could not be checked, such as a firewall that is not connected
+	Warnings []string `json:"warnings"`
+}
+
+// FreeAddressRequest defines model for FreeAddressRequest.
+type FreeAddressRequest struct {
+	// Count Look for this many addresses in a row, such as for DHCP
+	Count *int `json:"count,omitempty"`
+
+	// PrefixLength Look for a free network of this size, such as 24, instead of an address
+	PrefixLength *int   `json:"prefixLength,omitempty"`
+	Subnet       string `json:"subnet"`
+}
+
 // Group defines model for Group.
 type Group struct {
 	// Description Free text
@@ -3955,7 +4303,7 @@ type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
-	// Addresses Address with prefix length, such as 192.168.1.1/24
+	// Addresses Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
@@ -4043,7 +4391,7 @@ type InterfaceStatus struct {
 	Mac       string   `json:"mac"`
 	Name      string   `json:"name"`
 
-	// Problem Why a connection over the other internet protocol, such as DS-Lite, does not work
+	// Problem Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
 	Problem   *string `json:"problem,omitempty"`
 	RxBytes   int64   `json:"rxBytes"`
 	SpeedMbps *int    `json:"speedMbps,omitempty"`
@@ -4230,6 +4578,9 @@ type Isis struct {
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]IsisRedistribute `json:"redistribute,omitempty"`
 
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
+
 	// SystemId Identifies this router, such as 1921.6800.1001. Empty derives it from the router ID
 	SystemId *string `json:"systemId,omitempty"`
 }
@@ -4289,6 +4640,13 @@ type LinkNeighbor struct {
 	// System Name of the switch or device at the other end
 	System            *string `json:"system,omitempty"`
 	SystemDescription *string `json:"systemDescription,omitempty"`
+}
+
+// LoadFileRequest defines model for LoadFileRequest.
+type LoadFileRequest struct {
+	// Password The one the file was made with
+	Password *string `json:"password,omitempty"`
+	Text     string  `json:"text"`
 }
 
 // LoadRequest defines model for LoadRequest.
@@ -4632,6 +4990,9 @@ type Ospf struct {
 
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]OspfRedistribute `json:"redistribute,omitempty"`
+
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
 }
 
 // OspfRedistribute defines model for Ospf.Redistribute.
@@ -4769,8 +5130,14 @@ type Policy struct {
 	// Services Service objects. Empty means any
 	Services *[]string `json:"services,omitempty"`
 
+	// SetTag Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that
+	SetTag *string `json:"setTag,omitempty"`
+
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
+
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
 
 	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
 	To string `json:"to"`
@@ -4828,6 +5195,9 @@ type PolicyRoute struct {
 
 	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
 	Strict *bool `json:"strict,omitempty"`
+
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
@@ -4850,6 +5220,9 @@ type PolicyTest struct {
 
 	// Draft Use the draft instead of the running configuration
 	Draft *bool `json:"draft,omitempty"`
+
+	// Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+	Dscp *Dscp `json:"dscp,omitempty"`
 
 	// Interface Where the traffic comes in. Empty follows the route to the source
 	Interface *string `json:"interface,omitempty"`
@@ -4882,9 +5255,20 @@ type PolicyTestResult struct {
 	// Steps What happens to the traffic, in order
 	Steps []string `json:"steps"`
 
+	// Tag Tag that the connection ends up with
+	Tag *string `json:"tag,omitempty"`
+
 	// To Zone of the destination
 	To *string `json:"to,omitempty"`
 }
+
+// PowerRequest defines model for PowerRequest.
+type PowerRequest struct {
+	Action PowerRequestAction `json:"action"`
+}
+
+// PowerRequestAction defines model for PowerRequest.Action.
+type PowerRequestAction string
 
 // Problem defines model for Problem.
 type Problem struct {
@@ -5241,6 +5625,9 @@ type Rip struct {
 
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]RipRedistribute `json:"redistribute,omitempty"`
+
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
 }
 
 // RipRedistribute defines model for Rip.Redistribute.
@@ -5282,6 +5669,9 @@ type Route struct {
 
 	// Monitor Monitor that tells whether this gateway works
 	Monitor *string `json:"monitor,omitempty"`
+
+	// Tag Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag
+	Tag *string `json:"tag,omitempty"`
 }
 
 // RouteHop defines model for RouteHop.
@@ -5785,6 +6175,9 @@ type SourceNat struct {
 	// Sources Address objects to translate. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
+
 	// To Zone where the traffic leaves
 	To string `json:"to"`
 }
@@ -5899,6 +6292,56 @@ type Status struct {
 	Version         Version `json:"version"`
 }
 
+// Subnet defines model for Subnet.
+type Subnet struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Firewalls Managed firewalls that use this subnet and what is inside it. Only they hand out its addresses. Several share one network that reaches all of them. Empty means what the subnet around it says. The host name stands for the central server itself
+	Firewalls *[]string `json:"firewalls,omitempty"`
+
+	// Gateway Address of the firewall in it. Empty means the first one
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Prefix The network, such as 10.1.0.0/16 or fd00:1::/48
+	Prefix string `json:"prefix"`
+
+	// Vrf Routing table with these addresses. Subnets in different ones may overlap
+	Vrf *string `json:"vrf,omitempty"`
+}
+
+// SubnetStatus defines model for SubnetStatus.
+type SubnetStatus struct {
+	// Available This firewall may take addresses from it
+	Available bool `json:"available"`
+
+	// Depth Number of subnets around it
+	Depth       int     `json:"depth"`
+	Description *string `json:"description,omitempty"`
+
+	// Firewalls Who uses it, also when a subnet around it says so
+	Firewalls []string `json:"firewalls"`
+	Name      string   `json:"name"`
+
+	// NextFree Lowest free address
+	NextFree *string `json:"nextFree,omitempty"`
+	Prefix   string  `json:"prefix"`
+
+	// Total Number of addresses. Missing when there are too many to count
+	Total *int64 `json:"total,omitempty"`
+
+	// Used Addresses in use
+	Used        *int64  `json:"used,omitempty"`
+	UsedPercent float64 `json:"usedPercent"`
+
+	// Uses What is known about its addresses, in their order. At most 1000
+	Uses []AddressUse `json:"uses"`
+	Vrf  *string      `json:"vrf,omitempty"`
+}
+
 // System Settings of the firewall itself
 type System struct {
 	// Certificate Certificate of the web interface. Empty uses one the firewall made itself
@@ -5909,6 +6352,60 @@ type System struct {
 
 	// IdentifyApps Find out the app of every allowed connection and show it in the log. Policies that name apps work without this
 	IdentifyApps *bool `json:"identifyApps,omitempty"`
+
+	// Timezone Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC
+	Timezone *string `json:"timezone,omitempty"`
+}
+
+// Tag defines model for Tag.
+type Tag struct {
+	// Community BGP community that stands for the tag, such as 65001:100
+	Community *string `json:"community,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+	Dscp *Dscp `json:"dscp,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Number Identifies the tag on connections, and on routes in OSPF and RIP. Every tag has its own
+	Number int `json:"number"`
+
+	// RouteNumber Number on routes, when other routers use another one than the number above
+	RouteNumber *int64 `json:"routeNumber,omitempty"`
+}
+
+// TagRule defines model for TagRule.
+type TagRule struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Destinations Address objects the traffic goes to, before a port forward changes it. Empty means any
+	Destinations *[]string `json:"destinations,omitempty"`
+
+	// Disabled Skip this rule
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Dscp Priorities (DSCP) that the first packet carries, one of them. Empty means any
+	Dscp *[]Dscp `json:"dscp,omitempty"`
+
+	// From Zone where the traffic comes in. Empty means any
+	From *string `json:"from,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Services Service objects. Empty means any
+	Services *[]string `json:"services,omitempty"`
+
+	// Sources Address objects the traffic comes from. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Tag Tag for the connection
+	Tag string `json:"tag"`
 }
 
 // TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
@@ -6701,7 +7198,10 @@ type GetConnectionsParams struct {
 
 	// Protocol Such as tcp, udp or icmp
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
-	Limit    *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Tag Only connections with this tag
+	Tag   *string `form:"tag,omitempty" json:"tag,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetRoutesParams defines parameters for GetRoutes.
@@ -6787,11 +7287,17 @@ type JoinClusterJSONRequestBody = ClusterJoin
 // SetStandbyJSONRequestBody defines body for SetStandby for application/json ContentType.
 type SetStandbyJSONRequestBody = ClusterStandby
 
+// BackupConfigJSONRequestBody defines body for BackupConfig for application/json ContentType.
+type BackupConfigJSONRequestBody = BackupRequest
+
 // CommitDraftJSONRequestBody defines body for CommitDraft for application/json ContentType.
 type CommitDraftJSONRequestBody = CommitRequest
 
 // PutDraftJSONRequestBody defines body for PutDraft for application/json ContentType.
 type PutDraftJSONRequestBody = DraftUpdate
+
+// LoadFileJSONRequestBody defines body for LoadFile for application/json ContentType.
+type LoadFileJSONRequestBody = LoadFileRequest
 
 // LoadVersionJSONRequestBody defines body for LoadVersion for application/json ContentType.
 type LoadVersionJSONRequestBody = LoadRequest
@@ -6817,8 +7323,14 @@ type CompleteSetupJSONRequestBody = SetupRequest
 // CreateVouchersJSONRequestBody defines body for CreateVouchers for application/json ContentType.
 type CreateVouchersJSONRequestBody = VoucherRequest
 
+// ControlPowerJSONRequestBody defines body for ControlPower for application/json ContentType.
+type ControlPowerJSONRequestBody = PowerRequest
+
 // TestAlertJSONRequestBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONRequestBody TestAlertJSONBody
+
+// FindFreeAddressJSONRequestBody defines body for FindFreeAddress for application/json ContentType.
+type FindFreeAddressJSONRequestBody = FreeAddressRequest
 
 // TestPolicyJSONRequestBody defines body for TestPolicy for application/json ContentType.
 type TestPolicyJSONRequestBody = PolicyTest
@@ -7160,6 +7672,26 @@ type ClientInterface interface {
 	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
 	SetStandby(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// BackupConfigWithBody The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BackupConfig The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfig(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommitDraftWithBody Make the draft the running configuration
 	//
 	// Takes any type of body and a specified content type.
@@ -7217,6 +7749,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /config/draft (the `PutDraft` operationId).
 	PutDraft(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LoadFileWithBody Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LoadFile Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFile(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LoadVersionWithBody Load an earlier version into the draft
 	//
@@ -7458,6 +8008,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	//
+	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+	//
+	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+	GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAlerts Recent events, newest first
 	//
@@ -7717,6 +8274,24 @@ type ClientInterface interface {
 	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
 	GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ControlPowerWithBody Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPowerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ControlPower Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPower(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	//
 	// Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
@@ -7748,6 +8323,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
 	CapturePackets(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindFreeAddressWithBody Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddressWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindFreeAddress Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddress(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestPolicyWithBody Which rule would this traffic hit?
 	//
@@ -8505,6 +9098,46 @@ func (c *Client) SetStandby(ctx context.Context, name string, body SetStandbyJSO
 	return c.Client.Do(req)
 }
 
+// BackupConfigWithBody The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *Client) BackupConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBackupConfigRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BackupConfig The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *Client) BackupConfig(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBackupConfigRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CommitDraftWithBody Make the draft the running configuration
 //
 // Takes any type of body and a specified content type.
@@ -8633,6 +9266,44 @@ func (c *Client) PutDraftWithBody(ctx context.Context, contentType string, body 
 // Corresponds with PUT /config/draft (the `PutDraft` operationId).
 func (c *Client) PutDraft(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutDraftRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LoadFileWithBody Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *Client) LoadFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLoadFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LoadFile Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *Client) LoadFile(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLoadFileRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9234,6 +9905,23 @@ func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (
 // Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAccelerationStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+//
+// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+//
+// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAddressPlanRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -9952,6 +10640,44 @@ func (c *Client) GetWebFirewallStatus(ctx context.Context, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
+// ControlPowerWithBody Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *Client) ControlPowerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewControlPowerRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ControlPower Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *Client) ControlPower(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewControlPowerRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 //
 // Corresponds with GET /threat-feeds (the `GetThreatFeeds` operationId).
@@ -10014,6 +10740,44 @@ func (c *Client) TestAlert(ctx context.Context, body TestAlertJSONRequestBody, r
 // Corresponds with GET /tools/capture (the `CapturePackets` operationId).
 func (c *Client) CapturePackets(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCapturePacketsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindFreeAddressWithBody Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *Client) FindFreeAddressWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindFreeAddressRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindFreeAddress Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *Client) FindFreeAddress(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindFreeAddressRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11291,6 +12055,46 @@ func NewSetStandbyRequestWithBody(server string, name string, contentType string
 	return req, nil
 }
 
+// NewBackupConfigRequest calls the generic BackupConfig builder with application/json body
+func NewBackupConfigRequest(server string, body BackupConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBackupConfigRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBackupConfigRequestWithBody constructs an http.Request for the BackupConfig method, with any body, and a specified content type
+func NewBackupConfigRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/backup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCommitDraftRequest calls the generic CommitDraft builder with application/json body
 func NewCommitDraftRequest(server string, body CommitDraftJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11460,6 +12264,46 @@ func NewPutDraftRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	operationPath := "/config/draft"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLoadFileRequest calls the generic LoadFile builder with application/json body
+func NewLoadFileRequest(server string, body LoadFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLoadFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewLoadFileRequestWithBody constructs an http.Request for the LoadFile method, with any body, and a specified content type
+func NewLoadFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/file"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -12493,6 +13337,33 @@ func NewGetAccelerationStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAddressPlanRequest constructs an http.Request for the GetAddressPlan method
+func NewGetAddressPlanRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/address-plan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -12812,6 +13683,18 @@ func NewGetConnectionsRequest(server string, params *GetConnectionsParams) (*htt
 		if params.Protocol != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "protocol", *params.Protocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Tag != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -13838,6 +14721,46 @@ func NewGetWebFirewallStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewControlPowerRequest calls the generic ControlPower builder with application/json body
+func NewControlPowerRequest(server string, body ControlPowerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewControlPowerRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewControlPowerRequestWithBody constructs an http.Request for the ControlPower method, with any body, and a specified content type
+func NewControlPowerRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/system/power"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetThreatFeedsRequest constructs an http.Request for the GetThreatFeeds method
 func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
 	var err error
@@ -14023,6 +14946,46 @@ func NewCapturePacketsRequest(server string, params *CapturePacketsParams) (*htt
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewFindFreeAddressRequest calls the generic FindFreeAddress builder with application/json body
+func NewFindFreeAddressRequest(server string, body FindFreeAddressJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFindFreeAddressRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFindFreeAddressRequestWithBody constructs an http.Request for the FindFreeAddress method, with any body, and a specified content type
+func NewFindFreeAddressRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/free-address"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -14954,6 +15917,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
 	SetStandbyWithResponse(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetStandbyResponse, error)
 
+	// BackupConfigWithBodyWithResponse The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error)
+
+	// BackupConfigWithResponse The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfigWithResponse(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error)
+
 	// CommitDraftWithBodyWithResponse Make the draft the running configuration
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -15019,6 +16002,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /config/draft (the `PutDraft` operationId).
 	PutDraftWithResponse(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDraftResponse, error)
+
+	// LoadFileWithBodyWithResponse Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LoadFileResponse, error)
+
+	// LoadFileWithResponse Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFileWithResponse(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*LoadFileResponse, error)
 
 	// LoadVersionWithBodyWithResponse Load an earlier version into the draft
 	//
@@ -15304,6 +16305,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error)
+
+	// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+	//
+	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+	GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error)
 
 	// GetAlertsWithResponse Recent events, newest first
 	//
@@ -15649,6 +16659,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
 	GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error)
 
+	// ControlPowerWithBodyWithResponse Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPowerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error)
+
+	// ControlPowerWithResponse Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPowerWithResponse(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error)
+
 	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -15684,6 +16712,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
 	CapturePacketsWithResponse(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*CapturePacketsResponse, error)
+
+	// FindFreeAddressWithBodyWithResponse Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddressWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error)
+
+	// FindFreeAddressWithResponse Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddressWithResponse(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error)
 
 	// TestPolicyWithBodyWithResponse Which rule would this traffic hit?
 	//
@@ -16868,6 +17914,54 @@ func (r SetStandbyResponse) ContentType() string {
 	return ""
 }
 
+type BackupConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConfigFile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BackupConfigResponse) GetJSON200() *ConfigFile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r BackupConfigResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BackupConfigResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BackupConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BackupConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BackupConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CommitDraftResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17150,6 +18244,54 @@ func (r PutDraftResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LoadFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LoadFileResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LoadFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LoadFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LoadFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LoadFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LoadFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18479,6 +19621,54 @@ func (r GetAccelerationStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAccelerationStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAddressPlanResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AddressPlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAddressPlanResponse) GetJSON200() *AddressPlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAddressPlanResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAddressPlanResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAddressPlanResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAddressPlanResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAddressPlanResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20541,6 +21731,47 @@ func (r GetWebFirewallStatusResponse) ContentType() string {
 	return ""
 }
 
+type ControlPowerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ControlPowerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ControlPowerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ControlPowerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ControlPowerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ControlPowerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetThreatFeedsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20665,6 +21896,54 @@ func (r CapturePacketsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CapturePacketsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FindFreeAddressResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FreeAddress
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FindFreeAddressResponse) GetJSON200() *FreeAddress {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FindFreeAddressResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FindFreeAddressResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FindFreeAddressResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindFreeAddressResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindFreeAddressResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21881,6 +23160,38 @@ func (c *ClientWithResponses) SetStandbyWithResponse(ctx context.Context, name s
 	return ParseSetStandbyResponse(rsp)
 }
 
+// BackupConfigWithBodyWithResponse The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *ClientWithResponses) BackupConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error) {
+	rsp, err := c.BackupConfigWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBackupConfigResponse(rsp)
+}
+
+// BackupConfigWithResponse The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *ClientWithResponses) BackupConfigWithResponse(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error) {
+	rsp, err := c.BackupConfig(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBackupConfigResponse(rsp)
+}
+
 // CommitDraftWithBodyWithResponse Make the draft the running configuration
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -21993,6 +23304,36 @@ func (c *ClientWithResponses) PutDraftWithResponse(ctx context.Context, body Put
 		return nil, err
 	}
 	return ParsePutDraftResponse(rsp)
+}
+
+// LoadFileWithBodyWithResponse Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *ClientWithResponses) LoadFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LoadFileResponse, error) {
+	rsp, err := c.LoadFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLoadFileResponse(rsp)
+}
+
+// LoadFileWithResponse Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *ClientWithResponses) LoadFileWithResponse(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*LoadFileResponse, error) {
+	rsp, err := c.LoadFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLoadFileResponse(rsp)
 }
 
 // LoadVersionWithBodyWithResponse Load an earlier version into the draft
@@ -22494,6 +23835,21 @@ func (c *ClientWithResponses) GetAccelerationStatusWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetAccelerationStatusResponse(rsp)
+}
+
+// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+//
+// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+func (c *ClientWithResponses) GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error) {
+	rsp, err := c.GetAddressPlan(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAddressPlanResponse(rsp)
 }
 
 // GetAlertsWithResponse Recent events, newest first
@@ -23110,6 +24466,36 @@ func (c *ClientWithResponses) GetWebFirewallStatusWithResponse(ctx context.Conte
 	return ParseGetWebFirewallStatusResponse(rsp)
 }
 
+// ControlPowerWithBodyWithResponse Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *ClientWithResponses) ControlPowerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error) {
+	rsp, err := c.ControlPowerWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseControlPowerResponse(rsp)
+}
+
+// ControlPowerWithResponse Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *ClientWithResponses) ControlPowerWithResponse(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error) {
+	rsp, err := c.ControlPower(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseControlPowerResponse(rsp)
+}
+
 // GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 //
 // Returns a wrapper object for the known response body format(s).
@@ -23168,6 +24554,36 @@ func (c *ClientWithResponses) CapturePacketsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseCapturePacketsResponse(rsp)
+}
+
+// FindFreeAddressWithBodyWithResponse Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *ClientWithResponses) FindFreeAddressWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error) {
+	rsp, err := c.FindFreeAddressWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindFreeAddressResponse(rsp)
+}
+
+// FindFreeAddressWithResponse Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *ClientWithResponses) FindFreeAddressWithResponse(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error) {
+	rsp, err := c.FindFreeAddress(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindFreeAddressResponse(rsp)
 }
 
 // TestPolicyWithBodyWithResponse Which rule would this traffic hit?
@@ -24217,6 +25633,39 @@ func ParseSetStandbyResponse(rsp *http.Response) (*SetStandbyResponse, error) {
 	return response, nil
 }
 
+// ParseBackupConfigResponse parses an HTTP response from a BackupConfigWithResponse call
+func ParseBackupConfigResponse(rsp *http.Response) (*BackupConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BackupConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConfigFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCommitDraftResponse parses an HTTP response from a CommitDraftWithResponse call
 func ParseCommitDraftResponse(rsp *http.Response) (*CommitDraftResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24391,6 +25840,39 @@ func ParsePutDraftResponse(rsp *http.Response) (*PutDraftResponse, error) {
 	}
 
 	response := &PutDraftResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLoadFileResponse parses an HTTP response from a LoadFileWithResponse call
+func ParseLoadFileResponse(rsp *http.Response) (*LoadFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LoadFileResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -25325,6 +26807,39 @@ func ParseGetAccelerationStatusResponse(rsp *http.Response) (*GetAccelerationSta
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AccelerationStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAddressPlanResponse parses an HTTP response from a GetAddressPlanWithResponse call
+func ParseGetAddressPlanResponse(rsp *http.Response) (*GetAddressPlanResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAddressPlanResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AddressPlan
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -26759,6 +28274,35 @@ func ParseGetWebFirewallStatusResponse(rsp *http.Response) (*GetWebFirewallStatu
 	return response, nil
 }
 
+// ParseControlPowerResponse parses an HTTP response from a ControlPowerWithResponse call
+func ParseControlPowerResponse(rsp *http.Response) (*ControlPowerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ControlPowerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetThreatFeedsResponse parses an HTTP response from a GetThreatFeedsWithResponse call
 func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -26835,6 +28379,39 @@ func ParseCapturePacketsResponse(rsp *http.Response) (*CapturePacketsResponse, e
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFindFreeAddressResponse parses an HTTP response from a FindFreeAddressWithResponse call
+func ParseFindFreeAddressResponse(rsp *http.Response) (*FindFreeAddressResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindFreeAddressResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FreeAddress
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -27442,6 +29019,9 @@ type ServerInterface interface {
 	// SetStandby Take all work away from a member, or let it work again
 	// (PUT /cluster/members/{name}/standby)
 	SetStandby(w http.ResponseWriter, r *http.Request, name string)
+	// BackupConfig The running configuration as a text file
+	// (POST /config/backup)
+	BackupConfig(w http.ResponseWriter, r *http.Request)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(w http.ResponseWriter, r *http.Request)
@@ -27460,6 +29040,9 @@ type ServerInterface interface {
 	// PutDraft Replace the draft
 	// (PUT /config/draft)
 	PutDraft(w http.ResponseWriter, r *http.Request)
+	// LoadFile Replace the draft with a configuration file
+	// (PUT /config/draft/file)
+	LoadFile(w http.ResponseWriter, r *http.Request)
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(w http.ResponseWriter, r *http.Request)
@@ -27547,6 +29130,9 @@ type ServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(w http.ResponseWriter, r *http.Request)
+	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// (GET /status/address-plan)
+	GetAddressPlan(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -27679,6 +29265,9 @@ type ServerInterface interface {
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
+	// ControlPower Restart the firewall or shut it down
+	// (POST /system/power)
+	ControlPower(w http.ResponseWriter, r *http.Request)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
@@ -27688,6 +29277,9 @@ type ServerInterface interface {
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(w http.ResponseWriter, r *http.Request, params CapturePacketsParams)
+	// FindFreeAddress Lowest free address, range or network in a subnet
+	// (POST /tools/free-address)
+	FindFreeAddress(w http.ResponseWriter, r *http.Request)
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(w http.ResponseWriter, r *http.Request)
@@ -28182,6 +29774,20 @@ func (siw *ServerInterfaceWrapper) SetStandby(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// BackupConfig operation middleware
+func (siw *ServerInterfaceWrapper) BackupConfig(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BackupConfig(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CommitDraft operation middleware
 func (siw *ServerInterfaceWrapper) CommitDraft(w http.ResponseWriter, r *http.Request) {
 
@@ -28257,6 +29863,20 @@ func (siw *ServerInterfaceWrapper) PutDraft(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutDraft(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoadFile operation middleware
+func (siw *ServerInterfaceWrapper) LoadFile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoadFile(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28862,6 +30482,20 @@ func (siw *ServerInterfaceWrapper) GetAccelerationStatus(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetAddressPlan operation middleware
+func (siw *ServerInterfaceWrapper) GetAddressPlan(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAddressPlan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAlerts operation middleware
 func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
 
@@ -29068,6 +30702,19 @@ func (siw *ServerInterfaceWrapper) GetConnections(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "protocol"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protocol", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
 		}
 		return
 	}
@@ -29640,6 +31287,20 @@ func (siw *ServerInterfaceWrapper) GetWebFirewallStatus(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ControlPower operation middleware
+func (siw *ServerInterfaceWrapper) ControlPower(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ControlPower(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetThreatFeeds operation middleware
 func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
 
@@ -29770,6 +31431,20 @@ func (siw *ServerInterfaceWrapper) CapturePackets(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CapturePackets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindFreeAddress operation middleware
+func (siw *ServerInterfaceWrapper) FindFreeAddress(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindFreeAddress(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30230,6 +31905,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/draft", wrapper.DiscardDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft", wrapper.GetDraft)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft", wrapper.PutDraft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/backup", wrapper.BackupConfig)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft/file", wrapper.LoadFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/power", wrapper.ControlPower)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/load", wrapper.LoadVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/commit", wrapper.CommitDraft)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/confirm", wrapper.CancelCommit)
@@ -30285,6 +31963,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-plan", wrapper.GetAddressPlan)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/free-address", wrapper.FindFreeAddress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
@@ -31100,6 +32780,45 @@ func (response SetStandbydefaultJSONResponse) VisitSetStandbyResponse(w http.Res
 	return err
 }
 
+type BackupConfigRequestObject struct {
+	Body *BackupConfigJSONRequestBody
+}
+
+type BackupConfigResponseObject interface {
+	VisitBackupConfigResponse(w http.ResponseWriter) error
+}
+
+type BackupConfig200JSONResponse ConfigFile
+
+func (response BackupConfig200JSONResponse) VisitBackupConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BackupConfigdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response BackupConfigdefaultJSONResponse) VisitBackupConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CommitDraftRequestObject struct {
 	Body *CommitDraftJSONRequestBody
 }
@@ -31319,6 +33038,45 @@ type PutDraftdefaultJSONResponse struct {
 }
 
 func (response PutDraftdefaultJSONResponse) VisitPutDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadFileRequestObject struct {
+	Body *LoadFileJSONRequestBody
+}
+
+type LoadFileResponseObject interface {
+	VisitLoadFileResponse(w http.ResponseWriter) error
+}
+
+type LoadFile200JSONResponse Draft
+
+func (response LoadFile200JSONResponse) VisitLoadFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LoadFiledefaultJSONResponse) VisitLoadFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -32478,6 +34236,44 @@ type GetAccelerationStatusdefaultJSONResponse struct {
 }
 
 func (response GetAccelerationStatusdefaultJSONResponse) VisitGetAccelerationStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAddressPlanRequestObject struct {
+}
+
+type GetAddressPlanResponseObject interface {
+	VisitGetAddressPlanResponse(w http.ResponseWriter) error
+}
+
+type GetAddressPlan200JSONResponse AddressPlan
+
+func (response GetAddressPlan200JSONResponse) VisitGetAddressPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAddressPlandefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAddressPlandefaultJSONResponse) VisitGetAddressPlanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -34134,6 +35930,39 @@ func (response GetWebFirewallStatusdefaultJSONResponse) VisitGetWebFirewallStatu
 	return err
 }
 
+type ControlPowerRequestObject struct {
+	Body *ControlPowerJSONRequestBody
+}
+
+type ControlPowerResponseObject interface {
+	VisitControlPowerResponse(w http.ResponseWriter) error
+}
+
+type ControlPower202Response struct {
+}
+
+func (response ControlPower202Response) VisitControlPowerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ControlPowerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ControlPowerdefaultJSONResponse) VisitControlPowerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetThreatFeedsRequestObject struct {
 }
 
@@ -34250,6 +36079,45 @@ type CapturePacketsdefaultJSONResponse struct {
 }
 
 func (response CapturePacketsdefaultJSONResponse) VisitCapturePacketsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindFreeAddressRequestObject struct {
+	Body *FindFreeAddressJSONRequestBody
+}
+
+type FindFreeAddressResponseObject interface {
+	VisitFindFreeAddressResponse(w http.ResponseWriter) error
+}
+
+type FindFreeAddress200JSONResponse FreeAddress
+
+func (response FindFreeAddress200JSONResponse) VisitFindFreeAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindFreeAddressdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FindFreeAddressdefaultJSONResponse) VisitFindFreeAddressResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -34958,6 +36826,9 @@ type StrictServerInterface interface {
 	// SetStandby Take all work away from a member, or let it work again
 	// (PUT /cluster/members/{name}/standby)
 	SetStandby(ctx context.Context, request SetStandbyRequestObject) (SetStandbyResponseObject, error)
+	// BackupConfig The running configuration as a text file
+	// (POST /config/backup)
+	BackupConfig(ctx context.Context, request BackupConfigRequestObject) (BackupConfigResponseObject, error)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(ctx context.Context, request CommitDraftRequestObject) (CommitDraftResponseObject, error)
@@ -34976,6 +36847,9 @@ type StrictServerInterface interface {
 	// PutDraft Replace the draft
 	// (PUT /config/draft)
 	PutDraft(ctx context.Context, request PutDraftRequestObject) (PutDraftResponseObject, error)
+	// LoadFile Replace the draft with a configuration file
+	// (PUT /config/draft/file)
+	LoadFile(ctx context.Context, request LoadFileRequestObject) (LoadFileResponseObject, error)
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(ctx context.Context, request LoadVersionRequestObject) (LoadVersionResponseObject, error)
@@ -35063,6 +36937,9 @@ type StrictServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(ctx context.Context, request GetAccelerationStatusRequestObject) (GetAccelerationStatusResponseObject, error)
+	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// (GET /status/address-plan)
+	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -35195,6 +37072,9 @@ type StrictServerInterface interface {
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
+	// ControlPower Restart the firewall or shut it down
+	// (POST /system/power)
+	ControlPower(ctx context.Context, request ControlPowerRequestObject) (ControlPowerResponseObject, error)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
@@ -35204,6 +37084,9 @@ type StrictServerInterface interface {
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(ctx context.Context, request CapturePacketsRequestObject) (CapturePacketsResponseObject, error)
+	// FindFreeAddress Lowest free address, range or network in a subnet
+	// (POST /tools/free-address)
+	FindFreeAddress(ctx context.Context, request FindFreeAddressRequestObject) (FindFreeAddressResponseObject, error)
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(ctx context.Context, request TestPolicyRequestObject) (TestPolicyResponseObject, error)
@@ -35883,6 +37766,37 @@ func (sh *strictHandler) SetStandby(w http.ResponseWriter, r *http.Request, name
 	}
 }
 
+// BackupConfig operation middleware
+func (sh *strictHandler) BackupConfig(w http.ResponseWriter, r *http.Request) {
+	var request BackupConfigRequestObject
+
+	var body BackupConfigJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BackupConfig(ctx, request.(BackupConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BackupConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BackupConfigResponseObject); ok {
+		if err := validResponse.VisitBackupConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CommitDraft operation middleware
 func (sh *strictHandler) CommitDraft(w http.ResponseWriter, r *http.Request) {
 	var request CommitDraftRequestObject
@@ -36034,6 +37948,37 @@ func (sh *strictHandler) PutDraft(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutDraftResponseObject); ok {
 		if err := validResponse.VisitPutDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoadFile operation middleware
+func (sh *strictHandler) LoadFile(w http.ResponseWriter, r *http.Request) {
+	var request LoadFileRequestObject
+
+	var body LoadFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoadFile(ctx, request.(LoadFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoadFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoadFileResponseObject); ok {
+		if err := validResponse.VisitLoadFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -36803,6 +38748,30 @@ func (sh *strictHandler) GetAccelerationStatus(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAccelerationStatusResponseObject); ok {
 		if err := validResponse.VisitGetAccelerationStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAddressPlan operation middleware
+func (sh *strictHandler) GetAddressPlan(w http.ResponseWriter, r *http.Request) {
+	var request GetAddressPlanRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAddressPlan(ctx, request.(GetAddressPlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAddressPlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAddressPlanResponseObject); ok {
+		if err := validResponse.VisitGetAddressPlanResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -37889,6 +39858,37 @@ func (sh *strictHandler) GetWebFirewallStatus(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ControlPower operation middleware
+func (sh *strictHandler) ControlPower(w http.ResponseWriter, r *http.Request) {
+	var request ControlPowerRequestObject
+
+	var body ControlPowerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ControlPower(ctx, request.(ControlPowerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ControlPower")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ControlPowerResponseObject); ok {
+		if err := validResponse.VisitControlPowerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetThreatFeeds operation middleware
 func (sh *strictHandler) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
 	var request GetThreatFeedsRequestObject
@@ -37963,6 +39963,37 @@ func (sh *strictHandler) CapturePackets(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CapturePacketsResponseObject); ok {
 		if err := validResponse.VisitCapturePacketsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindFreeAddress operation middleware
+func (sh *strictHandler) FindFreeAddress(w http.ResponseWriter, r *http.Request) {
+	var request FindFreeAddressRequestObject
+
+	var body FindFreeAddressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindFreeAddress(ctx, request.(FindFreeAddressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindFreeAddress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindFreeAddressResponseObject); ok {
+		if err := validResponse.VisitFindFreeAddressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

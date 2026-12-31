@@ -3,7 +3,7 @@ import { Download, RotateCcw } from "lucide-react";
 import { Link } from "react-router";
 import { client, home, take, useAction, useDraft, useRights } from "../api";
 import type { Field } from "../form";
-import { scope } from "../scope";
+import { scope, live as onFirewall } from "../scope";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
@@ -35,7 +35,7 @@ const exceptions: Field[] = [
 export function Decryption() {
   const draft = useDraft();
   const { operate } = useRights();
-  const live = useQuery({ queryKey: ["decryption"], queryFn: () => take(client.GET("/status/decryption")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["decryption"], queryFn: () => take(client.GET("/status/decryption")), refetchInterval: 5000, enabled: onFirewall });
   const forget = useAction(() => take(client.DELETE("/status/decryption/learned")));
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;

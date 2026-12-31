@@ -443,6 +443,13 @@ func (c *client) serve(t *tls.Conn, address string, proves int) error {
 		}
 		reply(w, p)
 	}))
+	mux.HandleFunc("GET /addresses", open.track(func(w http.ResponseWriter, r *http.Request) {
+		if c.m.Uses == nil {
+			http.NotFound(w, r)
+			return
+		}
+		reply(w, c.m.Uses(r.Context()))
+	}))
 	if c.m.API != nil {
 		mux.Handle("/api/v1/", c.m.API)
 	}

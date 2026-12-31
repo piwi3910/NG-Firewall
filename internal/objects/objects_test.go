@@ -13,7 +13,7 @@ import (
 func TestLearnLeavesOutWhatWasJustRemoved(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := New(filepath.Join(t.TempDir(), "objects.json"), func() {})
-		m.Define([]api.Address{{Name: "scanners", Type: api.AddressTypeDynamic}})
+		m.Define(model.Config{Addresses: []api.Address{{Name: "scanners", Type: api.AddressTypeDynamic}}})
 		count := func() int { return m.Status("scanners")[0].Count }
 		learn := func() {
 			t.Helper()
@@ -44,7 +44,7 @@ func TestCommitsDoNotDownloadReadyMadeListsAgain(t *testing.T) {
 	drop := api.AddressCatalogSpamhausDrop
 	defs := []api.Address{{Name: "drop", Type: api.AddressTypeFeed, Catalog: &drop, RefreshMinutes: model.Ptr(1)}, {Name: "own", Type: api.AddressTypeFeed, Url: model.Ptr("https://a.example")}}
 	m := New(path, func() {})
-	m.Define(defs)
+	m.Define(model.Config{Addresses: defs})
 	if !m.objects["drop"].next.IsZero() {
 		t.Error("the first download has to wait")
 	}
@@ -52,7 +52,7 @@ func TestCommitsDoNotDownloadReadyMadeListsAgain(t *testing.T) {
 	m.objects["own"].updated = time.Now()
 	m.save()
 	for _, m := range []*Manager{m, New(path, func() {})} { // the second is after a restart
-		m.Define(defs)
+		m.Define(model.Config{Addresses: defs})
 		if d := time.Until(m.objects["drop"].next); d < 23*time.Hour {
 			t.Errorf("Spamhaus allows one download a day, the next is in %s", d)
 		}

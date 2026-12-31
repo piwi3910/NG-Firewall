@@ -25,8 +25,9 @@ interface. Both sides remember the key of the other.
   shared. Policies refer to zones by name, so use the same names everywhere. A
   setting that you leave empty says nothing, and leaves the one of the firewall.
   `false` is different: `set central shared baseline config ips enabled false`
-  turns it off everywhere. The web interface offers the parts that have a page
-  there. The others, such as `routing` and `dhcp`, are set on the command line.
+  turns it off everywhere. Every part that can be shared has its page in
+  the web interface: choose the shared configuration above the menu. Type the
+  names of zones, interfaces and users there, as they exist only on the firewalls.
 - **Who wins** when a firewall has its own entry with the same name: the server,
   and then the entry cannot be changed on the firewall. Global settings override
   local ones in every part. What the firewall had itself is kept, and comes back
@@ -35,6 +36,8 @@ interface. Both sides remember the key of the other.
 - **What is global** shows on the firewall itself: in the web interface at each
   entry and on top of each page, and on the command line as a comment in `show`
   and in `show central`. Both also say what a global setting replaced.
+- **The [address plan](address-plan.md)** of the server goes to every firewall by
+  itself, so no two sites use the same addresses.
 - `central preview` shows what the draft would change on each firewall, and which
   one would refuse it.
 

@@ -32,14 +32,7 @@ const fileHeader = `# Configuration of NG Firewall.
 `
 
 func (e *Engine) writeFile(c model.Config) error {
-	t, err := conf.ToTree(c)
-	if err != nil {
-		return err
-	}
-	if err := schema.Secrets(t, func(_ []string, v string) (string, error) { return e.key.Seal(v), nil }); err != nil {
-		return err
-	}
-	text, err := conf.Block(t, nil)
+	text, err := sealed(c, e.key)
 	if err != nil {
 		return err
 	}

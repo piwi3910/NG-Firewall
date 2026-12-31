@@ -32,12 +32,14 @@ func background(ctx context.Context, e *engine.Engine, s *server.Server, units b
 	defer t.Stop()
 	for n := 0; ; n++ {
 		c, v := e.Running()
+		c = model.Effective(c)
 		here := e.Here()
 		for _, f := range fs {
 			f.Follow(ctx, here)
 		}
 		if n%5 == 0 {
-			st := alert.State{Config: c, Version: v, Fault: e.Fault(), Disks: []string{"/", state}}
+			// Containers, recordings and updates share the disk of the logs.
+			st := alert.State{Config: c, Version: v, Fault: e.Fault(), Disks: []string{"/", state, "/var/log"}}
 			if units {
 				st.Units = e.Units()
 			}

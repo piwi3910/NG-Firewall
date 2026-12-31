@@ -42,6 +42,7 @@ var operational = []command{
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("evpn", "Networks shared with other sites, and where devices are"),
+		{word: "address-plan", help: "Subnets, how full they are and what does not fit together, or the addresses in one", args: (*CLI).subnetArg},
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "1 is the newest"}}
@@ -102,12 +103,16 @@ var operational = []command{
 	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
 	}},
+	{word: "backup", help: "Save the running configuration as a file", args: func(_ *CLI, ws []string) []Option {
+		return [][]Option{{{"<file>", "New file"}}, nil}[min(len(ws), 1)]
+	}},
 	{word: "test", help: "Try something out", next: []command{
 		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
 		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
 			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
 		}},
 	}},
+	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {
 			return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
@@ -167,6 +172,8 @@ var operational = []command{
 		{word: "remove", help: "Take a member out of the cluster", args: (*CLI).memberNames},
 		leaf("leave", "On the last member or a removed one: end the cluster"),
 	}},
+	{word: "restart", help: "Restart the firewall. Traffic stops for some minutes", next: []command{leaf("now", "Do it")}},
+	{word: "shut-down", help: "Turn the firewall off", next: []command{leaf("now", "Do it")}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
 }
@@ -185,6 +192,7 @@ var configuration = []command{
 		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
 	}},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
+	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},
 	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
 		return []Option{{"<number>", "0 is the running version, 1 the one before"}}

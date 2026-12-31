@@ -78,11 +78,12 @@ var needs = map[string]model.Rights{
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage,
+	"BackupConfig": model.Manage, "ControlPower": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
 	// Whoever knows a voucher can use it.
 	"GetVouchers":    model.Operate,
-	"CapturePackets": model.Manage, "TestPolicy": model.Read,
+	"CapturePackets": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
 	"ForgetSshHostKey": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
 }
@@ -157,7 +158,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording") && op != "TestPolicy" && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording") && op != "TestPolicy" && op != "FindFreeAddress" && c.Name != "" {
 			s.record(c, schema.Summary(op), err)
 		}
 		return out, err

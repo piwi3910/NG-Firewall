@@ -99,6 +99,8 @@ func snmp(r *Rendered, c model.Config, _ objects.Contents) {
 			p("%s %s", x[0], v)
 		}
 	}
+	// Without it, the table of disks is empty.
+	p("includeAllDisks 10%%")
 	p("sysServices 76\ndontLogTCPWrappersConnects yes")
 	r.Files[SnmpFile] = File{Content: b.String(), Mode: 0o600}
 	r.Units = append(r.Units, Unit{Name: SnmpUnit, Files: []string{SnmpFile}})

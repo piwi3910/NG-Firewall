@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -196,6 +195,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.saveRecording(ctx, ws[1:])
 	case "test":
 		return c.test(ctx, ws[1:])
+	case "free-address":
+		return c.freeAddress(ctx, ws[1:])
 	case "capture":
 		return c.capture(ctx, ws[1:])
 	case "update":
@@ -207,6 +208,10 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.renew(ctx, ws[2])
 	case "assistant":
 		return c.assistant(ctx, ws[1:])
+	case "backup":
+		return c.backup(ctx, ws[1:])
+	case "restart", "shut-down":
+		return c.power(ctx, cmd, ws[1:])
 	case "confirm":
 		return c.confirm(ctx)
 	case "phone":
@@ -546,6 +551,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showContainerData(ctx)
 	case "app-catalog":
 		return c.showCatalog(ctx, arg(ws, 1))
+	case "address-plan":
+		return c.showAddressPlan(ctx, arg(ws, 1))
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -731,6 +738,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.print(ctx, c.cached, rest)
 	case "commit":
 		return c.commit(ctx, rest)
+	case "free-address":
+		return c.freeAddress(ctx, rest)
 	case "vpn-client":
 		return c.vpnClient(ctx, rest)
 	case "app":
@@ -766,15 +775,20 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if err != nil {
 			return err
 		}
-		t, err := conf.Parse(string(b))
-		if err != nil {
-			return fmt.Errorf("%s: %w", rest[0], err)
+		q := api.LoadFileRequest{Text: string(b)}
+		if strings.Contains(q.Text, "\n# Protected with a password, ") {
+			p, err := c.ReadPassword("Password the file was made with: ")
+			if err != nil {
+				return err
+			}
+			q.Password = &p
 		}
-		if err := c.edit(ctx, func(old conf.Tree) error {
-			clear(old)
-			maps.Copy(old, t)
-			return nil
-		}); err != nil {
+		var d api.Draft
+		r, err := c.Client.LoadFile(ctx, q)
+		if err := read(r, err, &d); err != nil {
+			return err
+		}
+		if err := c.keep(d); err != nil {
 			return err
 		}
 		fmt.Fprintln(c.Out, "The file is in the draft. Type show | compare to see what changes")

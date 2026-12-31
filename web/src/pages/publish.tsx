@@ -4,8 +4,10 @@ import { type Config, client, take, useAction, useDraft, useRights } from "../ap
 import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
 import { bytes, IconButton, Notice, Tag, when } from "../ui";
+import { objects } from "./collections";
 import { Section } from "./system";
 import { applications, exceptionFields } from "./webfirewall";
+import { live as onFirewall } from "../scope";
 
 const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
 const descriptionField: Field = { key: "description", label: "Description" };
@@ -33,7 +35,7 @@ const modes: Record<string, string> = {
 };
 
 export function PublishedServices() {
-  const live = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, retry: false });
+  const live = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
   return (
     <CollectionPage
       name="publishedServices"
@@ -79,7 +81,7 @@ export function PublishedServices() {
           },
         },
         {
-          head: "Traffic",
+          head: "Traffic", live: true,
           cell: (i) => {
             const now = live.data?.find((x) => x.name === i.name);
             if (!now) return <span className="text-soft">—</span>;
@@ -96,7 +98,7 @@ export function PublishedServices() {
         nameField,
         descriptionField,
         { key: "from", label: "Who may use it", type: "list", only: true, options: (c) => named(c.zones), help: "Zones, such as the one of the internet" },
-        { key: "sources", label: "Only from these addresses", type: "list", only: true, options: (c) => named(c.addresses), help: "Address objects. Empty means everyone in those zones" },
+        { key: "sources", label: "Only from these addresses", type: "list", only: true, options: (c) => named(objects(c)), help: "Address objects. Empty means everyone in those zones" },
         { key: "mode", label: "Type", type: "choice", options: () => Object.entries(modes).map(([value, label]) => ({ value, label })) },
         { key: "port", label: "Port", type: "number" },
         { key: "hostNames", label: "Host names", type: "list", placeholder: "www.example.com", help: "Services with different names can share a port. Empty means any name", show: is("mode", "https", "http", "tls-passthrough") },
@@ -108,7 +110,7 @@ export function PublishedServices() {
           type: "items",
           fields: [
             { key: "name", label: "Name" },
-            { key: "address", label: "Address", options: (c) => named(c.addresses) },
+            { key: "address", label: "Address", options: (c) => named(objects(c)) },
             { key: "port", label: "Port", type: "number" },
             { key: "weight", label: "Share", type: "number", placeholder: "1" },
             { key: "backup", label: "Backup", type: "check" },
@@ -228,7 +230,7 @@ function Dns() {
 
 export function Certificates() {
   const draft = useDraft();
-  const live = useQuery({ queryKey: ["certificates"], queryFn: () => take(client.GET("/certificates")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["certificates"], queryFn: () => take(client.GET("/certificates")), refetchInterval: 5000, enabled: onFirewall });
   const { operate } = useRights();
   const renew = useAction((name: string) => take(client.POST("/certificates/{name}/renew", { params: { path: { name } } })));
   return (
@@ -246,7 +248,7 @@ export function Certificates() {
             nameColumn,
             { head: "Names", cell: (i) => <Words of={i.domains} /> },
             {
-              head: "State",
+              head: "State", live: true,
               cell: (i) => {
                 const s = live.data?.find((x) => x.name === i.name);
                 if (!s) return <span className="text-soft">not committed</span>;
@@ -260,7 +262,7 @@ export function Certificates() {
               },
             },
             {
-              head: "Valid until",
+              head: "Valid until", live: true,
               cell: (i) => {
                 const s = live.data?.find((x) => x.name === i.name);
                 if (!s?.expires || s.selfSigned) return <span className="text-soft">—</span>;
@@ -273,7 +275,7 @@ export function Certificates() {
               },
             },
             {
-              head: "Renew",
+              head: "Renew", live: true,
               cell: (i) =>
                 operate && live.data?.some((x) => x.name === i.name) ? (
                   <IconButton label={`Request ${i.name} again now`} disabled={renew.isPending} onClick={() => renew.mutate(String(i.name))}>

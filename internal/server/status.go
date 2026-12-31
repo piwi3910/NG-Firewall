@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/links"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/system"
 )
@@ -69,15 +71,15 @@ func (s *Server) GetStatus(context.Context, api.GetStatusRequestObject) (api.Get
 	return out, nil
 }
 
-func (s *Server) GetInterfaceStatus(context.Context, api.GetInterfaceStatusRequestObject) (api.GetInterfaceStatusResponseObject, error) {
+func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatusRequestObject) (api.GetInterfaceStatusResponseObject, error) {
 	ifs, err := net.Interfaces()
 	if err != nil {
 		return nil, err
 	}
 	out := api.GetInterfaceStatus200JSONResponse{}
-	problems := map[string]string{}
+	problems := links.Problems(ctx, s.engine.Here(), links.Now())
 	if s.CarrierProblems != nil {
-		problems = s.CarrierProblems()
+		maps.Copy(problems, s.CarrierProblems())
 	}
 	for _, i := range ifs {
 		if i.Flags&net.FlagLoopback != 0 {
@@ -102,7 +104,7 @@ func (s *Server) GetInterfaceStatus(context.Context, api.GetInterfaceStatusReque
 		}
 		out = append(out, st)
 	}
-	// Those that could not even be made.
+	// A connection that does not come up can have no interface in Linux.
 	for name, p := range problems {
 		out = append(out, api.InterfaceStatus{Name: name, Addresses: []string{}, Problem: &p})
 	}

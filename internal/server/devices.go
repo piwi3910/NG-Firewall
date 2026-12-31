@@ -57,7 +57,7 @@ func (s *Server) GetDevices(ctx context.Context, _ api.GetDevicesRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	c := s.engine.View()
+	c := s.engine.Effective()
 	return api.GetDevices200JSONResponse(devices(c, seen, leases.(api.GetLeases200JSONResponse), s.engine.Identities().All(c))), nil
 }
 

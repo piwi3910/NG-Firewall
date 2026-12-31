@@ -5,6 +5,7 @@ import { CollectionPage, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
+import { live as onFirewall } from "../scope";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 const actions = (c: Config) => (c.actions ?? []).map((a) => ({ value: a.name }));
@@ -19,7 +20,7 @@ const tests = [
 ];
 
 export function Monitors() {
-  const live = useQuery({ queryKey: ["monitors"], queryFn: () => take(client.GET("/status/monitors")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["monitors"], queryFn: () => take(client.GET("/status/monitors")), refetchInterval: 5000, enabled: onFirewall });
   return (
     <CollectionPage
       name="monitors"
@@ -31,7 +32,7 @@ export function Monitors() {
       columns={[
         nameColumn,
         {
-          head: "State",
+          head: "State", live: true,
           cell: (i) => {
             const s = live.data?.find((x) => x.name === i.name);
             if (!s || i.disabled) return <Tag>not running</Tag>;
@@ -47,7 +48,7 @@ export function Monitors() {
         { head: "Test", cell: (i) => label(tests, i.type) },
         { head: "Target", cell: (i) => `${i.target ?? ""}${i.port ? ` port ${i.port}` : ""}` },
         {
-          head: "Last result",
+          head: "Last result", live: true,
           cell: (i) => {
             const s = live.data?.find((x) => x.name === i.name);
             return s?.error ?? (s?.milliseconds === undefined ? "" : `${s.milliseconds.toFixed(1)} ms`);

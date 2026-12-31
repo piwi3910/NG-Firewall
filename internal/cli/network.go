@@ -27,6 +27,7 @@ var connectionSettings = []setting{
 	{word: "address", help: "Only connections with this address or network"},
 	{word: "port", help: "Only connections to this port"},
 	{word: "protocol", help: "Only this protocol", values: []string{"tcp", "udp", "icmp"}},
+	{word: "tag", help: "Only connections with this traffic tag", refs: "tags"},
 }
 
 var policyTestSettings = []setting{
@@ -36,6 +37,7 @@ var policyTestSettings = []setting{
 	{word: "protocol", help: "Protocol", values: []string{"tcp", "udp", "icmp"}},
 	{word: "port", help: "Destination port"},
 	{word: "interface", help: "Where it comes in. Without it, the route to the sender decides", refs: "interfaces"},
+	{word: "priority", help: "Priority in the packets (DSCP), such as ef, for tagging rules that ask for one"},
 	{word: "draft", help: "Use the draft instead of the running configuration", alone: true},
 }
 
@@ -151,12 +153,12 @@ func (c *CLI) showConnections(ctx context.Context, ws []string) error {
 		return err
 	}
 	var l api.ConnectionList
-	r, err := c.Client.GetConnections(ctx, &api.GetConnectionsParams{Address: optional(m, "address"), Port: port, Protocol: optional(m, "protocol"), Limit: model.Ptr(100)})
+	r, err := c.Client.GetConnections(ctx, &api.GetConnectionsParams{Address: optional(m, "address"), Port: port, Protocol: optional(m, "protocol"), Tag: optional(m, "tag"), Limit: model.Ptr(100)})
 	if err := read(r, err, &l); err != nil {
 		return err
 	}
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "PROTOCOL\tSOURCE\tDESTINATION\tSENT\tRECEIVED\tSTATE")
+		fmt.Fprintln(w, "PROTOCOL\tSOURCE\tDESTINATION\tSENT\tRECEIVED\tSTATE\tTAG")
 		for _, x := range l.Connections {
 			state := or(x.State, "-")
 			if x.FastPath {
@@ -166,7 +168,7 @@ func (c *CLI) showConnections(ctx context.Context, ws []string) error {
 			if x.TranslatedDestination != nil {
 				dst += " (to " + *x.TranslatedDestination + ")"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", x.Protocol, endpoint(x.Source, x.SourcePort), dst, size(x.SentBytes), size(x.ReceivedBytes), state)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", x.Protocol, endpoint(x.Source, x.SourcePort), dst, size(x.SentBytes), size(x.ReceivedBytes), state, or(x.Tag, "-"))
 		}
 	})
 	if l.Total > len(l.Connections) {
@@ -259,6 +261,9 @@ func (c *CLI) test(ctx context.Context, ws []string) error {
 	q := api.PolicyTest{Source: m["from"], Destination: m["to"], Protocol: "tcp", Port: port, Interface: optional(m, "interface"), App: optional(m, "app")}
 	if p := m["protocol"]; p != "" {
 		q.Protocol = api.PolicyTestProtocol(p)
+	}
+	if d := m["priority"]; d != "" {
+		q.Dscp = model.Ptr(api.Dscp(d))
 	}
 	if m["draft"] != "" {
 		q.Draft = model.Ptr(true)

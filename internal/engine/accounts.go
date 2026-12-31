@@ -35,10 +35,14 @@ func (e *Engine) View() model.Config {
 	return e.running.Config
 }
 
+// Effective returns the running configuration as the features see it, with the
+// address plan filled in. Changes start from View or Running instead.
+func (e *Engine) Effective() model.Config { return model.Effective(e.View()) }
+
 // resolve finds the current contents of all objects, and the addresses of the
 // users in policies.
 func (e *Engine) resolve(c model.Config) objects.Contents {
-	out := e.objects.Resolve(c.Addresses)
+	out := e.objects.Resolve(c)
 	for _, p := range c.Policies {
 		if len(model.List(p.Users)) > 0 {
 			out[render.PolicyUsers(p.Name)] = e.identities.Resolve(c, p)
@@ -49,7 +53,7 @@ func (e *Engine) resolve(c model.Config) objects.Contents {
 
 // Contents returns the current contents of the objects of c and the addresses
 // of the users in its policies, as the rules see them.
-func (e *Engine) Contents(c model.Config) objects.Contents { return e.resolve(c) }
+func (e *Engine) Contents(c model.Config) objects.Contents { return e.resolve(model.Effective(c)) }
 
 // hashPasswords replaces passwords that someone typed by their hashes.
 func hashPasswords(c *model.Config) (changed bool, err error) {

@@ -17,8 +17,14 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
-// shareable describes what a shared configuration can have.
-var shareable = schema.Root.At("central.shared.config")
+// shareable describes what a bundle can have: the parts of a shared
+// configuration, and the address plan, which comes from the server's own.
+var shareable = withPlan(*schema.Root.At("central.shared.config"))
+
+func withPlan(n schema.Node) *schema.Node {
+	n.Children = append(slices.Clone(n.Children), schema.Root.ByJSON("subnets"), schema.Root.ByJSON("allocations"))
+	return &n
+}
 
 // Placed is a part of the configuration that came from the server. It has what
 // is needed to take it out again.

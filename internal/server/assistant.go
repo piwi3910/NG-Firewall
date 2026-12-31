@@ -25,6 +25,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"policies":     {About: "How many connections each policy decided since the last commit", Read: source(s.GetPolicyStatus, api.GetPolicyStatusRequestObject{})},
 		"monitors":     {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
 		"objects":      {About: "Current contents of the address objects", Read: source(s.GetObjects, api.GetObjectsRequestObject{})},
+		"address-plan": {About: "Subnets of the address plan, how full they are, who uses them and what does not fit together", Read: source(s.GetAddressPlan, api.GetAddressPlanRequestObject{})},
 		"leases":       {About: "Addresses handed out by the DHCP server", Read: source(s.GetLeases, api.GetLeasesRequestObject{})},
 		"radius":       {About: "Who joined the network through the RADIUS server, and whom it refused and why", Read: source(s.GetRadiusStatus, api.GetRadiusStatusRequestObject{})},
 		"devices":      {About: "Devices on the connected networks and whose they are", Read: source(s.GetDevices, api.GetDevicesRequestObject{})},
@@ -49,6 +50,9 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"cluster":      {About: "Cluster: which member does what, and what failed", Read: source(s.GetClusterStatus, api.GetClusterStatusRequestObject{})},
 		"mobile":       {About: "4G and 5G connections: state, signal and provider", Read: source(s.GetMobileStatus, api.GetMobileStatusRequestObject{})},
 		"ups":          {About: "Battery backup: whether the power is out, and what is left", Read: source(s.GetUpsStatus, api.GetUpsStatusRequestObject{})},
+		"bastion":      {About: "SSH bastion: open sessions and known servers", Read: source(s.GetBastionStatus, api.GetBastionStatusRequestObject{})},
+		"guests":       {About: "Guest devices that are signed in", Read: s.guestsWithoutVouchers},
+		"lldp":         {About: "Switches and devices that say who they are on the ports with LLDP", Read: source(s.GetLinkNeighbors, api.GetLinkNeighborsRequestObject{})},
 		"web-firewall": {About: "Web application firewall: requests to published services that were inspected and stopped", Read: source(s.GetWebFirewallStatus, api.GetWebFirewallStatusRequestObject{})},
 		"telemetry":    {About: "Whether log servers and collectors receive what is sent", Read: source(s.GetTelemetryStatus, api.GetTelemetryStatusRequestObject{})},
 		"central":      {About: "Central management: managed firewalls, or the connection to the server", Read: source(s.GetCentralStatus, api.GetCentralStatusRequestObject{})},
@@ -56,6 +60,18 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"history":      {About: "Committed versions of the configuration", Read: source(s.GetHistory, api.GetHistoryRequestObject{})},
 		"audit":        {About: "Who did what on the firewall, the newest 100", Log: true, Read: source(s.GetAudit, api.GetAuditRequestObject{})},
 	}
+}
+
+// guestsWithoutVouchers leaves out the codes, which sign anybody in.
+func (s *Server) guestsWithoutVouchers(ctx context.Context) (any, error) {
+	a, err := s.GetGuests(ctx, api.GetGuestsRequestObject{})
+	if x, ok := a.(api.GetGuests200JSONResponse); ok {
+		for i := range x.Devices {
+			x.Devices[i].Voucher = nil
+		}
+		return x, err
+	}
+	return a, err
 }
 
 func source[Q, A any](f func(context.Context, Q) (A, error), q Q) func(context.Context) (any, error) {
