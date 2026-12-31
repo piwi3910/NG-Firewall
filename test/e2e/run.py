@@ -2061,7 +2061,7 @@ def t_decrypt_modes():
     "certificates are checked without opening connections, and those to our own servers are opened with their own certificate"
     run, rules, d = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips", tempfile.mkdtemp(dir=tmp)
     real, seven, server, server6 = f"{d}/real.pem", "198.51.100.7", "192.168.1.10", "2001:db8:2::10"
-    open(d + "/test.rules", "w").write('alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"TEST visitor"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000012; rev:1;)\n')
+    open(d + "/test.rules", "w").write('alert http any any -> $HOME_NET any (msg:"TEST visitor"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000012; rev:1;)\n')
     ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
     sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -keyout {d}/ca.key -out {real}")
     sh(f"openssl req -x509 {ec} -days 2 -subj /CN=self -addext subjectAltName=DNS:self.test -keyout {d}/self.key -out {d}/self.pem")
@@ -2138,8 +2138,20 @@ def t_decrypt_modes():
         e = last("visitors", decryption="decrypted")
         assert (e["source"], e["destination"], e["destinationPort"], e["serverName"], e.get("in"), e.get("out")) == ("203.0.113.1", server, 443, "ours.test", "wan0", "lan0"), e
         assert get("ours.test", server6, "wan") == "2001:db8:1::1", "a server without a port forward"
-        many = sh("seq 60 | ip netns exec wan xargs -P 30 -I% curl -s -m 10 --cacert " + real + " --resolve ours.test:443:203.0.113.2 'https://ours.test/?%' -w ' '").stdout.split()
-        assert many == ["203.0.113.1"] * 60, many
+        code = f"""
+import collections, concurrent.futures, socket, ssl
+c = ssl.create_default_context(cafile={real!r}); c.verify_flags &= ~ssl.VERIFY_X509_STRICT
+def one(_):
+    try:
+        with c.wrap_socket(socket.create_connection(('203.0.113.2', 443), 20), server_hostname='ours.test') as s:
+            s.sendall(b'GET / HTTP/1.0\\r\\n\\r\\n')
+            out = b''
+            while b := s.recv(4096): out += b
+            return out.split(b'\\r\\n\\r\\n')[-1].decode()
+    except Exception as e: return repr(e)
+print(dict(collections.Counter(concurrent.futures.ThreadPoolExecutor(30).map(one, range(60)))))"""
+        many = sh(f"{sys.executable} -c {shlex.quote(code)}", "wan", timeout=120).stdout.strip()
+        assert many == "{'203.0.113.1': 60}", many
         if engine:
             assert get("ours.test", "203.0.113.2", "wan", "/attack") == "", "an attack on our own server got through"
             e = wait(lambda: api("GET", "/events?kind=ips&search=visitor"), "the alert")[0]
@@ -2161,7 +2173,7 @@ def t_decrypt_modes():
             c["addresses"] = [a for a in c["addresses"] if a["name"] != "server"]
             c["destinationNat"] = [n for n in c["destinationNat"] if n["name"] != "to-server"]
             c["ips"] = c["decryption"] = c["certificates"] = None
-        if any(p["name"] == "checks" for p in edit(lambda c: None)["config"]["policies"]):
+        if any(p["name"] == "checks" for p in api("GET", "/config/running")["policies"]):
             commit(undo)
 
 

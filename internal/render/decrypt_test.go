@@ -115,10 +115,11 @@ func TestOpensOwnServers(t *testing.T) {
 	c.Policies[1].Tls, c.Policies[1].Decrypt = model.Ptr(api.PolicyTlsOwnServers), nil
 	r := Render(c, objects.Contents{"tv": nil})
 	rules := r.Ruleset(nil)
-	has(t, rules, part(rules, "chain decrypt_servers"), "socket transparent 1 meta mark set meta mark or 0x00400000 accept", "ip saddr @a4_tv accept",
+	has(t, rules, part(rules, "chain decrypt_servers"), "tcp dport != 28009 socket transparent 1 meta mark set meta mark or 0x00400000 accept", "ip saddr @a4_tv accept",
 		`iifname { "a0" } tcp dport { 443, 8443 } fib daddr . mark oifname { "b0" } jump servers_in_to_out`)
 	has(t, rules, part(rules, "chain servers_in_to_out"), "jump s_policy_first", "jump s_policy_open")
-	has(t, rules, part(rules, "chain s_policy_open"), "tproxy to :28009", `log prefix "D open allow"`)
+	has(t, rules, part(rules, "chain s_policy_open"), "goto s_proxy_open")
+	has(t, rules, part(rules, "chain s_proxy_open"), "tproxy ip to :28009", "tproxy ip6 to :28009", `log prefix "D open allow"`)
 	has(t, rules, part(rules, "chain input"), "meta mark and 0x00400000 != 0 meta l4proto tcp accept")
 	if strings.Contains(rules, "d_policy_open") {
 		t.Error("also intercepts it as a connection to a server elsewhere")

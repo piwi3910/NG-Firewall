@@ -296,10 +296,15 @@ func (n *nft) ownServers(zones map[string]api.Zone) {
 		for _, p := range ps {
 			verdict := "accept"
 			if model.PolicyTls(n.c, p) == api.PolicyTlsOwnServers {
-				// Without the proxy, the rest of the rule does not count and the
-				// connection goes on as it is.
 				verdict = n.toProxy(p, "s_", func(what string) string {
-					return fmt.Sprintf("meta l4proto tcp tproxy to :%d meta mark set meta mark or 0x%08x ", model.DecryptPortServers, decrypt.Mark) + what + "accept"
+					n.line("  chain s_proxy_%s {", p.Name)
+					for _, f := range [][2]string{{"ipv4", "ip"}, {"ipv6", "ip6"}} {
+						n.line("    meta nfproto %s meta l4proto tcp tproxy %s to :%d meta mark set meta mark or 0x%08x %saccept", f[0], f[1], model.DecryptPortServers, decrypt.Mark, what)
+					}
+					// Without the proxy, the connection goes on as it is.
+					n.line("    accept")
+					n.line("  }")
+					return "goto s_proxy_" + p.Name
 				})
 			}
 			n.line("  chain %s {", n.gate(p, "s_"))
@@ -316,8 +321,9 @@ func (n *nft) ownServers(zones map[string]api.Zone) {
 	n.line("    type filter hook prerouting priority dstnat + 10; policy accept;")
 	n.line(`    iifname "lo" accept`)
 	// All packets that a socket of the proxy waits for: those of visitors after
-	// the first, and the answers of the servers.
-	n.line("    meta l4proto tcp socket transparent 1 meta mark set meta mark or 0x%08x accept", decrypt.Mark)
+	// the first, and the answers of the servers. But not those of someone who
+	// tries the port of the proxy.
+	n.line("    tcp dport != %d socket transparent 1 meta mark set meta mark or 0x%08x accept", model.DecryptPortServers, decrypt.Mark)
 	n.line("    ct state != new accept")
 	if ports := model.GuestInterfaces(n.c); len(ports) > 0 {
 		n.line("    iifname %s jump guest_decrypt", quoted(ports))
