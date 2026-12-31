@@ -808,12 +808,27 @@ func (v *checker) dnsAndNtp() {
 	if d.Hosts != nil {
 		keys(v, "dns", *d.Hosts, func(h api.DnsHost) string { return h.Name }, nil, "")
 		for _, h := range *d.Hosts {
-			if !HostName(h.Name) {
+			if !HostName(strings.TrimPrefix(h.Name, "*.")) {
 				v.add(at("dns", "hosts", h.Name), "%q is not a host name", h.Name)
 			}
-			if a, err := netip.ParseAddr(h.Address); err != nil || a.Zone() != "" {
+			a, err := netip.ParseAddr(h.Address)
+			if err != nil || a.Zone() != "" {
 				v.add(at("dns", "hosts", h.Name, "address"), "%q is not an IP address", h.Address)
 			}
+			if s := Str(h.Ipv6); s != "" {
+				if b, err := netip.ParseAddr(s); err != nil || !b.Is6() || b.Is4In6() || b.Zone() != "" {
+					v.add(at("dns", "hosts", h.Name, "ipv6"), "%q is not an IPv6 address", s)
+				} else if a.IsValid() && !a.Is4() {
+					v.add(at("dns", "hosts", h.Name, "ipv6"), "The other address is IPv6 already. Put an IPv4 address there")
+				}
+			}
+		}
+	}
+	for _, s := range List(v.c.System.DnsServers) {
+		if a, err := netip.ParseAddr(s); err != nil || a.Zone() != "" || a.IsUnspecified() {
+			v.add(at("system", "dnsServers"), "%q is not an IP address", s)
+		} else if a.Unmap().IsLoopback() {
+			v.add(at("system", "dnsServers"), "%s is the firewall itself. Leave this empty to use the same servers as the network", s)
 		}
 	}
 	for _, s := range v.c.Ntp.Servers {

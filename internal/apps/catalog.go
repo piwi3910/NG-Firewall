@@ -18,6 +18,9 @@ type App struct {
 	Name     string
 	Title    string
 	Category string
+	// PartOf are other categories and apps that stand for this one too. The
+	// category of such an app stands for it as well.
+	PartOf []string
 	// Lists are files of domain-list-community, only used to make domains.txt.
 	Lists   []string
 	Domains []string
@@ -29,11 +32,37 @@ const Unknown = "unknown"
 
 // Categories with their titles. Policies can name them like an app.
 var Categories = []struct{ Name, Title string }{
-	{"general", "Websites and large providers"}, {"work", "Work"}, {"ai", "AI assistants"}, {"calls", "Calls and meetings"},
-	{"messaging", "Messaging"}, {"mail", "Mail"}, {"social", "Social media"}, {"video", "Video"}, {"music", "Music"},
-	{"games", "Games"}, {"shopping", "Shopping"}, {"finance", "Payments and finance"}, {"file-transfer", "Files and storage"},
-	{"file-sharing", "File sharing"}, {"remote-access", "Remote access"}, {"vpn", "VPN and proxies"}, {"updates", "Software updates"},
-	{"network", "Network services"}, {"ads", "Ads and tracking"}, {"adult", "Adult and gambling"},
+	{"general", "Websites and large providers"},
+	{"work", "Work"},
+	{"development", "Software development"},
+	{"ai", "AI assistants"},
+	{"calls", "Calls and meetings"},
+	{"messaging", "Messaging"},
+	{"mail", "Mail"},
+	{"social", "Social media"},
+	{"dating", "Dating"},
+	{"video", "Video"},
+	{"music", "Music and audio"},
+	{"games", "Games"},
+	{"news", "News and sports"},
+	{"education", "Education and reference"},
+	{"shopping", "Shopping"},
+	{"food", "Food and restaurants"},
+	{"travel", "Travel, transport and maps"},
+	{"health", "Health and fitness"},
+	{"finance", "Payments and finance"},
+	{"smart-home", "Smart home, devices and cars"},
+	{"file-transfer", "Files and storage"},
+	{"file-sharing", "File sharing"},
+	{"databases", "Databases and queues"},
+	{"remote-access", "Remote access"},
+	{"vpn", "VPN and proxies"},
+	{"security", "Security and sign-in"},
+	{"updates", "Software and updates"},
+	{"network", "Network services"},
+	{"industrial", "Industry and buildings"},
+	{"ads", "Ads and tracking"},
+	{"adult", "Adult and gambling"},
 }
 
 //go:embed apps.txt
@@ -57,7 +86,8 @@ func Table() []App {
 		for i := range f {
 			f[i] = strings.TrimSpace(f[i])
 		}
-		a := App{Name: f[0], Title: f[1], Category: f[2], Lists: list(f[3])}
+		in := list(f[2])
+		a := App{Name: f[0], Title: f[1], Category: in[0], PartOf: in[1:], Lists: list(f[3])}
 		if len(f) > 4 {
 			a.Domains = list(f[4])
 			a.typed = len(a.Domains)
@@ -90,11 +120,25 @@ type Catalog struct {
 	// byDomain has the number of the app. "=" in front is for the domain
 	// without its subdomains.
 	byDomain map[string]int
+	// own has the names of own apps.
+	own map[string]bool
 }
 
-// New returns a catalogue with the built-in apps and own ones, which win.
+// New returns a catalogue with the built-in apps and own ones, which win. An
+// own app takes the place of a built-in one with the same name, because an
+// update can bring an app that somebody had already made.
 func New(own []App) *Catalog {
-	c := &Catalog{Apps: slices.Concat(Builtin(), own), byDomain: map[string]int{}}
+	c := &Catalog{own: map[string]bool{}, byDomain: map[string]int{}}
+	for _, a := range own {
+		c.own[a.Name] = true
+	}
+	for _, a := range Builtin() {
+		if !c.own[a.Name] {
+			c.Apps = append(c.Apps, a)
+		}
+	}
+	n := len(c.Apps)
+	c.Apps = append(c.Apps, own...)
 	add := func(i int, domains []string) {
 		for _, d := range slices.Backward(domains) {
 			c.byDomain[strings.ToLower(strings.TrimPrefix(d, "*."))] = i
@@ -102,7 +146,6 @@ func New(own []App) *Catalog {
 	}
 	// Later ones win: lists, then what apps.txt says, where the first line
 	// counts, then own apps.
-	n := len(Builtin())
 	for i, a := range c.Apps[:n] {
 		add(i, a.Domains[a.typed:])
 	}
@@ -138,13 +181,21 @@ func (c *Catalog) ByHost(host string) (App, bool) {
 }
 
 // Match returns the numbers of all apps that names stand for, which can be
-// apps or categories.
+// apps or categories. The name of an own app only stands for that one.
 func (c *Catalog) Match(names []string) ([]int, error) {
+	category := map[string]string{} // by app
+	for _, a := range c.Apps {
+		category[a.Name] = a.Category
+	}
 	var out []int
 	for _, n := range names {
 		found := false
 		for i, a := range c.Apps {
-			if a.Name == n || a.Category == n {
+			in := a.Name == n
+			if !c.own[n] {
+				in = in || a.Category == n || slices.ContainsFunc(a.PartOf, func(p string) bool { return p == n || category[p] == n })
+			}
+			if in {
 				found = true
 				if !slices.Contains(out, i) {
 					out = append(out, i)
