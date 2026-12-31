@@ -1,7 +1,6 @@
 package render
 
 import (
-	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -57,19 +56,21 @@ func TestTime(t *testing.T) {
 	}
 }
 
-// chrony itself reads the file, where it is installed.
+// chrony itself checks the settings, where it is installed.
 func TestTimeFile(t *testing.T) {
 	if _, err := exec.LookPath("chronyd"); err != nil {
 		t.Skip("chrony is not installed")
 	}
-	dir := t.TempDir()
 	r := Render(timeConfig(), objects.Contents{})
-	// Older versions than that of Debian 13 do not know this setting.
-	conf := strings.Replace(r.Files[ChronyFile].Content, "leapseclist ", "# ", 1)
-	if err := os.WriteFile(dir+"/conf", []byte(conf), 0o600); err != nil {
-		t.Fatal(err)
+	// AppArmor may forbid it to read a file elsewhere, so it gets the lines.
+	args := []string{"-p"}
+	for l := range strings.Lines(r.Files[ChronyFile].Content) {
+		// Older versions than that of Debian 13 do not know this setting.
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") && !strings.HasPrefix(l, "leapseclist ") {
+			args = append(args, l)
+		}
 	}
-	if out, err := exec.Command("chronyd", "-p", "-f", dir+"/conf").CombinedOutput(); err != nil {
+	if out, err := exec.Command("chronyd", args...).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
 }
