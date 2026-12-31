@@ -524,6 +524,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/history/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back to an earlier version
+         * @description Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+         *     that were not committed are lost. Users keep the passwords and other credentials they have now.
+         */
+        post: operations["restoreVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status": {
         parameters: {
             query?: never;
@@ -2418,6 +2439,12 @@ export interface components {
             info: components["schemas"]["Version"];
             config: components["schemas"]["Config"];
             changes: components["schemas"]["Change"][];
+            restore?: components["schemas"]["RestorePreview"];
+        };
+        /** @description What going back to this version would change now. Absent for the running version */
+        RestorePreview: {
+            changes: components["schemas"]["Change"][];
+            problems: components["schemas"]["Problem"][];
         };
         Status: {
             hostname: string;
@@ -7025,6 +7052,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionDetail"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Committed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
                 };
             };
             default: components["responses"]["Error"];

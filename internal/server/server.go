@@ -316,20 +316,39 @@ func (s *Server) LoadVersion(ctx context.Context, r api.LoadVersionRequestObject
 	return api.LoadVersion200JSONResponse(d), err
 }
 
-func (s *Server) CommitDraft(ctx context.Context, r api.CommitDraftRequestObject) (api.CommitDraftResponseObject, error) {
-	if n := model.Int(r.Body.ConfirmMinutes); n < 0 || n > 60 {
-		return nil, fail(http.StatusUnprocessableEntity, "The time to confirm must be between 0 and 60 minutes")
+func checkCommit(q *api.CommitRequest) error {
+	if n := model.Int(q.ConfirmMinutes); n < 0 || n > 60 {
+		return fail(http.StatusUnprocessableEntity, "The time to confirm must be between 0 and 60 minutes")
 	}
-	comment := model.Str(r.Body.Comment)
-	if len(comment) > 500 {
-		return nil, fail(http.StatusUnprocessableEntity, "The comment is too long")
+	if len(model.Str(q.Comment)) > 500 {
+		return fail(http.StatusUnprocessableEntity, "The comment is too long")
 	}
-	v, err := s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes), s.guards(ctx)...)
+	return nil
+}
+
+func (s *Server) committed(v api.Version, err error) (api.Version, error) {
 	if err == nil {
 		s.auth.Sweep()
 		s.OnSetup()
 	}
+	return v, err
+}
+
+func (s *Server) CommitDraft(ctx context.Context, r api.CommitDraftRequestObject) (api.CommitDraftResponseObject, error) {
+	if err := checkCommit(r.Body); err != nil {
+		return nil, err
+	}
+	v, err := s.committed(s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, model.Str(r.Body.Comment), minutes(r.Body.ConfirmMinutes), s.guards(ctx)...))
 	return api.CommitDraft200JSONResponse(v), err
+}
+
+func (s *Server) RestoreVersion(ctx context.Context, r api.RestoreVersionRequestObject) (api.RestoreVersionResponseObject, error) {
+	from(ctx).detail = fmt.Sprintf("version %d", r.Version)
+	if err := checkCommit(r.Body); err != nil {
+		return nil, err
+	}
+	v, err := s.committed(s.engine.Restore(ctx, from(ctx).Name, r.Version, r.Body.Revision, model.Str(r.Body.Comment), minutes(r.Body.ConfirmMinutes), s.guards(ctx)...))
+	return api.RestoreVersion200JSONResponse(v), err
 }
 
 func (s *Server) ConfirmCommit(context.Context, api.ConfirmCommitRequestObject) (api.ConfirmCommitResponseObject, error) {

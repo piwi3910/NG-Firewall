@@ -6739,6 +6739,12 @@ type Reservation struct {
 	Name string `json:"name"`
 }
 
+// RestorePreview What going back to this version would change now. Absent for the running version
+type RestorePreview struct {
+	Changes  []Change  `json:"changes"`
+	Problems []Problem `json:"problems"`
+}
+
 // Rip RIP version 2, on as soon as it has an interface
 type Rip struct {
 	// DefaultRoute Announce a default route
@@ -8068,6 +8074,9 @@ type VersionDetail struct {
 	Changes []Change `json:"changes"`
 	Config  Config   `json:"config"`
 	Info    Version  `json:"info"`
+
+	// Restore What going back to this version would change now. Absent for the running version
+	Restore *RestorePreview `json:"restore,omitempty"`
 }
 
 // Voucher defines model for Voucher.
@@ -8568,6 +8577,9 @@ type LoadVersionJSONRequestBody = LoadRequest
 
 // RenameEntryJSONRequestBody defines body for RenameEntry for application/json ContentType.
 type RenameEntryJSONRequestBody = RenameRequest
+
+// RestoreVersionJSONRequestBody defines body for RestoreVersion for application/json ContentType.
+type RestoreVersionJSONRequestBody = CommitRequest
 
 // InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
 type InstallContainerAppJSONRequestBody = InstallRequest
@@ -9087,6 +9099,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /config/history/{version} (the `GetVersion` operationId).
 	GetVersion(ctx context.Context, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreVersionWithBody Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithBody(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreVersion Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersion(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRunningConfig The configuration in force
 	//
@@ -10745,6 +10777,46 @@ func (c *Client) GetHistory(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /config/history/{version} (the `GetVersion` operationId).
 func (c *Client) GetVersion(ctx context.Context, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVersionRequest(c.Server, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreVersionWithBody Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *Client) RestoreVersionWithBody(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreVersionRequestWithBody(c.Server, version, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreVersion Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *Client) RestoreVersion(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreVersionRequest(c.Server, version, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13969,6 +14041,53 @@ func NewGetVersionRequest(server string, version int) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRestoreVersionRequest calls the generic RestoreVersion builder with application/json body
+func NewRestoreVersionRequest(server string, version int, body RestoreVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestoreVersionRequestWithBody(server, version, "application/json", bodyReader)
+}
+
+// NewRestoreVersionRequestWithBody constructs an http.Request for the RestoreVersion method, with any body, and a specified content type
+func NewRestoreVersionRequestWithBody(server string, version int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/history/" + pathParam0 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -17890,6 +18009,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /config/history/{version} (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, version int, reqEditors ...RequestEditorFn) (*GetVersionResponse, error)
 
+	// RestoreVersionWithBodyWithResponse Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithBodyWithResponse(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error)
+
+	// RestoreVersionWithResponse Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithResponse(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error)
+
 	// GetRunningConfigWithResponse The configuration in force
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -20403,6 +20542,54 @@ func (r GetVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Version
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreVersionResponse) GetJSON200() *Version {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreVersionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25596,6 +25783,38 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, versio
 	return ParseGetVersionResponse(rsp)
 }
 
+// RestoreVersionWithBodyWithResponse Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *ClientWithResponses) RestoreVersionWithBodyWithResponse(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error) {
+	rsp, err := c.RestoreVersionWithBody(ctx, version, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreVersionResponse(rsp)
+}
+
+// RestoreVersionWithResponse Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *ClientWithResponses) RestoreVersionWithResponse(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error) {
+	rsp, err := c.RestoreVersion(ctx, version, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreVersionResponse(rsp)
+}
+
 // GetRunningConfigWithResponse The configuration in force
 //
 // Returns a wrapper object for the known response body format(s).
@@ -28307,6 +28526,39 @@ func ParseGetVersionResponse(rsp *http.Response) (*GetVersionResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest VersionDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreVersionResponse parses an HTTP response from a RestoreVersionWithResponse call
+func ParseRestoreVersionResponse(rsp *http.Response) (*RestoreVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Version
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -31518,6 +31770,9 @@ type ServerInterface interface {
 	// GetVersion One committed version and what it changed
 	// (GET /config/history/{version})
 	GetVersion(w http.ResponseWriter, r *http.Request, version int)
+	// RestoreVersion Go back to an earlier version
+	// (POST /config/history/{version}/restore)
+	RestoreVersion(w http.ResponseWriter, r *http.Request, version int)
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(w http.ResponseWriter, r *http.Request)
@@ -32482,6 +32737,32 @@ func (siw *ServerInterfaceWrapper) GetVersion(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVersion(w, r, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreVersion operation middleware
+func (siw *ServerInterfaceWrapper) RestoreVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreVersion(w, r, version)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34658,6 +34939,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/confirm", wrapper.ConfirmCommit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/history", wrapper.GetHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/history/{version}", wrapper.GetVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/history/{version}/restore", wrapper.RestoreVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/interfaces", wrapper.GetInterfaceStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
@@ -36019,6 +36301,46 @@ type GetVersiondefaultJSONResponse struct {
 }
 
 func (response GetVersiondefaultJSONResponse) VisitGetVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreVersionRequestObject struct {
+	Version int `json:"version"`
+	Body    *RestoreVersionJSONRequestBody
+}
+
+type RestoreVersionResponseObject interface {
+	VisitRestoreVersionResponse(w http.ResponseWriter) error
+}
+
+type RestoreVersion200JSONResponse Version
+
+func (response RestoreVersion200JSONResponse) VisitRestoreVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreVersiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RestoreVersiondefaultJSONResponse) VisitRestoreVersionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39846,6 +40168,9 @@ type StrictServerInterface interface {
 	// GetVersion One committed version and what it changed
 	// (GET /config/history/{version})
 	GetVersion(ctx context.Context, request GetVersionRequestObject) (GetVersionResponseObject, error)
+	// RestoreVersion Go back to an earlier version
+	// (POST /config/history/{version}/restore)
+	RestoreVersion(ctx context.Context, request RestoreVersionRequestObject) (RestoreVersionResponseObject, error)
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(ctx context.Context, request GetRunningConfigRequestObject) (GetRunningConfigResponseObject, error)
@@ -41116,6 +41441,39 @@ func (sh *strictHandler) GetVersion(w http.ResponseWriter, r *http.Request, vers
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVersionResponseObject); ok {
 		if err := validResponse.VisitGetVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreVersion operation middleware
+func (sh *strictHandler) RestoreVersion(w http.ResponseWriter, r *http.Request, version int) {
+	var request RestoreVersionRequestObject
+
+	request.Version = version
+
+	var body RestoreVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreVersion(ctx, request.(RestoreVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreVersionResponseObject); ok {
+		if err := validResponse.VisitRestoreVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -96,6 +96,60 @@ func TestCommitAndHistory(t *testing.T) {
 	}
 }
 
+func TestRestore(t *testing.T) {
+	sys := &fakeSystem{}
+	dir := t.TempDir()
+	e := open(t, dir, sys)
+	d := rename(t, e, "edge")
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	if x, err := e.Version(2); err != nil || x.Restore != nil {
+		t.Errorf("the running version: %+v, %v", x.Restore, err)
+	}
+	x, err := e.Version(1)
+	if err != nil || x.Restore == nil || len(x.Restore.Changes) != 1 || *x.Restore.Changes[0].After != "ngfw" || len(x.Restore.Problems) != 0 {
+		t.Fatalf("preview: %+v, %v", x.Restore, err)
+	}
+	seen := e.Draft().Revision
+	d = rename(t, e, "unfinished")
+	if _, err := e.Restore(t.Context(), "admin", 1, seen, "", 0); !errors.Is(err, ErrConflict) {
+		t.Errorf("an edit nobody was warned about: %v", err)
+	}
+	if _, err := e.Restore(t.Context(), "admin", 9, d.Revision, "", 0); !errors.Is(err, ErrNoVersion) {
+		t.Errorf("a version that does not exist: %v", err)
+	}
+	no := errors.New("no")
+	if _, err := e.Restore(t.Context(), "admin", 1, d.Revision, "", 0, func(_, _ model.Config) error { return no }); !errors.Is(err, no) {
+		t.Errorf("guard: %v", err)
+	}
+	if got := e.Draft().Config.System.Hostname; got != "unfinished" {
+		t.Errorf("a refusal changed the draft to %q", got)
+	}
+	v, err := e.Restore(t.Context(), "admin", 1, d.Revision, "", time.Hour)
+	if err != nil || v.Version != 3 || v.ConfirmBy == nil || *v.Comment != "Back to version 1" {
+		t.Fatalf("restore: %+v, %v", v, err)
+	}
+	if c, _ := e.Running(); c.System.Hostname != "ngfw" || len(e.Draft().Changes) != 0 {
+		t.Errorf("running %q, draft %+v", c.System.Hostname, e.Draft().Changes)
+	}
+	if _, err := e.Restore(t.Context(), "admin", 2, e.Draft().Revision, "", 0); !errors.Is(err, ErrPending) {
+		t.Errorf("while a commit waits: %v", err)
+	}
+	if v, err := e.Cancel(t.Context()); err != nil || v.Version != 2 {
+		t.Fatalf("cancel: %+v, %v", v, err)
+	}
+	if c, _ := e.Running(); c.System.Hostname != "edge" {
+		t.Errorf("after cancel: %q", c.System.Hostname)
+	}
+	if v, err = e.Restore(t.Context(), "admin", 1, e.Draft().Revision, "mine", 0); err != nil || *v.Comment != "mine" {
+		t.Fatalf("restore for good: %+v, %v", v, err)
+	}
+	if c, _ := open(t, dir, sys).Running(); c.System.Hostname != "ngfw" {
+		t.Errorf("after a restart: %q", c.System.Hostname)
+	}
+}
+
 func TestConflictingEditsAreRefused(t *testing.T) {
 	e := open(t, t.TempDir(), &fakeSystem{})
 	old := e.Draft()

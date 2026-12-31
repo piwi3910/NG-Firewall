@@ -77,6 +77,17 @@ export const status = {
     { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
     { version: 10, time: ago(9 * day), user: "ann", current: false },
   ],
+  "/config/history/11": () => ({
+    info: { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
+    changes: [{ kind: "added", path: ["portForwards", "game"] }],
+    restore: {
+      changes: [
+        { kind: "removed", path: ["zones", "guest"] },
+        { kind: "removed", path: ["policies", "guest-internet"] },
+      ],
+      problems: [],
+    },
+  }),
   "/objects": () => [
     { name: "admins", type: "static", count: 1, entries: ["192.168.1.20"] },
     { name: "servers", type: "static", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
