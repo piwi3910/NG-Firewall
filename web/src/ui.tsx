@@ -106,9 +106,24 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
   );
 }
 
+/** A few choices next to each other, of which one is on. */
+export function Choice<T extends string>({ label, value, options, disabled, onChange }: { label: string; disabled?: boolean; value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="az-seg max-w-full overflow-x-auto">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} disabled={disabled} className={`az-seg__item ${o.value === value ? "az-seg__item--active" : ""}`} onClick={() => onChange(o.value)}>
+          {o.label}
+          {o.count !== undefined && <span className="text-xs text-soft tabular-nums">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export const Cell = ({ children, className = "" }: { children?: ReactNode; className?: string }) => <td className={`align-middle first:text-ink ${className}`}>{children}</td>;
 
-export function Dialog({ title, onClose, children, side = false }: { title: string; onClose: () => void; children: ReactNode; side?: boolean }) {
+/** wide is for forms with many inputs. */
+export function Dialog({ title, onClose, children, side = false, wide = false }: { title: string; onClose: () => void; children: ReactNode; side?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -117,11 +132,19 @@ export function Dialog({ title, onClose, children, side = false }: { title: stri
     <dialog
       ref={ref}
       aria-label={title}
-      onClose={onClose}
+      onClose={(e) => e.target === ref.current && onClose()} // and not when one on top of it closes
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        // The browser can take one key for two dialogs on top of each other.
+        e.stopPropagation();
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        ref.current?.close();
+      }}
       onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
-      className={`p-0 ${side ? "az-drawer mr-0 ml-auto h-dvh max-h-none w-full max-w-xl" : "az-modal m-auto max-h-[90dvh] w-full max-w-[min(570px,calc(100vw-24px))] p-0"} not-open:hidden`}
+      className={`p-0 ${side ? "az-drawer mr-0 ml-auto h-dvh max-h-none w-full max-w-xl" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
     >
-      <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-4">
+      <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>
         <IconButton label="Close" onClick={() => ref.current?.close()}>
           <X size={18} />

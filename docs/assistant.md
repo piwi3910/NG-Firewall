@@ -6,7 +6,7 @@ It needs a key for the Claude API, which you pay for:
 
 === "Web interface"
 
-    1. **Assistant › Assistant settings**: turn on **Use the assistant** and enter the key. **Save to draft** and commit.
+    1. **Assistant › Assistant settings**: choose **On** and enter the key. **Save to draft** and commit.
     2. **Assistant › Assistant**: ask, or choose **Check the firewall**. **Review and apply** shows what a proposal changes.
 
     ![The settings of the assistant](images/gui/assistant/assistant-settings.png)

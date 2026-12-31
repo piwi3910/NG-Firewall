@@ -68,7 +68,7 @@ An object without contents matches nobody.
 
 === "Web interface"
 
-    **Firewall › Address objects**: **Add address object** and choose the type. The list shows what each object holds now.
+    **Firewall › Address objects**: **Add** next to a type. The list shows what each object holds now.
 
     ![An object with hosts and a range](images/gui/policies/addresses+servers.png)
 
@@ -146,7 +146,9 @@ Services name protocols and ports. A new firewall has `http`, `https`, `quic`, `
 
 === "Web interface"
 
-    **Firewall › Policies**: **Add policy**. The arrows in the list change the order.
+    **Firewall › Policies**: **Add policy**. The list shows the policies of each pair of zones together,
+    because only those compete. Drag a policy by the dots in front of it to change the order, or press
+    the arrow keys there. A menu that lacks what you need has **New…** at its end.
 
     ![A policy for guests](images/gui/policies/policies+guest-web.png)
 

@@ -10,7 +10,7 @@ it.
 
 === "Web interface"
 
-    1. **Access › SSH bastion**: turn on **Run the bastion** and choose the zones that may connect. **Save to draft**.
+    1. **Access › SSH bastion**: choose **On**. Under **Settings**, choose the zones that may connect. **Save to draft**.
     2. **Access › Users and groups**: edit the user and add the public key.
     3. **Add server** on the page SSH bastion.
 

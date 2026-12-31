@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import createClient from "openapi-fetch";
 import { Download, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Config, client, home, samePath, take, useDraft, useEdit, useEditWhole, useRename } from "../api";
 import { type Column, Removal, Uses, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
+import { Making, making } from "../making";
 import type { components, paths } from "../schema";
 import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
@@ -16,8 +18,8 @@ type Status = components["schemas"]["SdwanStatus"];
 type Measure = components["schemas"]["SdwanMeasure"];
 
 const of = (list: "lines" | "qualities" | "sites") => (c: Config) => (c.sdwan?.[list] ?? []).map((i) => ({ value: i.name }));
-export const sdwanLines = of("lines");
-export const sdwanQualities = of("qualities");
+export const sdwanLines = making(of("lines"), "sdwan.lines");
+export const sdwanQualities = making(of("qualities"), "sdwan.qualities");
 export const sdwanHubs = (c: Config) => (c.sdwan?.sites ?? []).filter((s) => s.hub && s.name !== c.sdwan?.name).map((s) => ({ value: s.name }));
 
 const described = (i: Item) => (
@@ -139,6 +141,7 @@ export function Sdwan() {
   const rename = useRename();
   const [open, setOpen] = useState<Open | null>(null);
   const [leaving, setLeaving] = useState<{ list: List; name: string } | null>(null);
+  const asked = useContext(Making);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems } = draft.data;
   const now = (config.sdwan ?? {}) as Item;
@@ -167,6 +170,27 @@ export function Sdwan() {
     });
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: `sdwan.${list.key}`, from: old, to: String(item.name) });
   };
+  // A menu of another page asks for a new entry.
+  const wanted = asked && lists.find((l) => `sdwan.${l.key}` === asked.kind);
+  if (asked)
+    return wanted
+      ? createPortal(
+          <Editor
+            title={`Add ${wanted.noun}`}
+            fields={wanted.fields}
+            initial={{ name: "" }}
+            config={config}
+            keyField="name"
+            taken={itemsOf(wanted).map((x) => String(x.name))}
+            onClose={() => asked.onDone()}
+            onSave={async (item) => {
+              await changeList(wanted, (l) => [...l, item]);
+              asked.onDone(String(item.name));
+            }}
+          />,
+          document.body,
+        )
+      : null;
   const wrong = (path: string[]) =>
     problems
       .filter((p) => samePath(p.path, ["sdwan", ...path]))

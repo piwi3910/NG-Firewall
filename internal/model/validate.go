@@ -241,6 +241,12 @@ func refs[T any](v *checker, known map[string]T, kind string, names []string, pa
 	}
 }
 
+// KernelDevice tells whether Linux made an interface by itself. These exist as
+// soon as it can do tunnels, carry nothing and cannot be set up or removed.
+func KernelDevice(name string) bool {
+	return slices.Contains([]string{"gre0", "gretap0", "erspan0", "tunl0", "sit0", "ip6gre0", "ip6tnl0", "ip_vti0", "ip6_vti0"}, name)
+}
+
 func (v *checker) interfaces(ifaces map[string]api.Interface) {
 	bridgeOf := map[string]string{}
 	vlans := map[string]string{}
@@ -253,8 +259,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 	vrfOf := VrfOf(v.c)
 	for _, i := range v.c.Interfaces {
 		p := func(f string) []string { return at("interfaces", i.Name, f) }
-		if slices.Contains([]string{"gre0", "gretap0", "erspan0", "tunl0", "sit0", "ip6gre0", "ip6tnl0", "ip_vti0", "ip6_vti0"}, i.Name) {
-			// These exist as soon as the first tunnel does, and cannot be set up.
+		if KernelDevice(i.Name) {
 			v.add(at("interfaces", i.Name), "Linux uses the name %q itself. Choose another one, such as %s1", i.Name, strings.TrimSuffix(i.Name, "0"))
 		}
 		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {

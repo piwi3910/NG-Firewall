@@ -1,16 +1,17 @@
 import { RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { type Config, client, take, useAction, useDraft, useRights } from "../api";
+import { client, take, useAction, useDraft, useRights } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
+import { making } from "../making";
 import { bytes, IconButton, Notice, Tag, when } from "../ui";
-import { objects } from "./collections";
+import { names } from "./collections";
 import { Section } from "./system";
 import { applications, exceptionFields } from "./webfirewall";
-import { fixedObjects } from "../objects";
+import { certificates, fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
-const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
+const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
 const descriptionField: Field = { key: "description", label: "Description" };
 const nameColumn: Column = {
   head: "Name",
@@ -21,7 +22,6 @@ const nameColumn: Column = {
     </>
   ),
 };
-const named = (list?: { name: string }[]) => (list ?? []).map((x) => ({ value: x.name }));
 const is = (key: string, ...values: string[]) => (i: Item) => values.includes(String(i[key]));
 
 const web = is("mode", "https", "http");
@@ -42,7 +42,7 @@ export function PublishedServices() {
       name="publishedServices"
       noun="service"
       title="Published services"
-      about="Offers a server inside to the internet or another zone, with encryption, load balancing and health checks. Needs no policy or port forward."
+      about="A reverse proxy and load balancer: offers a server inside to the internet or another zone, with encryption and health checks. Needs no policy or port forward."
       empty="Nothing is published yet."
       fresh={() => ({ name: "", from: [], mode: "https", port: 443, redirectHttp: true, servers: [{ name: "server1", address: "", port: 80 }] })}
       columns={[
@@ -98,12 +98,12 @@ export function PublishedServices() {
       fields={[
         nameField,
         descriptionField,
-        { key: "from", label: "Who may use it", type: "list", only: true, options: (c) => named(c.zones), help: "Zones, such as the one of the internet" },
-        { key: "sources", label: "Only from these addresses", type: "list", only: true, options: (c) => named(objects(c)), help: "Address objects. Empty means everyone in those zones" },
+        { key: "from", label: "Who may use it", type: "list", only: true, options: names("zones"), help: "Zones, such as the one of the internet" },
+        { key: "sources", label: "Only from these addresses", type: "list", only: true, options: names("addresses"), help: "Address objects. Empty means everyone in those zones" },
         { key: "mode", label: "Type", type: "choice", options: () => Object.entries(modes).map(([value, label]) => ({ value, label })) },
         { key: "port", label: "Port", type: "number" },
         { key: "hostNames", label: "Host names", type: "list", placeholder: "www.example.com", help: "Services with different names can share a port. Empty means any name", show: is("mode", "https", "http", "tls-passthrough") },
-        { key: "certificate", label: "Certificate", type: "choice", options: (c) => named(c.certificates), help: "Add one on the page Certificates", show: is("mode", "https", "tls") },
+        { key: "certificate", label: "Certificate", type: "choice", options: certificates, show: is("mode", "https", "tls") },
         { key: "redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: is("mode", "https") },
         {
           key: "servers",
@@ -111,7 +111,7 @@ export function PublishedServices() {
           type: "items",
           fields: [
             { key: "name", label: "Name" },
-            { key: "address", label: "Address", options: (c) => named(objects(c)) },
+            { key: "address", label: "Address", options: names("addresses") },
             { key: "port", label: "Port", type: "number" },
             { key: "weight", label: "Share", type: "number", placeholder: "1" },
             { key: "backup", label: "Backup", type: "check" },
@@ -123,6 +123,7 @@ export function PublishedServices() {
         {
           key: "serverTls",
           label: "Encryption to the servers",
+          more: true,
           type: "choice",
           none: "None",
           options: () => [
@@ -134,6 +135,7 @@ export function PublishedServices() {
         {
           key: "balance",
           label: "Share the work",
+          more: true,
           type: "choice",
           none: "In turn",
           options: () => [
@@ -141,15 +143,16 @@ export function PublishedServices() {
             { value: "source", label: "The same visitor address to the same server" },
           ],
         },
-        { key: "sticky", label: "Keep a visitor on one server with a cookie", type: "check", show: web },
-        { key: "healthPath", label: "Health check", placeholder: "/health", help: "A path that must answer without an error. Empty only checks if the server accepts connections", show: web },
-        { key: "healthSeconds", label: "Check every (seconds)", type: "number", placeholder: "5" },
-        { key: "path", label: "Only below this path", placeholder: "/shop", help: "Lets several services share a host name", show: web },
-        { key: "address", label: "Address of the firewall", options: fixedObjects, placeholder: "Any", help: "Needed when you have several public addresses" },
-        { key: "log", label: "Log requests", type: "check" },
+        { key: "sticky", label: "Keep a visitor on one server with a cookie", more: true, type: "check", show: web },
+        { key: "healthPath", label: "Health check", more: true, placeholder: "/health", help: "A path that must answer without an error. Empty only checks if the server accepts connections", show: web },
+        { key: "healthSeconds", label: "Check every (seconds)", more: true, type: "number", placeholder: "5" },
+        { key: "path", label: "Only below this path", more: true, placeholder: "/shop", help: "Lets several services share a host name", show: web },
+        { key: "address", label: "Address of the firewall", more: true, options: fixedObjects, placeholder: "Any", help: "Needed when you have several public addresses" },
+        { key: "log", label: "Log requests", more: true, type: "check" },
         {
           key: "protection.mode",
           label: "Look for attacks in requests",
+          more: true,
           type: "choice",
           none: "No",
           options: () => [
@@ -162,6 +165,7 @@ export function PublishedServices() {
         {
           key: "protection.level",
           label: "How suspicious to be",
+          more: true,
           type: "number",
           placeholder: "1, up to 4",
           help: "Each step finds more attacks, and also takes more normal requests for one",
@@ -170,6 +174,7 @@ export function PublishedServices() {
         {
           key: "protection.apps",
           label: "Applications that run there",
+          more: true,
           type: "list",
           only: true,
           options: () => Object.entries(applications).map(([value, label]) => ({ value, label })),
@@ -179,6 +184,7 @@ export function PublishedServices() {
         {
           key: "protection.exceptions",
           label: "Exceptions",
+          more: true,
           type: "items",
           fields: exceptionFields,
           fresh: { name: "" },
@@ -299,8 +305,8 @@ export function Certificates() {
               ],
               help: "Names with * need a DNS record",
             },
-            { key: "zone", label: "Zone of the internet", type: "choice", options: (c: Config) => named(c.zones), show: is("challenge", "http"), help: "The names must point to the address of the firewall there" },
-            { key: "dnsAccount", label: "DNS account", type: "choice", options: (c: Config) => named(c.dnsAccounts), show: is("challenge", "dns") },
+            { key: "zone", label: "Zone of the internet", type: "choice", options: names("zones"), show: is("challenge", "http"), help: "The names must point to the address of the firewall there" },
+            { key: "dnsAccount", label: "DNS account", type: "choice", options: making((c) => (c.dnsAccounts ?? []).map((x) => ({ value: x.name })), "dnsAccounts"), show: is("challenge", "dns") },
           ]}
         />
       </div>

@@ -168,11 +168,19 @@ works on managed firewalls. Properties of `Config` that belong to one machine go
 The look is the Azrty Design System, in the Operate colour, dark unless the user
 chooses light. Pages get it from the shared parts and never import `src/azrty`:
 
-- `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Notice`, `Tag`,
+- `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Choice`, `Notice`, `Tag`,
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input or
   select of your own gets `className="field"`.
+  Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
+  should fit on a screen of 1440 by 780 pixels without scrolling.
+- `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
+  it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
+  to. `about` of a page says what it is, also in the words other firewalls use for it.
+- `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
+  `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
+  into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
 - `index.css`: the only colours. Text: `text-ink`, `text-ink-2`, `text-soft`,
   `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.

@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { client, take, useAction, useDraft } from "../api";
+import { Link } from "react-router";
+import { client, type Config, take, useAction, useDraft } from "../api";
 import { scope, live as onFirewall } from "../scope";
+import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import type { Field } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
 
 const settings: Field[] = [
-  { key: "enabled", label: "Look for attacks", type: "check", help: "Also choose detect or block in each policy whose traffic should be inspected" },
   {
     key: "blockSeverity",
     label: "Policies that block stop",
@@ -64,6 +65,23 @@ const lists: Field[] = [
   },
 ];
 
+type Inspection = "off" | "detect" | "block";
+
+const modes: Mode<Inspection>[] = [
+  { value: "off", label: "Off", about: "Traffic passes without inspection. Uses no memory." },
+  { value: "detect", label: "Detect only", advised: true, about: "Writes attacks to the log and stops nothing. Use it for some days to see if normal traffic is taken for an attack." },
+  { value: "block", label: "Detect and block", about: "Also stops the connections of serious attacks." },
+];
+
+/** Every policy that is inspected follows the choice. The first time, those are all that let traffic through. */
+function choose(c: Config, mode: Inspection) {
+  turn(c, "ips", mode !== "off");
+  if (mode === "off") return;
+  const all = passing(c);
+  const chosen = all.filter((p) => p.ips);
+  for (const p of chosen.length ? chosen : all.filter((p) => !p.disabled)) p.ips = mode;
+}
+
 export function Ips() {
   const draft = useDraft();
   const live = useQuery({ queryKey: ["ips"], queryFn: () => take(client.GET("/status/ips")), refetchInterval: 5000, enabled: onFirewall });
@@ -71,24 +89,53 @@ export function Ips() {
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const engines = live.data?.engines ?? [];
-  const used = config.policies.some((p) => p.ips && !p.disabled);
+  const used = passing(config).filter((p) => p.ips && !p.disabled);
+  const mode = !config.ips?.enabled ? "off" : used.some((p) => p.ips === "block") ? "block" : "detect";
   return (
     <>
-      <PageHead title="Intrusion prevention" about="Looks for known attacks in the traffic of the policies you choose, and can stop them.">
+      <PageHead title="Intrusion prevention" about="An IPS and IDS: Suricata looks for known attacks in the traffic of the policies you choose, and can stop them.">
         <Button disabled={engines.length === 0 || update.isPending || scope.kind === "shared"} onClick={() => update.mutate()}>
           <RefreshCw size={16} /> Update signatures
         </Button>
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
         {update.error && <Notice tone="bad">{update.error.message}</Notice>}
-        {config.ips?.enabled && !used && <Notice tone="warn">No policy inspects its traffic yet. Edit a policy and choose detect or block.</Notice>}
-        {!config.ips?.enabled && used && <Notice tone="warn">Policies ask for inspection, but it is switched off. Their traffic passes without it.</Notice>}
       </div>
+      <Feature title="Look for attacks" part="ips" value={mode} modes={modes} modules={["platform", "ips"]} onChange={choose}>
+        {mode === "off" ? (
+          <p className="text-sm text-soft">
+            On, it takes about 700 MB of memory, and Kubernetes as much for all modules together. It starts one to two minutes after the commit, and traffic passes meanwhile.
+            {used.length > 0 && " Policies ask for inspection now, but their traffic passes without it."}
+          </p>
+        ) : used.length === 0 ? (
+          <Notice tone="warn">Nothing is inspected yet. Choose the policies below.</Notice>
+        ) : (
+          <p className="text-sm text-soft">
+            What it finds is in the <Link to="/log">log</Link>. {mode === "detect" && "If only real attacks show up there, change to Detect and block."}
+          </p>
+        )}
+      </Feature>
+      {mode !== "off" && (
+        <PolicyModes
+          title="Traffic to inspect"
+          about="Each policy has its own choice, so you can start blocking with one of them. It is the same setting as in the policy itself."
+          value={(p) => p.ips ?? "none"}
+          modes={[
+            { value: "none", label: "Do not inspect" },
+            { value: "detect", label: "Detect" },
+            { value: "block", label: "Block" },
+          ]}
+          onChange={(p, v) => {
+            if (v === "none") delete p.ips;
+            else p.ips = v;
+          }}
+        />
+      )}
       {/* A shared configuration has no engines of its own. */}
-      {scope.kind !== "shared" && (
+      {scope.kind !== "shared" && (mode !== "off" || engines.length > 0) && (
         <>
           <Panel title="Engines">
-            <Table head={["Policies that", "State", "Signatures", "Of these block"]} empty="Off. No policy in the running configuration uses inspection.">
+            <Table head={["Policies that", "State", "Signatures", "Of these block"]} empty="None. They start after the commit.">
               {engines.map((e) => (
                 <tr key={e.mode}>
                   <Cell className="font-medium">{e.mode}</Cell>

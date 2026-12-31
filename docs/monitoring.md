@@ -14,6 +14,9 @@
 | `show alerts` | Alerts | Recent events |
 | `show audit` | Audit record | Who signed in and changed what |
 
+The overview shows interfaces with a link. **Not connected** and **All** show the others, and a line
+below the list names those that are in a zone but have no link.
+
 ![The overview](images/gui/monitoring/overview.png)
 
 ![Live traffic](images/gui/monitoring/live.png)
