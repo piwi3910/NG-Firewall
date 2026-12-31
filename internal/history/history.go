@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// maxSeries limits the memory, which is about 16 kB for each.
-const maxSeries = 300
+// maxSeries limits the memory, which is about 10 kB for each.
+const maxSeries = 500
 
 // format changes when a file of an earlier version cannot be read.
 const format = 1

@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation } from "react-router";
@@ -23,6 +23,7 @@ import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
 import { Dns } from "./pages/dns";
 import { Decryption, InstallCertificate } from "./pages/decryption";
+import { InternetLines } from "./pages/lines";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
@@ -47,10 +48,12 @@ import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Blocked } from "./pages/blocked";
+import { Behaviour } from "./pages/behaviour";
 import { Decoy } from "./pages/decoy";
 import { Quarantine } from "./pages/quarantine";
 import { Threats } from "./pages/threats";
 import { Drives } from "./pages/drives";
+import { HardwarePage } from "./pages/hardware";
 import { Time } from "./pages/time";
 import { Updates } from "./pages/updates";
 import { type Kind, Makers } from "./making";
@@ -76,6 +79,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
   { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "isolate infected device cut off attack compromised" },
   { to: "/decoy", label: "Decoy", icon: Radar, page: <Decoy />, share: true, of: ["decoy"], words: "honeypot trap scan port scanner canary" },
+  { to: "/behaviour", label: "Unusual behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
   { to: "/blocked", label: "Automatic blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins" },
   { to: "/log", label: "Log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
   { to: "/reports", label: "Reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
@@ -99,6 +103,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/map", label: "Network map", icon: MapIcon, page: <NetworkMap />, group: "Diagnosis", words: "topology devices clients graphical traffic follow flow" },
   { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, words: "connections sessions bandwidth who uses the line top talkers" },
+  { to: "/internet-lines", label: "Internet lines", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines"], words: "speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp bufferbloat history" },
   { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
   { to: "/notifications", label: "Notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
@@ -117,6 +122,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true, words: "ai chat help llm" },
   { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai model api key" },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", words: "hostname time zone keyboard language restart shut down power backup" },
+  { to: "/hardware", label: "Hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups />, words: "power battery nut" },
   { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, words: "raid mirror disk ssd storage" },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },

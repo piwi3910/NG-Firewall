@@ -272,3 +272,34 @@ func TestBlock(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Unusual behaviour only cuts a device off where that is chosen, and its alerts
+// do not hold back those about attacks.
+func TestUnusual(t *testing.T) {
+	c := config()
+	c.Reporting = &api.Reporting{Enabled: model.Ptr(true)}
+	c.Behaviour = &api.Behaviour{Enabled: model.Ptr(true)}
+	c.Quarantine.Reasons = &[]api.QuarantineReasons{"attack", "scan"}
+	w := start(t, t.TempDir(), c)
+	for a, n := second, 0; n < maxAlerts+5; a, n = a.Next(), n+1 {
+		w.tell(Finding{Addr: a, Reason: "country", kind: "behaviour"})
+	}
+	w.events = nil
+	w.Unusual(first, "country", "It is in Brazil", false)
+	w.see(t, api.EventKindIps, first, api.IpsSeverityMajor, api.EventActionBlock)
+	if k := w.kinds(); k != "attack quarantine" {
+		t.Errorf("after many alerts about behaviour: %s", k)
+	}
+
+	w = start(t, t.TempDir(), c)
+	w.Unusual(first, "country", "It is in Brazil", false)
+	w.see(t, "", first, "", "")
+	if w.kinds() != "behaviour" || len(w.Status().Devices) != 0 {
+		t.Errorf("%s, %+v", w.kinds(), w.Status())
+	}
+	w.Unusual(first, "scan", "It tries all addresses", true)
+	w.see(t, "", first, "", "")
+	if why, in := w.Holds(macA); !in || why != "scan" || w.kinds() != "behaviour quarantine" {
+		t.Errorf("%s, %s", why, w.kinds())
+	}
+}

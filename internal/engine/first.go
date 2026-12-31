@@ -71,6 +71,7 @@ func FirstConfig(ports []string) model.Config {
 	c.Policies = []api.Policy{{Name: "inside-to-internet", From: "inside", To: "outside", Action: api.PolicyActionAllow}}
 	c.Standards = &[]api.Standard{{Name: "internet", To: "outside", Sender: &api.PolicySender{Use: model.Ptr(api.PolicySenderUseOutgoing)}}}
 	c.Reporting = &api.Reporting{Enabled: model.Ptr(true)}
+	c.Behaviour = &api.Behaviour{Enabled: model.Ptr(true)}
 	c.Users = []api.User{{Name: model.AdminUser, Role: model.Ptr(api.RoleAdmin)}}
 	model.Modernize(&c)
 	return c

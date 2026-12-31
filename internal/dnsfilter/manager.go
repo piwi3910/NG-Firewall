@@ -20,12 +20,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -60,12 +62,18 @@ type Manager struct {
 	key  ed25519.PrivateKey
 	http *http.Client
 	wake chan struct{}
+	// forgot is set when somebody dropped a suspicious device.
+	forgot atomic.Bool
 	// Nft runs commands of nft. Placed is called when files that the containers
 	// read are there or changed.
 	Nft    func(ctx context.Context, script string) error
 	Placed func()
 	// Change commits a change of the running configuration at once.
 	Change func(ctx context.Context, user, comment string, change func(c *model.Config) error) error
+	// Reread lets the DNS server of the firewall read which domains are stopped.
+	Reread func(ctx context.Context) error
+	// Report tells about a suspicious device.
+	Report func(device netip.Addr, text string)
 	// Blocked says why nothing can be changed now, or is empty.
 	Blocked func() string
 
@@ -83,6 +91,9 @@ type Manager struct {
 	err       string
 	worked    bool
 	silent    time.Time // since when the manager of the filter does not answer
+	inside    []string  // domains that inside servers answer
+	finds     []*api.DnsFind
+	changed   bool // finds are not on disk yet
 }
 
 // applied is what the filter was last told, to notice changes that were made
@@ -98,13 +109,17 @@ func New(dir string) *Manager {
 	if err != nil {
 		panic(err) // there is no randomness
 	}
-	return &Manager{
+	m := &Manager{
 		dir: dir, web: fmt.Sprintf("http://127.0.0.1:%d", render.DnsFilterWeb), key: key, wake: make(chan struct{}, 1),
 		http: &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute}},
 		Nft:  func(context.Context, string) error { return nil }, Placed: func() {},
 		Change:  func(context.Context, string, string, func(*model.Config) error) error { return errors.ErrUnsupported },
 		Blocked: func() string { return "" },
+		Reread:  func(context.Context) error { return nil },
+		Report:  func(netip.Addr, string) {},
 	}
+	m.load()
+	return m
 }
 
 func (m *Manager) path(p ...string) string {
@@ -119,7 +134,13 @@ func (m *Manager) Prepare(model.Config) error { return nil }
 func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.config, m.settled = nil, false
+	m.config, m.settled, m.inside = nil, false, nil
+	if d := model.Str(c.Dns.Domain); d != "" {
+		m.inside = append(m.inside, domain(d))
+	}
+	for _, d := range model.List(c.Dns.Domains) {
+		m.inside = append(m.inside, domain(d.Name))
+	}
 	if model.DnsFiltering(c) {
 		f := *model.Clone(c).DnsFilter
 		m.config = &f
@@ -191,6 +212,7 @@ func (m *Manager) Ready(context.Context) (bool, error) {
 // Run works until ctx ends.
 func (m *Manager) Run(ctx context.Context) {
 	go m.watch(ctx)
+	go m.search(ctx)
 	for {
 		wait := make(<-chan time.Time)
 		if m.settings() != nil {

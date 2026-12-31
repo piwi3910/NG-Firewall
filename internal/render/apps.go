@@ -166,6 +166,11 @@ func (n *nft) appGate(p api.Policy, unsure bool, verdict string) bool {
 		return false
 	}
 	n.line("  chain app_%s {", p.Name)
+	if tag := setTag(n.c, p.SetTag); tag != "" && len(names) == 0 {
+		// This policy decides whatever the app is, unless an earlier one is about
+		// apps. The sender is chosen with the first packet, so its tag is now.
+		n.line("    %smeta mark and 0x%08x == 0 %s", appUnknown, appMaybe, strings.TrimSpace(tag))
+	}
 	n.line("    %s", wait)
 	if len(names) > 0 {
 		var numbers []string
