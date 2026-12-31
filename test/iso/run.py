@@ -675,8 +675,21 @@ def mirrored(con, token, vm):
         con.login()
         wait("the drive that was away", lambda: state()["disk"] == "failed", 90)
         api("POST", "/drives/mirror", {"drive": next(d["name"] for d in api("GET", "/status/drives", token=token)["drives"] if d["serial"] == "disk")}, token)
-    qemu(drives=("disk.qcow2",))
+    vm = qemu(drives=("disk.qcow2",))
     wait("the first drive alone", lambda: api("GET", "/setup")["required"] is False, 300)
+    con = Console()
+    con.login()
+    # What Secure Boot accepted is the loader of the package.
+    code, out = con.run("d=$(mktemp -d) && mount /dev/vda1 $d && cmp $d/EFI/BOOT/BOOTX64.EFI /usr/lib/shim/shimx64.efi.signed; r=$?; umount $d; (exit $r)")
+    assert code == 0, "the boot loader is not the signed one: " + out
+    off(vm, con)
+    # The menu of the installation medium starts the firewall, also from half a mirror.
+    qemu("-drive", f"file={args.iso},if=none,id=cd,media=cdrom,readonly=on", "-device", "ide-cd,drive=cd,bootindex=0", drives=("second.qcow2",))
+    wait("the second drive, started by the installation medium", lambda: api("GET", "/setup")["required"] is False, 300)
+    con = Console()
+    con.login()
+    code, out = con.run("efibootmgr | grep \"^Boot$(efibootmgr | sed -n 's/^BootCurrent: //p')\"")
+    assert "DVD" in out, "it did not start from the medium: " + out
 
 
 def keyboard(con, token):

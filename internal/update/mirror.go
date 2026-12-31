@@ -663,21 +663,18 @@ func usesDevice(show, device string) bool {
 // bootable installs the boot loader on a drive of the mirror.
 func (d member) bootable() error {
 	return d.onESP(func(esp string) error {
-		args := []string{"--boot-directory=" + filepath.Dir(grubDir)}
 		if isEFI() {
-			args = append(args, "--efi-directory="+esp, "--bootloader-id=debian", "--force-extra-removable", "--no-nvram")
-		} else {
-			device, err := partition{Part: d.Part}.device()
-			if err != nil {
-				return err
-			}
-			disk, err := diskOf(device)
-			if err != nil {
-				return err
-			}
-			args = append(args, "--target=i386-pc", disk)
+			return installEFI(esp, false)
 		}
-		_, err := run("grub-install", args...)
+		device, err := partition{Part: d.Part}.device()
+		if err != nil {
+			return err
+		}
+		disk, err := diskOf(device)
+		if err != nil {
+			return err
+		}
+		_, err = run("grub-install", "--boot-directory="+filepath.Dir(grubDir), "--target=i386-pc", disk)
 		return err
 	})
 }
