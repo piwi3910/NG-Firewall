@@ -1306,9 +1306,15 @@ def t_cluster():
         wait(lambda: work("m1") == everything, "all of the work to move")
         # Where work moves between members that both go on, policies decide again.
         commit(lambda c: c["policies"][2].update(services=["http", "echo"]), "run-m1")
+        # Cut off, the second member took all addresses. The network can hear that
+        # in the moment before the two hear each other again.
+        wait(lambda: has("m2", "192.0.2.2"), "the second member to go on alone")
         power("m2", True)
+        sh(f"{sys.executable} -c \"" + "import socket;s=socket.socket(socket.AF_PACKET,socket.SOCK_RAW);s.bind(('x0',0x806));m=s.getsockname()[4];a=socket.inet_aton('192.0.2.2');"
+           "s.send(b'\\xff'*6+m+bytes.fromhex('0806000108000604'+'0002')+m+a+m+a)\"", "m2")
         wait(both(["x0", "x1"], ["x2"]), "the second member to take its work back", 30)
-        across.check()
+        gap = across.check()
+        assert gap < 3, f"the connection went on only after {gap:.1f} s"
         api("PUT", "/cluster/members/m1/standby", {"standby": True}, run="run-m2")
         wait(both([], everything), "the first member to hand over")
         assert talk.check() < 1.5 and across.check() < 1.5
