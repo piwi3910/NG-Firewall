@@ -546,6 +546,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VersionDetail' }
         default: { $ref: '#/components/responses/Error' }
+  /config/history/{version}/restore:
+    post:
+      operationId: restoreVersion
+      tags: [configuration]
+      summary: Go back to an earlier version
+      description: |
+        Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+        that were not committed are lost. Users keep the passwords and other credentials they have now.
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommitRequest' }
+      responses:
+        '200':
+          description: Committed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
   /status:
     get:
       operationId: getStatus
@@ -771,6 +796,20 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/CertificateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /dns-providers:
+    get:
+      operationId: getDnsProviders
+      tags: [status]
+      summary: DNS providers that can prove domains, and the settings each one needs
+      responses:
+        '200':
+          description: Providers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DnsProvider' }
         default: { $ref: '#/components/responses/Error' }
   /certificates/{name}/renew:
     post:
@@ -1514,6 +1553,53 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UpdateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/drives:
+    get:
+      operationId: getDrives
+      tags: [status]
+      summary: The drives of the firewall, and whether they are mirrored
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DriveStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /drives/mirror:
+    post:
+      operationId: mirrorDrive
+      tags: [updates]
+      summary: Erase a drive and keep everything on it too
+      description: The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drive]
+              properties:
+                drive: { type: string, description: 'Name of the drive, such as sdb. Everything on it is erased' }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /drives/remove:
+    post:
+      operationId: removeDrive
+      tags: [updates]
+      summary: Take a drive out of the mirror and erase it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drive]
+              properties:
+                drive: { type: string, description: 'Name of the drive, or missing for those that are gone' }
+      responses:
+        '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
   /updates/file:
     put:
@@ -2602,6 +2688,18 @@ components:
         changes:
           type: array
           items: { $ref: '#/components/schemas/Change' }
+        restore: { $ref: '#/components/schemas/RestorePreview' }
+    RestorePreview:
+      type: object
+      description: What going back to this version would change now. Absent for the running version
+      required: [changes, problems]
+      properties:
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/Change' }
+        problems:
+          type: array
+          items: { $ref: '#/components/schemas/Problem' }
     Status:
       type: object
       required: [hostname, softwareVersion, architecture, uptimeSeconds, cpuCount, load, memoryTotal, memoryUsed, connections, connectionsMax, version]
@@ -2809,6 +2907,10 @@ components:
         title: { type: string }
         category: { type: string }
         own: { type: boolean, description: From the running configuration }
+        partOf:
+          type: array
+          description: Other categories and apps that stand for this one too
+          items: { type: string }
     RadiusStatus:
       type: object
       required: [enabled, running, connected, recent]
@@ -3393,7 +3495,7 @@ components:
           items: { type: string }
         state:
           type: string
-          enum: [valid, requesting, waiting, failed]
+          enum: [valid, requesting, waiting, failed, expired]
           description: |
             waiting means that no request was made yet, failed that the last one did not work.
             Until the first certificate arrives, one made by the firewall itself is in use
@@ -3401,7 +3503,32 @@ components:
         selfSigned: { type: boolean, description: The certificate in use was made by the firewall itself }
         expires: { type: string, format: date-time }
         next: { type: string, format: date-time, description: When it is requested again }
+        uploaded: { type: boolean, description: 'You brought it yourself, so the firewall cannot renew it' }
         error: { type: string, description: Why the last request failed }
+    DnsProvider:
+      type: object
+      description: A DNS provider that can prove domains, and what it needs
+      required: [code, name, settings]
+      properties:
+        code: { type: string, description: For the provider of a DNS account }
+        name: { type: string }
+        url: { type: string }
+        popular: { type: boolean }
+        token: { $ref: '#/components/schemas/DnsProviderSetting' }
+        settings:
+          type: array
+          items: { $ref: '#/components/schemas/DnsProviderSetting' }
+    DnsProviderSetting:
+      type: object
+      required: [name, label]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        help: { type: string }
+        secret: { type: boolean }
+        required: { type: boolean }
+        more: { type: boolean, description: Rarely needed }
+        file: { type: boolean, description: The contents of a file }
     PublishedStatus:
       type: object
       required: [name, up, connections, totalConnections, bytesIn, bytesOut, servers]
@@ -3524,6 +3651,42 @@ components:
           type: string
           enum: [running, trial, ready, previous, failed]
           description: 'Running now, running on trial, installed but not used yet, the one from before, or one that did not work'
+    Drive:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string, description: 'Such as sda, or missing' }
+        size: { type: integer, format: int64, description: Bytes }
+        model: { type: string }
+        serial: { type: string }
+        state:
+          type: string
+          enum: [system, good, rebuilding, failed, missing, free, unusable]
+          description: system is the only drive in use, good has everything, and free can be used for a mirror
+        reason: { type: string, description: Why it cannot be used }
+        used: { type: boolean, description: There is something on this free drive }
+        percent: { type: integer, description: How much of a rebuilding drive is up to date }
+    DriveStatus:
+      type: object
+      required: [supported, state, drives]
+      properties:
+        supported: { type: boolean, description: This firewall can mirror its drives }
+        reason: { type: string, description: Why it cannot }
+        state:
+          type: string
+          enum: [single, preparing, mirrored, rebuilding, degraded]
+          description: In the state degraded, a drive failed or is missing
+        drives:
+          type: array
+          items: { $ref: '#/components/schemas/Drive' }
+        job:
+          type: object
+          required: [step, percent]
+          properties:
+            step: { type: string, enum: [copying, restarting, moving-data, adding, removing] }
+            percent: { type: integer }
+            error: { type: string, description: The work ended with this error }
+        undone: { type: string, description: Why the firewall returned to its first drive }
     UpdateStatus:
       type: object
       required: [supported, systems]
@@ -4404,6 +4567,13 @@ components:
           enum: [us, us-intl, us-dvorak, us-colemak, gb, ie, be, fr, fr-latin9, fr-bepo, ca, ch, ch-fr, de, at, nl, es, es-cat, latam, pt, br, it, dk, 'no', se, fi, is, fo, ee, lv, lt, pl, cz, sk, hu, si, hr, ba, me, rs-latin, ro, al, mt, tr, vn, jp, za, epo]
           description: 'Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer'
         certificate: { type: string, x-ref: [certificates], description: Certificate of the web interface. Empty uses one the firewall made itself }
+        dnsServers:
+          type: array
+          x-cli-name: dns-server
+          x-ref: [addresses]
+          x-object: address
+          description: DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always
+          items: { type: string }
         identifyApps: { type: boolean, x-cli-name: identify-apps, description: Find out the app of every allowed connection and show it in the log. Policies that name apps work without this }
     Interface:
       type: object
@@ -5726,8 +5896,9 @@ components:
       type: object
       required: [name, address]
       properties:
-        name: { type: string, description: Host name }
+        name: { type: string, description: 'Host name, such as nas or nas.example.com, or *.example.com for every name below example.com' }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 or IPv6 address }
+        ipv6: { type: string, x-ref: [addresses], x-object: address, description: 'IPv6 address as well, if the address above is IPv4' }
     Ntp:
       type: object
       description: Time service. Zones with ntp access can use this firewall as their time server
@@ -6369,6 +6540,8 @@ components:
         email: { type: string, description: Address for messages about your certificates }
         acceptTerms: { type: boolean, x-cli-name: accept-terms, description: 'You accept the terms of the authority, for Let''s Encrypt see https://letsencrypt.org/repository/' }
         directory: { type: string, description: ACME address of the authority. Empty means Let's Encrypt }
+        externalKeyId: { type: string, x-cli-name: external-key-id, description: 'Key ID that ZeroSSL, Google and some others give you for external account binding' }
+        externalKey: { type: string, format: password, x-cli-name: external-key, description: 'The HMAC key that goes with the key ID. Reads return ********' }
     DnsAccount:
       type: object
       required: [name, provider]
@@ -6377,13 +6550,24 @@ components:
         description: { type: string, description: Free text }
         provider:
           type: string
-          enum: [cloudflare, digitalocean, duckdns, gandi, hetzner, rfc2136]
+          x-ref: [builtinDnsProviders]
           default: cloudflare
-          description: DNS provider, or rfc2136 for a DNS server of your own that takes updates
+          description: |
+            DNS provider, such as cloudflare or route53, or rfc2136 for a DNS server of your own that
+            takes updates. GET /dns-providers lists them all with what each one needs
         token:
           type: string
           format: password
-          description: API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+          description: |
+            API token that may change DNS records, for providers that need only one, or the TSIG
+            secret for rfc2136. Reads return ********
+        settings:
+          type: array
+          x-cli-name: setting
+          x-cli-key: name
+          x-ref: [builtinDnsSettings]
+          description: What else the provider needs, such as aws-access-key-id for route53
+          items: { $ref: '#/components/schemas/DnsAccountSetting' }
         server: { type: string, x-ref: [addresses], x-object: host, description: 'Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53' }
         keyName: { type: string, x-cli-name: key-name, description: Rfc2136 - name of the TSIG key }
         keyAlgorithm:
@@ -6391,6 +6575,13 @@ components:
           x-cli-name: key-algorithm
           enum: [hmac-sha256, hmac-sha512]
           description: Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
+    DnsAccountSetting:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name of the setting }
+        value: { type: string, description: 'Its value, if it is not secret' }
+        secret: { type: string, format: password, description: 'Its value, if it is secret. Reads return ********' }
     Certificate:
       type: object
       required: [name, domains, challenge]
@@ -6400,17 +6591,20 @@ components:
         domains:
           type: array
           x-cli-name: domain
-          description: Names in the certificate, such as www.example.com or *.example.com
+          description: Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
           items: { type: string }
         challenge:
           type: string
-          enum: [http, dns]
+          enum: [http, tls-alpn, dns, upload]
           default: http
           description: |
             How you prove that the names are yours. For http, the authority connects to port 80 of this
-            firewall. For dns, the firewall adds a DNS record; a name with * needs this
-        zone: { type: string, x-ref: [zones], description: 'Http - zone where the authority comes in, usually the internet' }
+            firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+            needs this. upload means that you bring a certificate yourself, and renew it yourself
+        zone: { type: string, x-ref: [zones], description: 'Http and tls-alpn - zone where the authority comes in, usually the internet' }
         dnsAccount: { type: string, x-cli-name: dns-account, x-ref: [dnsAccounts], description: Dns - account to add the record with }
+        chain: { type: string, description: 'Upload - the certificate and those of its issuers, as PEM text' }
+        key: { type: string, format: password, description: 'Upload - the private key, as PEM text without a password. Reads return ********' }
     PublishedService:
       type: object
       required: [name, from, mode, port, servers]

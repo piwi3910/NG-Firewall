@@ -1,50 +1,356 @@
 # Apps that policies can name. One per line:
 #
-#   name | title | category | lists | more domains
+#   name | title | category, part of | lists | more domains
+#
+# After the category come other categories and apps that also stand for this
+# one in a policy. When an app gets a line of its own that was in another one
+# before, name the old one there, so policies about it mean what they did.
 #
 # "lists" are files of https://github.com/v2fly/domain-list-community, whose
 # domains generate/main.go copies into domains.txt. Apps without domains are
-# recognized by how they speak, see detect.go. When two apps have the same
-# domain, the first line wins, so put a part of a service before the whole.
+# recognized by how they speak, see detect.go and protocols.go. "more domains"
+# win over all lists, and may be in one line only.
 
-web | Other websites | general | |
-dns | DNS | network | |
-dns-encrypted | Encrypted DNS | network | category-doh |
-ntp | Time | network | |
-ping | Ping | network | |
-ssh | SSH | remote-access | |
-rdp | Windows remote desktop | remote-access | |
-vnc | VNC | remote-access | |
-telnet | Telnet | remote-access | |
-smb | Windows file sharing | file-transfer | |
-ftp | FTP | file-transfer | |
-smtp | Sending mail | mail | |
-imap | Reading mail (IMAP) | mail | |
-pop3 | Reading mail (POP3) | mail | |
-sip | SIP phones | calls | |
+# Websites and large providers
+web | Other websites | general |  |
+apple | Other Apple services | general | apple |
+google | Other Google services | general | google |
+microsoft | Other Microsoft services | general | microsoft |
+aws | Amazon Web Services | general | aws |
+cloudflare | Cloudflare | general | cloudflare |
+azure | Microsoft Azure | general, microsoft | azure |
+google-cloud | Google Cloud | general, google |  | cloud.google.com, run.app, appspot.com, cloudfunctions.net, storage.googleapis.com, compute.googleapis.com
+oracle-cloud | Oracle Cloud | general |  | oraclecloud.com, oraclevcn.com, oci.oraclecloud.com
+ibm-cloud | IBM Cloud | general |  | cloud.ibm.com, appdomain.cloud, softlayer.com
+alibaba-cloud | Alibaba Cloud | general | alibabacloud, aliyun |
+tencent-cloud | Tencent Cloud | general | qcloud |
+huawei-cloud | Huawei Cloud | general | huaweicloud |
+digitalocean | DigitalOcean | general | digitalocean |
+hetzner | Hetzner | general | hetzner |
+ovh | OVHcloud | general |  | ovh.com, ovh.net, ovhcloud.com, ovh.ie, ovh.fr
+linode | Akamai Linode | general |  | linode.com, linodeobjects.com, linodeusercontent.com
+vultr | Vultr | general | vultr |
+scaleway | Scaleway | general |  | scaleway.com, scw.cloud
+akamai | Akamai | general | akamai |
+fastly | Fastly | general | fastly |
+bunny | bunny.net | general |  | bunny.net, b-cdn.net, bunnycdn.com
+cdn77 | CDN77 | general | cdn77 |
+edgio | Edgio and Limelight | general | limelight | edgio.net, edgecastcdn.net, azioncdn.net
+jsdelivr | Script libraries (jsDelivr, unpkg and similar) | general | jsdelivr, jquery, bootstrap | unpkg.com, cdnjs.com, esm.sh
+fonts | Web fonts | general | fontawesome, typenetwork | fonts.googleapis.com, fonts.gstatic.com
+gravatar | Gravatar | general | gravatar |
+captchas | Captcha checks | general | hcaptcha, geetest | recaptcha.net, arkoselabs.com, funcaptcha.com
+consent-banners | Cookie banners | general | category-consent-management |
+certificates | Certificate checks | general | category-cas |
+url-shorteners | Short links | general | category-urlshortner | t.ly, cutt.ly, rebrand.ly, is.gd, ow.ly, buff.ly
+bing | Bing | general, microsoft | bing |
+google-translate | Google Translate | general, google |  | translate.google.com, translate.googleapis.com, translate-pa.googleapis.com
+duckduckgo | DuckDuckGo | general | duckduckgo |
+brave | Brave | general |  | brave.com, bravesoftware.com, brave.app
+firefox | Mozilla and Firefox | general | mozilla, firefox |
+opera | Opera | general |  | opera.com, operacdn.com, opera.software, opera-api.com
+vivaldi | Vivaldi | general |  | vivaldi.com, vivaldi.net
+startpage | Startpage, Qwant and Ecosia | general | startpage, qwant | ecosia.org
+kagi | Kagi | general |  | kagi.com
+yahoo | Yahoo | general | yahoo |
+yandex | Yandex | general | yandex |
+baidu | Baidu | general | baidu |
+naver | Naver | general | naver |
+tencent | Other Tencent services | general | tencent |
+alibaba | Other Alibaba services | general | alibaba |
+bytedance | Other ByteDance services | general | bytedance |
+netease | NetEase | general | netease |
+mail-ru | Mail.ru | general | mailru-group |
+meta | Other Meta services | general | meta |
+seznam | Seznam | general |  | seznam.cz, szn.cz
+etisalat | e& (Etisalat) | general |  | etisalat.ae, eand.com
+du | du | general |  | du.ae
+
+# Work
+github | GitHub | work, development | github |
+gitlab | GitLab | work, development | gitlab |
+docker-hub | Docker Hub | work, development | docker |
+atlassian | Jira, Confluence and Trello | work | atlassian, trello |
+notion | Notion | work | notion |
+salesforce | Salesforce | work | salesforce |
+figma | Figma | work | figma |
+adobe | Adobe | work | adobe |
+canva | Canva | work | canva |
+microsoft-365 | Microsoft 365 | work |  | office.com, office365.com, office.net, cloud.microsoft, microsoft365.com, microsoftonline.com, officeapps.live.com, onenote.com
+google-workspace | Google Workspace | work |  | workspace.google.com, calendar.google.com, chat.google.com, admin.google.com
+loom | Loom | work |  | loom.com, loomcdn.com
+n8n | n8n | work |  | n8n.io, n8n.cloud
+slideshare | SlideShare | work | slideshare |
+asana | Asana | work |  | asana.com, asana.biz
+monday | monday.com | work |  | monday.com
+clickup | ClickUp | work |  | clickup.com
+airtable | Airtable | work |  | airtable.com, airtableusercontent.com
+basecamp | Basecamp | work |  | basecamp.com, 37signals.com
+todoist | Todoist | work |  | todoist.com
+ticktick | TickTick | work |  | ticktick.com, dida365.com
+wrike | Wrike | work |  | wrike.com
+smartsheet | Smartsheet | work |  | smartsheet.com
+linear | Linear | work |  | linear.app
+miro | Miro | work |  | miro.com, realtimeboard.com, mirostatic.com
+mural | MURAL | work |  | mural.co
+lucid | Lucidchart | work |  | lucid.app, lucidchart.com, lucid.co
+evernote | Evernote | work | evernote |
+obsidian | Obsidian | work |  | obsidian.md
+coda | Coda | work |  | coda.io
+craft-docs | Craft | work |  | craft.do
+zoho | Zoho | work | zoho |
+hubspot | HubSpot | work |  | hubspot.com, hubspot.net, hsforms.com, hsforms.net, hs-scripts.com, hs-analytics.net, hubspotusercontent.com, hs-banner.com, hsappstatic.net
+pipedrive | Pipedrive | work |  | pipedrive.com
+zendesk | Zendesk | work | zendesk |
+freshworks | Freshworks | work |  | freshworks.com, freshdesk.com, freshservice.com, freshsales.io, freshchat.com
+servicenow | ServiceNow | work |  | servicenow.com, service-now.com, servicenowservices.com
+workday | Workday | work |  | workday.com, myworkday.com, myworkdayjobs.com, workdaycdn.com
+sap | SAP | work |  | sap.com, ondemand.com, successfactors.com, successfactors.eu, sapsf.com, sapsf.eu, ariba.com, concursolutions.com, concur.com, hana.ondemand.com
+oracle | Oracle | work | oracle |
+netsuite | NetSuite | work |  | netsuite.com
+dynamics-365 | Dynamics 365 and Power Platform | work, microsoft |  | dynamics.com, powerapps.com, powerautomate.com, powerplatform.com, powerbi.com, crm.dynamics.com, flow.microsoft.com
+odoo | Odoo | work |  | odoo.com
+quickbooks | Intuit and QuickBooks | work | intuit |
+xero | Xero | work |  | xero.com
+sage | Sage | work |  | sage.com, sageone.com
+exact-online | Exact Online | work |  | exactonline.nl, exactonline.be, exactonline.com, exact.com
+freshbooks | FreshBooks | work |  | freshbooks.com
+docusign | DocuSign | work |  | docusign.com, docusign.net
+dropbox-sign | Dropbox Sign | work, dropbox |  | hellosign.com
+pandadoc | PandaDoc | work |  | pandadoc.com
+bamboohr | BambooHR | work |  | bamboohr.com
+personio | Personio | work |  | personio.de, personio.com
+adp | ADP | work |  | adp.com
+gusto | Gusto and Rippling | work |  | gusto.com, rippling.com
+deel | Deel | work |  | deel.com, letsdeel.com
+greenhouse | Greenhouse and Lever | work |  | greenhouse.io, lever.co
+indeed | Indeed | work |  | indeed.com
+glassdoor | Glassdoor | work |  | glassdoor.com
+bayt | Bayt and Naukri | work |  | bayt.com, naukri.com, naukrigulf.com
+upwork | Upwork and Fiverr | work |  | upwork.com, fiverr.com, fiverrcdn.com, freelancer.com
+calendly | Calendly | work |  | calendly.com
+doodle | Doodle | work |  | doodle.com
+zapier | Zapier | work |  | zapier.com
+make | Make | work |  | make.com, integromat.com
+typeform | Typeform | work |  | typeform.com
+surveymonkey | SurveyMonkey | work |  | surveymonkey.com, smassets.net
+google-forms | Google Forms and Sites | work, google |  | forms.gle, forms.google.com, sites.google.com
+tableau | Tableau | work |  | tableau.com, tableausoftware.com
+looker | Looker | work, google |  | looker.com, lookerstudio.google.com
+qlik | Qlik | work |  | qlik.com, qlikcloud.com
+marketo | Marketo | work, adobe |  | marketo.com, marketo.net, mktoresp.com
+hootsuite | Hootsuite and Buffer | work |  | hootsuite.com, buffer.com, sproutsocial.com
+semrush | Semrush and Ahrefs | work |  | semrush.com, ahrefs.com
+framer | Framer | work | framer |
+sketch | Sketch | work |  | sketch.com, sketch.cloud
+invision | InVision | work |  | invisionapp.com
+autodesk | Autodesk | work | autodesk |
+solidworks | SOLIDWORKS and Dassault | work |  | solidworks.com, 3ds.com, 3dexperience.3ds.com
+onshape | Onshape | work |  | onshape.com
+sketchup | SketchUp | work |  | sketchup.com
+trimble | Trimble | work |  | trimble.com
+procore | Procore | work |  | procore.com
+envato | Envato | work | envato |
+shutterstock | Shutterstock and Getty Images | work | gettyimages | shutterstock.com, istockphoto.com, depositphotos.com
+freepik | Freepik and Flaticon | work |  | freepik.com, flaticon.com, freepikcompany.com
+unsplash | Unsplash and Pexels | work |  | unsplash.com, pexels.com, pixabay.com
+wps-office | WPS Office | work | wps |
+onlyoffice | ONLYOFFICE and Collabora | work | collabora | onlyoffice.com
+cisco | Cisco | work | cisco |
+ibm | IBM | work | ibm |
+eventbrite | Eventbrite | work |  | eventbrite.com, evbuc.com, eventbrite.co.uk
+hopin | Hopin and StreamYard | work |  | hopin.com, streamyard.com
+nuclino | Nuclino and Slab | work |  | nuclino.com, slab.com
+
+# Software development
+bitbucket | Bitbucket | development, atlassian |  | bitbucket.org, bitbucket.io
+sourceforge | SourceForge | development | sourceforge |
+codeberg | Codeberg and SourceHut | development | codeberg, sourcehut |
+gitee | Gitee | development | gitee |
+azure-devops | Azure DevOps | development, microsoft |  | dev.azure.com, visualstudio.com, vsassets.io, vsblob.visualstudio.com
+visual-studio-code | Visual Studio Code | development, microsoft |  | code.visualstudio.com, vscode.dev, vscode-cdn.net, vscode-unpkg.net, marketplace.visualstudio.com, update.code.visualstudio.com
+jetbrains | JetBrains | development | jetbrains |
+stack-overflow | Stack Overflow | development | stackexchange |
+npm | npm | development, github | npmjs | yarnpkg.com
+pypi | PyPI and Python | development | python | pypi.org, pythonhosted.org
+conda | Anaconda | development | anaconda |
+rubygems | RubyGems | development | ruby |
+crates | Rust and crates.io | development | rust |
+maven | Maven Central | development |  | maven.org, maven.apache.org, sonatype.org, sonatype.com, mvnrepository.com, gradle.org, gradle.com
+nuget | NuGet | development, microsoft |  | nuget.org
+packagist | Packagist | development |  | packagist.org, getcomposer.org
+golang | Go | development, google | golang, goproxy |
+nodejs | Node.js | development | nodejs |
+java | Java | development | java |
+homebrew | Homebrew | development | homebrew |
+nixos | NixOS | development | nixos |
+kubernetes | Kubernetes | development | kubernetes | helm.sh, artifacthub.io
+quay | Red Hat Quay | development |  | quay.io
+github-packages | GitHub Container Registry | development, github |  | ghcr.io, pkg-containers.githubusercontent.com
+jfrog | JFrog | development | jfrog |
+hashicorp | HashiCorp | development | hashicorp |
+jenkins | Jenkins | development |  | jenkins.io, jenkins-ci.org
+circleci | CircleCI | development |  | circleci.com
+travis-ci | Travis CI | development |  | travis-ci.com, travis-ci.org
+buildkite | Buildkite | development |  | buildkite.com
+sonarcloud | SonarQube | development |  | sonarcloud.io, sonarsource.com, sonarqube.org
+snyk | Snyk | development |  | snyk.io
+sentry | Sentry | development | sentry |
+postman | Postman | development |  | postman.com, getpostman.com, postman.co, pstmn.io
+swagger | Swagger | development |  | swagger.io, swaggerhub.com
+codepen | CodePen and JSFiddle | development |  | codepen.io, cdpn.io, jsfiddle.net
+codesandbox | CodeSandbox and StackBlitz | development |  | codesandbox.io, csb.app, stackblitz.com, webcontainer.io
+gitpod | Gitpod | development |  | gitpod.io
+read-the-docs | Read the Docs and GitBook | development | readthedocs, gitbook |
+vercel | Vercel | development | vercel |
+netlify | Netlify | development | netlify |
+heroku | Heroku | development | heroku |
+render | Render | development |  | render.com, onrender.com
+railway | Railway | development |  | railway.app, railway.com
+fly-io | Fly.io | development | flyio |
+supabase | Supabase | development |  | supabase.com, supabase.co, supabase.in
+firebase | Firebase | development, google | firebase |
+expo | Expo | development |  | expo.dev, expo.io, exp.host
+flutter | Flutter and Dart | development, google | flutter, dart |
+android-developers | Android developers | development, google | android |
+apple-developer | Apple developers | development, apple | apple-dev | testflight.apple.com
+bugsnag | Bugsnag and Rollbar | development |  | bugsnag.com, rollbar.com
+launchdarkly | LaunchDarkly | development |  | launchdarkly.com
+algolia | Algolia | development |  | algolia.com, algolia.net, algolianet.com
+kaggle | Kaggle | development, google | kaggle |
+leetcode | LeetCode and HackerRank | development | codeforces | leetcode.com, hackerrank.com
+hostinger | Hostinger and Namecheap | development |  | hostinger.com, namecheap.com
+arduino | Arduino | development |  | arduino.cc
+raspberry-pi | Raspberry Pi | development |  | raspberrypi.com, raspberrypi.org
+git | Git | development |  |
+svn | Subversion | development |  |
+adb | Android debugging (ADB) | development |  |
+wordpress | WordPress | development | wordpress |
+wix | Wix | development | wix |
+squarespace | Squarespace | development |  | squarespace.com, squarespace-cdn.com, sqspcdn.com
+webflow | Webflow | development | webflow |
+weebly | Weebly | development |  | weebly.com, editmysite.com
+godaddy | GoDaddy | development | godaddy |
+ionos | IONOS | development |  | ionos.com, ionos.de, ionos.co.uk, 1and1.com, ui-dns.com
+strato | STRATO | development |  | strato.de, strato.com
+datadog | Datadog | development |  | datadoghq.com, datadoghq.eu, ddog-gov.com, datadoghq-browser-agent.com
+new-relic | New Relic | development |  | newrelic.com, nr-data.net
+grafana | Grafana Cloud | development | grafanalabs |
+splunk | Splunk | development |  | splunk.com, splunkcloud.com, signalfx.com
+elastic | Elastic | development |  | elastic.co, elastic-cloud.com, found.io
+dynatrace | Dynatrace | development |  | dynatrace.com, live.dynatrace.com
+pagerduty | PagerDuty and Opsgenie | development |  | pagerduty.com, opsgenie.com
+uptimerobot | Uptime services | development |  | uptimerobot.com, pingdom.com, healthchecks.io, betteruptime.com, betterstack.com
+
+# AI assistants
+chatgpt | ChatGPT and OpenAI | ai | openai |
+claude | Claude | ai | anthropic |
+gemini | Google Gemini | ai | google-deepmind |
+copilot | Microsoft Copilot | ai |  | copilot.microsoft.com, copilot.cloud.microsoft
+github-copilot | GitHub Copilot | ai | github-copilot |
+perplexity | Perplexity | ai | perplexity |
+grok | Grok | ai | xai |
+deepseek | DeepSeek | ai | deepseek |
+mistral | Mistral | ai |  | mistral.ai
+sora | Sora | ai, chatgpt |  | sora.com, sora.chatgpt.com
+suno | Suno | ai | suno |
+manus | Manus | ai | manus |
+character-ai | Character.AI | ai |  | character.ai
+poe | Poe | ai | poe |
+meta-ai | Meta AI | ai | meta-ai |
+hugging-face | Hugging Face | ai | huggingface |
+midjourney | Midjourney | ai |  | midjourney.com
+stability-ai | Stability AI | ai |  | stability.ai, dreamstudio.ai
+elevenlabs | ElevenLabs | ai | elevenlabs |
+runway | Runway | ai |  | runwayml.com
+pika | Pika | ai |  | pika.art
+luma | Luma AI | ai |  | lumalabs.ai
+leonardo-ai | Leonardo.Ai | ai |  | leonardo.ai
+ideogram | Ideogram | ai |  | ideogram.ai
+black-forest-labs | Black Forest Labs (FLUX) | ai |  | bfl.ai, bfl.ml, blackforestlabs.ai
+civitai | Civitai | ai |  | civitai.com
+cursor | Cursor | ai | cursor |
+windsurf | Windsurf | ai | windsurf |
+replit | Replit | ai |  | replit.com, replit.dev, replit.app, repl.co
+lovable | Lovable | ai |  | lovable.dev, lovable.app
+bolt-new | Bolt | ai |  | bolt.new
+v0 | v0 | ai |  | v0.dev, v0.app
+tabnine | Tabnine | ai |  | tabnine.com
+codeium | Codeium | ai |  | codeium.com, codeiumdata.com
+jetbrains-ai | JetBrains AI | ai | jetbrains-ai |
+groq | Groq | ai | groq |
+cerebras | Cerebras | ai | cerebras |
+cohere | Cohere | ai |  | cohere.com, cohere.ai
+together-ai | Together AI | ai |  | together.ai, together.xyz
+fireworks-ai | Fireworks AI | ai |  | fireworks.ai
+replicate | Replicate | ai |  | replicate.com, replicate.delivery
+openrouter | OpenRouter | ai |  | openrouter.ai
+ollama | Ollama | ai |  | ollama.com, ollama.ai
+lm-studio | LM Studio | ai |  | lmstudio.ai
+langchain | LangChain and LangSmith | ai |  | langchain.com, langsmith.com
+pinecone | Pinecone | ai |  | pinecone.io
+weights-and-biases | Weights and Biases | ai |  | wandb.ai, wandb.com
+notebooklm | NotebookLM | ai, gemini |  | notebooklm.google.com, notebooklm.google
+google-ai-studio | Google AI Studio | ai, gemini |  | aistudio.google.com, ai.google.dev, generativelanguage.googleapis.com
+azure-openai | Azure OpenAI | ai, microsoft |  | openai.azure.com, cognitiveservices.azure.com, ai.azure.com
+jasper | Jasper | ai |  | jasper.ai
+copy-ai | Copy.ai | ai |  | copy.ai
+writesonic | Writesonic | ai |  | writesonic.com
+quillbot | QuillBot | ai |  | quillbot.com
+grammarly | Grammarly | ai |  | grammarly.com, grammarly.io, grammarly.net
+deepl | DeepL | ai |  | deepl.com
+otter-ai | Otter.ai | ai |  | otter.ai
+fireflies-ai | Fireflies.ai | ai |  | fireflies.ai
+synthesia | Synthesia | ai |  | synthesia.io
+heygen | HeyGen | ai |  | heygen.com
+descript | Descript | ai |  | descript.com
+gamma | Gamma | ai |  | gamma.app
+you-com | You.com | ai |  | you.com
+phind | Phind | ai |  | phind.com
+pi-ai | Pi | ai |  | pi.ai, inflection.ai
+replika | Replika | ai |  | replika.com, replika.ai
+janitor-ai | Janitor AI | ai |  | janitorai.com
+kimi | Kimi | ai |  | kimi.com, kimi.ai, moonshot.cn, moonshot.ai
+qwen | Qwen | ai |  | qwen.ai, tongyi.com, qwenlm.ai, dashscope.aliyuncs.com
+doubao | Doubao | ai | doubao | dola.com
+trae | Trae | ai | trae |
+minimax | MiniMax and Hailuo | ai |  | minimax.io, minimaxi.com, hailuoai.video, hailuoai.com, hailuo.ai
+zhipu | Z.ai (GLM) | ai |  | z.ai, bigmodel.cn, chatglm.cn, zhipuai.cn
+ernie | Baidu ERNIE | ai |  | yiyan.baidu.com, ernie.baidu.com
+comfyui | ComfyUI | ai | comfy |
+
+# Calls and meetings
+sip | SIP phones | calls |  |
 stun | Calls and direct connections | calls | category-stun |
-mqtt | MQTT | network | |
-rtsp | Cameras and streams (RTSP) | video | |
-rtmp | Live video (RTMP) | video | |
-bittorrent | BitTorrent | file-sharing | category-public-tracker, piratebay, rarbg, 1337x |
-wireguard | WireGuard | vpn | |
-openvpn | OpenVPN | vpn | |
-ipsec | IPsec | vpn | |
-tailscale | Tailscale | vpn | tailscale |
-nordvpn | NordVPN | vpn | nordvpn |
-vpn-services | Other VPN services | vpn | category-vpnservices | expressvpn.com, surfshark.com, protonvpn.com, protonvpn.ch, mullvad.net, windscribe.com, privateinternetaccess.com, cyberghostvpn.com, ipvanish.com, tunnelbear.com, hide.me
-icloud-private-relay | iCloud Private Relay | vpn | icloudprivaterelay |
-tor | Tor | vpn | torproject, tor |
-teamviewer | TeamViewer | remote-access | teamviewer |
-anydesk | AnyDesk | remote-access | | anydesk.com
-rustdesk | RustDesk | remote-access | | rustdesk.com
-parsec | Parsec | remote-access | | parsec.app, parsecgaming.com
-teams | Microsoft Teams | calls | | teams.microsoft.com, teams.live.com, teams.cloud.microsoft, teams.office.com, teams.office.net, teams.microsoft.us, teams.static.microsoft, lync.com
-skype | Skype | calls | | skype.com, skypeassets.com, skypeforbusiness.com
+teams | Microsoft Teams | calls |  | teams.microsoft.com, teams.live.com, teams.cloud.microsoft, teams.office.com, teams.office.net, teams.microsoft.us, teams.static.microsoft, lync.com
+skype | Skype | calls |  | skype.com, skypeassets.com, skypeforbusiness.com
 zoom | Zoom | calls | zoom | zoomgov.com
 webex | Webex | calls | webex | wbx2.com, ciscospark.com
-google-meet | Google Meet | calls | | meet.google.com, meetings.googleapis.com
-facetime | FaceTime and iMessage | calls | | ess.apple.com, identity.apple.com, facetime.apple.com
+google-meet | Google Meet | calls |  | meet.google.com, meetings.googleapis.com
+facetime | FaceTime and iMessage | calls |  | ess.apple.com, identity.apple.com, facetime.apple.com
+ringcentral | RingCentral | calls |  | ringcentral.com, ringcentral.biz
+goto | GoTo Meeting and GoTo Connect | calls |  | goto.com, gotomeeting.com, gotowebinar.com, gotoconnect.com, logmeininc.com, getgo.com, goto-rtc.com, jive.com
+jitsi | Jitsi Meet | calls |  | jitsi.net, jitsi.org, 8x8.vc
+8x8 | 8x8 | calls |  | 8x8.com
+whereby | Whereby | calls |  | whereby.com, appearin.net
+bluejeans | BlueJeans | calls |  | bluejeans.com
+dialpad | Dialpad | calls |  | dialpad.com
+aircall | Aircall | calls |  | aircall.io
+vonage | Vonage | calls |  | vonage.com, nexmo.com, tokbox.com, opentok.com
+twilio | Twilio | calls | twilio |
+3cx | 3CX | calls |  | 3cx.com, 3cx.net, 3cx.cloud
+botim | BOTIM | calls |  | botim.me, botim.ae
+gather | Gather | calls |  | gather.town
+livekit | LiveKit | calls |  | livekit.io, livekit.cloud
+agora | Agora | calls | agora |
+google-voice | Google Voice | calls, google |  | voice.google.com, telephony.goog
+truecaller | Truecaller | calls |  | truecaller.com
+textnow | TextNow | calls |  | textnow.com, textnow.me
+h323 | H.323 video conferences | calls |  |
+iax | IAX phones (Asterisk) | calls |  |
+mumble | Mumble | calls |  | mumble.info
+
+# Messaging
 whatsapp | WhatsApp | messaging | whatsapp |
 telegram | Telegram | messaging | telegram |
 signal | Signal | messaging | signal |
@@ -53,11 +359,66 @@ discord | Discord | messaging | discord |
 slack | Slack | messaging | slack |
 viber | Viber | messaging | viber |
 line | LINE | messaging | line |
-wechat | WeChat | messaging | | wechat.com, weixin.qq.com, wx.qq.com, weixin.com, weixinbridge.com, servicewechat.com
+wechat | WeChat | messaging |  | wechat.com, weixin.qq.com, wx.qq.com, weixin.com, weixinbridge.com, servicewechat.com
 matrix | Matrix and Element | messaging | matrix | element.io
 teamspeak | TeamSpeak | messaging | teamspeak |
+xmpp | XMPP (Jabber) | messaging |  |
+irc | IRC | messaging |  | libera.chat, irccloud.com
+kakaotalk | KakaoTalk | messaging | kakao |
+zalo | Zalo | messaging |  | zalo.me, zaloapp.com, zdn.vn
+imo | imo | messaging |  | imo.im
+threema | Threema | messaging |  | threema.ch
+session-messenger | Session | messaging |  | getsession.org
+wire | Wire | messaging |  | wire.com
+wickr | Wickr | messaging |  | wickr.com
+keybase | Keybase | messaging | keybase |
+groupme | GroupMe | messaging |  | groupme.com
+google-messages | Google Messages | messaging, google |  | messages.google.com, jibecloud.net
+mattermost | Mattermost | messaging |  | mattermost.com
+rocket-chat | Rocket.Chat | messaging |  | rocket.chat
+zulip | Zulip | messaging |  | zulip.com, zulipchat.com
+qq | QQ | messaging |  | im.qq.com, qq.com
+dingtalk | DingTalk | messaging | dingtalk |
+lark | Lark and Feishu | messaging | lark, feishu, lark-global |
+olvid | Olvid | messaging |  | olvid.io
+beeper | Beeper | messaging |  | beeper.com
+intercom | Intercom | messaging | intercom |
+clubhouse | Clubhouse | messaging | clubhouse |
+
+# Mail
+smtp | Sending mail | mail |  |
+imap | Reading mail (IMAP) | mail |  |
+pop3 | Reading mail (POP3) | mail |  |
+gmail | Gmail | mail |  | mail.google.com, gmail.com, googlemail.com
+outlook | Outlook and Exchange Online | mail |  | outlook.com, outlook.office.com, outlook.office365.com, outlook.live.com, hotmail.com
+proton | Proton Mail | mail | protonmail |
+yahoo-mail | Yahoo Mail | mail |  | mail.yahoo.com, mail.yahoo.net
+fastmail | Fastmail | mail |  | fastmail.com, fastmailusercontent.com, messagingengine.com
+tuta | Tuta | mail | tutanota |
+gmx | GMX | mail |  | gmx.net, gmx.com, gmx.de, gmx.at, gmx.ch
+web-de | WEB.DE | mail |  | web.de
+mail-com | mail.com | mail | mailcom |
+zoho-mail | Zoho Mail | mail |  | mail.zoho.com, mail.zoho.eu, zohomail.com, zohomail.eu
+mailbox-org | mailbox.org | mail |  | mailbox.org
+posteo | Posteo | mail |  | posteo.de, posteo.net
+startmail | StartMail | mail |  | startmail.com
+hey | HEY | mail |  | hey.com
+superhuman | Superhuman | mail |  | superhuman.com
+mxroute | MXroute | mail | mxroute |
+temporary-mail | Temporary mailboxes | mail | temp-mail | 10minutemail.com, guerrillamail.com, mailinator.com, yopmail.com, maildrop.cc
+mailchimp | Mailchimp | mail |  | mailchimp.com, list-manage.com, mailchimpapp.com, mandrillapp.com, mcusercontent.com, chimpstatic.com
+sendgrid | SendGrid | mail |  | sendgrid.com, sendgrid.net
+mailgun | Mailgun | mail |  | mailgun.com, mailgun.org, mailgun.net
+brevo | Brevo | mail |  | brevo.com, sendinblue.com
+klaviyo | Klaviyo | mail |  | klaviyo.com, klaviyomail.com
+postmark | Postmark | mail |  | postmarkapp.com
+mimecast | Mimecast | mail |  | mimecast.com, mimecastprotect.com
+proofpoint | Proofpoint | mail |  | proofpoint.com, pphosted.com, ppe-hosted.com
+barracuda | Barracuda | mail |  | barracuda.com, barracudanetworks.com, cudasvc.com
+
+# Social media
 snapchat | Snapchat | social | snap |
-instagram | Instagram | social | instagram |
+instagram | Instagram | social | instagram | graph.instagram.com, graph-fallback.instagram.com
 threads | Threads | social | threads |
 facebook | Facebook | social | facebook |
 twitter | X (Twitter) | social | twitter |
@@ -68,10 +429,81 @@ pinterest | Pinterest | social | pinterest |
 tumblr | Tumblr | social | tumblr |
 bluesky | Bluesky | social | bluesky |
 vk | VK | social | vk |
+bereal | BeReal | social |  | bereal.com, bere.al
+mastodon | Mastodon | social |  | mastodon.social, mastodon.online, joinmastodon.org, mstdn.social, mstdn.jp
+misskey | Misskey | social | misskey |
+nextdoor | Nextdoor | social |  | nextdoor.com, nextdoor.co.uk
+quora | Quora | social | quora |
+medium | Medium | social | medium |
+substack | Substack | social |  | substack.com, substackcdn.com
+patreon | Patreon | social | patreon |
+ko-fi | Ko-fi | social |  | ko-fi.com
+buy-me-a-coffee | Buy Me a Coffee | social | buymeacoffee |
+flickr | Flickr | social | flickr |
+500px | 500px | social |  | 500px.com, 500px.org
+imgur | Imgur | social | imgur |
+giphy | GIPHY | social |  | giphy.com
+tenor | Tenor | social, google |  | tenor.com, tenor.co, tenor.googleapis.com
+9gag | 9GAG | social |  | 9gag.com, 9cache.com
+4chan | 4chan | social | 4chan |
+truth-social | Truth Social | social |  | truthsocial.com
+gab | Gab | social |  | gab.com
+gettr | GETTR | social |  | gettr.com
+lemon8 | Lemon8 | social |  | lemon8-app.com
+rednote | RedNote (Xiaohongshu) | social | xiaohongshu |
+weibo | Weibo | social |  | weibo.com, weibo.cn, weibocdn.com, sinaimg.cn
+douban | Douban | social | douban |
+zhihu | Zhihu | social | zhihu |
+qzone | Qzone | social |  | qzone.qq.com, qzone.com
+odnoklassniki | Odnoklassniki | social | ok |
+livejournal | LiveJournal | social | livejournal |
+mixi | mixi | social | mixi |
+xing | XING | social |  | xing.com
+viadeo | Viadeo | social |  | viadeo.com
+meetup | Meetup | social |  | meetup.com, meetupstatic.com
+discourse | Discourse forums | social | discourse |
+disqus | Disqus | social | disqus |
+tapatalk | Tapatalk | social |  | tapatalk.com
+deviantart | DeviantArt | social | deviantart |
+artstation | ArtStation | social, epic-games | artstation |
+pixiv | pixiv | social | pixiv |
+behance | Behance | social, adobe |  | behance.net
+dribbble | Dribbble | social | dribbble |
+wattpad | Wattpad | social |  | wattpad.com
+goodreads | Goodreads | social | goodreads |
+letterboxd | Letterboxd | social |  | letterboxd.com, ltrbxd.com
+steemit | Steemit | social | steemit |
+hacker-news | Hacker News | social | ycombinator |
+fandom | Fandom | social | fandom |
+linktree | Linktree | social |  | linktr.ee, linktree.com
+sharechat | ShareChat and Moj | social |  | sharechat.com, mojapp.in
+likee | Likee and BIGO | social | likee | bigo.tv, bigo.sg, bigolive.tv
+video-chat-strangers | Video chats with strangers | social | chatango | ome.tv, chatroulette.com, omegle.com, emeraldchat.com, chathub.cam
+
+# Dating
+tinder | Tinder | dating |  | tinder.com, gotinder.com, tindersparks.com
+bumble | Bumble and Badoo | dating |  | bumble.com, bumbcdn.com, badoo.com, badoocdn.com
+hinge | Hinge | dating |  | hinge.co, hingeaws.net
+okcupid | OkCupid | dating |  | okcupid.com, okccdn.com
+match | Match and Meetic | dating |  | match.com, meetic.com, meetic.fr, meetic.es
+plenty-of-fish | Plenty of Fish | dating |  | pof.com
+grindr | Grindr | dating |  | grindr.com, grindr.mobi, grindr.io
+happn | happn | dating |  | happn.com, happn.fr
+feeld | Feeld | dating |  | feeld.co
+parship | Parship and eharmony | dating |  | parship.com, parship.de, parship.nl, eharmony.com, elitepartner.de
+muzz | Muzz | dating |  | muzz.com, muzmatch.com
+lovoo | LOVOO | dating |  | lovoo.com
+tantan | Tantan | dating |  | tantanapp.com
+coffee-meets-bagel | Coffee Meets Bagel | dating |  | coffeemeetsbagel.com
+ashley-madison | Ashley Madison | dating |  | ashleymadison.com
+
+# Video
+rtsp | Cameras and streams (RTSP) | video |  |
+rtmp | Live video (RTMP) | video |  |
 youtube | YouTube | video | youtube |
 netflix | Netflix | video | netflix |
 prime-video | Prime Video | video | primevideo |
-disney-plus | Disney+ | video | | disneyplus.com, disney-plus.net, dssott.com, bamgrid.com, disneystreaming.com
+disney-plus | Disney+ | video |  | disneyplus.com, disney-plus.net, dssott.com, bamgrid.com, disneystreaming.com
 hbo-max | HBO Max | video | hbo |
 hulu | Hulu | video | hulu |
 apple-tv | Apple TV+ | video | apple-tvplus |
@@ -81,72 +513,1004 @@ dailymotion | Dailymotion | video | dailymotion |
 kick | Kick | video | kick |
 plex | Plex | video | plex |
 dazn | DAZN | video | dazn |
+youtube-kids | YouTube Kids | video, youtube |  | youtubekids.com
+google-tv | Google TV and Movies | video, google |  | tv.google, tv.google.com, play-movies.googleapis.com
+espn | ESPN | video | espn |
+paramount-plus | Paramount+ | video |  | paramountplus.com, pplusstatic.com, cbsaavideo.com, cbsivideo.com
+peacock | Peacock | video |  | peacocktv.com
+discovery-plus | discovery+ | video | discoveryplus |
+starz | STARZ and LIONSGATE+ | video |  | starz.com, starzplay.com
+starzplay-arabia | STARZPLAY Arabia | video |  | starzplayarabia.com
+shahid | Shahid | video |  | shahid.net, shahid.mbc.net
+osn | OSN+ | video |  | osnplus.com, osn.com
+viu | Viu | video | viu |
+hotstar | JioHotstar | video | hotstar | jiohotstar.com, jiocinema.com
+zee5 | ZEE5 | video | zeetv | zee5.com
+sony-liv | SonyLIV | video |  | sonyliv.com
+crunchyroll | Crunchyroll | video |  | crunchyroll.com, vrv.co, funimation.com
+rakuten-tv | Rakuten TV | video |  | rakuten.tv
+rakuten-viki | Rakuten Viki | video |  | viki.com, viki.io
+pluto-tv | Pluto TV | video | plutotv |
+tubi | Tubi | video | tubi |
+sling | Sling TV | video | sling |
+fubo | Fubo | video |  | fubo.tv
+philo | Philo | video |  | philo.com
+roku | Roku | video | roku |
+amc-plus | AMC+ | video | amc | amcplus.com, shudder.com
+mubi | MUBI | video | mubi |
+curiositystream | CuriosityStream | video |  | curiositystream.com
+nebula-tv | Nebula | video |  | nebula.tv, nebula.app
+britbox | BritBox | video |  | britbox.com, britbox.co.uk
+bbc-iplayer | BBC iPlayer | video |  | iplayer.bbc.co.uk, vod-dash-uk-live.akamaized.net, open.live.bbc.co.uk
+itvx | ITVX | video |  | itv.com, itvstatic.com
+channel-4 | Channel 4 | video |  | channel4.com, c4assets.com
+sky | Sky | video | sky | sky.de, sky.it, nowtv.com, nowtv.it
+now-tv | Now TV | video | now |
+canal-plus | CANAL+ | video |  | canalplus.com, canal-plus.com, canalplus.pro, canal-plus.net, mycanal.fr
+molotov | Molotov | video |  | molotov.tv
+tf1 | TF1+ | video |  | tf1.fr, tf1info.fr
+france-tv | france.tv | video |  | france.tv, francetelevisions.fr, francetvinfo.fr, ftven.fr
+m6 | M6+ | video |  | 6play.fr, m6.fr, m6web.fr
+arte | ARTE | video |  | arte.tv
+ard | ARD Mediathek | video |  | ardmediathek.de, ard.de, daserste.de, tagesschau.de
+zdf | ZDF | video |  | zdf.de
+rtl-plus | RTL+ | video |  | rtl.de, plus.rtl.de, tvnow.de
+joyn | Joyn | video |  | joyn.de
+magenta-tv | MagentaTV | video |  | magentatv.de, magenta.tv
+waipu | waipu.tv | video |  | waipu.tv
+zattoo | Zattoo | video |  | zattoo.com
+rai | RaiPlay | video |  | raiplay.it, rai.it
+mediaset | Mediaset Infinity | video |  | mediaset.it, mediasetplay.mediaset.it, mediasetinfinity.mediaset.it
+rtve | RTVE Play | video |  | rtve.es
+movistar-plus | Movistar Plus+ | video |  | movistarplus.es
+atresplayer | atresplayer | video |  | atresplayer.com
+npo | NPO Start | video |  | npo.nl, npostart.nl
+videoland | Videoland | video |  | videoland.com
+nlziet | NLZIET | video |  | nlziet.nl
+ziggo-go | Ziggo GO | video |  | ziggogo.tv, ziggo.nl
+vrt-max | VRT MAX | video |  | vrt.be
+vtm-go | VTM GO | video |  | vtm.be, vtmgo.be, dpgmedia.net
+goplay | GoPlay (Play) | video |  | goplay.be, play.tv
+streamz | Streamz | video |  | streamz.be
+rtbf-auvio | RTBF Auvio | video |  | rtbf.be, auvio.rtbf.be
+rtl-play | RTLplay | video |  | rtlplay.be, rtl.be
+telenet-tv | Telenet | video |  | telenet.be, telenet.tv
+proximus-pickx | Proximus Pickx | video |  | pickx.be, proximus.be
+viaplay | Viaplay | video |  | viaplay.com, viaplay.se, viaplay.no, viaplay.dk, viaplay.fi, viafree.se
+tv4-play | TV4 Play | video |  | tv4play.se, tv4.se
+svt-play | SVT Play | video |  | svtplay.se, svt.se
+nrk | NRK TV | video |  | nrk.no
+dr-tv | DRTV | video |  | dr.dk
+yle | Yle Areena | video |  | yle.fi, areena.yle.fi
+srf | Play SRF, RTS and RSI | video |  | srf.ch, rts.ch, rsi.ch
+orf | ORF ON | video |  | orf.at
+tvp | TVP VOD | video |  | tvp.pl
+player-pl | Player.pl | video |  | player.pl, tvn24.pl
+rtp-play | RTP Play | video |  | rtp.pt
+cbc-gem | CBC Gem | video |  | gem.cbc.ca, cbc.ca
+crave | Crave | video |  | crave.ca
+abc-iview | ABC iview | video |  | iview.abc.net.au
+stan | Stan | video |  | stan.com.au
+binge | BINGE, Kayo and Foxtel | video |  | binge.com.au, kayosports.com.au, foxtel.com.au, foxtelgo.com.au, streamotion.com.au
+9now | 9Now | video |  | 9now.com.au
+7plus | 7plus | video |  | 7plus.com.au
+globoplay | Globoplay | video | globo |
+abema | ABEMA | video | abema |
+tver | TVer | video | tver |
+u-next | U-NEXT | video | unext |
+niconico | niconico | video | niconico |
+bilibili | Bilibili | video | bilibili |
+iqiyi | iQIYI | video | iqiyi |
+youku | Youku | video | youku |
+tencent-video | Tencent Video and WeTV | video |  | v.qq.com, wetv.vip, video.qq.com
+mango-tv | Mango TV | video | hunantv |
+douyin | Douyin | video | douyin |
+kuaishou | Kuaishou and Kwai | video | kuaishou | kwai.com, kwai.net
+huya | Huya | video | huya |
+douyu | Douyu | video | douyu |
+rutube | RUTUBE | video | rutube |
+ivi | ivi | video |  | ivi.ru, ivi.tv
+kinopoisk | Kinopoisk | video | kinopoisk |
+okko | Okko | video | okko |
+rumble | Rumble | video | rumble |
+odysee | Odysee | video |  | odysee.com, lbry.com, odycdn.com
+bitchute | BitChute | video |  | bitchute.com
+streamable | Streamable | video | streamable |
+vidyard | Vidyard | video |  | vidyard.com
+wistia | Wistia | video | wistia |
+brightcove | Brightcove | video | brightcove |
+jw-player | JW Player | video | jwplayer |
+kaltura | Kaltura | video |  | kaltura.com
+trovo | Trovo | video |  | trovo.live
+caffeine | Caffeine | video |  | caffeine.tv
+nimo-tv | Nimo TV | video |  | nimo.tv
+jellyfin | Jellyfin | video |  | jellyfin.org
+emby | Emby | video |  | emby.media
+kodi | Kodi | video | kodi |
+stremio | Stremio | video |  | strem.io, stremio.com
+trakt | Trakt | video |  | trakt.tv
+imdb | IMDb | video | imdb |
+tmdb | TMDB | video | tmdb |
+nba | NBA League Pass | video |  | nba.com
+nfl | NFL+ | video |  | nfl.com, nfl.net, nflcdn.com
+mlb | MLB.TV | video |  | mlb.com, mlbstatic.com
+nhl | NHL | video |  | nhl.com
+formula-1 | Formula 1 and F1 TV | video | formula1 | f1tv.com
+uefa | UEFA.tv | video |  | uefa.com, uefa.tv
+fifa | FIFA+ | video |  | fifa.com
+wwe | WWE | video | wwe |
+ufc | UFC Fight Pass | video |  | ufc.com, ufcfightpass.com
+bein-sports | beIN SPORTS | video |  | beinsports.com, beinconnect.com, bein.net
+eurosport | Eurosport | video |  | eurosport.com, eurosport.fr, eurosport.de
+fancode | FanCode | video |  | fancode.com
+willow | Willow | video |  | willow.tv
+
+# Music and audio
 spotify | Spotify | music | spotify |
 apple-music | Apple Music | music | apple-music |
 soundcloud | SoundCloud | music | soundcloud |
 deezer | Deezer | music | deezer |
 tidal | TIDAL | music | tidal |
+youtube-music | YouTube Music | music, youtube |  | music.youtube.com
+radiko | radiko | music | radiko |
+amazon-music | Amazon Music | music, amazon |  | music.amazon.com, music.amazon.co.uk, music.amazon.de, music.amazon.fr, music.amazon.it, music.amazon.es, music.amazon.ca, music.amazon.in, music.amazon.co.jp, music.a2z.com
+qobuz | Qobuz | music |  | qobuz.com
+pandora | Pandora | music |  | pandora.com, p-cdn.com, p-cdn.us
+siriusxm | SiriusXM | music |  | siriusxm.com, siriusxm.ca
+iheartradio | iHeartRadio | music |  | iheart.com, iheartradio.com
+tunein | TuneIn | music |  | tunein.com, radiotime.com
+bandcamp | Bandcamp | music | bandcamp | bcbits.com
+mixcloud | Mixcloud | music |  | mixcloud.com
+audiomack | Audiomack | music |  | audiomack.com
+anghami | Anghami | music |  | anghami.com, anghcdn.co
+boomplay | Boomplay | music |  | boomplay.com, boomplaymusic.com
+jiosaavn | JioSaavn | music |  | jiosaavn.com, saavn.com, saavncdn.com
+gaana | Gaana | music |  | gaana.com
+napster | Napster | music |  | napster.com, rhapsody.com
+lastfm | Last.fm | music | lastfm |
+shazam | Shazam | music, apple |  | shazam.com
+genius | Genius | music |  | genius.com
+musixmatch | Musixmatch | music | musixmatch |
+kkbox | KKBOX | music | kkbox |
+melon | Melon | music |  | melon.com
+qq-music | QQ Music, KuGou and Kuwo | music | kugou, kuwo | y.qq.com
+netease-music | NetEase Cloud Music | music |  | music.163.com, music.126.net
+yandex-music | Yandex Music | music |  | music.yandex.ru, music.yandex.com, music.yandex.net
+audible | Audible | music |  | audible.com, audible.co.uk, audible.de, audible.fr, audible.ca, audible.com.au, audible.it, audible.es, audible.in
+storytel | Storytel | music |  | storytel.com
+pocket-casts | Pocket Casts | music | pocketcasts |
+apple-podcasts | Apple Podcasts | music, apple | apple-podcasts |
+overcast | Overcast | music |  | overcast.fm
+podbean | Podbean | music |  | podbean.com
+sonos | Sonos | music |  | sonos.com, sonos.radio
+beatport | Beatport | music |  | beatport.com
+splice | Splice | music |  | splice.com
+bandlab | BandLab | music |  | bandlab.com
+ximalaya | Ximalaya | music | ximalaya |
+
+# Games
 steam | Steam | games | steam |
 epic-games | Epic Games and Fortnite | games | epicgames |
 playstation | PlayStation Network | games | playstation |
 xbox | Xbox Live | games | xbox |
 nintendo | Nintendo | games | nintendo |
 roblox | Roblox | games | roblox |
-minecraft | Minecraft | games | mojang |
+minecraft | Minecraft | games, xbox | mojang |
 riot-games | Riot Games | games | riot |
 ea | EA Games | games | ea |
 ubisoft | Ubisoft | games | ubisoft |
 blizzard | Battle.net | games | blizzard |
 activision | Activision and Call of Duty | games | activision |
-chatgpt | ChatGPT and OpenAI | ai | openai |
-claude | Claude | ai | anthropic |
-gemini | Google Gemini | ai | google-gemini |
-copilot | Microsoft Copilot | ai | | copilot.microsoft.com, copilot.cloud.microsoft
-github-copilot | GitHub Copilot | ai | github-copilot |
-perplexity | Perplexity | ai | perplexity |
-grok | Grok | ai | xai |
-deepseek | DeepSeek | ai | deepseek |
-mistral | Mistral | ai | | mistral.ai
-google-drive | Google Drive | file-transfer | | drive.google.com, docs.google.com, drive.usercontent.google.com
-onedrive | OneDrive and SharePoint | file-transfer | onedrive | sharepoint.com, sharepointonline.com
-dropbox | Dropbox | file-transfer | dropbox |
-icloud | iCloud | file-transfer | icloud |
-box | Box | file-transfer | | box.com, boxcdn.net, boxcloud.com
-wetransfer | WeTransfer | file-transfer | | wetransfer.com, wetransfer.net, we.tl
-mega | MEGA | file-transfer | mega |
-gmail | Gmail | mail | | mail.google.com, gmail.com, googlemail.com
-outlook | Outlook and Exchange Online | mail | | outlook.com, outlook.office.com, outlook.office365.com, outlook.live.com, hotmail.com
-proton | Proton Mail | mail | protonmail |
-github | GitHub | work | github |
-gitlab | GitLab | work | gitlab |
-docker-hub | Docker Hub | work | docker |
-atlassian | Jira, Confluence and Trello | work | atlassian, trello |
-notion | Notion | work | notion |
-salesforce | Salesforce | work | salesforce |
-figma | Figma | work | figma |
-adobe | Adobe | work | adobe |
-canva | Canva | work | canva |
-microsoft-365 | Microsoft 365 | work | | office.com, office365.com, office.net, cloud.microsoft, microsoft365.com, microsoftonline.com, officeapps.live.com, onenote.com
-google-workspace | Google Workspace | work | | workspace.google.com, calendar.google.com, chat.google.com, admin.google.com
+geforce-now | GeForce NOW | games |  | nvidiagrid.net, geforcenow.com, gfn.nvidia.com
+xbox-cloud | Xbox Cloud Gaming | games, xbox |  | gssv-play-prod.xboxlive.com, xgpuweb.gssv-play-prod.xboxlive.com, xgpuwebf2p.gssv-play-prod.xboxlive.com, core.gssv-play-prod.xboxlive.com
+amazon-luna | Amazon Luna | games, amazon |  | luna.amazon.com, luna.amazon.de, luna.amazon.co.uk
+boosteroid | Boosteroid | games |  | boosteroid.com
+shadow-pc | Shadow PC | games |  | shadow.tech
+gog | GOG | games | gog |
+humble-bundle | Humble Bundle | games | humblebundle |
+itch-io | itch.io | games | itchio |
+rockstar | Rockstar Games | games | rockstar |
+take-two | 2K Games and Take-Two | games | 2kgames, take-two |
+bethesda | Bethesda | games, xbox | bethesda |
+cd-projekt | CD PROJEKT RED | games | cdprojekt |
+wargaming | Wargaming (World of Tanks) | games | wargaming |
+gaijin | Gaijin (War Thunder) | games | gaijin |
+warner-games | WB Games | games | wbgames |
+pubg | PUBG | games | pubg |
+genshin | HoYoverse (Genshin Impact) | games | hoyoverse, mihoyo |
+kuro-games | Kuro Games (Wuthering Waves) | games | kurogames |
+supercell | Supercell (Clash, Brawl Stars) | games | supercell |
+king | King (Candy Crush) | games |  | king.com, midasplayer.com
+zynga | Zynga | games | zynga |
+niantic | Niantic (Pokémon GO) | games |  | nianticlabs.com, pokemongolive.com, nianticspatial.com, nianticlabs.net
+pokemon | Pokémon | games, nintendo |  | pokemon.com, pokemon-home.com, pokemontcgpocket.com
+garena | Garena (Free Fire) | games | garena | ff.garena.com
+mobile-legends | Mobile Legends | games |  | mobilelegends.com, moonton.com
+tencent-games | Tencent Games | games | tencent-games | levelinfinite.com
+netease-games | NetEase Games | games |  | neteasegames.com, game.163.com, gameyw.easebar.com
+nexon | Nexon | games | nexon |
+krafton | Krafton | games |  | krafton.com
+ncsoft | NCSOFT | games |  | ncsoft.com, plaync.com, guildwars2.com, arena.net
+square-enix | Square Enix | games |  | square-enix.com, square-enix-games.com, finalfantasyxiv.com, square-enix.net
+bandai-namco | Bandai Namco | games |  | bandainamcoent.com, bandainamcoent.eu, bandainamcoent.co.jp
+capcom | Capcom | games |  | capcom.com, capcom.co.jp, capcom-games.com
+konami | Konami | games | konami |
+sega | SEGA | games |  | sega.com, sega.co.jp, sega.jp
+bungie | Bungie (Destiny) | games |  | bungie.net, bungie.com
+warframe | Warframe | games |  | warframe.com
+path-of-exile | Path of Exile | games |  | pathofexile.com, pathofexile2.com
+runescape | RuneScape | games |  | runescape.com, jagex.com
+tarkov | Escape from Tarkov | games | escapefromtarkov |
+faceit | FACEIT | games | faceit |
+esl | ESL and ESEA | games |  | esl.com, esea.net, eslgaming.com
+curseforge | CurseForge | games | curseforge |
+modrinth | Modrinth | games | modrinth |
+nexus-mods | Nexus Mods | games | nexusmods |
+hypixel | Hypixel | games |  | hypixel.net
+osu | osu! | games | osu |
+vrchat | VRChat | games | vrchat, vrcdn |
+rec-room | Rec Room | games |  | rec.net, recroom.com
+meta-quest | Meta Quest | games | oculus | meta.quest
+among-us | Among Us | games |  | innersloth.com, among.us
+fall-guys | Fall Guys | games |  | fallguys.com, fallguys.oncatapult.com
+rocket-league | Rocket League | games |  | rocketleague.com, psyonix.com
+dead-by-daylight | Dead by Daylight | games |  | deadbydaylight.com, bhvronline.com
+embark | Embark (THE FINALS, ARC Raiders) | games | embark |
+chess | Chess.com and Lichess | games | chesscom | lichess.org, lichess1.org
+board-game-arena | Board Game Arena | games |  | boardgamearena.com, boardgamearena.net
+poki | Poki | games |  | poki.com, poki-cdn.com, poki.io
+crazygames | CrazyGames | games |  | crazygames.com
+miniclip | Miniclip | games |  | miniclip.com
+friv | Friv | games |  | friv.com
+coolmath-games | Coolmath Games | games |  | coolmathgames.com
+armor-games | Armor Games and Kongregate | games |  | armorgames.com, kongregate.com
+y8 | Y8 | games |  | y8.com
+neopets | Neopets | games |  | neopets.com
+unity | Unity | games | unity |
+unreal-engine | Unreal Engine | games, epic-games |  | unrealengine.com, fab.com
+streamlabs | Overwolf and Streamlabs | games |  | overwolf.com, streamlabs.com, streamelements.com
+game-key-shops | Game key shops | games | eneba, gamesplanet | g2a.com, kinguin.net, instant-gaming.com, greenmangaming.com, fanatical.com, cdkeys.com
+anti-cheat | Anti-cheat services | games, epic-games |  | easyanticheat.net, easy.ac, eac-cdn.com, battleye.com
+playfab | PlayFab | games, microsoft |  | playfab.com, playfabapi.com
+photon | Photon | games |  | photonengine.com, photonengine.io, exitgames.com
+game-servers | Rented game servers | games |  | nitrado.net, g-portal.com, aternos.org, aternos.me, shockbyte.com, apexminecrafthosting.com, minehut.com
+game-trackers | Game trackers | games | trackernetwork, fflogs | op.gg, u.gg, dotabuff.com, hltv.org, steamdb.info
+bluearchive | Yostar and Blue Archive | games | bluearchive, yostar |
+gacha-games | Cygames and NIKKE | games | cygames, nikke |
+
+# News and sports
+bbc | BBC | news | bbc |
+cnn | CNN | news | cnn |
+fox | FOX | news | fox |
+nbc | NBCUniversal | news | nbcuniversal |
+cbs | CBS | news | cbs |
+abc-news | ABC | news | abc |
+pbs | PBS | news | pbs |
+npr | NPR | news |  | npr.org
+new-york-times | The New York Times | news | nytimes |
+washington-post | The Washington Post | news |  | washingtonpost.com
+wall-street-journal | Dow Jones and WSJ | news | dowjones, wsj |
+bloomberg | Bloomberg | news | bloomberg |
+reuters | Reuters | news | reuters, thomsonreuters |
+associated-press | Associated Press | news | ap |
+financial-times | Financial Times | news | ft |
+economist | The Economist | news | economist |
+forbes | Forbes | news | forbes |
+business-insider | Business Insider | news | insider |
+cnbc | CNBC | news | cnbc |
+usa-today | USA TODAY | news | gannett |
+huffpost | HuffPost | news | huffpost |
+buzzfeed | BuzzFeed | news |  | buzzfeed.com, buzzfeednews.com
+politico | Politico and Axios | news |  | politico.com, politico.eu, axios.com
+time-magazine | TIME and The Atlantic | news |  | time.com, theatlantic.com, newyorker.com
+guardian | The Guardian | news | theguardian |
+daily-mail | Daily Mail | news | dailymail |
+the-times | The Times and The Sun | news | thetimes, thesun |
+telegraph | The Telegraph and The Independent | news |  | telegraph.co.uk, independent.co.uk, mirror.co.uk
+al-jazeera | Al Jazeera | news | aljazeera |
+al-arabiya | Al Arabiya | news |  | alarabiya.net
+gulf-news | Gulf News, Khaleej Times and The National | news |  | gulfnews.com, khaleejtimes.com, thenationalnews.com
+dw | Deutsche Welle | news | dw |
+france-24 | France 24 and RFI | news |  | france24.com, rfi.fr
+euronews | Euronews | news |  | euronews.com
+afp | AFP | news | afp |
+spiegel | Spiegel | news |  | spiegel.de
+bild | Bild and Welt | news |  | bild.de, welt.de
+zeit | Zeit, FAZ and Süddeutsche | news |  | zeit.de, faz.net, sueddeutsche.de
+le-monde | Le Monde, Le Figaro and Libération | news |  | lemonde.fr, lefigaro.fr, liberation.fr, leparisien.fr
+el-pais | El País and El Mundo | news |  | elpais.com, elmundo.es
+marca | Marca and AS | news |  | marca.com, as.com
+la-repubblica | La Repubblica and Corriere della Sera | news |  | repubblica.it, corriere.it
+nu-nl | NU.nl | news |  | nu.nl
+nos | NOS | news |  | nos.nl
+de-telegraaf | De Telegraaf, AD and de Volkskrant | news |  | telegraaf.nl, ad.nl, volkskrant.nl, nrc.nl
+hln | HLN | news |  | hln.be
+het-nieuwsblad | Het Nieuwsblad, De Standaard and De Tijd | news |  | nieuwsblad.be, standaard.be, tijd.be, demorgen.be, lesoir.be, dhnet.be, lalibre.be
+nzz | NZZ and Blick | news |  | nzz.ch, blick.ch, 20min.ch
+times-of-india | The Times of India and NDTV | news |  | indiatimes.com, ndtv.com, hindustantimes.com, thehindu.com, indianexpress.com
+nikkei | Nikkei and Asahi | news | nikkei, asahi, yomiuri, mainichi |
+nhk | NHK | news | nhk |
+scmp | South China Morning Post | news | scmp |
+russian-state-media | RT and Rossiya Segodnya | news | rt, rossiyasegodnya |
+chinese-state-media | CCTV and Xinhua | news | cctv, xinhua |
+google-news | Google News | news, google |  | news.google.com
+apple-news | Apple News | news, apple |  | news.apple.com, apple.news
+flipboard | Flipboard | news |  | flipboard.com
+feedly | Feedly and Inoreader | news | feedly, inoreader |
+the-verge | Vox Media (The Verge) | news | voxmedia |
+tech-news | Tech news | news | 9to5, neowin, anandtech | techcrunch.com, wired.com, arstechnica.com, arstechnica.net, engadget.com, theregister.com, tomshardware.com, heise.de, tweakers.net, golem.de, zdnet.com, cnet.com, pcmag.com, bleepingcomputer.com
+weather | Weather | news | accuweather, openweather, gismeteo | weather.com, wunderground.com, windy.com, windguru.cz, yr.no, meteoblue.com, wetter.com, buienradar.nl, weather.gov, metoffice.gov.uk
+sports-results | Sports results | news |  | flashscore.com, sofascore.com, livescore.com, onefootball.com, bleacherreport.com, skysports.com, transfermarkt.com, transfermarkt.de, cricbuzz.com, espncricinfo.com
+
+# Education and reference
+masterclass | MasterClass | education | masterclass |
+kahoot | Kahoot! | education |  | kahoot.com, kahoot.it
+scribd | Scribd | education |  | scribd.com, scribdassets.com
+wikipedia | Wikipedia | education | wikimedia |
+internet-archive | Internet Archive | education | internet-archive, archivetoday |
+coursera | Coursera | education | coursera |
+udemy | Udemy | education | udemy |
+udacity | Udacity | education | udacity |
+edx | edX | education | edx |
+khan-academy | Khan Academy | education | khanacademy |
+duolingo | Duolingo | education | duolingo |
+babbel | Babbel and Busuu | education |  | babbel.com, busuu.com, memrise.com, rosettastone.com
+skillshare | Skillshare | education | skillshare |
+pluralsight | Pluralsight | education |  | pluralsight.com
+linkedin-learning | LinkedIn Learning | education |  | linkedin-learning.com, lynda.com
+oreilly | O'Reilly | education | oreilly |
+codecademy | Codecademy and freeCodeCamp | education | codecademy, freecodecamp |
+google-classroom | Google Classroom | education, google |  | classroom.google.com
+canvas-lms | Canvas | education |  | instructure.com, canvaslms.com, instructuremedia.com
+blackboard | Blackboard | education |  | blackboard.com, blackboardcdn.com
+moodle | Moodle | education |  | moodle.com, moodle.org, moodlecloud.com
+brightspace | Brightspace | education |  | brightspace.com, d2l.com
+smartschool | Smartschool | education |  | smartschool.be
+magister | Magister and SOMtoday | education |  | magister.net, somtoday.nl
+seesaw | Seesaw and ClassDojo | education |  | seesaw.me, classdojo.com
+quizlet | Quizlet | education |  | quizlet.com
+chegg | Chegg and Course Hero | education | chegg | coursehero.com
+brainly | Brainly | education |  | brainly.com
+photomath | Photomath and Wolfram Alpha | education |  | photomath.com, photomath.net, wolframalpha.com, wolfram.com
+turnitin | Turnitin | education |  | turnitin.com
+ted | TED | education | ted |
+brilliant | Brilliant | education | brilliant |
+scratch | Scratch and Code.org | education |  | scratch.mit.edu, code.org
+abcmouse | ABCmouse and IXL | education |  | abcmouse.com, ixl.com, prodigygame.com, starfall.com
+pearson | Pearson | education | pearson |
+google-scholar | Google Scholar | education, google | google-scholar |
+science-journals | Science journals | education | springer, elsevier, sciencedirect, taylorfrancis, ieee, clarivate, proquest | nature.com, wiley.com, jstor.org, arxiv.org, researchgate.net, academia.edu, sciencemag.org, science.org, sagepub.com
+wikihow | wikiHow | education | wikihow |
+kindle | Kindle | education | kindle |
+kobo | Kobo | education |  | kobo.com
+libby | Libby and OverDrive | education |  | overdrive.com, libbyapp.com
+geogebra | GeoGebra and Desmos | education |  | geogebra.org, desmos.com
+
+# Shopping
+amazon | Amazon shopping | shopping |  | amazon.com, amazon.ae, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.nl, amazon.com.be, amazon.ca, amazon.in, amazon.co.jp, amazon.sa, media-amazon.com, ssl-images-amazon.com
+ebay | eBay | shopping | ebay |
+aliexpress | AliExpress | shopping |  | aliexpress.com, aliexpress-media.com, aliexpress.us, aliexpress.ru
+noon | noon | shopping |  | noon.com, noon.partners, nooncdn.com
+shopify | Shopify | shopping | shopify |
+etsy | Etsy | shopping |  | etsy.com, etsystatic.com
+walmart | Walmart | shopping | walmart |
+target | Target | shopping | target |
+costco | Costco | shopping | costco |
+best-buy | Best Buy | shopping | bestbuy |
+home-depot | The Home Depot | shopping | homedepot | lowes.com
+ikea | IKEA | shopping | ikea |
+wayfair | Wayfair | shopping |  | wayfair.com, wfcdn.com
+temu | Temu | shopping |  | temu.com, kwcdn.com
+shein | SHEIN | shopping |  | shein.com, sheincorp.com, ltwebstatic.com, shein.co.uk
+wish | Wish | shopping | wish |
+alibaba-shop | Alibaba.com and Taobao | shopping |  | alibaba.com, taobao.com, tmall.com, 1688.com, tmall.hk
+jd | JD.com | shopping | jd |
+pinduoduo | Pinduoduo | shopping | pinduoduo |
+shopee | Shopee | shopping | shopee |
+lazada | Lazada | shopping |  | lazada.com, lazada.sg, lazada.co.th, lazada.com.my, lazada.com.ph, lazada.vn, lazada.co.id
+flipkart | Flipkart and Myntra | shopping |  | flipkart.com, myntra.com, flixcart.com, meesho.com
+rakuten | Rakuten | shopping | rakuten |
+coupang | Coupang | shopping | coupang |
+mercado-libre | Mercado Libre | shopping |  | mercadolibre.com, mercadolivre.com.br, mercadolibre.com.ar, mercadolibre.com.mx, mlstatic.com, mercadopago.com
+allegro | Allegro | shopping |  | allegro.pl, allegroimg.com
+ozon | Ozon and Wildberries | shopping | ozon, wildberries |
+avito | Avito | shopping | avito |
+zalando | Zalando | shopping |  | zalando.com, zalando.de, zalando.nl, zalando.be, zalando.fr, zalando.co.uk, zalando.it, zalando.es, ztat.net
+asos | ASOS | shopping |  | asos.com, asos-media.com
+hm | H&M | shopping | hm |
+zara | Zara and Inditex | shopping |  | zara.com, zara.net, inditex.com, bershka.com, pullandbear.com, massimodutti.com, stradivarius.com
+uniqlo | UNIQLO | shopping |  | uniqlo.com
+nike | Nike | shopping | nike |
+adidas | adidas | shopping | adidas |
+vinted | Vinted | shopping |  | vinted.com, vinted.fr, vinted.de, vinted.be, vinted.nl, vinted.co.uk, vinted.net
+bol | bol | shopping |  | bol.com
+coolblue | Coolblue | shopping |  | coolblue.nl, coolblue.be, coolblue.de
+mediamarkt | MediaMarkt and Saturn | shopping |  | mediamarkt.de, mediamarkt.nl, mediamarkt.be, mediamarkt.es, saturn.de, media-saturn.com
+otto | OTTO | shopping |  | otto.de
+kleinanzeigen | Kleinanzeigen | shopping |  | kleinanzeigen.de
+marktplaats | Marktplaats and 2dehands | shopping |  | marktplaats.nl, 2dehands.be, 2ememain.be
+leboncoin | leboncoin | shopping |  | leboncoin.fr
+cdiscount | Cdiscount and Fnac | shopping |  | cdiscount.com, fnac.com, darty.com
+decathlon | Decathlon | shopping |  | decathlon.com, decathlon.fr, decathlon.be, decathlon.nl, decathlon.net
+lidl | Lidl and Aldi | shopping |  | lidl.com, lidl.de, lidl.be, lidl.nl, aldi.com, aldi.us, aldi-nord.de, aldi-sued.de
+colruyt | Colruyt and Delhaize | shopping |  | colruyt.be, colruytgroup.com, delhaize.be
+albert-heijn | Albert Heijn and Jumbo | shopping |  | ah.nl, ah.be, jumbo.com
+carrefour | Carrefour | shopping |  | carrefour.com, carrefour.fr, carrefour.be, carrefouruae.com
+tesco | Tesco and Sainsbury's | shopping |  | tesco.com, sainsburys.co.uk, ocado.com, asda.com
+argos | Argos and Currys | shopping |  | argos.co.uk, currys.co.uk, johnlewis.com
+dubizzle | dubizzle | shopping |  | dubizzle.com, dubizzle.sa
+bayut | Bayut and Property Finder | shopping |  | bayut.com, propertyfinder.ae
+namshi | Namshi | shopping |  | namshi.com
+sharaf-dg | Sharaf DG | shopping |  | sharafdg.com
+craigslist | Craigslist | shopping | craigslist |
+offerup | OfferUp and Mercari | shopping |  | offerup.com, mercari.com
+newegg | Newegg | shopping | newegg |
+banggood | Banggood and Gearbest | shopping |  | banggood.com, gearbest.com
+sephora | Sephora | shopping |  | sephora.com, sephora.fr
+ticketmaster | Ticketmaster | shopping |  | ticketmaster.com, livenation.com, ticketmaster.co.uk, ticketmaster.be, ticketm.net
+price-comparison | Price comparison | shopping |  | idealo.de, idealo.com, geizhals.de, geizhals.eu, camelcamelcamel.com, pricespy.co.uk, prisjakt.nu
+real-estate | Real estate | shopping |  | zillow.com, zillowstatic.com, realtor.com, redfin.com, rightmove.co.uk, zoopla.co.uk, immoweb.be, funda.nl, immobilienscout24.de, seloger.com, idealista.com
+car-markets | Car markets | shopping | autoru, bitauto | autoscout24.com, autoscout24.de, autoscout24.be, autoscout24.nl, autotrader.com, autotrader.co.uk, cars.com, carvana.com, dubicars.com
+
+# Food and restaurants
+uber-eats | Uber Eats | food |  | ubereats.com
+doordash | DoorDash | food |  | doordash.com, cdn4dd.com, wolt.com
+deliveroo | Deliveroo | food |  | deliveroo.com, deliveroo.co.uk, deliveroo.ae, deliveroo.fr, deliveroo.be, deliveroo.net
+just-eat | Just Eat, Takeaway.com and Lieferando | food |  | just-eat.com, just-eat.co.uk, takeaway.com, thuisbezorgd.nl, lieferando.de, justeattakeaway.com
+grubhub | Grubhub | food |  | grubhub.com
+instacart | Instacart | food |  | instacart.com
+talabat | talabat | food |  | talabat.com
+glovo | Glovo | food |  | glovoapp.com
+foodpanda | foodpanda | food |  | foodpanda.com, foodpanda.sg, foodpanda.pk
+zomato | Zomato and Swiggy | food |  | zomato.com, zmtcdn.com, swiggy.com, swiggy.in
+hellofresh | HelloFresh | food |  | hellofresh.com, hellofresh.de, hellofresh.nl, hellofresh.be, hellofresh.co.uk
+mcdonalds | McDonald's | food | mcdonalds |
+starbucks | Starbucks | food | starbucks |
+dominos | Domino's and Pizza Hut | food |  | dominos.com, dominos.co.uk, pizzahut.com
+getir | Getir and Gorillas | food |  | getir.com, gorillas.io
+picnic | Picnic | food |  | picnic.app, picnicinternational.com
+opentable | OpenTable and TheFork | food |  | opentable.com, thefork.com, lafourchette.com
+yelp | Yelp | food |  | yelp.com, yelpcdn.com
+recipes | Recipes | food |  | allrecipes.com, bbcgoodfood.com, epicurious.com, cookpad.com, chefkoch.de, marmiton.org
+
+# Travel, transport and maps
+google-maps | Google Maps and Earth | travel, google |  | maps.google.com, maps.googleapis.com, maps.gstatic.com, earth.google.com, khms.googleapis.com, mapsplatform.google.com
+careem | Careem | travel |  | careem.com, careem-engineering.com
+uber | Uber | travel | uber |
+lyft | Lyft | travel |  | lyft.com
+bolt-rides | Bolt | travel |  | bolt.eu, taxify.eu
+grab | Grab | travel |  | grab.com, grabtaxi.com, grab.co
+didi | DiDi | travel | didi |
+ola | Ola | travel |  | olacabs.com
+blablacar | BlaBlaCar | travel |  | blablacar.com, blablacar.fr
+airbnb | Airbnb | travel | airbnb |
+booking | Booking.com | travel | booking |
+expedia | Expedia, Hotels.com and Vrbo | travel |  | expedia.com, hotels.com, vrbo.com, trvl-media.com, expediagroup.com
+agoda | Agoda | travel |  | agoda.com, agoda.net
+trip-com | Trip.com | travel | ctrip |
+tripadvisor | Tripadvisor | travel |  | tripadvisor.com, tacdn.com, tripadvisor.co.uk, tripadvisor.fr, tripadvisor.de
+skyscanner | Skyscanner | travel |  | skyscanner.com, skyscanner.net
+kayak | KAYAK | travel |  | kayak.com, kayak.co.uk, kayak.de
+hostelworld | Hostelworld | travel |  | hostelworld.com
+marriott | Marriott | travel |  | marriott.com
+hilton | Hilton | travel |  | hilton.com
+accor | Accor | travel |  | accor.com, all.com
+emirates-airline | Emirates | travel |  | emirates.com
+etihad | Etihad and flydubai | travel |  | etihad.com, flydubai.com, airarabia.com
+qatar-airways | Qatar Airways | travel |  | qatarairways.com
+lufthansa | Lufthansa Group | travel |  | lufthansa.com, swiss.com, austrian.com, brusselsairlines.com, eurowings.com
+air-france-klm | Air France and KLM | travel |  | airfrance.com, airfrance.fr, klm.com, klm.nl
+british-airways | British Airways and Iberia | travel |  | britishairways.com, ba.com, iberia.com
+ryanair | Ryanair | travel |  | ryanair.com
+easyjet | easyJet and Wizz Air | travel |  | easyjet.com, wizzair.com
+turkish-airlines | Turkish Airlines | travel |  | turkishairlines.com
+us-airlines | Delta, United and American | travel |  | delta.com, united.com, aa.com, southwest.com, jetblue.com
+trains | Trains | travel |  | trainline.com, thetrainline.com, sncf-connect.com, sncf.com, bahn.de, bahn.com, ns.nl, sncb.be, belgiantrain.be, eurostar.com, amtrak.com, sbb.ch, trenitalia.com, renfe.com
+flightradar24 | Flightradar24 and FlightAware | travel |  | flightradar24.com, fr24.com, flightaware.com, adsbexchange.com
+waze | Waze | travel, google |  | waze.com
+openstreetmap | OpenStreetMap | travel | openstreetmap, organicmaps |
+here-maps | HERE and TomTom | travel |  | here.com, hereapi.com, tomtom.com
+mapbox | Mapbox | travel | mapbox |
+apple-maps | Apple Maps | travel, apple |  | ls.apple.com, maps.apple.com
+what3words | what3words | travel |  | what3words.com
+citymapper | Citymapper and Moovit | travel |  | citymapper.com, moovit.com, moovitapp.com
+komoot | Komoot and AllTrails | travel |  | komoot.com, komoot.de, alltrails.com
+parking | Parking | travel |  | paybyphone.com, parkmobile.com, parkmobile.io, easypark.net, easypark.com, 4411.be, parkin.ae
+delivery-tracking | Parcel services | travel | sf-express, cdek | dhl.com, dhl.de, ups.com, fedex.com, usps.com, royalmail.com, bpost.be, postnl.nl, postnl.be, dpd.com, dpdgroup.com, gls-group.com, gls-group.eu, aramex.com, 17track.net, evri.com, mondialrelay.fr
+
+# Health and fitness
+strava | Strava | health |  | strava.com
+fitbit | Fitbit | health, google |  | fitbit.com
+garmin | Garmin Connect | health |  | garmin.com, garmin.cn
+polar | Polar and Suunto | health |  | polar.com, polar.fi, suunto.com
+whoop | WHOOP and Oura | health |  | whoop.com, ouraring.com
+withings | Withings | health |  | withings.com, withings.net
+zwift | Zwift | health |  | zwift.com
+peloton | Peloton | health |  | onepeloton.com, pelotoncycle.com
+trainingpeaks | TrainingPeaks | health |  | trainingpeaks.com
+myfitnesspal | MyFitnessPal | health |  | myfitnesspal.com
+noom | Noom and WeightWatchers | health |  | noom.com, weightwatchers.com
+headspace | Headspace and Calm | health |  | headspace.com, calm.com
+flo | Flo and Clue | health |  | flo.health, helloclue.com
+doctolib | Doctolib and Zocdoc | health |  | doctolib.de, doctolib.fr, doctolib.com, zocdoc.com, doctoranytime.be
+teladoc | Teladoc and BetterHelp | health |  | teladoc.com, teladochealth.com, betterhelp.com
+webmd | WebMD and Healthline | health |  | webmd.com, healthline.com, mayoclinic.org, medscape.com, drugs.com
+technogym | Technogym | health | technogym |
+dexcom | Dexcom and LibreView | health |  | dexcom.com, libreview.io, libreview.eu, libreview.ru
+dicom | Medical images (DICOM) | health |  |
+hl7 | Medical records (HL7) | health |  |
+
+# Payments and finance
 paypal | PayPal | finance | paypal |
 wise | Wise | finance | wise |
 stripe | Stripe | finance | stripe |
-crypto-exchanges | Crypto exchanges | finance | binance, bybit, okx, kucoin | coinbase.com, kraken.com
-amazon | Amazon shopping | shopping | | amazon.com, amazon.ae, amazon.co.uk, amazon.de, amazon.fr, amazon.it, amazon.es, amazon.nl, amazon.com.be, amazon.ca, amazon.in, amazon.co.jp, amazon.sa, media-amazon.com, ssl-images-amazon.com
-ebay | eBay | shopping | ebay |
-aliexpress | AliExpress | shopping | | aliexpress.com, aliexpress-media.com, aliexpress.us, aliexpress.ru
-noon | noon | shopping | | noon.com, noon.partners, nooncdn.com
-windows-update | Windows Update | updates | | windowsupdate.com, update.microsoft.com, delivery.mp.microsoft.com, dl.delivery.mp.microsoft.com
+crypto-exchanges | Other crypto exchanges | finance | kucoin, huobi, gateio, bitflyer, deribit | bitstamp.net, bitfinex.com, gemini.com, bitget.com, mexc.com
+visa | Visa | finance | visa |
+mastercard | Mastercard | finance | mastercard |
+american-express | American Express | finance |  | americanexpress.com, aexp-static.com
+apple-pay | Apple Pay | finance, apple |  | apple-pay-gateway.apple.com, applepay.cdn-apple.com, smp-device-content.apple.com
+google-pay | Google Pay | finance, google |  | pay.google.com, payments.google.com, wallet.google.com
+klarna | Klarna | finance |  | klarna.com, klarnacdn.net, klarna.net, klarnaservices.com
+adyen | Adyen | finance |  | adyen.com, adyenpayments.com
+mollie | Mollie | finance |  | mollie.com
+checkout-com | Checkout.com | finance |  | checkout.com
+square | Square and Cash App | finance | squareup | cash.app, square.link
+worldpay | Worldpay | finance |  | worldpay.com
+sumup | SumUp | finance |  | sumup.com
+venmo | Venmo and Zelle | finance, paypal |  | venmo.com, zellepay.com
+revolut | Revolut | finance |  | revolut.com, revolut.codes, revolut.me
+n26 | N26 | finance | n26 |
+monzo | Monzo and Starling | finance |  | monzo.com, starlingbank.com
+bunq | bunq | finance |  | bunq.com
+tikkie | Tikkie, iDEAL and Payconiq | finance |  | tikkie.me, ideal.nl, payconiq.com, payconiq.be, bancontact.com
+tabby | Tabby and Tamara | finance |  | tabby.ai, tabby.dev, tamara.co
+afterpay | Afterpay and Affirm | finance |  | afterpay.com, clearpay.co.uk, affirm.com
+western-union | Western Union and MoneyGram | finance |  | westernunion.com, moneygram.com, remitly.com
+paytm | Paytm and PhonePe | finance |  | paytm.com, paytm.in, phonepe.com, razorpay.com
+alipay | Alipay | finance |  | alipay.com, alipayobjects.com, alipay.com.cn
+hsbc | HSBC | finance | hsbc |
+chase | Chase and J.P. Morgan | finance |  | chase.com, jpmorgan.com, jpmorganchase.com
+bank-of-america | Bank of America | finance |  | bankofamerica.com, bofa.com
+wells-fargo | Wells Fargo | finance |  | wellsfargo.com
+citi | Citi | finance |  | citi.com, citibank.com, citigroup.com
+capital-one | Capital One | finance |  | capitalone.com
+barclays | Barclays | finance |  | barclays.co.uk, barclays.com, barclaycard.co.uk
+lloyds | Lloyds and Halifax | finance |  | lloydsbank.com, lloydsbank.co.uk, halifax.co.uk, bankofscotland.co.uk
+natwest | NatWest and RBS | finance |  | natwest.com, rbs.co.uk
+santander | Santander | finance |  | santander.com, santander.co.uk, bancosantander.es, santander.com.br
+bbva | BBVA and CaixaBank | finance |  | bbva.com, bbva.es, caixabank.es, caixabank.com
+bnp-paribas | BNP Paribas | finance |  | bnpparibas.com, mabanque.bnpparibas, bnpparibas.net, bnpparibasfortis.be, bnpparibasfortis.com
+societe-generale | Société Générale | finance |  | societegenerale.com, societegenerale.fr, boursorama.com, boursobank.com
+credit-agricole | Crédit Agricole | finance |  | credit-agricole.fr, ca-paris.fr
+deutsche-bank | Deutsche Bank and Commerzbank | finance |  | deutsche-bank.de, db.com, commerzbank.de, postbank.de
+sparkasse | Sparkasse and Volksbank | finance |  | sparkasse.de, vr.de
+ing | ING | finance |  | ing.com, ing.nl, ing.be, ing.de
+rabobank | Rabobank and ABN AMRO | finance |  | rabobank.nl, rabobank.com, abnamro.nl, abnamro.com
+kbc | KBC and Belfius | finance |  | kbc.be, kbc.com, cbc.be, belfius.be, argenta.be
+ubs | UBS | finance |  | ubs.com, credit-suisse.com
+intesa | Intesa Sanpaolo and UniCredit | finance |  | intesasanpaolo.com, unicredit.it, unicreditgroup.eu
+emirates-nbd | Emirates NBD and ADCB | finance |  | emiratesnbd.com, emiratesislamic.ae, adcb.com, bankfab.com, mashreqbank.com, dib.ae, liv.me, wio.io
+standard-chartered | Standard Chartered | finance | standardchartered |
+interactive-brokers | Interactive Brokers | finance | ibkr |
+robinhood | Robinhood | finance |  | robinhood.com
+etoro | eToro | finance |  | etoro.com
+trading-212 | Trading 212, DEGIRO and Trade Republic | finance |  | trading212.com, degiro.com, degiro.nl, degiro.eu, traderepublic.com
+fidelity | Fidelity, Schwab and Vanguard | finance | schwab | fidelity.com, vanguard.com, etrade.com
+tradingview | TradingView | finance |  | tradingview.com
+metatrader | MetaTrader | finance |  | metatrader4.com, metatrader5.com, metaquotes.net, mql5.com
+binance | Binance | finance, crypto-exchanges | binance |
+coinbase | Coinbase | finance, crypto-exchanges |  | coinbase.com, cbhq.net
+kraken | Kraken | finance, crypto-exchanges | kraken |
+bybit | Bybit | finance, crypto-exchanges | bybit |
+okx | OKX | finance, crypto-exchanges | okx |
+crypto-com | Crypto.com | finance |  | crypto.com
+bitpanda | Bitpanda and Bitvavo | finance |  | bitpanda.com, bitvavo.com
+crypto-wallets | Crypto wallets | finance | trustwallet, onekey, safepal | metamask.io, phantom.app, phantom.com, ledger.com, trezor.io, exodus.com, exodus.io, walletconnect.com, walletconnect.org, reown.com
+crypto-prices | Crypto prices | finance |  | coinmarketcap.com, coingecko.com, etherscan.io, blockchain.com
+crypto-mining | Crypto mining | finance |  | nicehash.com, minexmr.com, supportxmr.com, moneroocean.stream, nanopool.org, 2miners.com, f2pool.com, antpool.com, viabtc.com, unmineable.com, herominers.com, hashvault.pro, xmrig.com
+bitcoin | Bitcoin network | finance |  | bitcoin.org, bitcoincore.org
+
+# Smart home, devices and cars
+ifttt | IFTTT | smart-home |  | ifttt.com
+amazon-alexa | Amazon Alexa and Echo | smart-home, amazon |  | alexa.amazon.com, alexa.amazon.co.uk, alexa.amazon.de, avs-alexa-na.amazon.com, avs-alexa-eu.amazon.com, bob-dispatch-prod-eu.amazon.com, bob-dispatch-prod-na.amazon.com, amazonalexa.com
+ring | Ring | smart-home |  | ring.com, ring.devices.a2z.com, prd.rings.solutions
+blink | Blink | smart-home |  | immedia-semi.com, blinkforhome.com
+google-home | Google Home and Nest | smart-home, google |  | nest.com, home.nest.com, dropcam.com, home.google.com, homegraph.googleapis.com, googlecast.com, clouddevices.googleapis.com
+apple-homekit | Apple Home | smart-home, apple |  | homekit.apple.com
+home-assistant | Home Assistant | smart-home |  | home-assistant.io, nabucasa.com, nabu.casa
+homey | Homey | smart-home |  | homey.app, athom.com, athom.nl
+openhab | openHAB | smart-home |  | openhab.org, myopenhab.org
+philips-hue | Philips Hue | smart-home |  | meethue.com, philips-hue.com
+tuya | Tuya and Smart Life | smart-home |  | tuya.com, tuyaeu.com, tuyacn.com, tuyaus.com, tuyain.com, smart321.com, iotbing.com
+tp-link | TP-Link, Tapo, Kasa and Omada | smart-home |  | tp-link.com, tplinkcloud.com, tplinknbu.com, tplinkra.com, tplinkdns.com, tapo.com, omadanetworks.com, kasasmart.com
+shelly | Shelly | smart-home |  | shelly.cloud, shelly.com
+sonoff | Sonoff and eWeLink | smart-home |  | ewelink.cc, coolkit.cc, coolkit.cn, sonoff.tech, itead.cc
+smartthings | Samsung SmartThings | smart-home |  | smartthings.com, samsungiotcloud.com
+govee | Govee | smart-home |  | govee.com, goveelife.com
+nanoleaf | Nanoleaf and LIFX | smart-home |  | nanoleaf.me, lifx.com, lifx.co
+tado | tado° | smart-home |  | tado.com
+ecobee | ecobee and Honeywell Home | smart-home |  | ecobee.com, honeywellhome.com, resideo.com, mytotalconnectcomfort.com
+netatmo | Netatmo | smart-home |  | netatmo.com, netatmo.net
+eufy | Anker, eufy and SOLIX | smart-home | anker | eufylife.com, eufy.com, anker-in.com
+arlo | Arlo | smart-home |  | arlo.com, arloxcld.com
+wyze | Wyze | smart-home |  | wyze.com, wyzecam.com
+reolink | Reolink | smart-home |  | reolink.com, reolink.us
+hikvision | Hikvision and EZVIZ | smart-home | hikvision | hik-connect.com, hikcentral.com, hik-online.com, ezvizlife.com, ezviz.com, ezviz7.com
+dahua | Dahua and Imou | smart-home |  | dahuasecurity.com, dahuatech.com, easy4ip.com, easy4ipcloud.com, imoulife.com, dahuap2pcloud.com, dahuaddns.com
+axis | Axis | smart-home |  | axis.com
+verkada | Verkada | smart-home |  | verkada.com
+xiaomi | Xiaomi | smart-home | xiaomi, xiaomi-iot |
+roborock | Roborock | smart-home | roborock |
+irobot | iRobot Roomba | smart-home |  | irobot.com, irobotapi.com
+ecovacs | ECOVACS and Dreame | smart-home |  | ecovacs.com, ecouser.net, dreame.tech, dreame.com
+dyson | Dyson | smart-home |  | dyson.com, dyson.co.uk, dyson.de, cp.dyson.com
+lg | LG ThinQ and webOS | smart-home | lg | lgtvsdp.com, lgappstv.com, lgsmartad.com, lgthinq.com
+samsung | Samsung | smart-home | samsung | samsungcloudsolution.com, samsungcloudsolution.net, samsungcloudcdn.com, samsungelectronics.com, samsungqbe.com
+sony | Sony | smart-home | sony |
+panasonic | Panasonic | smart-home | panasonic |
+bosch | Home Connect (Bosch and Siemens) | smart-home |  | home-connect.com, bosch-smarthome.com, bshg.com
+miele | Miele | smart-home |  | miele.com, miele.de
+daikin | Daikin and Mitsubishi | smart-home |  | daikin.com, daikineurope.com, daikin.eu, melcloud.com
+midea | Midea, Haier and TCL | smart-home | midea, haier, tcl, hisense | msmartlife.com, haier-europe.com
+logitech | Logitech and Harmony | smart-home | logitech | myharmony.com, logi.com
+nuki | Nuki, August and Yale | smart-home |  | nuki.io, august.com, yalehome.com
+chamberlain | myQ | smart-home |  | myqdevice.com, myq-cloud.com, chamberlain.com, liftmaster.com
+bose | Bose and Denon HEOS | smart-home |  | bose.com, bose.io, skyegloup.com, denon.com
+enphase | Enphase | smart-home |  | enphaseenergy.com, enphase.com
+solaredge | SolarEdge | smart-home |  | solaredge.com
+sma | SMA Solar | smart-home |  | sma.de, sunnyportal.com, sunny-portal.de, sunnyplaces.com
+fronius | Fronius | smart-home |  | fronius.com, solarweb.com
+huawei-fusionsolar | Huawei FusionSolar, GoodWe, Growatt and Sungrow | smart-home |  | fusionsolar.huawei.com, goodwe.com, semsportal.com, growatt.com, isolarcloud.com, isolarcloud.eu, solaxcloud.com, foxesscloud.com
+victron | Victron Energy | smart-home |  | victronenergy.com
+tesla | Tesla | smart-home | tesla | tesla.services, teslamotors.com, tesla.cn
+car-makers | Connected cars | smart-home | volvo | bmw.com, bmwgroup.com, bmw-connecteddrive.com, mercedes-benz.com, mercedes-benz.io, volkswagen.com, volkswagen.de, vwgroup.io, audi.com, porsche.com, polestar.com, ford.com, toyota.com, toyota-europe.com, hyundai.com, kia.com, renault.com, stellantis.com, rivian.com, byd.com
+ev-charging | Car charging | smart-home |  | chargepoint.com, shellrecharge.com, fastned.nl, fastnedcharging.com, ionity.eu, wallbox.com, easee.com, easee.cloud, zaptec.com, go-e.com, go-e.co, abetterrouteplanner.com, plugshare.com
+bambu-lab | Bambu Lab and Prusa | smart-home |  | bambulab.com, bambulab.cn, bblmw.com, prusa3d.com, printables.com, makerworld.com, thingiverse.com
+printers | Printer clouds (HP, Epson, Canon, Brother) | smart-home | hp, canon | hpconnected.com, hpeprint.com, hpsmart.com, epson.com, epsonconnect.com, epson.net, epson.eu, brother.com, brother.co.jp, lexmark.com, xerox.com
+
+# Files and storage
+smb | Windows file sharing | file-transfer |  |
+ftp | FTP | file-transfer |  |
+google-drive | Google Drive | file-transfer |  | drive.google.com, docs.google.com, drive.usercontent.google.com
+onedrive | OneDrive and SharePoint | file-transfer | onedrive | sharepoint.com, sharepointonline.com
+dropbox | Dropbox | file-transfer | dropbox |
+icloud | iCloud | file-transfer | icloud |
+box | Box | file-transfer |  | box.com, boxcdn.net, boxcloud.com
+wetransfer | WeTransfer | file-transfer |  | wetransfer.com, wetransfer.net, we.tl
+mega | MEGA | file-transfer | mega |
+google-photos | Google Photos | file-transfer, google |  | photos.google.com, photoslibrary.googleapis.com, photos.app.goo.gl
+amazon-photos | Amazon Photos and Drive | file-transfer, amazon |  | photos.amazon.com, photos.amazon.co.uk, photos.amazon.de
+proton-drive | Proton Drive | file-transfer, proton |  | drive.proton.me
+pcloud | pCloud | file-transfer |  | pcloud.com, pcloud.link
+sync-com | Sync.com | file-transfer |  | sync.com
+tresorit | Tresorit | file-transfer |  | tresorit.com
+egnyte | Egnyte | file-transfer |  | egnyte.com
+sharefile | ShareFile | file-transfer |  | sharefile.com, sharefile.eu, sf-api.com
+nextcloud | Nextcloud | file-transfer |  | nextcloud.com
+owncloud | ownCloud | file-transfer |  | owncloud.com, owncloud.online
+seafile | Seafile | file-transfer |  | seafile.com
+syncthing | Syncthing | file-transfer |  | syncthing.net
+resilio | Resilio Sync | file-transfer |  | resilio.com, getsync.com, usyncapp.com
+icedrive | Icedrive | file-transfer |  | icedrive.net
+koofr | Koofr | file-transfer |  | koofr.net, koofr.eu
+internxt | Internxt | file-transfer |  | internxt.com
+filen | Filen | file-transfer |  | filen.io, filen.net
+terabox | TeraBox | file-transfer | terabox |
+pikpak | PikPak | file-transfer | pikpak |
+baidu-pan | Baidu Netdisk | file-transfer |  | pan.baidu.com, baidupcs.com
+aliyun-drive | Aliyun Drive | file-transfer | aliyun-drive |
+yandex-disk | Yandex Disk | file-transfer |  | disk.yandex.ru, disk.yandex.com, disk.yandex.net
+swisstransfer | SwissTransfer and kDrive | file-transfer |  | swisstransfer.com, kdrive.infomaniak.com
+smash | Smash | file-transfer |  | fromsmash.com
+filemail | Filemail | file-transfer |  | filemail.com
+send-anywhere | Send Anywhere | file-transfer |  | send-anywhere.com, sendanywhe.re
+mediafire | MediaFire | file-transfer |  | mediafire.com
+4shared | 4shared | file-transfer |  | 4shared.com
+pastebin | Pastebin | file-transfer | pastebin |
+backblaze | Backblaze | file-transfer |  | backblaze.com, backblazeb2.com
+wasabi | Wasabi | file-transfer |  | wasabisys.com, wasabi.com
+carbonite | Carbonite | file-transfer |  | carbonite.com
+idrive | IDrive | file-transfer |  | idrive.com
+crashplan | CrashPlan | file-transfer |  | crashplan.com, code42.com
+acronis | Acronis | file-transfer |  | acronis.com
+veeam | Veeam | file-transfer |  | veeam.com
+druva | Druva | file-transfer |  | druva.com
+datto | Datto | file-transfer |  | datto.com, dattobackup.com, dattolocal.net
+rubrik | Rubrik | file-transfer |  | rubrik.com
+synology | Synology and QuickConnect | file-transfer | synology |
+qnap | QNAP | file-transfer | qnap |
+western-digital | Western Digital My Cloud | file-transfer | westerndigital |
+issuu | Issuu | file-transfer |  | issuu.com, isu.pub
+nfs | NFS | file-transfer |  |
+rsync | rsync | file-transfer |  |
+tftp | TFTP | file-transfer |  |
+iscsi | iSCSI | file-transfer |  |
+netbios | NetBIOS | file-transfer |  |
+
+# File sharing
+bittorrent | BitTorrent | file-sharing | category-public-tracker, piratebay, rarbg, 1337x |
+nntp | Newsgroups (NNTP) | file-sharing |  |
+file-hosters | File hosters | file-sharing |  | rapidgator.net, uploaded.net, 1fichier.com, nitroflare.com, turbobit.net, katfile.com, filefactory.com, k2s.cc, ddownload.com, gofile.io, pixeldrain.com, krakenfiles.com
+real-debrid | Real-Debrid and AllDebrid | file-sharing |  | real-debrid.com, alldebrid.com, premiumize.me, debrid-link.com
+usenet | Usenet providers | file-sharing |  | newshosting.com, eweka.nl, usenetserver.com, easynews.com, giganews.com, supernews.com
+soulseek | Soulseek | file-sharing |  | slsknet.org
+ipfs | IPFS | file-sharing | category-ipfs | ipfs.io, ipfs.tech, dweb.link
+shadow-libraries | Shadow libraries | file-sharing | annas-archive, libgen, z-library, sci-hub, flibusta |
+torrent-sites | Torrent sites | file-sharing | nyaa, rutracker, demonoid, btdig, category-pt | eztvx.to, limetorrents.lol, fitgirl-repacks.site
+pirate-streams | Pirate streams | file-sharing | hdrezka, steamunlocked, lavteam | fmovies.to, 123movies.com, soap2day.to, putlocker.com
+
+# Databases and queues
+snowflake | Snowflake | databases |  | snowflake.com, snowflakecomputing.com
+databricks | Databricks | databases |  | databricks.com
+mysql | MySQL and MariaDB | databases |  |
+postgresql | PostgreSQL | databases |  |
+mssql | Microsoft SQL Server | databases |  |
+oracle-db | Oracle Database | databases |  |
+mongodb | MongoDB | databases | mongodb |
+redis | Redis | databases | redis |
+cassandra | Cassandra | databases |  |
+memcached | Memcached | databases |  |
+kafka | Kafka | databases |  | confluent.io, confluent.cloud
+amqp | AMQP (RabbitMQ) | databases |  | cloudamqp.com
+nats | NATS | databases |  | nats.io
+
+# Remote access
+ssh | SSH | remote-access |  |
+rdp | Windows remote desktop | remote-access |  |
+vnc | VNC | remote-access |  |
+telnet | Telnet | remote-access |  |
+teamviewer | TeamViewer | remote-access | teamviewer |
+anydesk | AnyDesk | remote-access |  | anydesk.com
+rustdesk | RustDesk | remote-access |  | rustdesk.com
+parsec | Parsec | remote-access |  | parsec.app, parsecgaming.com
+logmein | LogMeIn and GoTo Resolve | remote-access |  | logmein.com, logme.in, gotoassist.com, logmeinrescue.com, logmein-gateway.com
+splashtop | Splashtop | remote-access |  | splashtop.com, splashtop.eu
+connectwise | ConnectWise and ScreenConnect | remote-access |  | screenconnect.com, connectwise.com
+chrome-remote-desktop | Chrome Remote Desktop | remote-access, google |  | remotedesktop.google.com, remotedesktop-pa.googleapis.com, instantmessaging-pa.googleapis.com
+beyondtrust | BeyondTrust | remote-access |  | beyondtrust.com, beyondtrustcloud.com, bomgarcloud.com
+dameware | Dameware | remote-access |  | dameware.com
+realvnc | RealVNC | remote-access |  | realvnc.com, vncconnect.com
+zoho-assist | Zoho Assist | remote-access |  | assist.zoho.com, assist.zoho.eu, zohoassist.com
+getscreen | Getscreen.me | remote-access |  | getscreen.me
+dwservice | DWService | remote-access |  | dwservice.net
+remotepc | RemotePC | remote-access |  | remotepc.com
+nomachine | NoMachine | remote-access |  | nomachine.com
+moonlight | Moonlight | remote-access |  | moonlight-stream.org
+windows-365 | Windows 365 and Azure Virtual Desktop | remote-access, microsoft, microsoft-365 |  | wvd.microsoft.com, windows365.microsoft.com, windows.cloud.microsoft, infra.windows365.microsoft.com
+citrix | Citrix | remote-access |  | citrix.com, cloud.com, citrixworkspacesapi.net, netscalergateway.net, citrixworkspace.com
+omnissa | Omnissa Horizon and Workspace ONE | remote-access |  | omnissa.com, workspaceoneaccess.com, awmdm.com, vmwareidentity.com
+amazon-workspaces | Amazon WorkSpaces | remote-access, aws |  | amazonworkspaces.com, awsapps.com
+teleport | Teleport | remote-access |  | goteleport.com, teleport.sh
+ninjaone | NinjaOne | remote-access |  | ninjarmm.com, ninjaone.com, ninjarmm.net
+atera | Atera | remote-access |  | atera.com
+n-able | N-able | remote-access |  | n-able.com, system-monitor.com, logicnow.us, remote.management
+kaseya | Kaseya | remote-access |  | kaseya.com, kaseya.net
+action1 | Action1 | remote-access |  | action1.com
+tactical-rmm | Tactical RMM and MeshCentral | remote-access |  | tacticalrmm.com, meshcentral.com
+winrm | Windows remote management | remote-access |  |
+x11 | X11 | remote-access |  |
+spice | SPICE | remote-access |  |
+
+# VPN and proxies
+wireguard | WireGuard | vpn |  |
+openvpn | OpenVPN | vpn |  |
+ipsec | IPsec | vpn |  |
+tailscale | Tailscale | vpn | tailscale |
+nordvpn | NordVPN | vpn | nordvpn |
+vpn-services | Other VPN services | vpn | category-vpnservices | ipvanish.com, tunnelbear.com, hide.me
+icloud-private-relay | iCloud Private Relay | vpn | icloudprivaterelay |
+tor | Tor | vpn | torproject, tor |
+mullvad | Mullvad | vpn, vpn-services |  | mullvad.net
+proton-vpn | Proton VPN | vpn, vpn-services |  | protonvpn.com, protonvpn.ch, protonvpn.net
+expressvpn | ExpressVPN | vpn, vpn-services |  | expressvpn.com, expressapisv2.net
+surfshark | Surfshark | vpn, vpn-services |  | surfshark.com
+cyberghost | CyberGhost | vpn, vpn-services |  | cyberghostvpn.com
+private-internet-access | Private Internet Access | vpn, vpn-services |  | privateinternetaccess.com, piaservers.net
+windscribe | Windscribe | vpn, vpn-services |  | windscribe.com
+hola | Hola VPN | vpn |  | hola.org, holavpn.com
+urban-vpn | Urban VPN | vpn |  | urban-vpn.com, urbanvpn.com
+hotspot-shield | Hotspot Shield | vpn |  | hotspotshield.com, aura.com
+turbo-vpn | Turbo VPN | vpn |  | turbovpn.com
+psiphon | Psiphon | vpn |  | psiphon.ca, psiphon3.com
+lantern | Lantern | vpn | lantern |
+ultrasurf | Ultrasurf | vpn |  | ultrasurf.us
+zenmate | ZenMate | vpn |  | zenmate.com
+purevpn | PureVPN | vpn |  | purevpn.com
+vyprvpn | VyprVPN | vpn |  | vyprvpn.com, goldenfrog.com
+strongvpn | StrongVPN | vpn |  | strongvpn.com
+opera-vpn | Opera VPN | vpn |  | operavpn.com, sec-tunnel.com
+cloudflare-warp | Cloudflare WARP | vpn, cloudflare |  | cloudflareclient.com
+zerotier | ZeroTier | vpn |  | zerotier.com
+netbird | NetBird | vpn |  | netbird.io
+twingate | Twingate | vpn |  | twingate.com
+hamachi | LogMeIn Hamachi | vpn |  | hamachi.cc, vpn.net
+softether | SoftEther and VPN Gate | vpn | softether, vpngate |
+v2ray | V2Ray and Shadowsocks | vpn, vpn-services | v2ray, shadowsockscom | outline.org, getoutline.org
+i2p | I2P and Freenet | vpn |  | geti2p.net, i2p-projekt.de, hyphanet.org
+web-proxies | Web proxies | vpn |  | croxyproxy.com, kproxy.com, hidemyass.com, proxysite.com, 4everproxy.com, blockaway.net, hidester.com
+residential-proxies | Bright Data, Oxylabs and similar | vpn |  | brightdata.com, luminati.io, oxylabs.io, smartproxy.com, honeygain.com, iproyal.com, packetstream.io
+ngrok | ngrok and similar tunnels | vpn | ngrok, pinggy | localtunnel.me, loca.lt, trycloudflare.com, playit.gg, serveo.net, localhost.run, zrok.io
+globalprotect | Palo Alto Prisma Access | vpn |  | gpcloudservice.com, prismaaccess.com
+cisco-anyconnect | Cisco Secure Client | vpn |  | vpn.sse.cisco.com
+fortinet-vpn | FortiSASE | vpn |  | fortisase.com
+socks | SOCKS proxies | vpn |  |
+l2tp | L2TP | vpn |  |
+pptp | PPTP | vpn |  |
+gre | GRE tunnels | vpn |  |
+
+# Security and sign-in
+zscaler | Zscaler | security | zscaler |
+lastpass | LastPass | security | lastpass |
+1password | 1Password | security | agilebits |
+bitwarden | Bitwarden | security | bitwarden |
+dashlane | Dashlane | security |  | dashlane.com
+keeper | Keeper | security |  | keepersecurity.com, keepersecurity.eu
+nordpass | NordPass | security |  | nordpass.com
+okta | Okta and Auth0 | security |  | okta.com, oktacdn.com, okta-emea.com, auth0.com, oktapreview.com
+duo | Duo Security | security |  | duosecurity.com, duo.com
+onelogin | OneLogin | security |  | onelogin.com
+ping-identity | Ping Identity | security |  | pingidentity.com, pingone.com, pingone.eu
+jumpcloud | JumpCloud | security |  | jumpcloud.com
+authy | Authy | security |  | authy.com
+yubico | Yubico | security |  | yubico.com
+cyberark | CyberArk | security |  | cyberark.com, cyberark.cloud, idaptive.app
+entra-id | Microsoft Entra sign-in | security, microsoft, microsoft-365 |  | login.microsoftonline.com, login.microsoft.com, login.windows.net, msauth.net, msftauth.net, login.live.com, msftauthimages.net, msauthimages.net
+google-sign-in | Google sign-in | security, google |  | accounts.google.com, oauth2.googleapis.com
+apple-sign-in | Apple sign-in | security, apple |  | appleid.apple.com, idmsa.apple.com, account.apple.com, gsa.apple.com
+microsoft-defender | Microsoft Defender | security, microsoft |  | wdcp.microsoft.com, wd.microsoft.com, wdcpalt.microsoft.com, smartscreen.microsoft.com, smartscreen-prod.microsoft.com, securitycenter.windows.com, security.microsoft.com, endpoint.security.microsoft.com
+crowdstrike | CrowdStrike | security |  | crowdstrike.com, cloudsink.net
+sentinelone | SentinelOne | security |  | sentinelone.com, sentinelone.net
+sophos | Sophos | security |  | sophos.com, sophosupd.com, sophosupd.net, sophosxl.net
+eset | ESET | security | eset |
+kaspersky | Kaspersky | security | kaspersky |
+norton | Norton and Symantec | security | symantec | norton.com, nortonlifelock.com, lifelock.com
+mcafee | McAfee and Trellix | security |  | mcafee.com, trellix.com, mcafeesecure.com
+bitdefender | Bitdefender | security |  | bitdefender.com, bitdefender.net
+trend-micro | Trend Micro | security |  | trendmicro.com, trendmicro.eu, trendmicro.co.jp
+avast | Avast and AVG | security |  | avast.com, avg.com, avcdn.net
+malwarebytes | Malwarebytes | security |  | malwarebytes.com, mbamupdates.com, mwbsys.com
+webroot | Webroot | security |  | webroot.com, webrootcloudav.com
+avira | Avira | security |  | avira.com, avira-update.com
+f-secure | F-Secure and WithSecure | security |  | f-secure.com, withsecure.com, fsapi.com
+panda-security | Panda and WatchGuard | security |  | pandasecurity.com, watchguard.com
+comodo | Comodo and Xcitium | security | comodo | xcitium.com
+drweb | Dr.Web | security | drweb |
+palo-alto-networks | Palo Alto Networks | security |  | paloaltonetworks.com, paloaltonetworks.jp, wildfire.paloaltonetworks.com
+fortinet | Fortinet and FortiGuard | security |  | fortinet.com, fortinet.net, fortiguard.com, forticloud.com, fortiguard.net
+check-point | Check Point | security |  | checkpoint.com
+cisco-umbrella | Cisco Umbrella and OpenDNS | security |  | umbrella.com, opendns.com, umbrella.cisco.com
+netskope | Netskope | security |  | netskope.com, goskope.com
+adguard | AdGuard | security | adguard |
+adblock-lists | Ad blocker lists | security | adblock, adblockplus, easylist |
+virustotal | VirusTotal | security |  | virustotal.com
+qualys | Qualys, Tenable and Rapid7 | security |  | qualys.com, qualys.eu, tenable.com, nessus.org, rapid7.com, insight.rapid7.com
+shodan | Shodan and Censys | security |  | shodan.io, censys.io, censys.com
+have-i-been-pwned | Have I Been Pwned | security | haveibeenpwned |
+knowbe4 | KnowBe4 | security |  | knowbe4.com
+arctic-wolf | Arctic Wolf and Huntress | security |  | arcticwolf.com, huntress.io, huntress.com
+lets-encrypt | Let's Encrypt | security | letsencrypt |
+kerberos | Kerberos | security |  |
+ldap | LDAP | security |  |
+radius | RADIUS | security |  |
+tacacs | TACACS+ | security |  |
+
+# Software and updates
+windows-update | Windows Update | updates |  | windowsupdate.com, update.microsoft.com, delivery.mp.microsoft.com, dl.delivery.mp.microsoft.com
 apple-updates | Apple updates | updates | apple-update |
 google-play | Google Play | updates | google-play |
 debian-ubuntu | Debian and Ubuntu updates | updates | debian, ubuntu |
-apple | Other Apple services | general | apple |
-google | Other Google services | general | google |
-microsoft | Other Microsoft services | general | microsoft |
-aws | Amazon Web Services | general | aws |
-cloudflare | Cloudflare | general | cloudflare |
+microsoft-store | Microsoft Store | updates, microsoft |  | storeedgefd.dsx.mp.microsoft.com, displaycatalog.mp.microsoft.com, store-images.s-microsoft.com, livetileedge.dsx.mp.microsoft.com, storecatalogrevocation.storequality.microsoft.com, purchase.mp.microsoft.com, licensing.mp.microsoft.com, apps.microsoft.com
+microsoft-office-updates | Microsoft Office updates | updates, microsoft |  | officecdn.microsoft.com, officecdn.microsoft.com.edgesuite.net, officecdnmac.microsoft.com
+app-store | App Store | updates, apple |  | apps.apple.com, itunes.apple.com, mzstatic.com, apps.mzstatic.com
+chrome-updates | Chrome updates | updates, google |  | update.googleapis.com, clients2.google.com, dl.google.com, edgedl.me.gvt1.com, chromewebstore.google.com, chrome.google.com
+red-hat | Red Hat and Fedora | updates | redhat, fedora | centos.org, rockylinux.org, almalinux.org
+suse | SUSE | updates |  | suse.com, opensuse.org
+arch-linux | Arch Linux | updates | archlinux |
+alpine-linux | Alpine Linux | updates |  | alpinelinux.org
+linux-mint | Linux Mint and others | updates | deepin | linuxmint.com, manjaro.org, kali.org, zorinos.com, pop-os.org, elementary.io
+freebsd | FreeBSD and OPNsense | updates |  | freebsd.org, opnsense.org, pfsense.org, netgate.com, openbsd.org
+proxmox | Proxmox | updates |  | proxmox.com
+truenas | TrueNAS and Unraid | updates | ixsystems | truenas.com, unraid.net
+vmware | VMware and Broadcom | updates | vmware, broadcom |
+openwrt | OpenWrt | updates | openwrt |
+flatpak | Flathub and Snap Store | updates | flatpak, snapcraft |
+f-droid | F-Droid | updates | f-droid |
+android-stores | Other Android app stores | updates | apkmirror, apkpure, apkcombo, aptoide |
+huawei | Huawei and AppGallery | updates | huawei |
+dell | Dell | updates | dell |
+hp-enterprise | HPE and Aruba | updates | hpe | arubanetworks.com
+lenovo | Lenovo | updates | lenovo |
+asus | ASUS | updates | asus |
+acer | Acer, MSI and Gigabyte | updates | acer, msi, gigabyte |
+intel | Intel | updates | intel |
+amd | AMD | updates | amd |
+nvidia | NVIDIA | updates | nvidia |
+qualcomm | Qualcomm | updates | qualcomm |
+razer | Razer and Corsair | updates | razer | corsair.com, steelseries.com
+grapheneos | GrapheneOS and LineageOS | updates | grapheneos | lineageos.org
+ninite | Ninite, Chocolatey and winget | updates |  | ninite.com, chocolatey.org
+
+# Network services
+dns | DNS | network |  |
+dns-encrypted | Encrypted DNS | network | category-doh | dns.google, cloudflare-dns.com, one.one.one.one, doh.opendns.com, dns.quad9.net, dns.nextdns.io
+ntp | Time | network |  |
+ping | Ping | network |  |
+mqtt | MQTT | network |  |
 unifi | UniFi | network | ubiquiti |
 speedtest | Speed tests | network | ookla-speedtest, category-speedtest |
-gambling | Gambling | adult | category-betting-ru | bet365.com, pokerstars.com, betfair.com, williamhill.com, unibet.com, bwin.com, 888casino.com, draftkings.com, fanduel.com, stake.com, 1xbet.com
-adult | Adult sites | adult | category-porn |
+vxlan | VXLAN and Geneve | network |  |
+zabbix | Zabbix | network |  | zabbix.com
+connectivity-check | Internet connection checks | network | connectivity-check |
+printing | Printing | network |  |
+dynamic-dns | Dynamic DNS services | network | category-ddns | duckdns.org, no-ip.com, freedns.afraid.org, dyndns.org, ddns.net
+ip-lookup | Own address lookup | network | category-ip-geo-detect | ipify.org, icanhazip.com, ifconfig.me, ifconfig.co, ipinfo.io, whatismyip.com, whatismyipaddress.com, checkip.amazonaws.com, myip.com, ip-api.com
+openspeedtest | OpenSpeedTest | network, speedtest | openspeedtest |
+mikrotik | MikroTik | network | mikrotik | mynetname.net, sn.mynetname.net
+meraki | Cisco Meraki | network |  | meraki.com
+ruckus | Ruckus and CommScope | network |  | ruckuswireless.com, ruckus.cloud, commscope.com
+juniper-mist | Juniper and Mist | network |  | juniper.net, mist.com
+extreme-networks | Extreme Networks | network |  | extremenetworks.com, extremecloudiq.com
+netgear | NETGEAR | network |  | netgear.com, netgearcloud.com
+d-link | D-Link and Zyxel | network |  | dlink.com, mydlink.com, zyxel.com
+avm-fritz | FRITZ!Box | network |  | avm.de, fritz.com, myfritz.net
+eero | eero | network |  | eero.com
+linksys | Linksys | network |  | linksys.com, linksyssmartwifi.com
+starlink | Starlink | network |  | starlink.com
+apple-push | Push messages of Apple | network, apple |  | push.apple.com
+google-push | Push messages of Android and Chrome | network, google | googlefcm | mtalk.google.com
+windows-push | Push messages of Windows | network, microsoft |  | notify.windows.com, wns.windows.com
+ntfy | ntfy and Pushover | network |  | ntfy.sh, pushover.net, pushbullet.com
+nextdns | NextDNS | network, dns-encrypted |  | nextdns.io
+snmp | SNMP | network |  |
+syslog | Syslog | network |  |
+netflow | NetFlow and sFlow | network |  |
+dhcp | DHCP | network |  |
+device-discovery | Device discovery (mDNS, SSDP) | network |  |
+bgp | BGP | network |  |
+msrpc | Windows remote procedure calls | network |  |
+coap | CoAP | network |  |
+
+# Industry and buildings
+modbus | Modbus | industrial |  |
+s7 | Siemens S7 and IEC 61850 | industrial |  |
+opc-ua | OPC UA | industrial |  |
+ethernet-ip | EtherNet/IP | industrial |  |
+dnp3 | DNP3 | industrial |  |
+iec-104 | IEC 60870-5-104 | industrial |  |
+bacnet | BACnet | industrial |  |
+knx | KNX | industrial |  |
+siemens | Siemens Industry | industrial |  | siemens.com, siemens.cloud, mindsphere.io
+schneider-electric | Schneider Electric and APC | industrial |  | se.com, schneider-electric.com, apc.com
+rockwell | Rockwell Automation | industrial |  | rockwellautomation.com
+teltonika | Teltonika | industrial |  | teltonika-networks.com, teltonika-iot-group.com, teltonika.lt
+ewon | Ewon and Secomea | industrial |  | ewon.biz, talk2m.com, secomea.com, ixon.cloud, ixon.net
+
+# Ads and tracking
 ads | Ads and tracking | ads | category-ads-all |
+microsoft-telemetry | Windows diagnostics | updates, microsoft |  | vortex.data.microsoft.com, settings-win.data.microsoft.com, events.data.microsoft.com, watson.telemetry.microsoft.com, telemetry.microsoft.com, watson.microsoft.com, vortex-win.data.microsoft.com
+google-analytics | Google Analytics and Tag Manager | ads |  | google-analytics.com, analytics.google.com, googletagmanager.com, googleoptimize.com
+google-ads | Google Ads | ads, google |  | doubleclick.net, googleadservices.com, googlesyndication.com, adservice.google.com, admob.com, googletagservices.com, ads.google.com, 2mdn.net, adsense.google.com
+microsoft-ads | Microsoft Ads and Clarity | ads, microsoft |  | bat.bing.com, clarity.ms, ads.microsoft.com, adnxs.com, msads.net
+amazon-ads | Amazon Ads | ads, amazon |  | amazon-adsystem.com, advertising.amazon.com
+hotjar | Hotjar, FullStory and Mouseflow | ads |  | hotjar.com, hotjar.io, fullstory.com, mouseflow.com, crazyegg.com, luckyorange.com
+segment | Segment, Mixpanel and Amplitude | ads | segment, amplitude | mixpanel.com, mxpnl.com, posthog.com, heap.io, heapanalytics.com
+adobe-analytics | Adobe Analytics | ads, adobe |  | omtrdc.net, demdex.net, 2o7.net, everesttech.net, adobedtm.com
+app-measurement | App measurement | ads | adjust | appsflyer.com, appsflyersdk.com, branch.io, app.link, kochava.com, singular.net, app-measurement.com
+criteo | Criteo, Taboola and Outbrain | ads | taboola | criteo.com, criteo.net, outbrain.com
+game-ads | Ads in mobile games | ads | supersonic, ogury | applovin.com, applvn.com, unityads.unity3d.com, vungle.com, chartboost.com, inmobi.com, ironsrc.com, is.com, mintegral.com, liftoff.io
+matomo | Matomo and Plausible | ads |  | matomo.cloud, plausible.io, usefathom.com, simpleanalytics.com
+
+# Adult and gambling
+gambling | Other gambling | adult | category-betting-ru | 888casino.com
+adult | Other adult sites | adult | category-porn |
+onlyfans | OnlyFans | adult |  | onlyfans.com
+fansly | Fansly | adult |  | fansly.com
+pornhub | Pornhub | adult | pornhub | phncdn.com
+xvideos | XVideos and XNXX | adult | xvideos, xnxx |
+xhamster | xHamster | adult | xhamster |
+adult-webcams | Adult webcams | adult | bongacams | chaturbate.com, stripchat.com, livejasmin.com, cam4.com, myfreecams.com, camsoda.com
+bet365 | bet365 | adult, gambling |  | bet365.com, bet365.es, bet365.it
+pokerstars | PokerStars | adult, gambling |  | pokerstars.com, pokerstars.eu, pokerstars.net, pokerstars.uk
+crypto-casinos | Crypto casinos and prediction markets | adult, gambling |  | stake.com, roobet.com, rollbit.com, bc.game, polymarket.com, kalshi.com
+sports-betting | Sports betting | adult, gambling |  | betfair.com, williamhill.com, unibet.com, bwin.com, draftkings.com, fanduel.com, 1xbet.com, betway.com, ladbrokes.com, ladbrokes.be, paddypower.com, tipico.de, tipico.com, winamax.fr, betclic.fr, betmgm.com, caesars.com, skybet.com, dream11.com
+lotteries | Lotteries | adult, gambling |  | national-lottery.co.uk, nationale-loterij.be, loterie-nationale.be, fdj.fr, lotto.de, staatsloterij.nl, nederlandseloterij.nl, powerball.com, euro-millions.com

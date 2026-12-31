@@ -94,11 +94,20 @@ type Manager struct {
 	changes int
 }
 
+// network looks names up like the devices do. The firewall itself can use other
+// servers, whose answers can differ from what the devices connect to.
+var network = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, proto, addr string) (net.Conn, error) {
+	if host, port, err := net.SplitHostPort(addr); err == nil && host == model.OwnDNS {
+		addr = net.JoinHostPort("127.0.0.1", port)
+	}
+	return new(net.Dialer).DialContext(ctx, proto, addr)
+}}
+
 // New reads saved contents from path. onChange runs after contents changed.
 func New(path string, onChange func()) *Manager {
 	m := &Manager{
 		path:     path,
-		resolver: net.DefaultResolver,
+		resolver: network,
 		client:   &http.Client{Timeout: 60 * time.Second},
 		onChange: onChange, addresses: addressesOf, run: execute,
 		objects: map[string]*live{},

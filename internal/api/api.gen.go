@@ -396,8 +396,10 @@ func (e CentralStatusRole) Valid() bool {
 
 // Defines values for CertificateChallenge.
 const (
-	CertificateChallengeDns  CertificateChallenge = "dns"
-	CertificateChallengeHttp CertificateChallenge = "http"
+	CertificateChallengeDns     CertificateChallenge = "dns"
+	CertificateChallengeHttp    CertificateChallenge = "http"
+	CertificateChallengeTlsAlpn CertificateChallenge = "tls-alpn"
+	CertificateChallengeUpload  CertificateChallenge = "upload"
 )
 
 // Valid indicates whether the value is a known member of the CertificateChallenge enum.
@@ -407,6 +409,10 @@ func (e CertificateChallenge) Valid() bool {
 		return true
 	case CertificateChallengeHttp:
 		return true
+	case CertificateChallengeTlsAlpn:
+		return true
+	case CertificateChallengeUpload:
+		return true
 	default:
 		return false
 	}
@@ -414,6 +420,7 @@ func (e CertificateChallenge) Valid() bool {
 
 // Defines values for CertificateStatusState.
 const (
+	CertificateStatusStateExpired    CertificateStatusState = "expired"
 	CertificateStatusStateFailed     CertificateStatusState = "failed"
 	CertificateStatusStateRequesting CertificateStatusState = "requesting"
 	CertificateStatusStateValid      CertificateStatusState = "valid"
@@ -423,6 +430,8 @@ const (
 // Valid indicates whether the value is a known member of the CertificateStatusState enum.
 func (e CertificateStatusState) Valid() bool {
 	switch e {
+	case CertificateStatusStateExpired:
+		return true
 	case CertificateStatusStateFailed:
 		return true
 	case CertificateStatusStateRequesting:
@@ -1531,36 +1540,6 @@ func (e DnsAccountKeyAlgorithm) Valid() bool {
 	}
 }
 
-// Defines values for DnsAccountProvider.
-const (
-	DnsAccountProviderCloudflare   DnsAccountProvider = "cloudflare"
-	DnsAccountProviderDigitalocean DnsAccountProvider = "digitalocean"
-	DnsAccountProviderDuckdns      DnsAccountProvider = "duckdns"
-	DnsAccountProviderGandi        DnsAccountProvider = "gandi"
-	DnsAccountProviderHetzner      DnsAccountProvider = "hetzner"
-	DnsAccountProviderRfc2136      DnsAccountProvider = "rfc2136"
-)
-
-// Valid indicates whether the value is a known member of the DnsAccountProvider enum.
-func (e DnsAccountProvider) Valid() bool {
-	switch e {
-	case DnsAccountProviderCloudflare:
-		return true
-	case DnsAccountProviderDigitalocean:
-		return true
-	case DnsAccountProviderDuckdns:
-		return true
-	case DnsAccountProviderGandi:
-		return true
-	case DnsAccountProviderHetzner:
-		return true
-	case DnsAccountProviderRfc2136:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DnsCategoryFor.
 const (
 	DnsCategoryForEveryone DnsCategoryFor = "everyone"
@@ -1633,6 +1612,93 @@ func (e DnsRewriteType) Valid() bool {
 	case DnsRewriteTypeAAAA:
 		return true
 	case DnsRewriteTypeCNAME:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveState.
+const (
+	DriveStateFailed     DriveState = "failed"
+	DriveStateFree       DriveState = "free"
+	DriveStateGood       DriveState = "good"
+	DriveStateMissing    DriveState = "missing"
+	DriveStateRebuilding DriveState = "rebuilding"
+	DriveStateSystem     DriveState = "system"
+	DriveStateUnusable   DriveState = "unusable"
+)
+
+// Valid indicates whether the value is a known member of the DriveState enum.
+func (e DriveState) Valid() bool {
+	switch e {
+	case DriveStateFailed:
+		return true
+	case DriveStateFree:
+		return true
+	case DriveStateGood:
+		return true
+	case DriveStateMissing:
+		return true
+	case DriveStateRebuilding:
+		return true
+	case DriveStateSystem:
+		return true
+	case DriveStateUnusable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveStatusJobStep.
+const (
+	DriveStatusJobStepAdding     DriveStatusJobStep = "adding"
+	DriveStatusJobStepCopying    DriveStatusJobStep = "copying"
+	DriveStatusJobStepMovingData DriveStatusJobStep = "moving-data"
+	DriveStatusJobStepRemoving   DriveStatusJobStep = "removing"
+	DriveStatusJobStepRestarting DriveStatusJobStep = "restarting"
+)
+
+// Valid indicates whether the value is a known member of the DriveStatusJobStep enum.
+func (e DriveStatusJobStep) Valid() bool {
+	switch e {
+	case DriveStatusJobStepAdding:
+		return true
+	case DriveStatusJobStepCopying:
+		return true
+	case DriveStatusJobStepMovingData:
+		return true
+	case DriveStatusJobStepRemoving:
+		return true
+	case DriveStatusJobStepRestarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveStatusState.
+const (
+	DriveStatusStateDegraded   DriveStatusState = "degraded"
+	DriveStatusStateMirrored   DriveStatusState = "mirrored"
+	DriveStatusStatePreparing  DriveStatusState = "preparing"
+	DriveStatusStateRebuilding DriveStatusState = "rebuilding"
+	DriveStatusStateSingle     DriveStatusState = "single"
+)
+
+// Valid indicates whether the value is a known member of the DriveStatusState enum.
+func (e DriveStatusState) Valid() bool {
+	switch e {
+	case DriveStatusStateDegraded:
+		return true
+	case DriveStatusStateMirrored:
+		return true
+	case DriveStatusStatePreparing:
+		return true
+	case DriveStatusStateRebuilding:
+		return true
+	case DriveStatusStateSingle:
 		return true
 	default:
 		return false
@@ -3432,6 +3498,12 @@ type Acme struct {
 
 	// Email Address for messages about your certificates
 	Email *string `json:"email,omitempty"`
+
+	// ExternalKey The HMAC key that goes with the key ID. Reads return ********
+	ExternalKey *string `json:"externalKey,omitempty"`
+
+	// ExternalKeyId Key ID that ZeroSSL, Google and some others give you for external account binding
+	ExternalKeyId *string `json:"externalKeyId,omitempty"`
 }
 
 // Action defines model for Action.
@@ -3685,8 +3757,11 @@ type AppInfo struct {
 	Name     string `json:"name"`
 
 	// Own From the running configuration
-	Own   *bool  `json:"own,omitempty"`
-	Title string `json:"title"`
+	Own *bool `json:"own,omitempty"`
+
+	// PartOf Other categories and apps that stand for this one too
+	PartOf *[]string `json:"partOf,omitempty"`
+	Title  string    `json:"title"`
 }
 
 // AppSetting defines model for AppSetting.
@@ -4011,8 +4086,12 @@ type CentralStatusRole string
 
 // Certificate defines model for Certificate.
 type Certificate struct {
+	// Chain Upload - the certificate and those of its issuers, as PEM text
+	Chain *string `json:"chain,omitempty"`
+
 	// Challenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-	// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+	// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+	// needs this. upload means that you bring a certificate yourself, and renew it yourself
 	Challenge CertificateChallenge `json:"challenge"`
 
 	// Description Free text
@@ -4021,18 +4100,22 @@ type Certificate struct {
 	// DnsAccount Dns - account to add the record with
 	DnsAccount *string `json:"dnsAccount,omitempty"`
 
-	// Domains Names in the certificate, such as www.example.com or *.example.com
+	// Domains Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
 	Domains []string `json:"domains"`
+
+	// Key Upload - the private key, as PEM text without a password. Reads return ********
+	Key *string `json:"key,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Zone Http - zone where the authority comes in, usually the internet
+	// Zone Http and tls-alpn - zone where the authority comes in, usually the internet
 	Zone *string `json:"zone,omitempty"`
 }
 
 // CertificateChallenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+// needs this. upload means that you bring a certificate yourself, and renew it yourself
 type CertificateChallenge string
 
 // CertificateStatus defines model for CertificateStatus.
@@ -4056,6 +4139,9 @@ type CertificateStatus struct {
 	// State waiting means that no request was made yet, failed that the last one did not work.
 	// Until the first certificate arrives, one made by the firewall itself is in use
 	State CertificateStatusState `json:"state"`
+
+	// Uploaded You brought it yourself, so the firewall cannot renew it
+	Uploaded *bool `json:"uploaded,omitempty"`
 }
 
 // CertificateStatusState waiting means that no request was made yet, failed that the last one did not work.
@@ -5169,21 +5255,35 @@ type DnsAccount struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Provider DNS provider, or rfc2136 for a DNS server of your own that takes updates
-	Provider DnsAccountProvider `json:"provider"`
+	// Provider DNS provider, such as cloudflare or route53, or rfc2136 for a DNS server of your own that
+	// takes updates. GET /dns-providers lists them all with what each one needs
+	Provider string `json:"provider"`
 
 	// Server Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53
 	Server *string `json:"server,omitempty"`
 
-	// Token API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+	// Settings What else the provider needs, such as aws-access-key-id for route53
+	Settings *[]DnsAccountSetting `json:"settings,omitempty"`
+
+	// Token API token that may change DNS records, for providers that need only one, or the TSIG
+	// secret for rfc2136. Reads return ********
 	Token *string `json:"token,omitempty"`
 }
 
 // DnsAccountKeyAlgorithm Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
 type DnsAccountKeyAlgorithm string
 
-// DnsAccountProvider DNS provider, or rfc2136 for a DNS server of your own that takes updates
-type DnsAccountProvider string
+// DnsAccountSetting defines model for DnsAccountSetting.
+type DnsAccountSetting struct {
+	// Name Name of the setting
+	Name string `json:"name"`
+
+	// Secret Its value, if it is secret. Reads return ********
+	Secret *string `json:"secret,omitempty"`
+
+	// Value Its value, if it is not secret
+	Value *string `json:"value,omitempty"`
+}
 
 // DnsCategory defines model for DnsCategory.
 type DnsCategory struct {
@@ -5283,7 +5383,10 @@ type DnsHost struct {
 	// Address IPv4 or IPv6 address
 	Address string `json:"address"`
 
-	// Name Host name
+	// Ipv6 IPv6 address as well, if the address above is IPv4
+	Ipv6 *string `json:"ipv6,omitempty"`
+
+	// Name Host name, such as nas or nas.example.com, or *.example.com for every name below example.com
 	Name string `json:"name"`
 }
 
@@ -5307,6 +5410,31 @@ type DnsList struct {
 
 // DnsListKind What to do with the names in it
 type DnsListKind string
+
+// DnsProvider A DNS provider that can prove domains, and what it needs
+type DnsProvider struct {
+	// Code For the provider of a DNS account
+	Code     string               `json:"code"`
+	Name     string               `json:"name"`
+	Popular  *bool                `json:"popular,omitempty"`
+	Settings []DnsProviderSetting `json:"settings"`
+	Token    *DnsProviderSetting  `json:"token,omitempty"`
+	Url      *string              `json:"url,omitempty"`
+}
+
+// DnsProviderSetting defines model for DnsProviderSetting.
+type DnsProviderSetting struct {
+	// File The contents of a file
+	File  *bool   `json:"file,omitempty"`
+	Help  *string `json:"help,omitempty"`
+	Label string  `json:"label"`
+
+	// More Rarely needed
+	More     *bool  `json:"more,omitempty"`
+	Name     string `json:"name"`
+	Required *bool  `json:"required,omitempty"`
+	Secret   *bool  `json:"secret,omitempty"`
+}
 
 // DnsRewrite defines model for DnsRewrite.
 type DnsRewrite struct {
@@ -5348,6 +5476,62 @@ type DraftUpdate struct {
 	Config   Config `json:"config"`
 	Revision int    `json:"revision"`
 }
+
+// Drive defines model for Drive.
+type Drive struct {
+	Model *string `json:"model,omitempty"`
+
+	// Name Such as sda, or missing
+	Name string `json:"name"`
+
+	// Percent How much of a rebuilding drive is up to date
+	Percent *int `json:"percent,omitempty"`
+
+	// Reason Why it cannot be used
+	Reason *string `json:"reason,omitempty"`
+	Serial *string `json:"serial,omitempty"`
+
+	// Size Bytes
+	Size *int64 `json:"size,omitempty"`
+
+	// State system is the only drive in use, good has everything, and free can be used for a mirror
+	State DriveState `json:"state"`
+
+	// Used There is something on this free drive
+	Used *bool `json:"used,omitempty"`
+}
+
+// DriveState system is the only drive in use, good has everything, and free can be used for a mirror
+type DriveState string
+
+// DriveStatus defines model for DriveStatus.
+type DriveStatus struct {
+	Drives []Drive `json:"drives"`
+	Job    *struct {
+		// Error The work ended with this error
+		Error   *string            `json:"error,omitempty"`
+		Percent int                `json:"percent"`
+		Step    DriveStatusJobStep `json:"step"`
+	} `json:"job,omitempty"`
+
+	// Reason Why it cannot
+	Reason *string `json:"reason,omitempty"`
+
+	// State In the state degraded, a drive failed or is missing
+	State DriveStatusState `json:"state"`
+
+	// Supported This firewall can mirror its drives
+	Supported bool `json:"supported"`
+
+	// Undone Why the firewall returned to its first drive
+	Undone *string `json:"undone,omitempty"`
+}
+
+// DriveStatusJobStep defines model for DriveStatus.Job.Step.
+type DriveStatusJobStep string
+
+// DriveStatusState In the state degraded, a drive failed or is missing
+type DriveStatusState string
 
 // Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
 type Dscp string
@@ -7226,6 +7410,12 @@ type Reservation struct {
 	Name string `json:"name"`
 }
 
+// RestorePreview What going back to this version would change now. Absent for the running version
+type RestorePreview struct {
+	Changes  []Change  `json:"changes"`
+	Problems []Problem `json:"problems"`
+}
+
 // Rip RIP version 2, on as soon as it has an interface
 type Rip struct {
 	// DefaultRoute Announce a default route
@@ -8011,6 +8201,9 @@ type System struct {
 	// Certificate Certificate of the web interface. Empty uses one the firewall made itself
 	Certificate *string `json:"certificate,omitempty"`
 
+	// DnsServers DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always
+	DnsServers *[]string `json:"dnsServers,omitempty"`
+
 	// Hostname Name of this firewall
 	Hostname string `json:"hostname"`
 
@@ -8562,6 +8755,9 @@ type VersionDetail struct {
 	Changes []Change `json:"changes"`
 	Config  Config   `json:"config"`
 	Info    Version  `json:"info"`
+
+	// Restore What going back to this version would change now. Absent for the running version
+	Restore *RestorePreview `json:"restore,omitempty"`
 }
 
 // Voucher defines model for Voucher.
@@ -8896,6 +9092,18 @@ type GetReferencesParams struct {
 // DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
 type DownloadDecryptionAuthorityParamsFormat string
 
+// MirrorDriveJSONBody defines body for MirrorDrive for application/json ContentType.
+type MirrorDriveJSONBody struct {
+	// Drive Name of the drive, such as sdb. Everything on it is erased
+	Drive string `json:"drive"`
+}
+
+// RemoveDriveJSONBody defines body for RemoveDrive for application/json ContentType.
+type RemoveDriveJSONBody struct {
+	// Drive Name of the drive, or missing for those that are gone
+	Drive string `json:"drive"`
+}
+
 // GetEventsParams defines parameters for GetEvents.
 type GetEventsParams struct {
 	// Kind Only events of this kind
@@ -9078,6 +9286,9 @@ type LoadVersionJSONRequestBody = LoadRequest
 // RenameEntryJSONRequestBody defines body for RenameEntry for application/json ContentType.
 type RenameEntryJSONRequestBody = RenameRequest
 
+// RestoreVersionJSONRequestBody defines body for RestoreVersion for application/json ContentType.
+type RestoreVersionJSONRequestBody = CommitRequest
+
 // InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
 type InstallContainerAppJSONRequestBody = InstallRequest
 
@@ -9089,6 +9300,12 @@ type SetSwitchPortJSONRequestBody = SwitchPortChange
 
 // SetWifiNetworkJSONRequestBody defines body for SetWifiNetwork for application/json ContentType.
 type SetWifiNetworkJSONRequestBody = WifiChange
+
+// MirrorDriveJSONRequestBody defines body for MirrorDrive for application/json ContentType.
+type MirrorDriveJSONRequestBody MirrorDriveJSONBody
+
+// RemoveDriveJSONRequestBody defines body for RemoveDrive for application/json ContentType.
+type RemoveDriveJSONRequestBody RemoveDriveJSONBody
 
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
@@ -9606,6 +9823,26 @@ type ClientInterface interface {
 	// Corresponds with GET /config/history/{version} (the `GetVersion` operationId).
 	GetVersion(ctx context.Context, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RestoreVersionWithBody Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithBody(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreVersion Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersion(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRunningConfig The configuration in force
 	//
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
@@ -9702,6 +9939,43 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	//
+	// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+	GetDnsProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MirrorDriveWithBody Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MirrorDrive Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDrive(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDriveWithBody Take a drive out of the mirror and erase it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDrive Take a drive out of the mirror and erase it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	//
@@ -10010,6 +10284,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	//
+	// Corresponds with GET /status/drives (the `GetDrives` operationId).
+	GetDrives(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDynamicDns Last update of each dynamic DNS name
 	//
@@ -11352,6 +11631,46 @@ func (c *Client) GetVersion(ctx context.Context, version int, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
+// RestoreVersionWithBody Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *Client) RestoreVersionWithBody(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreVersionRequestWithBody(c.Server, version, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreVersion Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *Client) RestoreVersion(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreVersionRequest(c.Server, version, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRunningConfig The configuration in force
 //
 // Corresponds with GET /config/running (the `GetRunningConfig` operationId).
@@ -11569,6 +11888,93 @@ func (c *Client) GetDecryptionAuthority(ctx context.Context, reqEditors ...Reque
 // Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDownloadDecryptionAuthorityRequest(c.Server, format)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+//
+// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+func (c *Client) GetDnsProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsProvidersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MirrorDriveWithBody Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *Client) MirrorDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMirrorDriveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MirrorDrive Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *Client) MirrorDrive(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMirrorDriveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveDriveWithBody Take a drive out of the mirror and erase it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *Client) RemoveDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDriveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveDrive Take a drive out of the mirror and erase it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *Client) RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDriveRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12367,6 +12773,21 @@ func (c *Client) GetDeviceFlows(ctx context.Context, params *GetDeviceFlowsParam
 // Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDnsFilterStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDrives The drives of the firewall, and whether they are mirrored
+//
+// Corresponds with GET /status/drives (the `GetDrives` operationId).
+func (c *Client) GetDrives(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDrivesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14759,6 +15180,53 @@ func NewGetVersionRequest(server string, version int) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRestoreVersionRequest calls the generic RestoreVersion builder with application/json body
+func NewRestoreVersionRequest(server string, version int, body RestoreVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestoreVersionRequestWithBody(server, version, "application/json", bodyReader)
+}
+
+// NewRestoreVersionRequestWithBody constructs an http.Request for the RestoreVersion method, with any body, and a specified content type
+func NewRestoreVersionRequestWithBody(server string, version int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/history/" + pathParam0 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRunningConfigRequest constructs an http.Request for the GetRunningConfig method
 func NewGetRunningConfigRequest(server string) (*http.Request, error) {
 	var err error
@@ -15092,6 +15560,113 @@ func NewDownloadDecryptionAuthorityRequest(server string, format DownloadDecrypt
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetDnsProvidersRequest constructs an http.Request for the GetDnsProviders method
+func NewGetDnsProvidersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/dns-providers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMirrorDriveRequest calls the generic MirrorDrive builder with application/json body
+func NewMirrorDriveRequest(server string, body MirrorDriveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMirrorDriveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMirrorDriveRequestWithBody constructs an http.Request for the MirrorDrive method, with any body, and a specified content type
+func NewMirrorDriveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/drives/mirror"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveDriveRequest calls the generic RemoveDrive builder with application/json body
+func NewRemoveDriveRequest(server string, body RemoveDriveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRemoveDriveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRemoveDriveRequestWithBody constructs an http.Request for the RemoveDrive method, with any body, and a specified content type
+func NewRemoveDriveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/drives/remove"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -16676,6 +17251,33 @@ func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/dns-filter"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDrivesRequest constructs an http.Request for the GetDrives method
+func NewGetDrivesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/drives"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -18982,6 +19584,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /config/history/{version} (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, version int, reqEditors ...RequestEditorFn) (*GetVersionResponse, error)
 
+	// RestoreVersionWithBodyWithResponse Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithBodyWithResponse(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error)
+
+	// RestoreVersionWithResponse Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithResponse(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error)
+
 	// GetRunningConfigWithResponse The configuration in force
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -19088,6 +19710,45 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthorityWithResponse(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadDecryptionAuthorityResponse, error)
+
+	// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+	GetDnsProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsProvidersResponse, error)
+
+	// MirrorDriveWithBodyWithResponse Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error)
+
+	// MirrorDriveWithResponse Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithResponse(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error)
+
+	// RemoveDriveWithBodyWithResponse Take a drive out of the mirror and erase it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
+
+	// RemoveDriveWithResponse Take a drive out of the mirror and erase it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
 
 	// GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 	//
@@ -19474,6 +20135,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
+
+	// GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/drives (the `GetDrives` operationId).
+	GetDrivesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDrivesResponse, error)
 
 	// GetDynamicDnsWithResponse Last update of each dynamic DNS name
 	//
@@ -21590,6 +22258,54 @@ func (r GetVersionResponse) ContentType() string {
 	return ""
 }
 
+type RestoreVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Version
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreVersionResponse) GetJSON200() *Version {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRunningConfigResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22002,6 +22718,136 @@ func (r DownloadDecryptionAuthorityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DownloadDecryptionAuthorityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsProvidersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DnsProvider
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsProvidersResponse) GetJSON200() *[]DnsProvider {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsProvidersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsProvidersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsProvidersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsProvidersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsProvidersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MirrorDriveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MirrorDriveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MirrorDriveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MirrorDriveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MirrorDriveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MirrorDriveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveDriveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveDriveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveDriveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveDriveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveDriveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveDriveResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24002,6 +24848,54 @@ func (r GetDnsFilterStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDnsFilterStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDrivesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DriveStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDrivesResponse) GetJSON200() *DriveStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDrivesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDrivesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDrivesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDrivesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDrivesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27140,6 +28034,38 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, versio
 	return ParseGetVersionResponse(rsp)
 }
 
+// RestoreVersionWithBodyWithResponse Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *ClientWithResponses) RestoreVersionWithBodyWithResponse(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error) {
+	rsp, err := c.RestoreVersionWithBody(ctx, version, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreVersionResponse(rsp)
+}
+
+// RestoreVersionWithResponse Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *ClientWithResponses) RestoreVersionWithResponse(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error) {
+	rsp, err := c.RestoreVersion(ctx, version, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreVersionResponse(rsp)
+}
+
 // GetRunningConfigWithResponse The configuration in force
 //
 // Returns a wrapper object for the known response body format(s).
@@ -27323,6 +28249,75 @@ func (c *ClientWithResponses) DownloadDecryptionAuthorityWithResponse(ctx contex
 		return nil, err
 	}
 	return ParseDownloadDecryptionAuthorityResponse(rsp)
+}
+
+// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+func (c *ClientWithResponses) GetDnsProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsProvidersResponse, error) {
+	rsp, err := c.GetDnsProviders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsProvidersResponse(rsp)
+}
+
+// MirrorDriveWithBodyWithResponse Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *ClientWithResponses) MirrorDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error) {
+	rsp, err := c.MirrorDriveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMirrorDriveResponse(rsp)
+}
+
+// MirrorDriveWithResponse Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *ClientWithResponses) MirrorDriveWithResponse(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error) {
+	rsp, err := c.MirrorDrive(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMirrorDriveResponse(rsp)
+}
+
+// RemoveDriveWithBodyWithResponse Take a drive out of the mirror and erase it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *ClientWithResponses) RemoveDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error) {
+	rsp, err := c.RemoveDriveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDriveResponse(rsp)
+}
+
+// RemoveDriveWithResponse Take a drive out of the mirror and erase it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *ClientWithResponses) RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error) {
+	rsp, err := c.RemoveDrive(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDriveResponse(rsp)
 }
 
 // GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
@@ -28003,6 +28998,19 @@ func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetDnsFilterStatusResponse(rsp)
+}
+
+// GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/drives (the `GetDrives` operationId).
+func (c *ClientWithResponses) GetDrivesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDrivesResponse, error) {
+	rsp, err := c.GetDrives(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDrivesResponse(rsp)
 }
 
 // GetDynamicDnsWithResponse Last update of each dynamic DNS name
@@ -30023,6 +31031,39 @@ func ParseGetVersionResponse(rsp *http.Response) (*GetVersionResponse, error) {
 	return response, nil
 }
 
+// ParseRestoreVersionResponse parses an HTTP response from a RestoreVersionWithResponse call
+func ParseRestoreVersionResponse(rsp *http.Response) (*RestoreVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Version
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetRunningConfigResponse parses an HTTP response from a GetRunningConfigWithResponse call
 func ParseGetRunningConfigResponse(rsp *http.Response) (*GetRunningConfigResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30313,6 +31354,97 @@ func ParseDownloadDecryptionAuthorityResponse(rsp *http.Response) (*DownloadDecr
 			headers.ContentDisposition = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsProvidersResponse parses an HTTP response from a GetDnsProvidersWithResponse call
+func ParseGetDnsProvidersResponse(rsp *http.Response) (*GetDnsProvidersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsProvidersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DnsProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMirrorDriveResponse parses an HTTP response from a MirrorDriveWithResponse call
+func ParseMirrorDriveResponse(rsp *http.Response) (*MirrorDriveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MirrorDriveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveDriveResponse parses an HTTP response from a RemoveDriveWithResponse call
+func ParseRemoveDriveResponse(rsp *http.Response) (*RemoveDriveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveDriveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil
@@ -31686,6 +32818,39 @@ func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DnsFilterStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDrivesResponse parses an HTTP response from a GetDrivesWithResponse call
+func ParseGetDrivesResponse(rsp *http.Response) (*GetDrivesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDrivesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DriveStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -33469,6 +34634,9 @@ type ServerInterface interface {
 	// GetVersion One committed version and what it changed
 	// (GET /config/history/{version})
 	GetVersion(w http.ResponseWriter, r *http.Request, version int)
+	// RestoreVersion Go back to an earlier version
+	// (POST /config/history/{version}/restore)
+	RestoreVersion(w http.ResponseWriter, r *http.Request, version int)
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(w http.ResponseWriter, r *http.Request)
@@ -33496,6 +34664,15 @@ type ServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat)
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	// (GET /dns-providers)
+	GetDnsProviders(w http.ResponseWriter, r *http.Request)
+	// MirrorDrive Erase a drive and keep everything on it too
+	// (POST /drives/mirror)
+	MirrorDrive(w http.ResponseWriter, r *http.Request)
+	// RemoveDrive Take a drive out of the mirror and erase it
+	// (POST /drives/remove)
+	RemoveDrive(w http.ResponseWriter, r *http.Request)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
@@ -33628,6 +34805,9 @@ type ServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	// (GET /status/drives)
+	GetDrives(w http.ResponseWriter, r *http.Request)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(w http.ResponseWriter, r *http.Request)
@@ -34466,6 +35646,32 @@ func (siw *ServerInterfaceWrapper) GetVersion(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreVersion operation middleware
+func (siw *ServerInterfaceWrapper) RestoreVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreVersion(w, r, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRunningConfig operation middleware
 func (siw *ServerInterfaceWrapper) GetRunningConfig(w http.ResponseWriter, r *http.Request) {
 
@@ -34655,6 +35861,48 @@ func (siw *ServerInterfaceWrapper) DownloadDecryptionAuthority(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadDecryptionAuthority(w, r, format)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsProviders operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MirrorDrive operation middleware
+func (siw *ServerInterfaceWrapper) MirrorDrive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MirrorDrive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveDrive operation middleware
+func (siw *ServerInterfaceWrapper) RemoveDrive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveDrive(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35660,6 +36908,20 @@ func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDnsFilterStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDrives operation middleware
+func (siw *ServerInterfaceWrapper) GetDrives(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrives(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36812,6 +38074,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/confirm", wrapper.ConfirmCommit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/history", wrapper.GetHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/history/{version}", wrapper.GetVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/history/{version}/restore", wrapper.RestoreVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/interfaces", wrapper.GetInterfaceStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
@@ -36827,6 +38090,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/controllers", wrapper.GetControllers)
@@ -36876,6 +38140,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/drives", wrapper.GetDrives)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/mirror", wrapper.MirrorDrive)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/remove", wrapper.RemoveDrive)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/updates/file", wrapper.UploadUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
@@ -38192,6 +39459,46 @@ func (response GetVersiondefaultJSONResponse) VisitGetVersionResponse(w http.Res
 	return err
 }
 
+type RestoreVersionRequestObject struct {
+	Version int `json:"version"`
+	Body    *RestoreVersionJSONRequestBody
+}
+
+type RestoreVersionResponseObject interface {
+	VisitRestoreVersionResponse(w http.ResponseWriter) error
+}
+
+type RestoreVersion200JSONResponse Version
+
+func (response RestoreVersion200JSONResponse) VisitRestoreVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreVersiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RestoreVersiondefaultJSONResponse) VisitRestoreVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRunningConfigRequestObject struct {
 }
 
@@ -38601,6 +39908,110 @@ type DownloadDecryptionAuthoritydefaultJSONResponse struct {
 }
 
 func (response DownloadDecryptionAuthoritydefaultJSONResponse) VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsProvidersRequestObject struct {
+}
+
+type GetDnsProvidersResponseObject interface {
+	VisitGetDnsProvidersResponse(w http.ResponseWriter) error
+}
+
+type GetDnsProviders200JSONResponse []DnsProvider
+
+func (response GetDnsProviders200JSONResponse) VisitGetDnsProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsProvidersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsProvidersdefaultJSONResponse) VisitGetDnsProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MirrorDriveRequestObject struct {
+	Body *MirrorDriveJSONRequestBody
+}
+
+type MirrorDriveResponseObject interface {
+	VisitMirrorDriveResponse(w http.ResponseWriter) error
+}
+
+type MirrorDrive202Response struct {
+}
+
+func (response MirrorDrive202Response) VisitMirrorDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type MirrorDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response MirrorDrivedefaultJSONResponse) VisitMirrorDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveDriveRequestObject struct {
+	Body *RemoveDriveJSONRequestBody
+}
+
+type RemoveDriveResponseObject interface {
+	VisitRemoveDriveResponse(w http.ResponseWriter) error
+}
+
+type RemoveDrive202Response struct {
+}
+
+func (response RemoveDrive202Response) VisitRemoveDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type RemoveDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveDrivedefaultJSONResponse) VisitRemoveDriveResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -40222,6 +41633,44 @@ type GetDnsFilterStatusdefaultJSONResponse struct {
 }
 
 func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDrivesRequestObject struct {
+}
+
+type GetDrivesResponseObject interface {
+	VisitGetDrivesResponse(w http.ResponseWriter) error
+}
+
+type GetDrives200JSONResponse DriveStatus
+
+func (response GetDrives200JSONResponse) VisitGetDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDrivesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDrivesdefaultJSONResponse) VisitGetDrivesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -42302,6 +43751,9 @@ type StrictServerInterface interface {
 	// GetVersion One committed version and what it changed
 	// (GET /config/history/{version})
 	GetVersion(ctx context.Context, request GetVersionRequestObject) (GetVersionResponseObject, error)
+	// RestoreVersion Go back to an earlier version
+	// (POST /config/history/{version}/restore)
+	RestoreVersion(ctx context.Context, request RestoreVersionRequestObject) (RestoreVersionResponseObject, error)
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(ctx context.Context, request GetRunningConfigRequestObject) (GetRunningConfigResponseObject, error)
@@ -42329,6 +43781,15 @@ type StrictServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(ctx context.Context, request DownloadDecryptionAuthorityRequestObject) (DownloadDecryptionAuthorityResponseObject, error)
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	// (GET /dns-providers)
+	GetDnsProviders(ctx context.Context, request GetDnsProvidersRequestObject) (GetDnsProvidersResponseObject, error)
+	// MirrorDrive Erase a drive and keep everything on it too
+	// (POST /drives/mirror)
+	MirrorDrive(ctx context.Context, request MirrorDriveRequestObject) (MirrorDriveResponseObject, error)
+	// RemoveDrive Take a drive out of the mirror and erase it
+	// (POST /drives/remove)
+	RemoveDrive(ctx context.Context, request RemoveDriveRequestObject) (RemoveDriveResponseObject, error)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
@@ -42461,6 +43922,9 @@ type StrictServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	// (GET /status/drives)
+	GetDrives(ctx context.Context, request GetDrivesRequestObject) (GetDrivesResponseObject, error)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
@@ -43603,6 +45067,39 @@ func (sh *strictHandler) GetVersion(w http.ResponseWriter, r *http.Request, vers
 	}
 }
 
+// RestoreVersion operation middleware
+func (sh *strictHandler) RestoreVersion(w http.ResponseWriter, r *http.Request, version int) {
+	var request RestoreVersionRequestObject
+
+	request.Version = version
+
+	var body RestoreVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreVersion(ctx, request.(RestoreVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreVersionResponseObject); ok {
+		if err := validResponse.VisitRestoreVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRunningConfig operation middleware
 func (sh *strictHandler) GetRunningConfig(w http.ResponseWriter, r *http.Request) {
 	var request GetRunningConfigRequestObject
@@ -43852,6 +45349,92 @@ func (sh *strictHandler) DownloadDecryptionAuthority(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DownloadDecryptionAuthorityResponseObject); ok {
 		if err := validResponse.VisitDownloadDecryptionAuthorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsProviders operation middleware
+func (sh *strictHandler) GetDnsProviders(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsProvidersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsProviders(ctx, request.(GetDnsProvidersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsProviders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsProvidersResponseObject); ok {
+		if err := validResponse.VisitGetDnsProvidersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MirrorDrive operation middleware
+func (sh *strictHandler) MirrorDrive(w http.ResponseWriter, r *http.Request) {
+	var request MirrorDriveRequestObject
+
+	var body MirrorDriveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MirrorDrive(ctx, request.(MirrorDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MirrorDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MirrorDriveResponseObject); ok {
+		if err := validResponse.VisitMirrorDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveDrive operation middleware
+func (sh *strictHandler) RemoveDrive(w http.ResponseWriter, r *http.Request) {
+	var request RemoveDriveRequestObject
+
+	var body RemoveDriveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveDrive(ctx, request.(RemoveDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveDriveResponseObject); ok {
+		if err := validResponse.VisitRemoveDriveResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -44975,6 +46558,30 @@ func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDnsFilterStatusResponseObject); ok {
 		if err := validResponse.VisitGetDnsFilterStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDrives operation middleware
+func (sh *strictHandler) GetDrives(w http.ResponseWriter, r *http.Request) {
+	var request GetDrivesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDrives(ctx, request.(GetDrivesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDrives")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDrivesResponseObject); ok {
+		if err := validResponse.VisitGetDrivesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -12,6 +12,7 @@ This takes about ten minutes on an ordinary PC. The installer needs no internet.
 - Two network ports. One is enough together with a switch that knows VLANs.
 - 2 GB of memory, or 4 GB for intrusion prevention, DNS filtering or containers.
 - A disk of 16 GB or more. **Everything on it is erased.**
+- Optionally a second drive of the same size, so that the firewall survives when one fails.
 - A USB stick, and a screen and keyboard for the installation. A serial console works too.
 
 A Raspberry Pi and similar boards use a [disk image](boards.md) instead.
@@ -62,7 +63,9 @@ A Mac then says that it can't read the disk. Choose **Eject**.
    `set system keyboard be` or the page System changes it later.
 4. Type a password for `root`. It is for emergencies at the machine itself.
 5. Choose the disk, and confirm that it may be erased.
-6. The machine restarts by itself. Take the stick out.
+6. With more than one drive, the installer asks near the end whether to [mirror](drives.md) the
+   firewall on a second one. You can also do that later.
+7. The machine restarts by itself. Take the stick out.
 
 The network is not used during the installation, so the cables can wait.
 

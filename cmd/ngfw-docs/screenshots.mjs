@@ -198,6 +198,15 @@ const special = {
     await page.getByRole("button", { name: "Add Kitchen speaker to an object" }).click();
     await shoot(dialog(), file);
   },
+  /** The dialog that shows what an earlier version changes. */
+  async "_go-back"(file) {
+    await open("history");
+    await page.getByRole("button", { name: "Go back to this version" }).first().click();
+    await dialog().getByText("What changes on the firewall").waitFor();
+    await page.setViewportSize({ width: 1280, height: 620 });
+    await page.waitForTimeout(150);
+    await dialog().screenshot({ path: file });
+  },
   /** The bar that says there is something to commit. */
   async _draft(file) {
     calm = false;
