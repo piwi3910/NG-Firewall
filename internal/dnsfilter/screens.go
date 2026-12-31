@@ -20,7 +20,12 @@ const ScreensPath = "/dns-filter/"
 
 // The screens can change what the configuration of the firewall has. All other
 // settings of the filter follow from the firewall, or have no use here.
-var changeable = regexp.MustCompile(`^/api/v1/(filter-lists(/[^/]+(/refresh)?)?|filter-categories/[^/]+|allowlist|safe-search|policy-groups(/[^/]+)?|rewrites(/[^/]+)?|upstreams(/[^/]+)?|forward-zones(/[^/]+)?|resolver-settings|resolution|dnssec/settings|access-control)$`)
+var changeable = regexp.MustCompile(`^/api/v1/(filter-lists(/[^/]+(/refresh)?)?|filter-categories/[^/]+|allowlist|safe-search|policy-groups(/[^/]+)?|rewrites(/[^/]+)?|upstreams(/[^/]+)?|forward-zones(/[^/]+)?|resolver-settings|resolution|dnssec/settings|access-control|` +
+	`dnssec/(negative-)?trust-anchors(/[^/]+)?|rpz-zones(/.+)?|catalog-zones(/[^/]+)?|odoh|zones(/[^/]+(/(views|records|import|refresh|transfer-keys|dnssec)(/.+)?)?)?|tsig-keys(/[^/]+)?)$`)
+
+// kept is what nobody may read through the screens: secrets, and accounts that
+// the firewall does not use.
+var kept = regexp.MustCompile(`^/api/v1/(dns-config|users|api-tokens|join-tokens)(/|$)`)
 
 // screensPolicy lets our own pages show the screens.
 const screensPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
@@ -52,7 +57,11 @@ func (m *Manager) Screens(w http.ResponseWriter, r *http.Request, user string, o
 	}
 	role := "viewer"
 	if operate {
-		role = "operator"
+		role = "admin" // the filter lets only administrators change keys
+	}
+	if kept.MatchString(p) {
+		refuse(w, http.StatusForbidden, "forbidden", "The firewall does not show this")
+		return
 	}
 	change := r.Method != http.MethodGet && r.Method != http.MethodHead
 	terms := false

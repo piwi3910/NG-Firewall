@@ -8464,6 +8464,12 @@ components:
           x-cli-key: name
           description: Other settings of Nexora that differ from what the firewall uses, as its screens call them
           items: { $ref: '#/components/schemas/DnsOption' }
+        hosted:
+          type: array
+          x-cli-name: hosted
+          x-cli-key: name
+          description: Zones that Nexora answers for, response policy zones, transfer keys and trust anchors. Its screens are the easy way to change them
+          items: { $ref: '#/components/schemas/DnsHosted' }
         acceptTerms:
           type: boolean
           x-cli-name: accept-terms
@@ -8501,6 +8507,23 @@ components:
       properties:
         name: { type: string, description: 'Name of the setting, such as resolver.cache_min_ttl' }
         value: { type: string, default: '', description: 'Its value. Several values have a space between them' }
+    DnsHosted:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: |
+            What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
+            key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
+        settings: { type: string, description: 'Its settings as JSON, with the names that the API of Nexora has for them' }
+        records:
+          type: array
+          x-cli-name: record
+          description: 'Records of a zone or view, such as "www.example.com. 300 A 192.0.2.1"'
+          items: { type: string }
+        file: { type: string, description: Zone file of a response policy zone }
+        secret: { type: string, format: password, description: 'Secret of a key, or of the key of a response policy zone' }
     DnsSuspicious:
       type: object
       description: Devices that hide data in DNS or try many random names, which no list knows

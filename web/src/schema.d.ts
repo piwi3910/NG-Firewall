@@ -8830,6 +8830,8 @@ export interface components {
             forwardZones?: components["schemas"]["DnsForwardZone"][];
             /** @description Other settings of Nexora that differ from what the firewall uses, as its screens call them */
             options?: components["schemas"]["DnsOption"][];
+            /** @description Zones that Nexora answers for, response policy zones, transfer keys and trust anchors. Its screens are the easy way to change them */
+            hosted?: components["schemas"]["DnsHosted"][];
             /** @description Accept the terms of lists that are only free for non-commercial use. Some categories need it */
             acceptTerms?: boolean;
         };
@@ -8871,6 +8873,24 @@ export interface components {
              * @default
              */
             value: string;
+        };
+        DnsHosted: {
+            /**
+             * @description What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
+             *     key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
+             */
+            name: string;
+            /** @description Its settings as JSON, with the names that the API of Nexora has for them */
+            settings?: string;
+            /** @description Records of a zone or view, such as "www.example.com. 300 A 192.0.2.1" */
+            records?: string[];
+            /** @description Zone file of a response policy zone */
+            file?: string;
+            /**
+             * Format: password
+             * @description Secret of a key, or of the key of a response policy zone
+             */
+            secret?: string;
         };
         /** @description Devices that hide data in DNS or try many random names, which no list knows */
         DnsSuspicious: {

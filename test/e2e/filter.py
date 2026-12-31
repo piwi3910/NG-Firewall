@@ -7,7 +7,10 @@ import base64, hashlib, http.server, ipaddress, json, os, socket, struct, sys, t
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 root = sys.argv[1]
-config = {"resolver": {}, "allowlist": [], "upstreams": [], "filter_lists": [], "filter_categories": [], "policy_groups": [], "rewrites": []}
+config = {"resolver": {}, "allowlist": [], "upstreams": [], "filter_lists": [], "filter_categories": [], "policy_groups": [], "rewrites": [],
+          "tsig_keys": [], "negative_trust_anchors": [], "rpz_zones": [], "catalog_zones": [], "zones": [], "odoh": {},
+          "trust_anchors": [{"zone": ".", "ds": "20326 8 2 E06D44B80B8F1D39A95C0B0D7C65D08458E880409BBC683457104237C7F8EC8D"},
+                            {"zone": ".", "ds": "38696 8 2 683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16"}]}
 names, revision, engines, log = {}, 1, [], []
 lock = threading.Lock()
 
@@ -56,7 +59,8 @@ class Api(http.server.BaseHTTPRequestHandler):
         if self.command != "GET" and who["role"] == "viewer":
             return self.answer(403, {"code": "forbidden", "message": "viewer"})
         with lock:
-            if (self.command, path) == ("GET", "/dns-config"):
+            if (self.command, path) == ("GET", "/dns-config?include_secrets=true"):
+                assert who["role"] == "admin"
                 return self.answer(200, {"digest": digest(), "version": 1, "config": config})
             if (self.command, path) == ("PUT", "/dns-config"):
                 if body["if_digest"] != digest():
@@ -73,6 +77,12 @@ class Api(http.server.BaseHTTPRequestHandler):
                 engines.append({"id": "1"})
                 open(f"{root}/engine/state/identity", "w").close()
                 return self.answer(201, {"token": "token"})
+            if (self.command, path) == ("POST", "/zones"):
+                config["zones"].append({"name": body["name"], "kind": body["kind"], "records": [f"{body['name']} 3600 NS {n}" for n in body["nameservers"]]})
+                return self.answer(201, {"id": body["name"]})
+            if self.command == "POST" and path.startswith("/zones/") and path.endswith("/records"):
+                next(z for z in config["zones"] if z["name"] == path.split("/")[2])["records"].append("{name} {ttl} {type} {data}".format(**body))
+                return self.answer(201, {"id": "1"})
             part = {"/resolver-settings": "resolver", "/resolution": "resolution", "/dnssec/settings": "dnssec", "/access-control": "access_control"}.get(path)
             if part:
                 if self.command == "PUT":
@@ -118,6 +128,10 @@ def ask(q, who, reply):
     if any(parents & l for l in lists) and not parents & set(config["allowlist"]):
         note("blocked", 0)
         return reply(q[:2] + b"\x81\x80" + q[4:6] + struct.pack(">3H", 1, 0, 0) + q[12:i + 5] + b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 60, 4) + bytes(4))
+    own = [r.split() for z in config["zones"] for r in z.get("records", [])]
+    for n, _, k, data in (r for r in own if r[0].rstrip(".") == ".".join(name) and r[2] == "A" and kind == 1):
+        note("allowed", 0)
+        return reply(q[:2] + b"\x85\x80" + q[4:6] + struct.pack(">3H", 1, 0, 0) + q[12:i + 5] + b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 60, 4) + socket.inet_aton(data))
     zones = [z for z in config.get("forward_zones", []) if z["domain"].rstrip(".") in parents]
     if zones or config["upstreams"]:
         to = max(zones, key=lambda z: len(z["domain"]))["addresses"][0] if zones else config["upstreams"][0]["address"]

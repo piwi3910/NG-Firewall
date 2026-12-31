@@ -318,7 +318,7 @@ const itself: Field[] = [
 
 // The screens of Nexora whose changes the configuration can hold. Its users, API tokens and engines
 // are the work of the firewall itself.
-const screens = "dashboard,query-log,resolution,filtering,filter-categories,policies,rewrites,dnssec,access-control,settings,audit,help";
+const screens = "dashboard,query-log,resolution,filtering,filter-categories,policies,rpz,rewrites,dnssec,zones,catalog-zones,access-control,settings,audit,help";
 
 /** One stop of a question on its way. */
 function Stop({ name, skipped, children }: { name: string; skipped?: boolean; children: ReactNode }) {

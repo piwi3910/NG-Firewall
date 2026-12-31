@@ -217,7 +217,7 @@ func TestScreens(t *testing.T) {
 		t.Error("the filter thinks it is", who())
 	}
 	do("GET", "/dns-filter/", true)
-	if who() != "kim operator" {
+	if who() != "kim admin" {
 		t.Error("the filter thinks it is", who())
 	}
 	for path, want := range map[string]int{
@@ -226,6 +226,20 @@ func TestScreens(t *testing.T) {
 	} {
 		if w := do("PUT", path, true); w.Code != want {
 			t.Error(path, w.Code, w.Body)
+		}
+	}
+	for path, want := range map[string]int{
+		"zones": 200, "dns-config": 403, "dns-config?include_secrets=true": 403, "users": 403, "users/1": 403, "api-tokens": 403, "join-tokens": 403, "%64ns-config": 400,
+	} {
+		if w := do("GET", "/dns-filter/api/v1/"+path, true); w.Code != want {
+			t.Error("reading", path, w.Code, w.Body)
+		}
+	}
+	for path, want := range map[string]int{
+		"zones": 200, "zones/1": 200, "zones/1/records": 200, "zones/1/dnssec/rollovers/ds-published": 200, "rpz-zones/order": 200, "tsig-keys/1": 200, "dnssec/trust-anchors": 200, "odoh": 200, "zonesx": 403, "engines/1": 403, "zones/1/engine-group": 403,
+	} {
+		if w := do("PATCH", "/dns-filter/api/v1/"+path, true); w.Code != want {
+			t.Error("changing", path, w.Code, w.Body)
 		}
 	}
 	if w := do("PUT", "/dns-filter/api/v1/allowlist", false); w.Code != 403 {

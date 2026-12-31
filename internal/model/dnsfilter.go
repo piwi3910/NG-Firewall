@@ -45,7 +45,7 @@ var DnsOptions = map[string]any{
 	"dnssec.validation": false, "dnssec.validate_forwarded": false, "dnssec.rfc5011": false,
 
 	// The rules of the firewall decide who may ask.
-	"access_control.allow_cidrs": []string{"0.0.0.0/0", "::/0"}, "access_control.authoritative_allow_cidrs": []string{},
+	"access_control.allow_cidrs": []string{"0.0.0.0/0", "::/0"}, "access_control.authoritative_allow_cidrs": []string{"0.0.0.0/0", "::/0"},
 }
 
 // DnsOptionValue reads the value of an option as Nexora wants it.
@@ -86,6 +86,46 @@ func DnsOptionValue(name, value string) (any, error) {
 		return json.RawMessage(value), nil
 	}
 	return value, nil
+}
+
+// DnsHostedKinds are what Nexora hosts, by the first part of the name in the
+// configuration, with how many parts the name has.
+var DnsHostedKinds = map[string]int{"zone": 2, "view": 3, "catalog": 2, "rpz": 2, "key": 2, "trust-anchor": 3, "no-validation": 2, "odoh": 1}
+
+func (v *checker) dnsHosted(f *api.DnsFilter, p func(...string) []string) {
+	seen := map[string]bool{}
+	for _, h := range Items(f.Hosted) {
+		name := strings.ToLower(h.Name)
+		if seen[name] {
+			v.add(p("hosted", h.Name), "%q is used twice", h.Name)
+		}
+		seen[name] = true
+	}
+	for _, h := range Items(f.Hosted) {
+		parts := strings.Split(h.Name, "/")
+		if DnsHostedKinds[parts[0]] != len(parts) || slices.Contains(parts, "") {
+			v.add(p("hosted", h.Name), "%q does not say what it is. Use a name such as zone/example.com", h.Name)
+			continue
+		}
+		if len(parts) > 1 && parts[0] != "trust-anchor" && !HostName(strings.ReplaceAll(parts[1], "_", "x")) {
+			v.add(p("hosted", h.Name), "%q is not a domain name", parts[1])
+		}
+		if parts[0] == "view" && !seen[strings.ToLower("zone/"+parts[1])] {
+			v.add(p("hosted", h.Name), "There is no zone %q", parts[1])
+		}
+		var settings map[string]json.RawMessage
+		if s := Str(h.Settings); s != "" && json.Unmarshal([]byte(s), &settings) != nil {
+			v.add(p("hosted", h.Name, "settings"), "Enter JSON, such as {\"kind\": \"primary\"}")
+		}
+		if strings.ContainsFunc(Str(h.File), func(r rune) bool { return unicode.IsControl(r) && !strings.ContainsRune("\t\r\n", r) }) {
+			v.add(p("hosted", h.Name, "file"), "The file has characters that do not belong in a zone file")
+		}
+		for _, r := range List(h.Records) {
+			if strings.HasPrefix(r, "$") || strings.ContainsAny(r, "\r\n") || len(strings.Fields(r)) < 4 {
+				v.add(p("hosted", h.Name, "records"), "%q is not a record, such as www.example.com. 300 A 192.0.2.1", r)
+			}
+		}
+	}
 }
 
 func (v *checker) dnsResolution(f *api.DnsFilter, p func(...string) []string) {
@@ -236,6 +276,7 @@ func (v *checker) dnsFilter() {
 	}
 
 	v.dnsResolution(f, p)
+	v.dnsHosted(f, p)
 
 	groups, networks := map[string]bool{}, map[netip.Prefix]string{}
 	for _, x := range Items(f.Groups) {

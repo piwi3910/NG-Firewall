@@ -29,6 +29,14 @@ type (
 		Categories    []category      `json:"filter_categories"`
 		Groups        []policyGroup   `json:"policy_groups"`
 		Rewrites      []rewriteRecord `json:"rewrites"`
+		// Nil if this version of Nexora does not have them.
+		Keys     *[]object `json:"tsig_keys,omitempty"`
+		Anchors  *[]object `json:"trust_anchors,omitempty"`
+		Negative *[]object `json:"negative_trust_anchors,omitempty"`
+		Rpz      *[]object `json:"rpz_zones,omitempty"`
+		Catalogs *[]object `json:"catalog_zones,omitempty"`
+		Zones    *[]object `json:"zones,omitempty"`
+		Odoh     object    `json:"odoh,omitempty"`
 	}
 	upstream struct {
 		Name     string `json:"name"`
@@ -308,6 +316,7 @@ func settings(f api.DnsFilter, own []string) document {
 		}
 		d.Rewrites = append(d.Rewrites, r)
 	}
+	host(&d, model.Items(f.Hosted))
 	return d
 }
 
@@ -500,6 +509,7 @@ func adopt(f api.DnsFilter, d document) api.DnsFilter {
 	f.Allow = optional(d.Allowlist, f.Allow, domain)
 	f.SafeSearch = fromSafeSearch(d.SafeSearch)
 	f = adoptResolution(f, d)
+	f.Hosted = adoptHosted(f.Hosted, d)
 
 	oldLists := model.Items(f.Lists)
 	at := index(f.Lists, func(x api.DnsList) string { return x.Name })

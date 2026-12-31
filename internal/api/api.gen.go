@@ -7529,6 +7529,9 @@ type DnsFilter struct {
 	// Groups Networks and devices with their own categories and lists in place of those for everyone
 	Groups *[]DnsGroup `json:"groups,omitempty"`
 
+	// Hosted Zones that Nexora answers for, response policy zones, transfer keys and trust anchors. Its screens are the easy way to change them
+	Hosted *[]DnsHosted `json:"hosted,omitempty"`
+
 	// Intercept Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS
 	Intercept *bool `json:"intercept,omitempty"`
 
@@ -7645,6 +7648,25 @@ type DnsHost struct {
 
 	// Name Host name, such as nas or nas.example.com, or *.example.com for every name below example.com
 	Name string `json:"name"`
+}
+
+// DnsHosted defines model for DnsHosted.
+type DnsHosted struct {
+	// File Zone file of a response policy zone
+	File *string `json:"file,omitempty"`
+
+	// Name What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
+	// key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
+	Name string `json:"name"`
+
+	// Records Records of a zone or view, such as "www.example.com. 300 A 192.0.2.1"
+	Records *[]string `json:"records,omitempty"`
+
+	// Secret Secret of a key, or of the key of a response policy zone
+	Secret *string `json:"secret,omitempty"`
+
+	// Settings Its settings as JSON, with the names that the API of Nexora has for them
+	Settings *string `json:"settings,omitempty"`
 }
 
 // DnsList defines model for DnsList.

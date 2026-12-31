@@ -21,6 +21,8 @@ func TestDnsFilterChecks(t *testing.T) {
 		Lists:      &[]api.DnsList{{Name: "My list", Kind: "block", Url: "https://example.com/a.txt"}},
 		Groups:     &[]api.DnsGroup{{Name: "Kids", Networks: &[]string{"192.168.1.0/28", "2001:db8::1"}, Categories: &[]string{"adult"}, Lists: &[]string{"My list"}}},
 		Rewrites:   &[]api.DnsRewrite{{Name: "nas", Domain: "*.nas.example", Type: "A", Value: "192.168.1.5", Group: model.Ptr("Kids")}},
+		Hosted: &[]api.DnsHosted{{Name: "zone/house.example", Settings: model.Ptr(`{"kind":"primary"}`), Records: &[]string{"house.example. 300 NS ns.house.example."}},
+			{Name: "view/house.example/inside"}, {Name: "trust-anchor/./20326"}, {Name: "key/_xfr.house"}, {Name: "rpz/a.rpz", File: model.Ptr("a CNAME .\n\tb CNAME .\n")}, {Name: "odoh"}},
 	}); got != "" {
 		t.Error(got)
 	}
@@ -34,6 +36,10 @@ func TestDnsFilterChecks(t *testing.T) {
 		"is not an address or a network": {Groups: &[]api.DnsGroup{{Name: "One", Networks: &[]string{"10.0.0.1/24"}}}},
 		"is off":                         {Groups: &[]api.DnsGroup{{Name: "One", Networks: &[]string{"10.0.0.1"}, Categories: &[]string{"games"}}}},
 		"is not an IPv4 address":         {Rewrites: &[]api.DnsRewrite{{Name: "a", Domain: "a.example", Type: "A", Value: "::1"}}},
+		"does not say what it is":        {Hosted: &[]api.DnsHosted{{Name: "house.example"}}},
+		"There is no zone":               {Hosted: &[]api.DnsHosted{{Name: "view/house.example/inside"}}},
+		"Enter JSON":                     {Hosted: &[]api.DnsHosted{{Name: "odoh", Settings: model.Ptr("[]")}}},
+		"is not a record":                {Hosted: &[]api.DnsHosted{{Name: "zone/a.example", Records: &[]string{"$INCLUDE /etc/passwd x y"}}}},
 		"There is no group named":        {Rewrites: &[]api.DnsRewrite{{Name: "a", Domain: "a.example", Type: "A", Value: "1.1.1.1", Group: model.Ptr("x")}}},
 	} {
 		if got := with(f); !strings.Contains(got, want) {

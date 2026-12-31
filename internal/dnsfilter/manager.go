@@ -85,6 +85,7 @@ type Manager struct {
 	work    sync.Mutex
 	refused string // settings that the filter did not take
 	retry   time.Time
+	early   time.Time // when to ask again for views that could not be served yet
 
 	mu        sync.Mutex
 	config    *api.DnsFilter // nothing while it is off
@@ -426,6 +427,9 @@ func (m *Manager) files() error {
 			return err
 		}
 	}
+	if err := m.secretKey(); err != nil {
+		return err
+	}
 	der, err := x509.MarshalPKIXPublicKey(m.key.Public())
 	if err != nil {
 		return err
@@ -436,6 +440,21 @@ func (m *Manager) files() error {
 		return nil
 	}
 	return store.Write(file, want, 0o644)
+}
+
+// secretKey makes the key with which the filter encrypts the secrets of its
+// zones.
+func (m *Manager) secretKey() error {
+	file := m.path("manager", "secret.key")
+	if _, err := os.Stat(file); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	key := make([]byte, 32)
+	_, _ = rand.Read(key)
+	if err := store.Write(file, []byte(base64.StdEncoding.EncodeToString(key)), 0o600); err != nil {
+		return err
+	}
+	return os.Chown(file, ManagerUser, ManagerUser)
 }
 
 var notInName = regexp.MustCompile(`[^A-Za-z0-9._@-]`)
@@ -511,7 +530,7 @@ type current struct {
 
 func (m *Manager) read(ctx context.Context) (current, error) {
 	var c current
-	err := m.call(ctx, http.MethodGet, "/dns-config", nil, &c)
+	err := m.call(ctx, http.MethodGet, "/dns-config?include_secrets=true", nil, &c)
 	return c, err
 }
 
@@ -587,6 +606,9 @@ func (m *Manager) sync(ctx context.Context, now current, user string, terms, scr
 	}
 	mine := hash(*f, *m.own.Load())
 	if last.Settings == mine && last.Digest == now.Digest {
+		if !m.early.IsZero() && time.Now().After(m.early) {
+			return m.push(ctx, *f, now)
+		}
 		m.mu.Lock()
 		m.settled = true
 		m.mu.Unlock()
@@ -604,7 +626,7 @@ func (m *Manager) sync(ctx context.Context, now current, user string, terms, scr
 			return errors.New("a change in the screens of the filter waits until the commit is confirmed")
 		case errors.As(err, &problems):
 			slog.Error("a change in the DNS filter is undone, because the configuration cannot have it", "error", err)
-			return errors.Join(undone{problems}, m.push(ctx, *f, now.Digest))
+			return errors.Join(undone{problems}, m.push(ctx, *f, now))
 		case !errors.Is(err, engine.ErrNoChanges):
 			return err
 		}
@@ -612,7 +634,7 @@ func (m *Manager) sync(ctx context.Context, now current, user string, terms, scr
 	if m.refused == mine+now.Digest && time.Now().Before(m.retry) {
 		return errors.New(m.problem())
 	}
-	return m.push(ctx, *f, now.Digest)
+	return m.push(ctx, *f, now)
 }
 
 func (m *Manager) problem() string {
@@ -622,15 +644,19 @@ func (m *Manager) problem() string {
 }
 
 // push gives the filter the settings of f, unless it changed after digest.
-func (m *Manager) push(ctx context.Context, f api.DnsFilter, digest string) error {
+func (m *Manager) push(ctx context.Context, f api.DnsFilter, now current) error {
 	var done struct {
 		Digest string `json:"digest"`
 	}
 	own := *m.own.Load()
 	sent := hash(f, own)
-	err := m.call(ctx, http.MethodPut, "/dns-config", map[string]any{"config": settings(f, own), "if_digest": digest, "acknowledge_license": model.Bool(f.AcceptTerms)}, &done)
+	config, digest := settings(f, own), now.Digest
+	if now.Config.Zones == nil { // an older Nexora, which would refuse them
+		config.Keys, config.Anchors, config.Negative, config.Rpz, config.Catalogs, config.Zones, config.Odoh = nil, nil, nil, nil, nil, nil, nil
+	}
+	err := m.call(ctx, http.MethodPut, "/dns-config", map[string]any{"config": config, "if_digest": digest, "acknowledge_license": model.Bool(f.AcceptTerms)}, &done)
 	var no *refusal
-	if errors.As(err, &no) && no.code == http.StatusUnprocessableEntity {
+	if errors.As(err, &no) && no.code < 500 && no.Code != "config_changed" && no.code != http.StatusUnauthorized {
 		m.refused, m.retry = sent+digest, time.Now().Add(again)
 		return fmt.Errorf("the filter does not take the settings: %w", err)
 	}
@@ -638,6 +664,14 @@ func (m *Manager) push(ctx context.Context, f api.DnsFilter, digest string) erro
 		return err
 	}
 	m.refused = ""
+	// A view of a zone cannot be served right after the filter started from
+	// nothing, so it is asked for again later.
+	m.early = time.Time{}
+	if wantsViews(f) {
+		if after, err := m.read(ctx); err == nil && staged(f, after.Config) {
+			m.early = time.Now().Add(time.Minute)
+		}
+	}
 	if err := m.remember(sent, done.Digest); err != nil {
 		return err
 	}
@@ -676,7 +710,7 @@ func (m *Manager) take(ctx context.Context, now current, user string, terms bool
 	if f == nil {
 		return nil
 	}
-	return m.push(ctx, *f, now.Digest)
+	return m.push(ctx, *f, now)
 }
 
 // undone is a change that the configuration cannot have.
