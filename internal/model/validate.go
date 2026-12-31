@@ -104,13 +104,13 @@ func (v *checker) add(path []string, format string, args ...any) {
 
 func at(p ...string) []string { return p }
 
-// keys checks that every entry of a collection has a unique, valid key.
 // madeIn are the parts in which this software makes entries of its own, see
 // Made. Checker.names refuses such names where a person gave them.
 var madeIn = []string{"addresses", "services", "policies", "sourceNat", "destinationNat", "policyRoutes", "publishedServices"}
 
 var madeRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*([/.][A-Za-z0-9_-]+)+$`)
 
+// keys checks that every entry of a collection has a unique, valid key.
 func keys[T any](v *checker, coll string, items []T, key func(T) string, re *regexp.Regexp, rule string) map[string]T {
 	seen := map[string]T{}
 	for _, it := range items {
