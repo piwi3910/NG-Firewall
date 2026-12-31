@@ -3,6 +3,7 @@ import { client, take, useDraft } from "../api";
 import type { Item } from "../form";
 import { Notice, PageHead, Panel, Tag } from "../ui";
 import { type Part, Section } from "./system";
+import { fixedObjects } from "../objects";
 
 const by = (kind: string) => (i: Item) => i.connection === kind;
 const any = (i: Item) => Boolean(i.connection);
@@ -30,7 +31,7 @@ const settings: Part = {
       show: by("usb"),
       help: "Try the other one when the UPS does not answer",
     },
-    { key: "server", label: "Address of that machine", placeholder: "192.168.1.5", show: by("network"), help: "It must share the UPS with NUT, which most NAS systems can" },
+    { key: "server", label: "Address of that machine", options: fixedObjects, placeholder: "192.168.1.5", show: by("network"), help: "It must share the UPS with NUT, which most NAS systems can" },
     { key: "name", label: "Name of the UPS there", placeholder: "ups", show: by("network") },
     { key: "username", label: "User name", show: by("network"), help: "Only if that machine asks for one" },
     { key: "password", label: "Password", type: "password", show: by("network") },

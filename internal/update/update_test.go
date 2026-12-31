@@ -224,6 +224,7 @@ func TestBrokenUnits(t *testing.T) {
 ngfw-proxy.service loaded activating auto-restart Proxy
 frr.service loaded failed failed FRRouting
 ngfw-platform.service loaded failed failed Kubernetes
+ngfw-cloudflared.service loaded activating auto-restart Cloudflare Tunnel
 apt-daily.service loaded failed failed Daily
 `)
 	if !slices.Equal(got, []string{"ngfw-proxy.service", "frr.service"}) {

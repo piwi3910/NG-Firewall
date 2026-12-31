@@ -470,7 +470,7 @@ func network(c *model.Config) string {
 	// The internet is where addresses are translated.
 	var to []string
 	for _, n := range c.SourceNat {
-		if !model.Bool(n.Disabled) && !slices.Contains(to, n.To) && slices.ContainsFunc(c.Zones, func(z api.Zone) bool { return z.Name == n.To }) {
+		if !model.Bool(n.Disabled) && !model.Bool(n.Keep) && !slices.Contains(to, n.To) && slices.ContainsFunc(c.Zones, func(z api.Zone) bool { return z.Name == n.To }) {
 			to = append(to, n.To)
 		}
 	}
@@ -480,7 +480,7 @@ func network(c *model.Config) string {
 			c.Policies = append(c.Policies, api.Policy{Name: rule, From: name, To: z, Action: api.PolicyActionAllow})
 		}
 		all := func(n api.SourceNat) bool {
-			return n.To == z && !model.Bool(n.Disabled) && model.Str(n.From) == "" && len(model.List(n.Sources))+len(model.List(n.Tags)) == 0
+			return n.To == z && !model.Bool(n.Disabled) && model.Str(n.From) == "" && !model.Bool(n.Keep) && len(model.List(n.Sources))+len(model.List(n.Destinations))+len(model.List(n.Services))+len(model.List(n.Tags)) == 0
 		}
 		if !slices.ContainsFunc(c.SourceNat, all) && !slices.ContainsFunc(c.SourceNat, func(n api.SourceNat) bool { return n.Name == rule }) {
 			c.SourceNat = append(c.SourceNat, api.SourceNat{Name: rule, From: model.Ptr(name), To: z})

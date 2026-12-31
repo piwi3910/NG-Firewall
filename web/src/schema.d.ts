@@ -394,6 +394,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/draft/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an entry of the draft another name, also everywhere it is used
+         * @description Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+         *     dynamic object holds while the firewall runs does not move to the new name.
+         */
+        post: operations["renameEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the draft uses an entry */
+        get: operations["getReferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config/draft/load": {
         parameters: {
             query?: never;
@@ -2237,6 +2275,19 @@ export interface components {
         DraftUpdate: {
             revision: number;
             config: components["schemas"]["Config"];
+        };
+        RenameRequest: {
+            revision: number;
+            /** @description Such as addresses or sdwan.sites */
+            collection: string;
+            from: string;
+            to: string;
+            /** @description Do it in this configuration for several firewalls */
+            shared?: string;
+        };
+        Reference: {
+            /** @description Property names and entry names, such as policies, guests, sources */
+            path: string[];
         };
         Change: {
             /** @enum {string} */
@@ -4123,11 +4174,11 @@ export interface components {
              *     a list, dynamic is filled through the API while the firewall runs, interface follows the
              *     networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
              *     networks behind a zone, device and user follow the addresses that devices, users and groups
-             *     have now, tag follows the routes with a tag
+             *     have now, tag follows the routes with a tag, country has the networks used in some countries
              * @default static
              * @enum {string}
              */
-            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface" | "zone" | "device" | "user" | "tag";
+            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface" | "zone" | "device" | "user" | "tag" | "country";
             /** @description Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names */
             values?: string[];
             /** @description Objects joined by a group */
@@ -4142,6 +4193,8 @@ export interface components {
             users?: string[];
             /** @description Tags for a tag object. It holds the networks of all routes with one of them */
             tags?: string[];
+            /** @description Countries for a country object, by their two letters, such as BE. IP Geolocation by DB-IP (https://db-ip.com), updated every month */
+            countries?: components["schemas"]["Country"][];
             /** @description For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes */
             hostPart?: string;
             /** @description Address of a feed. One host, network or range per line */
@@ -4169,6 +4222,11 @@ export interface components {
             /** @description Services joined by a group */
             members?: string[];
         };
+        /**
+         * @description Two letters of a country (ISO 3166)
+         * @enum {string}
+         */
+        Country: "AD" | "AE" | "AF" | "AG" | "AI" | "AL" | "AM" | "AO" | "AQ" | "AR" | "AS" | "AT" | "AU" | "AW" | "AX" | "AZ" | "BA" | "BB" | "BD" | "BE" | "BF" | "BG" | "BH" | "BI" | "BJ" | "BL" | "BM" | "BN" | "BO" | "BQ" | "BR" | "BS" | "BT" | "BV" | "BW" | "BY" | "BZ" | "CA" | "CC" | "CD" | "CF" | "CG" | "CH" | "CI" | "CK" | "CL" | "CM" | "CN" | "CO" | "CR" | "CU" | "CV" | "CW" | "CX" | "CY" | "CZ" | "DE" | "DJ" | "DK" | "DM" | "DO" | "DZ" | "EC" | "EE" | "EG" | "EH" | "ER" | "ES" | "ET" | "FI" | "FJ" | "FK" | "FM" | "FO" | "FR" | "GA" | "GB" | "GD" | "GE" | "GF" | "GG" | "GH" | "GI" | "GL" | "GM" | "GN" | "GP" | "GQ" | "GR" | "GS" | "GT" | "GU" | "GW" | "GY" | "HK" | "HM" | "HN" | "HR" | "HT" | "HU" | "ID" | "IE" | "IL" | "IM" | "IN" | "IO" | "IQ" | "IR" | "IS" | "IT" | "JE" | "JM" | "JO" | "JP" | "KE" | "KG" | "KH" | "KI" | "KM" | "KN" | "KP" | "KR" | "KW" | "KY" | "KZ" | "LA" | "LB" | "LC" | "LI" | "LK" | "LR" | "LS" | "LT" | "LU" | "LV" | "LY" | "MA" | "MC" | "MD" | "ME" | "MF" | "MG" | "MH" | "MK" | "ML" | "MM" | "MN" | "MO" | "MP" | "MQ" | "MR" | "MS" | "MT" | "MU" | "MV" | "MW" | "MX" | "MY" | "MZ" | "NA" | "NC" | "NE" | "NF" | "NG" | "NI" | "NL" | "NO" | "NP" | "NR" | "NU" | "NZ" | "OM" | "PA" | "PE" | "PF" | "PG" | "PH" | "PK" | "PL" | "PM" | "PN" | "PR" | "PS" | "PT" | "PW" | "PY" | "QA" | "RE" | "RO" | "RS" | "RU" | "RW" | "SA" | "SB" | "SC" | "SD" | "SE" | "SG" | "SH" | "SI" | "SJ" | "SK" | "SL" | "SM" | "SN" | "SO" | "SR" | "SS" | "ST" | "SV" | "SX" | "SY" | "SZ" | "TC" | "TD" | "TF" | "TG" | "TH" | "TJ" | "TK" | "TL" | "TM" | "TN" | "TO" | "TR" | "TT" | "TV" | "TW" | "TZ" | "UA" | "UG" | "UM" | "US" | "UY" | "UZ" | "VA" | "VC" | "VE" | "VG" | "VI" | "VN" | "VU" | "WF" | "WS" | "XK" | "YE" | "YT" | "ZA" | "ZM" | "ZW";
         /**
          * @description Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
          * @enum {string}
@@ -4275,8 +4333,14 @@ export interface components {
             to: string;
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
+            /** @description Address objects the traffic goes to, after a port forward. Empty means any */
+            destinations?: string[];
+            /** @description Service objects. Empty means any */
+            services?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
             tags?: string[];
+            /** @description Leave the sender as it is, as an exception to the rules below */
+            keep?: boolean;
             /** @description IPv4 or IPv6 address to use. Empty means the address of the outgoing port */
             address?: string;
             /** @description Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line */
@@ -4297,6 +4361,8 @@ export interface components {
              * @default
              */
             from: string;
+            /** @description Address objects of the senders. Empty means any */
+            sources?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
             tags?: string[];
             /** @description Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall */
@@ -4308,7 +4374,7 @@ export interface components {
              */
             protocol: "tcp" | "udp";
             /**
-             * @description Port or range the traffic is sent to
+             * @description Port or range the traffic is sent to, or the name of a service object with ports
              * @default
              */
             port: string;
@@ -6552,6 +6618,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    renameEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getReferences: {
+        parameters: {
+            query: {
+                /** @description Such as addresses or sdwan.sites */
+                collection: string;
+                name: string;
+                /** @description Look in this configuration for several firewalls instead */
+                shared?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings that name it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reference"][];
+                };
             };
             default: components["responses"]["Error"];
         };

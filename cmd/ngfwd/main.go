@@ -187,7 +187,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	s.Central, s.Cluster = cen, clu
 	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
-	ssh.Use(e.View, s.Auth(), s.Audit())
+	ssh.Use(e.Effective, s.Auth(), s.Audit())
 	decisions, err := traffic.Open(o.log)
 	if err != nil {
 		// A full or broken disk must not stop the firewall.
@@ -296,7 +296,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		go followTunnels(ctx, e, s.VPN)
 		go carriers.Run(ctx)
 	}
-	go s.Radius.Run(ctx, e.View, func(known []identity.Entry) { e.Identities().Set("radius", known) })
+	go s.Radius.Run(ctx, e.Effective, func(known []identity.Entry) { e.Identities().Set("radius", known) })
 	go certificates.Run(ctx)
 	go helper.Run(ctx)
 	go wan.Run(ctx)

@@ -6,6 +6,7 @@ import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { bytes, Button, Cell, duration, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
+import { fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
 const people = (c: Config) => [...c.groups, ...c.users].map((x) => ({ value: x.name }));
@@ -22,7 +23,7 @@ const settings: Field[] = [
 const serverFields: Field[] = [
   nameField,
   { ...descriptionField, help: "Users see this when they choose a server" },
-  { key: "address", label: "Address", help: "Host name or IP address" },
+  { key: "address", label: "Address", options: fixedObjects, help: "Host name or IP address" },
   { key: "port", label: "Port", type: "number", placeholder: "22" },
   { key: "users", label: "Who may use it", type: "list", only: true, options: people, help: "Users and groups. Empty means nobody" },
   { key: "login", label: "Account on the server", placeholder: "the name of the user" },

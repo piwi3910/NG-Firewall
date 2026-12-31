@@ -44,7 +44,7 @@ func interfaceNamed(c *model.Config, name string) *api.Interface {
 func internetZones(c model.Config) []string {
 	var out []string
 	for _, n := range c.SourceNat {
-		if !model.Bool(n.Disabled) && !slices.Contains(out, n.To) {
+		if !model.Bool(n.Disabled) && !model.Bool(n.Keep) && !slices.Contains(out, n.To) {
 			out = append(out, n.To)
 		}
 	}
@@ -310,7 +310,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 	}
 	for _, z := range net {
 		if !slices.ContainsFunc(c.SourceNat, func(n api.SourceNat) bool {
-			return !model.Bool(n.Disabled) && n.To == z && (model.Str(n.From) == "" || *n.From == name) && len(model.List(n.Sources))+len(model.List(n.Tags)) == 0 && model.Bool(n.Ipv6)
+			return !model.Bool(n.Disabled) && n.To == z && (model.Str(n.From) == "" || *n.From == name) && !model.Bool(n.Keep) && len(model.List(n.Sources))+len(model.List(n.Destinations))+len(model.List(n.Services))+len(model.List(n.Tags)) == 0 && model.Bool(n.Ipv6)
 		}) {
 			// The private IPv6 network of the tunnel needs it too.
 			n := api.SourceNat{From: &name, To: z, Ipv6: model.Ptr(true)}
@@ -394,8 +394,7 @@ func freePort(c model.Config) int {
 	for port := phonePort; port < 1<<16; port++ {
 		tunnel := slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return model.Int(model.Wireguard(i).ListenPort) == port })
 		forward := slices.ContainsFunc(c.DestinationNat, func(n api.DestinationNat) bool {
-			from, to, err := model.PortRange(n.Port)
-			return n.Protocol == api.DestinationNatProtocolUdp && err == nil && from <= port && port <= to
+			return n.Protocol == api.DestinationNatProtocolUdp && model.Forwards(c, n, port)
 		})
 		if !tunnel && !forward {
 			return port

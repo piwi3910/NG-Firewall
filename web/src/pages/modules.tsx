@@ -3,6 +3,7 @@ import { client, type ModuleState, take } from "../api";
 import { CollectionPage } from "../collection";
 import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
 const tones = { off: "plain", starting: "warn", running: "good", fault: "bad" } as const;
@@ -85,7 +86,7 @@ export function Containers() {
           options: (c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })),
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
-        { key: "address", label: "Address", placeholder: "192.168.50.10", help: "A free address in the network of the bridge" },
+        { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.10", help: "A free address in the network of the bridge" },
         { key: "hostPart", label: "End of IPv6 address", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
         {
           key: "environment",

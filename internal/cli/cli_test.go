@@ -246,3 +246,21 @@ func TestCommitGoesBack(t *testing.T) {
 		}
 	}
 }
+
+func TestNamedEntry(t *testing.T) {
+	for in, want := range map[string]string{
+		"address nas":          "addresses|nas|",
+		"address nas to store": "addresses|nas|to store",
+		"sdwan site branch":    "sdwan.sites|branch|",
+		"source-nat out":       "sourceNat|out|",
+		"address":              "",
+		"system hostname":      "",
+		"sdwan":                "",
+		"nothing x":            "",
+	} {
+		coll, name, rest, err := named(strings.Fields(in))
+		if got := coll + "|" + name + "|" + strings.Join(rest, " "); (want == "") != (err != nil) || err == nil && got != want {
+			t.Errorf("%s: %s, %v", in, got, err)
+		}
+	}
+}

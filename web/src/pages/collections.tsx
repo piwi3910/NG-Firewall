@@ -8,6 +8,7 @@ import { Cell, Panel, Table, Tag, when } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
+import { fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services" | "subnets") => (c: Config, item: Item) =>
@@ -158,16 +159,16 @@ export function Interfaces() {
         },
         { key: "mobile.roaming", label: "Also connect abroad (roaming)", type: "check", show: is("mobile"), help: "This can be expensive" },
         { key: "tunnel.evpn", label: "Connect many sites, which BGP finds (EVPN)", type: "check", show: is("vxlan"), help: "In a bridge, this stretches the network to all sites. In a VRF, it routes between the sites. Needs a BGP neighbor with EVPN" },
-        { key: "tunnel.remote", label: "Far end at the provider", placeholder: "aftr.example.net", show: is("dslite", "map-e"), help: "Name or IPv6 address of the AFTR or border relay. The IPv6 connection must work first" },
-        { key: "tunnel.remote", label: "Far end at the provider (border relay)", placeholder: "192.0.2.1", show: is("6rd") },
+        { key: "tunnel.remote", label: "Far end at the provider", options: fixedObjects, placeholder: "aftr.example.net", show: is("dslite", "map-e"), help: "Name or IPv6 address of the AFTR or border relay. The IPv6 connection must work first" },
+        { key: "tunnel.remote", label: "Far end at the provider (border relay)", options: fixedObjects, placeholder: "192.0.2.1", show: is("6rd") },
         { key: "tunnel.remote", label: "Network that stands for IPv4 (default mapping rule)", placeholder: "2001:db8:ffff::/64", show: is("map-t") },
         { key: "providerRule.ipv6Prefix", label: "IPv6 network of the provider's rule", placeholder: "2001:db8::/32", show: is("6rd", "map-e", "map-t") },
         { key: "providerRule.ipv4Prefix", label: "IPv4 network of the provider's rule", placeholder: "192.0.2.0/24", show: is("6rd", "map-e", "map-t"), help: "For 6rd the part that all customers have in common. It can be empty there" },
         { key: "providerRule.eaLength", label: "Length of the embedded address bits", type: "number", placeholder: "16", show: is("map-e", "map-t") },
         { key: "providerRule.psidOffset", label: "Offset of the port numbers", type: "number", placeholder: "6", show: is("map-e", "map-t") },
         { key: "providerRule.draftAddress", label: "Address as in the draft of the standard", type: "check", show: is("map-e", "map-t"), help: "Some providers in Japan need this" },
-        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: "Tunnels do not encrypt. Use a VPN across the internet" },
-        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.remote", label: "Address of the far end", options: fixedObjects, placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: "Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.local", label: "Address of this firewall", options: fixedObjects, show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
         { key: "tunnel.farEnds", label: "Far ends that may send", type: "list", only: true, options: names("addresses"), show: evpn, help: "Empty means the BGP neighbors with EVPN. Tunnels do not encrypt. Use a VPN across the internet" },
         { key: "tunnel.routeTarget", label: "Route target", placeholder: "Automatic", show: evpn, help: "Only when other routers use a fixed one, such as 65001:100" },
         { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
@@ -377,8 +378,13 @@ export function Policies() {
   );
 }
 
+const countryCodes =
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const countries = countryCodes.map((value) => ({ value, label: `${countryNames.of(value) ?? value} (${value})` })).sort((a, b) => a.label.localeCompare(b.label));
+
 /** Where an address object keeps what defines it, besides values. */
-const definedBy: Record<string, string> = { group: "members", zone: "zones", device: "devices", user: "users", tag: "tags" };
+const definedBy: Record<string, string> = { group: "members", zone: "zones", device: "devices", user: "users", tag: "tags", country: "countries" };
 
 export function Addresses() {
   const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
@@ -431,6 +437,7 @@ export function Addresses() {
             { value: "device", label: "Device: wherever it is now" },
             { value: "user", label: "User: the devices, sign-ins and VPN connections of people" },
             { value: "tag", label: "Tag: the networks of routes with it" },
+            { value: "country", label: "Country: networks used there" },
             { value: "dynamic", label: "Dynamic: filled through the API" },
           ],
         },
@@ -442,6 +449,7 @@ export function Addresses() {
         { key: "devices", label: "Devices", type: "list", only: true, options: (c) => (c.devices ?? []).map((d) => ({ value: d.name })), show: is("device") },
         { key: "users", label: "Users and groups", type: "list", only: true, options: (c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })), show: is("user") },
         { key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, show: is("tag"), help: "Static routes and routes from other routers" },
+        { key: "countries", label: "Countries", type: "list", only: true, options: () => countries, show: is("country"), help: "Where an address is used, which a VPN or a mobile network can hide. Updated every month" },
         { key: "hostPart", label: "Only the device with an IPv6 address that ends with", placeholder: "::10", show: is("interface"), help: "Empty means the whole IPv4 and IPv6 networks" },
         {
           key: "catalog",
@@ -454,7 +462,11 @@ export function Addresses() {
         { key: "url", label: "Address of the list", placeholder: "https://", help: "One host, network or range per line", show: (i) => i.type === "feed" && !i.catalog },
         { key: "refreshMinutes", label: "Update every (minutes)", type: "number", placeholder: "5 for DNS, 60 for a feed", show: is("dns", "feed") },
       ]}
-    />
+    >
+      <p className="mt-4 text-xs text-soft">
+        Countries: <a className="text-link" href="https://db-ip.com" target="_blank" rel="noreferrer">IP Geolocation by DB-IP</a>
+      </p>
+    </CollectionPage>
   );
 }
 
@@ -519,7 +531,7 @@ export const Nat = () => (
         fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
         columns={[
           nameColumn,
-          { head: "From", cell: (i) => <>{text("from")(i)}{tagWords(i)}</> },
+          { head: "From", cell: (i) => <>{text("from")(i)}{(i.sources as string[] | undefined)?.length ? <Words of={i.sources} /> : null}{tagWords(i)}</> },
           { head: "Arrives at", cell: (i) => `${i.address ?? "firewall"}, ${i.protocol} ${i.port}` },
           { head: "Goes to", cell: (i) => `${i.target}${i.targetPort ? `, port ${i.targetPort}` : ""}` },
         ]}
@@ -527,10 +539,11 @@ export const Nat = () => (
           nameField,
           descriptionField,
           { key: "from", label: "From zone", type: "choice", options: names("zones") },
-          { key: "address", label: "Arrives at address", placeholder: "Any address of the firewall" },
+          { key: "sources", label: "Only from", type: "list", only: true, options: names("addresses"), help: "Such as the countries that may connect. Empty means any address" },
+          { key: "address", label: "Arrives at address", options: fixedObjects, placeholder: "Any address of the firewall" },
           { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
-          { key: "port", label: "Port", placeholder: "443 or 8000-8100" },
-          { key: "target", label: "Inside address", placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
+          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: (c, i) => c.services.filter((s) => s.protocol === i.protocol && s.ports?.length).map((s) => ({ value: s.name })), help: "Or the name of a service with ports" },
+          { key: "target", label: "Inside address", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
           tagsField,
           disabledField,
@@ -551,7 +564,8 @@ export const Nat = () => (
           { head: "From", cell: text("from", "any") },
           { head: "To", cell: text("to") },
           { head: "Sources", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
-          { head: "New address", cell: (i) => (i.insidePrefix ? <span className="font-mono">{`${i.insidePrefix} becomes ${i.outsidePrefix ?? "?"}`}</span> : <>{text("address", "outgoing interface")(i)}{i.ipv6 ? " (IPv4 and IPv6)" : ""}</>) },
+          { head: "Destinations", cell: (i) => <><Words of={i.destinations} any="any" />{(i.services as string[] | undefined)?.length ? <Words of={i.services} /> : null}</> },
+          { head: "New address", cell: (i) => (i.keep ? "unchanged" : i.insidePrefix ? <span className="font-mono">{`${i.insidePrefix} becomes ${i.outsidePrefix ?? "?"}`}</span> : <>{text("address", "outgoing interface")(i)}{i.ipv6 ? " (IPv4 and IPv6)" : ""}</>) },
         ]}
         fields={[
           nameField,
@@ -559,11 +573,14 @@ export const Nat = () => (
           { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
           { key: "to", label: "To zone", type: "choice", options: names("zones") },
           { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
+          { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
+          { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service", show: (i) => !i.insidePrefix },
           { ...tagsField, show: (i) => !i.insidePrefix },
-          { key: "address", label: "New address", placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix },
-          { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
-          { key: "insidePrefix", label: "Or translate a whole network", placeholder: "fd00:1::/56", help: "Every device keeps an address of its own" },
-          { key: "outsidePrefix", label: "Into this network", placeholder: "2001:db8:1::/56", show: (i) => Boolean(i.insidePrefix), help: "Of the same size" },
+          { key: "keep", label: "Leave the sender as it is, as an exception to the rules below", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.ipv6 },
+          { key: "address", label: "New address", options: fixedObjects, placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },
+          { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.keep, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
+          { key: "insidePrefix", label: "Or translate a whole network", options: fixedObjects, placeholder: "fd00:1::/56", show: (i) => !i.keep, help: "Every device keeps an address of its own" },
+          { key: "outsidePrefix", label: "Into this network", options: fixedObjects, placeholder: "2001:db8:1::/56", show: (i) => Boolean(i.insidePrefix), help: "Of the same size" },
           disabledField,
         ]}
       />
@@ -592,12 +609,12 @@ export const Routes = () => (
     ]}
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the IPv4 internet, and ::/0 to the IPv6 internet" },
-      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
+      { key: "gateway", label: "Gateway", options: fixedObjects, placeholder: "192.168.1.2", show: (i) => !i.interface },
       { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions, help: "Routing protocols and address objects can ask for it" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
-      { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
+      { key: "backupGateway", label: "Backup gateway", options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}
   >
     <LiveRoutes />
@@ -637,7 +654,7 @@ export function Dhcp() {
           help: "Android devices cannot use assigned addresses, so choose Both if there are any",
         },
         { key: "leaseMinutes", label: "Lease time (minutes)", type: "number", placeholder: "720" },
-        { key: "dnsServers", label: "DNS servers", type: "list", help: "Empty means this firewall" },
+        { key: "dnsServers", label: "DNS servers", type: "list", options: fixedObjects, help: "Empty means this firewall" },
         {
           key: "reservations",
           label: "Reservations",
@@ -646,7 +663,7 @@ export function Dhcp() {
           fields: [
             { key: "name", label: "Name" },
             { key: "mac", label: "Hardware address" },
-            { key: "address", label: "Address" },
+            { key: "address", label: "Address", options: fixedObjects },
             { key: "hostPart", label: "End of IPv6 address" },
           ],
         },
@@ -690,7 +707,7 @@ export function Dhcp() {
         ]}
         fields={[
           { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
-          { key: "servers", label: "DHCP servers", type: "list", placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
+          { key: "servers", label: "DHCP servers", type: "list", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
         ]}
       />
     </CollectionPage>
