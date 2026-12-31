@@ -50,6 +50,7 @@ type module struct {
 var packages = []struct{ module, name, purpose string }{
 	{"platform", "ngfw-platform", "Runs the modules and your own containers"},
 	{"ips", "ngfw-ips", "Looks for attacks in the traffic of policies that ask for it"},
+	{"antivirus", "ngfw-antivirus", "Scans downloads for malware, for policies that ask for it"},
 	{"dns-filter", "ngfw-dns-filter", "Blocks unwanted names for the zones with dns access"},
 	{"ai-gateway", "ngfw-ai-gateway", "Gives programs in your network one address for AI services, with limits"},
 }
@@ -109,6 +110,9 @@ func needs(c model.Config) []string {
 	if len(model.IpsModes(c)) > 0 {
 		out = append(out, "ips")
 	}
+	if model.Scans(c) {
+		out = append(out, "antivirus")
+	}
 	if model.DnsFiltering(c) {
 		out = append(out, "dns-filter")
 	}
@@ -127,11 +131,13 @@ func (m *Manager) Prepare(c model.Config) error {
 	for _, n := range needs(c) {
 		if _, err := readModule(n); err != nil {
 			i := slices.IndexFunc(packages, func(p struct{ module, name, purpose string }) bool { return p.module == n })
-			path := map[string]string{"ips": "ips", "dns-filter": "dnsFilter", "ai-gateway": "aiGateway"}[n]
+			path := map[string]string{"ips": "ips", "antivirus": "antivirus", "dns-filter": "dnsFilter", "ai-gateway": "aiGateway"}[n]
 			if n == "platform" {
 				switch {
 				case len(model.IpsModes(c)) > 0:
 					path = "ips"
+				case model.Scans(c):
+					path = "antivirus"
 				case model.DnsFiltering(c):
 					path = "dnsFilter"
 				case slices.Contains(needs(c), "ai-gateway"):
@@ -258,6 +264,11 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 			return nil, err
 		}
 		images[n] = mod.Image
+	}
+	if model.Scans(c) {
+		if err := prepareAntivirus(); err != nil {
+			return nil, err
+		}
 	}
 	want := workloads(c, func(n string) string { return images[n] })
 	b, err := json.Marshal(want)
@@ -560,6 +571,13 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 			apps = append(apps, "ips-"+string(mode))
 		}
 		feature("ips", "Loading signatures", apps...)
+	}
+	if model.Scans(c) {
+		loading := "Loading signatures"
+		if !hasSignatures() {
+			loading = "Downloading the first signatures"
+		}
+		feature("antivirus", loading, antivirusApp)
 	}
 	if model.DnsFiltering(c) {
 		feature("dns-filter", "Loading settings", dnsEngine, dnsManager)

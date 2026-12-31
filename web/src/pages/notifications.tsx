@@ -22,6 +22,7 @@ const kinds: Option[] = Object.entries({
   monitor: "a monitor goes down or comes back",
   "sign-in": "repeated failed sign-ins",
   threat: "a device inside tries to reach a dangerous address",
+  malware: "a device downloads a file with malware",
   attack: "a device sends an attack, one from outside got through, or something touches a decoy",
   behaviour: "a device does something unusual for it, such as a new country or a scan",
   quarantine: "a device is cut off or released",

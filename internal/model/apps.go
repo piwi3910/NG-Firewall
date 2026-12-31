@@ -28,9 +28,13 @@ func OwnApps(c Config) []apps.App {
 // connection.
 func IdentifiesApps(c Config) bool {
 	return IdentifiesAll(c) || slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
-		return !Bool(p.Disabled) && p.To != Firewall && len(List(p.Apps)) > 0
+		return !Bool(p.Disabled) && p.To != Firewall && AsksFirst(p)
 	})
 }
+
+// AsksFirst reports whether p decides by the first data of a connection, which
+// tells its app and its website.
+func AsksFirst(p api.Policy) bool { return len(List(p.Apps)) > 0 || Str(p.WebFilter) != "" }
 
 var domainRE = regexp.MustCompile(`^(\*\.)?([a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 

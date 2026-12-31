@@ -48,6 +48,9 @@ func radius(r *Rendered, c model.Config, _ objects.Contents) {
 		// when they ask for a hardware address.
 		fmt.Fprintf(&clients, "client %s {\n\tipaddr = %s\n\tsecret = '%s'\n\tshortname = %s\n\trequire_message_authenticator = auto\n\tlimit_proxy_state = auto\n}\n", x.Name, n, *x.Secret, x.Name)
 	}
+	if model.WifiAccounts(c) {
+		fmt.Fprintf(&clients, "client this-firewall {\n\tipaddr = 127.0.0.1\n\tsecret = '%s'\n\tshortname = this-firewall\n\trequire_message_authenticator = yes\n}\n", ownWifiSecret)
+	}
 	var accounts, devices strings.Builder
 	for _, a := range model.NetworkAccounts(c) {
 		if model.Str(a.Password) != "" && model.MayConnect(c, a.Disabled, a.Expires, a.User) {

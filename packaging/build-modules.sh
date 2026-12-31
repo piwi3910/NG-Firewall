@@ -126,6 +126,21 @@ package ngfw-ips "ngfw-platform" "intrusion prevention for NG Firewall" <<'TEXT'
  they allow. It only runs while a policy uses it.
 TEXT
 
+# ---- malware scanner ----
+image antivirus ngfw-antivirus
+# Running them once also shows that no library is missing. Both want a
+# configuration, even for that.
+clamav=$(docker run --rm --platform "linux/$arch" ngfw-antivirus --config-file=/dev/null --version | sed -n 's/^ClamAV \([0-9.]*\).*/\1/p')
+[ -n "$clamav" ]
+docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/freshclam ngfw-antivirus --config-file=/dev/null --version
+tag=ngfw.local/antivirus:$clamav-$(content ngfw-antivirus)
+docker tag ngfw-antivirus "$tag"
+module ngfw-antivirus antivirus "$clamav" "$tag"
+package ngfw-antivirus "ngfw-platform" "malware scanner for NG Firewall" <<'TEXT'
+ ClamAV in a container, for policies that scan downloads. It only runs while a
+ policy uses it, and downloads its signatures then.
+TEXT
+
 # ---- DNS filter ----
 filter() { # stage more...
 	docker build --platform "linux/$arch" -f packaging/modules/dnsfilter/Dockerfile --target "$1" "${@:2}" packaging/modules

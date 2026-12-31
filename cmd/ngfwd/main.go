@@ -47,6 +47,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/linetest"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -68,6 +69,8 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
+	"github.com/piwi3910/NG-Firewall/internal/wifi"
 )
 
 var version = "development"
@@ -98,6 +101,7 @@ func main() {
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
 	failover := flag.Bool("cluster", false, "run the failover service of a cluster instead")
 	tunnels := flag.Bool("tunnels", false, "with -services=false, manage VPN tunnels all the same")
+	lists := flag.String("websites", websites.Source, "address of the lists of websites, with %s for the category")
 	rulesOnly := flag.Bool("rules-only", false, "load the firewall rules and exit")
 	check := flag.Bool("check", false, "say whether this version understands the configuration, and exit")
 	ports := flag.String("ports", "", "comma-separated network ports for the first configuration, instead of all")
@@ -135,7 +139,7 @@ func main() {
 		}
 		return c
 	}
-	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
+	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *lists, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
 	if err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
@@ -143,8 +147,8 @@ func main() {
 }
 
 type options struct {
-	state, run, log, listen, web string
-	rulesOnly                    bool
+	state, run, log, listen, web, lists string
+	rulesOnly                           bool
 }
 
 func run(o options, sys *system.System, first func() model.Config) error {
@@ -178,6 +182,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
+	scanner := malware.NewEngine(sys.Root + render.AntivirusSocket)
+	mods.Ready["antivirus"] = scanner.Ready
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	tele.Version = version
@@ -203,6 +209,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	filter.Report = isolated.Asked
 	trap := decoy.New(isolated.Caught)
 	names := &classify.Names{}
+	sites := websites.New(sys.Root+websites.Dir, o.lists)
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
 	words := server.NewKeywords()
@@ -211,7 +218,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		sys.Restarting = server.CountUntilRestart(usage)
 	}
 	var err error
-	e, err = engine.Open(o.state, sys, first, usage, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
+	e, err = engine.Open(o.state, sys, first, usage, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
 	if err != nil {
 		return err
 	}
@@ -270,6 +277,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
 	s.Hardware = hardware.New(sys.Services)
+	e.Lacks = func(c model.Config) []api.Problem {
+		// Without services, ports need not be real. The cards that are there still count.
+		return append(s.Hardware.Lacks(c), wifi.Lacks(c, sys.Services)...)
+	}
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
 	s.Usage = usage
@@ -299,6 +310,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
 	s.Lines.Active = clu.Active
 	decisions.App = names.Name
+	s.Websites = sites
+	decisions.Website = func(policy, host string) (string, string) {
+		for _, p := range e.Effective().Policies {
+			if p.Name == policy {
+				return model.Str(p.WebFilter), sites.Why(model.Str(p.WebFilter), host)
+			}
+		}
+		return "", ""
+	}
 	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
@@ -315,6 +335,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
+	s.Scanner, decisions.Malware = scanner, malware.Alert()
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
@@ -418,6 +439,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	go s.Controllers.Run(ctx)
 	go signatures.Run(ctx)
+	go sites.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go decryption.ServeTrust(ctx)
 	go web.Run(ctx, decisions.Web)

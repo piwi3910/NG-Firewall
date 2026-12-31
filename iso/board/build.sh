@@ -81,7 +81,7 @@ system() {
 	printf '127.0.0.1 localhost\n127.0.1.1 ngfw.home.arpa ngfw\n::1 localhost ip6-localhost ip6-loopback\n' >"$root/etc/hosts"
 
 	mkdir "$root/opt/ngfw-packages"
-	cp build/{ngfw,ngfw-platform,ngfw-ips,ngfw-dns-filter,ngfw-ai-gateway}_"${version}"_arm64.deb "$root/opt/ngfw-packages/"
+	cp build/{ngfw,ngfw-platform,ngfw-ips,ngfw-antivirus,ngfw-dns-filter,ngfw-ai-gateway}_"${version}"_arm64.deb "$root/opt/ngfw-packages/"
 	in_system apt-get update -q
 	in_system sh -c "apt-get install -y -q --no-install-recommends /opt/ngfw-packages/*.deb"
 	rm -r "$root/opt/ngfw-packages"

@@ -9,6 +9,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/wifi"
 )
 
 // Ports returns the physical network ports of the machine, in name order.
@@ -46,12 +47,14 @@ func FirstConfig(ports []string) model.Config {
 	access := []api.ZoneAccess{api.ZoneAccessHttps, api.ZoneAccessSsh, api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp}
 	inside := api.Zone{Name: "inside", Interfaces: []string{}, Access: &access}
 	outside := api.Zone{Name: "outside", Interfaces: []string{}}
-	for i, p := range ports {
+	// Wi-Fi needs a name and a password first, so its cards are neither side.
+	cables := slices.DeleteFunc(slices.Clone(ports), wifi.IsCard)
+	for i, p := range cables {
 		port := api.Interface{Name: p, Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeNone}
 		switch {
 		case i == 0:
 			port.Mode = api.InterfaceModeDhcp
-			if len(ports) > 1 {
+			if len(cables) > 1 {
 				// Most providers with IPv6 give a /56 or let us have less.
 				port.RequestPrefix = model.Ptr(56)
 				outside.Interfaces = append(outside.Interfaces, p)
@@ -61,11 +64,16 @@ func FirstConfig(ports []string) model.Config {
 		case i == 1:
 			port.Mode = api.InterfaceModeStatic
 			port.Addresses = &[]string{"192.168.1.1/24"}
-			port.PrefixFrom = model.Ptr(ports[0])
+			port.PrefixFrom = model.Ptr(cables[0])
 			inside.Interfaces = append(inside.Interfaces, p)
 			c.Dhcp = []api.DhcpServer{{Interface: p, Start: "192.168.1.100", End: "192.168.1.249"}}
 		}
 		c.Interfaces = append(c.Interfaces, port)
+	}
+	for _, p := range ports {
+		if !slices.Contains(cables, p) {
+			c.Interfaces = append(c.Interfaces, api.Interface{Name: p, Type: api.InterfaceTypeWifi, Mode: api.InterfaceModeNone})
+		}
 	}
 	c.Zones = []api.Zone{outside, inside}
 	c.Policies = []api.Policy{{Name: "inside-to-internet", From: "inside", To: "outside", Action: api.PolicyActionAllow}}

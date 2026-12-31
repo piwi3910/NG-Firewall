@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, base64, datetime, http.client, json, os, platform, re, shutil, signal, socket, ssl, subprocess, sys, tarfile, threading, time, zoneinfo
+import argparse, base64, datetime, http.client, json, os, platform, re, resource, shutil, signal, socket, ssl, subprocess, sys, tarfile, threading, time, zoneinfo
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso", nargs="?")
@@ -52,7 +52,10 @@ def qemu(*extra, wan=True, drives=("disk.qcow2",)):
            "-serial", "chardev:ser", *extra]
     if kvm:
         cmd.append("-enable-kvm")
-    qemu.vm = subprocess.Popen(cmd)
+    # Its network needs a file for each connection of the firewall. Without one
+    # left it refuses new connections.
+    most = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
+    qemu.vm = subprocess.Popen(cmd, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE, (most, most)))
     return qemu.vm
 
 
@@ -242,7 +245,7 @@ def modules(con, token):
     start = time.time()
     try:
         # An emulated processor needs up to 45 minutes to compile the signatures.
-        wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420 if SLOW == 1 else 900)
+        wait("the modules", lambda: {m["state"] for n, m in state().items() if n != "antivirus"} == {"running"}, 420 if SLOW == 1 else 900)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
         wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)
@@ -318,6 +321,8 @@ def modules(con, token):
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
 
+    scanner(con, token, state)
+
     # Switch it on again, broken. That must not keep anybody from changing the
     # configuration. The checks after the restart use this too.
     code, out = con.run("chmod -x /usr/lib/ngfw/platform/k3s")
@@ -327,6 +332,66 @@ def modules(con, token):
     change(token, on_again)
     change(token, lambda c: c["zones"].append({"name": "after-fault"}))
     wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
+
+
+def scanner(con, token, state):
+    """The malware scanner starts and scans. It has the machine for itself,
+    because its signatures need much memory."""
+    def on(c):
+        c["antivirus"] = {"enabled": True}
+        next(p for p in c["policies"] if p["action"] == "allow")["antivirus"] = "block"
+    def off(c):
+        c["antivirus"] = None
+        for p in c["policies"]: p["antivirus"] = None
+    kubectl = "/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml -n ngfw-system "
+    said = lambda container: con.run(kubectl + f"logs deploy/antivirus -c {container} --tail=60")[1]
+    wait("the module to be off", lambda: state()["antivirus"]["state"] == "off", 60)
+    # Notes when the internet is away, for the firewall and for this machine.
+    line = """while :; do echo "$(date +%T)" "$(ip route show default | head -1)" $(for a in 1.1.1.1 104.17.196.15 140.82.121.4; do e=$(timeout 4 bash -c "</dev/tcp/$a/443" 2>&1) && echo $a yes || echo $a no "(${e##*: })"; done) $EXTRA; sleep 5; done"""
+    con.run(f"systemd-run --collect --expand-environment=no --unit=line-test sh -c '{line.replace("$EXTRA", "")} >/run/line-test'")
+    with open(W("line-test"), "w") as f:
+        # The virtual machine has one socket here for each of its connections.
+        beside = subprocess.Popen(["sh", "-c", line.replace("$EXTRA", f"sockets $(ls /proc/{qemu.vm.pid}/fd | wc -l)")], stdout=f, start_new_session=True)
+    change(token, on)
+    start = time.time()
+    status = lambda: api("GET", "/status/antivirus", token=token)
+    # The servers with the signatures refuse networks that ask too often, and
+    # GitHub's machines share theirs. Then the scanner has to go on asking.
+    # Nothing else is an excuse, such as a name that is not found.
+    refused = lambda: re.search(r"no signatures yet", out := said("first-signatures")) and re.search(r"\b(403|429)\b|cool-down|rate limit", out)
+    def network():
+        """What the firewall has open to the internet, and why connections failed."""
+        mine = subprocess.run(["sh", "-c", f"grep files /proc/{qemu.vm.pid}/limits; ls /proc/{qemu.vm.pid}/fd | wc -l; ss -Htunap | grep pid={qemu.vm.pid}, | awk '{{print $1, $2, $6}}' | sort | uniq -c | sort -rn | head -20"], capture_output=True, text=True).stdout
+        return f"sockets of the virtual machine:\n{mine}connections of the firewall:\n" + con.run("conntrack -L 2>/dev/null | sed -E 's/^([a-z0-9]+).*( src=[^ ]+ dst=[^ ]+)( sport=[0-9]+)?( dport=[0-9]+)?.* src=.*/\\1\\2\\4/' | sort | uniq -c | sort -rn | head -20; cat /proc/net/snmp | grep -E '^(Tcp|Icmp|Udp):'; ss -s")[1]
+    try:
+        wait("the malware scanner", lambda: status()["ready"] or time.sleep(9) or refused(), 600)
+        if not status()["ready"]:
+            print("the malware scanner has no signatures, because their server refused:", said("first-signatures"), flush=True)
+            assert state()["antivirus"]["state"] == "starting", state()
+        else:
+            s = status()
+            print(f"malware scanner ready in {time.time() - start:.0f} seconds: {s}", flush=True)
+            assert s["signatures"], s
+            wait("the module", lambda: state()["antivirus"]["state"] == "running", 60)
+            time.sleep(20)
+            print(f"antivirus: {state()['antivirus'].get('memoryBytes', 0) / 1e6:.0f} MB", flush=True)
+        assert con.run("systemctl is-active ngfw-decrypt")[0] == 0, "nothing gives files to the scanner"
+        print(network(), flush=True)
+    except (RuntimeError, AssertionError):
+        print(network(), flush=True)
+        print(state(), status(), said("first-signatures"), said("scanner"), flush=True)
+        print(con.run(kubectl + "get pods; " + kubectl + "describe pods | tail -12")[1], flush=True)
+        with open(W("line-test")) as f:
+            print("internet of this machine:", f.read(), sep="\n", flush=True)
+        print("internet of the firewall:", con.run("cat /run/line-test; ip rule; ip route get 1.1.1.1; free -m")[1], sep="\n", flush=True)
+        # Whether the firewall finds names at all.
+        print(con.run("cat /etc/resolv.conf; getent ahosts database.clamav.net; systemctl status ngfw-own-dns ngfw-unbound ngfw-dnsmasq --no-pager -n 5; timeout 5 openssl s_client -brief -connect 9.9.9.9:853 </dev/null 2>&1 | head -5")[1], flush=True)
+        raise
+    finally:
+        os.killpg(beside.pid, signal.SIGTERM)
+        con.run("systemctl stop line-test")
+    change(token, off)
+    wait("the end of the malware scanner", lambda: con.run("pgrep -af 'k3s|containerd|/pause|[c]lamd|[f]reshclam|[f]irst-signatures|ngfw-decrypt'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
 
 
 def acceleration(con, token):
@@ -376,7 +441,25 @@ def backup(con, token):
         next(i for i in c["interfaces"] if i["type"] == "ethernet")["lldp"] = True
     code, out = con.run("pgrep 'upsd|usbhid-ups|ModemManager|nut-'")
     assert code != 0, "runs without a need: " + out
-    change(token, on)
+    # Neither is there, so new settings for them are refused. A backup of another machine keeps them.
+    before = api("GET", "/config/draft", token=token)
+    ours = before["config"]
+    on(ours)
+    d = api("PUT", "/config/draft", {"revision": before["revision"], "config": ours}, token)
+    assert {tuple(p["path"]) for p in d["problems"]} == {("ups", "connection"), ("interfaces", "wwan0")}, d["problems"]
+    try:
+        api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0}, token)
+        raise AssertionError("a UPS that is not there was accepted")
+    except RuntimeError as e:
+        assert "409" in str(e) or "422" in str(e) or "400" in str(e), e
+    can = {c["name"]: c["available"] for c in api("GET", "/status/capabilities", token=token)["capabilities"]}
+    assert not can["ups"] and not can["mobile"] and can["modules"], can
+    api("DELETE", "/config/draft", token=token)
+    text = api("POST", "/config/backup", {}, token)["text"]
+    text += "\nups {\n    connection usb;\n}\ninterface wwan0 {\n    type mobile;\n    mode none;\n    mobile {\n        on-demand true;\n    }\n}\n"
+    d = api("PUT", "/config/draft/file", {"text": text}, token)
+    assert not d["problems"] and len(d["missing"]) == 2, d
+    api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0}, token)
     try:
         for cmd in ("systemctl is-active ngfw-ups ModemManager", "journalctl -b -u ngfw-ups-driver | grep -i 'no matching HID UPS found'", "ss -Hltn sport = :3493 | grep 127.0.0.1"):
             wait(cmd, lambda: con.run(cmd)[0] == 0, 60)
@@ -1086,6 +1169,9 @@ def main():
     sh("ip", "link", "del", "ngfwlan", check=False)
     sh("ip", "tuntap", "add", "ngfwlan", "mode", "tap")
     sh("ip", "addr", "add", "192.168.1.2/24", "dev", "ngfwlan")
+    # The firewall announces itself as the way out for IPv6. Through it, what it
+    # sends to the internet would come back to it for ever.
+    sh("sysctl", "-qw", "net.ipv6.conf.ngfwlan.accept_ra_defrtr=0")
     sh("ip", "link", "set", "ngfwlan", "up")
     # What the tests ping on the other side of the firewall.
     sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")

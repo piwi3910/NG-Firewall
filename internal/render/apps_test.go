@@ -69,14 +69,19 @@ func TestApps(t *testing.T) {
 	if off := Render(c, nil); strings.Contains(off.Ruleset(nil), "app_") || off.Files[AppsFile].Content != "" {
 		t.Error("something is left when no policy names an app")
 	}
+	loads(t, rules, all)
+}
+
+// loads tries whether the kernel would take rules.
+func loads(t *testing.T, rules ...string) {
+	t.Helper()
 	if os.Getuid() != 0 {
 		t.Skip("nft needs root to check rules")
 	}
-	queue := regexp.MustCompile(`queue flags bypass to (symhash mod [0-9]+ offset )?[0-9]+`) // not every kernel has it
-	for _, r := range []string{rules, all} {
-		r = queue.ReplaceAllString(r, "accept")
+	queue := regexp.MustCompile(`queue (flags bypass )?to (symhash mod [0-9]+ offset )?[0-9]+`) // not every kernel has it
+	for _, r := range rules {
 		cmd := exec.Command("nft", "-c", "-f", "-")
-		cmd.Stdin = strings.NewReader(r)
+		cmd.Stdin = strings.NewReader(queue.ReplaceAllString(r, "accept"))
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Errorf("%s\n%v", out, err)
 		}

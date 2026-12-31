@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 func tcp4(fromClient bool, seq uint32, data string) []byte {
@@ -49,5 +50,39 @@ func TestJudge(t *testing.T) {
 	c.judge(true, 0, tcp4(true, 1, "SSH-2.0-x"), now.Add(2*forget))
 	if len(c.flows) != 0 {
 		t.Error("remembers a connection that went silent")
+	}
+}
+
+func TestJudgeSite(t *testing.T) {
+	c := New(apps.New(nil))
+	c.Judges.Use([]websites.Filter{{Name: "other", OnlyAllowed: true, Allow: []string{"x.org"}}, {Name: "kids", Block: []string{"netflix.com"}}})
+	const other = 0x01000000 | 0x00001000
+	now, netflix := time.Now(), Number(c.catalog, "netflix")
+	ask := func(host string, filter uint32) uint32 {
+		b := tcp4(true, 1, "GET / HTTP/1.1\r\nHost: "+host+"\r\n\r\n")
+		c.judge(true, 0, b, now)
+		v, m := c.judgeSite(other|filter, b)
+		if v != repeat {
+			t.Errorf("%s: verdict %d", host, v)
+		}
+		return m
+	}
+	if m := ask("www.netflix.com", 2); m != other|netflix|Blocked {
+		t.Errorf("blocked site: %x", m)
+	}
+	if m := ask("example.com", 2); m != other|Number(c.catalog, "web")|Passed {
+		t.Errorf("other site: %x", m)
+	}
+	if m := ask("example.com", 1); m&Blocked == 0 {
+		t.Errorf("site that is not allowed: %x", m)
+	}
+	if m := ask("x.org", 7); m&Blocked == 0 {
+		t.Errorf("filter that is not known yet: %x", m)
+	}
+	if v, m := c.judgeSite(2, tcp4(true, 1, "")); v != repeat || m != Number(c.catalog, apps.Unknown)|Passed {
+		t.Errorf("connection that nobody saw: %d %x", v, m)
+	}
+	if len(c.sites) != 0 {
+		t.Error("remembers finished connections")
 	}
 }

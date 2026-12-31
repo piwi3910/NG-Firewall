@@ -54,7 +54,7 @@ func (c *chooser) candidates(m ctmark.Marks) []int {
 
 // app finds the app from the first data of a client. With wait it reads on
 // until that is clear, and returns all that was read.
-func (c *chooser) app(client io.Reader, first []byte, port uint16, wait bool) (string, []byte) {
+func (c *chooser) app(client io.Reader, first []byte, port uint16, wait bool) (apps.Result, []byte) {
 	f := c.catalog.NewFlow(apps.TCP, port)
 	r, ok := f.Add(true, 0, first)
 	for !ok && wait {
@@ -69,9 +69,9 @@ func (c *chooser) app(client io.Reader, first []byte, port uint16, wait bool) (s
 		}
 	}
 	if !ok {
-		return apps.Unknown, first
+		return apps.Result{App: apps.Unknown}, first
 	}
-	return r.App, first
+	return r, first
 }
 
 // choose returns the first policy that is about app or about all of them.

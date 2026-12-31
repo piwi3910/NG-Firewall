@@ -98,6 +98,8 @@ func (r Record) id() string {
 		return "connection-end"
 	case api.LogKindThreat:
 		return "threat-blocked"
+	case api.LogKindMalware:
+		return "malware-found"
 	case api.LogKindIps, api.LogKindWeb:
 		if s := r.get("signature_id"); s != "" {
 			return string(r.Kind) + "-" + s
@@ -138,6 +140,8 @@ func (r Record) title() string {
 		return "Connection ended"
 	case api.LogKindThreat:
 		return "Traffic with a listed address blocked"
+	case api.LogKindMalware:
+		return "Malware in a download"
 	case api.LogKindIps:
 		if s := r.get("signature"); s != "" {
 			return s
@@ -309,6 +313,7 @@ func cef(r Record, from origin) string {
 		p.put("request", path)
 		p.skip("request")
 	}
+	p.take(r, "url", "request")
 	p.skip("text")
 	p.put("msg", r.message())
 	for i, c := range [][2]string{{"policy", "Policy"}, {"in_zone", "Source zone"}, {"out_zone", "Destination zone"}, {"app", "App"}, {"category", "Category"}, {"keyword", "Keyword"}} {
@@ -414,7 +419,7 @@ func splunk(r Record, from origin) string {
 	}
 	p.skip("action", "ok", "severity", "began", "text")
 	switch r.Kind {
-	case api.LogKindIps, api.LogKindWeb, api.LogKindThreat:
+	case api.LogKindIps, api.LogKindWeb, api.LogKindThreat, api.LogKindMalware:
 		p.put("severity", splunkSeverity(r))
 		p.put("ids_type", "network")
 		if r.get("signature") == "" {

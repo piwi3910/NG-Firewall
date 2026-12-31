@@ -222,6 +222,18 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	e.App = optional(app)
 	l.follow(e, c)
 	switch w[0] {
+	case render.WebsitePrefix:
+		// The classifier tells the name at about the same time.
+		time.AfterFunc(hostDelay, func() {
+			host := l.host(c)
+			e.ServerName = optional(host)
+			if l.Website != nil {
+				filter, reason := l.Website(policy, host)
+				e.WebFilter, e.Category = optional(filter), optional(reason)
+			}
+			l.Add(e)
+		})
+		return
 	case "I":
 		return
 	case "d": // at the decrypting proxy, and not listed

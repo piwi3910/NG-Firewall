@@ -87,6 +87,14 @@ export const status = {
         equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
     ];
   },
+  "/status/capabilities": () => ({
+    missing: [],
+    capabilities: [
+      ["mobile", "Internet over 4G or 5G", ["wwan0"]], ["ups", "Battery backup (UPS) on a USB cable", ["Example UPS 750"]], ["gps", "Time from a GPS receiver", ["/dev/ttyACM0"]],
+      ["pulse", "Time from a pulse each second (PPS)", [], "No device with a pulse was found"], ["clock", "Time from a hardware clock (PTP)", ["/dev/ptp0"]],
+      ["mirror", "Everything on two drives", ["nvme0n1", "sda"]], ["early-drop", "Network cards that drop blocked senders themselves", ["eth0", "eth1"]], ["modules", "Modules and containers", []], ["wifi", "Wi-Fi", ["wlan0"]],
+    ].map(([name, title, found, reason]) => ({ name, title, found, available: !reason, reason })),
+  }),
   "/status/hardware": () => ({
     time: ago(0), problems: [],
     machine: { vendor: "Example", product: "Firewall Box 4", serial: "EX-20417", board: "EB-4", firmware: "1.12", firmwareDate: "03/14/2026", kernel: "6.12.57+deb13-amd64", secureBoot: true, virtual: false },
@@ -162,6 +170,17 @@ export const status = {
     { name: "eth0", mac: "02:00:00:00:00:01", up: true, speedMbps: 1000, addresses: ["198.51.100.10/24"], rxBytes: 842e9, txBytes: 96e9 },
     { name: "eth1", mac: "02:00:00:00:00:02", up: true, speedMbps: 1000, addresses: ["192.168.1.1/24", "2001:db8:10::1/64"], rxBytes: 98e9, txBytes: 851e9 },
     { name: "eth2", mac: "02:00:00:00:00:03", up: false, addresses: [], rxBytes: 0, txBytes: 0 },
+  ],
+  "/status/wifi": [
+    {
+      name: "wlan0", driver: "mt7921e", device: "14c3:0616", active: true, state: "sending", country: "BE", roles: ["client", "access-point"], maxNetworks: 1, together: "any-channel", fourAddress: false, band: "5", channel: 36, width: 80,
+      bands: [
+        { band: "2.4", width: 40, accessPoint: true, channels: Array.from({ length: 13 }, (_, i) => ({ number: i + 1, accessPoint: true })) },
+        { band: "5", width: 160, accessPoint: true, channels: [36, 40, 44, 48, 52, 56, 60, 64].map((n) => ({ number: n, accessPoint: n < 50, radar: n > 50 })) },
+        { band: "6", width: 160, accessPoint: false, channels: [1, 5, 9, 13].map((n) => ({ number: n, accessPoint: false })) },
+      ],
+      networks: [{ interface: "wlan0", ssid: "Home", devices: [{ mac: "02:00:00:00:00:44", signalDbm: -52, receiveMbps: 961, sendMbps: 1081, connectedSeconds: 8100 }] }],
+    },
   ],
   "/status/policies": () => [
     { name: "inside-to-internet", matches: 48210, total: 2914873, last: ago(0), since: ago(40 * day) },
@@ -317,7 +336,23 @@ export const status = {
       peers: [],
     },
   ],
+  "/web-filter/categories": () => {
+    const list = (name, title, description, domains) => ({ name, title, description, used: !!domains, ...(domains ? { domains, updated: ago(180) } : {}) });
+    return {
+      credit: "IPFire Domain Blocklist by the IPFire project. Free to use under CC BY-SA 4.0",
+      terms: "https://www.ipfire.org/dbl",
+      categories: [
+        list("porn", "Adult", "Pornography and other sexual content", 306314),
+        list("violence", "Violence", "Extreme violence and gore", 295),
+        list("gambling", "Gambling", "Casinos, betting and lotteries", 150020),
+        list("social", "Social networks", "Such as Facebook, Instagram and TikTok"),
+        list("malware", "Malware", "Websites that spread harmful software or control it", 194876),
+        list("phishing", "Phishing", "Fake websites that steal passwords", 454564),
+      ],
+    };
+  },
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
+  "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
     { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },
@@ -351,6 +386,7 @@ export const status = {
   "/status/modules": [
     { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
+    { name: "antivirus", description: "Scans downloads for malware, for policies that ask for it", state: "running", version: "1.4.3" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
     { name: "ai-gateway", description: "One address for AI services, with limits for each person and device", state: "running", version: "0.1.0" },
   ],

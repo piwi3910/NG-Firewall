@@ -41,9 +41,11 @@ const (
 // Monitor remembers the last look at the machine.
 type Monitor struct {
 	root    string // before all paths, for tests
-	units   bool   // ask the drives and load drivers for sensors
+	units   bool   // ask the drives, load drivers for sensors, and judge what the machine can do
 	publish func(kind, name, text string)
 	module  func(port string) (*module, error)
+	largest func() (map[string]int, error)
+	drop    func() (map[int]bool, error)
 
 	mu      sync.Mutex
 	asked   time.Time
@@ -65,7 +67,7 @@ type fixed struct {
 
 // New makes a monitor. Without units it starts nothing on the system.
 func New(units bool) *Monitor {
-	return &Monitor{units: units, publish: events.Publish, module: readModule, turned: map[string]bool{}, modules: map[string]*module{}, watch: watcher{}}
+	return &Monitor{units: units, publish: events.Publish, module: readModule, largest: largest, drop: droppers, turned: map[string]bool{}, modules: map[string]*module{}, watch: watcher{}}
 }
 
 // Run looks at the machine until ctx ends.

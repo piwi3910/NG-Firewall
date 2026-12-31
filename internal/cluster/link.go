@@ -694,7 +694,7 @@ func (m *Manager) Join(ctx context.Context, user, text string) error {
 	model.Modernize(&in.Config)
 	m.applying.Lock()
 	defer m.applying.Unlock()
-	_, err = m.engine.Change(ctx, user, "Joined the cluster", 0, func(c *model.Config) error {
+	_, err = m.engine.Take(ctx, user, "Joined the cluster", 0, func(c *model.Config) error {
 		*c = model.Clone(in.Config)
 		return nil
 	})

@@ -26,7 +26,7 @@ Choose the format of the log server:
 
     ```
     fw# set telemetry log-server splunk host splunk.example.com port 6514 protocol tls format splunk
-    fw# set telemetry log-server splunk kind policy kind ips kind threat kind web kind system kind audit kind connection
+    fw# set telemetry log-server splunk kind policy kind ips kind threat kind malware kind web kind system kind audit kind connection
     fw# commit
     fw> show telemetry
     ```
@@ -134,6 +134,7 @@ Rules in a SIEM look for these. They stay the same in later versions. CEF, LEEF,
 | `ips-2010935` | Intrusion prevention found something. The number is that of the signature |
 | `web-942100` | The web application firewall found something. The number is that of the rule |
 | `threat-blocked` | Threat blocking stopped traffic with a listed address |
+| `malware-found` | A download has malware. `signature` or the rule name says which |
 | `audit-sign-in`, `audit-sign-in-failed`, `audit-sign-out` | Somebody signed in or out, or tried to |
 | `audit-action` | An administrator did something. The message says what, with the changes of a commit |
 | `system-firewall-offline`, and so on | A system event. What follows is the kind of event |

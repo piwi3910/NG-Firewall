@@ -78,7 +78,7 @@ func (m *Manager) Event(e api.Event) {
 	switch {
 	case kind == api.LogKindSystem, kind == api.LogKindThreat:
 		r.Severity = notice
-	case kind == api.LogKindIps, kind == api.LogKindWeb:
+	case kind == api.LogKindIps, kind == api.LogKindWeb, kind == api.LogKindMalware:
 		r.Severity = notice
 		switch text(e.Severity) {
 		case string(api.IpsSeverityCritical):
@@ -106,11 +106,13 @@ func (m *Manager) Event(e api.Event) {
 	r.add("category", model.Str(e.Category))
 	r.add("service", model.Str(e.Service))
 	r.add("host", model.Str(e.ServerName))
+	r.add("url", model.Str(e.Url))
 	r.add("request", model.Str(e.Request))
 	r.add("reference", model.Str(e.Reference))
 	r.add("list", model.Str(e.List))
 	r.add("listed", text(e.Listed))
 	r.add("keyword", model.Str(e.Keyword))
+	r.add("web_filter", model.Str(e.WebFilter))
 	r.add("device", model.Str(e.DeviceName))
 	r.add("user", model.Str(e.User))
 	r.add("country", model.Str(e.Country))

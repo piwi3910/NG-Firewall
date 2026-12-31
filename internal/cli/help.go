@@ -38,6 +38,9 @@ var operational = []command{
 		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
 		leaf("mobile", "4G and 5G connections"),
+		{word: "wifi", help: "Wi-Fi cards, what they can do and who is connected", next: []command{
+			{word: "networks", help: "Look for networks in the neighborhood with a card", args: wifiArg},
+		}},
 		leaf("ups", "State of the battery backup"),
 		{word: "time", help: "The clock, the sources it follows and who asks for the time", next: []command{
 			leaf("devices", "Serial ports, pulses and clocks that a time source can use"),
@@ -72,12 +75,14 @@ var operational = []command{
 			leaf("connection", "Every connection of the last while, also those that no policy logs. Needs reporting"),
 			leaf("ips", "Only alerts of intrusion prevention"),
 			leaf("policy", "Only decisions of policies"),
+			leaf("malware", "Only malware in downloads"),
 			leaf("threat", "Only what threat blocking stopped"),
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
+		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
@@ -103,6 +108,7 @@ var operational = []command{
 			leaf("drives", "Health, wear and speed of the drives, and free space"),
 			leaf("ports", "Network cards, their packets and errors, and modules in them"),
 		}},
+		leaf("capabilities", "What the hardware can do, and settings that lack it"),
 		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
@@ -472,7 +478,9 @@ func (c *CLI) valueOptions(n *schema.Node) []Option {
 	if len(n.Enum) > 0 {
 		var out []Option
 		for _, e := range n.Enum {
-			out = append(out, Option{e, ""})
+			if c.possible(n, e) {
+				out = append(out, Option{e, ""})
+			}
 		}
 		return out
 	}

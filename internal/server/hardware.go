@@ -14,6 +14,15 @@ func (s *Server) GetHardware(context.Context, api.GetHardwareRequestObject) (api
 	return api.GetHardware200JSONResponse(s.Hardware.Status()), nil
 }
 
+// GetCapabilities tells what the hardware can do, and which settings lack it.
+func (s *Server) GetCapabilities(context.Context, api.GetCapabilitiesRequestObject) (api.GetCapabilitiesResponseObject, error) {
+	out := api.GetCapabilities200JSONResponse{Capabilities: s.Hardware.Capabilities(), Missing: s.engine.Missing()}
+	if out.Missing == nil {
+		out.Missing = []api.Problem{}
+	}
+	return out, nil
+}
+
 func (s *Server) GetHardwareHistory(_ context.Context, r api.GetHardwareHistoryRequestObject) (api.GetHardwareHistoryResponseObject, error) {
 	g := s.Past.Read(rangeOf(r.Params.Range), time.Now())
 	out := api.GetHardwareHistory200JSONResponse{From: g.From, StepSeconds: int(g.Step.Seconds()), Series: []api.HardwareSeries{}}

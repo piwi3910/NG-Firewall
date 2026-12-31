@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
+import { client, type Config, take, useDraft, useEdit, useHardware, useRights } from "../api";
 import { Feature, turn } from "../feature";
 import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
@@ -79,6 +79,7 @@ function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut
 export function Threats() {
   const draft = useDraft();
   const edit = useEdit();
+  const { can } = useHardware();
   const { operate } = useRights();
   const feeds = useFeeds();
   const live = useQuery({ queryKey: ["threats"], queryFn: () => take(client.GET("/status/threats")), refetchInterval: 10000, enabled: onFirewall });
@@ -180,7 +181,7 @@ export function Threats() {
         </Table>
       </Panel>
       <div className="mt-6">
-        <Section part={{ key: "threatBlocking", title: "Settings", fields: settings }} config={config} />
+        <Section part={{ key: "threatBlocking", title: "Settings", fields: settings.filter((f) => f.key !== "earlyDrop" || can("early-drop") || t?.earlyDrop) }} config={config} />
       </div>
     </>
   );

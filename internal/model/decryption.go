@@ -23,7 +23,8 @@ const (
 	// connection between the two halves of the proxy. The visitor's connection
 	// has the real one.
 	DecryptPortInside = 28013
-	lastOwnPort       = 28019
+	// 28015 to 28018 are in ScanPortsOpen and ScanPortsPlain.
+	lastOwnPort = 28019
 )
 
 // Tls returns what p asks for with encrypted connections, or nothing.
@@ -41,7 +42,7 @@ func Tls(p api.Policy) api.PolicyTls {
 // point in opening them when nothing looks inside.
 func PolicyTls(c Config, p api.Policy) api.PolicyTls {
 	t := Tls(p)
-	if c.Decryption == nil || !Bool(c.Decryption.Enabled) || Bool(p.Disabled) || t != api.PolicyTlsCheck && PolicyIps(c, p) == "" {
+	if c.Decryption == nil || !Bool(c.Decryption.Enabled) || Bool(p.Disabled) || t != api.PolicyTlsCheck && PolicyIps(c, p) == "" && (t != api.PolicyTlsOpen || PolicyScan(c, p) == "") {
 		return ""
 	}
 	return t
@@ -54,15 +55,16 @@ func PolicyDecrypts(c Config, p api.Policy) bool {
 }
 
 // PolicyIntercepts reports whether the proxy answers in place of servers
-// elsewhere, to open or check connections of p, or some of them.
+// elsewhere, to open or check connections of p, or some of them, or to
+// scan what they bring.
 func PolicyIntercepts(c Config, p api.Policy) bool {
 	t := PolicyTls(c, p)
-	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck || PolicyRewrites(c, p)
+	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck || PolicyScan(c, p) != "" || PolicyRewrites(c, p)
 }
 
 // Decrypts reports whether any policy needs the proxy.
 func Decrypts(c Config) bool {
-	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) })
+	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) || PolicyScan(c, p) != "" })
 }
 
 // maxDecryptLabels is how many labels the kernel has for a connection.
@@ -86,7 +88,7 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	if !again {
 		ps = ps[:last]
 	}
-	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return len(List(p.Apps)) > 0 || PolicyRewrites(c, p) })
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return AsksFirst(p) || PolicyRewrites(c, p) })
 }
 
 // DecryptServersWalk returns the policies that decide which connections between
@@ -137,11 +139,7 @@ func DecryptPorts(c Config) []string {
 }
 
 func (v *checker) decryption() {
-	vrfOf := VrfOf(v.c)
-	inVrf := map[string]bool{}
-	for _, z := range v.c.Zones {
-		inVrf[z.Name] = slices.ContainsFunc(z.Interfaces, func(i string) bool { return vrfOf[i] != "" })
-	}
+	inVrf := v.zonesInVrf()
 	byApp := map[[2]string]string{} // an earlier policy that names apps
 	for _, p := range v.c.Policies {
 		pair, t := [2]string{p.From, p.To}, Tls(p)
@@ -169,11 +167,15 @@ func (v *checker) decryption() {
 			v.add(where, "Zones with interfaces in a VRF cannot be decrypted yet")
 		case t == api.PolicyTlsOwnServers && len(List(p.Apps)) > 0:
 			v.add(where, "A policy for your own servers cannot name apps")
+		case t == api.PolicyTlsOwnServers && Str(p.WebFilter) != "":
+			v.add(at("policies", p.Name, "webFilter"), "A policy for your own servers cannot have a web filter")
 		case t == api.PolicyTlsOwnServers && !Bool(p.Disabled) && before != "":
 			v.add(where, "Move this policy before %s, which names apps", before)
 		case t == api.PolicyTlsOwnServers && p.From == p.To:
 			v.add(where, "Your servers must be in another zone than those who connect")
-		case t != api.PolicyTlsCheck && p.Ips == nil:
+		case t == api.PolicyTlsOpen && p.Ips == nil && p.Antivirus == nil:
+			v.add(where, "Also choose detect or block for intrusion prevention (ips) or malware scanning (antivirus), because nothing else reads what is decrypted")
+		case t == api.PolicyTlsOwnServers && p.Ips == nil:
 			v.add(where, "Also choose detect or block for intrusion prevention, because nothing else reads what is decrypted")
 		}
 	}
@@ -197,16 +199,31 @@ func (v *checker) decryption() {
 		known[a.Name] = a
 	}
 	refs(v, known, "address object", List(d.ExceptAddresses), at("decryption", "exceptAddresses"))
-	var ports [][2]int
-	for _, p := range List(d.Ports) {
+	v.portRanges(List(d.Ports), at("decryption", "ports"))
+}
+
+// zonesInVrf says which zones have an interface in a VRF.
+func (v *checker) zonesInVrf() map[string]bool {
+	vrfOf := VrfOf(v.c)
+	out := map[string]bool{}
+	for _, z := range v.c.Zones {
+		out[z.Name] = slices.ContainsFunc(z.Interfaces, func(i string) bool { return vrfOf[i] != "" })
+	}
+	return out
+}
+
+// portRanges reads ports that may not overlap.
+func (v *checker) portRanges(list, where []string) (ports [][2]int) {
+	for _, p := range list {
 		from, to, err := PortRange(p)
 		if err != nil {
-			v.add(at("decryption", "ports"), "%v", err)
+			v.add(where, "%v", err)
 			continue
 		}
 		if slices.ContainsFunc(ports, func(o [2]int) bool { return from <= o[1] && o[0] <= to }) {
-			v.add(at("decryption", "ports"), "Port %s is listed twice", p)
+			v.add(where, "Port %s is listed twice", p)
 		}
 		ports = append(ports, [2]int{from, to})
 	}
+	return ports
 }

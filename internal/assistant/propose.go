@@ -18,7 +18,7 @@ import (
 // in it, and neither is a part that somebody adds later without thinking of
 // the assistant.
 var changeable = []string{
-	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "ruleSets", "standards", "serverPools", "networkTranslations", "timeRanges",
+	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "ruleSets", "standards", "serverPools", "networkTranslations", "timeRanges", "webFilters",
 	"routes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "timeSources", "mdns", "igmpProxy", "nat64",
 	"shaping", "ips", "apps", "subnets", "allocations",
 }
@@ -160,6 +160,9 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if was != nil && was.Ips != nil && is != nil && (is.Ips == nil || *was.Ips == api.IpsModeBlock && *is.Ips != api.IpsModeBlock) {
 				add("Policy %s no longer stops attacks, or no longer looks for them.", name)
 			}
+			if was != nil && was.Antivirus != nil && is != nil && (is.Antivirus == nil || *was.Antivirus == api.AntivirusModeBlock && *is.Antivirus != api.AntivirusModeBlock) {
+				add("Policy %s no longer stops malware in downloads, or no longer looks for it.", name)
+			}
 			if is != nil && opens(*is) && (was == nil || !opens(*was)) {
 				add("Policy %s opens encrypted connections. Check whose, and that they may be read.", name)
 			}
@@ -180,6 +183,8 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Server pool %s changes for every policy that sends traffic to it.", name)
 		case "networkTranslations":
 			add("Networks are translated in another way, so their devices can be reached at other addresses.")
+		case "webFilters":
+			add("Policies allow other websites, where they use %s.", name)
 		case "timeRanges":
 			add("Policies hold at other times, where they use %s.", name)
 		case "addresses":

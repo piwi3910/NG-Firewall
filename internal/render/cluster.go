@@ -192,7 +192,7 @@ func carrierOf(all map[string]api.Interface, name string) string {
 	for range all {
 		i := all[name]
 		switch i.Type {
-		case api.InterfaceTypeEthernet, api.InterfaceTypeBridge, api.InterfaceTypeBond:
+		case api.InterfaceTypeEthernet, api.InterfaceTypeWifi, api.InterfaceTypeBridge, api.InterfaceTypeBond:
 			return name
 		case api.InterfaceTypeVlan, api.InterfaceTypePppoe:
 			name = model.Str(i.Parent)

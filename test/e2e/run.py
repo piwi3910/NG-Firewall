@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, contextlib, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time, types
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -193,7 +193,7 @@ def start_branch():
 
 def start(fast):
     return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root", "-listen", ":443",
-                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "wan0,lan0"], "fw", "ngfwd")
+                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-websites", "http://127.0.0.1:8096/%s.txt", "-ports", "wan0,lan0"], "fw", "ngfwd")
 
 
 def configure(c):
@@ -1281,7 +1281,7 @@ def cluster_features(talk, power, both, everything, ps):
         sh("ip link set wg0 up", m)  # what networkd does, also with the lookup rules
         like_networkd(m, "x0")
         ps.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root-{m}/etc/ngfw/generated/apps.json"], m, f"apps-{m}"))
-        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", m, check=False).stdout.splitlines()) == 2, "the classifier")
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", m, check=False).stdout.splitlines()) == 3, "the classifier")
     sh("ip link add wgn type wireguard", "net"); sh("ip addr add 10.8.0.2/24 dev wgn", "net")
     sh(f"echo {private['net']} >{tmp}/wgn.key; ip netns exec net wg set wgn private-key {tmp}/wgn.key peer {public['m']} endpoint 192.0.2.2:51821 allowed-ips 10.8.0.0/24,192.168.60.0/24")
     sh("ip link set wgn up", "net"); sh("ip route add 192.168.60.0/24 dev wgn", "net")
@@ -1598,7 +1598,7 @@ def drop_tunnel(c, name):
 
 def t_assistant():
     "a fix from the assistant changes traffic only after somebody applies it"
-    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "decryption", "telemetry", "central", "events", "dynamic-dns"]
+    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "antivirus", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
         [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
          *[("show_status", {"topic": t}) for t in topics],
@@ -2689,6 +2689,108 @@ print(dict(collections.Counter(concurrent.futures.ThreadPoolExecutor(30).map(one
             commit(undo)
 
 
+def t_antivirus():
+    "malware in downloads is stopped, plain and encrypted, in chosen policies only, and the log says where it came from"
+    d, seven, eight = tempfile.mkdtemp(dir=tmp), "198.51.100.7", "198.51.100.8"
+    # Every scanner takes this for malware. In two parts, so none takes this file for it.
+    bad = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+    import gzip, hashlib, io, zipfile
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f: f.writestr("eicar.com", bad)
+    noise = os.urandom(5 << 20)
+    os.makedirs(d + "/files")
+    for name, data in {"good": b"good", "bad": bad, "bad.zip": z.getvalue(), "large": noise, "large-bad": noise + b"TEST-LARGE-MALWARE"}.items():
+        open(f"{d}/files/{name}", "wb").write(data)
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    real, ours = f"{d}/real.pem", f"{d}/ours.pem"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=site.test -addext subjectAltName=DNS:site.test -keyout {d}/site.key -out {real}")
+    web = ("import http.server,socket,ssl,sys,functools\nclass S(http.server.ThreadingHTTPServer): address_family=socket.AF_INET6\n"
+           "class H(http.server.SimpleHTTPRequestHandler): protocol_version='HTTP/1.1'\n"
+           f"s=S(('::',int(sys.argv[1])),functools.partial(H,directory='{d}/files'))\n"
+           f"if sys.argv[1]=='443':\n c=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain('{real}','{d}/site.key'); s.socket=c.wrap_socket(s.socket,server_side=True,do_handshake_on_connect=False)\ns.serve_forever()\n")
+    mine = [spawn([sys.executable, "-c", web, p], "wan", f"files-{p}") for p in ("8081", "443")]
+    wait(lambda: reaches("fw", seven, 8081) and reaches("fw", seven, 443), "the web servers", 30)
+    def f(c):
+        c["antivirus"] = {"enabled": True, "ports": ["80", "8081"]}
+        c["decryption"] = {"enabled": True}
+        c["addresses"].append({"name": "eight", "type": "static", "values": [eight]})
+        c["policies"][:0] = [{"name": "plain", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow"},
+                             {"name": "scan", "from": "inside", "to": "outside", "action": "allow", "tls": "open", "antivirus": "block", "webFilter": "kids", "log": True}]
+        c["webFilters"] = [{"name": "kids", "block": ["casino.example"]}]
+    def get(name, a=seven, tls=False, more=""):
+        """The status, and what arrived."""
+        at = f"[{a}]" if ":" in a else a
+        where = f"--cacert {ours} --resolve site.test:443:{at} https://site.test" if tls else f"http://{at}:8081"
+        path = f"{d}/got"
+        if os.path.exists(path): os.remove(path)
+        r = sh(f"curl -s -m 30 {more} -o {path} -w '%{{http_code}}' {where}/{name}", "lan", check=False)
+        got = open(path, "rb").read() if os.path.exists(path) else b""
+        return (int(r.stdout) if r.returncode == 0 else -r.returncode), got
+    log = lambda: api("GET", "/events?kind=malware")
+    try:
+        commit(f)
+        os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+        # Our own signatures instead of the real ones, which are large.
+        os.makedirs(f"{d}/db"); os.makedirs(f"{d}/tmp"); os.makedirs(f"{tmp}/root/run/ngfw-antivirus", exist_ok=True)
+        open(f"{d}/db/test.hdb", "w").write(f"{hashlib.md5(bad).hexdigest()}:{len(bad)}:Test.Eicar\n")
+        open(f"{d}/db/test.ndb", "w").write(f"Test.Large:0:*:{b'TEST-LARGE-MALWARE'.hex()}\n")
+        os.chmod(d, 0o755)
+        settings = f"{tmp}/root/etc/ngfw/generated"
+        for name in ("clamd.conf", "decrypt.json"):
+            text = open(f"{settings}/{name}").read()
+            assert "/run/ngfw-antivirus/scan.sock" in text
+            open(f"{d}/{name}", "w").write(text.replace("/run/ngfw-antivirus", f"{tmp}/root/run/ngfw-antivirus").replace("/var/lib/ngfw-platform/antivirus", f"{d}/db").replace("TemporaryDirectory /tmp", f"TemporaryDirectory {d}/tmp"))
+        mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/ngfw-decrypt", "-config", f"{d}/decrypt.json",
+                           "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+        proxy = mine[-1]
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {ours} http://ngfw/api/v1/decryption/authority/pem")
+        assert (got := get("bad")) == (200, bad), ("without the scanner, files pass", got)
+        assert not (s := api("GET", "/status/antivirus"))["ready"] and s["failed"] == 1, s
+        scanner = spawn(["clamd", "--config-file", f"{d}/clamd.conf"], "fw", "clamd")
+        mine.append(scanner)
+        wait(lambda: api("GET", "/status/antivirus")["ready"], "the scanner", 60)
+        wait(lambda: get("good") == (200, b"good") and api("GET", "/status/antivirus")["scanned"], "a file that was scanned", 40)
+
+        for tls in (False, True):
+            assert get("good", tls=tls) == (200, b"good")
+            assert get("large", tls=tls) == (200, noise)
+            for name, what in (("bad", b"Test.Eicar"), ("bad.zip", b"Test.Eicar")):
+                code, got = get(name, tls=tls)
+                assert code == 403 and what in got and bad not in got, (name, code, got[:300])
+            code, got = get("large-bad", tls=tls)
+            assert code < 0 and len(got) < len(noise), (code, len(got))
+            assert get("large-bad", tls=tls, more="-r 5000000-")[0] == 403, "the rest of a stopped file"
+        assert get("bad", "2001:db8:1::1")[0] == 403, "IPv6"
+        # The web filter of the policy still counts where the proxy takes plain connections.
+        assert get("good", more="-H 'Host: www.casino.example'")[0] < 0, "a blocked website passes"
+        e = wait(lambda: next(iter(api("GET", "/events?kind=policy&search=server:www.casino.example")), None), "the entry about the website")
+        assert (e["policy"], e["action"]) == ("scan", "deny") and "web filter" in e["decryptionReason"], e
+        assert get("bad", eight) == (200, bad), "another policy was scanned"
+        e = wait(lambda: next((e for e in log() if e["url"] == "https://site.test/bad"), None), "the log entry")
+        assert (e["policy"], e["action"], e["source"], e["destination"], e["destinationPort"], e["signature"], e.get("in"), e.get("out")) == \
+            ("scan", "block", "192.168.1.10", seven, 443, "Test.Eicar.UNOFFICIAL", "lan0", "wan0"), e
+        s = api("GET", "/status/antivirus")
+        assert s["found"] == s["stopped"] >= 9, s
+        assert not any(reaches(ns, a, p, timeout=1) for ns, a in (("lan", "192.168.1.1"), ("wan", "203.0.113.2")) for p in (28015, 28018)), "the proxy is open to everyone"
+
+        # Only writing it down.
+        commit(lambda c: next(p for p in c["policies"] if p["name"] == "scan").update(antivirus="detect", tls=None, webFilter=None))
+        assert get("bad.zip")[1] == z.getvalue()
+        assert wait(lambda: log()[0]["action"] == "alert", "the alert")
+        assert sh(f"curl -s -m 10 --cacert {real} --resolve site.test:443:{seven} https://site.test/bad", "lan").stdout.encode() == bad, "opened without tls open"
+    finally:
+        for p in mine: p.terminate()
+        for p in mine: p.wait()
+        def undo(c):
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "scan")]
+            c["addresses"] = [a for a in c["addresses"] if a["name"] != "eight"]
+            c["antivirus"] = c["decryption"] = c["webFilters"] = None
+        if any(p["name"] == "scan" for p in api("GET", "/config/running")["policies"]):
+            commit(undo)
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/decrypt.json") and not api("GET", "/status/antivirus")["active"]
+
+
 def t_reports():
     "reports count what passes and what does not, and a rule from the log works at once, also for open connections"
     if not (api("GET", "/config/running").get("reporting") or {}).get("enabled"):
@@ -2784,8 +2886,8 @@ def client_hello(name):
     return out.read()
 
 
-def t_apps():
-    "policies recognize apps on any port, before any of their data gets out, and act as chosen without the classifier"
+def talker():
+    """Starts a server that answers what it gets. Returns how to count that, and how to say something to it."""
     # Echoes what it gets, so an answer shows that data passed both ways.
     spawn([sys.executable, "-uc", """
 import socketserver
@@ -2816,6 +2918,12 @@ except ConnectionResetError: print("reset")
 except TimeoutError: print("silence")
 """
         return sh(f"{sys.executable} -c {shlex.quote(code)}", "lan").stdout.strip()
+    return got, say
+
+
+def t_apps():
+    "policies recognize apps on any port, before any of their data gets out, and act as chosen without the classifier"
+    got, say = talker()
 
     def f(c):
         c["apps"] = [{"name": "erp", "domains": ["erp.example.com"]}]
@@ -2837,7 +2945,7 @@ except TimeoutError: print("silence")
     start_apps = lambda: spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
     p = start_apps()
     queues = lambda: sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout
-    wait(lambda: len(queues().splitlines()) == 2, "the classifier")
+    wait(lambda: len(queues().splitlines()) == 3, "the classifier")
     before = got()
     assert say(eight, netflix) == "silence"
     assert say(seven, b"GET / HTTP/1.1\r\nHost: x\r\n\r\n") == "silence"
@@ -2872,7 +2980,7 @@ except TimeoutError: print("silence")
 
     # Recognize everything, without a policy that names an app.
     p = start_apps()
-    wait(lambda: len(queues().splitlines()) == 2, "the classifier")
+    wait(lambda: len(queues().splitlines()) == 3, "the classifier")
     def g(c):
         c["policies"] = [x for x in c["policies"] if not x.get("apps")]
         c["system"]["identifyApps"] = True
@@ -2886,6 +2994,82 @@ except TimeoutError: print("silence")
     commit(h)
     p.terminate()
     assert say(eight, netflix) == "ok"
+
+
+def t_web_filter():
+    "web filters block websites by kind and by name, or all but a few, before any of their data gets out, and the log says why"
+    before = api("GET", "/config/running")
+    got, say = talker()
+    d = tempfile.mkdtemp(dir=tmp)
+    open(d + "/social.txt", "w").write("# made up\nfriends.example\nchat.example\n")
+    lists = spawn([sys.executable, "-m", "http.server", "8096", "-b", "127.0.0.1", "-d", d], "fw", "website-lists")
+    wait(lambda: reaches("fw", "127.0.0.1", 8096), "the lists")
+    gen, cache = f"{tmp}/root/etc/ngfw/generated", f"{tmp}/root/var/cache/ngfw/websites"
+    seven, eight = "198.51.100.7", "198.51.100.8"
+    def f(c):
+        c["addresses"] += [{"name": "learning", "type": "static", "values": [seven]}, {"name": "leisure", "type": "static", "values": [eight]}]
+        c["webFilters"] = [{"name": "school", "onlyAllowed": True, "allow": ["school.example"], "unnamed": "block"},
+                           {"name": "kids", "categories": ["social"], "block": ["casino.example"], "allow": ["class.friends.example"]}]
+        base = {"from": "inside", "to": "outside", "action": "allow", "log": True}
+        c["policies"][:0] = [base | {"name": "watch", "action": "continue"},
+                             base | {"name": "learn", "destinations": ["learning"], "webFilter": "school"},
+                             base | {"name": "shell", "destinations": ["leisure"], "apps": ["ssh"]},
+                             base | {"name": "after", "action": "continue"},
+                             base | {"name": "relax", "destinations": ["leisure"], "webFilter": "kids"}]
+    commit(f)
+    classifier = None
+    try:
+        # Without the classifier nobody knows the website.
+        answer = say(seven, client_hello("www.school.example"))
+        assert answer in ("reset", "no connection"), answer
+        assert say(eight, client_hello("www.friends.example")) == "ok"
+        os.makedirs(f"{tmp}/root/run/ngfw-apps", exist_ok=True)
+        classifier = spawn([f"{bins}/ngfw-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", cache, "-socket", f"{tmp}/root/run/ngfw-apps/control.sock"], "fw", "ngfw-apps")
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) == 3, "the classifier")
+        wait(lambda: say(eight, client_hello("www.friends.example")) == "reset", "the list of the category", 30)
+        n = got()
+        plain = lambda host: f"GET / HTTP/1.1\r\nHost: {host}\r\n\r\n".encode()
+        for a, what, blocked in [(eight, client_hello("chat.example"), True), (eight, plain("chat.example"), True), (eight, client_hello("a.casino.example"), True),
+                                 (eight, client_hello("class.friends.example"), False), (eight, client_hello("www.example.org"), False), (eight, b"nobody knows this", False),
+                                 (seven, client_hello("www.school.example"), False), (seven, client_hello("www.example.org"), True),
+                                 (seven, b"SSH-2.0-x\r\n", True)]:
+            answer = say(a, what)
+            assert answer == ("reset" if blocked else "ok"), (a, what[:40], answer)
+            n += not blocked
+            assert got() == n, f"data to a blocked website got out: {what[:40]}"
+        big = client_hello("chat.example")
+        assert say(eight, big[:150], big[150:]) == "ok" and got() == n + 1, "the end of a request to a blocked website got out"
+        stun = b"\x00\x01\x00\x00\x21\x12\xa4\x42" + b"123456789012"
+        assert say(eight, stun, udp=True) == "ok"
+
+        log = lambda q: api("GET", "/events?kind=policy&limit=300&search=" + q)
+        def why(host, filter, reason):
+            e = wait(lambda: next(iter(log(f"server:{host}%20webfilter:{filter}")), None), f"the entry about {host}")
+            assert (e["action"], e["category"]) == ("deny", reason), e
+            return e
+        assert why("www.friends.example", "kids", "Social networks")["policy"] == "relax"
+        e = why("a.casino.example", "kids", "on the list of blocked websites")
+        for name in ("watch", "after"):  # above and below a policy that waits for the app
+            same = [x["policy"] for x in log("policy:" + name) if x["sourcePort"] == e["sourcePort"]]
+            assert same == [name], f"the policy {name} wrote {len(same)} entries"
+        e = why("www.example.org", "school", "not on the list of allowed websites")
+        same = [x["policy"] for x in log("policy:watch") if x["sourcePort"] == e["sourcePort"]]
+        assert same == ["watch"], f"the policy above wrote {len(same)} entries"
+
+        # The list changes, and the test on the page says the same.
+        check = lambda s: {f["name"]: f["blocked"] for f in api("GET", "/web-filter/check?site=" + s)["filters"]}
+        assert check("www.friends.example") == {"school": True, "kids": True} and check("school.example") == {"school": False, "kids": False}
+        social = next(c for c in api("GET", "/web-filter/categories")["categories"] if c["name"] == "social")
+        assert social["domains"] == 2 and social["used"] and "error" not in social, social
+        commit(lambda c: c["webFilters"][1].update(block=["example.org"]))
+        classifier.send_signal(signal.SIGHUP)  # on a real firewall, systemd does this
+        wait(lambda: say(eight, client_hello("www.example.org")) == "reset", "the changed filter")
+        assert say(eight, client_hello("a.casino.example")) == "ok"
+    finally:
+        def back(c): c.clear(); c.update(before)
+        commit(back)
+        for p in (classifier, lists):
+            if p: p.terminate()
 
 
 def t_fast():
@@ -3022,7 +3206,7 @@ def t_bandwidth():
         spawn([sys.executable, "-uc", "import socketserver\nclass T(socketserver.BaseRequestHandler):\n def handle(self):\n  while self.request.recv(65536): self.request.sendall(b'ok')\nsocketserver.ThreadingTCPServer.allow_reuse_address = True\nsocketserver.ThreadingTCPServer(('0.0.0.0', 7072), T).serve_forever()"], "wan", "echo2")
         use({"downloadMbit": 30}, {"name": "rest", "bandwidth": "spare", "sources": ["nobody"]}, {"name": "video", "apps": ["netflix"]}, addresses=keep["addresses"] + [{"name": "nobody", "type": "static", "values": ["192.0.2.99"]}])
         a = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
-        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 2, "the classifier")
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 3, "the classifier")
         for name, want in (("www.netflix.com", "news"), ("www.example.org", None)):
             code = f"import socket,time\ns=socket.create_connection(('203.0.113.1',7072),3); s.settimeout(3); s.sendall({client_hello(name)!r}); print(s.recv(9).decode(), flush=True); time.sleep(30)"
             p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc", code], stdout=subprocess.PIPE, text=True)
@@ -3072,27 +3256,30 @@ def nut(ns, state):
     return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
 
 
+def serve_radius(server):
+    """Runs the server as its unit does, with the files of now."""
+    while server:
+        p = server.pop()
+        p.terminate(); p.wait()  # it has the ports
+    d = f"{tmp}/radius"
+    shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
+    unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
+    for l in unit.splitlines():
+        if l.startswith("LoadCredential="):
+            name, path = l.split("=", 1)[1].split(":")
+            shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
+    command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
+    server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
+    wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
+
+
 def t_radius():
     "people and devices join through the RADIUS server, get their VLAN, and policies know them"
     secret, made = "test-secret-of-the-access-point", "visitor-password"
     keep = json.loads(json.dumps(api("GET", "/config/running")))
     mac = json.loads(sh("ip -j link show v20", "guest").stdout)[0]["address"]
     server = []
-    def serve():
-        """Runs the server as its unit does, with the files of now."""
-        while server:
-            p = server.pop()
-            p.terminate(); p.wait()  # it has the ports
-        d = f"{tmp}/radius"
-        shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
-        unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
-        for l in unit.splitlines():
-            if l.startswith("LoadCredential="):
-                name, path = l.split("=", 1)[1].split(":")
-                shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
-        command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
-        server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
-        wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
+    serve = lambda: serve_radius(server)
     open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
     def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
         conf = f"{tmp}/eapol.conf"
@@ -3318,6 +3505,257 @@ def t_time():
         shutil.rmtree("/etc/netns/lan", ignore_errors=True)
         commit(lambda c: (c.clear(), c.update(plain)))
     assert not os.path.exists(f"{tmp}/root/etc/chrony/ngfw.keys")
+
+
+@contextlib.contextmanager
+def wifi_cards(channels=1):
+    "three cards that hear each other: wifi0 of the firewall, and radio in air1 and air2"
+    before = api("GET", "/config/running")
+    sh(f"modprobe mac80211_hwsim radios=3 channels={channels}")
+    phys = sorted((p for p in os.listdir("/sys/class/ieee80211")), key=lambda p: int(p[3:]))[-3:]
+    running, spaces = [], ("air1", "air2")
+    for n in spaces:
+        sh(f"ip netns add {n}")
+    for p, (ns, name) in zip(phys, (("fw", "wifi0"), ("air1", "radio"), ("air2", "radio"))):
+        dev = os.listdir(f"/sys/class/ieee80211/{p}/device/net")[0]
+        sh(f"ip link set {dev} down; ip link set {dev} name wt{p}")
+        sh(f"iw phy {p} set netns name {ns}")
+        sh(f"ip link set wt{p} name {name}", ns)
+        sh(f"ip link set {name} up", ns, check=False)
+    card = lambda: next(x for x in api("GET", "/status/wifi") if x["name"] == "wifi0")
+    def stop():
+        for p in running:
+            p.terminate()
+        for p in running:
+            p.wait()
+        running.clear()
+    def drive(role, ok=True):
+        "does what the units do"
+        stop()
+        r = sh(f"{bins}/ngfw-wifi prepare {tmp}/root/etc/ngfw/generated/wifi-wifi0.json", "fw", check=False)
+        assert (r.returncode == 0) == ok, r.stderr
+        if ok:
+            running.append(spawn(["hostapd", "/run/ngfw-wifi/wifi0.conf"] if role == "ap" else ["wpa_supplicant", "-D", "nl80211", "-i", "wifi0", "-c", "/run/ngfw-wifi/wifi0.conf"], "fw", "wifi-fw"))
+        return r.stderr
+    def join(ns, network, address=None):
+        open(f"{tmp}/{ns}.conf", "w").write(f"ctrl_interface={tmp}/{ns}\nsae_pwe=2\nnetwork={{\n{network}\n}}\n")
+        running.append(spawn(["wpa_supplicant", "-D", "nl80211", "-i", "radio", "-c", f"{tmp}/{ns}.conf"], ns, f"wifi-{ns}"))
+        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", 60)  # slow without KVM
+        if address:
+            sh(f"ip addr replace {address} dev radio", ns)
+    def sending():
+        wait(lambda: card()["state"] == "sending", "the access point", 25)
+    wifi = lambda c: next(i for i in c["interfaces"] if i["name"] == "wifi0")
+    try:
+        yield types.SimpleNamespace(card=card, stop=stop, drive=drive, join=join, sending=sending, wifi=wifi)
+    finally:
+        stop()
+        commit(lambda c: (c.clear(), c.update(before)))
+        for x in ("cable", "homebr"):
+            sh(f"ip link del {x}", "fw", check=False)
+        for n in spaces:
+            sh(f"ip netns del {n}", check=False)
+        sh("rmmod mac80211_hwsim", check=False)
+
+
+def t_wifi():
+    "a Wi-Fi card is an access point with two networks, on all bands, and in a bridge with accounts"
+    with wifi_cards() as w:
+        card, stop, drive, join, sending, wifi = w.card, w.stop, w.drive, w.join, w.sending, w.wifi
+        ssid, password = "Zuhause ü", 'horse "battery" 17 \\'
+        def setup_ap(c):
+            c["interfaces"] += [{"name": "wifi0", "type": "wifi", "mode": "static", "addresses": ["192.168.77.1/24"], "password": password,
+                                 "wifi": {"role": "access-point", "ssid": ssid, "country": "BE"}},
+                                {"name": "wifi0-guest", "type": "wifi", "parent": "wifi0", "mode": "static", "addresses": ["192.168.78.1/24"],
+                                 "wifi": {"role": "access-point", "ssid": "Visitors", "security": "open", "isolate": True}}]
+            c["zones"] += [{"name": "home", "interfaces": ["wifi0"], "access": ["ping"]}, {"name": "visitors", "interfaces": ["wifi0-guest"]}]
+            c["policies"].append({"name": "home-out", "from": "home", "to": "outside", "action": "allow"})
+        assert set(card()["roles"]) == {"client", "access-point"} and card()["state"] == "off", card()
+        commit(setup_ap)
+        assert password not in json.dumps(api("GET", "/config/running")), "the password shows"
+        drive("ap")
+        sending()
+        now = card()
+        assert (now["channel"], now["width"], now["band"], now["country"]) == (36, 80, "5", "BE"), now
+        sh("ip addr replace 192.168.77.1/24 dev wifi0; ip netns exec fw ip addr replace 192.168.78.1/24 dev wifi0-guest", "fw")
+        # As numbers, because a phone sends these bytes too.
+        join("air1", f"ssid={ssid.encode().hex()}\nkey_mgmt=SAE\nieee80211w=2\npsk=\"{password}\"", "192.168.77.2/24")
+        sh("ip route replace default via 192.168.77.1", "air1")
+        join("air2", 'ssid="Visitors"\nkey_mgmt=NONE', "192.168.78.2/24")
+        sh("ip route replace default via 192.168.78.1", "air2")
+        assert pings("air1", "192.168.77.1") and seen_as("air1", "203.0.113.1", 80) == "203.0.113.2"
+        assert not pings("air2", "192.168.78.1") and not reaches("air2", "203.0.113.1", 80), "nothing allows the visitors"
+        nets = {n["interface"]: n for n in card()["networks"]}
+        mac = sh("cat /sys/class/net/radio/address", "air1").stdout.strip()
+        assert [d["mac"] for d in nets["wifi0"]["devices"]] == [mac] and len(nets["wifi0-guest"]["devices"]) == 1 and nets["wifi0"]["ssid"] == ssid, nets
+
+        # WPA2 on the same network, other bands and widths, and a channel that is not allowed.
+        stop()
+        drive("ap"); sending()
+        join("air1", f"ssid={ssid.encode().hex()}\nkey_mgmt=WPA-PSK\npsk=\"{password}\"", "192.168.77.2/24")
+        assert pings("air1", "192.168.77.1"), "WPA2"
+        for band, channel, width, security, want in (("2.4", 11, 40, "wpa3", 40), ("5", 44, 40, "wpa3", 40), ("6", None, None, "wpa3", 80), ("5", 149, 160, "wpa3", 20)):
+            def change(c):
+                w = wifi(c)["wifi"]
+                for k, v in (("band", band), ("channel", channel), ("width", width), ("security", security)):
+                    w.pop(k, None)
+                    if v: w[k] = v
+                if channel == 149: w["country"] = "JP"
+                next(i for i in c["interfaces"] if i["name"] == "wifi0-guest")["wifi"]["security"] = "open"
+            commit(change)
+            if channel == 149:  # not in Japan
+                said = drive("ap", ok=False)
+                assert "149" in said and "not allowed in this country" in said and "36, 40" in said, said
+                assert card()["problem"].lower().startswith("channel 149"), card()
+                assert any(i["name"] == "wifi0" and "149" in i.get("problem", "") for i in api("GET", "/status/interfaces"))
+                continue
+            drive("ap"); sending()
+            now = card()
+            assert (now["band"], now["width"]) == (band, want), now
+            if band == "6":
+                join("air1", f"ssid={ssid.encode().hex()}\nkey_mgmt=SAE\nieee80211w=2\npsk=\"{password}\"", "192.168.77.2/24")
+                assert pings("air1", "192.168.77.1"), "6 GHz"
+
+        # Everybody with an account of their own, on the same network as a cable.
+        stop()
+        def accounts(c):
+            c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "wifi0-guest"]
+            c["zones"] = [z for z in c["zones"] if z["name"] != "visitors"]
+            i = wifi(c); i.pop("password"); i.pop("addresses"); i.update(mode="none", ipv6Mode="off")
+            i["wifi"] = {"role": "access-point", "ssid": ssid, "country": "BE", "security": "accounts"}
+            c["interfaces"].append({"name": "homebr", "type": "bridge", "members": ["wifi0"], "mode": "static", "addresses": ["192.168.77.1/24"]})
+            next(z for z in c["zones"] if z["name"] == "home")["interfaces"] = ["homebr"]
+            c["radius"] = {"enabled": True}
+            c["networkAccounts"] = [{"name": "carla", "password": "a password of Carla"}]
+        commit(accounts)
+        server = []
+        serve_radius(server)
+        sh("ip link add homebr type bridge; ip netns exec fw ip addr flush dev wifi0; ip netns exec fw ip addr add 192.168.77.1/24 dev homebr; ip netns exec fw ip link set homebr up", "fw")
+        drive("ap"); sending()
+        open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
+        join("air1", f'ssid={ssid.encode().hex()}\nkey_mgmt=WPA-EAP\neap=PEAP\nidentity="carla"\npassword="a password of Carla"\nphase2="auth=MSCHAPV2"\nca_cert="{tmp}/ca.pem"\ndomain_match="radius.ngfw.internal"', "192.168.77.2/24")
+        assert pings("air1", "192.168.77.1") and seen_as("air1", "203.0.113.1", 80) == "203.0.113.2", "through the bridge"
+        for p in server:
+            p.terminate(); p.wait()
+        stop()
+
+
+def t_wificlient():
+    "a Wi-Fi card joins a network of somebody else, also in a bridge"
+    with wifi_cards() as w:
+        card, stop, drive, join, sending, wifi = w.card, w.stop, w.drive, w.join, w.sending, w.wifi
+        # Now the firewall joins a network of somebody else.
+        sh("ip link add airbr type bridge; ip netns exec air1 ip addr add 192.168.79.1/24 dev airbr; ip netns exec air1 ip link set airbr up", "air1")
+        open(f"{tmp}/other.conf", "w").write("interface=radio\nbridge=airbr\ndriver=nl80211\nssid=Hotel\nhw_mode=g\nchannel=1\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=hotel-secret\nwds_sta=1\nwds_bridge=airbr\n")
+        other = spawn(["hostapd", f"{tmp}/other.conf"], "air1", "wifi-other")
+        def client(secret, bridge=False):
+            def f(c):
+                c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "wifi0"]
+                i = {"name": "wifi0", "type": "wifi", "mode": "none", "password": secret, "wifi": {"role": "client", "ssid": "Hotel"}}
+                c["interfaces"].append(i)
+                if bridge:
+                    i["ipv6Mode"] = "off"; i["wifi"]["fourAddress"] = True
+                    c["interfaces"].append({"name": "homebr", "type": "bridge", "members": ["wifi0"], "mode": "none", "ipv6Mode": "off"})
+                c["zones"] = [z for z in c["zones"] if z["name"] != "home"] + [{"name": "home", "interfaces": ["homebr" if bridge else "wifi0"], "access": ["ping"]}]
+            commit(f)
+        client("wrong-secret")
+        seen = wait(lambda: [n for n in api("POST", "/tools/wifi-scan", {"interface": "wifi0"}) if n["ssid"] == "Hotel"], "the other network", 20)[0]
+        assert seen["security"] == "wpa2" and seen["channel"] == 1 and seen["band"] == "2.4", seen
+        drive("client")
+        wait(lambda: "password" in card().get("problem", ""), "the refusal", 40)
+        client("hotel-secret")
+        drive("client")
+        wait(lambda: card()["state"] == "connected", "the connection", 25)
+        now = card()
+        assert now["ssid"] == "Hotel" and now["signalDbm"] < 0 and now["band"] == "2.4", now
+        sh("ip addr add 192.168.79.2/24 dev wifi0", "fw")
+        wait(lambda: pings("fw", "192.168.79.1"), "traffic as a client")
+
+        # In a bridge, a device behind it gets through with its own address.
+        client("hotel-secret", bridge=True)
+        drive("client")
+        sh("ip addr flush dev wifi0; ip netns exec fw ip link add homebr type bridge; ip netns exec fw ip link set homebr up; ip netns exec fw ip link set wifi0 master homebr", "fw")
+        sh("ip link add cable netns fw type veth peer name eth9 netns air2")
+        sh("ip link set cable master homebr up", "fw"); sh("ip addr add 192.168.79.3/24 dev eth9; ip netns exec air2 ip link set eth9 up", "air2")
+        wait(lambda: card()["state"] == "connected", "the connection of the bridge", 25)
+        sh("nft add table bridge t", "fw", check=False)
+        wait(lambda: pings("air2", "192.168.79.1"), "a device behind the bridge", 15)
+        there = sh("ip neigh show 192.168.79.3", "air1").stdout
+        assert sh("cat /sys/class/net/eth9/address", "air2").stdout.strip() in there, there
+        other.terminate(); other.wait()
+
+
+def wifi_both(channels):
+    with wifi_cards(channels) as w:
+        card, stop, join = w.card, w.stop, w.join
+        assert card()["together"] == ("same-channel" if channels == 1 else "any-channel"), card()
+        def setup(c):
+            c["interfaces"] += [{"name": "wifi0", "type": "wifi", "mode": "static", "addresses": ["192.168.77.1/24"], "password": "blue horse 17",
+                                 "wifi": {"role": "access-point", "ssid": "Home", "country": "BE"}},
+                                {"name": "up0", "type": "wifi", "parent": "wifi0", "mode": "none", "password": "hotel-secret", "wifi": {"role": "client", "ssid": "Hotel"}}]
+            c["zones"].append({"name": "home", "interfaces": ["wifi0", "up0"], "access": ["ping"]})
+        commit(setup)
+        # What the card can't do is refused before a commit.
+        def much(c):
+            c["interfaces"][-2]["wifi"].update(channel=144)
+        d = edit(much)
+        assert any("no channel 144" in p["message"] for p in d["problems"]), d["problems"]
+        api("POST", "/config/commit", {"revision": d["revision"]}, want=(422, 409, 400))
+        api("DELETE", "/config/draft")
+        sh("ip addr add 192.168.79.1/24 dev radio", "air1")
+        def hotel(channel):
+            open(f"{tmp}/other.conf", "w").write(f"interface=radio\ndriver=nl80211\nssid=Hotel\nhw_mode=g\nchannel={channel}\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=hotel-secret\n")
+            return spawn(["hostapd", f"{tmp}/other.conf"], "air1", "wifi-other")
+        plan = lambda i: f"{tmp}/root/etc/ngfw/generated/wifi-{i}.json"
+        ended, now = threading.Event(), []
+        def unit(i, *run):
+            "starts it again when it ends, like systemd"
+            while not ended.is_set():
+                if sh(f"{bins}/ngfw-wifi prepare {plan(i)}", "fw", check=False).returncode == 0 and not ended.is_set():
+                    now.append(spawn(list(run), "fw", f"wifi-{i}")); now[-1].wait()
+                time.sleep(1)
+        other = hotel(1)
+        both = [threading.Thread(target=unit, args=a, daemon=True) for a in (("wifi0", "hostapd", "/run/ngfw-wifi/wifi0.conf"), ("up0", "wpa_supplicant", "-D", "nl80211", "-i", "up0", "-c", "/run/ngfw-wifi/up0.conf"))]
+        for t in both:
+            t.start()
+        follow = spawn([f"{bins}/ngfw-wifi", "follow", plan("wifi0")], "fw", "wifi-follow")
+        try:
+            works = lambda: card()["state"] == "sending" and card().get("client", {}).get("active")
+            wait(works, "both", 90)
+            x = card()
+            assert (x["client"]["ssid"], x["client"]["channel"]) == ("Hotel", 1), x
+            assert (x["band"], x["channel"]) == (("2.4", 1) if channels == 1 else ("5", 36)), x
+            sh("ip addr replace 192.168.77.1/24 dev wifi0; ip netns exec fw ip addr replace 192.168.79.2/24 dev up0", "fw")
+            join("air2", 'ssid="Home"\nkey_mgmt=WPA-PSK\npsk="blue horse 17"', "192.168.77.2/24")
+            wait(lambda: pings("air2", "192.168.77.1") and pings("fw", "192.168.79.1"), "traffic on both", 20)
+            if channels == 1:
+                # The other network moves, and ours goes along.
+                other.terminate(); other.wait()
+                other = hotel(6)
+                wait(lambda: works() and card()["channel"] == card()["client"]["channel"] == 6, "the move", 120)
+                wait(lambda: pings("fw", "192.168.79.1"), "traffic after the move", 20)
+            else:
+                assert follow.wait(10) == 0, "a card with two channels needs nobody to follow"
+        finally:
+            ended.set()
+            for p in now + [follow, other]:
+                p.terminate()
+            for t in both:
+                t.join(30)
+        # Without the client in the configuration, its interface goes.
+        commit(lambda c: (c["interfaces"].pop(), c["zones"][-1]["interfaces"].remove("up0")))
+        sh(f"{bins}/ngfw-wifi leave {plan('up0')}", "fw")
+        assert "up0" not in sh("ip -o link", "fw").stdout and "ngfw-try" not in sh("ip -o link", "fw").stdout
+
+
+def t_wifiboth():
+    "a Wi-Fi card with one channel is an access point and a client at once, and the access point follows the client"
+    wifi_both(1)
+
+
+def t_wifichannels():
+    "a Wi-Fi card with two channels is an access point and a client at once, each on its own"
+    wifi_both(2)
 
 
 def t_mobile():
@@ -3889,7 +4327,7 @@ def start_filter(state):
     subprocess.run(own + [f"{bins}/nexora-mgmt", "ca", "init", "--if-missing", "--out", f"{state}/manager/ca"], check=True, capture_output=True)
     env = {"DATABASE_URL": f"postgres://nexora@/nexora?host={run}", "CA_CERT_FILE": f"{state}/manager/ca/ca.crt", "CA_KEY_FILE": f"{state}/manager/ca/ca.key",
            "HTTP_LISTEN": "127.0.0.1:5302", "GRPC_LISTEN": "127.0.0.1:5303", "GRPC_SERVER_NAMES": "127.0.0.1", "PUBLIC_URL": "https://firewall/dns-filter/",
-           "PROXY_AUTH_PUBLIC_KEY_FILE": f"{state}/keys/proxy.pub"}
+           "PROXY_AUTH_PUBLIC_KEY_FILE": f"{state}/keys/proxy.pub", "KEK_FILE": f"{state}/manager/secret.key"}
     out.append(spawn(["env"] + [f"NEXORA_{k}={v}" for k, v in env.items()] + own + [f"{bins}/nexora-mgmt", "serve"], "fw", "nexora-mgmt"))
     wait(lambda: os.path.exists(f"{state}/engine/join-token"), "the token of the engine", 90)
     conf = open(f"{tmp}/root/etc/ngfw/generated/dns-engine.toml").read().replace("/var/lib/ngfw-dns", state)
@@ -3962,7 +4400,7 @@ def t_dns_filter():
         # The screens: no sign-in, no cookie of ours, and only what the configuration has.
         code, head, page = screen("GET", "/")
         assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
-        assert screen("PUT", "/api/v1/resolver-settings", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
+        assert screen("POST", "/api/v1/api-tokens", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
         edit(lambda c: c["system"].update(hostname="unfinished"))
         before = latest()["version"]
         assert allow("ads.example") == 200
@@ -3978,6 +4416,37 @@ def t_dns_filter():
         wait(lambda: ask("ads.example") == "0.0.0.0", "the earlier version", 20)
         assert allow("shop.example") == 409, "changed while a commit waits"
         api("POST", "/config/confirm")
+
+        # Every other setting of Nexora is saved too, and the firewall still answers what only it knows.
+        def change(path, **new):
+            code, _, got = screen("GET", "/api/v1" + path)
+            assert code == 200, got
+            code, _, got = screen("PUT", "/api/v1" + path, {**json.loads(got), **new})
+            assert code == 200, (path, got)
+        running.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", "--user=root", "--pid-file=", "--listen-address=203.0.113.1", "--bind-interfaces", "--port=5391",
+                              "--address=/shop.example/9.9.9.22", "--address=/nas.home.arpa/9.9.9.99", "--address=/corp.example/9.9.9.23"], "wan", "dns-second"))
+        start_at = latest()["version"]
+        code, _, got = screen("POST", "/api/v1/upstreams", {"name": "second", "protocol": "udp", "address": "203.0.113.1:5391", "timeout_ms": 2000, "enabled": True, "position": 1})
+        assert code == 201, got
+        first = next(u for u in json.loads(screen("GET", "/api/v1/upstreams")[2]) if u["name"] == "firewall")
+        code, _, got = screen("DELETE", f"/api/v1/upstreams/{first['id']}?revision={first['revision']}")
+        assert code < 300, got
+        assert [u["name"] for u in config()["upstreams"]] == ["second"], config()
+        wait(lambda: ask("shop.example") == "9.9.9.22", "the other server", 20)
+        assert ask("nas.home.arpa") == "192.168.1.10" and ask("-x 192.168.1.10").startswith("nas"), ask("-x 192.168.1.10")
+        code, _, got = screen("POST", "/api/v1/forward-zones", {"domain": "corp.example", "addresses": ["203.0.113.1:53"], "validate": False})
+        assert code == 201, got
+        change("/resolver-settings", cache_min_ttl=5)
+        change("/dnssec/settings", validation=True)
+        change("/resolution", qname_minimisation=False)
+        change("/access-control", allow_cidrs=["192.168.1.0/24"])
+        assert {o["name"]: o["value"] for o in config()["options"]} == {"resolver.cache_min_ttl": "5", "dnssec.validation": "true", "resolution.qname_minimisation": "false", "access_control.allow_cidrs": "192.168.1.0/24"}, config()
+        assert [z["domain"] for z in config()["forwardZones"]] == ["corp.example"], config()
+        time.sleep(5)
+        assert status()["filtering"] and status()["settled"] and ask("ads.example") == "0.0.0.0" and ask("nas.home.arpa") == "192.168.1.10", status()
+        d = api("POST", "/config/draft/load", {"version": start_at})
+        api("POST", "/config/commit", {"revision": d["revision"]})
+        wait(lambda: ask("shop.example") == "9.9.9.2", "going back", 20)
 
         # A real program that carries a network in DNS, next to a device that only asks a lot.
         finds = lambda: api("GET", "/status/dns-finds")
@@ -4048,6 +4517,96 @@ def t_dns_filter():
             sh("ip neigh flush to 192.168.1.10", "fw")
     assert status() == {"enabled": False, "filtering": False, "screens": False, "settled": False}, status()
     assert "dns_filter" not in sh("nft list ruleset", "fw").stdout
+
+
+def t_dns_zones():
+    "Zones, response policies and keys of the DNS filter are saved, and it gets them back after it lost everything"
+    real = os.path.exists(f"{bins}/nexora-engine")
+    state = f"{tmp}/root/var/lib/ngfw-dns"
+    running = []
+    def ask(n, kind="A"):
+        r = sh(f"dig +short +time=2 +tries=1 @192.168.1.1 {n} {kind}", "lan", check=False)
+        return "" if r.returncode else r.stdout.strip()
+    def screen(method, path, body=None, want=(200, 201, 202, 204)):
+        c = Unix("ngfw")
+        c.request(method, "/dns-filter/api/v1" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
+        r = c.getresponse()
+        got = r.read().decode()
+        assert r.status in want, (method, path, r.status, got)
+        return json.loads(got) if got else None
+    status = lambda: api("GET", "/status/dns-filter")
+    hosted = lambda: {h["name"]: h for h in api("GET", "/config/running")["dnsFilter"].get("hosted") or []}
+    latest = lambda: api("GET", "/config/history")[0]["version"]
+    settled = lambda: status()["filtering"] and status()["settled"]
+    soa = {"mname": "ns.house.example.", "rname": "admin.house.example."}
+    try:
+        def f(c):
+            c["dns"].pop("encryptedForwarders", None)
+            c["dns"]["forwarders"] = ["203.0.113.1"]
+            c["dnsFilter"] = {"enabled": True, "hosted": [{"name": "zone/first.example", "settings": json.dumps({"kind": "primary", "default_ttl": 60, "soa": soa}),
+                                                           "records": ["first.example. 60 NS ns.house.example.", "www.first.example. 60 A 10.9.9.1"]}]}
+        commit(f)
+        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("/var/lib/ngfw-dns/", f"{state}/")
+        open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
+        running.append(spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq"))
+        wait(lambda: os.path.exists(f"{state}/keys/proxy.pub"), "the key of the firewall")
+        filters = start_filter(state)
+        running += filters
+        wait(settled, "the filter", 120)
+        wait(lambda: ask("www.first.example") == "10.9.9.1", "a zone of the configuration", 60)
+
+        before = latest()
+        zone = screen("POST", "/zones", {"name": "house.example.", "kind": "primary", "default_ttl": 60, "soa": soa, "nameservers": ["ns.house.example."]})["id"]
+        screen("POST", f"/zones/{zone}/records", {"name": "www.house.example.", "type": "A", "ttl": 60, "data": "10.9.9.2"})
+        wait(lambda: ask("www.house.example") == "10.9.9.2", "a zone of the screens", 30)
+        assert "www.house.example. 60 A 10.9.9.2" in hosted()["zone/house.example"]["records"], hosted()
+        for path in "/dns-config?include_secrets=true", "/users", "/api-tokens":
+            screen("GET", path, want=(403,))
+        if real:
+            key = screen("POST", "/tsig-keys", {"name": "xfr.", "algorithm": "hmac-sha256"})["secret"]
+            kept = hosted()["key/xfr"]
+            assert key not in json.dumps(api("GET", "/config/running")) and kept["secret"], "the secret of a key can be read"
+            assert key not in open(f"{tmp}/state/ngfw.conf").read(), "the secret is in the file as it is"
+            rpz = screen("POST", "/rpz-zones", {"name": "mine.rpz.", "source_type": "file", "min_refresh_seconds": 60, "policy_override": "given"})
+            screen("PUT", f"/rpz-zones/{rpz['id']}/file", {"revision": rpz["revision"], "content": "$TTL 60\n@ IN SOA a. b. 1 60 60 60 60\n@ IN NS a.\nbad.outside.example IN A 10.9.9.3\n"})
+            screen("POST", "/dnssec/negative-trust-anchors", {"domain": "broken.example.", "reason": "test", "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 86400))})
+            z = screen("GET", f"/zones/{zone}")
+            screen("PUT", f"/zones/{zone}/dnssec", {"enabled": True, "revision": z["revision"]})
+            wait(lambda: ask("house.example", "DNSKEY"), "the signed zone", 60)
+            wait(lambda: ask("bad.outside.example") == "10.9.9.3", "the response policy", 30)
+            assert {"key/xfr", "rpz/mine.rpz", "no-validation/broken.example", "zone/house.example", "zone/first.example"} <= set(hosted()), hosted()
+            assert "dnssec" in json.loads(hosted()["zone/house.example"]["settings"]), hosted()
+        after = latest()
+
+        # Going back removes them, and going forward again brings them with their secrets.
+        load = lambda v: api("POST", "/config/commit", {"revision": api("POST", "/config/draft/load", {"version": v})["revision"]})
+        load(before)
+        wait(lambda: ask("www.house.example") != "10.9.9.2", "the zone to go", 30)
+        assert ask("www.first.example") == "10.9.9.1"
+        load(after)
+        wait(lambda: ask("www.house.example") == "10.9.9.2", "the zone to return", 30)
+
+        # The filter loses all it had.
+        for p in filters: p.kill(); p.wait()
+        for lost in ("manager/db", "manager/run"):
+            shutil.rmtree(f"{state}/{lost}", ignore_errors=True)
+        if os.path.exists(f"{state}/engine/join-token"):
+            os.remove(f"{state}/engine/join-token")
+        kept, at = hosted(), latest()
+        running += start_filter(state)
+        wait(settled, "the filter to return", 120)
+        wait(lambda: ask("www.house.example") == "10.9.9.2", "the zone after the loss", 60)
+        assert hosted() == kept and latest() == at, "the configuration changed because the filter lost its zones"
+        if real:
+            wait(lambda: ask("bad.outside.example") == "10.9.9.3", "the response policy after the loss", 60)
+    finally:
+        def undo(c):
+            c["dnsFilter"] = None
+            c["dns"]["forwarders"] = ["9.9.9.9"]
+        try:
+            commit(undo)
+        finally:
+            for p in running: p.kill(); p.wait()
 
 
 def start_ai(state, service="", trust=""):
@@ -5117,8 +5676,8 @@ def speed():
 
 
 # Seconds that the long tests take, to give each part about the same.
-LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
+LONG = {"wifi": 140, "wificlient": 107, "wifiboth": 100, "wifichannels": 60, "cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
+        "bandwidth": 80, "dns_zones": 60, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.
@@ -5177,7 +5736,7 @@ try:
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
-        missing = [b for b in {t_mobile: ("fakemodem",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_mobile: ("fakemodem",), t_wifi: ("ngfw-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         elif t is t_published and not os.path.exists(f"{bins}/ngfw-dnsproof"):
@@ -5215,7 +5774,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

@@ -274,7 +274,7 @@ func (c *client) apply(v api.Version) {
 	var placed []Placed
 	first := true
 	comment := fmt.Sprintf("Shared configurations %s, from version %d of the server", cmp.Or(strings.Join(b.Shared, ", "), "taken away"), b.Version)
-	next, err := c.m.engine.Change(c.ctx, author, comment, c.m.time.confirm, func(cfg *model.Config) error {
+	next, err := c.m.engine.Take(c.ctx, author, comment, c.m.time.confirm, func(cfg *model.Config) error {
 		out, now, err := b.put(*cfg, old)
 		if err != nil {
 			return err
@@ -343,7 +343,7 @@ func (c *client) repair(cfg model.Config, v api.Version) {
 	}
 	var now []Placed
 	first := true
-	next, err := c.m.engine.Change(c.ctx, author, "Put back what the central server manages", 0, func(cfg *model.Config) error {
+	next, err := c.m.engine.Take(c.ctx, author, "Put back what the central server manages", 0, func(cfg *model.Config) error {
 		out, p, err := b.put(*cfg, placed)
 		if err != nil {
 			return err

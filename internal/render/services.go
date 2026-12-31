@@ -215,7 +215,10 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("MTUBytes=%d", m)
 		}
 		p("\n[Network]")
-		p("ConfigureWithoutCarrier=yes")
+		// A client asks for an address again at each access point.
+		if !model.WifiClient(i) {
+			p("ConfigureWithoutCarrier=yes")
+		}
 		if model.Bool(i.Lldp) {
 			p("LLDP=yes\nEmitLLDP=nearest-bridge")
 		} else {
