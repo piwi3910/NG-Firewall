@@ -4326,7 +4326,7 @@ def start_filter(state):
     subprocess.run(own + [f"{bins}/nexora-mgmt", "ca", "init", "--if-missing", "--out", f"{state}/manager/ca"], check=True, capture_output=True)
     env = {"DATABASE_URL": f"postgres://nexora@/nexora?host={run}", "CA_CERT_FILE": f"{state}/manager/ca/ca.crt", "CA_KEY_FILE": f"{state}/manager/ca/ca.key",
            "HTTP_LISTEN": "127.0.0.1:5302", "GRPC_LISTEN": "127.0.0.1:5303", "GRPC_SERVER_NAMES": "127.0.0.1", "PUBLIC_URL": "https://firewall/dns-filter/",
-           "PROXY_AUTH_PUBLIC_KEY_FILE": f"{state}/keys/proxy.pub"}
+           "PROXY_AUTH_PUBLIC_KEY_FILE": f"{state}/keys/proxy.pub", "KEK_FILE": f"{state}/manager/secret.key"}
     out.append(spawn(["env"] + [f"NEXORA_{k}={v}" for k, v in env.items()] + own + [f"{bins}/nexora-mgmt", "serve"], "fw", "nexora-mgmt"))
     wait(lambda: os.path.exists(f"{state}/engine/join-token"), "the token of the engine", 90)
     conf = open(f"{tmp}/root/etc/ngfw/generated/dns-engine.toml").read().replace("/var/lib/ngfw-dns", state)
@@ -4399,7 +4399,7 @@ def t_dns_filter():
         # The screens: no sign-in, no cookie of ours, and only what the configuration has.
         code, head, page = screen("GET", "/")
         assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
-        assert screen("PUT", "/api/v1/resolver-settings", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
+        assert screen("POST", "/api/v1/api-tokens", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
         edit(lambda c: c["system"].update(hostname="unfinished"))
         before = latest()["version"]
         assert allow("ads.example") == 200
@@ -4415,6 +4415,37 @@ def t_dns_filter():
         wait(lambda: ask("ads.example") == "0.0.0.0", "the earlier version", 20)
         assert allow("shop.example") == 409, "changed while a commit waits"
         api("POST", "/config/confirm")
+
+        # Every other setting of Nexora is saved too, and the firewall still answers what only it knows.
+        def change(path, **new):
+            code, _, got = screen("GET", "/api/v1" + path)
+            assert code == 200, got
+            code, _, got = screen("PUT", "/api/v1" + path, {**json.loads(got), **new})
+            assert code == 200, (path, got)
+        running.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", "--user=root", "--pid-file=", "--listen-address=203.0.113.1", "--bind-interfaces", "--port=5391",
+                              "--address=/shop.example/9.9.9.22", "--address=/nas.home.arpa/9.9.9.99", "--address=/corp.example/9.9.9.23"], "wan", "dns-second"))
+        start_at = latest()["version"]
+        code, _, got = screen("POST", "/api/v1/upstreams", {"name": "second", "protocol": "udp", "address": "203.0.113.1:5391", "timeout_ms": 2000, "enabled": True, "position": 1})
+        assert code == 201, got
+        first = next(u for u in json.loads(screen("GET", "/api/v1/upstreams")[2]) if u["name"] == "firewall")
+        code, _, got = screen("DELETE", f"/api/v1/upstreams/{first['id']}?revision={first['revision']}")
+        assert code < 300, got
+        assert [u["name"] for u in config()["upstreams"]] == ["second"], config()
+        wait(lambda: ask("shop.example") == "9.9.9.22", "the other server", 20)
+        assert ask("nas.home.arpa") == "192.168.1.10" and ask("-x 192.168.1.10").startswith("nas"), ask("-x 192.168.1.10")
+        code, _, got = screen("POST", "/api/v1/forward-zones", {"domain": "corp.example", "addresses": ["203.0.113.1:53"], "validate": False})
+        assert code == 201, got
+        change("/resolver-settings", cache_min_ttl=5)
+        change("/dnssec/settings", validation=True)
+        change("/resolution", qname_minimisation=False)
+        change("/access-control", allow_cidrs=["192.168.1.0/24"])
+        assert {o["name"]: o["value"] for o in config()["options"]} == {"resolver.cache_min_ttl": "5", "dnssec.validation": "true", "resolution.qname_minimisation": "false", "access_control.allow_cidrs": "192.168.1.0/24"}, config()
+        assert [z["domain"] for z in config()["forwardZones"]] == ["corp.example"], config()
+        time.sleep(5)
+        assert status()["filtering"] and status()["settled"] and ask("ads.example") == "0.0.0.0" and ask("nas.home.arpa") == "192.168.1.10", status()
+        d = api("POST", "/config/draft/load", {"version": start_at})
+        api("POST", "/config/commit", {"revision": d["revision"]})
+        wait(lambda: ask("shop.example") == "9.9.9.2", "going back", 20)
 
         # A real program that carries a network in DNS, next to a device that only asks a lot.
         finds = lambda: api("GET", "/status/dns-finds")
@@ -4485,6 +4516,96 @@ def t_dns_filter():
             sh("ip neigh flush to 192.168.1.10", "fw")
     assert status() == {"enabled": False, "filtering": False, "screens": False, "settled": False}, status()
     assert "dns_filter" not in sh("nft list ruleset", "fw").stdout
+
+
+def t_dns_zones():
+    "Zones, response policies and keys of the DNS filter are saved, and it gets them back after it lost everything"
+    real = os.path.exists(f"{bins}/nexora-engine")
+    state = f"{tmp}/root/var/lib/ngfw-dns"
+    running = []
+    def ask(n, kind="A"):
+        r = sh(f"dig +short +time=2 +tries=1 @192.168.1.1 {n} {kind}", "lan", check=False)
+        return "" if r.returncode else r.stdout.strip()
+    def screen(method, path, body=None, want=(200, 201, 202, 204)):
+        c = Unix("ngfw")
+        c.request(method, "/dns-filter/api/v1" + path, json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
+        r = c.getresponse()
+        got = r.read().decode()
+        assert r.status in want, (method, path, r.status, got)
+        return json.loads(got) if got else None
+    status = lambda: api("GET", "/status/dns-filter")
+    hosted = lambda: {h["name"]: h for h in api("GET", "/config/running")["dnsFilter"].get("hosted") or []}
+    latest = lambda: api("GET", "/config/history")[0]["version"]
+    settled = lambda: status()["filtering"] and status()["settled"]
+    soa = {"mname": "ns.house.example.", "rname": "admin.house.example."}
+    try:
+        def f(c):
+            c["dns"].pop("encryptedForwarders", None)
+            c["dns"]["forwarders"] = ["203.0.113.1"]
+            c["dnsFilter"] = {"enabled": True, "hosted": [{"name": "zone/first.example", "settings": json.dumps({"kind": "primary", "default_ttl": 60, "soa": soa}),
+                                                           "records": ["first.example. 60 NS ns.house.example.", "www.first.example. 60 A 10.9.9.1"]}]}
+        commit(f)
+        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("/var/lib/ngfw-dns/", f"{state}/")
+        open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
+        running.append(spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq"))
+        wait(lambda: os.path.exists(f"{state}/keys/proxy.pub"), "the key of the firewall")
+        filters = start_filter(state)
+        running += filters
+        wait(settled, "the filter", 120)
+        wait(lambda: ask("www.first.example") == "10.9.9.1", "a zone of the configuration", 60)
+
+        before = latest()
+        zone = screen("POST", "/zones", {"name": "house.example.", "kind": "primary", "default_ttl": 60, "soa": soa, "nameservers": ["ns.house.example."]})["id"]
+        screen("POST", f"/zones/{zone}/records", {"name": "www.house.example.", "type": "A", "ttl": 60, "data": "10.9.9.2"})
+        wait(lambda: ask("www.house.example") == "10.9.9.2", "a zone of the screens", 30)
+        assert "www.house.example. 60 A 10.9.9.2" in hosted()["zone/house.example"]["records"], hosted()
+        for path in "/dns-config?include_secrets=true", "/users", "/api-tokens":
+            screen("GET", path, want=(403,))
+        if real:
+            key = screen("POST", "/tsig-keys", {"name": "xfr.", "algorithm": "hmac-sha256"})["secret"]
+            kept = hosted()["key/xfr"]
+            assert key not in json.dumps(api("GET", "/config/running")) and kept["secret"], "the secret of a key can be read"
+            assert key not in open(f"{tmp}/state/ngfw.conf").read(), "the secret is in the file as it is"
+            rpz = screen("POST", "/rpz-zones", {"name": "mine.rpz.", "source_type": "file", "min_refresh_seconds": 60, "policy_override": "given"})
+            screen("PUT", f"/rpz-zones/{rpz['id']}/file", {"revision": rpz["revision"], "content": "$TTL 60\n@ IN SOA a. b. 1 60 60 60 60\n@ IN NS a.\nbad.outside.example IN A 10.9.9.3\n"})
+            screen("POST", "/dnssec/negative-trust-anchors", {"domain": "broken.example.", "reason": "test", "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 86400))})
+            z = screen("GET", f"/zones/{zone}")
+            screen("PUT", f"/zones/{zone}/dnssec", {"enabled": True, "revision": z["revision"]})
+            wait(lambda: ask("house.example", "DNSKEY"), "the signed zone", 60)
+            wait(lambda: ask("bad.outside.example") == "10.9.9.3", "the response policy", 30)
+            assert {"key/xfr", "rpz/mine.rpz", "no-validation/broken.example", "zone/house.example", "zone/first.example"} <= set(hosted()), hosted()
+            assert "dnssec" in json.loads(hosted()["zone/house.example"]["settings"]), hosted()
+        after = latest()
+
+        # Going back removes them, and going forward again brings them with their secrets.
+        load = lambda v: api("POST", "/config/commit", {"revision": api("POST", "/config/draft/load", {"version": v})["revision"]})
+        load(before)
+        wait(lambda: ask("www.house.example") != "10.9.9.2", "the zone to go", 30)
+        assert ask("www.first.example") == "10.9.9.1"
+        load(after)
+        wait(lambda: ask("www.house.example") == "10.9.9.2", "the zone to return", 30)
+
+        # The filter loses all it had.
+        for p in filters: p.kill(); p.wait()
+        for lost in ("manager/db", "manager/run"):
+            shutil.rmtree(f"{state}/{lost}", ignore_errors=True)
+        if os.path.exists(f"{state}/engine/join-token"):
+            os.remove(f"{state}/engine/join-token")
+        kept, at = hosted(), latest()
+        running += start_filter(state)
+        wait(settled, "the filter to return", 120)
+        wait(lambda: ask("www.house.example") == "10.9.9.2", "the zone after the loss", 60)
+        assert hosted() == kept and latest() == at, "the configuration changed because the filter lost its zones"
+        if real:
+            wait(lambda: ask("bad.outside.example") == "10.9.9.3", "the response policy after the loss", 60)
+    finally:
+        def undo(c):
+            c["dnsFilter"] = None
+            c["dns"]["forwarders"] = ["9.9.9.9"]
+        try:
+            commit(undo)
+        finally:
+            for p in running: p.kill(); p.wait()
 
 
 def start_ai(state, service="", trust=""):
@@ -5555,7 +5676,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"wifi": 140, "wificlient": 107, "wifiboth": 100, "wifichannels": 60, "cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
+        "bandwidth": 80, "dns_zones": 60, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.

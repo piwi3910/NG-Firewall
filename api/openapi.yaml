@@ -8811,10 +8811,86 @@ components:
           description: Names that get another answer
           items: { $ref: '#/components/schemas/DnsRewrite' }
         suspicious: { $ref: '#/components/schemas/DnsSuspicious' }
+        upstreams:
+          type: array
+          x-cli-name: upstream
+          x-cli-key: name
+          description: |
+            Servers that Nexora asks, in this order. Empty means the DNS server of the firewall, which asks the
+            forwarders. Names of your own devices always come from the firewall
+          items: { $ref: '#/components/schemas/DnsUpstream' }
+        forwardZones:
+          type: array
+          x-cli-name: forward-zone
+          x-cli-key: domain
+          description: Domains that Nexora asks other servers about
+          items: { $ref: '#/components/schemas/DnsForwardZone' }
+        options:
+          type: array
+          x-cli-name: option
+          x-cli-key: name
+          description: Other settings of Nexora that differ from what the firewall uses, as its screens call them
+          items: { $ref: '#/components/schemas/DnsOption' }
+        hosted:
+          type: array
+          x-cli-name: hosted
+          x-cli-key: name
+          description: Zones that Nexora answers for, response policy zones, transfer keys and trust anchors. Its screens are the easy way to change them
+          items: { $ref: '#/components/schemas/DnsHosted' }
         acceptTerms:
           type: boolean
           x-cli-name: accept-terms
           description: Accept the terms of lists that are only free for non-commercial use. Some categories need it
+    DnsUpstream:
+      type: object
+      required: [name, protocol]
+      properties:
+        name: { type: string, description: Name of this server }
+        protocol:
+          type: string
+          enum: [udp, tcp, dot, doh]
+          default: udp
+          description: How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
+        address: { type: string, description: 'Its IP address and port, such as 9.9.9.9:853. Not for doh' }
+        tlsName: { type: string, x-cli-name: tls-name, description: 'Name in its certificate, such as dns.quad9.net. Only for dot' }
+        url: { type: string, description: 'Its address for doh, such as https://dns.quad9.net/dns-query' }
+        timeout: { type: integer, minimum: 50, maximum: 5000, description: Milliseconds to wait for an answer. Empty means 2000 }
+        ca: { type: string, description: Certificate in PEM format of the authority that signed its certificate. Empty means the well-known ones }
+        disabled: { type: boolean, description: Do not ask it }
+    DnsForwardZone:
+      type: object
+      required: [domain, addresses]
+      properties:
+        domain: { type: string, description: 'Domain, such as corp.example.com. Names below it count too' }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: IP addresses and ports of its servers, such as 10.0.0.53:53
+          items: { type: string }
+        validate: { type: boolean, description: Check the signatures of its answers }
+    DnsOption:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string, description: 'Name of the setting, such as resolver.cache_min_ttl' }
+        value: { type: string, default: '', description: 'Its value. Several values have a space between them' }
+    DnsHosted:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: |
+            What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
+            key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
+        settings: { type: string, description: 'Its settings as JSON, with the names that the API of Nexora has for them' }
+        records:
+          type: array
+          x-cli-name: record
+          description: 'Records of a zone or view, such as "www.example.com. 300 A 192.0.2.1"'
+          items: { type: string }
+        file: { type: string, description: Zone file of a response policy zone }
+        secret: { type: string, format: password, description: 'Secret of a key, or of the key of a response policy zone' }
     DnsSuspicious:
       type: object
       description: Devices that hide data in DNS or try many random names, which no list knows

@@ -9,6 +9,9 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
+// own are domains that only the firewall knows.
+var own = []string{"dns-filter.ngfw.internal", "home.arpa"}
+
 func example() api.DnsFilter {
 	return api.DnsFilter{
 		Enabled: model.Ptr(true), Intercept: model.Ptr(true), Answer: model.Ptr(api.DnsFilterAnswerNoSuchName), AcceptTerms: model.Ptr(true),
@@ -46,14 +49,14 @@ func text(f api.DnsFilter) string { b, _ := json.Marshal(f); return string(b) }
 
 func TestThereAndBack(t *testing.T) {
 	f := example()
-	if got := adopt(f, answer(t, settings(f))); !reflect.DeepEqual(got, f) {
+	if got := adopt(f, answer(t, settings(f, own))); !reflect.DeepEqual(got, f) {
 		t.Errorf("settings changed on their way\nwas %s\ngot %s", text(f), text(got))
 	}
 }
 
 func TestAdoptChanges(t *testing.T) {
 	f := example()
-	d := answer(t, settings(f))
+	d := answer(t, settings(f, own))
 	d.Allowlist = nil
 	d.SafeSearch = &safeSearch{YouTube: "off"}
 	d.Categories[1].Mode = "off"
@@ -70,5 +73,55 @@ func TestAdoptChanges(t *testing.T) {
 	}
 	if !reflect.DeepEqual(f, example()) {
 		t.Error("the configuration that was passed in changed")
+	}
+}
+
+func resolving() api.DnsFilter {
+	f := example()
+	f.Upstreams = &[]api.DnsUpstream{
+		{Name: "quad9", Protocol: api.DnsUpstreamProtocolDot, Address: model.Ptr("9.9.9.9:853"), TlsName: model.Ptr("dns.quad9.net")},
+		{Name: "doh", Protocol: api.DnsUpstreamProtocolDoh, Url: model.Ptr("https://dns.example/dns-query"), Timeout: model.Ptr(3000), Disabled: model.Ptr(true)},
+	}
+	f.ForwardZones = &[]api.DnsForwardZone{{Domain: "Corp.example", Addresses: []string{"10.0.0.53:53"}, Validate: model.Ptr(true)}}
+	f.Options = &[]api.DnsOption{{Name: "resolver.cache_min_ttl", Value: "60"}, {Name: "dnssec.validation", Value: "true"}, {Name: "access_control.allow_cidrs", Value: "192.168.1.0/24 10.0.0.1"}}
+	return f
+}
+
+func TestResolution(t *testing.T) {
+	f := resolving()
+	d := answer(t, settings(f, own))
+	if got := adopt(f, d); !reflect.DeepEqual(got, f) {
+		t.Errorf("settings changed on their way\nwas %s\ngot %s", text(f), text(got))
+	}
+	// The firewall keeps what it needs for itself.
+	if !same(d.AccessControl["allow_cidrs"], []string{"192.168.1.0/24", "10.0.0.1", "127.0.0.0/8", "::1/128"}) {
+		t.Error("the firewall may not ask:", d.AccessControl)
+	}
+	if len(d.ForwardZones) != 3 || d.ForwardZones[2].Domain != "home.arpa" || d.ForwardZones[2].Addresses[0] != ourAddress || !d.ours() {
+		t.Error("names of the firewall go elsewhere:", d.ForwardZones)
+	}
+	// Everything back to what it was.
+	d = answer(t, settings(example(), own))
+	if len(d.ForwardZones) != 0 || len(d.Upstreams) != 1 {
+		t.Error("the usual settings are different:", d)
+	}
+	if got := adopt(f, d); got.Upstreams != nil || got.Options != nil || got.ForwardZones != nil {
+		t.Error("something stayed:", text(got))
+	}
+	// A blocked name may get another answer in the screens.
+	d.Resolver["block_mode"] = "refused"
+	if got := adopt(f, d); *got.Answer != api.DnsFilterAnswerRefused {
+		t.Error("another answer:", *got.Answer)
+	}
+}
+
+func TestOwnDomains(t *testing.T) {
+	c := model.Config{Interfaces: []api.Interface{{Name: "lan", Addresses: &[]string{"192.168.1.1/24", "10.1.0.1/16", "203.0.113.1/24", "fd12::1/64"}}}}
+	c.Dns.Domain = model.Ptr("home.arpa")
+	c.Dns.Hosts = &[]api.DnsHost{{Name: "nas.home.arpa"}, {Name: "*.app.example.com"}}
+	got := ownDomains(c)
+	want := []string{"dns-filter.ngfw.internal", "home.arpa", "app.example.com", "168.192.in-addr.arpa", "10.in-addr.arpa", "d.f.ip6.arpa"}
+	if !reflect.DeepEqual(got, want) {
+		t.Error(got)
 	}
 }

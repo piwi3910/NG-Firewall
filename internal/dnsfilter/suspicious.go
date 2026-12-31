@@ -393,6 +393,13 @@ func (m *Manager) restop(ctx context.Context) {
 		}
 		stopped = append(stopped, *f.Domain)
 	}
+	slices.Sort(stopped)
+	stopped = slices.Compact(stopped)
+	if !slices.Equal(stopped, m.stopped) {
+		m.stopped = stopped
+		m.reown()
+		m.poke()
+	}
 	if m.changed {
 		if err := store.WriteJSON(m.path("finds.json"), m.finds); err != nil {
 			slog.Error("cannot keep the suspicious questions", "error", err)
@@ -402,9 +409,8 @@ func (m *Manager) restop(ctx context.Context) {
 	}
 	m.mu.Unlock()
 
-	slices.Sort(stopped)
 	text := ""
-	for _, d := range slices.Compact(stopped) {
+	for _, d := range stopped {
 		text += "server=/" + d + "/\n"
 	}
 	file := m.path(render.DnsStoppedName)
