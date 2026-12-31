@@ -99,9 +99,33 @@ func osRelease(at, key string) string {
 // kernelRE takes the version out of a name such as vmlinuz-6.12.63+deb13-amd64.
 var kernelRE = regexp.MustCompile(`^([0-9.]+)`)
 
+// lastPackage returns when a part of Debian was installed last. The package
+// manager writes the list of files of a package when it installs it.
+func lastPackage(dir string) (last time.Time) {
+	lists, _ := filepath.Glob(filepath.Join(dir, "*.list"))
+	for _, f := range lists {
+		if isOurs(strings.TrimSuffix(filepath.Base(f), ".list")) {
+			continue
+		}
+		if st, err := os.Stat(f); err == nil && st.ModTime().After(last) {
+			last = st.ModTime()
+		}
+	}
+	return last
+}
+
 // baseVersion names the base of the running system, such as "Debian 13.3, Linux
-// 6.12.63".
+// 6.12.63, packages of 2027-01-01". Security fixes change only the packages, so
+// without the day nobody would see that they are in.
 func baseVersion() string {
+	out := debianVersion()
+	if t := lastPackage("/var/lib/dpkg/info"); !t.IsZero() {
+		out += ", packages of " + t.Format(time.DateOnly)
+	}
+	return out
+}
+
+func debianVersion() string {
 	debian, _ := os.ReadFile("/etc/debian_version")
 	out := "Debian " + strings.TrimSpace(string(debian))
 	var u unix.Utsname
