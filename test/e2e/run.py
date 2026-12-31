@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, http.client, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
