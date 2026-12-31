@@ -19,6 +19,10 @@ export const nouns = {
   actions: "action",
   certificates: "certificate",
   dnsAccounts: "DNS account",
+  serverPools: "server pool",
+  timeRanges: "time range",
+  ruleSets: "rule set",
+  "webFirewall.profiles": "profile",
   "sdwan.lines": "line",
   "sdwan.qualities": "quality",
 };

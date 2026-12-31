@@ -105,6 +105,10 @@ export const status = {
     },
   ],
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
+  "/status/visitors": () => [
+    { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
+    { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },
+  ],
   "/status/sdwan": () => ({
     lines: [
       { name: "fiber", interface: "pppoe0", measure: { state: "up", since: ago(3 * day), latencyMs: 6.2, jitterMs: 0.4, lossPercent: 0 } },

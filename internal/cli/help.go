@@ -93,6 +93,7 @@ var operational = []command{
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
+		leaf("visitors", "Who signed in to reach published servers"),
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
@@ -295,11 +296,25 @@ func appOptions() []Option {
 		out = append(out, Option{c.Name, "Category: " + c.Title})
 	}
 	for _, a := range apps.Builtin() {
-		if !slices.ContainsFunc(out, func(o Option) bool { return o.Word == a.Name }) {
+		if !slices.ContainsFunc(out[:len(apps.Categories)], func(o Option) bool { return o.Word == a.Name }) {
 			out = append(out, Option{a.Name, a.Title})
 		}
 	}
 	return out
+}
+
+// manyApps is in place of the apps while nothing of the name is typed, because
+// there are too many to read.
+var manyApps = Option{"<app>", "One of the known apps. Type the start of its name, or look with: show apps <text>"}
+
+// fewer leaves out the known apps, but not the categories and own ones.
+func fewer(all []Option) []Option {
+	first := slices.Index(all, appOptions()[0])
+	if first < 0 {
+		return all
+	}
+	end := first + len(appOptions())
+	return slices.Concat(all[:first+len(apps.Categories)], []Option{manyApps}, all[end:])
 }
 
 // serviceOptions lists the services that every firewall knows, but for those
@@ -463,7 +478,11 @@ func (c *CLI) complete(line string) (string, []Option) {
 		ws = ws[:len(ws)-1]
 	}
 	var hits []Option
-	for _, o := range c.options(ws) {
+	all := c.options(ws)
+	if part == "" {
+		all = fewer(all)
+	}
+	for _, o := range all {
 		if strings.HasPrefix(o.Word, part) || (part == "" && strings.HasPrefix(o.Word, "<")) {
 			hits = append(hits, o)
 		}

@@ -304,3 +304,54 @@ func TestOutsideNeedsALocalAdministrator(t *testing.T) {
 		t.Errorf("problems %+v", ps)
 	}
 }
+
+// A sign-in counts only at the place where it began. Otherwise a visitor of a
+// published server could end up with a session on the web interface.
+func TestPlacesAreApart(t *testing.T) {
+	srv := oidcService(t, map[string]any{"email": "pascal@example.com", "email_verified": true})
+	a := start(t, api.Provider{Name: "test", Type: api.ProviderTypeOidc, Issuer: &srv.URL, ClientId: model.Ptr("fw"), ClientSecret: model.Ptr("s")}, nil)
+	a.outside.client = srv.Client()
+	begin := func(at Place) (string, url.Values) {
+		to, cookie, _, err := a.StartAt(t.Context(), at, "test", "back")
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, _ := url.Parse(to)
+		q := u.Query()
+		if got := q.Get("redirect_uri"); got != at.Prefix+"test/callback" {
+			t.Errorf("redirect %s", got)
+		}
+		return cookie, url.Values{"state": {q.Get("state")}, "code": {q.Get("nonce") + "|" + q.Get("code_challenge")}}
+	}
+	wiki := Place{Prefix: "https://wiki.example.com/.ngfw/sign-in/", Visitor: true}
+	other := Place{Prefix: "https://shop.example.com/.ngfw/sign-in/", Visitor: true}
+	finish := func(at Place, cookie string, q url.Values) (Login, string, error) {
+		return a.Finish(httptest.NewRequest("GET", at.Prefix+"test/callback?"+q.Encode(), nil), at, "test", cookie)
+	}
+	cookie, q := begin(wiki)
+	if _, _, _, err := a.FinishOIDC(t.Context(), "test", "192.0.2.1", cookie, q); reason(err) != "expired" {
+		t.Errorf("a visitor got into the web interface: %v", err)
+	}
+	if _, _, err := finish(other, cookie, q); reason(err) != "expired" {
+		t.Errorf("a visitor finished elsewhere: %v", err)
+	}
+	l, back, err := finish(wiki, cookie, q)
+	if err != nil || l.User != "pascal" || l.Provider != "test" || back != "back" {
+		t.Errorf("got %+v %q %v", l, back, err)
+	}
+	if len(a.sessions) != 0 {
+		t.Error("a visitor has a session on the web interface")
+	}
+	cookie, q = begin(a.own())
+	if _, _, err := finish(wiki, cookie, q); reason(err) != "expired" {
+		t.Errorf("a sign-in of the web interface worked for a visitor: %v", err)
+	}
+	// Strangers who only begin don't keep administrators out.
+	for range maxFlows {
+		a.flows[rand.Text()] = flow{visitor: true, expires: time.Now().Add(time.Hour)}
+	}
+	if _, _, _, err := a.StartAt(t.Context(), wiki, "test", ""); !errors.Is(err, ErrBlocked) {
+		t.Errorf("no limit: %v", err)
+	}
+	begin(a.own())
+}

@@ -75,7 +75,6 @@ func (h *proxyConf) askVisitors(l model.Listener) {
 			on = append(on, s)
 		}
 	}
-	h.line("    use_backend %s if visitors", visitorBackend)
 	h.line("    acl asks var(txn.svc) -m str %s", names(on))
 	h.line("    http-request set-var(txn.hash) var(txn.visitor),sha2(256),hex,lower if asks { var(txn.visitor) -m found }")
 	h.line("    http-request set-var(txn.pass) var(txn.svc),concat(:,txn.hash),map_str(%s) if { var(txn.hash) -m found }", VisitorFile)

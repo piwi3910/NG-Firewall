@@ -118,10 +118,11 @@ export function Ips() {
       {mode !== "off" && (
         <PolicyModes
           title="Traffic to inspect"
-          about="Each policy has its own choice, so you can start blocking with one of them. It is the same setting as in the policy itself."
+          about="Each policy has its own choice, so you can start blocking with one of them. It is the same setting as in the policy itself. As its zones follows the standard between them on the page Policies, and without one the traffic is not inspected."
           value={(p) => p.ips ?? "none"}
           modes={[
-            { value: "none", label: "Do not inspect" },
+            { value: "none", label: "As its zones" },
+            { value: "off", label: "Never" },
             { value: "detect", label: "Detect" },
             { value: "block", label: "Block" },
           ]}

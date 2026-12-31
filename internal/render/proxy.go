@@ -174,6 +174,9 @@ type proxyConf struct {
 
 func (h *proxyConf) line(format string, args ...any) { fmt.Fprintf(h, format+"\n", args...) }
 
+// BackendOf is the name of a service in HAProxy, which takes no slash there.
+func BackendOf(service string) string { return ProxyBackend + strings.ReplaceAll(service, "/", ":") }
+
 func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 	services := model.Published(c)
 	if len(services) == 0 {
@@ -358,7 +361,7 @@ func (h *proxyConf) listener(l model.Listener) {
 		if f := sourceFiles(s); f != "" {
 			h.line("    tcp-request connection reject if !{ src%s }", f)
 		}
-		h.line("    default_backend %s%s", ProxyBackend, s.Name)
+		h.line("    default_backend %s", BackendOf(s.Name))
 	case "tls-passthrough":
 		bind("")
 		h.logTCP("%[var(txn.svc)]")
@@ -377,7 +380,7 @@ func (h *proxyConf) listener(l model.Listener) {
 				h.line("    tcp-request content set-log-level info if { var(txn.svc) -m str %s }", s.Name)
 			}
 		}
-		h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+		h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 	}
 }
 
@@ -397,7 +400,11 @@ const (
 // web writes what happens to requests, either encrypted or not.
 func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    mode http")
-	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B"`)
+	user := ""
+	if asksVisitors(l) {
+		user = " user=%{+Q}[var(txn.user)]"
+	}
+	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B%s"`, user)
 	h.line("    http-request set-log-level silent")
 	h.line("    http-request set-var(txn.host) %s", cleanHost)
 	h.line("    http-request set-var(txn.path) %s", cleanPath)
@@ -438,10 +445,10 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		h.line("    http-request redirect location https://%%[var(txn.host)]%s%%[capture.req.uri] code 301 if { var(txn.svc) -m str %s }%s", port, s.Name, challenge)
 	}
 	// What a client says about itself is not to be believed.
+	h.noVisitors()
 	for _, n := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Port", "X-Real-IP", webfirewall.HeaderService, webfirewall.HeaderSource} {
 		h.line("    http-request del-header %s", n)
 	}
-	h.noVisitors()
 	proto := "http"
 	if secure {
 		proto = "https"
@@ -450,16 +457,23 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    http-request set-header X-Forwarded-Proto %s", proto)
 	h.line("    http-request set-header X-Forwarded-Host %%[req.hdr(host)]")
 	h.line("    http-request set-header X-Forwarded-Port %d", l.Port)
+	h.askVisitors(l)
+	inspected := h.inspect(l.Services)
+	// HAProxy wants these last. The firewall's own pages come first.
 	if challenge != "" {
 		h.line("    use_backend challenge if challenge")
 	}
-	h.askVisitors(l)
-	h.inspect(l.Services)
-	h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+	if asksVisitors(l) {
+		h.line("    use_backend %s if visitors", visitorBackend)
+	}
+	if inspected != "" {
+		h.line("    use_backend %s %s", inspectBackend, inspected)
+	}
+	h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 }
 
 func (h *proxyConf) backend(s api.PublishedService) {
-	h.line("\nbackend %s%s", ProxyBackend, s.Name)
+	h.line("\nbackend %s", BackendOf(s.Name))
 	web := s.Mode == "https" || s.Mode == "http"
 	if web {
 		h.line("    mode http")
@@ -480,7 +494,7 @@ func (h *proxyConf) backend(s api.PublishedService) {
 		if s.Mode == "https" {
 			secure = " secure"
 		}
-		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", s.Name, secure)
+		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", strings.ReplaceAll(s.Name, "/", "-"), secure)
 	}
 	// Names to use where a health check has no visitor to take one from.
 	checkName := ""

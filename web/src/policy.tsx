@@ -1,0 +1,448 @@
+import { ArrowUpRight, Plus, X } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { type Config, type Problem, samePath } from "./api";
+import { Uses } from "./collection";
+import { type Field, flatten, Input, type Item, unflatten } from "./form";
+import { making } from "./making";
+import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
+import { descriptionField, disabledField, nameField, names, tagOptions } from "./pages/collections";
+import { appChoices, useApps } from "./pages/apps";
+import { sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
+import { serviceOptions } from "./services";
+import { Button, Check, Choice, Dialog, IconButton, Notice } from "./ui";
+
+export type Link = { label: string; to: string };
+/** The address of a page with the dialog of one entry open. */
+export const openAt = (page: string, list: string, name: unknown) => `${page}?${new URLSearchParams({ open: `${list}:${String(name)}` })}`;
+
+const filled = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== "" && v !== false);
+const has = (i: Item, key: string) => Object.entries(i).some(([k, v]) => (k === key || k.startsWith(`${key}.`)) && filled(v));
+const list = (v: unknown) => (v as string[] | undefined) ?? [];
+
+export const prefer = {
+  order: "the first line in the list",
+  latency: "the shortest delay",
+  jitter: "the steadiest delay",
+  loss: "the least loss",
+  share: "divide connections over all",
+};
+const steered = (i: Item) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] && (list(i["wayOut.lines"]).length > 0 || !!i["wayOut.site"]);
+
+export const pools = making((c) => (c.serverPools ?? []).map((p) => ({ value: p.name })), "serverPools");
+export const profiles = making((c) => (c.webFirewall?.profiles ?? []).map((p) => ({ value: p.name })), "webFirewall.profiles");
+export const timeRanges = making((c) => (c.timeRanges ?? []).map((t) => ({ value: t.name })), "timeRanges");
+export const ruleSets = making((c) => (c.ruleSets ?? []).map((t) => ({ value: t.name })), "ruleSets");
+
+export const senderFields: Field[] = [
+  {
+    key: "sender.use",
+    label: "The other side sees",
+    type: "choice",
+    none: "As between these zones",
+    options: () => [
+      { value: "outgoing", label: "The address where the traffic leaves" },
+      { value: "address", label: "Another address" },
+      { value: "keep", label: "The sender itself, unchanged" },
+    ],
+  },
+  { key: "sender.address", label: "Address", options: fixedObjects, placeholder: "203.0.113.20", show: (i) => i["sender.use"] === "address" },
+  { key: "sender.ipv6", label: "Also for IPv6", type: "check", show: (i) => i["sender.use"] === "outgoing", help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
+];
+export const wayOutFields: Field[] = [
+  { key: "wayOut.normal", label: "Follow the routing table, as an exception", type: "check", show: (i) => !steered(i) && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.lines", label: "SD-WAN lines", type: "list", only: true, options: sdwanLines, show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.interface", label: "Or through interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
+  { key: "wayOut.gateway", label: "Or to the next router", options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
+  { key: "wayOut.site", label: "Through an SD-WAN hub", type: "choice", none: "No, directly", options: sdwanHubs, show: (i) => steered(i) },
+  { key: "wayOut.prefer", label: "Prefer", type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
+  { key: "wayOut.quality", label: "Needed quality", type: "choice", none: "Any line that works", options: sdwanQualities, show: steered },
+  { key: "wayOut.strict", label: "Drop the traffic while this way is down", type: "check", show: (i) => !i["wayOut.normal"] && has(i, "wayOut"), help: "Otherwise it follows the routing table meanwhile" },
+];
+export const ipsField: Field = {
+  key: "ips",
+  label: "When it finds an attack",
+  type: "choice",
+  none: "As between these zones",
+  options: () => [
+    { value: "detect", label: "Only raise an alert" },
+    { value: "block", label: "Stop the connection" },
+    { value: "off", label: "Do not look for attacks" },
+  ],
+};
+export const keywordField: Field = { key: "logKeyword", label: "Keyword in the log", placeholder: "None", help: "Find the entries with keyword:yours in the log" };
+
+const refuses = (i: Item) => i.action === "deny" || i.action === "reject";
+const poolMode = (i: Item) => (i["sendTo.mode"] ? String(i["sendTo.mode"]) : i["sendTo.certificate"] ? "https" : "tcp");
+const pooled = (i: Item) => !!i["sendTo.pool"];
+const asked = (i: Item, ...modes: string[]) => pooled(i) && modes.includes(poolMode(i));
+const signsIn = (i: Item) => asked(i, "https") && !!i["signIn.enabled"];
+const serves = (i: Item) => pooled(i) && i.action === "allow";
+
+type Part = {
+  key: string;
+  title: string;
+  /** Properties besides those below key. */
+  also?: string[];
+  fields: Field[];
+  /** Whether it can be added. What has a value shows anyway. */
+  fits: (i: Item) => boolean;
+  start?: Item;
+  about?: string;
+  links?: (i: Item) => Link[];
+};
+
+/** What a policy can do besides its decision. It shows only the parts that it has. */
+const parts: Part[] = [
+  {
+    key: "sendTo",
+    title: "Send to servers",
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "wayOut"),
+    fields: [
+      { key: "sendTo.pool", label: "Server pool", type: "choice", none: "One address", options: pools, show: (i) => !i["sendTo.address"] && i.action !== "continue" },
+      { key: "sendTo.address", label: "Address of the server", options: fixedObjects, placeholder: "192.168.1.10", show: (i) => !pooled(i) },
+      { key: "sendTo.port", label: "Port of the server", placeholder: "The same port", show: (i) => !pooled(i) },
+      {
+        key: "sendTo.mode",
+        label: "Type",
+        type: "choice",
+        none: "HTTPS with a certificate, or else TCP",
+        options: () => [
+          { value: "https", label: "HTTPS: the firewall handles encryption" },
+          { value: "http", label: "HTTP: without encryption" },
+          { value: "tls", label: "TLS: another protocol, the firewall handles encryption" },
+          { value: "tls-passthrough", label: "TLS passthrough: the servers handle encryption" },
+          { value: "tcp", label: "TCP: everything as it is" },
+        ],
+        show: pooled,
+      },
+      { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "None", options: certificates, show: (i) => pooled(i) && (!i["sendTo.mode"] || asked(i, "https", "tls")) },
+      { key: "sendTo.hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com", show: (i) => asked(i, "https", "http", "tls-passthrough") },
+      { key: "sendTo.path", label: "Only below this path", placeholder: "Every path", show: (i) => asked(i, "https", "http") },
+      { key: "sendTo.redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => asked(i, "https") },
+    ],
+    links: (i) => [
+      ...(pooled(i) ? [{ label: `Open ${String(i["sendTo.pool"])}`, to: openAt("/server-pools", "serverPools", i["sendTo.pool"]) }] : []),
+      ...(i["sendTo.certificate"] ? [{ label: "Certificate", to: openAt("/certificates", "certificates", i["sendTo.certificate"]) }] : []),
+    ],
+  },
+  {
+    key: "webFirewall",
+    title: "Web firewall",
+    about: "Looks for attacks in the requests, such as SQL injection.",
+    fits: (i) => i.action === "allow" && asked(i, "https", "http"),
+    start: { "webFirewall.mode": "detect" },
+    fields: [
+      {
+        key: "webFirewall.mode",
+        label: "When it finds an attack",
+        type: "choice",
+        options: () => [
+          { value: "detect", label: "Only write it to the log" },
+          { value: "block", label: "Stop the request" },
+        ],
+      },
+      { key: "webFirewall.profile", label: "Profile", type: "choice", none: "Usual, without exceptions", options: profiles },
+    ],
+    links: (i) => [i["webFirewall.profile"] ? { label: `Open ${String(i["webFirewall.profile"])}`, to: openAt("/web-firewall", "webFirewall.profiles", i["webFirewall.profile"]) } : { label: "Open web firewall", to: "/web-firewall" }],
+  },
+  {
+    key: "signIn",
+    title: "Sign in first",
+    about: "Visitors see a sign-in page of the firewall before they reach the servers. Users and groups, above, say who may enter.",
+    fits: (i) => i.action === "allow" && asked(i, "https"),
+    start: { "signIn.enabled": true },
+    fields: [
+      { key: "signIn.enabled", label: "Ask visitors to sign in", type: "check" },
+      { key: "signIn.openPaths", label: "Open without signing in", type: "list", placeholder: "/api/webhook", help: "Paths for apps and services that cannot show a page, with everything below them" },
+    ],
+    links: () => [{ label: "Ways to sign in", to: "/sign-in" }],
+  },
+  {
+    key: "ips",
+    also: ["decrypt"],
+    title: "Intrusion prevention",
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    start: { ips: "detect" },
+    fields: [ipsField, { key: "decrypt", label: "Look into encrypted connections", type: "check", show: (i) => i.ips === "detect" || i.ips === "block", help: "Needs decryption to be on, and devices that trust the certificate of this firewall" }],
+    links: (i) => [{ label: "Open intrusion prevention", to: "/ips" }, ...(i.decrypt ? [{ label: "Decryption", to: "/decryption" }] : [])],
+  },
+  {
+    key: "wayOut",
+    title: "Way out",
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "sendTo"),
+    fields: wayOutFields,
+    links: (i) => (steered(i) ? [{ label: "Open SD-WAN", to: "/sdwan" }] : []),
+  },
+  {
+    key: "sender",
+    title: "Change the sender",
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !pooled(i),
+    start: { "sender.use": "outgoing" },
+    fields: senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: undefined } : f)),
+  },
+  {
+    key: "during",
+    title: "Only at certain times",
+    about: "Outside these times the policy is skipped. When the time of a policy that allows traffic ends, or that of one that refuses it begins, the open connections it is about end too. What another policy allows starts again by itself.",
+    fits: (i) => !serves(i),
+    fields: [{ key: "during", label: "Time ranges", type: "list", only: true, options: timeRanges }],
+    links: (i) => list(i.during).map((t) => ({ label: `Open ${t}`, to: openAt("/time-ranges", "timeRanges", t) })),
+  },
+  {
+    key: "tags",
+    title: "Only with a tag",
+    fits: (i) => !serves(i),
+    fields: [{ key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, help: "One of them is enough. Tagging rules and policies set tags" }],
+    links: () => [{ label: "Open traffic tags", to: "/tags" }],
+  },
+  {
+    key: "setTag",
+    title: "Set a tag",
+    fits: (i) => i.action === "allow" && !serves(i),
+    fields: [{ key: "setTag", label: "Tag", type: "choice", options: tagOptions, help: "For speed limits and the priority of packets. The way out is chosen before, so use a tagging rule for that" }],
+    links: () => [{ label: "Open traffic tags", to: "/tags" }],
+  },
+  {
+    key: "addSourceTo",
+    also: ["addSourceMinutes"],
+    title: "Remember the source",
+    fits: (i) => i.action !== "continue" && !serves(i),
+    fields: [
+      { key: "addSourceTo", label: "Add it to", type: "choice", options: dynamicObjects, help: "For example to block port scanners for a day with another policy" },
+      { key: "addSourceMinutes", label: "For how many minutes", type: "number", placeholder: "60" },
+    ],
+    links: (i) => (i.addSourceTo ? [{ label: `Open ${String(i.addSourceTo)}`, to: openAt("/addresses", "addresses", i.addSourceTo) }] : []),
+  },
+];
+
+const every = parts.flatMap((p) => p.fields);
+const inPart = (p: Part, key: string) => key === p.key || key.startsWith(`${p.key}.`) || !!p.also?.includes(key);
+const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(Object.entries(i).filter(([k]) => !drop(k)));
+
+/** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
+function fitting(i: Item): Item {
+  if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
+  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "setTag", "addSourceTo"] : [];
+  const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
+  return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
+}
+
+const actions = [
+  { value: "allow", label: "Allow" },
+  { value: "deny", label: "Deny" },
+  { value: "reject", label: "Reject" },
+  { value: "continue", label: "Log only" },
+  { value: "apply", label: "Apply a rule set" },
+];
+const meaning: Record<string, string> = {
+  allow: "",
+  deny: "Drops the traffic without an answer.",
+  reject: "Refuses the traffic and tells the sender.",
+  continue: "Writes matching traffic to the log and leaves the decision to the policies below. It can also set the server, sender or way out.",
+  apply: "Runs the policies of the set here, then goes on with the policies below.",
+};
+
+/**
+ * The dialog of one policy, also of one in a rule set. initial can hold what is
+ * known already, such as from an entry of the log.
+ */
+export function PolicyDialog({ title, initial, config, problems = [], path = [], taken, inSet = false, isNew, onSave, onClose, back, children }: {
+  title: string;
+  initial: Item;
+  config: Config;
+  problems?: Problem[];
+  path?: string[];
+  taken: string[];
+  /** Zones can be left empty there, and it cannot apply another set. */
+  inSet?: boolean;
+  isNew: boolean;
+  onSave: (item: Item) => Promise<unknown>;
+  onClose: () => void;
+  /** Where the page is that shows this policy, for the way back. */
+  back: (name: string) => string;
+  children?: ReactNode;
+}) {
+  const apps = useApps();
+  const go = useNavigate();
+  const [item, setItem] = useState(() => flatten(initial, every));
+  const latest = useRef(item);
+  const changed = useRef(isNew);
+  const [added, setAdded] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const set = (next: Item) => {
+    changed.current = true;
+    latest.current = next;
+    setItem(next);
+  };
+  const save = async (then?: string) => {
+    (document.activeElement as HTMLElement | null)?.blur(); // a list takes what is typed
+    const now = latest.current;
+    const name = String(now.name ?? "").trim();
+    if (!name) return setError("Enter a name");
+    if (taken.includes(name)) return setError(`${name} already exists`);
+    const kept = Object.fromEntries(Object.entries(fitting({ ...now, name })).filter(([k, v]) => filled(v) || k === "from" || k === "to"));
+    setSaving(true);
+    try {
+      if (changed.current || !then) await onSave({ from: "", to: "", ...unflatten(kept, every) });
+      onClose();
+      if (then) void go(then, { state: { back: { to: back(name), label: `Policy ${name}` } } });
+    } catch (e) {
+      setError((e as Error).message);
+      setSaving(false);
+    }
+  };
+  const input = (f: Field) => (
+    <div key={`${f.key} ${f.label}`} data-field={f.key} className="min-w-0">
+      <Input
+        field={f}
+        item={item}
+        config={config}
+        onChange={(v) => set({ ...latest.current, [f.key]: v })}
+        problems={path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
+      />
+    </div>
+  );
+  const fields = (of: Field[]) => of.filter((f) => f.show?.(item) ?? true).map(input);
+  const apply = item.action === "apply";
+  const mine = parts.filter((p) => !apply && (added.includes(p.key) || Object.keys(item).some((k) => inPart(p, k) && filled(item[k]))) && !(refuses(item) && !p.fits(item)));
+  const more = apply ? [] : parts.filter((p) => !mine.includes(p) && p.fits(item));
+  const anyZone = inSet || item.action === "continue";
+  const none = inSet ? "Where the set is applied" : "Any zone";
+  const served = has(item, "sendTo") || added.includes("sendTo");
+  const zones = names("zones");
+  const grid = "grid gap-x-5 gap-y-3 md:grid-cols-3";
+  const shown = path.length ? problems.filter((p) => samePath(p.path, path) && !every.some((f) => mine.some((m) => m.fields.includes(f)) && samePath(p.path, [...path, ...f.key.split(".")])) && ![nameField, descriptionField].some((f) => p.path[path.length] === f.key)) : [];
+  const general = shown.filter((p) => !["from", "to", "sources", "destinations", "users", "services", "apps", "ruleSet"].includes(p.path[path.length] ?? ""));
+  return (
+    <Dialog title={title} onClose={onClose} wide>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void save();
+        }}
+      >
+        <div className="space-y-4 [&_.field]:py-2">
+          {error && <Notice tone="bad">{error}</Notice>}
+          {general.map((p) => (
+            <Notice key={p.message} tone="bad">
+              {p.message}
+            </Notice>
+          ))}
+          <div className={grid}>
+            {input(isNew ? nameField : { ...nameField, help: undefined })}
+            <div className="md:col-span-2">{input(descriptionField)}</div>
+          </div>
+          <fieldset className={`${grid} border-t border-line pt-3.5`}>
+            <legend className="sr-only">Which traffic</legend>
+            <div className="min-w-0 space-y-3">
+              {input({ key: "from", label: "From zone", type: "choice", options: zones, none: anyZone ? none : undefined })}
+              {!apply && input({ key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), any: "Any address" })}
+              {!apply && (!serves(item) || signsIn(item) || has(item, "users")) && input({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: signsIn(item) ? "Everyone who can sign in" : "Anyone" })}
+            </div>
+            <div className="min-w-0 space-y-3">
+              {input({
+                key: "to",
+                label: served ? "Zone of the servers" : "To zone",
+                type: "choice",
+                none: served ? "Found by their address" : anyZone ? none : undefined,
+                options: making((c, i) => [...zones(c, i), ...(served ? [] : [{ value: "firewall", label: "This firewall itself" }])], "zones"),
+              })}
+              {!apply && input({ key: "destinations", label: served ? "Arrives at" : "Destinations", type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" })}
+            </div>
+            <div className="min-w-0 space-y-3">
+              {apply ? (
+                input({ key: "ruleSet", label: "Rule set", type: "choice", options: ruleSets })
+              ) : (
+                <>
+                  {input({ key: "services", label: "Services", type: "list", only: true, options: serviceOptions, any: served ? "Choose what to publish" : "Any service" })}
+                  {(!served || has(item, "apps")) && item.to !== "firewall" && item.action !== "continue" && !has(item, "wayOut") && !has(item, "sender")
+                    ? input({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps.data, c), "apps"), any: "Any app" })
+                    : has(item, "apps") && input({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps.data, c), "apps") })}
+                </>
+              )}
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3.5">
+            <Choice label="Action" value={String(item.action)} options={actions.filter((a) => !inSet || a.value !== "apply")} onChange={(action) => set({ ...latest.current, action, ...(action === "continue" ? { log: true } : {}) })} />
+            {!apply && (
+              <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
+                Log new connections
+              </Check>
+            )}
+            {!apply && !!item.log && (
+              <label className="flex min-w-0 items-center gap-2 text-sm">
+                <span className="shrink-0">with the keyword</span>
+                <input className="field max-w-44" value={String(item.logKeyword ?? "")} placeholder="None" onChange={(e) => set({ ...latest.current, logKeyword: e.target.value || undefined })} />
+              </label>
+            )}
+            {apply && !!item.ruleSet && (
+              <OpenLink label={`Open ${String(item.ruleSet)}`} onClick={() => void save(openAt("/rule-sets", "ruleSets", item.ruleSet))} />
+            )}
+            <div className="ml-auto">
+              <Check checked={item.disabled === true} onChange={(e) => set({ ...latest.current, disabled: e.target.checked || undefined })}>
+                {disabledField.label}
+              </Check>
+            </div>
+            {meaning[String(item.action)] && <p className="w-full text-xs text-soft">{meaning[String(item.action)]}</p>}
+          </div>
+          {mine.map((p) => (
+            <section key={p.key} aria-label={p.title} data-part={p.key} className="rounded-md border border-line px-4 py-3">
+              <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <h3 className="mr-auto font-medium">{p.title}</h3>
+                {p.links?.(item).map((l) => <OpenLink key={l.to} label={l.label} onClick={() => void save(l.to)} />)}
+                <IconButton
+                  label={`Remove: ${p.title}`}
+                  onClick={() => {
+                    setAdded(added.filter((k) => k !== p.key));
+                    set(without(latest.current, (k) => inPart(p, k)));
+                  }}
+                >
+                  <X size={16} />
+                </IconButton>
+              </div>
+              <div className={grid}>{fields(p.fields)}</div>
+              {p.about && <p className="mt-2 text-xs text-soft">{p.about}</p>}
+              {!p.fits(item) && <p className="mt-2 text-xs text-warn">This does not go together with the rest of the policy. Remove it, or change what stands above.</p>}
+            </section>
+          ))}
+          {more.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-soft">Add</span>
+              {more.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-line px-3 py-1.5 text-sm hover:bg-hover"
+                  onClick={() => {
+                    setAdded([...added, p.key]);
+                    set({ ...latest.current, ...p.start });
+                  }}
+                >
+                  <Plus size={14} aria-hidden /> {p.title}
+                </button>
+              ))}
+            </div>
+          )}
+          {children}
+          {!isNew && !inSet && <Uses collection="policies" name={String(initial.name)} />}
+        </div>
+        <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
+            Save to draft
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Leads to the settings of something in the dialog, which it saves first. */
+const OpenLink = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button type="button" title="Saves this policy to the draft and opens the page" className="inline-flex items-center gap-1 text-sm text-link hover:underline" onClick={onClick}>
+    {label} <ArrowUpRight size={14} aria-hidden />
+  </button>
+);

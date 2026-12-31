@@ -56,6 +56,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/ups"
+	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -167,10 +168,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
+	visit := visitors.New(filepath.Join(o.state, filepath.Base(render.VisitorFile)), render.ProxySocket)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast, shell)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, visit, fast, shell)
 	if err != nil {
 		return err
 	}
@@ -238,6 +240,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
 	s.UseGuests(guest)
+	s.UseVisitors(visit)
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
@@ -322,6 +325,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go mods.Run(ctx)
 	go filter.Run(ctx)
 	go guest.Run(ctx)
+	go visit.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
