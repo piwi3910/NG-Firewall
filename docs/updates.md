@@ -4,12 +4,21 @@ An update is one signed file with our packages, the kernel and everything else o
 Debian that a firewall has. Upload it on the page Updates, or let the firewall find
 the latest release. It looks once a day and installs nothing without you:
 
-```
-fw> update check
-fw> update install                    # what was found online
-fw> show updates
-fw> update start 0.2.0                # restart into it
-```
+=== "Web interface"
+
+    1. **Firewall itself › Updates**: look for a new version, or choose a file from your computer.
+    2. **Install**, and then **Restart** into it.
+
+    ![The page Updates](images/gui/updates/updates.png)
+
+=== "Command line"
+
+    ```
+    fw> update check
+    fw> update install                    # what was found online
+    fw> show updates
+    fw> update start 0.2.0                # restart into it
+    ```
 
 `update install <file>` takes a file, which needs no internet. It works in the shell of root, after
 typing `ngfw`, because other users have no files on the firewall. The page Updates takes a file from

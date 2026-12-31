@@ -14,4 +14,4 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q qemu-system-x86 ovmf qemu-utils xorriso gdisk
           sgdisk -v ./*.iso || true
           sudo fdisk -l ./*.iso
-      - run: sudo python3 -u test/iso/stick.py build/*.iso
+      - run: sudo python3 -u test/iso/diag.py build/*.iso

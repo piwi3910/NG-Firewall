@@ -1,18 +1,33 @@
 # Wi-Fi accounts (RADIUS)
 
+<!-- pictures: set user anna -->
+
 Access points and switches can ask the firewall who may join. Each person then
 has a name and password of their own instead of one that everybody knows, and an
 account can end without a change for the others. It is off until you turn it on.
 
-```
-fw# set radius enabled from inside
-fw# set radius-client ap-hall address 192.168.1.10 secret kd83-hhf2-9sla-0dke
-fw# set network-account anna user anna vlan 20 password "blue horse 17"
-fw# set network-account visitor vlan 30 password welcome-2027 expires 2027-01-15T00:00:00Z
-fw# set device printer mac 00:11:22:33:44:55 admit vlan 40
-fw# commit
-fw> show radius
-```
+=== "Web interface"
+
+    1. **Access › Wi-Fi accounts**: turn on **Run the RADIUS server** and choose the zone of the access points. **Save to draft**.
+    2. **Add access point or switch** with its address and a secret.
+    3. **Add account** for each person.
+    4. **Access › Devices**: a device can join without a password, with a VLAN of its own.
+
+    ![The page Wi-Fi accounts](images/gui/wifi-accounts/radius.png)
+
+    ![An account](images/gui/wifi-accounts/radius+anna.png)
+
+=== "Command line"
+
+    ```
+    fw# set radius enabled from inside
+    fw# set radius-client ap-hall address 192.168.1.10 secret kd83-hhf2-9sla-0dke
+    fw# set network-account anna user anna vlan 20 password "blue horse 17"
+    fw# set network-account visitor vlan 30 password welcome-2027 expires 2027-01-15T00:00:00Z
+    fw# set device printer mac 00:11:22:33:44:55 admit vlan 40
+    fw# commit
+    fw> show radius
+    ```
 
 - **Wi-Fi accounts** in the web interface suggests a password and a secret. Write
   them down, as they are not shown again after saving.

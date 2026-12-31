@@ -1,5 +1,7 @@
 # Monitoring and alerts
 
+<!-- pictures: set interface eth0 mode none; delete interface eth0 request-prefix; set interface dsl type pppoe parent eth0 username name@provider password secret request-prefix 56; delete zone outside interface eth0; set zone outside interface dsl; set interface eth1 prefix-from dsl -->
+
 ## What happens now
 
 | Command | Page | Shows |
@@ -12,18 +14,32 @@
 | `show alerts` | Alerts | Recent events |
 | `show audit` | Audit record | Who signed in and changed what |
 
+![The overview](images/gui/monitoring/overview.png)
+
+![Live traffic](images/gui/monitoring/live.png)
+
+![The log](images/gui/monitoring/log.png)
+
 To send logs, flows and measurements elsewhere, see [Telemetry](telemetry.md).
 
 ## Alerts
 
 By mail or as a JSON message to a web address:
 
-```
-fw# set alert ops type webhook url https://chat.example.com/hooks/abc event link event service event threat
-fw# commit
-fw# exit
-fw> test alert ops
-```
+=== "Web interface"
+
+    **Diagnosis › Alerts**: **Add alert**. After the commit, **Send a test** in the list tries it.
+
+    ![An alert to a web address](images/gui/monitoring/alerts+ops.png)
+
+=== "Command line"
+
+    ```
+    fw# set alert ops type webhook url https://chat.example.com/hooks/abc event link event service event threat
+    fw# commit
+    fw# exit
+    fw> test alert ops
+    ```
 
 Without `event` you get everything: links that go down, services that stop, commits, failed
 sign-ins, disks that fill up, drives that fail, monitors, power cuts, mobile connections that take over, devices that
@@ -36,15 +52,29 @@ with another key.
 
 A monitor tests something again and again. It can switch routes and run actions:
 
-```
-fw# set action tell type alert text "The internet line does not work"
-fw# set action redial type reconnect interface dsl
-fw# set monitor internet-ok type ping target 9.9.9.9 interface dsl interval 10 failures 3 on-down tell on-down redial
-fw# set route 10.20.0.0/16 gateway 192.168.1.2 monitor internet-ok backup-gateway 192.168.1.3
-fw# commit
-fw# exit
-fw> show monitors
-```
+=== "Web interface"
+
+    1. **Diagnosis › Actions**: **Add action** for what shall happen.
+    2. **Diagnosis › Monitors**: **Add monitor** with its actions.
+    3. **Network › Static routes**: a route can use another gateway while the monitor is down.
+
+    ![An action](images/gui/monitoring/actions+redial.png)
+
+    ![A monitor](images/gui/monitoring/monitors+internet-ok.png)
+
+    ![A route with a backup gateway](images/gui/monitoring/routes+10.20.0.0_16.png)
+
+=== "Command line"
+
+    ```
+    fw# set action tell type alert text "The internet line does not work"
+    fw# set action redial type reconnect interface dsl
+    fw# set monitor internet-ok type ping target 9.9.9.9 interface dsl interval 10 failures 3 on-down tell on-down redial
+    fw# set route 10.20.0.0/16 gateway 192.168.1.2 monitor internet-ok backup-gateway 192.168.1.3
+    fw# commit
+    fw# exit
+    fw> show monitors
+    ```
 
 Types are `ping`, `tcp`, `http`, `dns` and `ups`. An action sends an alert, calls a web address,
 reconnects a line, or adds an address to or removes it from a dynamic object, which policies can use.
@@ -52,9 +82,17 @@ Several internet lines are better served by [SD-WAN](sd-wan.md).
 
 ## Schedules
 
-```
-fw# set schedule nightly time 04:30 action redial
-```
+=== "Web interface"
+
+    **Diagnosis › Schedules**: **Add schedule**.
+
+    ![A schedule](images/gui/monitoring/schedules+nightly.png)
+
+=== "Command line"
+
+    ```
+    fw# set schedule nightly time 04:30 action redial
+    ```
 
 `every-minutes` runs again and again instead, and `day` limits the days. Times are in the
 time zone of the firewall, which is UTC until you set another one on the page System or with `set system

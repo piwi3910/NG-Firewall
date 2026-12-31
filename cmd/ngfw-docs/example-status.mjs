@@ -1,0 +1,110 @@
+// What the pictures show of a firewall in use, because the service that they are
+// taken from has no traffic. The addresses are from networks meant for examples.
+const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+const day = 24 * 60;
+
+export const status = {
+  "/status": () => ({
+    hostname: "ngfw", softwareVersion: "0.1.0", architecture: "amd64", uptimeSeconds: 1036800, cpuCount: 4, load: 0.32, memoryTotal: 8.2e9, memoryUsed: 1.9e9, connections: 412, connectionsMax: 262144,
+    version: { version: 12, time: ago(2 * day), user: "admin", comment: "Guest network", current: true },
+  }),
+  "/status/interfaces": [
+    { name: "eth0", mac: "02:00:00:00:00:01", up: true, speedMbps: 1000, addresses: ["198.51.100.10/24"], rxBytes: 842e9, txBytes: 96e9 },
+    { name: "eth1", mac: "02:00:00:00:00:02", up: true, speedMbps: 1000, addresses: ["192.168.1.1/24", "2001:db8:10::1/64"], rxBytes: 98e9, txBytes: 851e9 },
+    { name: "eth2", mac: "02:00:00:00:00:03", up: false, addresses: [], rxBytes: 0, txBytes: 0 },
+  ],
+  "/status/policies": [
+    { name: "inside-to-internet", matches: 48210 },
+    { name: "guest-web", matches: 3127 },
+    { name: "no-servers", matches: 14 },
+  ],
+  "/status/traffic": [
+    { address: "192.168.1.20", name: "laptop", mac: "02:00:00:00:00:20", interface: "eth1", connections: 96, receiveBitsPerSecond: 48.2e6, sendBitsPerSecond: 2.1e6 },
+    { address: "192.168.1.31", name: "television", mac: "02:00:00:00:00:31", interface: "eth1", connections: 12, receiveBitsPerSecond: 17.5e6, sendBitsPerSecond: 0.3e6 },
+    { address: "192.168.1.10", name: "nas", mac: "02:00:00:00:00:10", interface: "eth1", connections: 24, receiveBitsPerSecond: 0.4e6, sendBitsPerSecond: 6.8e6 },
+  ],
+  "/status/connections": {
+    total: 3,
+    connections: [
+      { protocol: "tcp", state: "established", source: "192.168.1.20", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 2.1e6, receivedBytes: 734e6, fastPath: true, expiresSeconds: 86300 },
+      { protocol: "udp", source: "192.168.1.31", sourcePort: 41822, destination: "203.0.113.17", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 1.2e6, receivedBytes: 212e6, fastPath: true, expiresSeconds: 110 },
+      { protocol: "tcp", state: "established", source: "192.168.1.10", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
+    ],
+  },
+  "/status/leases": () => [
+    { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },
+    { address: "192.168.1.131", mac: "02:00:00:00:00:31", hostname: "television", expires: ago(-420) },
+  ],
+  "/status/devices": [
+    { mac: "02:00:00:00:00:20", addresses: ["192.168.1.120"], interface: "eth1", hostname: "laptop" },
+    { mac: "02:00:00:00:00:31", addresses: ["192.168.1.131"], interface: "eth1", hostname: "television" },
+  ],
+  "/config/history": () => [
+    { version: 12, time: ago(2 * day), user: "admin", comment: "Guest network", current: true },
+    { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
+    { version: 10, time: ago(9 * day), user: "ann", current: false },
+  ],
+  "/objects": () => [
+    { name: "admins", type: "static", count: 1, entries: ["192.168.1.20"] },
+    { name: "servers", type: "static", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
+    { name: "updates", type: "dns", count: 2, entries: ["203.0.113.40", "2001:db8:40::1"], updated: ago(3) },
+    { name: "quarantine", type: "dynamic", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
+    { name: "nas", type: "static", count: 1, entries: ["192.168.1.10"] },
+    { name: "core-router", type: "static", count: 1, entries: ["192.168.1.2"] },
+  ],
+  "/status/updates": () => ({
+    supported: true,
+    systems: [
+      { name: "a", version: "0.1.0", installed: ago(30 * day), state: "running" },
+      { name: "b", version: "0.0.9", installed: ago(61 * day), state: "previous" },
+    ],
+    online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
+    checked: ago(90),
+  }),
+  "/status/drives": {
+    supported: true, state: "single",
+    drives: [
+      { name: "sda", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0001", state: "system" },
+      { name: "sdb", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0002", state: "free" },
+    ],
+  },
+  "/status/alerts": () => [
+    { time: ago(35), event: "link", message: "eth2 has no link" },
+    { time: ago(2 * day), event: "commit", message: "admin committed version 12" },
+  ],
+  "/status/vpn": () => [
+    {
+      interface: "vpn0", type: "wireguard", publicKey: "ExampleKeyOfThisFirewallDoNotUseAAAAAAAAAAA=",
+      peers: [],
+    },
+  ],
+  "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
+  "/status/sdwan": () => ({
+    lines: [
+      { name: "fiber", interface: "pppoe0", measure: { state: "up", since: ago(3 * day), latencyMs: 6.2, jitterMs: 0.4, lossPercent: 0 } },
+      { name: "lte", interface: "wwan0", measure: { state: "up", since: ago(3 * day), latencyMs: 38.5, jitterMs: 9.1, lossPercent: 0.2 } },
+    ],
+    tunnels: [],
+    choices: [{ policyRoute: "calls", to: "the internet", ways: ["fiber"], goodEnough: true }],
+  }),
+  "/events": (query) =>
+    [
+      { id: 7, time: ago(1), kind: "policy", action: "allow", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.20", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, app: "web", serverName: "www.example.com", in: "eth1", out: "eth0" },
+      {
+        id: 6, time: ago(4), kind: "web", action: "alert", service: "shop", request: "GET /search", source: "203.0.113.66", reference: "k7d2m9xq", signature: "SQL Injection Attack Detected via libinjection", signatureId: "942100", severity: "critical",
+        findings: [{ rule: 942100, message: "SQL Injection Attack Detected via libinjection", severity: "critical", place: "parameter", field: "q", category: "SQL injection" }],
+      },
+      { id: 5, time: ago(6), kind: "policy", action: "reject", policy: "no-servers", protocol: "tcp", source: "192.168.20.14", sourcePort: 40110, destination: "192.168.1.10", destinationPort: 445, in: "eth2", out: "eth1" },
+      { id: 4, time: ago(12), kind: "policy", action: "deny", protocol: "tcp", source: "203.0.113.9", sourcePort: 51515, destination: "198.51.100.10", destinationPort: 23, in: "eth0" },
+    ].filter((e) => !query.get("kind") || e.kind === query.get("kind")),
+  "/vpn/phones": { address: "home.example.com", ready: false, warnings: [], zone: "inside" },
+  "/status/modules": [
+    { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
+    { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
+    { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
+  ],
+  "/status/telemetry": () => [
+    { name: "siem", type: "log-server", state: "working", sent: 48211, lost: 0, lastSent: ago(0) },
+    { name: "ntop", type: "flow-collector", state: "working", sent: 90377, lost: 0, lastSent: ago(0) },
+  ],
+};

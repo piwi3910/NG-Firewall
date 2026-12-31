@@ -30,9 +30,13 @@ def qemu(*extra, wan=True, drives=("disk.qcow2",)):
     print("kvm" if kvm else "no kvm, this is slow", flush=True)
     code, vars_ = ("/usr/share/AAVMF/AAVMF_CODE.fd", "/usr/share/AAVMF/AAVMF_VARS.fd") if arm else \
                   ("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd")
+    if qemu.secure:
+        # The firmware trusts only what Microsoft signed.
+        code, vars_ = code.replace(".fd", ".ms.fd"), vars_.replace(".fd", ".ms.fd")
+        extra = ("-global", "driver=cfi.pflash01,property=secure,value=on", *extra)
     if not os.path.exists(W("vars.fd")):
         shutil.copy(vars_, W("vars.fd"))
-    cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35",
+    cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35,smm=on",
            "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "3072", "-display", "none",
            "-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}",
            *(x for i, d in enumerate(drives) for x in ("-drive", f"file={W(d)},if=none,id=d{i}", "-device", f"virtio-blk-pci,drive=d{i},serial={d.split('.')[0]},addr={5 + i}")),
@@ -44,6 +48,9 @@ def qemu(*extra, wan=True, drives=("disk.qcow2",)):
         cmd.append("-enable-kvm")
     qemu.vm = subprocess.Popen(cmd)
     return qemu.vm
+
+
+qemu.secure = False
 
 
 def log():
@@ -642,6 +649,8 @@ def drives(con, token, vm):
 
 def mirrored(con, token, vm):
     """The installer put everything on two drives. Each starts alone."""
+    code, out = con.run("dmesg | grep -i 'secure boot enabled'")
+    assert code == 0, "no Secure Boot, so this does not test it"
     print(con.run("tail -n 60 /var/log/ngfw-install.log; cat /etc/fstab")[1], flush=True)
     for left in ("second", "disk"):
         state = lambda: {d.get("serial"): d["state"] for d in api("GET", "/status/drives", token=token)["drives"]}
@@ -668,6 +677,14 @@ def mirrored(con, token, vm):
         api("POST", "/drives/mirror", {"drive": next(d["name"] for d in api("GET", "/status/drives", token=token)["drives"] if d["serial"] == "disk")}, token)
     qemu(drives=("disk.qcow2",))
     wait("the first drive alone", lambda: api("GET", "/setup")["required"] is False, 300)
+
+
+def keyboard(con, token):
+    """The keyboard of the machine itself follows the configuration."""
+    for layout, key in ("fr", "a"), ("us", "q"):
+        change(token, lambda c: c["system"].update(keyboard=layout))
+        code, out = con.run(f"dumpkeys -C /dev/tty1 | grep -E 'keycode +16 = \\+?{key}\\b' && grep 'XKBLAYOUT=\"{layout}\"' /etc/default/keyboard")
+        assert code == 0, out
 
 
 def on_again(c):
@@ -706,6 +723,10 @@ def main():
         print(f"installed in {(time.time() - start) / 60:.1f} minutes", flush=True)
         os.remove(W("serial.log"))
         start = time.time()
+        if args.mirror:
+            # Both drives start with Secure Boot, also in a machine that does not know them.
+            os.remove(W("vars.fd"))
+            qemu.secure = True
         vm = qemu(drives=both)
         code = wait("the setup code on the login screen", lambda: re.search(r"first sign-in: (\w+)", log()), 900)[1]
         assert "https://192.168.1.1" in log(), "the login screen does not show the address"
@@ -803,6 +824,7 @@ def main():
 
         hardened(con)
         shells(con, token)
+        keyboard(con, token)
 
         # Features with a program of their own, in the limits of their units.
         draft = api("GET", "/config/draft", token=token)

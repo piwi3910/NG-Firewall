@@ -16,12 +16,24 @@ Three or four drives work too. Each has everything, so more drives add safety an
 
 While installing, the installer asks for a second drive when it finds one.
 
-On a firewall that runs, open the page **Drives** and choose **Mirror to this drive**, or:
+On a firewall that runs:
 
-```
-fw> show drives
-fw> drive mirror sdb erase
-```
+=== "Web interface"
+
+    1. **Firewall itself › Drives** shows the drives with their serial numbers.
+
+        ![The page Drives](images/gui/drives/drives.png)
+
+    2. Choose **Mirror to this drive** for the empty one, and confirm.
+
+        ![Confirm the drive to erase](images/gui/drives/drives!mirror-to-this-drive.png)
+
+=== "Command line"
+
+    ```
+    fw> show drives
+    fw> drive mirror sdb erase
+    ```
 
 **Everything on that drive is erased.** Then the firewall
 
@@ -43,14 +55,35 @@ it is, with its serial number.
 
 1. Shut the firewall down, unless your drives can be changed while it runs.
 2. Replace the drive with an empty one, and start the firewall.
-3. Choose **Add to the mirror** for the new drive, or type `drive mirror sdb erase`. No restart is needed.
+3. Add the new drive. No restart is needed.
+
+=== "Web interface"
+
+    **Firewall itself › Drives**: choose **Add to the mirror** for the new drive, and confirm.
+
+=== "Command line"
+
+    ```
+    fw> show drives
+    fw> drive mirror sdb erase
+    ```
 
 The names, such as `sdb`, can change when a drive is missing. So look at the serial number.
 
 A start without one of the drives takes up to a minute longer, once. If the firewall does not start at all,
 choose the other drive in the boot menu of the machine.
 
-To take out a drive that still works, use **Take out** or `drive remove sdb erase` first.
+To take out a drive that still works, do this before you unplug it:
+
+=== "Web interface"
+
+    **Firewall itself › Drives**: choose **Take out** for the drive, and confirm.
+
+=== "Command line"
+
+    ```
+    fw> drive remove sdb erase
+    ```
 
 ## How it works
 

@@ -210,6 +210,13 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
 - Start examples with `fw>` or `fw#`. `make test` checks that these commands and
   settings exist. For the pages in `whole` in `internal/cli/reference_test.go` it
   also checks that a firewall accepts the examples together.
+- Show each action in the web interface as well as on the command line, in tabs
+  (`=== "Web interface"`, `=== "Command line"`), with a picture of the form filled in.
+  You only name the picture, such as `![A policy](images/gui/policies/policies+guest-web.png)`
+  for the dialog that adds the policy `guest-web`. `make docs` types the examples of the
+  section into a real `ngfwd` and takes it, so pictures are never out of date and not in
+  the repository. `cmd/ngfw-docs/screenshots.mjs` explains the names, and
+  `example-status.mjs` has what a firewall in use would show.
 - Use documentation addresses, such as 192.0.2.1, 198.51.100.1, 203.0.113.1,
   2001:db8:: and example.com.
 

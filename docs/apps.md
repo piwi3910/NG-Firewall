@@ -1,14 +1,27 @@
 # Policies by app
 
+<!-- pictures: set interface eth2 mode static address 192.168.20.1/24; set zone guest interface eth2 access dns access ping -->
+
 A policy can name apps, on any port, and whole categories of them:
 
-```
-fw# set policy no-streaming from guests to outside app video app tiktok action reject
-fw# set app erp domain erp.example.com
-fw# set policy work from inside to outside app erp app teams action allow
-fw# commit
-fw> show apps video
-```
+=== "Web interface"
+
+    1. **Firewall › Policies**: choose **Apps** in a policy. Whole categories are in the list too.
+    2. **Firewall › Apps**: **Add app** for something of your own. The page also lists all known apps.
+
+    ![A policy against streaming](images/gui/apps/policies+no-streaming.png)
+
+    ![An app of your own](images/gui/apps/apps+erp.png)
+
+=== "Command line"
+
+    ```
+    fw# set policy no-streaming from guest to outside app video app tiktok action reject
+    fw# set app erp domain erp.example.com
+    fw# set policy work from inside to outside app erp app teams action allow
+    fw# commit
+    fw> show apps video
+    ```
 
 The app shows in the first data of a connection: the server name that TLS, QUIC
 and HTTP ask for, or how protocols such as SSH, BitTorrent or WireGuard start.

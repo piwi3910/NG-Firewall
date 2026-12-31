@@ -4024,6 +4024,11 @@ export interface components {
             hostname: string;
             /** @description Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC */
             timezone?: string;
+            /**
+             * @description Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer
+             * @enum {string}
+             */
+            keyboard?: "us" | "us-intl" | "us-dvorak" | "us-colemak" | "gb" | "ie" | "be" | "fr" | "fr-latin9" | "fr-bepo" | "ca" | "ch" | "ch-fr" | "de" | "at" | "nl" | "es" | "es-cat" | "latam" | "pt" | "br" | "it" | "dk" | "no" | "se" | "fi" | "is" | "fo" | "ee" | "lv" | "lt" | "pl" | "cz" | "sk" | "hu" | "si" | "hr" | "ba" | "me" | "rs-latin" | "ro" | "al" | "mt" | "tr" | "vn" | "jp" | "za" | "epo";
             /** @description Certificate of the web interface. Empty uses one the firewall made itself */
             certificate?: string;
             /** @description Find out the app of every allowed connection and show it in the log. Policies that name apps work without this */

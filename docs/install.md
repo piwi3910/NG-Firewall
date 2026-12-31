@@ -59,13 +59,21 @@ A Mac then says that it can't read the disk. Choose **Eject**.
 
 1. Start the machine from the stick. Most show a menu of devices with F12, F11 or F8.
 2. Choose **Install NG Firewall**. For a serial console, choose the entry for that.
-3. Type a password for `root`. It is for emergencies at the machine itself.
-4. Choose the disk, and confirm that it may be erased.
-5. With more than one drive, the installer asks near the end whether to [mirror](drives.md) the
+3. Choose the layout of your keyboard. The installed firewall uses it too, and
+   `set system keyboard be` or the page System changes it later.
+4. Type a password for `root`. It is for emergencies at the machine itself.
+5. Choose the disk, and confirm that it may be erased.
+6. With more than one drive, the installer asks near the end whether to [mirror](drives.md) the
    firewall on a second one. You can also do that later.
-6. The machine restarts by itself. Take the stick out.
+7. The machine restarts by itself. Take the stick out.
 
 The network is not used during the installation, so the cables can wait.
+
+Secure Boot can stay on.
+
+If you leave the stick in, or start from it again later, its menu finds the installed firewall and
+starts it after 10 seconds. To install again, choose **Install NG Firewall** before that. On a
+machine that starts with BIOS instead of UEFI, the menu always offers the installation.
 
 ## 4. Connect
 
@@ -93,16 +101,30 @@ numbers often do not follow the names. The login screen shows the address of the
    itself. Go on anyway.
 2. Type the **setup code** from the login screen of the firewall, and choose a password of at
    least 10 characters for `admin`.
+   ![The first sign-in](images/gui/install/_setup.png)
+
 3. The overview appears. Devices on the inside can use the internet now, if the first port gets
    an address from the provider or your present router.
+
+   ![The overview](images/gui/install/overview.png)
+
+Settings are on the pages of the menu, on the left. A change goes into a draft first, and applies when you choose
+[**Review and commit**](configuration.md) at the top.
 
 The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at the machine.
 
 ## 6. Before you rely on it
 
-1. Turn on a second factor: the name at the bottom of the menu opens your account.
+1. Turn on a second factor: **Your account**, the name at the bottom of the menu, has it. Scan the QR code
+   with an authenticator app and type the code it shows.
+
+    ![Second factor](images/gui/install/account~second-factor.png)
+
 2. Set up [your internet line, VLANs and the rest](home-network.md).
-3. Set the time zone on the page System, which schedules use.
+3. Set the time zone under **Firewall itself › System**, which schedules use.
+
+    ![The settings of the firewall](images/gui/install/system~firewall.png)
+
 4. Make a [copy of the configuration](configuration.md#make-a-copy).
 
 Before you unplug it, shut it down on the page System or with `shut-down now`. `restart now` restarts it.

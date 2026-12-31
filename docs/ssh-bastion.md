@@ -1,19 +1,33 @@
 # SSH bastion
 
+<!-- pictures: set user ann role operator password "a long password" -->
+
 One place to sign in with SSH and go on to the servers inside. People use their
 own user of the firewall: a password with the second factor, or a public key.
 They never see the password or key of a server. It is off until you turn it on,
 runs as a process without rights on the machine, and only administrators change
 it.
 
-```
-fw# set bastion enabled from inside
-fw# set user ann ssh-key laptop key "ssh-ed25519 AAAA..."
-fw# set ssh-server nas address 192.168.1.10 login root user ann record
-fw# commit
-fw# exit
-fw> show bastion
-```
+=== "Web interface"
+
+    1. **Access › SSH bastion**: turn on **Run the bastion** and choose the zones that may connect. **Save to draft**.
+    2. **Access › Users and groups**: edit the user and add the public key.
+    3. **Add server** on the page SSH bastion.
+
+    ![The page SSH bastion](images/gui/ssh-bastion/bastion.png)
+
+    ![A server](images/gui/ssh-bastion/bastion+nas.png)
+
+=== "Command line"
+
+    ```
+    fw# set bastion enabled from inside
+    fw# set user ann ssh-key laptop key "ssh-ed25519 AAAA..."
+    fw# set ssh-server nas address 192.168.1.10 login root user ann record
+    fw# commit
+    fw# exit
+    fw> show bastion
+    ```
 
 `show bastion` prints the key of the bastion. Add it to `authorized_keys` of the
 account on the server, or set a password for the server instead. Then:

@@ -27,6 +27,9 @@ deb http://security.debian.org/debian-security trixie-security main non-free-fir
 LIST
 in-target /usr/lib/ngfw/take-over --yes
 in-target /usr/lib/ngfw/harden
+# The boot loader gets an entry in the firmware.
+efi=/sys/firmware/efi/efivars
+if [ -d $efi ] && [ -z "$(ls /target$efi 2>/dev/null)" ]; then mount -t efivarfs efivarfs /target$efi || true; fi
 # Systems A and B, and a boot menu that undoes an update that does not work.
 in-target /usr/lib/ngfw/ngfw-update setup
 # With several drives, everything can be on two of them from the start. The

@@ -1,19 +1,35 @@
 # SD-WAN
 
+<!-- pictures: set interface eth0 mode none; delete interface eth0 request-prefix; delete interface eth1 prefix-from; set interface pppoe0 type pppoe parent eth0 username name@provider password secret; set interface wwan0 type mobile mode none mobile apn internet; delete zone outside interface eth0; set zone outside interface pppoe0 interface wwan0; set zone sites; set service sip protocol udp port 5060 -->
+
 Several internet lines work as one, and sites are connected over whichever line
 is best at the moment. All of it runs on each firewall by itself: if a hub or the
 server for central management is down, everything that does not have to pass
 through it goes on.
 
-```
-fw# set sdwan line fiber interface pppoe0 number 1 target 9.9.9.9
-fw# set sdwan line lte interface wwan0 number 2 target 1.1.1.1
-fw# set sdwan default-line fiber
-fw# set sdwan default-line lte
-fw# set sdwan quality voice latency-ms 150 jitter-ms 30 loss-percent 2
-fw# set route-policy calls from inside service sip line fiber quality voice
-fw# set route-policy calls line lte
-```
+=== "Web interface"
+
+    1. **Network › SD-WAN**: **Add line** for each internet connection, and **Add quality** for traffic with special needs.
+    2. **Settings** on the same page: choose the **Lines for all other traffic**.
+    3. **Network › Policy routes**: **Add policy route** with the lines in their order, and the quality.
+
+    ![Lines and quality](images/gui/sd-wan/sdwan.png)
+
+    ![An internet line](images/gui/sd-wan/sdwan+fiber.png)
+
+    ![A policy route for calls](images/gui/sd-wan/policy-routes+calls.png)
+
+=== "Command line"
+
+    ```
+    fw# set sdwan line fiber interface pppoe0 number 1 target 9.9.9.9
+    fw# set sdwan line lte interface wwan0 number 2 target 1.1.1.1
+    fw# set sdwan default-line fiber
+    fw# set sdwan default-line lte
+    fw# set sdwan quality voice latency-ms 150 jitter-ms 30 loss-percent 2
+    fw# set route-policy calls from inside service sip line fiber quality voice
+    fw# set route-policy calls line lte
+    ```
 
 - Each line is measured twice a second. After five lost measurements it is down,
   and new connections take the next one. `show sdwan` shows the delay, its
@@ -25,15 +41,27 @@ fw# set route-policy calls line lte
   address changes. Those between sites go on.
 
 To connect sites, give every firewall the same list of them. It holds no secrets.
+<!-- pictures: set sdwan site office hub 1 public-key BxQTChsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0dg= network 10.1.0.0/16; set sdwan site warehouse network 10.2.0.0/16 -->
 
-```
-fw# set sdwan name warehouse zone sites
-fw# set sdwan site office hub 1 public-key ... network 10.1.0.0/16
-fw# set sdwan site office line 1 address office.example.com
-fw# set sdwan site warehouse public-key ... network 10.2.0.0/16
-fw# set sdwan site warehouse line 1
-fw# set policy to-sites from inside to sites action allow
-```
+
+=== "Web interface"
+
+    1. **Network › SD-WAN**, **Settings**: enter the name of this firewall and the zone of the tunnels.
+    2. **Add this firewall** makes its entry with its key. **Add site** adds the others.
+    3. **Firewall › Policies**: allow traffic to and from that zone.
+
+    ![The hub in the list of sites](images/gui/sd-wan/sdwan+office.png)
+
+=== "Command line"
+
+    ```
+    fw# set sdwan name warehouse zone sites
+    fw# set sdwan site office hub 1 public-key ... network 10.1.0.0/16
+    fw# set sdwan site office line 1 address office.example.com
+    fw# set sdwan site warehouse public-key ... network 10.2.0.0/16
+    fw# set sdwan site warehouse line 1
+    fw# set policy to-sites from inside to sites action allow
+    ```
 
 - With central management, put the list of sites in a shared configuration. The
   button "Collect from the firewalls" on its SD-WAN page fills it, and gives the

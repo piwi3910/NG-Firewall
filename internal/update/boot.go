@@ -306,7 +306,9 @@ func Entry() error {
 func hardening() string {
 	s := "lockdown=integrity debugfs=off"
 	if runtime.GOARCH == "amd64" {
-		s += " vsyscall=none"
+		// The screen shows only text, for which the picture of the firmware is
+		// enough. A graphics driver without its firmware leaves it black.
+		s += " vsyscall=none nomodeset"
 	}
 	return s
 }
