@@ -46,12 +46,15 @@ A slow machine can get more time: write the seconds for a trial to
 
 ## Releases
 
-Pushing a tag such as `2.1.0` publishes a release, once all tests passed:
+Pushing a tag such as `2.1.0` publishes a release, once its tests passed:
 
-| Release | Such as | Has |
-|---|---|---|
-| Major | `2.0.0` | ISOs, images for ARM boards, and update files |
-| Minor and patch | `2.1.0`, `2.1.1` | Update files. ISOs and images too, if the installer changed |
+| Release | Such as | Has | Tests |
+|---|---|---|---|
+| Major | `2.0.0` | ISOs, images for ARM boards, and update files | All |
+| Minor | `2.1.0` | Update files | All, without the installation on arm64 |
+| Patch | `2.1.1` | Update files | The quick ones, and the update itself with the way back |
+
+A release that changes the installer has ISOs and images too.
 
 Install from the newest ISO and then update, which brings everything since. Releases
 and builds from `main` are signed with the repository secret `UPDATE_KEY`, made with
