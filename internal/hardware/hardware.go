@@ -32,6 +32,8 @@ const (
 
 	healthUnit  = "ngfw-drive-health.service"
 	sensorsUnit = "ngfw-sensors.service"
+	// sensorsDir is where that unit writes what became of each driver.
+	sensorsDir = "run/ngfw-sensors"
 	// HealthDir is where that unit writes what the drives say.
 	HealthDir = "/run/ngfw-drive-health"
 )
@@ -151,6 +153,7 @@ func (m *Monitor) look(now time.Time) {
 	h.Processes = processes(m.last, c)
 	h.Temperatures, h.Fans, h.Readings = m.sensors()
 	m.moreSensors(&h, m.last, c)
+	m.explain(&h)
 	h.Problems = m.watch.problems(now, &h, m.publish)
 	m.now, m.last = h, c
 }

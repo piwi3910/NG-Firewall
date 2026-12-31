@@ -3364,7 +3364,8 @@ def t_mobile():
     assert old6.poll() is None, "the long IPv6 connection does not work"
     test.terminate(); test.wait()
     wait(lambda: state()["active"] and seen_as("lan", far, 80) == "100.64.9.2", "the takeover", 40)
-    assert not sh(f"conntrack -L -p tcp --dport 8112", "fw", check=False).stdout.strip(), "an old connection hangs"
+    # New traffic goes the new way a moment before the old connections end.
+    wait(lambda: not sh("conntrack -L -p tcp --dport 8112", "fw", check=False).stdout.strip(), "the end of the old connection", 5)
     wait(lambda: six() == "2001:db8:9::9:2", "IPv6 over the mobile connection")
     assert old6.wait(20) == 7, "an old IPv6 connection hangs"
     assert "mobile-down" in [e["event"] for e in api("GET", "/status/alerts")]

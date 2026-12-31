@@ -156,7 +156,8 @@ func (m *Monitor) moreSensors(h *api.Hardware, last, now *counters) {
 		d := &h.Drives[i]
 		name := "Drive " + d.Name
 		if j := slices.IndexFunc(h.Temperatures, func(t api.HardwareTemperature) bool { return t.Name == name }); j >= 0 {
-			d.Celsius = &h.Temperatures[j].Celsius
+			v := h.Temperatures[j].Celsius // a copy, because the list gets sorted
+			d.Celsius = &v
 		} else if d.Celsius != nil {
 			h.Temperatures = append(h.Temperatures, api.HardwareTemperature{Name: name, Of: api.HardwareTemperatureOfDrive, Celsius: *d.Celsius})
 		}
@@ -185,6 +186,48 @@ func (m *Monitor) moreSensors(h *api.Hardware, last, now *counters) {
 		}
 		return natural(a.Name, b.Name)
 	})
+}
+
+// fanChips are chips that no driver of Debian reads, by the name of the machine.
+var fanChips = map[string]string{"MS-A2": "ITE IT5571"}
+
+// explain tells what was found, and why there are no fans.
+func (m *Monitor) explain(h *api.Hardware) {
+	h.SensorChips, h.SensorDrivers = []string{}, []api.HardwareSensorDriver{}
+	still := 0
+	for _, dir := range m.glob("sys/class/hwmon/hwmon[0-9]*") {
+		h.SensorChips = append(h.SensorChips, text(dir+"/name"))
+		fans, _ := filepath.Glob(dir + "/fan*_input")
+		still += len(fans)
+	}
+	slices.Sort(h.SensorChips)
+	h.SensorChips = slices.Compact(h.SensorChips)
+	for _, f := range m.glob(sensorsDir + "/*") {
+		d := api.HardwareSensorDriver{Name: filepath.Base(f)}
+		if s := text(f); s == "" {
+			d.Loaded = true
+		} else {
+			d.Error = &s
+		}
+		h.SensorDrivers = append(h.SensorDrivers, d)
+	}
+	if len(h.Fans) > 0 {
+		return
+	}
+	product := ""
+	if h.Machine.Product != nil {
+		product = *h.Machine.Product
+	}
+	why := "Linux found no chip here that measures fans. The machine may have none, or its chip has no driver in Debian."
+	switch chip := fanChips[product]; {
+	case h.Machine.Virtual:
+		why = "Virtual machines have no fans."
+	case still > 0:
+		why = "None of the " + strconv.Itoa(still) + " fan connectors that Linux reads has turned since the start."
+	case chip != "":
+		why = "The fans of the " + product + " are on a chip (" + chip + ") for which Debian has no driver, so their speed can't be shown. Temperatures still tell when the cooling fails."
+	}
+	h.NoFans = &why
 }
 
 func exists(path string) bool {
