@@ -173,6 +173,7 @@ type sa struct {
 	since                             time.Duration
 	rx, tx                            int64
 	installed                         bool
+	postQuantum                       bool
 }
 
 func text(m *vici.Message, key string) string { s, _ := m.Get(key).(string); return s }
@@ -209,6 +210,11 @@ func associations(ctx context.Context, s *vici.Session) ([]sa, error) {
 			if x.identity == "" { // left out when it is the same
 				x.identity = text(ike, "remote-id")
 			}
+			for n := 1; n <= 7; n++ { // additional key exchanges
+				if strings.HasPrefix(text(ike, fmt.Sprintf("ake%d", n)), "ML_KEM") {
+					x.postQuantum = true
+				}
+			}
 			children, _ := ike.Get("child-sas").(*vici.Message)
 			if children != nil {
 				for _, k := range children.Keys() {
@@ -238,6 +244,7 @@ func (x sa) status(name string) api.VpnPeerStatus {
 		p.Endpoint = model.Ptr(net.JoinHostPort(x.host, x.port))
 	}
 	if x.state == "ESTABLISHED" {
+		p.PostQuantum = model.Ptr(x.postQuantum)
 		p.Since = model.Ptr(time.Now().Add(-x.since))
 	}
 	return p

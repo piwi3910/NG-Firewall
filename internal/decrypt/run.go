@@ -13,6 +13,8 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
 // Where the packets between the two halves are looked up.
@@ -83,12 +85,16 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 	for _, x := range []struct {
 		port int
 		mark uint32
-	}{{s.Detect, s.DetectMark}, {s.Block, s.BlockMark}} {
+		mode api.PolicyTls
+	}{{s.Detect, s.DetectMark, api.PolicyTlsOpen}, {s.Block, s.BlockMark, api.PolicyTlsOpen}, {s.Check, 0, api.PolicyTlsCheck}, {s.Servers, 0, api.PolicyTlsOwnServers}} {
+		if lc.Control = nil; x.mode == api.PolicyTlsOwnServers {
+			lc.Control = visited
+		}
 		l, err := lc.Listen(ctx, "tcp", ":"+strconv.Itoa(x.port))
 		if err != nil {
 			return err
 		}
-		serve(l, func() error { return p.Accept(l, x.mark) })
+		serve(l, func() error { return p.Accept(l, x.mark, x.mode) })
 	}
 	if err := os.Remove(socket); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -112,6 +118,14 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 func (p *Proxy) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(p.Status()) })
+	mux.HandleFunc("PUT /certificates", func(w http.ResponseWriter, r *http.Request) {
+		var l [][]byte
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20)).Decode(&l); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		p.Own(l)
+	})
 	mux.HandleFunc("DELETE /learned", func(w http.ResponseWriter, _ *http.Request) { p.Forget() })
 	mux.HandleFunc("GET /reports", func(w http.ResponseWriter, r *http.Request) {
 		out := json.NewEncoder(w)

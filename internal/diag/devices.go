@@ -31,6 +31,15 @@ type usage struct {
 	send        int64
 }
 
+// Stream is a connection that carries something now.
+type Stream struct {
+	Protocol         string
+	Source, Dest     netip.Addr // as the sender wrote them
+	Target           netip.Addr // who answers
+	SrcPort, DstPort int
+	Sent, Received   int64 // bits per second, seen from the source
+}
+
 // Devices measures the traffic of inside devices while somebody looks.
 type Devices struct {
 	flows func(context.Context, func(flow)) error
@@ -40,13 +49,28 @@ type Devices struct {
 	running bool
 	inside  []Inside
 	now     map[netip.Addr]usage
+	streams []Stream
 }
 
 // NewDevices creates a meter that is idle until it is read.
 func NewDevices() *Devices { return &Devices{flows: flows} }
 
-// Read returns the last measurement and keeps measuring for a while.
-func (d *Devices) Read(inside []Inside) []api.DeviceTraffic {
+// Streams returns the connections of a device that carry something now. It
+// keeps measuring for a while, like Read.
+func (d *Devices) Streams(inside []Inside, of func(netip.Addr) bool) []Stream {
+	d.want(inside)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []Stream
+	for _, s := range d.streams {
+		if of(s.Source) || of(s.Target) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (d *Devices) want(inside []Inside) {
 	d.mu.Lock()
 	d.wanted, d.inside = time.Now(), inside
 	start := !d.running
@@ -57,6 +81,11 @@ func (d *Devices) Read(inside []Inside) []api.DeviceTraffic {
 		go d.run(first)
 		<-first
 	}
+}
+
+// Read returns the last measurement and keeps measuring for a while.
+func (d *Devices) Read(inside []Inside) []api.DeviceTraffic {
+	d.want(inside)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	out := []api.DeviceTraffic{}
@@ -79,18 +108,18 @@ func (d *Devices) run(first chan struct{}) {
 		d.mu.Lock()
 		inside := d.inside
 		if before != nil && time.Since(d.wanted) > sampleIdle {
-			d.running, d.now = false, nil
+			d.running, d.now, d.streams = false, nil, nil
 			d.mu.Unlock()
 			return
 		}
 		d.mu.Unlock()
 		start := time.Now()
-		after, now, err := d.measure(inside, before, start.Sub(last))
+		after, now, streams, err := d.measure(inside, before, start.Sub(last))
 		if err != nil {
 			slog.Warn("cannot measure devices", "error", err)
 		}
 		d.mu.Lock()
-		d.now = now
+		d.now, d.streams = now, streams
 		d.mu.Unlock()
 		if before == nil {
 			close(first)
@@ -101,7 +130,8 @@ func (d *Devices) run(first chan struct{}) {
 	}
 }
 
-func (d *Devices) measure(inside []Inside, before map[string]count, passed time.Duration) (map[string]count, map[netip.Addr]usage, error) {
+func (d *Devices) measure(inside []Inside, before map[string]count, passed time.Duration) (map[string]count, map[netip.Addr]usage, []Stream, error) {
+	var streams []Stream
 	after, now := map[string]count{}, map[netip.Addr]usage{}
 	where := func(a netip.Addr) (string, bool) {
 		iface := ""
@@ -143,6 +173,10 @@ func (d *Devices) measure(inside []Inside, before map[string]count, passed time.
 		if f.rsrc != f.src {
 			add(f.rsrc, received, sent)
 		}
+		if sent+received > 0 && passed > 0 {
+			speed := func(n int64) int64 { return int64(float64(n*8) / passed.Seconds()) }
+			streams = append(streams, Stream{f.proto, f.src, f.dst, f.rsrc, f.sport, f.dport, speed(sent), speed(received)})
+		}
 	})
-	return after, now, err
+	return after, now, streams, err
 }

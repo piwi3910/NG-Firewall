@@ -15,7 +15,8 @@
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, screens and health | `internal/dnsfilter` |
 | AI gateway: its settings, screens, and who asks | `internal/aigateway`, `cmd/ngfw-ai-gateway` |
-| Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| Clock: receivers, pulses and how chrony is doing | `internal/clock` |
+| SSL inspection (decryption) | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
 | Log of decisions and alerts | `internal/traffic` |

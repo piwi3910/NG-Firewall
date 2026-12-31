@@ -1,11 +1,13 @@
 package decrypt
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -22,14 +24,19 @@ import (
 // AuthorityFile is the certificate authority, in the directory of the manager.
 const AuthorityFile = "authority.pem"
 
-// ErrNoAuthority means that decryption was never switched on.
-var ErrNoAuthority = errors.New("this firewall does not decrypt, so there is no certificate to trust")
+// ErrNoAuthority means that nobody asked for the authority yet.
+var ErrNoAuthority = errors.New("this firewall has made no certificate to trust yet")
 
 // Manager is the part of decryption in ngfwd. It keeps the authority and
 // collects the reports of the proxy.
 type Manager struct {
 	dir    string
 	client *http.Client
+	// Own returns the certificates for our own servers, each with its key.
+	Own func() [][]byte
+
+	making sync.Mutex
+	trust  trust
 
 	mu     sync.Mutex
 	active bool
@@ -52,10 +59,17 @@ func (m *Manager) Prepare(c model.Config) error {
 	if !model.Decrypts(c) {
 		return nil
 	}
+	return m.Make(c.System.Hostname)
+}
+
+// Make makes the authority of a firewall with this name, unless it is there.
+func (m *Manager) Make(host string) error {
+	m.making.Lock()
+	defer m.making.Unlock()
 	path := filepath.Join(m.dir, AuthorityFile)
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		if b, err = NewAuthority(c.System.Hostname); err == nil {
+		if b, err = NewAuthority(host); err == nil {
 			err = errors.Join(os.MkdirAll(m.dir, 0o700), store.Write(path, b, 0o600))
 		}
 	}
@@ -78,6 +92,34 @@ func (m *Manager) Running(c model.Config) {
 	case m.wake <- struct{}{}:
 	default:
 	}
+	m.Certificates()
+}
+
+// Certificates tells the proxy about new certificates of our own servers.
+func (m *Manager) Certificates() {
+	if m.isActive() {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = m.sendCertificates(ctx) // Run does it again when the proxy starts
+		}()
+	}
+}
+
+func (m *Manager) sendCertificates(ctx context.Context) error {
+	l := [][]byte{}
+	if m.Own != nil {
+		l = append(l, m.Own()...)
+	}
+	b, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	r, err := m.send(ctx, http.MethodPut, "/certificates", bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	return r.Body.Close()
 }
 
 func (m *Manager) isActive() bool {
@@ -97,6 +139,7 @@ func (m *Manager) Run(ctx context.Context, take func(Report)) {
 			continue
 		}
 		if r, err := m.ask(ctx, http.MethodGet, "/reports"); err == nil {
+			_ = m.sendCertificates(ctx)
 			in := json.NewDecoder(r.Body)
 			for {
 				var x Report
@@ -120,7 +163,11 @@ func (m *Manager) Run(ctx context.Context, take func(Report)) {
 }
 
 func (m *Manager) ask(ctx context.Context, method, path string) (*http.Response, error) {
-	r, err := http.NewRequestWithContext(ctx, method, "http://proxy"+path, nil)
+	return m.send(ctx, method, path, nil)
+}
+
+func (m *Manager) send(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
+	r, err := http.NewRequestWithContext(ctx, method, "http://proxy"+path, body)
 	if err != nil {
 		return nil, err
 	}

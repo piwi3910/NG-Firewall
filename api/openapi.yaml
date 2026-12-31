@@ -835,7 +835,8 @@ paths:
     get:
       operationId: getDevices
       tags: [status]
-      summary: Devices seen on the connected networks and whose they are
+      summary: Devices found on the inside networks, what they are and whose
+      description: Those that are away now are in the list too, until the firewall forgets them
       responses:
         '200':
           description: Devices
@@ -844,6 +845,47 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/devices/search:
+    post:
+      operationId: searchDevices
+      tags: [status]
+      summary: Look for devices in the inside networks now
+      description: The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+      responses:
+        '202': { description: The search started }
+        default: { $ref: '#/components/responses/Error' }
+  /status/devices/traffic:
+    get:
+      operationId: getDeviceFlows
+      tags: [status]
+      summary: Where the traffic of one device goes now
+      parameters:
+        - name: device
+          in: query
+          required: true
+          description: Hardware address or IP address of the device
+          schema: { type: string }
+      responses:
+        '200':
+          description: What it talks to, the most traffic first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DeviceFlow' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/network-map:
+    get:
+      operationId: getNetworkMap
+      tags: [status]
+      summary: The internet lines and the networks with devices around this firewall
+      responses:
+        '200':
+          description: The map
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NetworkMap' }
         default: { $ref: '#/components/responses/Error' }
   /status/mobile:
     get:
@@ -870,6 +912,33 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UpsStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/time:
+    get:
+      operationId: getTimeStatus
+      tags: [status]
+      summary: The clock, the sources it follows and the devices that ask for the time
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/time/devices:
+    get:
+      operationId: getTimeDevices
+      tags: [status]
+      summary: Devices of this machine that a time source can use
+      description: A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+      responses:
+        '200':
+          description: Devices
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TimeDevice' }
         default: { $ref: '#/components/responses/Error' }
   /status/lldp:
     get:
@@ -1295,6 +1364,81 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Usage' }
         default: { $ref: '#/components/responses/Error' }
+  /reports/traffic:
+    get:
+      operationId: getTrafficReport
+      tags: [status]
+      summary: What passed the firewall or was stopped, counted by website, app, device and more
+      description: |
+        Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+        hour, and whole days for as long as the configuration says.
+      parameters:
+        - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/ReportRange' } }
+        - { name: kind, in: query, description: 'What to count, connections unless you say otherwise', schema: { $ref: '#/components/schemas/ReportKind' } }
+        - name: by
+          in: query
+          description: 'What to count by. Each gives a list, so ask for all you need at once'
+          schema: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/ReportField' } }
+        - name: search
+          in: query
+          description: |
+            Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+            the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
+            for what is not known.
+          schema: { type: string, maxLength: 1000 }
+        - { name: limit, in: query, description: Length of each list, schema: { type: integer, minimum: 1, maximum: 1000, default: 10 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrafficReport' }
+        default: { $ref: '#/components/responses/Error' }
+  /reports/advice:
+    get:
+      operationId: getReportAdvice
+      tags: [status]
+      summary: What stands out in the traffic and in how policies are used, with rules to consider
+      parameters:
+        - { name: range, in: query, description: 'How far back, a week unless you say otherwise', schema: { $ref: '#/components/schemas/ReportRange' } }
+      responses:
+        '200':
+          description: The most important first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReportAdvice' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/report-test:
+    post:
+      operationId: sendReport
+      tags: [status]
+      summary: Send the report by email now
+      responses:
+        '204': { description: Sent }
+        default: { $ref: '#/components/responses/Error' }
+  /policies/from-traffic:
+    post:
+      operationId: ruleFromTraffic
+      tags: [configuration]
+      summary: Make a policy from traffic that was seen
+      description: |
+        Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+        waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+        Without apply, the rule goes into the draft to be changed first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrafficRule' }
+      responses:
+        '200':
+          description: The policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrafficRuleResult' }
+        default: { $ref: '#/components/responses/Error' }
   /status/dynamic-dns:
     get:
       operationId: getDynamicDns
@@ -1340,6 +1484,75 @@ paths:
                 name: { type: string, description: Name of the alert }
       responses:
         '204': { description: Sent }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/telegram-chats:
+    post:
+      operationId: findTelegramChats
+      tags: [status]
+      summary: Chats that wrote to a Telegram bot lately
+      description: Send your bot a message first. Uses the token in the draft if none is given.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, description: Name of an alert in the draft that has the token }
+                token: { type: string, format: password }
+      responses:
+        '200':
+          description: Chats
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TelegramChat' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/backups:
+    get:
+      operationId: getBackups
+      tags: [status]
+      summary: Copies of the configuration outside the firewall
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupsStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/backup-copy:
+    post:
+      operationId: copyBackup
+      tags: [configuration]
+      summary: Store a copy of the running configuration now
+      description: Uses the settings in the draft, so they can be tried before a commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: Name of the place }
+      responses:
+        '200':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupPlaceStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/backup-key/{name}:
+    delete:
+      operationId: forgetBackupKey
+      tags: [configuration]
+      summary: Forget the remembered key of an sftp server
+      description: The next connection remembers the key that the server shows then.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Forgotten }
         default: { $ref: '#/components/responses/Error' }
   /status/address-plan:
     get:
@@ -1519,7 +1732,7 @@ paths:
               type: object
               required: [source]
               properties:
-                source: { type: string, enum: [uploaded, online], description: The uploaded file or the newer version found online }
+                source: { type: string, enum: [uploaded, online, held], description: 'The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out' }
                 restart: { type: boolean, description: Restart into the new version when it is installed }
       responses:
         '202': { description: Started }
@@ -1538,7 +1751,7 @@ paths:
               type: object
               required: [system]
               properties:
-                system: { type: string, description: Name of the system }
+                system: { type: string, description: 'The partition to start, a or b' }
       responses:
         '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
@@ -1883,6 +2096,85 @@ paths:
       responses:
         '204': { description: Withdrawn }
         default: { $ref: '#/components/responses/Error' }
+  /status/quarantine:
+    get:
+      operationId: getQuarantine
+      tags: [status]
+      summary: Devices in quarantine
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuarantineStatus' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addToQuarantine
+      tags: [status]
+      summary: Put a device in quarantine now
+      description: Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuarantineRequest' }
+      responses:
+        '200':
+          description: The device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuarantinedDevice' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/quarantine/{device}:
+    delete:
+      operationId: releaseFromQuarantine
+      tags: [status]
+      summary: Release a device from quarantine
+      description: What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+      parameters:
+        - { name: device, in: path, required: true, description: 'The id in the list, or an address of the device', schema: { type: string } }
+      responses:
+        '204': { description: Released }
+        default: { $ref: '#/components/responses/Error' }
+  /status/blocked:
+    get:
+      operationId: getBlocked
+      tags: [status]
+      summary: Senders on the internet that are blocked for a while
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BlockedStatus' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: blockSender
+      tags: [status]
+      summary: Block a sender now
+      description: Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuarantineRequest' }
+      responses:
+        '200':
+          description: The sender
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BlockedSender' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: unblockSender
+      tags: [status]
+      summary: Let a sender back
+      description: What the firewall finds in the next hour does not block it again.
+      parameters:
+        - { name: address, in: query, required: true, description: 'Its address, or the network in the list', schema: { type: string } }
+      responses:
+        '204': { description: Unblocked }
+        default: { $ref: '#/components/responses/Error' }
   /ips/update:
     post:
       operationId: updateSignatures
@@ -2045,6 +2337,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DecryptionAuthority' }
         default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: makeDecryptionAuthority
+      tags: [status]
+      summary: Make the certificate that devices have to trust
+      description: |
+        Makes it before a policy needs it, so devices can trust it first. When there is one already,
+        it stays and is returned.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecryptionAuthority' }
+        default: { $ref: '#/components/responses/Error' }
   /decryption/authority/{format}:
     get:
       operationId: downloadDecryptionAuthority
@@ -2077,7 +2383,7 @@ components:
         `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
         front of a word leaves events out. Quotation marks keep words together. The fields are kind,
         action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-        severity, category, server, service, list, name and decryption.
+        severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
       schema: { type: string, maxLength: 1000 }
     EventsSince: { name: since, in: query, description: Only events from this time on, schema: { type: string, format: date-time } }
     EventsUntil: { name: until, in: query, description: Only events before this time, schema: { type: string, format: date-time } }
@@ -2249,6 +2555,75 @@ components:
         device: { type: string, description: Name in the configuration }
         user: { type: string, description: Whose traffic this is in policies }
         source: { type: string, description: 'How the user is known, such as device, sign-in or vpn' }
+        connected: { type: boolean, description: Answered within the last minutes }
+        zone: { type: string }
+        name: { type: string, description: 'The best name there is: from the configuration, from DHCP, or what the device calls itself' }
+        kind: { $ref: '#/components/schemas/DeviceKind' }
+        system: { $ref: '#/components/schemas/DeviceSystem' }
+        detectedKind: { $ref: '#/components/schemas/DeviceKind', description: 'What the firewall found out by itself, where the configuration says another kind' }
+        detectedSystem: { $ref: '#/components/schemas/DeviceSystem', description: 'What the firewall found out by itself, where the configuration says another system' }
+        maker: { type: string, description: Who made it or its network card }
+        model: { type: string, description: What the device says it is }
+        privateAddress: { type: boolean, description: 'The hardware address is made up, as phones do for each network. It can change' }
+        firstSeen: { type: string, format: date-time }
+        lastSeen: { type: string, format: date-time }
+        objects:
+          type: array
+          description: 'Address objects that hold this device by its name, or by its kind and system'
+          items: { type: string }
+    DeviceKind:
+      type: string
+      enum: [phone, tablet, computer, server, printer, tv, speaker, camera, console, smart-home, network]
+      description: What sort of device it is
+    DeviceSystem:
+      type: string
+      enum: [android, ios, macos, windows, linux, chromeos]
+      description: 'Operating system of a device. ios is an iPhone or iPad'
+    DeviceFlow:
+      type: object
+      required: [peer, protocol, connections, receiveBitsPerSecond, sendBitsPerSecond]
+      properties:
+        peer: { type: string, description: Address on the other side }
+        peerName: { type: string, description: 'Name of the other side, if it is a known device' }
+        peerMac: { type: string, description: 'Hardware address of the other side, if it is a device on an inside network' }
+        protocol: { type: string }
+        port: { type: integer }
+        app: { type: string }
+        policy: { type: string, description: 'Policy that allowed it, if it is known' }
+        interface: { type: string, description: 'Interface on the other side, if it is known' }
+        connections: { type: integer }
+        receiveBitsPerSecond: { type: integer, format: int64, description: Towards the device }
+        sendBitsPerSecond: { type: integer, format: int64, description: From the device }
+    NetworkMap:
+      type: object
+      required: [lines, networks]
+      properties:
+        lines:
+          type: array
+          description: Ways to the internet
+          items: { $ref: '#/components/schemas/MapInterface' }
+        networks:
+          type: array
+          description: Networks with devices
+          items: { $ref: '#/components/schemas/MapInterface' }
+    MapInterface:
+      type: object
+      required: [interface, up, networks]
+      properties:
+        interface: { type: string }
+        type: { type: string, description: 'Such as vlan or pppoe' }
+        description: { type: string }
+        zone: { type: string }
+        vlanId: { type: integer }
+        up: { type: boolean }
+        networks:
+          type: array
+          description: Addresses of the firewall there
+          items: { type: string }
+        equipment:
+          type: array
+          description: Switches and access points at the port, if it speaks LLDP
+          items: { type: string }
     Draft:
       type: object
       required: [revision, config, changes, problems]
@@ -2406,10 +2781,16 @@ components:
           description: Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
     ObjectStatus:
       type: object
-      required: [name, type, count, entries]
+      required: [name, type, live, origin, count, entries]
       properties:
         name: { type: string }
         type: { type: string }
+        live: { type: boolean, description: 'The contents come from somewhere else and change while the firewall runs. Nobody edits them by hand' }
+        origin: { type: string, description: 'Where the contents come from, in words' }
+        hardware:
+          type: array
+          description: Hardware addresses that belong to the object
+          items: { type: string }
         count: { type: integer, description: Number of address ranges }
         entries:
           type: array
@@ -2711,8 +3092,18 @@ components:
         time: { type: string, format: date-time }
         event: { type: string }
         message: { type: string }
+        name: { type: string, description: What it is about }
         resolved: { type: boolean, description: The event reports that a problem is over }
+        rule: { type: string, description: Notification rule that sent it }
+        importance: { type: string, enum: [low, normal, high] }
+        sentTo: { type: array, description: Alerts that got the message, items: { type: string } }
         error: { type: string, description: Why the message could not be sent yet }
+    TelegramChat:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title: { type: string, description: Name of the person or group }
     PolicyTest:
       type: object
       required: [source, destination, protocol]
@@ -2741,8 +3132,8 @@ components:
           items: { type: string }
     EventKind:
       type: string
-      enum: [policy, ips, threat, web, system]
-      description: 'Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall'
+      enum: [policy, ips, threat, web, system, connection]
+      description: 'Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall'
     Event:
       type: object
       required: [id, time, kind]
@@ -2769,10 +3160,20 @@ components:
         severity: { $ref: '#/components/schemas/IpsSeverity' }
         category: { type: string }
         serverName: { type: string, description: Name of the server the client asked for }
+        site: { type: string, description: 'Website that the server belongs to, such as example.com' }
+        device: { type: string, description: 'Inside device, by its hardware address or IP address. These fields need reporting to be on' }
+        deviceName: { type: string }
+        user: { type: string }
+        country: { type: string, description: Two letters of the country of the outside address }
+        from: { type: string, description: Zone where the traffic came in }
+        to: { type: string, description: Zone where it leaves }
+        direction: { type: string, enum: [out, in, between, firewall], description: 'How the device is involved. With in, others connect to it' }
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
+        event: { type: string, description: 'Kind of a system event, such as firewall-offline' }
+        keyword: { type: string, description: Keyword of the policy that wrote this entry }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
         service: { type: string, description: Published service that the request was for }
@@ -2821,6 +3222,106 @@ components:
     HistoryRange:
       type: string
       enum: [hour, day, week, month]
+    ReportRange:
+      type: string
+      enum: [hour, day, week, month, quarter, year]
+    ReportKind:
+      type: string
+      enum: [connection, attack, threat, request]
+      description: Connections, alerts of intrusion prevention, traffic stopped by threat blocking, or requests to published services
+    ReportField:
+      type: string
+      enum: [device, user, from, to, policy, app, category, site, host, port, country, direction, action, decryption, reason, service, status, detail, severity]
+      description: |
+        Site is the website, such as example.com, and host the full name of the server. Detail is the
+        signature of an attack, or the list of a threat. Status is the answer to a request. Host is only kept
+        for a week
+    TrafficReport:
+      type: object
+      required: [enabled, from, until, stepSeconds, total, bars, lists]
+      properties:
+        enabled: { type: boolean, description: Whether reporting is on in the running configuration }
+        since: { type: string, format: date-time, description: The oldest record there is. Missing when there is none }
+        from: { type: string, format: date-time, description: Beginning of the first bar }
+        until: { type: string, format: date-time }
+        stepSeconds: { type: integer, description: Time of one bar }
+        total: { $ref: '#/components/schemas/ReportCount' }
+        bars: { type: array, items: { $ref: '#/components/schemas/ReportCount' } }
+        lists: { type: array, items: { $ref: '#/components/schemas/ReportList' } }
+    ReportCount:
+      type: object
+      required: [count, blocked, sentBytes, receivedBytes]
+      properties:
+        count: { type: integer, format: int64, description: Connections, alerts or requests, with the blocked ones }
+        blocked: { type: integer, format: int64 }
+        sentBytes: { type: integer, format: int64, description: Seen from the device }
+        receivedBytes: { type: integer, format: int64 }
+    ReportList:
+      type: object
+      required: [by, total, rows]
+      properties:
+        by: { $ref: '#/components/schemas/ReportField' }
+        total: { type: integer, description: How many different ones there are }
+        rows: { type: array, items: { $ref: '#/components/schemas/ReportRow' } }
+    ReportRow:
+      type: object
+      required: [key, count, blocked, sentBytes, receivedBytes, devices, first, last]
+      properties:
+        key: { type: string, description: 'Value to search for. Empty means not known, and * stands for many small ones together' }
+        label: { type: string, description: Name for people }
+        count: { type: integer, format: int64 }
+        blocked: { type: integer, format: int64 }
+        sentBytes: { type: integer, format: int64 }
+        receivedBytes: { type: integer, format: int64 }
+        devices: { type: integer, description: How many devices this is about }
+        first: { type: string, format: date-time, description: 'First seen in this time, as exact as the steps' }
+        last: { type: string, format: date-time }
+    ReportAdvice:
+      type: object
+      required: [kind, importance, title, text]
+      properties:
+        kind: { type: string, enum: [unused-policy, wide-policy, no-policy, outside-dns, not-encrypted, risky-app, unknown-traffic, not-inspected, new-device] }
+        importance: { type: string, enum: [high, medium, low] }
+        title: { type: string }
+        text: { type: string }
+        policy: { type: string, description: Policy this is about }
+        search: { type: string, description: Search that shows the traffic in the report }
+        rule: { $ref: '#/components/schemas/TrafficRule' }
+    TrafficRule:
+      type: object
+      required: [action, from, to]
+      properties:
+        action: { type: string, enum: [allow, block], description: What to do with such traffic }
+        from: { type: string, description: Zone where the traffic comes in }
+        to: { type: string, description: Zone where it leaves }
+        device: { type: string, description: 'Only this device, by its hardware address or IP address' }
+        user: { type: string, description: Only devices of this user }
+        site: { type: string, description: 'Only this website and everything below it, such as example.com' }
+        app: { type: string, description: Only this app or category of apps }
+        port: { type: string, description: 'Only this protocol and port, such as tcp 443' }
+        address: { type: string, description: Only this address on the other side }
+        incoming: { type: boolean, description: Others connect to the device. Otherwise the device connects to others }
+        apply: { type: boolean, description: Commit it now. Otherwise it goes into the draft }
+    TrafficRuleResult:
+      type: object
+      required: [policy, made]
+      properties:
+        policy: { type: string, description: Name of the policy }
+        made: { type: boolean, description: False when an earlier policy got one more entry }
+        version: { type: integer, description: Version that was committed }
+        ended: { type: integer, description: Open connections that were ended }
+        note: { type: string, description: What to know about it }
+    Reporting:
+      type: object
+      description: |
+        Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
+        makes the firewall look at the first data of every connection. It stays on this firewall
+      properties:
+        enabled: { type: boolean, description: Keep records of all connections for reports }
+        keepDays: { type: integer, minimum: 1, maximum: 400, x-cli-name: keep-days, description: How many days to keep. Empty means 90 }
+        noSites: { type: boolean, x-cli-name: no-sites, description: Do not remember which websites and servers were used. Apps still show }
+        email: { type: string, x-ref: [alerts], description: 'Channel for email whose recipients get the report, from the notifications. Empty sends none' }
+        every: { type: string, enum: [day, week, month], description: How often to send the report. Empty means every week }
     Measurements:
       type: object
       required: [from, stepSeconds, interfaces, machine, log]
@@ -2910,19 +3411,29 @@ components:
         inspected: { type: integer, format: int64, description: Requests since the inspection started }
         suspicious: { type: integer, format: int64, description: Requests that looked like an attack }
         blocked: { type: integer, format: int64, description: Requests that were stopped }
+    PolicyTls:
+      type: string
+      enum: [check, open, own-servers]
+      description: |
+        What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
+        only looks at the certificate of the server and stops the connection when it is not in order,
+        without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+        of this firewall. own-servers does that for connections to your own servers with the
+        certificates on this firewall, so visitors need nothing. Empty leaves them closed
     DecryptionResult:
       type: string
-      enum: [decrypted, passed, stopped]
-      description: 'What happened to a connection of a policy that decrypts. Passed went on without being decrypted'
+      enum: [decrypted, checked, passed, stopped]
+      description: 'What happened to an encrypted connection. Checked had its certificate looked at and stayed closed. Passed went on without either'
     DecryptionStatus:
       type: object
-      required: [running, connections, decrypted, passed, stopped, learned]
+      required: [running, connections, decrypted, checked, passed, stopped, learned]
       properties:
-        running: { type: boolean, description: False while no policy in the running configuration decrypts }
+        running: { type: boolean, description: False while no policy in the running configuration needs it }
         connections: { type: integer, description: Open connections }
         decrypted: { type: integer, format: int64, description: Connections decrypted since the start }
-        passed: { type: integer, format: int64, description: Connections passed on without being decrypted }
-        stopped: { type: integer, format: int64, description: Connections stopped because they could not be decrypted }
+        checked: { type: integer, format: int64, description: Connections whose certificate was in order and that stayed closed }
+        passed: { type: integer, format: int64, description: Connections passed on without being decrypted or checked }
+        stopped: { type: integer, format: int64, description: Connections stopped because of their certificate or because they could not be decrypted }
         learned:
           type: array
           description: What refused to be decrypted, and is left alone for a day
@@ -3252,6 +3763,7 @@ components:
           description: Networks or addresses inside the tunnel
           items: { type: string }
         since: { type: string, format: date-time, description: Last handshake of WireGuard, or start of the IPsec connection }
+        postQuantum: { type: boolean, description: The keys of this IPsec connection are safe from quantum computers. Only given while it is connected }
         rxBytes: { type: integer, format: int64 }
         txBytes: { type: integer, format: int64 }
     VpnClientRequest:
@@ -3310,11 +3822,12 @@ components:
         size: { type: integer, format: int64, description: Bytes to download or upload }
         notes: { type: string, description: What is new }
         newer: { type: boolean, description: It is newer than every version on this firewall }
+        security: { type: boolean, description: It fixes security problems that the running version has }
     InstalledSystem:
       type: object
       required: [name, version, installed, state]
       properties:
-        name: { type: string, description: Name on the disk }
+        name: { type: string, description: The partition it is on, a or b }
         version: { type: string }
         installed: { type: string, format: date-time }
         state:
@@ -3366,7 +3879,10 @@ components:
           type: array
           items: { $ref: '#/components/schemas/InstalledSystem' }
         uploaded: { $ref: '#/components/schemas/UpdateFile' }
-        online: { $ref: '#/components/schemas/UpdateFile' }
+        online: { $ref: '#/components/schemas/UpdateFile', description: The latest version of the channel }
+        held: { $ref: '#/components/schemas/UpdateFile', description: A later version with security fixes that the channel leaves out }
+        nextCheck: { type: string, format: date-time, description: When the firewall looks next at a set time }
+        nextInstall: { type: string, format: date-time, description: When it next installs a newer version by itself }
         checked: { type: string, format: date-time, description: When the firewall last looked for a newer version }
         checkError: { type: string, description: Why that did not work }
         job:
@@ -3389,8 +3905,34 @@ components:
     Updates:
       type: object
       properties:
-        disabled: { type: boolean, description: Do not look for a newer version once a day }
-        url: { type: string, description: Web address of the latest update file. Empty means the releases of NG Firewall }
+        disabled: { type: boolean, description: Do not look for newer versions }
+        channel:
+          type: string
+          enum: [releases, major, security, nightly]
+          description: |
+            Which versions to offer. Releases is every release, major only the first of each major version, such
+            as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
+            and nightly also what was built last night. Empty means releases
+        checkTime: { type: string, x-cli-name: check-time, description: 'When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time' }
+        checkDays:
+          type: array
+          x-cli-name: check-day
+          description: Days to look on at that time. Empty means every day
+          items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        automatic:
+          type: string
+          enum: [install, restart]
+          description: |
+            What happens by itself at the time for installing. Install prepares a newer version next to the
+            running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
+            a few minutes. Empty means that you are only told
+        installTime: { type: string, x-cli-name: install-time, description: 'When to install by itself, in the local time of the firewall, such as 03:30' }
+        installDays:
+          type: array
+          x-cli-name: install-day
+          description: Days to install on. Empty means every day
+          items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        url: { type: string, description: Web address of a list of versions, or of one update file. Empty means the releases of NG Firewall }
     Config:
       type: object
       required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]
@@ -3515,6 +4057,18 @@ components:
           items: { $ref: '#/components/schemas/DhcpServer' }
         dns: { $ref: '#/components/schemas/Dns' }
         ntp: { $ref: '#/components/schemas/Ntp' }
+        timeSources:
+          type: array
+          x-cli-name: time-source
+          x-cli-key: name
+          description: Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers
+          items: { $ref: '#/components/schemas/TimeSource' }
+        timeKeys:
+          type: array
+          x-cli-name: time-key
+          x-cli-key: id
+          description: Keys that this firewall shares with other time servers and with devices that ask it for the time
+          items: { $ref: '#/components/schemas/TimeKey' }
         dhcpRelay:
           type: array
           x-cli-name: dhcp-relay
@@ -3552,12 +4106,27 @@ components:
           x-cli-key: name
           description: Where to send a message when something needs attention
           items: { $ref: '#/components/schemas/AlertTarget' }
+        notificationRules:
+          type: array
+          x-cli-name: notification-rule
+          x-cli-key: name
+          description: If this happens, then tell these alerts
+          items: { $ref: '#/components/schemas/NotificationRule' }
+        backups:
+          type: array
+          x-cli-name: backup
+          x-cli-key: name
+          description: Places outside the firewall that get a copy of the configuration after each change
+          items: { $ref: '#/components/schemas/BackupPlace' }
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         aiGateway: { $ref: '#/components/schemas/AiGateway' }
         decryption: { $ref: '#/components/schemas/Decryption' }
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
+        quarantine: { $ref: '#/components/schemas/Quarantine' }
+        decoy: { $ref: '#/components/schemas/Decoy' }
+        blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array
           x-cli-name: app
@@ -3608,9 +4177,11 @@ components:
           x-cli-key: name
           description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
+        deviceDetection: { $ref: '#/components/schemas/DeviceDetection' }
         signIn: { $ref: '#/components/schemas/SignIn' }
         assistant: { $ref: '#/components/schemas/Assistant' }
         telemetry: { $ref: '#/components/schemas/Telemetry' }
+        reporting: { $ref: '#/components/schemas/Reporting' }
         bastion: { $ref: '#/components/schemas/Bastion' }
         sshServers:
           type: array
@@ -3764,7 +4335,7 @@ components:
           type: string
           enum: [admin, operator, viewer]
           x-cli-name: server-role
-          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
+          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either
     ManagedFirewall:
       type: object
       required: [name]
@@ -4158,8 +4729,19 @@ components:
           x-object: address
           description: IP addresses, for devices behind another router
           items: { type: string }
+        kind: { $ref: '#/components/schemas/DeviceKind', description: 'What sort of device it is. Empty means what the firewall finds out, and a value here wins over that' }
+        system: { $ref: '#/components/schemas/DeviceSystem', description: 'Its operating system. Empty means what the firewall finds out, and a value here wins over that' }
         admit: { type: boolean, description: Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked }
         vlan: { type: integer, minimum: 1, maximum: 4094, description: VLAN for this device when it joins that way. Empty means what the access point or switch uses }
+    DeviceDetection:
+      type: object
+      x-cli-name: device-detection
+      description: How the firewall finds the devices on its inside networks. It does so without any setting
+      properties:
+        disabled: { type: boolean, description: Do not look for devices and forget those that were found }
+        listenOnly: { type: boolean, x-cli-name: listen-only, description: 'Only notice devices that use the firewall. Send nothing to look for others, and do not ask them for their name' }
+        report: { type: boolean, description: 'Report every device that was never seen before, in the log and to alerts about the event device' }
+        forgetDays: { type: integer, minimum: 1, maximum: 365, x-cli-name: forget-days, description: Forget devices that were away this long. Empty means 30 }
     SignIn:
       type: object
       x-cli-name: sign-in
@@ -4197,8 +4779,8 @@ components:
           type: string
           enum: [oidc, saml, ldap, radius]
           default: oidc
-          description: OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
-        issuer: { type: string, description: 'OpenID Connect - address of the service, such as https://accounts.google.com' }
+          description: OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+        issuer: { type: string, description: 'OpenID Connect - address of the service, such as https://accounts.google.com, or https://login.microsoftonline.com/TENANT-ID/v2.0 for Microsoft 365' }
         clientId: { type: string, x-cli-name: client-id, description: OpenID Connect - identifier the service gave this firewall }
         clientSecret: { type: string, format: password, x-cli-name: client-secret, description: OpenID Connect - secret the service gave this firewall }
         metadataUrl: { type: string, x-cli-name: metadata-url, description: SAML - address of the description of the service }
@@ -4507,6 +5089,7 @@ components:
       properties:
         role: { type: string, enum: [site, users], description: 'Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system' }
         encryption: { type: string, enum: [modern, compatible], description: 'Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users' }
+        postQuantum: { type: string, enum: [preferred, required, 'off'], x-cli-name: post-quantum, description: 'A second key exchange (ML-KEM) next to the usual one, so that traffic recorded today cannot be read with a quantum computer later. Preferred uses it when the other side can and is the default. Required refuses others' }
         remoteAddress: { type: string, x-ref: [addresses], x-object: host, x-cli-name: remote-address, description: Name or address of the other firewall. Empty means it connects to this one }
         localId: { type: string, x-cli-name: local-id, description: Name this firewall gives itself. Empty means its address }
         remoteId: { type: string, x-cli-name: remote-id, description: Name the other firewall gives itself. Empty means its address }
@@ -4616,6 +5199,16 @@ components:
           x-ref: [devices]
           description: Devices for a device object
           items: { type: string }
+        kinds:
+          type: array
+          x-cli-name: kind
+          description: 'For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both'
+          items: { $ref: '#/components/schemas/DeviceKind' }
+        systems:
+          type: array
+          x-cli-name: system
+          description: 'For a device object: also every device with one of these operating systems, such as android'
+          items: { $ref: '#/components/schemas/DeviceSystem' }
         users:
           type: array
           x-cli-name: user
@@ -4802,7 +5395,8 @@ components:
           description: How long the source is remembered after its last matching connection. Empty means 60
         log: { type: boolean, description: Write a log entry for each new connection }
         ips: { $ref: '#/components/schemas/IpsMode' }
-        decrypt: { type: boolean, description: 'Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall' }
+        tls: { $ref: '#/components/schemas/PolicyTls' }
+        decrypt: { type: boolean, description: 'Earlier way to write tls open. Use tls instead' }
     SourceNat:
       type: object
       required: [name, to]
@@ -5646,8 +6240,107 @@ components:
           x-cli-name: server
           x-ref: [addresses]
           x-object: host
-          description: Time servers this firewall follows
+          description: Time servers this firewall follows. Those that need a key, encryption or other settings are time sources
           items: { type: string }
+        keepServing: { type: boolean, x-cli-name: keep-serving, description: 'Also give devices the time when the firewall has not found it from any source since it started. Then they at least agree with each other. Without this they get no answer they accept' }
+        intercept: { type: boolean, description: Also answer devices in zones with ntp access that ask another time server. Encrypted requests to other servers then fail }
+        certificate: { type: string, x-ref: [certificates], description: 'Certificate for devices that ask with encryption (NTS). They need a name from it and TCP port 4460, which zones with ntp access reach. Empty turns it off' }
+    TimeSource:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [server, pool, gps, pulse, clock]
+          default: server
+          description: |
+            Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
+            port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
+            another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
+            clock of the host for a virtual machine
+        address: { type: string, x-ref: [addresses], x-object: host, description: 'Server and pool - name or address' }
+        nts: { type: boolean, description: 'Server and pool - encrypt and check the answers (NTS). The server must offer it, and be named as in its certificate' }
+        key: { type: string, x-ref: [timeKeys], description: 'Server and pool - the number of the key that signs the answers' }
+        device: { type: string, description: 'Gps, pulse and clock - the device, such as /dev/ttyUSB0, /dev/ttyACM0, /dev/pps0 or /dev/ptp0. The command show time devices lists them' }
+        pulseDevice: { type: string, x-cli-name: pulse-device, description: 'Gps - where the pulse of the receiver comes in if not on the same cable, such as /dev/pps0. A pulse on the cable is found by itself' }
+        offsetMs: { type: integer, minimum: -60000, maximum: 60000, x-cli-name: offset-ms, description: 'Gps and clock - milliseconds to add to the time of the device. For a receiver, how long after the second its message starts. A clock that counts without leap seconds (TAI) needs -37000' }
+        prefer: { type: boolean, description: Use this source rather than others that are right too }
+        disabled: { type: boolean, description: Do not use it }
+    TimeKey:
+      type: object
+      required: [id, type]
+      properties:
+        id: { type: string, description: 'Number of the key, from 1 to 65535. Both sides use the same' }
+        type: { type: string, enum: [sha256, sha1, md5], default: sha256, description: How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5 }
+        secret: { type: string, format: password, description: 'The secret both sides know. Start it with HEX: for bytes in hexadecimal' }
+    TimeStatus:
+      type: object
+      required: [answers, synchronized, serving, sources, receivers, clients]
+      properties:
+        answers: { type: boolean, description: The time service runs }
+        synchronized: { type: boolean, description: The clock follows a source }
+        source: { type: string, description: The source it follows }
+        stratum: { type: integer, description: Steps from a reference clock. 1 when this firewall has one itself }
+        offsetSeconds: { type: number, format: double, description: How far the clock is ahead of the right time }
+        accuracySeconds: { type: number, format: double, description: The most that the clock can be wrong }
+        serving: { type: boolean, description: Devices may ask this firewall }
+        encrypted: { type: boolean, description: Devices can ask with encryption }
+        requests: { type: integer, format: int64, description: Requests of devices since the time service started }
+        dropped: { type: integer, format: int64, description: Requests that got no answer because the device asked too often }
+        error: { type: string, description: Why the time service does not answer }
+        sources: { type: array, items: { $ref: '#/components/schemas/TimeSourceStatus' } }
+        receivers: { type: array, items: { $ref: '#/components/schemas/TimeReceiver' } }
+        clients:
+          type: array
+          description: Devices that asked, the latest first. At most 200
+          items: { $ref: '#/components/schemas/TimeClient' }
+    TimeSourceStatus:
+      type: object
+      required: [name, state, answered]
+      properties:
+        name: { type: string, description: The server as configured, or the name of the time source }
+        address: { type: string, description: Address of the server }
+        pulse: { type: boolean, description: This is the pulse of the receiver }
+        state:
+          type: string
+          enum: [followed, combined, spare, wrong, unsteady, unusable]
+          description: Followed is the main source, combined counts too, spare is right but not needed, wrong disagrees with the others, unsteady varies too much, unusable has not given enough good answers
+        stratum: { type: integer }
+        answered: { type: integer, description: How many of the last 8 requests got an answer }
+        offsetSeconds: { type: number, format: double, description: How far the clock of the firewall is ahead of this source }
+        errorSeconds: { type: number, format: double, description: How far the measurement can be off }
+        lastSeconds: { type: integer, format: int64, description: Seconds since the last answer }
+        authenticated: { type: string, enum: [nts, key], description: How the answers are checked }
+    TimeReceiver:
+      type: object
+      required: [name, device, connected, working]
+      properties:
+        name: { type: string, description: The time source }
+        device: { type: string }
+        connected: { type: boolean, description: The device is there }
+        working: { type: boolean, description: It gives the time }
+        satellites: { type: integer, description: Satellites in use }
+        inView: { type: integer, description: Satellites in view }
+        pulse: { type: boolean, description: It marks the start of each second }
+        time: { type: string, format: date-time, description: The time it gave last }
+        error: { type: string, description: Why it does not work }
+    TimeClient:
+      type: object
+      required: [address, requests, dropped]
+      properties:
+        address: { type: string }
+        requests: { type: integer, format: int64 }
+        dropped: { type: integer, format: int64 }
+        lastSeconds: { type: integer, format: int64, description: Seconds since the last request }
+    TimeDevice:
+      type: object
+      required: [path, kind, label]
+      properties:
+        path: { type: string }
+        kind: { type: string, enum: [gps, pulse, clock], description: The type of time source it can be }
+        label: { type: string, description: What it is }
     Shaping:
       type: object
       required: [interface, downloadMbit, uploadMbit]
@@ -5832,40 +6525,75 @@ components:
           description: Interfaces with television receivers
           items: { type: string }
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
+    AlertKind:
+      type: string
+      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device]
+      description: |
+        Link is an interface that goes down or comes back, fault is
+        a configuration that could not be applied, service is a service that stopped, commit is a new
+        configuration, sign-in is repeated failed sign-ins, storage is a disk that
+        fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+        power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
+        threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+        prevention found in what a device inside sends or could not stop from outside, or a connection
+        to a decoy, quarantine is a device that is cut off or released,
+        update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+        module is an optional feature that stops working, container is one of your containers that does,
+        certificate is one that was received or could not be, signatures is a failed download for
+        intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+        the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+        central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+        a server behind the SSH bastion with another key, backup is a copy of the configuration that
+        could not be stored elsewhere, device is one that was never seen before, if device
+        detection reports them
     AlertTarget:
       type: object
       required: [name, type]
       properties:
         name: { $ref: '#/components/schemas/Name' }
-        type: { type: string, enum: [email, webhook], default: email, description: How to send the message }
+        type:
+          type: string
+          enum: [email, microsoft365, google, ntfy, telegram, pushover, whatsapp, sms, slack, teams, google-chat, discord, matrix, gotify, pagerduty, webhook]
+          default: email
+          description: |
+            How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
+            without one. Ntfy, telegram, pushover and gotify are apps for a phone. Whatsapp needs a business
+            account at Meta, sms an account at Twilio. Slack, teams, google-chat, discord and matrix are chats,
+            and pagerduty calls who is on duty
         events:
           type: array
           x-cli-name: event
-          description: |
-            What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
-            a configuration that could not be applied, service is a service that stopped, commit is a new
-            configuration, sign-in is repeated failed sign-ins, storage is a disk that
-            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-            power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-            threat is a device inside that tries to reach a dangerous address,
-            update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
-            module is an optional feature that stops working, container is one of your containers that does,
-            certificate is one that was received or could not be, signatures is a failed download for
-            intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
-            the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
-            central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-            a server behind the SSH bastion with another key
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key] }
+          description: What to tell about. Empty means everything
+          items: { $ref: '#/components/schemas/AlertKind' }
+        rulesOnly: { type: boolean, x-cli-name: rules-only, description: Only send what notification rules send here }
         url:
           type: string
           format: password
-          description: Address of the webhook. It is stored as a secret because it often holds a key
+          description: |
+            Address of the webhook, also for slack, teams, google-chat and discord. For ntfy the address of the
+            topic, such as https://ntfy.sh/fw-k3v9x2mq7t, for matrix and gotify the one of the server. It is
+            stored as a secret, because whoever knows it can often use it
+        token:
+          type: string
+          format: password
+          description: |
+            Secret the service gave you. Token of the telegram bot, the pushover or gotify application, the
+            matrix user, whatsapp or sms, client secret for microsoft365, key file of the service account for
+            google, integration key for pagerduty. For ntfy, only if the server wants one
+        account:
+          type: string
+          description: Client ID of the application for microsoft365, ID of the phone number for whatsapp, or account SID for sms
+        tenant: { type: string, description: Directory (tenant) ID of microsoft365 }
+        template:
+          type: string
+          description: Name of the message template for whatsapp that Meta approved. Its text has one variable, which gets the message
+        language: { type: string, description: Language of that template. Empty means en }
         recipients:
           type: array
           x-cli-name: recipient
-          description: E-mail addresses to send to
+          description: Who gets it. E-mail addresses, numbers of telegram chats, user keys of pushover, rooms of matrix, or phone numbers such as +971501234567
           items: { type: string }
-        sender: { type: string, description: E-mail address to send from }
+        sender: { type: string, description: 'E-mail address to send from, or phone number for sms' }
         server: { type: string, description: 'Mail server with optional port, such as smtp.gmail.com:587' }
         security:
           type: string
@@ -5878,6 +6606,98 @@ components:
           format: password
           description: Password for the mail server. Reads return ******** and sending that back keeps the stored password
         disabled: { type: boolean, description: Turn off without deleting }
+    NotificationRule:
+      type: object
+      required: [name]
+      description: If this happens, then tell these. It looks at events of the firewall or at entries of the log
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        disabled: { type: boolean, description: Turn off without deleting }
+        events:
+          type: array
+          x-cli-name: event
+          description: Events of the firewall that count
+          items: { $ref: '#/components/schemas/AlertKind' }
+        log:
+          type: string
+          description: |
+            Entries of the log that count, written like a search on the log page, such as
+            "action:blocked policy:guest port:22". Instead of events
+        count: { type: integer, minimum: 1, maximum: 100000, description: Only after so many of them. Empty means 1 }
+        minutes: { type: integer, minimum: 1, maximum: 1440, description: They must happen within this many minutes. Empty means 10 }
+        quietMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+          x-cli-name: quiet-minutes
+          description: |
+            After a message, wait this many minutes before the next one, which then tells how many there were.
+            Empty means 10 for the log, and no wait for events
+        to:
+          type: array
+          x-ref: [alerts]
+          description: Alerts that get the message
+          items: { type: string }
+        importance:
+          type: string
+          enum: [low, normal, high]
+          description: How much a phone draws attention. Low makes no sound. Empty means what fits the event
+        text: { type: string, maxLength: 300, description: What the message says before the details. Empty means the name of the rule }
+    BackupPlace:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        type:
+          type: string
+          enum: [sftp, webdav, s3]
+          default: sftp
+          description: How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+        server: { type: string, description: 'Name or address of the sftp server, with an optional port, such as nas.example.com:22' }
+        url: { type: string, description: 'Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com' }
+        bucket: { type: string, description: Bucket of the s3 service }
+        region: { type: string, description: Region of the s3 service. Empty means us-east-1 }
+        folder: { type: string, description: 'Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one' }
+        username: { type: string, description: User name, or the access key of s3 }
+        password:
+          type: string
+          format: password
+          description: Password, or the secret key of s3. Without one, sftp signs in with the key of the firewall, which show backups prints
+        hostKey: { type: string, x-cli-name: host-key, description: 'Public key of the sftp server. Empty means the one it shows first, which is then remembered' }
+        certificate: { type: string, description: 'SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it' }
+        filePassword:
+          type: string
+          format: password
+          x-cli-name: file-password
+          description: Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
+        encrypt:
+          type: string
+          enum: [secrets, everything]
+          default: secrets
+          description: With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
+        keep: { type: integer, minimum: 1, maximum: 1000, default: 30, description: How many copies stay. Older ones of this firewall are removed }
+        disabled: { type: boolean, description: Turn off without deleting }
+    BackupPlaceStatus:
+      type: object
+      required: [name, current]
+      properties:
+        name: { type: string }
+        current: { type: boolean, description: The running configuration is there }
+        version: { type: integer, description: Version of the newest copy }
+        time: { type: string, format: date-time, description: When the newest copy was stored }
+        file: { type: string, description: Name of the newest copy }
+        checked: { type: string, format: date-time, description: When the firewall last saw it there }
+        copies: { type: integer, description: Copies of this firewall that are there }
+        hostKey: { type: string, description: Key that the sftp server showed }
+        error: { type: string, description: Why it does not work. It is tried again }
+    BackupsStatus:
+      type: object
+      required: [places, publicKey]
+      properties:
+        places:
+          type: array
+          items: { $ref: '#/components/schemas/BackupPlaceStatus' }
+        publicKey: { type: string, description: Key with which the firewall signs in to sftp servers without a password }
     ThreatBlocking:
       type: object
       x-cli-name: threat-blocking
@@ -5909,6 +6729,135 @@ components:
           x-cli-name: early-drop
           enum: [auto, 'off']
           description: Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+    Quarantine:
+      type: object
+      description: |
+        Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
+        nothing through the firewall, and nobody reaches it
+      properties:
+        enabled: { type: boolean, description: Put devices in quarantine }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones whose devices can go into quarantine, such as the network of the staff
+          items: { type: string }
+        reasons:
+          type: array
+          x-cli-name: reason
+          description: |
+            What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
+            device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
+            connection to a decoy. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy] }
+        severity:
+          type: string
+          enum: [critical, major, minor]
+          description: Least severity of an attack that counts. Empty means major
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: How long it lasts after the last attack. Empty means 60 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: Address objects with devices that never go into quarantine, such as servers you cannot miss
+          items: { type: string }
+        allow:
+          type: array
+          x-ref: [addresses]
+          description: Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too
+          items: { type: string }
+    Decoy:
+      type: object
+      description: |
+        Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+        looks for something to attack, which raises an alert. Also called a honeypot
+      properties:
+        enabled: { type: boolean, description: Answer on these addresses }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
+          items: { type: string }
+    BlockAttackers:
+      type: object
+      x-cli-name: block-attackers
+      description: |
+        Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+        in either direction, whatever policies say
+      properties:
+        enabled: { type: boolean, description: Block senders that try to get in }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones where the internet comes in. Senders in other zones are never blocked here
+          items: { type: string }
+        reasons:
+          type: array
+          x-cli-name: reason
+          description: |
+            What blocks a sender. Sign-in is repeated failed sign-ins to the firewall, in the web
+            interface, with SSH and on the SSH bastion. Attack is one that intrusion prevention finds,
+            major or critical. Empty means sign-in
+          items: { type: string, enum: [sign-in, attack] }
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: How long it lasts after the last time. Empty means 60 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: Address objects that are never blocked here, such as your office
+          items: { type: string }
+    BlockedStatus:
+      type: object
+      required: [enabled, senders]
+      properties:
+        enabled: { type: boolean }
+        senders:
+          type: array
+          description: Blocked senders, the latest first
+          items: { $ref: '#/components/schemas/BlockedSender' }
+    BlockedSender:
+      type: object
+      required: [address, reason, text, since, until]
+      properties:
+        address: { type: string, description: 'Its address, or its network with IPv6' }
+        reason: { type: string, description: 'Sign-in, attack, manual for a person, or another part of the firewall' }
+        text: { type: string, description: What happened }
+        by: { type: string, description: Who blocked it by hand }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+    QuarantineStatus:
+      type: object
+      required: [enabled, devices]
+      properties:
+        enabled: { type: boolean }
+        devices:
+          type: array
+          description: Devices in quarantine, the latest first
+          items: { $ref: '#/components/schemas/QuarantinedDevice' }
+    QuarantinedDevice:
+      type: object
+      required: [id, addresses, reason, text, since, until]
+      properties:
+        id: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        mac: { type: string, description: Hardware address }
+        addresses:
+          type: array
+          items: { type: string }
+        interface: { type: string }
+        hostname: { type: string }
+        reason: { type: string, description: 'What put it there: attack, threat, manual for a person, or another part of the firewall' }
+        text: { type: string, description: What happened }
+        by: { type: string, description: Who put it there by hand }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+    QuarantineRequest:
+      type: object
+      required: [address]
+      properties:
+        address: { type: string, description: IP address or hardware address of the device }
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: Empty means the time in the settings }
+        text: { type: string, maxLength: 200, description: Why }
     IpsMode:
       type: string
       enum: [detect, block]
@@ -5962,19 +6911,19 @@ components:
           items: { $ref: '#/components/schemas/IpsException' }
     Decryption:
       type: object
-      description: Opens encrypted connections for inspection. Policies choose which traffic
+      description: Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
       properties:
-        enabled: { type: boolean, description: 'Decrypt the traffic of policies that ask for it. When off, it is inspected as it is' }
+        enabled: { type: boolean, description: 'Do what the tls setting of the policies says. When off, encrypted connections stay closed' }
         exceptHosts:
           type: array
           x-cli-name: except-host
-          description: 'Sites that are never decrypted. example.com includes every name below it'
+          description: 'Sites that are never decrypted or checked. example.com includes every name below it'
           items: { type: string }
         exceptAddresses:
           type: array
           x-cli-name: except-address
           x-ref: [addresses]
-          description: Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall
+          description: Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall
           items: { type: string }
         decryptAll: { type: boolean, x-cli-name: decrypt-all, description: 'Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have' }
         onFailure:
@@ -6489,6 +7438,18 @@ components:
         protocol: { type: string, enum: [tls, tcp, udp], default: tls, description: Only tls hides the log from others on the way }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'Empty means 6514 for tls, 601 for tcp and 514 for udp' }
         certificate: { type: string, description: 'Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities' }
+        format:
+          type: string
+          enum: [text, cef, leef, splunk, ecs, ocsf]
+          description: 'How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web'
+        header:
+          type: string
+          enum: [rfc5424, rfc3164, none]
+          description: 'What stands before each entry: the header of syslog, the older one of BSD syslog, or nothing. Empty means rfc3164 for cef and leef, none for ecs and ocsf, so each entry is only JSON, and rfc5424 for the others'
+        framing:
+          type: string
+          enum: [length, line]
+          description: 'Tls and tcp - how entries are kept apart: the length before each, as RFC 5425 asks, or a new line after each. Empty means length for text and line for the others'
         kinds:
           type: array
           x-cli-name: kind
