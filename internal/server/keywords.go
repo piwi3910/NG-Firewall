@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"slices"
 	"sync/atomic"
 
@@ -18,8 +17,12 @@ func NewKeywords() *Keywords {
 	return k
 }
 
-// Follow takes over c, the running configuration.
-func (k *Keywords) Follow(_ context.Context, c model.Config) { k.c.Store(&c) }
+// Prepare does nothing. Words need no check.
+func (k *Keywords) Prepare(model.Config) error { return nil }
+
+// Running takes over c, the running configuration. It comes from the engine, so
+// a policy that was made to find something has its word from the start.
+func (k *Keywords) Running(c model.Config) { k.c.Store(&c) }
 
 // Of finds the word for a log entry. Without a policy it is that of the zones.
 // Traffic that leaves on no interface is for the firewall itself.
