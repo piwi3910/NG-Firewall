@@ -41,6 +41,7 @@ In a system:
                          keep everything on this drive too, which is erased
   mirror-finish          go on with that after the restart
   mirror-remove DRIVE    take a drive out of the mirror. missing is any that is gone
+  volumes                add directories on the data partition that are new in this version
   boot                   early at every start: see what the boot loader did
   judge                  on trial: keep this system or go back
   finish                 complete a new system, called inside of it
@@ -83,6 +84,8 @@ func run(ctx context.Context, command string, args []string) error {
 		return update.Finish()
 	case "boot":
 		return update.Boot()
+	case "volumes":
+		return update.AddVolumes()
 	case "judge":
 		return update.Judge(ctx)
 	case "install":
