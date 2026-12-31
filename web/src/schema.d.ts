@@ -3241,6 +3241,8 @@ export interface components {
             notes?: string;
             /** @description It is newer than every version on this firewall */
             newer: boolean;
+            /** @description It fixes security problems that the running version has */
+            security?: boolean;
         };
         InstalledSystem: {
             /** @description Name on the disk */
@@ -3259,7 +3261,20 @@ export interface components {
             supported: boolean;
             systems: components["schemas"]["InstalledSystem"][];
             uploaded?: components["schemas"]["UpdateFile"];
+            /** @description The latest version of the channel */
             online?: components["schemas"]["UpdateFile"];
+            /** @description A later version with security fixes that the channel leaves out */
+            held?: components["schemas"]["UpdateFile"];
+            /**
+             * Format: date-time
+             * @description When the firewall looks next at a set time
+             */
+            nextCheck?: string;
+            /**
+             * Format: date-time
+             * @description When it next installs a newer version by itself
+             */
+            nextInstall?: string;
             /**
              * Format: date-time
              * @description When the firewall last looked for a newer version
@@ -3288,9 +3303,31 @@ export interface components {
             };
         };
         Updates: {
-            /** @description Do not look for a newer version once a day */
+            /** @description Do not look for newer versions */
             disabled?: boolean;
-            /** @description Web address of the latest update file. Empty means the releases of NG Firewall */
+            /**
+             * @description Which versions to offer. Releases is every release, major only the first of each major version, such
+             *     as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
+             *     and nightly also what was built last night. Empty means releases
+             * @enum {string}
+             */
+            channel?: "releases" | "major" | "security" | "nightly";
+            /** @description When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time */
+            checkTime?: string;
+            /** @description Days to look on at that time. Empty means every day */
+            checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /**
+             * @description What happens by itself at the time for installing. Install prepares a newer version next to the
+             *     running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
+             *     a few minutes. Empty means that you are only told
+             * @enum {string}
+             */
+            automatic?: "install" | "restart";
+            /** @description When to install by itself, in the local time of the firewall, such as 03:30 */
+            installTime?: string;
+            /** @description Days to install on. Empty means every day */
+            installDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Web address of a list of versions */
             url?: string;
         };
         Config: {
@@ -8133,10 +8170,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description The uploaded file or the newer version found online
+                     * @description The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
                      * @enum {string}
                      */
-                    source: "uploaded" | "online";
+                    source: "uploaded" | "online" | "held";
                     /** @description Restart into the new version when it is installed */
                     restart?: boolean;
                 };

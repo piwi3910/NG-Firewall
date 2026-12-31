@@ -5,19 +5,21 @@ on:
     tags: ['[0-9]*'] # such as 0.2.0, published as the release that firewalls find
   pull_request:
   workflow_dispatch:
+  schedule: [{ cron: '17 1 * * *' }] # the nightly build, if main changed
 permissions:
   contents: read
-env:
-  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('0.1.0~build{0}', github.run_number) }}
 
 # A small change gets the quick tests. What takes long, installing and updating
 # whole machines, runs when a change touches that, before anything reaches main,
 # and for releases. A major release (2.0.0) has ISOs, and so has one that changes
-# the installer. Others (2.1.0, 2.1.1) are update files only.
+# the installer. Others (2.1.0, 2.1.1) are update files only. A nightly build is
+# tested like main and published for firewalls in the channel nightly.
 jobs:
   plan:
     runs-on: ubuntu-24.04
     outputs:
+      build: ${{ steps.plan.outputs.build }}
+      version: ${{ steps.plan.outputs.version }}
       install: ${{ steps.plan.outputs.install }}
       emulated: ${{ steps.plan.outputs.emulated }}
       boards: ${{ steps.plan.outputs.boards }}
@@ -26,13 +28,22 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - id: plan
-        env: { EVENT: "${{ github.event_name }}", BASE: "${{ github.base_ref }}", TAG: "${{ github.ref_type == 'tag' && github.ref_name || '' }}" }
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
-          install=true emulated=false boards=false iso=false
+          build=true install=true emulated=false boards=false iso=false
+          # Builds between releases are newer than the last one and older than the next.
+          newest=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          version=${TAG:-${newest:+$newest+}${newest:-0.1.0~}build$GITHUB_RUN_NUMBER}
           if [ "$EVENT" = pull_request ]; then
             changed=$(iso/changed.sh HEAD^1)
             grep -q boards=true <<<"$changed" && boards=true
             [ "$BASE" = main ] || grep -q install=true <<<"$changed" || install=false
+          elif [ "$EVENT" = schedule ]; then
+            last=$(curl -fsSL "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/channels/versions.json" | jq -r .commit || true)
+            [ "$last" != "$GITHUB_SHA" ] || build=false install=false
           elif [ "$EVENT" = workflow_dispatch ]; then
             emulated=true boards=true
           elif [ -n "$TAG" ]; then
@@ -40,10 +51,12 @@ jobs:
             last=$(git tag --merged "HEAD^" --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
             if [[ "$TAG" == *.0.0 ]] || [ -z "$last" ] || iso/changed.sh "$last" | grep -q installer=true; then iso=true emulated=true boards=true; fi
           fi
-          printf '%s\n' "install=$install" "emulated=$emulated" "boards=$boards" "iso=$iso" | tee -a "$GITHUB_OUTPUT"
+          printf '%s\n' "build=$build" "version=$version" "install=$install" "emulated=$emulated" "boards=$boards" "iso=$iso" | tee -a "$GITHUB_OUTPUT"
 
   check:
-    concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    concurrency: { group: "check-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -65,7 +78,9 @@ jobs:
 
   # Real traffic on the kernel and tools of Debian 13, in a virtual machine.
   traffic:
-    concurrency: { group: "traffic-${{ matrix.part }}-${{ github.ref }}", cancel-in-progress: true }
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    concurrency: { group: "traffic-${{ matrix.part }}-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
     strategy:
       fail-fast: false
       matrix:
@@ -98,7 +113,10 @@ jobs:
 
   # The Kubernetes operator with a real cluster and a real firewall.
   operator:
-    concurrency: { group: "operator-${{ github.ref }}", cancel-in-progress: true }
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    env: { VERSION: "${{ needs.plan.outputs.version }}" }
+    concurrency: { group: "operator-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -121,8 +139,9 @@ jobs:
   iso:
     needs: [plan, check]
     if: needs.plan.outputs.install == 'true'
+    env: { VERSION: "${{ needs.plan.outputs.version }}" }
     # An installation test that started is finished, because it takes long.
-    concurrency: { group: "iso-${{ matrix.arch }}-${{ github.ref }}" }
+    concurrency: { group: "iso-${{ matrix.arch }}-${{ github.event_name }}-${{ github.ref }}" }
     strategy:
       fail-fast: false
       matrix:
@@ -146,6 +165,16 @@ jobs:
           mkdir -p build
           CGO_ENABLED=0 go build -o build/ngfw-update ./cmd/ngfw-update
           if [ -n "$KEY" ]; then (umask 077; echo "$KEY" > build/update.key); else build/ngfw-update key build/update.key; fi
+      # The message of an annotated tag says what is new. A line that starts with
+      # "Security:" makes it a release with security fixes.
+      - name: What is new
+        run: |
+          : > build/notes
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+            [ "$(git cat-file -t "$GITHUB_REF_NAME")" != tag ] || git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$GITHUB_REF_NAME" > build/notes
+            cat build/notes
+          fi
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
       # Compiling the DNS filter takes long, and changes rarely.
       - uses: actions/cache@v5
@@ -162,7 +191,7 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src debian:trixie sh -c "
             apt-get update -q &&
             apt-get install -y -q --no-install-recommends apt-utils ca-certificates &&
-            iso/build-update.sh $VERSION &&
+            iso/build-update.sh $VERSION build/notes &&
             test/iso/updates.sh $VERSION"
           sudo rm -f build/update.key
       # On its own and not in a zip, because programs that write sticks can't use one with several files.
@@ -195,7 +224,7 @@ jobs:
   # As a person installs it: from a stick, with Secure Boot and with BIOS.
   stick:
     needs: iso
-    concurrency: { group: "stick-${{ github.ref }}", cancel-in-progress: true }
+    concurrency: { group: "stick-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -212,7 +241,8 @@ jobs:
   boards:
     needs: [plan, iso]
     if: needs.plan.outputs.boards == 'true'
-    concurrency: { group: "boards-${{ github.ref }}", cancel-in-progress: true }
+    env: { VERSION: "${{ needs.plan.outputs.version }}" }
+    concurrency: { group: "boards-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
     steps:
@@ -244,11 +274,29 @@ jobs:
         if: failure()
         with: { name: console-boards, path: build/board-test/serial.log, if-no-files-found: ignore }
 
-  # Firewalls look for the file without a version in its name.
+  # What firewalls in the channel nightly get.
+  nightly:
+    if: github.event_name == 'schedule'
+    needs: [plan, check, traffic, operator, iso, stick]
+    # One at a time, because each changes the list of versions.
+    concurrency: { group: versions }
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", VERSION: "${{ needs.plan.outputs.version }}", SIGNED: "${{ secrets.UPDATE_KEY != '' }}" }
+    steps:
+      - run: '"$SIGNED" || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }'
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'ng-firewall-a*', merge-multiple: true, path: files }
+      - run: iso/publish.sh nightly "$VERSION" "$GITHUB_SHA" files
+
+  # Firewalls installed before there was a list of versions look for the file
+  # without a version in its name, in the latest release.
   release:
     # Without ISOs there are no images for boards either.
     if: github.ref_type == 'tag' && !cancelled() && !failure()
     needs: [plan, check, traffic, operator, iso, stick, boards]
+    concurrency: { group: versions }
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     env:
@@ -257,10 +305,15 @@ jobs:
       SIGNED: ${{ secrets.UPDATE_KEY != '' }}
     steps:
       - run: '"$SIGNED" || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }'
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
       - uses: actions/download-artifact@v8
         with: { pattern: 'ng-firewall-*', merge-multiple: true, path: files }
       - run: |
           for arch in amd64 arm64; do cp files/ng-firewall-*-"$arch".update "files/ng-firewall-$arch.update"; done
           media=()
           if [ "$ISO" = true ]; then media=(files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256); fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
+          # A fix for an earlier line, such as 2.1.4 after 2.2.0, is not the latest release.
+          latest=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --generate-notes "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
+      - run: iso/publish.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME" "$GITHUB_SHA" files

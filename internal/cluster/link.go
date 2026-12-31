@@ -46,14 +46,16 @@ const (
 
 // hello is what a member tells about itself.
 type hello struct {
-	Software string               `json:"software"`
-	Stamp    stamp                `json:"stamp"`
-	Refused  string               `json:"refused,omitempty"`
-	Fault    string               `json:"fault,omitempty"`
-	Failed   []string             `json:"failed"`
-	Leads    bool                 `json:"leads"`
-	Files    map[string]string    `json:"files"`   // hashes
-	Objects  map[string]time.Time `json:"objects"` // when they changed
+	Software string   `json:"software"`
+	Stamp    stamp    `json:"stamp"`
+	Refused  string   `json:"refused,omitempty"`
+	Fault    string   `json:"fault,omitempty"`
+	Failed   []string `json:"failed"`
+	Leads    bool     `json:"leads"`
+	// Trial is a new version that may still go back, with a restart.
+	Trial   bool                 `json:"trial,omitempty"`
+	Files   map[string]string    `json:"files"`   // hashes
+	Objects map[string]time.Time `json:"objects"` // when they changed
 	// Guests tells whether both know the same guests.
 	Guests string `json:"guests,omitempty"`
 	// Down has the results of the monitors that run on this member.
@@ -212,6 +214,9 @@ func explain(err error) string {
 
 func (m *Manager) hello(s stamp) hello {
 	h := hello{Software: m.software, Stamp: s, Fault: m.engine.Fault(), Leads: m.Leads(), Files: map[string]string{}, Objects: map[string]time.Time{}, Failed: []string{}}
+	if m.Trial != nil {
+		h.Trial = m.Trial()
+	}
 	for n, b := range m.files() {
 		h.Files[n] = hash(b)
 	}

@@ -3,6 +3,7 @@ import { RefreshCw, Upload } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { ApiError, base, client, take, useAction, useDraft, useRights } from "../api";
 import type { components } from "../schema";
+import { choices, type Item } from "../form";
 import { scope } from "../scope";
 import { bytes, Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
@@ -17,6 +18,21 @@ const states: Record<System["state"], { label: string; tone: "good" | "warn" | "
   previous: { label: "previous", tone: "plain" },
   failed: { label: "did not work", tone: "bad" },
 };
+
+const channels = [
+  { value: "major", label: "Major versions only, such as 3.0.0" },
+  { value: "security", label: "Security fixes for the version in use" },
+  { value: "nightly", label: "Everything, also nightly builds" },
+];
+
+const automatic = [
+  { value: "install", label: "Install it, and I restart" },
+  { value: "restart", label: "Install it and restart" },
+];
+
+const days = choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday");
+
+const looks = (i: Item) => i.disabled !== true;
 
 const steps = { downloading: "Downloading", installing: "Installing next to the running version", restarting: "Restarting" };
 
@@ -49,6 +65,7 @@ function Offer({ file, from, busy, children }: { file: File; from: string; busy:
         <p className="text-sm text-soft">
           {from}, made {when(file.built)}, {bytes(file.size)}
         </p>
+        {file.security && <Tag tone="warn">Has security fixes</Tag>}
         {file.notes && <p className="text-sm whitespace-pre-line">{file.notes}</p>}
         {!busy && <div className="flex flex-wrap gap-2">{children}</div>}
       </div>
@@ -61,7 +78,7 @@ export function Updates() {
   const draft = useDraft();
   const live = useQuery({ queryKey: ["updates"], queryFn: () => take(client.GET("/status/updates")), refetchInterval: 2000, enabled: scope.kind !== "shared" });
   const check = useAction(() => take(client.POST("/updates/check")));
-  const install = useAction((source: "uploaded" | "online") => take(client.POST("/updates/install", { body: { source } })));
+  const install = useAction((source: "uploaded" | "online" | "held") => take(client.POST("/updates/install", { body: { source } })));
   const start = useAction((system: string) => take(client.POST("/updates/start", { body: { system } })));
   const [percent, setPercent] = useState(0);
   const upload = useAction((f: Blob) => send(f, setPercent));
@@ -73,10 +90,16 @@ export function Updates() {
       look="plain"
       part={{
         key: "updates",
-        title: "Look for new versions",
+        title: "Channel and times",
         fields: [
-          { key: "disabled", label: "Do not look once a day", type: "check", help: "The firewall only tells you about a new version. It installs nothing without you" },
-          { key: "url", label: "Web address of the update", placeholder: "Releases of NG Firewall", help: "Only for a server of your own" },
+          { key: "channel", label: "Channel", type: "choice", none: "Every release", options: () => channels, help: "Which versions this firewall gets" },
+          { key: "checkTime", label: "Look at", placeholder: "02:00", show: looks, help: "Local time of the firewall. Empty means once a day at no fixed time" },
+          { key: "checkDays", label: "Look on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) },
+          { key: "automatic", label: "When there is a new version", type: "choice", none: "Only tell me", options: () => automatic, show: looks, help: "A version that does not work is undone by itself, and not tried again" },
+          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic), help: "Local time of the firewall. A restart takes one or two minutes without any connection" },
+          { key: "installDays", label: "Install on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) },
+          { key: "url", label: "Web address of the versions", placeholder: "Releases of NG Firewall", help: "Only for a server of your own" },
+          { key: "disabled", label: "Never look for new versions", type: "check" },
         ],
       }}
       config={draft.data.config}
@@ -96,6 +119,7 @@ export function Updates() {
   const running = s?.systems.find((x) => x.state === "running" || x.state === "trial");
   const failed = check.error ?? install.error ?? start.error ?? upload.error;
   const online = s?.online?.newer ? s.online : undefined;
+  const held = s?.held?.newer ? s.held : undefined;
   const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
   return (
     <>
@@ -147,11 +171,18 @@ export function Updates() {
           </Notice>
         )}
         {s?.checkError && <Notice tone="warn">Looking for a new version did not work: {s.checkError}.</Notice>}
-        {s?.supported && s.checked && !s.checkError && !online && !uploaded && <Notice tone="good">There is no newer version. Last looked {when(s.checked)}.</Notice>}
+        {s?.supported && s.checked && !s.checkError && !online && !uploaded && <Notice tone="good">There is no newer version{held && " in your channel"}. Last looked {when(s.checked)}.</Notice>}
         {online && (
           <Offer file={online} from="Found online" busy={!!busy}>
             <Button look="main" disabled={!manage} onClick={() => install.mutate("online")}>
               Download and install
+            </Button>
+          </Offer>
+        )}
+        {held && (
+          <Offer file={held} from="Found online, but your channel leaves it out" busy={!!busy}>
+            <Button disabled={!manage} onClick={() => install.mutate("held")}>
+              Install it anyway
             </Button>
           </Offer>
         )}
@@ -161,6 +192,11 @@ export function Updates() {
               Install
             </Button>
           </Offer>
+        )}
+        {(s?.nextCheck || s?.nextInstall) && (
+          <p className="text-sm text-soft">
+            {[s.nextCheck && `Looks for a new version ${when(s.nextCheck)}.`, s.nextInstall && `Installs one by itself ${when(s.nextInstall)}.`].filter(Boolean).join(" ")}
+          </p>
         )}
         {s?.supported && (
           <Panel title="Versions on this firewall">
