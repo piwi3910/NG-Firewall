@@ -2347,6 +2347,10 @@ export interface components {
             changes: components["schemas"]["Change"][];
             /** @description What has to be fixed before this draft can be committed */
             problems: components["schemas"]["Problem"][];
+            /** @description For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells */
+            serverZones?: {
+                [key: string]: string;
+            };
         };
         DraftUpdate: {
             revision: number;

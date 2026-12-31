@@ -27,11 +27,11 @@ const times = [
   { value: "44640", label: "Last 31 days" },
 ];
 
-const tones = { allow: "good", deny: "bad", reject: "bad", alert: "warn", block: "bad" } as const;
+const tones = { allow: "good", deny: "bad", reject: "bad", alert: "warn", block: "bad", continue: "plain" } as const;
 const results = { decrypted: "decrypted", passed: "not decrypted", stopped: "stopped" };
 const end = (address?: string, port?: number) => (address ? (port ? (address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`) : address) : "—");
 
-export const Result = ({ e }: { e: Event }) => (e.action ? <Tag tone={tones[e.action]}>{e.action}</Tag> : <Tag>system</Tag>);
+export const Result = ({ e }: { e: Event }) => (e.action ? <Tag tone={tones[e.action]}>{e.action === "continue" ? "log only" : e.action}</Tag> : <Tag>system</Tag>);
 
 type Query = { kind?: Kind; search?: string; since?: string; until?: string };
 const page = 200;

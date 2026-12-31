@@ -5076,6 +5076,9 @@ type Draft struct {
 	// Problems What has to be fixed before this draft can be committed
 	Problems []Problem `json:"problems"`
 	Revision int       `json:"revision"`
+
+	// ServerZones For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells
+	ServerZones *map[string]string `json:"serverZones,omitempty"`
 }
 
 // DraftUpdate defines model for DraftUpdate.

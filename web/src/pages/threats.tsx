@@ -49,7 +49,7 @@ function toggle(c: Config, feed: string, on: boolean) {
   t.lists = [...(t.lists ?? []), name];
   t.enabled = true;
   // Where the firewall hides inside addresses is where the internet is.
-  if (!t.zones?.length) t.zones = [...new Set(c.sourceNat.filter((n) => !n.disabled).map((n) => n.to))];
+  if (!t.zones?.length) t.zones = [...new Set((c.standards ?? []).filter((s) => !s.disabled && s.sender).map((s) => s.to))];
 }
 
 function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut: number }[] }) {

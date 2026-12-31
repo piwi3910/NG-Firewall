@@ -175,6 +175,9 @@ type proxyConf struct {
 
 func (h *proxyConf) line(format string, args ...any) { fmt.Fprintf(h, format+"\n", args...) }
 
+// BackendOf is the name of a service in HAProxy, which takes no slash there.
+func BackendOf(service string) string { return ProxyBackend + strings.ReplaceAll(service, "/", ":") }
+
 func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 	services := model.Published(c)
 	if len(services) == 0 {
@@ -358,7 +361,7 @@ func (h *proxyConf) listener(l model.Listener) {
 		if f := sourceFiles(s); f != "" {
 			h.line("    tcp-request connection reject if !{ src%s }", f)
 		}
-		h.line("    default_backend %s%s", ProxyBackend, s.Name)
+		h.line("    default_backend %s", BackendOf(s.Name))
 	case "tls-passthrough":
 		bind("")
 		h.logTCP("%[var(txn.svc)]")
@@ -377,7 +380,7 @@ func (h *proxyConf) listener(l model.Listener) {
 				h.line("    tcp-request content set-log-level info if { var(txn.svc) -m str %s }", s.Name)
 			}
 		}
-		h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+		h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 	}
 }
 
@@ -448,11 +451,11 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		h.line("    use_backend challenge if challenge")
 	}
 	h.inspect(l.Services)
-	h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+	h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 }
 
 func (h *proxyConf) backend(s api.PublishedService) {
-	h.line("\nbackend %s%s", ProxyBackend, s.Name)
+	h.line("\nbackend %s", BackendOf(s.Name))
 	web := s.Mode == "https" || s.Mode == "http"
 	if web {
 		h.line("    mode http")
@@ -473,7 +476,7 @@ func (h *proxyConf) backend(s api.PublishedService) {
 		if s.Mode == "https" {
 			secure = " secure"
 		}
-		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", s.Name, secure)
+		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", strings.ReplaceAll(s.Name, "/", "-"), secure)
 	}
 	// Names to use where a health check has no visitor to take one from.
 	checkName := ""
