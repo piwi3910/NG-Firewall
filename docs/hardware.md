@@ -65,7 +65,7 @@ For SFP and QSFP modules that measure, it shows temperature, voltage and light.
 
 ## Alerts
 
-Choose the event `hardware` for an [alert](monitoring.md#alerts), or no event at all to get everything. You hear when
+Choose the event `hardware` for a [notification](notifications.md), or no event at all to get everything. You hear when
 
 - a processor, drive, network card or module is too hot. The limit is what the part reports itself, or
   95 °C for a processor that reports none,

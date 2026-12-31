@@ -222,19 +222,93 @@ func (c *CLI) showUsers(ctx context.Context) error {
 
 func ptr(s string) *string { return &s }
 
-func (c *CLI) showDevices(ctx context.Context) error {
+func (c *CLI) showDevices(ctx context.Context, which string) error {
+	if which != "" {
+		if _, err := conf.Pick(which, []string{"all"}); err != nil {
+			return err
+		}
+	}
 	var ds []api.DeviceStatus
 	r, err := c.Client.GetDevices(ctx)
 	if err := read(r, err, &ds); err != nil {
 		return err
 	}
+	away := 0
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "INTERFACE\tHARDWARE\tNAME\tUSER\tKNOWN BY\tADDRESSES")
+		fmt.Fprintln(w, "NAME\tKIND\tSYSTEM\tMAKER\tADDRESSES\tHARDWARE\tINTERFACE\tUSER\tSEEN")
 		for _, d := range ds {
-			name := or(d.Device, or(d.Hostname, "-"))
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", or(d.Interface, "-"), or(d.Mac, "-"), name, or(d.User, "-"), or(d.Source, "-"), strings.Join(d.Addresses, ", "))
+			seen := "now"
+			if d.Connected != nil && !*d.Connected {
+				if away++; which == "" {
+					continue
+				}
+				seen = when(d.LastSeen)
+			}
+			kind, system, user := "-", "-", or(d.User, "-")
+			if d.Kind != nil {
+				kind = string(*d.Kind)
+			}
+			if d.System != nil {
+				system = string(*d.System)
+			}
+			if d.Source != nil && *d.Source != "device" {
+				user += " (" + *d.Source + ")"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", or(d.Name, "-"), kind, system, or(d.Maker, "-"), strings.Join(d.Addresses, ", "), or(d.Mac, "-"), or(d.Interface, "-"), user, seen)
 		}
 	})
+	if away > 0 && which == "" {
+		fmt.Fprintf(c.Out, "%d more were here before: show devices all\n", away)
+	}
+	return nil
+}
+
+func (c *CLI) showDeviceTraffic(ctx context.Context, device string) error {
+	if device == "" {
+		return errors.New("use: show device-traffic <name, IP address or hardware address>")
+	}
+	var ds []api.DeviceStatus
+	r, err := c.Client.GetDevices(ctx)
+	if err := read(r, err, &ds); err != nil {
+		return err
+	}
+	for _, d := range ds {
+		if d.Name != nil && strings.EqualFold(*d.Name, device) && len(d.Addresses) > 0 {
+			device = or(d.Mac, d.Addresses[0])
+			break
+		}
+	}
+	var fs []api.DeviceFlow
+	r, err = c.Client.GetDeviceFlows(ctx, &api.GetDeviceFlowsParams{Device: device})
+	if err := read(r, err, &fs); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "WITH\tAPP\tPOLICY\tINTERFACE\tRECEIVING\tSENDING\tCONNECTIONS")
+		for _, f := range fs {
+			app := f.Protocol
+			if f.Port != nil {
+				app = fmt.Sprintf("%s %d", f.Protocol, *f.Port)
+			}
+			with := f.Peer
+			if f.PeerName != nil {
+				with = *f.PeerName + " (" + f.Peer + ")"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%d\n", with, or(f.App, app), or(f.Policy, "-"), or(f.Interface, "-"), speed(f.ReceiveBitsPerSecond), speed(f.SendBitsPerSecond), f.Connections)
+		}
+	})
+	return nil
+}
+
+func (c *CLI) findDevices(ctx context.Context, ws []string) error {
+	if _, err := conf.Pick(arg(ws, 0), []string{"devices"}); err != nil {
+		return err
+	}
+	r, err := c.Client.SearchDevices(ctx)
+	if err := read(r, err, nil); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.Out, "Looking. Type show devices in a minute.")
 	return nil
 }
 

@@ -427,3 +427,23 @@ func TestFeaturesFollowTheWork(t *testing.T) {
 	b.is(State{Self: 1, Holds: []bool{true, true}, Serves: all})
 	check(b, true)
 }
+
+func TestMayRestart(t *testing.T) {
+	members := &[]api.ClusterMember{{Name: "one"}, {Name: "two"}}
+	for name, x := range map[string]struct {
+		m    *Manager
+		want bool
+	}{
+		"no cluster":                     {&Manager{}, true},
+		"the other is gone":              {&Manager{c: api.Cluster{Members: members}, state: &State{Holds: []bool{false, true}}}, false},
+		"the second goes first":          {&Manager{c: api.Cluster{Members: members}, state: &State{Holds: []bool{false, true}, Other: true}, other: otherMember{last: time.Now()}}, true},
+		"the first waits":                {&Manager{c: api.Cluster{Members: members}, state: &State{Holds: []bool{true, false}, Other: true}, other: otherMember{last: time.Now(), hello: hello{Software: "1.0.0"}}}, false},
+		"the first waits for the trial":  {&Manager{c: api.Cluster{Members: members}, state: &State{Holds: []bool{true, false}, Other: true}, other: otherMember{last: time.Now(), hello: hello{Software: "1.0.1", Trial: true}}}, false},
+		"the first follows":              {&Manager{c: api.Cluster{Members: members}, state: &State{Holds: []bool{true, false}, Other: true}, other: otherMember{last: time.Now(), hello: hello{Software: "1.0.1"}}}, true},
+		"the other must not do the work": {&Manager{c: api.Cluster{Members: members}, state: &State{Holds: []bool{false, true}, Other: true, OtherStandby: true}, other: otherMember{last: time.Now()}}, false},
+	} {
+		if got := x.m.MayRestart("1.0.1"); got != x.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

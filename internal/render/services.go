@@ -22,7 +22,6 @@ const (
 	PeerPrefix   = "ngfw-"
 	GeneratedDir = "/etc/ngfw/generated"
 	DnsmasqFile  = GeneratedDir + "/dnsmasq.conf"
-	ChronyFile   = "/etc/chrony/ngfw.conf"
 	LeaseFile    = "/var/lib/ngfw/dhcp.leases"
 )
 
@@ -30,6 +29,8 @@ const (
 type File struct {
 	Content string
 	Mode    fs.FileMode
+	// Group may read the file as well, for a service that does not run as root.
+	Group string
 }
 
 // Unit is a systemd unit and the generated files it reads.
@@ -76,20 +77,23 @@ type Rendered struct {
 	Steering *Steering
 	// Guests are the guest devices that signed in, which the caller fills in too.
 	Guests *[]SignedIn
+	// Quarantine has the devices that are cut off, which the caller fills in too.
+	Quarantine *[]Isolated
 }
 
 // Render produces the files and rules for c.
 func Render(c model.Config, contents objects.Contents) Rendered {
 	c = model.WithOverlay(c)
-	steer, guests := &Steering{}, &[]SignedIn{}
+	steer, guests, isolated := &Steering{}, &[]SignedIn{}, &[]Isolated{}
 	r := Rendered{
-		Ruleset:  func(fp []string) string { return ruleset(c, contents, *steer, *guests, fp) },
-		Steering: steer,
-		Guests:   guests,
-		Ports:    FastPathPorts(c),
-		Files:    map[string]File{},
-		Hostname: c.System.Hostname,
-		Timezone: model.Location(c).String(),
+		Ruleset:    func(fp []string) string { return ruleset(c, contents, *steer, *guests, *isolated, fp) },
+		Steering:   steer,
+		Guests:     guests,
+		Quarantine: isolated,
+		Ports:      FastPathPorts(c),
+		Files:      map[string]File{},
+		Hostname:   c.System.Hostname,
+		Timezone:   model.Location(c).String(),
 
 		PPPoEPorts: map[string]bool{},
 	}
@@ -121,10 +125,8 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 		}
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
-	r.Files[ChronyFile] = File{Content: chrony(c), Mode: 0o644}
 	r.Units = append(r.Units,
-		Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}, Check: []string{"dnsmasq", "--test", "-C"}},
-		Unit{Name: "chrony.service", Files: []string{ChronyFile}})
+		Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}, Check: []string{"dnsmasq", "--test", "-C"}})
 	for _, f := range features {
 		f(&r, c, contents)
 	}
@@ -521,20 +523,4 @@ func netmask(p netip.Prefix) netip.Addr {
 	var b [4]byte
 	binary.BigEndian.PutUint32(b[:], ^uint32(0)<<(32-p.Bits()))
 	return netip.AddrFrom4(b)
-}
-
-func chrony(c model.Config) string {
-	var b strings.Builder
-	b.WriteString(header)
-	for _, s := range c.Ntp.Servers {
-		fmt.Fprintf(&b, "server %s iburst\n", s)
-	}
-	b.WriteString("driftfile /var/lib/chrony/chrony.drift\nmakestep 1.0 3\nrtcsync\nleapseclist /usr/share/zoneinfo/leap-seconds.list\n")
-	if len(AccessPorts(c, api.ZoneAccessNtp)) > 0 {
-		// The firewall rules decide which zones reach this.
-		b.WriteString("allow all\n")
-	} else {
-		b.WriteString("port 0\n")
-	}
-	return b.String()
 }

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -338,6 +339,21 @@ func (m *Manager) Renew(name string) error {
 	i.again = i.working
 	m.poke()
 	return nil
+}
+
+// All returns every certificate that is not a stand-in, with its key as PEM.
+func (m *Manager) All() [][]byte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out [][]byte
+	for _, name := range slices.Sorted(maps.Keys(m.items)) {
+		if i := m.items[name]; !i.standIn() {
+			if b, err := os.ReadFile(i.path); err == nil {
+				out = append(out, b)
+			}
+		}
+	}
+	return out
 }
 
 // Status describes the certificates in the order of c.

@@ -12,15 +12,53 @@ const (
 	DecryptPortDetect = 28001
 	DecryptPortBlock  = 28002
 	DecryptPortClear  = 28003
+	// DecryptPortCheck is for connections whose certificate is only checked,
+	// and DecryptPortServers for those to our own servers.
+	DecryptPortCheck   = 28008
+	DecryptPortServers = 28009
+	// TrustPort shows a certificate of the authority, so a browser can find out
+	// whether its device trusts that.
+	TrustPort = 28012
+	// DecryptPortInside stands in for the port of our own servers on the
+	// connection between the two halves of the proxy. The visitor's connection
+	// has the real one.
+	DecryptPortInside = 28013
+	lastOwnPort       = 28019
 )
 
-// PolicyDecrypts reports whether encrypted connections of p are opened. There
-// is no point in it when nothing looks inside.
-func PolicyDecrypts(c Config, p api.Policy) bool {
-	return c.Decryption != nil && Bool(c.Decryption.Enabled) && Bool(p.Decrypt) && !Bool(p.Disabled) && PolicyIps(c, p) != ""
+// Tls returns what p asks for with encrypted connections, or nothing.
+func Tls(p api.Policy) api.PolicyTls {
+	if p.Tls != nil && *p.Tls != "" {
+		return *p.Tls
+	}
+	if Bool(p.Decrypt) {
+		return api.PolicyTlsOpen
+	}
+	return ""
 }
 
-// Decrypts reports whether any policy opens encrypted connections.
+// PolicyTls returns what happens with encrypted connections of p. There is no
+// point in opening them when nothing looks inside.
+func PolicyTls(c Config, p api.Policy) api.PolicyTls {
+	t := Tls(p)
+	if c.Decryption == nil || !Bool(c.Decryption.Enabled) || Bool(p.Disabled) || t != api.PolicyTlsCheck && PolicyIps(c, p) == "" {
+		return ""
+	}
+	return t
+}
+
+// PolicyDecrypts reports whether encrypted connections of p go through the
+// proxy, to be opened or checked.
+func PolicyDecrypts(c Config, p api.Policy) bool { return PolicyTls(c, p) != "" }
+
+// PolicyIntercepts reports whether the proxy answers in place of servers
+// elsewhere, to open or check connections of p.
+func PolicyIntercepts(c Config, p api.Policy) bool {
+	t := PolicyTls(c, p)
+	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck
+}
+
+// Decrypts reports whether any policy needs the proxy.
 func Decrypts(c Config) bool {
 	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) })
 }
@@ -29,7 +67,7 @@ func Decrypts(c Config) bool {
 const maxDecryptLabels = 128
 
 // DecryptWalk returns the policies that decide which connections between two
-// zones are decrypted, in order. byApp says that the app matters for that. Then
+// zones the proxy intercepts, in order. byApp says that the app matters for that. Then
 // the proxy has to decide, which sees the first data of a connection.
 func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	last, again := 0, false // again: what no app matches goes on to later policies
@@ -38,7 +76,7 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 			continue
 		}
 		ps = append(ps, p)
-		if PolicyDecrypts(c, p) {
+		if PolicyIntercepts(c, p) {
 			last, again = len(ps), again || len(List(p.Apps)) > 0
 		}
 	}
@@ -46,6 +84,22 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 		ps = ps[:last]
 	}
 	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return len(List(p.Apps)) > 0 })
+}
+
+// DecryptServersWalk returns the policies that decide which connections between
+// two zones are opened for our own servers, in order.
+func DecryptServersWalk(c Config, from, to string) (ps []api.Policy) {
+	last := 0
+	for _, p := range c.Policies {
+		if p.From != from || p.To != to || Bool(p.Disabled) {
+			continue
+		}
+		ps = append(ps, p)
+		if PolicyTls(c, p) == api.PolicyTlsOwnServers {
+			last = len(ps)
+		}
+	}
+	return ps[:last]
 }
 
 // DecryptLabels gives a number to each policy that the proxy may have to
@@ -85,19 +139,38 @@ func (v *checker) decryption() {
 	for _, z := range v.c.Zones {
 		inVrf[z.Name] = slices.ContainsFunc(z.Interfaces, func(i string) bool { return vrfOf[i] != "" })
 	}
+	byApp := map[[2]string]string{} // an earlier policy that names apps
 	for _, p := range v.c.Policies {
-		if !Bool(p.Decrypt) {
+		pair, t := [2]string{p.From, p.To}, Tls(p)
+		before := byApp[pair]
+		if len(List(p.Apps)) > 0 && !Bool(p.Disabled) && before == "" {
+			byApp[pair] = p.Name
+		}
+		where := at("policies", p.Name, "tls")
+		if t != "" && !t.Valid() {
+			v.add(where, "Choose check, open or own-servers")
 			continue
 		}
-		where := at("policies", p.Name, "decrypt")
+		if Bool(p.Decrypt) && t != api.PolicyTlsOpen {
+			v.add(at("policies", p.Name, "decrypt"), "This is an earlier way to write tls open. Remove it, because tls says something else")
+		}
+		if t == "" {
+			continue
+		}
 		switch {
 		case p.Action != api.PolicyActionAllow:
-			v.add(where, "Only traffic that is allowed can be decrypted")
+			v.add(where, "Only traffic that is allowed can be decrypted or checked")
 		case p.To == Firewall:
 			v.add(where, "Traffic to the firewall itself cannot be decrypted")
 		case inVrf[p.From] || inVrf[p.To]:
 			v.add(where, "Zones with interfaces in a VRF cannot be decrypted yet")
-		case p.Ips == nil:
+		case t == api.PolicyTlsOwnServers && len(List(p.Apps)) > 0:
+			v.add(where, "A policy for your own servers cannot name apps")
+		case t == api.PolicyTlsOwnServers && !Bool(p.Disabled) && before != "":
+			v.add(where, "Move this policy before %s, which names apps", before)
+		case t == api.PolicyTlsOwnServers && p.From == p.To:
+			v.add(where, "Your servers must be in another zone than those who connect")
+		case t != api.PolicyTlsCheck && p.Ips == nil:
 			v.add(where, "Also choose detect or block for intrusion prevention, because nothing else reads what is decrypted")
 		}
 	}

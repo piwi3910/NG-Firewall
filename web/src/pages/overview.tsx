@@ -320,13 +320,13 @@ export function Overview() {
         <Part title="Decisions in the log" className="h-64 lg:col-span-5" more={<Legend series={log ?? []} />}>
           <TimeChart bars label="Decisions in the log" series={log ?? []} from={barsFrom} step={barStep} format={whole} empty={past.isPending ? "Loading…" : "Nothing in the log at this time. Policies write to it when their log setting is on."} onPick={(a, b) => void go(`/log?${new URLSearchParams({ from: new Date(a).toISOString(), to: new Date(b).toISOString() })}`)} />
         </Part>
-        <Part title="Top devices" className="min-h-60 md:col-span-1 lg:col-span-3">
+        <Part title="Top devices" className="min-h-60 md:col-span-1 lg:col-span-3" more={<Link to={`/reports?view=devices&range=${range}`} className="text-xs">Report</Link>}>
           <Ranking rows={ranked(usage.data?.devices, "address")} empty={usage.error?.message ?? (usage.isPending ? "Loading…" : measured)} />
         </Part>
-        <Part title="Top apps" className="min-h-60 lg:col-span-3">
+        <Part title="Top apps" className="min-h-60 lg:col-span-3" more={<Link to={`/reports?view=apps&range=${range}`} className="text-xs">Report</Link>}>
           <Ranking rows={ranked(usage.data?.apps, "app")} empty={usage.error?.message ?? (usage.isPending ? "Loading…" : measured)} />
         </Part>
-        <Part title="Top destinations" className="min-h-60 lg:col-span-3">
+        <Part title="Top destinations" className="min-h-60 lg:col-span-3" more={<Link to={`/reports?view=websites&range=${range}`} className="text-xs">Report</Link>}>
           <Ranking rows={ranked(usage.data?.destinations, "address")} empty={usage.error?.message ?? (usage.isPending ? "Loading…" : measured)} />
         </Part>
         <Part title="Blocked just now" className="min-h-60 lg:col-span-3" more={<Link to={logPage("action:blocked")} className="text-xs">Open the log</Link>}>

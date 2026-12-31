@@ -97,6 +97,14 @@ func ForUsers(i api.Interface) bool {
 	return r != nil && *r == api.IpsecSettingsRoleUsers
 }
 
+// PostQuantum tells whether an IPsec interface uses post-quantum key exchange.
+func PostQuantum(s api.IpsecSettings) api.IpsecSettingsPostQuantum {
+	if s.PostQuantum == nil {
+		return api.IpsecSettingsPostQuantumPreferred
+	}
+	return *s.PostQuantum
+}
+
 // MayConnect reports whether a VPN client or peer may connect. It may not when
 // it is turned off or has expired, or when its user has.
 func MayConnect(c Config, disabled *bool, expires, user *string) bool {

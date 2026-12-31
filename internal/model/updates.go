@@ -1,13 +1,55 @@
 package model
 
-import "net/url"
+import (
+	"net/url"
 
-// updates checks where new software comes from.
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+// updates checks where new software comes from, and when.
 func (v *checker) updates() {
-	if v.c.Updates == nil || Str(v.c.Updates.Url) == "" {
+	u := v.c.Updates
+	if u == nil {
 		return
 	}
-	if u, err := url.Parse(*v.c.Updates.Url); err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
-		v.add(at("updates", "url"), "Enter a web address that starts with https://")
+	p := func(f string) []string { return at("updates", f) }
+	if s := Str(u.Url); s != "" {
+		if x, err := url.Parse(s); err != nil || x.Host == "" || x.Scheme != "https" && x.Scheme != "http" {
+			v.add(p("url"), "Enter a web address that starts with https://")
+		}
 	}
+	switch c := zero(u.Channel); c {
+	case "", api.UpdatesChannelReleases, api.UpdatesChannelMajor, api.UpdatesChannelSecurity, api.UpdatesChannelNightly:
+	default:
+		v.add(p("channel"), "%q is not a channel. Use releases, major, security or nightly", c)
+	}
+	days(v, p("checkDays"), List(u.CheckDays))
+	days(v, p("installDays"), List(u.InstallDays))
+	if t := Str(u.CheckTime); t != "" {
+		v.clock(p("checkTime"), t)
+	} else if len(List(u.CheckDays)) > 0 {
+		v.add(p("checkTime"), "Enter the time to look on these days, such as 02:00")
+	}
+	if t := Str(u.InstallTime); t != "" {
+		v.clock(p("installTime"), t)
+	}
+	switch a := zero(u.Automatic); a {
+	case "":
+	case api.UpdatesAutomaticInstall, api.UpdatesAutomaticRestart:
+		if Str(u.InstallTime) == "" {
+			v.add(p("installTime"), "Enter when to install, such as 03:30")
+		}
+		if Bool(u.Disabled) {
+			v.add(p("automatic"), "The firewall can only install by itself if it may look for newer versions")
+		}
+	default:
+		v.add(p("automatic"), "%q is not possible. Use install or restart", a)
+	}
+}
+
+func zero[T any](p *T) (v T) {
+	if p != nil {
+		v = *p
+	}
+	return v
 }

@@ -43,16 +43,20 @@ const (
 )
 
 const (
-	reasonNotTLS    = "it is not encrypted with TLS"
-	reasonHost      = "the site is an exception"
-	reasonKnown     = "the service is known to refuse decryption"
-	reasonEV        = "the site has an extended validation certificate"
-	reasonRefused   = "the app does not accept the certificate of this firewall"
-	reasonClient    = "the server asks for a certificate of the device"
-	reasonHandshake = "the server and this firewall have no way of encryption in common"
-	reasonLeft      = "the device ended the connection before it was encrypted"
-	reasonUntrusted = "the certificate of the server is not trusted"
-	reasonNoAnswer  = "the server does not answer"
+	reasonNotTLS     = "it is not encrypted with TLS"
+	reasonHost       = "the site is an exception"
+	reasonKnown      = "the service is known to refuse decryption"
+	reasonEV         = "the site has an extended validation certificate"
+	reasonRefused    = "the app does not accept the certificate of this firewall"
+	reasonClient     = "the server asks for a certificate of the device"
+	reasonHandshake  = "the server and this firewall have no way of encryption in common"
+	reasonLeft       = "the device ended the connection before it was encrypted"
+	reasonUntrusted  = "the certificate of the server is not trusted"
+	reasonNoAnswer   = "the server does not answer"
+	reasonExpired    = "the certificate of the server has expired or is not valid yet"
+	reasonName       = "the certificate of the server is for another name"
+	reasonIncomplete = "the server does not send all of its certificates, so nobody can tell whether to trust it"
+	reasonNoCert     = "this firewall does not have the certificate of the server"
 )
 
 // refusal says what is left alone: a server for one device, because an app there
@@ -73,21 +77,25 @@ type Proxy struct {
 	settings  atomic.Pointer[chooser]
 	issuer    *issuer // devices trust this one
 	untrusted *issuer // nobody trusts this one
+	own       atomic.Pointer[ownCertificates]
 	roots     *x509.CertPool
 	buffers   sync.Pool
 	slots     chan struct{}
 
-	open                       atomic.Int64
-	decrypted, passed, stopped atomic.Int64
+	open                                atomic.Int64
+	decrypted, checked, passed, stopped atomic.Int64
 
 	mu      sync.Mutex
 	learned map[refusal]learned
+	seen    map[examined]verdict
 	waiting map[rendezvous]chan *net.TCPConn
 	reports chan Report
 
 	// These differ in tests, which have no firewall rules.
 	original func(*net.TCPConn) (netip.AddrPort, error)
 	marks    func(from, to netip.AddrPort) (ctmark.Marks, error)
+	answers  func(from, to netip.AddrPort) (ctmark.Marks, error)
+	dialAs   func(ctx context.Context, from netip.Addr, to netip.AddrPort, mark uint32) (*net.TCPConn, error)
 	through  func(ctx context.Context, from, to netip.AddrPort, mark uint32) (client, server *net.TCPConn, err error)
 }
 
@@ -100,6 +108,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	p := &Proxy{
 		slots: make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
 		reports: make(chan Report, maxReports), original: originalDest, marks: ctmark.Of,
+		answers: ctmark.OfAnswers, dialAs: dialAs, seen: map[examined]verdict{},
 	}
 	p.buffers.New = func() any { b := make([]byte, bufferSize); return &b }
 	p.through = p.kernel
@@ -130,7 +139,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 func (p *Proxy) Configure(s Settings) { p.settings.Store(newChooser(s)) }
 
 // Accept serves clients that arrive at l until it is closed.
-func (p *Proxy) Accept(l net.Listener, mark uint32) error {
+func (p *Proxy) Accept(l net.Listener, mark uint32, mode api.PolicyTls) error {
 	for {
 		c, err := l.Accept()
 		if errors.Is(err, net.ErrClosed) {
@@ -146,7 +155,7 @@ func (p *Proxy) Accept(l net.Listener, mark uint32) error {
 			defer func() { <-p.slots }()
 			p.open.Add(1)
 			defer p.open.Add(-1)
-			p.serve(c.(*net.TCPConn), mark)
+			p.serve(c.(*net.TCPConn), mark, mode)
 		}()
 	}
 }
@@ -279,24 +288,39 @@ func (p *Proxy) connect(ctx context.Context, raw net.Conn, h hello) (*server, st
 	return s, ""
 }
 
-func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
+func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 	defer c.Close()
-	from := unmap(c.RemoteAddr())
-	to, err := p.original(c)
-	if err != nil || to == unmap(c.LocalAddr()) {
+	set := p.settings.Load()
+	from, to := unmap(c.RemoteAddr()), unmap(c.LocalAddr())
+	visitor := mode == api.PolicyTlsOwnServers
+	var err error
+	if visitor {
+		// The rules leave the address of the server, which is another than the
+		// visitor knows when it is behind a port forward.
+		if int(to.Port()) == set.Servers {
+			return
+		}
+	} else if to, err = p.original(c); err != nil || to == unmap(c.LocalAddr()) {
 		return
 	}
-	set := p.settings.Load()
 	ctx := context.Background()
 	var m ctmark.Marks
-	if set.WayMask|set.TagMask != 0 || len(set.Policies) > 0 {
-		if m, err = p.marks(from, to); err != nil {
+	if set.WayMask|set.TagMask != 0 || len(set.Policies) > 0 || mode != api.PolicyTlsOpen {
+		if visitor {
+			m, err = p.answers(to, from)
+		} else {
+			m, err = p.marks(from, to)
+		}
+		if err != nil {
 			// Without them the connection could leave the wrong way, or go
 			// where no policy allows.
 			slog.Error("the policy of a connection is unknown, so it is refused", "error", err)
 			_ = c.SetLinger(0)
 			return
 		}
+	}
+	if mode != api.PolicyTlsOpen {
+		mark = m.Mark & set.ModeMask
 	}
 	report := Report{Source: from.Addr().String(), SourcePort: int(from.Port()), Dest: to.Addr().String(), DestPort: int(to.Port())}
 
@@ -309,7 +333,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		}
 	}
 	var chosen *Policy
-	if set.catalog != nil {
+	if set.catalog != nil && !visitor {
 		// Only a policy that depends on the app is worth waiting for one.
 		candidates := set.candidates(m)
 		report.App, first = set.app(c, first, to.Port(), len(candidates) > 0 && len(set.Policies[candidates[0]].Apps) > 0)
@@ -317,7 +341,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 			chosen = choose(set, candidates, report.App)
 			report.Decision = &Decision{Policy: chosen.Name, Action: chosen.Action, Log: chosen.Log}
 			chosen.learn(ctx, from.Addr())
-			mark = chosen.Mark
+			mark, mode = chosen.Mark, chosen.Tls
 		}
 	}
 	_ = c.SetReadDeadline(time.Time{})
@@ -333,7 +357,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		_ = c.SetLinger(0)
 		return
 	}
-	closed := chosen != nil && !chosen.Decrypt // stays as it is, and nobody asked for more
+	closed := mode == "" // stays as it is, and nobody asked for more
 
 	pass := "" // why the connection is left alone
 	fail := "" // why it cannot be decrypted
@@ -344,6 +368,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		pass = reasonNotTLS
 	case covers(set.ExceptHosts, host):
 		pass = reasonHost
+	case mode == api.PolicyTlsCheck, visitor:
 	case !set.DecryptAll && covers(refusing, host):
 		pass = reasonKnown
 	default:
@@ -359,6 +384,17 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 
 	way := set.way(m, chosen)
 	dial := func() *net.TCPConn {
+		if visitor {
+			up, err := p.dialAs(ctx, from.Addr(), to, way)
+			if err != nil {
+				report.Reason = reasonNoAnswer
+				p.report(report)
+				_ = c.SetLinger(0)
+				return nil
+			}
+			report.Via = towards(to)
+			return up
+		}
 		d := net.Dialer{Timeout: connectWithin}
 		if way != 0 {
 			d.Control = func(_, _ string, c syscall.RawConn) error {
@@ -380,6 +416,35 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	if up == nil {
 		return
 	}
+	if mode == api.PolicyTlsCheck {
+		bad := ""
+		if pass == "" {
+			var used bool
+			if bad, fail, used = p.examine(ctx, up, to, h); used {
+				_ = up.Close()
+				if bad == "" && (fail == "" || !set.StopOnFailure) {
+					if up = dial(); up == nil {
+						return
+					}
+				}
+			}
+		}
+		defer up.Close()
+		report.Result, report.Reason = api.DecryptionResultChecked, bad+pass+fail
+		switch {
+		case bad != "" || fail != "" && set.StopOnFailure:
+			report.Result = api.DecryptionResultStopped
+			p.report(report)
+			_ = c.SetLinger(0)
+			return
+		case pass+fail != "":
+			report.Result = api.DecryptionResultPassed
+		}
+		p.report(report)
+		p.join(ctx, client, up, from, to, mark)
+		return
+	}
+	var cert *tls.Certificate // of our own server
 	if pass == "" && fail == "" && !closed {
 		var why string
 		s, why = p.connect(ctx, up, h)
@@ -387,6 +452,10 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 			fail = why
 			if !set.StopOnFailure {
 				p.learn(report.Dest, host, why)
+			}
+		} else if visitor {
+			if cert = p.ownFor(host, s.leaf); cert == nil {
+				fail = reasonNoCert
 			}
 		} else if !set.DecryptAll && s.trusted && isExtendedValidation(s.leaf, host) {
 			pass = reasonEV
@@ -415,19 +484,23 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 			_ = c.SetLinger(0)
 			return
 		}
+		if visitor {
+			from, to, report.Inside = set.inside(from, to)
+		}
 		p.report(report)
 		p.join(ctx, client, up, from, to, mark)
 		return
 	}
 
-	maker := p.issuer
-	if !s.trusted {
-		maker = p.untrusted
-	}
-	cert, err := maker.certificate(s.leaf)
-	if err != nil {
-		slog.Error("cannot make a certificate", "host", host, "error", err)
-		return
+	if cert == nil {
+		maker := p.issuer
+		if !s.trusted {
+			maker = p.untrusted
+		}
+		if cert, err = maker.certificate(s.leaf); err != nil {
+			slog.Error("cannot make a certificate", "host", host, "error", err)
+			return
+		}
 	}
 	cfg := &tls.Config{Certificates: []tls.Certificate{*cert}, MinVersion: tls.VersionTLS12, SessionTicketsDisabled: true}
 	if n := s.ConnectionState().NegotiatedProtocol; n != "" {
@@ -440,12 +513,13 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	if err != nil {
 		refused := saysNo(err) || client.alerted()
 		// A client that refuses a certificate in disorder is right.
-		if s.trusted && !set.StopOnFailure {
+		learns := s.trusted && !set.StopOnFailure && !visitor
+		if learns {
 			p.refuses(report.Source, host, refused)
 		}
 		report.Result = api.DecryptionResultStopped
 		switch {
-		case !s.trusted:
+		case !s.trusted && !visitor:
 			report.Reason = reasonUntrusted
 		case refused:
 			report.Reason = reasonRefused
@@ -456,10 +530,14 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		return
 	}
 	report.Result = api.DecryptionResultDecrypted
+	if visitor {
+		from, to, report.Inside = set.inside(from, to)
+	}
 	p.report(report)
 	started := time.Now()
 	sent := p.join(ctx, t, s.Conn, from, to, mark)
 	switch {
+	case visitor:
 	case sent > 0:
 		p.accepts(report.Source, host)
 	case s.trusted && !set.StopOnFailure && time.Since(started) < silentWithin:
@@ -530,12 +608,13 @@ func (p *Proxy) Forget() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	clear(p.learned)
+	clear(p.seen)
 }
 
 // Status tells how the proxy is doing.
 func (p *Proxy) Status() api.DecryptionStatus {
 	out := api.DecryptionStatus{
-		Running: true, Connections: int(p.open.Load()), Decrypted: p.decrypted.Load(), Passed: p.passed.Load(), Stopped: p.stopped.Load(),
+		Running: true, Connections: int(p.open.Load()), Decrypted: p.decrypted.Load(), Checked: p.checked.Load(), Passed: p.passed.Load(), Stopped: p.stopped.Load(),
 		Learned: []api.DecryptionRefusal{},
 	}
 	p.mu.Lock()
@@ -562,6 +641,8 @@ func (p *Proxy) report(r Report) {
 	switch r.Result {
 	case api.DecryptionResultDecrypted:
 		p.decrypted.Add(1)
+	case api.DecryptionResultChecked:
+		p.checked.Add(1)
 	case api.DecryptionResultPassed:
 		p.passed.Add(1)
 	case api.DecryptionResultStopped:
@@ -589,15 +670,26 @@ type half interface {
 // join sends everything between client and server through the firewall rules,
 // until both are done. It returns how much the client sent.
 func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.AddrPort, mark uint32) int64 {
-	a, b, err := p.through(ctx, from, to, mark)
-	if err != nil {
-		slog.Error("cannot pass on a connection", "error", err)
-		return 1 // not the fault of the client
+	type way struct {
+		to, from half
+		n        *int64
+	}
+	var sent int64
+	var between []*net.TCPConn
+	ways := []way{{server, client, &sent}, {client, server, nil}}
+	if mark != 0 { // otherwise nothing looks at it
+		a, b, err := p.through(ctx, from, to, mark)
+		if err != nil {
+			slog.Error("cannot pass on a connection", "error", err)
+			return 1 // not the fault of the client
+		}
+		between = []*net.TCPConn{a, b}
+		ways = []way{{a, client, &sent}, {server, b, nil}, {b, server, nil}, {client, a, nil}}
 	}
 	// When one side breaks, all of it ends. Without the reset, the port could
 	// not be used again for a while.
 	end := func() {
-		for _, c := range []*net.TCPConn{a, b} {
+		for _, c := range between {
 			_ = c.SetLinger(0)
 			_ = c.Close()
 		}
@@ -605,7 +697,6 @@ func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.Ad
 		_ = server.Close()
 	}
 	defer end()
-	var sent int64
 	var wg sync.WaitGroup
 	var once sync.Once
 	late := (*time.Timer)(nil)
@@ -614,10 +705,7 @@ func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.Ad
 			late.Stop()
 		}
 	}()
-	for _, x := range []struct {
-		to, from half
-		n        *int64
-	}{{a, client, &sent}, {server, b, nil}, {b, server, nil}, {client, a, nil}} {
+	for _, x := range ways {
 		wg.Go(func() {
 			n, err := p.copy(x.to, x.from)
 			if x.n != nil {

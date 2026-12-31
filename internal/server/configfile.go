@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os/exec"
+	"slices"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -40,6 +41,40 @@ func (s *Server) LoadFile(ctx context.Context, r api.LoadFileRequestObject) (api
 		return nil, fileError(err)
 	}
 	return api.LoadFile200JSONResponse(d), nil
+}
+
+// GetBackups tells about the copies elsewhere.
+func (s *Server) GetBackups(context.Context, api.GetBackupsRequestObject) (api.GetBackupsResponseObject, error) {
+	st, err := s.Offsite.Status()
+	return api.GetBackups200JSONResponse(st), err
+}
+
+// CopyBackup stores a copy now, with the settings in the draft.
+func (s *Server) CopyBackup(ctx context.Context, r api.CopyBackupRequestObject) (api.CopyBackupResponseObject, error) {
+	d := s.engine.DraftConfig()
+	l := model.List(d.Backups)
+	i := slices.IndexFunc(l, func(p api.BackupPlace) bool { return p.Name == r.Body.Name })
+	if i < 0 {
+		return nil, fail(http.StatusNotFound, "There is no place for backups named %q", r.Body.Name)
+	}
+	if err := faultless(d, "backups", r.Body.Name); err != nil {
+		return nil, err
+	}
+	from(ctx).detail = r.Body.Name
+	st, err := s.Offsite.Copy(ctx, l[i])
+	if err != nil {
+		return nil, fail(http.StatusBadGateway, "Not stored: %v", err)
+	}
+	return api.CopyBackup200JSONResponse(st), nil
+}
+
+// ForgetBackupKey trusts a server that was installed again.
+func (s *Server) ForgetBackupKey(ctx context.Context, r api.ForgetBackupKeyRequestObject) (api.ForgetBackupKeyResponseObject, error) {
+	from(ctx).detail = r.Name
+	if !s.Offsite.ForgetKey(r.Name) {
+		return nil, fail(http.StatusNotFound, "No key is known of the server of %q", r.Name)
+	}
+	return api.ForgetBackupKey204Response{}, nil
 }
 
 // ControlPower restarts the machine or shuts it down.

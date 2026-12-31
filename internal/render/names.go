@@ -30,7 +30,7 @@ func forwarding(c model.Config) string {
 		p("server=127.0.0.1#%d", unboundPort)
 		// Certificates cannot be checked before the time is right, and the
 		// time servers must be found first.
-		for _, s := range c.Ntp.Servers {
+		for _, s := range model.TimeServers(c) {
 			if _, err := netip.ParseAddr(s); err == nil {
 				continue
 			}
