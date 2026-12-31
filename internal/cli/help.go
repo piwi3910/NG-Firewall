@@ -89,7 +89,10 @@ var operational = []command{
 		leaf("published-services", "Health and traffic of published services and their servers"),
 		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		leaf("users", "Users with their role, tokens and last sign-in"),
-		leaf("devices", "Devices on the connected networks and whose they are"),
+		{word: "devices", help: "Devices on the inside networks, what they are and whose", next: []command{leaf("all", "Also those that are away now")}},
+		{word: "device-traffic", help: "Where the traffic of one device goes now", args: func(*CLI, []string) []Option {
+			return []Option{{"<device>", "Name, IP address or hardware address"}}
+		}},
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
@@ -121,6 +124,7 @@ var operational = []command{
 			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
 		}},
 	}},
+	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {

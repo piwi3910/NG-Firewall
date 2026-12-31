@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
+import { Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { useContext, useState } from "react";
+import { Link } from "react-router";
+import { type Config, client, samePath, take, useAction, useDraft, useEdit } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
-import { making } from "../making";
+import { making, Making } from "../making";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
+import { DetectionSettings, Found, kindField } from "./found";
 
 export const roles = [
   { value: "admin", label: "Administrator: everything" },
@@ -145,58 +147,37 @@ export const deviceFields: Field[] = [
   { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
   { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
   { key: "addresses", label: "IP addresses", type: "list", options: fixedObjects, help: "Only for a device behind another router" },
+  kindField,
   ...joinFields,
 ];
 
 export function Devices() {
-  const seen = useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 10000, enabled: onFirewall });
-  const edit = useEdit();
-  const { operate } = useRights();
-  const [adding, setAdding] = useState<Item | null>(null);
-  const draft = useDraft();
-  const have = draft.data?.config.devices.map((d) => d.name) ?? [];
-  const listed = new Set(draft.data?.config.devices.flatMap((d) => d.macs ?? []).map((m) => m.toLowerCase().replaceAll("-", ":")));
+  // A menu of another page only wants the dialog for a new one.
+  const making = useContext(Making);
+  const list = (
+    <CollectionPage
+      name="devices"
+      part={onFirewall && !making}
+      noun="device"
+      title={onFirewall ? "Named devices" : "Devices"}
+      about="Devices that policies, objects and limits can name, and whose they are. This recognises a device and does not prove who uses it, because addresses can be faked."
+      empty={onFirewall ? "None yet. Add one from the list above." : "No devices yet."}
+      fresh={() => ({ name: "" })}
+      columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
+      fields={deviceFields}
+    />
+  );
+  if (!onFirewall || making) return list;
   return (
     <>
-      <CollectionPage
-        name="devices"
-        noun="device"
-        title="Devices"
-        about="Policies for a user apply to the devices listed here. This recognises a device and does not prove who uses it, because addresses can be faked."
-        empty="No devices yet. Add one from the list of devices on your network below."
-        fresh={() => ({ name: "" })}
-        columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
-        fields={deviceFields}
-      >
-        {onFirewall && <Panel title="On your network now" className="mt-6">
-          {seen.error && <Notice tone="bad">{seen.error.message}</Notice>}
-          <Table head={["Name", "User", "Interface", "Addresses", "Hardware address", ""]} empty="No device seen yet.">
-            {(seen.data ?? []).map((d, i) => (
-              <tr key={d.mac ?? i}>
-                <Cell>{d.device ?? d.hostname ?? "—"}</Cell>
-                <Cell>
-                  {d.user ?? "—"} {d.source && <Tag>{d.source}</Tag>}
-                </Cell>
-                <Cell>{d.interface}</Cell>
-                <Cell>
-                  <Words of={d.addresses} />
-                </Cell>
-                <Cell className="font-mono">{d.mac ?? "—"}</Cell>
-                <Cell className="w-0 py-1">
-                  {operate && d.mac && !d.device && !listed.has(d.mac) && (
-                    <Button look="quiet" onClick={() => setAdding({ name: (d.hostname ?? "").replace(/[^A-Za-z0-9_-]/g, "-").replace(/^[^A-Za-z]+/, "").slice(0, 31), macs: [d.mac] })}>
-                      <Plus size={16} /> Add
-                    </Button>
-                  )}
-                </Cell>
-              </tr>
-            ))}
-          </Table>
-        </Panel>}
-      </CollectionPage>
-      {adding && draft.data && (
-        <Editor title="Add device" fields={deviceFields} initial={adding} config={draft.data.config} keyField="name" taken={have} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
-      )}
+      <PageHead title="Devices" about="What the firewall found on your networks. Add a device to an object to use it in policies.">
+        <Link to="/map" className="az-btn az-btn--secondary">
+          <MapIcon size={16} /> Network map
+        </Link>
+        <DetectionSettings />
+      </PageHead>
+      <Found />
+      {list}
     </>
   );
 }

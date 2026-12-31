@@ -103,3 +103,8 @@
 tr[data-dragged] { opacity: 0.45; background: var(--az-hover); }
 tr[data-drop="before"] > td { box-shadow: inset 0 2px 0 var(--az-pillar); }
 tr[data-drop="after"] > td { box-shadow: inset 0 -2px 0 var(--az-pillar); }
+
+/* Traffic on the network map runs along the wires. */
+.flow { stroke-dasharray: 1 13; animation: flow 1.5s linear infinite; }
+@keyframes flow { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }

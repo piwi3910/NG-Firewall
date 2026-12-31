@@ -174,6 +174,7 @@ const (
 	AlertTargetEventsCluster             AlertTargetEvents = "cluster"
 	AlertTargetEventsCommit              AlertTargetEvents = "commit"
 	AlertTargetEventsContainer           AlertTargetEvents = "container"
+	AlertTargetEventsDevice              AlertTargetEvents = "device"
 	AlertTargetEventsFault               AlertTargetEvents = "fault"
 	AlertTargetEventsFirewall            AlertTargetEvents = "firewall"
 	AlertTargetEventsLink                AlertTargetEvents = "link"
@@ -207,6 +208,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsCommit:
 		return true
 	case AlertTargetEventsContainer:
+		return true
+	case AlertTargetEventsDevice:
 		return true
 	case AlertTargetEventsFault:
 		return true
@@ -1321,6 +1324,51 @@ func (e DestinationNatProtocol) Valid() bool {
 	case DestinationNatProtocolTcp:
 		return true
 	case DestinationNatProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceKind.
+const (
+	DeviceKindCamera    DeviceKind = "camera"
+	DeviceKindComputer  DeviceKind = "computer"
+	DeviceKindConsole   DeviceKind = "console"
+	DeviceKindNetwork   DeviceKind = "network"
+	DeviceKindPhone     DeviceKind = "phone"
+	DeviceKindPrinter   DeviceKind = "printer"
+	DeviceKindServer    DeviceKind = "server"
+	DeviceKindSmartHome DeviceKind = "smart-home"
+	DeviceKindSpeaker   DeviceKind = "speaker"
+	DeviceKindTablet    DeviceKind = "tablet"
+	DeviceKindTv        DeviceKind = "tv"
+)
+
+// Valid indicates whether the value is a known member of the DeviceKind enum.
+func (e DeviceKind) Valid() bool {
+	switch e {
+	case DeviceKindCamera:
+		return true
+	case DeviceKindComputer:
+		return true
+	case DeviceKindConsole:
+		return true
+	case DeviceKindNetwork:
+		return true
+	case DeviceKindPhone:
+		return true
+	case DeviceKindPrinter:
+		return true
+	case DeviceKindServer:
+		return true
+	case DeviceKindSmartHome:
+		return true
+	case DeviceKindSpeaker:
+		return true
+	case DeviceKindTablet:
+		return true
+	case DeviceKindTv:
 		return true
 	default:
 		return false
@@ -3419,7 +3467,8 @@ type AlertTarget struct {
 	// intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
 	// the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
 	// central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-	// a server behind the SSH bastion with another key
+	// a server behind the SSH bastion with another key, device is one that was never seen before, if device
+	// detection reports them
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -4078,6 +4127,9 @@ type Config struct {
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
 	DestinationNat []DestinationNat `json:"destinationNat"`
 
+	// DeviceDetection How the firewall finds the devices on its inside networks. It does so without any setting
+	DeviceDetection *DeviceDetection `json:"deviceDetection,omitempty"`
+
 	// DeviceLimits Most speed that each device may use. The first match decides
 	DeviceLimits *[]DeviceLimit `json:"deviceLimits,omitempty"`
 
@@ -4551,6 +4603,9 @@ type Device struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Kind What it is shown as. Empty means what the firewall finds out
+	Kind *DeviceKind `json:"kind,omitempty"`
+
 	// Macs Hardware addresses, for devices on a network of this firewall
 	Macs *[]string `json:"macs,omitempty"`
 
@@ -4563,6 +4618,53 @@ type Device struct {
 	// Vlan VLAN for this device when it joins that way. Empty means what the access point or switch uses
 	Vlan *int `json:"vlan,omitempty"`
 }
+
+// DeviceDetection How the firewall finds the devices on its inside networks. It does so without any setting
+type DeviceDetection struct {
+	// Disabled Do not look for devices and forget those that were found
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// ForgetDays Forget devices that were away this long. Empty means 30
+	ForgetDays *int `json:"forgetDays,omitempty"`
+
+	// ListenOnly Only notice devices that use the firewall. Send nothing to look for others, and do not ask them for their name
+	ListenOnly *bool `json:"listenOnly,omitempty"`
+
+	// Report Report every device that was never seen before, in the log and to alerts about the event device
+	Report *bool `json:"report,omitempty"`
+}
+
+// DeviceFlow defines model for DeviceFlow.
+type DeviceFlow struct {
+	App         *string `json:"app,omitempty"`
+	Connections int     `json:"connections"`
+
+	// Interface Interface on the other side, if it is known
+	Interface *string `json:"interface,omitempty"`
+
+	// Peer Address on the other side
+	Peer string `json:"peer"`
+
+	// PeerMac Hardware address of the other side, if it is a device on an inside network
+	PeerMac *string `json:"peerMac,omitempty"`
+
+	// PeerName Name of the other side, if it is a known device
+	PeerName *string `json:"peerName,omitempty"`
+
+	// Policy Policy that allowed it, if it is known
+	Policy   *string `json:"policy,omitempty"`
+	Port     *int    `json:"port,omitempty"`
+	Protocol string  `json:"protocol"`
+
+	// ReceiveBitsPerSecond Towards the device
+	ReceiveBitsPerSecond int64 `json:"receiveBitsPerSecond"`
+
+	// SendBitsPerSecond From the device
+	SendBitsPerSecond int64 `json:"sendBitsPerSecond"`
+}
+
+// DeviceKind What sort of device it is
+type DeviceKind string
 
 // DeviceLimit defines model for DeviceLimit.
 type DeviceLimit struct {
@@ -4601,19 +4703,43 @@ type DeviceLimit struct {
 type DeviceStatus struct {
 	Addresses []string `json:"addresses"`
 
+	// Connected Answered within the last minutes
+	Connected *bool `json:"connected,omitempty"`
+
 	// Device Name in the configuration
-	Device *string `json:"device,omitempty"`
+	Device    *string    `json:"device,omitempty"`
+	FirstSeen *time.Time `json:"firstSeen,omitempty"`
 
 	// Hostname Name the device gave to the DHCP server
 	Hostname  *string `json:"hostname,omitempty"`
 	Interface *string `json:"interface,omitempty"`
-	Mac       *string `json:"mac,omitempty"`
+
+	// Kind What sort of device it is
+	Kind     *DeviceKind `json:"kind,omitempty"`
+	LastSeen *time.Time  `json:"lastSeen,omitempty"`
+	Mac      *string     `json:"mac,omitempty"`
+
+	// Maker Who made it or its network card
+	Maker *string `json:"maker,omitempty"`
+
+	// Model What the device says it is
+	Model *string `json:"model,omitempty"`
+
+	// Name The best name there is: from the configuration, from DHCP, or what the device calls itself
+	Name *string `json:"name,omitempty"`
+
+	// Objects Address objects that hold this device by its name
+	Objects *[]string `json:"objects,omitempty"`
+
+	// PrivateAddress The hardware address is made up, as phones do for each network. It can change
+	PrivateAddress *bool `json:"privateAddress,omitempty"`
 
 	// Source How the user is known, such as device, sign-in or vpn
 	Source *string `json:"source,omitempty"`
 
 	// User Whose traffic this is in policies
 	User *string `json:"user,omitempty"`
+	Zone *string `json:"zone,omitempty"`
 }
 
 // DeviceTraffic defines model for DeviceTraffic.
@@ -5817,6 +5943,24 @@ type ManagedFirewallStatus struct {
 	Zones *[]string `json:"zones,omitempty"`
 }
 
+// MapInterface defines model for MapInterface.
+type MapInterface struct {
+	Description *string `json:"description,omitempty"`
+
+	// Equipment Switches and access points at the port, if it speaks LLDP
+	Equipment *[]string `json:"equipment,omitempty"`
+	Interface string    `json:"interface"`
+
+	// Networks Addresses of the firewall there
+	Networks []string `json:"networks"`
+
+	// Type Such as vlan or pppoe
+	Type   *string `json:"type,omitempty"`
+	Up     bool    `json:"up"`
+	VlanId *int    `json:"vlanId,omitempty"`
+	Zone   *string `json:"zone,omitempty"`
+}
+
 // Mdns Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast
 type Mdns struct {
 	// Interfaces Interfaces whose devices find each other. A policy must still allow the connections
@@ -6001,6 +6145,15 @@ type NetworkAccount struct {
 
 	// Vlan VLAN for the devices of this account. Empty means what the access point or switch uses
 	Vlan *int `json:"vlan,omitempty"`
+}
+
+// NetworkMap defines model for NetworkMap.
+type NetworkMap struct {
+	// Lines Ways to the internet
+	Lines []MapInterface `json:"lines"`
+
+	// Networks Networks with devices
+	Networks []MapInterface `json:"networks"`
 }
 
 // NewPassword defines model for NewPassword.
@@ -8447,6 +8600,12 @@ type GetConnectionsParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetDeviceFlowsParams defines parameters for GetDeviceFlows.
+type GetDeviceFlowsParams struct {
+	// Device Hardware address or IP address of the device
+	Device string `form:"device" json:"device"`
+}
+
 // GetMeasurementsParams defines parameters for GetMeasurements.
 type GetMeasurementsParams struct {
 	// Range How far back, an hour unless you say otherwise
@@ -9400,10 +9559,24 @@ type ClientInterface interface {
 	// Corresponds with DELETE /status/decryption/learned (the `ForgetRefusals` operationId).
 	ForgetRefusals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetDevices Devices seen on the connected networks and whose they are
+	// GetDevices Devices found on the inside networks, what they are and whose
+	//
+	// Those that are away now are in the list too, until the firewall forgets them
 	//
 	// Corresponds with GET /status/devices (the `GetDevices` operationId).
 	GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchDevices Look for devices in the inside networks now
+	//
+	// The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+	//
+	// Corresponds with POST /status/devices/search (the `SearchDevices` operationId).
+	SearchDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDeviceFlows Where the traffic of one device goes now
+	//
+	// Corresponds with GET /status/devices/traffic (the `GetDeviceFlows` operationId).
+	GetDeviceFlows(ctx context.Context, params *GetDeviceFlowsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDnsFilterStatus What DNS filtering does now
 	//
@@ -9506,6 +9679,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/monitors (the `GetMonitorStatus` operationId).
 	GetMonitorStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetNetworkMap The internet lines and the networks with devices around this firewall
+	//
+	// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
+	GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPolicyStatus Matches per policy since the last commit
 	//
@@ -11567,11 +11745,45 @@ func (c *Client) ForgetRefusals(ctx context.Context, reqEditors ...RequestEditor
 	return c.Client.Do(req)
 }
 
-// GetDevices Devices seen on the connected networks and whose they are
+// GetDevices Devices found on the inside networks, what they are and whose
+//
+// # Those that are away now are in the list too, until the firewall forgets them
 //
 // Corresponds with GET /status/devices (the `GetDevices` operationId).
 func (c *Client) GetDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDevicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchDevices Look for devices in the inside networks now
+//
+// The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+//
+// Corresponds with POST /status/devices/search (the `SearchDevices` operationId).
+func (c *Client) SearchDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchDevicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDeviceFlows Where the traffic of one device goes now
+//
+// Corresponds with GET /status/devices/traffic (the `GetDeviceFlows` operationId).
+func (c *Client) GetDeviceFlows(ctx context.Context, params *GetDeviceFlowsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeviceFlowsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -11844,6 +12056,21 @@ func (c *Client) GetModules(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/monitors (the `GetMonitorStatus` operationId).
 func (c *Client) GetMonitorStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMonitorStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetNetworkMap The internet lines and the networks with devices around this firewall
+//
+// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
+func (c *Client) GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNetworkMapRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -15592,6 +15819,83 @@ func NewGetDevicesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewSearchDevicesRequest constructs an http.Request for the SearchDevices method
+func NewSearchDevicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/devices/search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDeviceFlowsRequest constructs an http.Request for the GetDeviceFlows method
+func NewGetDeviceFlowsRequest(server string, params *GetDeviceFlowsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/devices/traffic"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "device", params.Device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDnsFilterStatusRequest constructs an http.Request for the GetDnsFilterStatus method
 func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -16061,6 +16365,33 @@ func NewGetMonitorStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/monitors"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetNetworkMapRequest constructs an http.Request for the GetNetworkMap method
+func NewGetNetworkMapRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/network-map"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -18278,12 +18609,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /status/decryption/learned (the `ForgetRefusals` operationId).
 	ForgetRefusalsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetRefusalsResponse, error)
 
-	// GetDevicesWithResponse Devices seen on the connected networks and whose they are
+	// GetDevicesWithResponse Devices found on the inside networks, what they are and whose
+	//
+	// Those that are away now are in the list too, until the firewall forgets them
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/devices (the `GetDevices` operationId).
 	GetDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDevicesResponse, error)
+
+	// SearchDevicesWithResponse Look for devices in the inside networks now
+	//
+	// The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/devices/search (the `SearchDevices` operationId).
+	SearchDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SearchDevicesResponse, error)
+
+	// GetDeviceFlowsWithResponse Where the traffic of one device goes now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/devices/traffic (the `GetDeviceFlows` operationId).
+	GetDeviceFlowsWithResponse(ctx context.Context, params *GetDeviceFlowsParams, reqEditors ...RequestEditorFn) (*GetDeviceFlowsResponse, error)
 
 	// GetDnsFilterStatusWithResponse What DNS filtering does now
 	//
@@ -18416,6 +18765,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/monitors (the `GetMonitorStatus` operationId).
 	GetMonitorStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMonitorStatusResponse, error)
+
+	// GetNetworkMapWithResponse The internet lines and the networks with devices around this firewall
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
+	GetNetworkMapWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworkMapResponse, error)
 
 	// GetPolicyStatusWithResponse Matches per policy since the last commit
 	//
@@ -22455,6 +22811,95 @@ func (r GetDevicesResponse) ContentType() string {
 	return ""
 }
 
+type SearchDevicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SearchDevicesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchDevicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchDevicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchDevicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchDevicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDeviceFlowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DeviceFlow
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDeviceFlowsResponse) GetJSON200() *[]DeviceFlow {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDeviceFlowsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDeviceFlowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDeviceFlowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDeviceFlowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDeviceFlowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDnsFilterStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23203,6 +23648,54 @@ func (r GetMonitorStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMonitorStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetNetworkMapResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NetworkMap
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetNetworkMapResponse) GetJSON200() *NetworkMap {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetNetworkMapResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetNetworkMapResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNetworkMapResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNetworkMapResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetNetworkMapResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26284,7 +26777,9 @@ func (c *ClientWithResponses) ForgetRefusalsWithResponse(ctx context.Context, re
 	return ParseForgetRefusalsResponse(rsp)
 }
 
-// GetDevicesWithResponse Devices seen on the connected networks and whose they are
+// GetDevicesWithResponse Devices found on the inside networks, what they are and whose
+//
+// # Those that are away now are in the list too, until the firewall forgets them
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -26295,6 +26790,34 @@ func (c *ClientWithResponses) GetDevicesWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetDevicesResponse(rsp)
+}
+
+// SearchDevicesWithResponse Look for devices in the inside networks now
+//
+// The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/devices/search (the `SearchDevices` operationId).
+func (c *ClientWithResponses) SearchDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SearchDevicesResponse, error) {
+	rsp, err := c.SearchDevices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchDevicesResponse(rsp)
+}
+
+// GetDeviceFlowsWithResponse Where the traffic of one device goes now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/devices/traffic (the `GetDeviceFlows` operationId).
+func (c *ClientWithResponses) GetDeviceFlowsWithResponse(ctx context.Context, params *GetDeviceFlowsParams, reqEditors ...RequestEditorFn) (*GetDeviceFlowsResponse, error) {
+	rsp, err := c.GetDeviceFlows(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDeviceFlowsResponse(rsp)
 }
 
 // GetDnsFilterStatusWithResponse What DNS filtering does now
@@ -26529,6 +27052,19 @@ func (c *ClientWithResponses) GetMonitorStatusWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetMonitorStatusResponse(rsp)
+}
+
+// GetNetworkMapWithResponse The internet lines and the networks with devices around this firewall
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
+func (c *ClientWithResponses) GetNetworkMapWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworkMapResponse, error) {
+	rsp, err := c.GetNetworkMap(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNetworkMapResponse(rsp)
 }
 
 // GetPolicyStatusWithResponse Matches per policy since the last commit
@@ -29743,6 +30279,68 @@ func ParseGetDevicesResponse(rsp *http.Response) (*GetDevicesResponse, error) {
 	return response, nil
 }
 
+// ParseSearchDevicesResponse parses an HTTP response from a SearchDevicesWithResponse call
+func ParseSearchDevicesResponse(rsp *http.Response) (*SearchDevicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchDevicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDeviceFlowsResponse parses an HTTP response from a GetDeviceFlowsWithResponse call
+func ParseGetDeviceFlowsResponse(rsp *http.Response) (*GetDeviceFlowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDeviceFlowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DeviceFlow
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDnsFilterStatusResponse parses an HTTP response from a GetDnsFilterStatusWithResponse call
 func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30246,6 +30844,39 @@ func ParseGetMonitorStatusResponse(rsp *http.Response) (*GetMonitorStatusRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []MonitorStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetNetworkMapResponse parses an HTTP response from a GetNetworkMapWithResponse call
+func ParseGetNetworkMapResponse(rsp *http.Response) (*GetNetworkMapResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNetworkMapResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NetworkMap
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -31641,9 +32272,15 @@ type ServerInterface interface {
 	// ForgetRefusals Forget what refused to be decrypted, and try again
 	// (DELETE /status/decryption/learned)
 	ForgetRefusals(w http.ResponseWriter, r *http.Request)
-	// GetDevices Devices seen on the connected networks and whose they are
+	// GetDevices Devices found on the inside networks, what they are and whose
 	// (GET /status/devices)
 	GetDevices(w http.ResponseWriter, r *http.Request)
+	// SearchDevices Look for devices in the inside networks now
+	// (POST /status/devices/search)
+	SearchDevices(w http.ResponseWriter, r *http.Request)
+	// GetDeviceFlows Where the traffic of one device goes now
+	// (GET /status/devices/traffic)
+	GetDeviceFlows(w http.ResponseWriter, r *http.Request, params GetDeviceFlowsParams)
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
@@ -31692,6 +32329,9 @@ type ServerInterface interface {
 	// GetMonitorStatus Results of the monitors
 	// (GET /status/monitors)
 	GetMonitorStatus(w http.ResponseWriter, r *http.Request)
+	// GetNetworkMap The internet lines and the networks with devices around this firewall
+	// (GET /status/network-map)
+	GetNetworkMap(w http.ResponseWriter, r *http.Request)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
@@ -33506,6 +34146,53 @@ func (siw *ServerInterfaceWrapper) GetDevices(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// SearchDevices operation middleware
+func (siw *ServerInterfaceWrapper) SearchDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeviceFlows operation middleware
+func (siw *ServerInterfaceWrapper) GetDeviceFlows(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDeviceFlowsParams
+
+	// ------------- Required query parameter "device" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "device", r.URL.Query(), &params.Device, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "device"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeviceFlows(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDnsFilterStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -33764,6 +34451,20 @@ func (siw *ServerInterfaceWrapper) GetMonitorStatus(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMonitorStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNetworkMap operation middleware
+func (siw *ServerInterfaceWrapper) GetNetworkMap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNetworkMap(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34666,6 +35367,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/devices/search", wrapper.SearchDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices/traffic", wrapper.GetDeviceFlows)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/network-map", wrapper.GetNetworkMap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/mobile", wrapper.GetMobileStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ups", wrapper.GetUpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/lldp", wrapper.GetLinkNeighbors)
@@ -37768,6 +38472,77 @@ func (response GetDevicesdefaultJSONResponse) VisitGetDevicesResponse(w http.Res
 	return err
 }
 
+type SearchDevicesRequestObject struct {
+}
+
+type SearchDevicesResponseObject interface {
+	VisitSearchDevicesResponse(w http.ResponseWriter) error
+}
+
+type SearchDevices202Response struct {
+}
+
+func (response SearchDevices202Response) VisitSearchDevicesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type SearchDevicesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SearchDevicesdefaultJSONResponse) VisitSearchDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeviceFlowsRequestObject struct {
+	Params GetDeviceFlowsParams
+}
+
+type GetDeviceFlowsResponseObject interface {
+	VisitGetDeviceFlowsResponse(w http.ResponseWriter) error
+}
+
+type GetDeviceFlows200JSONResponse []DeviceFlow
+
+func (response GetDeviceFlows200JSONResponse) VisitGetDeviceFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeviceFlowsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDeviceFlowsdefaultJSONResponse) VisitGetDeviceFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDnsFilterStatusRequestObject struct {
 }
 
@@ -38357,6 +39132,44 @@ type GetMonitorStatusdefaultJSONResponse struct {
 }
 
 func (response GetMonitorStatusdefaultJSONResponse) VisitGetMonitorStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetworkMapRequestObject struct {
+}
+
+type GetNetworkMapResponseObject interface {
+	VisitGetNetworkMapResponse(w http.ResponseWriter) error
+}
+
+type GetNetworkMap200JSONResponse NetworkMap
+
+func (response GetNetworkMap200JSONResponse) VisitGetNetworkMapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetworkMapdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetNetworkMapdefaultJSONResponse) VisitGetNetworkMapResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39969,9 +40782,15 @@ type StrictServerInterface interface {
 	// ForgetRefusals Forget what refused to be decrypted, and try again
 	// (DELETE /status/decryption/learned)
 	ForgetRefusals(ctx context.Context, request ForgetRefusalsRequestObject) (ForgetRefusalsResponseObject, error)
-	// GetDevices Devices seen on the connected networks and whose they are
+	// GetDevices Devices found on the inside networks, what they are and whose
 	// (GET /status/devices)
 	GetDevices(ctx context.Context, request GetDevicesRequestObject) (GetDevicesResponseObject, error)
+	// SearchDevices Look for devices in the inside networks now
+	// (POST /status/devices/search)
+	SearchDevices(ctx context.Context, request SearchDevicesRequestObject) (SearchDevicesResponseObject, error)
+	// GetDeviceFlows Where the traffic of one device goes now
+	// (GET /status/devices/traffic)
+	GetDeviceFlows(ctx context.Context, request GetDeviceFlowsRequestObject) (GetDeviceFlowsResponseObject, error)
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
@@ -40020,6 +40839,9 @@ type StrictServerInterface interface {
 	// GetMonitorStatus Results of the monitors
 	// (GET /status/monitors)
 	GetMonitorStatus(ctx context.Context, request GetMonitorStatusRequestObject) (GetMonitorStatusResponseObject, error)
+	// GetNetworkMap The internet lines and the networks with devices around this firewall
+	// (GET /status/network-map)
+	GetNetworkMap(ctx context.Context, request GetNetworkMapRequestObject) (GetNetworkMapResponseObject, error)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
@@ -42270,6 +43092,56 @@ func (sh *strictHandler) GetDevices(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// SearchDevices operation middleware
+func (sh *strictHandler) SearchDevices(w http.ResponseWriter, r *http.Request) {
+	var request SearchDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchDevices(ctx, request.(SearchDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchDevicesResponseObject); ok {
+		if err := validResponse.VisitSearchDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDeviceFlows operation middleware
+func (sh *strictHandler) GetDeviceFlows(w http.ResponseWriter, r *http.Request, params GetDeviceFlowsParams) {
+	var request GetDeviceFlowsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDeviceFlows(ctx, request.(GetDeviceFlowsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDeviceFlows")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeviceFlowsResponseObject); ok {
+		if err := validResponse.VisitGetDeviceFlowsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDnsFilterStatus operation middleware
 func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetDnsFilterStatusRequestObject
@@ -42660,6 +43532,30 @@ func (sh *strictHandler) GetMonitorStatus(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMonitorStatusResponseObject); ok {
 		if err := validResponse.VisitGetMonitorStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNetworkMap operation middleware
+func (sh *strictHandler) GetNetworkMap(w http.ResponseWriter, r *http.Request) {
+	var request GetNetworkMapRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNetworkMap(ctx, request.(GetNetworkMapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNetworkMap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNetworkMapResponseObject); ok {
+		if err := validResponse.VisitGetNetworkMapResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

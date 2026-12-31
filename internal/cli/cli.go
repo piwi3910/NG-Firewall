@@ -195,6 +195,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.saveRecording(ctx, ws[1:])
 	case "test":
 		return c.test(ctx, ws[1:])
+	case "find":
+		return c.findDevices(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, ws[1:])
 	case "capture":
@@ -590,7 +592,9 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 	case "users":
 		return c.showUsers(ctx)
 	case "devices":
-		return c.showDevices(ctx)
+		return c.showDevices(ctx, arg(ws, 1))
+	case "device-traffic":
+		return c.showDeviceTraffic(ctx, strings.Join(ws[1:], " "))
 	case "bastion":
 		return c.showBastion(ctx)
 	case "radius":
@@ -746,6 +750,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.print(ctx, c.cached, rest)
 	case "commit":
 		return c.commit(ctx, rest)
+	case "find":
+		return c.findDevices(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, rest)
 	case "vpn-client":

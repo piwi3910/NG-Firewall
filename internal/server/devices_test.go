@@ -1,0 +1,83 @@
+package server
+
+import (
+	"net/netip"
+	"testing"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/diag"
+	"github.com/piwi3910/NG-Firewall/internal/discover"
+	"github.com/piwi3910/NG-Firewall/internal/identity"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+func TestDevices(t *testing.T) {
+	c := model.Config{
+		Zones:     []api.Zone{{Name: "inside", Interfaces: []string{"lan"}}},
+		Devices:   []api.Device{{Name: "tablet", User: model.Ptr("kid"), Macs: &[]string{"02-00-00-00-00-0A"}, Kind: model.Ptr(api.DeviceKindTablet)}},
+		Addresses: []api.Address{{Name: "kids", Type: api.AddressTypeDevice, Devices: &[]string{"tablet"}}, {Name: "other", Type: api.AddressTypeDevice, Devices: &[]string{"x"}}},
+	}
+	l := devices(c, []discover.Device{
+		{MAC: "02:00:00:00:00:0a", Interface: "lan", Addresses: []string{"192.168.1.20"}, Hostname: "android-1", Kind: api.DeviceKindPhone, Connected: true, Private: true},
+		{MAC: "00:11:22:33:44:55", Interface: "lan", Addresses: []string{"192.168.1.30"}, Hostname: "Chromecast", Name: "Living room TV"},
+		{MAC: "00:11:22:33:44:66", Interface: "lan", Addresses: []string{"192.168.1.31"}, Hostname: "nas", Name: "nas-2"},
+	}, []identity.Known{
+		{Entry: identity.Entry{Addr: netip.MustParseAddr("192.168.1.30"), User: "ann"}, Source: "sign-in"},
+		{Entry: identity.Entry{Addr: netip.MustParseAddr("10.9.0.2"), User: "bob"}, Source: "vpn"},
+	})
+	if len(l) != 4 {
+		t.Fatalf("%+v", l)
+	}
+	by := map[string]api.DeviceStatus{}
+	for _, d := range l {
+		by[d.Addresses[0]] = d
+	}
+	tablet := by["192.168.1.20"]
+	if *tablet.Name != "tablet" || *tablet.Kind != api.DeviceKindTablet || *tablet.User != "kid" || *tablet.Zone != "inside" || len(*tablet.Objects) != 1 || (*tablet.Objects)[0] != "kids" || !*tablet.PrivateAddress {
+		t.Errorf("%+v", tablet)
+	}
+	if tv := by["192.168.1.30"]; *tv.Name != "Living room TV" || *tv.User != "ann" || *tv.Source != "sign-in" || tv.Objects != nil {
+		t.Errorf("%+v", tv)
+	}
+	if n := by["192.168.1.31"]; *n.Name != "nas" {
+		t.Errorf("%+v", n)
+	}
+	if v := by["10.9.0.2"]; *v.Name != "bob" || v.Mac != nil || v.Connected != nil {
+		t.Errorf("%+v", v)
+	}
+}
+
+func TestDeviceFlows(t *testing.T) {
+	a := netip.MustParseAddr
+	me, nas, web, fw := a("192.168.1.20"), a("192.168.2.10"), a("203.0.113.80"), a("198.51.100.10")
+	names := map[netip.Addr]*api.DeviceStatus{nas: {Name: model.Ptr("nas"), Mac: model.Ptr("00:11:22:33:44:66")}}
+	streams := []diag.Stream{
+		{Protocol: "tcp", Source: me, Dest: web, Target: web, SrcPort: 1, DstPort: 443, Sent: 10, Received: 1000},
+		{Protocol: "tcp", Source: me, Dest: web, Target: web, SrcPort: 2, DstPort: 443, Sent: 10, Received: 1000},
+		{Protocol: "tcp", Source: nas, Dest: me, Target: me, SrcPort: 3, DstPort: 22, Sent: 5000, Received: 1},
+		{Protocol: "tcp", Source: me, Dest: fw, Target: nas, SrcPort: 4, DstPort: 8443, Sent: 1, Received: 1}, // a port forward
+	}
+	fs := deviceFlows(streams, map[netip.Addr]bool{me: true}, names, func(x diag.Stream) (string, string, string, string) {
+		if x.Dest == web {
+			return "out", "lan", "wan", "video"
+		}
+		return "", "", "", ""
+	}, func(p netip.Addr) string {
+		if p == nas {
+			return "servers"
+		}
+		return ""
+	})
+	if len(fs) != 3 {
+		t.Fatalf("%+v", fs)
+	}
+	if f := fs[0]; *f.PeerName != "nas" || f.ReceiveBitsPerSecond != 5000 || f.SendBitsPerSecond != 1 || *f.Interface != "servers" || f.Policy != nil {
+		t.Errorf("%+v", f)
+	}
+	if f := fs[1]; f.Peer != "203.0.113.80" || f.Connections != 2 || f.ReceiveBitsPerSecond != 2000 || f.SendBitsPerSecond != 20 || *f.App != "video" || *f.Policy != "out" || *f.Interface != "wan" {
+		t.Errorf("%+v", f)
+	}
+	if f := fs[2]; f.Peer != "192.168.2.10" || *f.PeerMac != "00:11:22:33:44:66" {
+		t.Errorf("%+v", f)
+	}
+}

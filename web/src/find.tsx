@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { client, take, useDraft } from "./api";
 import { live } from "./scope";
+import { mapPage } from "./pages/found";
 import { logPage, word } from "./search";
 
 export type Place = { to: string; label: string; icon: LucideIcon; group: string; /** Other words for it, and settings on the page. */ words?: string; of?: string[] };
@@ -59,9 +60,9 @@ export function Find({ places, onClose }: { places: Place[]; onClose: () => void
         }
       }
     for (const d of devices.data ?? []) {
-      const label = d.device ?? d.hostname ?? d.addresses[0] ?? d.mac ?? "";
+      const label = d.name ?? d.hostname ?? d.addresses[0] ?? d.mac ?? "";
       const n = rank(words, label, [d.mac, d.user, ...d.addresses].join(" "));
-      if (n && d.addresses[0]) found.push({ n: n - 0.5, key: `device ${d.mac ?? label}`, icon: Smartphone, label, about: `Device at ${d.addresses.join(", ")}: show in the log`, to: logPage(word("address", d.addresses[0])) });
+      if (n && d.addresses[0]) found.push({ n: n - 0.5, key: `device ${d.mac ?? label}`, icon: Smartphone, label, about: `Device at ${d.addresses.join(", ")}: ${d.connected === false ? "show in the log" : "follow its traffic"}`, to: d.connected === false ? logPage(word("address", d.addresses[0])) : mapPage(d) });
     }
   }
   found.sort((a, b) => b.n - a.n);
