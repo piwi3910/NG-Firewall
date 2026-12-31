@@ -1911,7 +1911,11 @@ print(got.count(b"ok"))
         named(c["policies"], "stop")["apps"] = ["web"]
     commit(apps)
     p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
-    wait(lambda: get(seven, "/", 1), "the classifier")
+    # Until it listens, the app is unknown and "stop" does not apply. On a real
+    # firewall it starts before the rules.
+    queues = lambda: {l.split()[0] for l in sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()}
+    wait(lambda: {"300", "301"} <= queues(), "the classifier")
+    assert get(seven, "/")
     last = log()[0]["id"]
     assert get(eight, "/") and get(eight, "/attack")
     assert not get(seven, "/attack"), "with apps, the attack got through"
