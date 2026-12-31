@@ -104,7 +104,7 @@ export function LiveTraffic() {
               <Notice tone="bad">{list.error.message}</Notice>
             </div>
           )}
-          <Table filtered head={["Protocol", "From", "To", "Sent", "Received", "State", "Tag", ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
+          <Table filtered head={["Protocol", "From", "To", "Sent", "Received", "State", "Tag", "Bandwidth", ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
             {(list.data?.connections ?? []).map((c, i) => (
               <tr key={i}>
                 <Cell>{c.protocol}</Cell>
@@ -120,6 +120,7 @@ export function LiveTraffic() {
                 <Cell className={numbers}>{bytes(c.receivedBytes)}</Cell>
                 <Cell>{c.fastPath ? <Tag tone="good">fast path</Tag> : c.state ? <Tag>{c.state.toLowerCase()}</Tag> : null}</Cell>
                 <Cell>{c.tag && <Tag mono>{c.tag}</Tag>}</Cell>
+                <Cell>{c.bandwidth && <Tag mono>{c.bandwidth}</Tag>}</Cell>
                 <Cell>
                   <Link className="text-xs" to={logPage([word("source", c.source), word("destination", c.destination)].join(" "))}>
                     Log
@@ -171,7 +172,7 @@ function WhichPolicy() {
     { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp") },
     { key: "port", label: "To port", type: "number", show: (i) => i.protocol !== "icmp" },
     { key: "app", label: "App", type: "choice", none: "Not known", options: () => apps, help: "Leaves out policies that name apps while not known" },
-    { key: "dscp", label: "Priority in the packets (DSCP)", type: "choice", none: "Not known", options: priorities, help: "Only for tagging rules that ask for one" },
+    { key: "dscp", label: "Priority in the packets (DSCP)", type: "choice", none: "Not known", options: priorities, help: "Only for policies and tagging rules that ask for one" },
     { key: "draft", label: "Try it with the draft, before a commit", type: "check" },
   ];
   if (!draft.data) return null;

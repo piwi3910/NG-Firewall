@@ -2274,7 +2274,7 @@ def t_bandwidth():
         assert 7 < up < 11 and 21 < down < 32 and free > 50, f"up {up:.1f}, down {down:.1f}, without the mark {free:.1f} Mbit/s"
         s = next(b for b in api("GET", "/status/bandwidths") if b["name"] == "news")
         assert s["downloadBytes"] > 5e6 and s["uploadBytes"] > 2e6 and s["droppedPackets"] > 0, s
-        t = lambda **q: api("POST", "/test/policy", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80} | q).get("bandwidth")
+        t = lambda **q: api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80} | q).get("bandwidth")
         assert t(dscp="cs1") == "news" and t() is None
 
         # Two connections share the speed, or two devices have it each.
@@ -2312,7 +2312,7 @@ def t_bandwidth():
             p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc", code], stdout=subprocess.PIPE, text=True)
             procs.append(p)
             assert p.stdout.readline().strip() == "ok", name
-            got = [c.get("bandwidth") for c in api("GET", "/status/connections?port=7072")["connections"] if c["state"] == "ESTABLISHED"]
+            got = [c.get("bandwidth") for c in api("GET", "/status/connections?port=7072")["connections"] if c.get("state") in (None, "ESTABLISHED")]
             assert got == [want], f"{name}: {got}"
             p.kill(); p.wait()
             sh("conntrack -D -p tcp --dport 7072", "fw", check=False)
