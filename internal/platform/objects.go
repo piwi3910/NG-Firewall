@@ -111,9 +111,9 @@ func ips(m api.IpsMode, image string) object {
 				"capabilities":             object{"drop": []string{"ALL"}, "add": []string{"NET_ADMIN"}},
 				"seccompProfile":           object{"type": "RuntimeDefault"},
 			},
-			"volumeMounts": []object{mount("config", config, true), mount("rules", render.IpsRulesDir, true), mount("run", render.IpsRunDir, false)},
+			"volumeMounts": []object{mount("config", config, true), mount("rules", render.IpsRulesDir, true), mount("run", render.IpsRunDir, false), mount("cache", render.IpsCacheDir(string(m)), false)},
 		}},
-		"volumes": []object{host("config", config, "File"), host("rules", render.IpsRulesDir, "Directory"), host("run", render.IpsRunDir, "Directory")},
+		"volumes": []object{host("config", config, "File"), host("rules", render.IpsRulesDir, "Directory"), host("run", render.IpsRunDir, "Directory"), host("cache", render.IpsCacheDir(string(m)), "DirectoryOrCreate")},
 	})
 }
 

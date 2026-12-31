@@ -39,6 +39,10 @@ const (
 	IpsRunDir   = "/run/ngfw/ips"
 )
 
+// IpsCacheDir is where the engine for m keeps its signatures ready to use.
+// Preparing them again at each start takes minutes on a small processor.
+func IpsCacheDir(m string) string { return PlatformDir + "/signatures/" + m }
+
 // logTo sends the packet to ngfwd. show says whether to list it; without that
 // it only tells which policy the connection belongs to, for later alerts.
 func logTo(show bool, policy string, action api.EventAction) string {
@@ -151,7 +155,7 @@ func suricata(m api.IpsMode, home string, failOpen bool) string {
 		protocols += "    " + p + ": { enabled: yes }\n"
 	}
 	return "%YAML 1.1\n---\n" + header + strings.NewReplacer(
-		"@HOME@", home, "@MODE@", string(m), "@RUN@", IpsRunDir, "@RULES@", IpsRulesDir, "@OPEN@", open, "@EXCEPTION@", exception,
+		"@HOME@", home, "@MODE@", string(m), "@RUN@", IpsRunDir, "@RULES@", IpsRulesDir, "@CACHE@", IpsCacheDir(string(m)), "@OPEN@", open, "@EXCEPTION@", exception,
 		"@MARK@", fmt.Sprint(markDone), "@PROTOCOLS@", protocols).Replace(suricataTemplate)
 }
 
@@ -232,6 +236,10 @@ host: { hash-size: 4096, prealloc: 100, memcap: 32 MiB }
 detect:
   profile: medium
   sgh-mpm-context: auto
+  sgh-mpm-caching: yes
+  sgh-mpm-caching-path: @CACHE@
+  # Counts from when the engine last loaded a file.
+  sgh-mpm-caching-max-age: 3d
   prefilter: { default: mpm }
   grouping: {}
 mpm-algo: auto

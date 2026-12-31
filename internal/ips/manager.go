@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,6 +30,8 @@ const (
 	// tick is how often to look whether an engine still has to load new
 	// signatures, or a source is due.
 	tick = 10 * time.Second
+	// maxCache limits what each engine keeps ready to use on the disk.
+	maxCache = 1 << 30
 )
 
 // download is what is known about the file of a source.
@@ -45,7 +48,9 @@ type download struct {
 type Manager struct {
 	dir, run string
 	client   *http.Client
-	wake     chan struct{}
+	// Cache is where the engine for a mode keeps its prepared signatures.
+	Cache func(mode string) string
+	wake  chan struct{}
 
 	mu       sync.Mutex
 	settings api.Ips
@@ -161,6 +166,9 @@ func (m *Manager) step(ctx context.Context) {
 		m.mu.Unlock()
 	}
 	for _, mode := range modes {
+		if m.Cache != nil {
+			trim(m.Cache(string(mode)), maxCache)
+		}
 		m.mu.Lock()
 		stale := m.stale[mode]
 		m.mu.Unlock()
@@ -175,6 +183,35 @@ func (m *Manager) step(ctx context.Context) {
 		m.mu.Lock()
 		m.stale[mode] = false
 		m.mu.Unlock()
+	}
+}
+
+// trim removes the oldest files in dir until the rest is at most limit bytes.
+// The engine removes old files itself, but only by their age.
+func trim(dir string, limit int64) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var files []fs.FileInfo
+	var total int64
+	for _, e := range entries {
+		if i, err := e.Info(); err == nil && i.Mode().IsRegular() {
+			files = append(files, i)
+			total += i.Size()
+		}
+	}
+	if total <= limit {
+		return
+	}
+	slices.SortFunc(files, func(a, b fs.FileInfo) int { return a.ModTime().Compare(b.ModTime()) })
+	for _, f := range files {
+		if total <= limit {
+			break
+		}
+		if os.Remove(filepath.Join(dir, f.Name())) == nil {
+			total -= f.Size()
+		}
 	}
 }
 
