@@ -96,6 +96,23 @@ export const status = {
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
   ],
+  "/status/time/devices": [
+    { path: "/dev/ttyACM0", kind: "gps", label: "u-blox GNSS receiver" },
+    { path: "/dev/ttyS1", kind: "gps", label: "Serial port" },
+  ],
+  "/status/time": {
+    answers: true, synchronized: true, source: "roof", stratum: 1, offsetSeconds: 1.2e-6, accuracySeconds: 6.1e-5, serving: true, requests: 1834, dropped: 0,
+    sources: [
+      { name: "roof", state: "spare", stratum: 0, answered: 8, offsetSeconds: -0.082, errorSeconds: 0.51, lastSeconds: 4 },
+      { name: "roof", pulse: true, state: "followed", stratum: 0, answered: 8, offsetSeconds: 1.4e-6, errorSeconds: 8e-6, lastSeconds: 4 },
+      { name: "time.cloudflare.com", address: "203.0.113.123", state: "spare", stratum: 3, answered: 8, offsetSeconds: 0.0004, errorSeconds: 0.006, lastSeconds: 41, authenticated: "nts" },
+    ],
+    receivers: [{ name: "roof", device: "/dev/ttyACM0", connected: true, working: true, satellites: 11, inView: 19, pulse: true }],
+    clients: [
+      { address: "192.168.1.20", requests: 412, dropped: 0, lastSeconds: 12 },
+      { address: "192.168.1.31", requests: 388, dropped: 0, lastSeconds: 55 },
+    ],
+  },
   "/status/telemetry": () => [
     { name: "siem", type: "log-server", state: "working", sent: 48211, lost: 0, lastSent: ago(0) },
     { name: "ntop", type: "flow-collector", state: "working", sent: 90377, lost: 0, lastSent: ago(0) },

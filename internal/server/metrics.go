@@ -243,6 +243,17 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 			m.gauge("ngfw_ups_load_ratio", "Load of the UPS, from 0 to 1", float64(*x.LoadPercent)/100)
 		}
 	}
+	if s.Clock != nil {
+		x := s.Clock.Status(ctx)
+		m.gauge("ngfw_time_synchronized", "1 while the clock follows a time source", truth(x.Synchronized))
+		if x.OffsetSeconds != nil {
+			m.gauge("ngfw_time_offset_seconds", "How far the clock is ahead of the right time", *x.OffsetSeconds)
+			m.gauge("ngfw_time_accuracy_seconds", "The most that the clock can be wrong", *x.AccuracySeconds)
+		}
+		for _, r := range x.Receivers {
+			m.gauge("ngfw_time_receiver_working", "1 while a receiver or clock device gives the time", truth(r.Working), "name", r.Name)
+		}
+	}
 	if s.DnsFilter != nil && model.DnsFiltering(c) {
 		x := s.DnsFilter.Status()
 		m.gauge("ngfw_dns_filter_working", "1 when questions go through the DNS filter", truth(x.Filtering))

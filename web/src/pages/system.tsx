@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { type Field, flatten, Input, type Item, unflatten } from "../form";
-import { scope } from "../scope";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 
@@ -97,7 +96,6 @@ const sections: Part[] = [
       },
     ],
   },
-  { key: "ntp", title: "Time", fields: [{ key: "servers", label: "Time servers", type: "list", placeholder: "pool.ntp.org", help: "Zones with ntp access can use this firewall as their time server" }] },
 ];
 
 /** Edits some settings of one part of the configuration. An empty part that is optional is removed. */
@@ -195,12 +193,12 @@ export function System() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="System" about="Name, time and other settings of the firewall itself. Its DNS servers are on the page DNS." />
+      <PageHead title="System" about="Name, time zone and other settings of the firewall itself. Time servers are on the page Time, and its DNS servers on the page DNS." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        {sections.filter((s) => scope.kind !== "shared" || s.key !== "system").map((s) => (
+        {sections.map((s) => (
           <Section key={s.key} part={s} config={data.config} />
         ))}
-        {scope.kind !== "shared" && <Power />}
+        <Power />
       </div>
     </>
   );

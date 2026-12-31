@@ -2397,6 +2397,105 @@ def t_ups():
     wait(lambda: not ups()["configured"], "the end of watching")
 
 
+def chrony(ns, conf, name):
+    """Runs chrony without letting it touch the clock, which all share."""
+    os.makedirs("/run/chrony", mode=0o750, exist_ok=True)
+    os.makedirs("/var/lib/chrony", exist_ok=True)
+    if "4.5" in sh("chronyd --version").stdout:
+        conf = conf.replace("leapseclist", "#")
+    open(f"{tmp}/{name}.conf", "w").write(f"pidfile {tmp}/{name}.pid\n" + conf.replace("/etc/chrony/", f"{tmp}/root/etc/chrony/"))
+    return spawn(["chronyd", "-x", "-d", "-u", "root", "-f", f"{tmp}/{name}.conf"], ns, name)
+
+
+def asks(ns, *lines):
+    """Asks a time server once. Returns how wrong it says the clock is, or nothing."""
+    r = sh("timeout 12 chronyd -Q -u root -t 5 " + " ".join(shlex.quote(l) for l in ("pidfile /", *lines)), ns, check=False)
+    m = re.search(r"System clock wrong by (-?[\d.]+)", r.stdout + r.stderr)
+    return abs(float(m[1])) if m else None
+
+
+def t_time():
+    "the firewall gets the time from a signed server and a GPS receiver, and gives it only to who may ask"
+    status = lambda: api("GET", "/status/time")
+    source = lambda n: next((x for x in status()["sources"] if x["name"] == n), {})
+    receiver = lambda n: next(x for x in status()["receivers"] if x["name"] == n)
+    port, inner = os.openpty()
+    device, stop, sky = os.ttyname(inner), threading.Event(), threading.Event()
+    def gps():
+        def say(s):
+            os.write(port, f"${s}*{__import__('functools').reduce(lambda a, b: a ^ b, s.encode()):02X}\r\n".encode())
+        while not stop.wait(1.05 - time.time() % 1):
+            t = time.gmtime()
+            say(time.strftime("GNRMC,%H%M%S.00,", t) + ("A" if sky.is_set() else "V") + time.strftime(",5100.0,N,00400.0,E,0.0,0.0,%d%m%y,,,A", t))
+            say(time.strftime("GNGGA,%H%M%S.00,5100.0,N,00400.0,E,1,08,1.0,10.0,M,47.0,M,,", t))
+    threading.Thread(target=gps, daemon=True).start()
+    ptp = os.path.exists("/dev/ptp0")
+    open(f"{tmp}/remote.keys", "w").write("5 SHA1 HEX:0102030405060708090A0B0C\n"); os.chmod(f"{tmp}/remote.keys", 0o600)
+    remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
+    def f(c):
+        next(z for z in c["zones"] if z["name"] == "inside")["access"].append("ntp")
+        c["ntp"] = {"servers": []}
+        c["timeKeys"] = [{"id": "5", "type": "sha1", "secret": "HEX:0102030405060708090a0b0c"}, {"id": "6", "type": "sha1", "secret": "another one"}]
+        c["timeSources"] = [{"name": "office", "type": "server", "address": "203.0.113.1", "key": "5"}, {"name": "roof", "type": "gps", "device": device}]
+        if ptp:
+            c["timeSources"].append({"name": "host", "type": "clock", "device": "/dev/ptp0"})
+        c["acme"] = {"directory": "https://192.0.2.1:14000/dir", "acceptTerms": True}
+        c["certificates"] = [{"name": "time", "domains": ["time.example.test"], "challenge": "http", "zone": "outside"}]
+    commit(f)
+    conf = lambda: open(f"{tmp}/root/etc/chrony/ngfw.conf").read()
+    mine = chrony("fw", conf(), "time")
+    try:
+        assert isinstance(api("GET", "/status/time/devices"), list)
+        s = wait(lambda: source("203.0.113.1").get("authenticated") == "key" and source("203.0.113.1")["answered"] and source("203.0.113.1"), "the signed server", 30)
+        wait(lambda: status()["synchronized"], "the first source", 30)
+        assert abs(s["offsetSeconds"]) < 0.1, s
+        assert "satellites" in wait(lambda: receiver("roof").get("error"), "the receiver", 30) and not receiver("roof")["working"]
+        sky.set()
+        wait(lambda: receiver("roof")["working"] and receiver("roof")["satellites"] == 8, "the fix")
+        r = wait(lambda: source("roof").get("answered") and source("roof"), "the time of the receiver", 40)
+        assert abs(r["offsetSeconds"]) < 0.3, r
+        if ptp:
+            wait(lambda: receiver("host")["working"] and source("host").get("answered"), "the clock of the host", 30)
+
+        # Inside gets the time, also under the key. Outside and the guests do not.
+        assert asks("lan", "server 192.168.1.1 iburst") is not None
+        assert asks("wan", "server 203.0.113.2 iburst") is None and asks("guest", "server 192.168.20.1 iburst") is None
+        assert asks("lan", "server 203.0.113.77 iburst") is None, "nobody has this address"
+        assert any(x["address"].endswith("192.168.1.10") for x in status()["clients"]), status()["clients"]
+
+        # A wrong key is not believed. The receiver alone keeps the clock right.
+        mine.terminate(); mine.wait(); remote.terminate(); remote.wait()
+        def g(c):
+            named(c["timeSources"], "office")["key"] = "6"
+            c["ntp"].update(intercept=True, certificate="time")
+        remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
+        commit(g)
+        assert os.stat(f"{tmp}/root/etc/chrony/ngfw.keys").st_mode & 0o007 == 0
+        mine = chrony("fw", conf(), "time")
+        wait(lambda: status()["synchronized"] and status()["source"] in ("roof", "host"), "the receiver", 60)
+        assert source("203.0.113.1")["answered"] == 0 and status()["stratum"] == 1, status()
+        # A device that asks somebody else still gets an answer.
+        assert asks("lan", "server 203.0.113.77 iburst") is not None
+        # And with encryption, from a name that is in the certificate.
+        os.makedirs("/etc/netns/lan", exist_ok=True)
+        open("/etc/netns/lan/hosts", "w").write("192.168.1.1 time.example.test\n")
+        trust = f"ntstrustedcerts {tmp}/root/etc/chrony/ngfw-certificate.pem"
+        assert asks("lan", "server time.example.test iburst nts", trust) is not None, open(f"{tmp}/time.log").read()[-600:]
+        assert not reaches("wan", "203.0.113.2", 4460) and not reaches("guest", "192.168.20.1", 4460)
+
+        # Unplugged. The time service goes on.
+        os.close(inner); stop.set(); time.sleep(1.2); os.close(port); port = None
+        wait(lambda: not receiver("roof")["connected"], "the end of the receiver", 20)
+        assert status()["answers"] and mine.poll() is None
+    finally:
+        stop.set()
+        for p in (mine, remote):
+            p.terminate(); p.wait()
+        shutil.rmtree("/etc/netns/lan", ignore_errors=True)
+        commit(lambda c: (c.clear(), c.update(plain)))
+    assert not os.path.exists(f"{tmp}/root/etc/chrony/ngfw.keys")
+
+
 def t_mobile():
     "a mobile connection takes over when the main one is out, on demand, and gives back"
     sh("ip link add wwan0 netns fw type veth peer name cell0 netns wan")
@@ -3694,7 +3793,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30}
+        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "time": 70}
 
 
 # These build on what the one before left behind, so they stay together.

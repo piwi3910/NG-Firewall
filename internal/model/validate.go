@@ -136,6 +136,7 @@ var features = []func(v *checker){
 	(*checker).deviceLimits,
 	(*checker).lldp,
 	(*checker).ups,
+	(*checker).time,
 	(*checker).mobile,
 	(*checker).dhcpExtras,
 	(*checker).dnsExtras,

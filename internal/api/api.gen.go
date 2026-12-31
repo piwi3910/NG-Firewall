@@ -190,6 +190,7 @@ const (
 	AlertTargetEventsSshHostKey          AlertTargetEvents = "ssh-host-key"
 	AlertTargetEventsStorage             AlertTargetEvents = "storage"
 	AlertTargetEventsThreat              AlertTargetEvents = "threat"
+	AlertTargetEventsTime                AlertTargetEvents = "time"
 	AlertTargetEventsUpdate              AlertTargetEvents = "update"
 )
 
@@ -239,6 +240,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsStorage:
 		return true
 	case AlertTargetEventsThreat:
+		return true
+	case AlertTargetEventsTime:
 		return true
 	case AlertTargetEventsUpdate:
 		return true
@@ -2905,6 +2908,123 @@ func (e ThreatBlockingEarlyDrop) Valid() bool {
 	}
 }
 
+// Defines values for TimeDeviceKind.
+const (
+	TimeDeviceKindClock TimeDeviceKind = "clock"
+	TimeDeviceKindGps   TimeDeviceKind = "gps"
+	TimeDeviceKindPulse TimeDeviceKind = "pulse"
+)
+
+// Valid indicates whether the value is a known member of the TimeDeviceKind enum.
+func (e TimeDeviceKind) Valid() bool {
+	switch e {
+	case TimeDeviceKindClock:
+		return true
+	case TimeDeviceKindGps:
+		return true
+	case TimeDeviceKindPulse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeKeyType.
+const (
+	TimeKeyTypeMd5    TimeKeyType = "md5"
+	TimeKeyTypeSha1   TimeKeyType = "sha1"
+	TimeKeyTypeSha256 TimeKeyType = "sha256"
+)
+
+// Valid indicates whether the value is a known member of the TimeKeyType enum.
+func (e TimeKeyType) Valid() bool {
+	switch e {
+	case TimeKeyTypeMd5:
+		return true
+	case TimeKeyTypeSha1:
+		return true
+	case TimeKeyTypeSha256:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeSourceType.
+const (
+	TimeSourceTypeClock  TimeSourceType = "clock"
+	TimeSourceTypeGps    TimeSourceType = "gps"
+	TimeSourceTypePool   TimeSourceType = "pool"
+	TimeSourceTypePulse  TimeSourceType = "pulse"
+	TimeSourceTypeServer TimeSourceType = "server"
+)
+
+// Valid indicates whether the value is a known member of the TimeSourceType enum.
+func (e TimeSourceType) Valid() bool {
+	switch e {
+	case TimeSourceTypeClock:
+		return true
+	case TimeSourceTypeGps:
+		return true
+	case TimeSourceTypePool:
+		return true
+	case TimeSourceTypePulse:
+		return true
+	case TimeSourceTypeServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeSourceStatusAuthenticated.
+const (
+	TimeSourceStatusAuthenticatedKey TimeSourceStatusAuthenticated = "key"
+	TimeSourceStatusAuthenticatedNts TimeSourceStatusAuthenticated = "nts"
+)
+
+// Valid indicates whether the value is a known member of the TimeSourceStatusAuthenticated enum.
+func (e TimeSourceStatusAuthenticated) Valid() bool {
+	switch e {
+	case TimeSourceStatusAuthenticatedKey:
+		return true
+	case TimeSourceStatusAuthenticatedNts:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeSourceStatusState.
+const (
+	TimeSourceStatusStateCombined TimeSourceStatusState = "combined"
+	TimeSourceStatusStateFollowed TimeSourceStatusState = "followed"
+	TimeSourceStatusStateSpare    TimeSourceStatusState = "spare"
+	TimeSourceStatusStateUnsteady TimeSourceStatusState = "unsteady"
+	TimeSourceStatusStateUnusable TimeSourceStatusState = "unusable"
+	TimeSourceStatusStateWrong    TimeSourceStatusState = "wrong"
+)
+
+// Valid indicates whether the value is a known member of the TimeSourceStatusState enum.
+func (e TimeSourceStatusState) Valid() bool {
+	switch e {
+	case TimeSourceStatusStateCombined:
+		return true
+	case TimeSourceStatusStateFollowed:
+		return true
+	case TimeSourceStatusStateSpare:
+		return true
+	case TimeSourceStatusStateUnsteady:
+		return true
+	case TimeSourceStatusStateUnusable:
+		return true
+	case TimeSourceStatusStateWrong:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpdateStatusJobStep.
 const (
 	UpdateStatusJobStepDownloading UpdateStatusJobStep = "downloading"
@@ -3387,7 +3507,7 @@ type AlertTarget struct {
 	// a configuration that could not be applied, service is a service that stopped, commit is a new
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
+	// power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
 	// threat is a device inside that tries to reach a dangerous address,
 	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
 	// module is an optional feature that stops working, container is one of your containers that does,
@@ -4174,6 +4294,12 @@ type Config struct {
 	// ThreatBlocking Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
 	// never blocked here
 	ThreatBlocking *ThreatBlocking `json:"threatBlocking,omitempty"`
+
+	// TimeKeys Keys that this firewall shares with other time servers and with devices that ask it for the time
+	TimeKeys *[]TimeKey `json:"timeKeys,omitempty"`
+
+	// TimeSources Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers
+	TimeSources *[]TimeSource `json:"timeSources,omitempty"`
 
 	// Updates Where newer versions of the software come from
 	Updates *Updates `json:"updates,omitempty"`
@@ -5898,7 +6024,16 @@ type NewToken struct {
 
 // Ntp Time service. Zones with ntp access can use this firewall as their time server
 type Ntp struct {
-	// Servers Time servers this firewall follows
+	// Certificate Certificate for devices that ask with encryption (NTS). They need a name from it and TCP port 4460, which zones with ntp access reach. Empty turns it off
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Intercept Also answer devices in zones with ntp access that ask another time server. Encrypted requests to other servers then fail
+	Intercept *bool `json:"intercept,omitempty"`
+
+	// KeepServing Also give devices the time when the firewall has not found it from any source since it started. Then they at least agree with each other. Without this they get no answer they accept
+	KeepServing *bool `json:"keepServing,omitempty"`
+
+	// Servers Time servers this firewall follows. Those that need a key, encryption or other settings are time sources
 	Servers []string `json:"servers"`
 }
 
@@ -7617,6 +7752,195 @@ type ThreatStatus struct {
 
 	// Ports Physical ports of the zones where the internet comes in
 	Ports []ThreatPort `json:"ports"`
+}
+
+// TimeClient defines model for TimeClient.
+type TimeClient struct {
+	Address string `json:"address"`
+	Dropped int64  `json:"dropped"`
+
+	// LastSeconds Seconds since the last request
+	LastSeconds *int64 `json:"lastSeconds,omitempty"`
+	Requests    int64  `json:"requests"`
+}
+
+// TimeDevice defines model for TimeDevice.
+type TimeDevice struct {
+	// Kind The type of time source it can be
+	Kind TimeDeviceKind `json:"kind"`
+
+	// Label What it is
+	Label string `json:"label"`
+	Path  string `json:"path"`
+}
+
+// TimeDeviceKind The type of time source it can be
+type TimeDeviceKind string
+
+// TimeKey defines model for TimeKey.
+type TimeKey struct {
+	// Id Number of the key, from 1 to 65535. Both sides use the same
+	Id string `json:"id"`
+
+	// Secret The secret both sides know. Start it with HEX: for bytes in hexadecimal
+	Secret *string `json:"secret,omitempty"`
+
+	// Type How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
+	Type TimeKeyType `json:"type"`
+}
+
+// TimeKeyType How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
+type TimeKeyType string
+
+// TimeReceiver defines model for TimeReceiver.
+type TimeReceiver struct {
+	// Connected The device is there
+	Connected bool   `json:"connected"`
+	Device    string `json:"device"`
+
+	// Error Why it does not work
+	Error *string `json:"error,omitempty"`
+
+	// InView Satellites in view
+	InView *int `json:"inView,omitempty"`
+
+	// Name The time source
+	Name string `json:"name"`
+
+	// Pulse It marks the start of each second
+	Pulse *bool `json:"pulse,omitempty"`
+
+	// Satellites Satellites in use
+	Satellites *int `json:"satellites,omitempty"`
+
+	// Time The time it gave last
+	Time *time.Time `json:"time,omitempty"`
+
+	// Working It gives the time
+	Working bool `json:"working"`
+}
+
+// TimeSource defines model for TimeSource.
+type TimeSource struct {
+	// Address Server and pool - name or address
+	Address *string `json:"address,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Device Gps, pulse and clock - the device, such as /dev/ttyUSB0, /dev/ttyACM0, /dev/pps0 or /dev/ptp0. The command show time devices lists them
+	Device *string `json:"device,omitempty"`
+
+	// Disabled Do not use it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Key Server and pool - the number of the key that signs the answers
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Nts Server and pool - encrypt and check the answers (NTS). The server must offer it, and be named as in its certificate
+	Nts *bool `json:"nts,omitempty"`
+
+	// OffsetMs Gps and clock - milliseconds to add to the time of the device. For a receiver, how long after the second its message starts. A clock that counts without leap seconds (TAI) needs -37000
+	OffsetMs *int `json:"offsetMs,omitempty"`
+
+	// Prefer Use this source rather than others that are right too
+	Prefer *bool `json:"prefer,omitempty"`
+
+	// PulseDevice Gps - where the pulse of the receiver comes in if not on the same cable, such as /dev/pps0. A pulse on the cable is found by itself
+	PulseDevice *string `json:"pulseDevice,omitempty"`
+
+	// Type Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
+	// port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
+	// another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
+	// clock of the host for a virtual machine
+	Type TimeSourceType `json:"type"`
+}
+
+// TimeSourceType Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
+// port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
+// another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
+// clock of the host for a virtual machine
+type TimeSourceType string
+
+// TimeSourceStatus defines model for TimeSourceStatus.
+type TimeSourceStatus struct {
+	// Address Address of the server
+	Address *string `json:"address,omitempty"`
+
+	// Answered How many of the last 8 requests got an answer
+	Answered int `json:"answered"`
+
+	// Authenticated How the answers are checked
+	Authenticated *TimeSourceStatusAuthenticated `json:"authenticated,omitempty"`
+
+	// ErrorSeconds How far the measurement can be off
+	ErrorSeconds *float64 `json:"errorSeconds,omitempty"`
+
+	// LastSeconds Seconds since the last answer
+	LastSeconds *int64 `json:"lastSeconds,omitempty"`
+
+	// Name The server as configured
+	Name string `json:"name"`
+
+	// OffsetSeconds How far the clock of the firewall is ahead of this source
+	OffsetSeconds *float64 `json:"offsetSeconds,omitempty"`
+
+	// Pulse This is the pulse of the receiver
+	Pulse *bool `json:"pulse,omitempty"`
+
+	// State Followed is the main source, combined counts too, spare is right but not needed, wrong disagrees with the others, unsteady varies too much, unusable has not given enough good answers
+	State   TimeSourceStatusState `json:"state"`
+	Stratum *int                  `json:"stratum,omitempty"`
+}
+
+// TimeSourceStatusAuthenticated How the answers are checked
+type TimeSourceStatusAuthenticated string
+
+// TimeSourceStatusState Followed is the main source, combined counts too, spare is right but not needed, wrong disagrees with the others, unsteady varies too much, unusable has not given enough good answers
+type TimeSourceStatusState string
+
+// TimeStatus defines model for TimeStatus.
+type TimeStatus struct {
+	// AccuracySeconds The most that the clock can be wrong
+	AccuracySeconds *float64 `json:"accuracySeconds,omitempty"`
+
+	// Answers The time service runs
+	Answers bool `json:"answers"`
+
+	// Clients Devices that asked, the latest first. At most 200
+	Clients []TimeClient `json:"clients"`
+
+	// Dropped Requests that got no answer because the device asked too often
+	Dropped *int64 `json:"dropped,omitempty"`
+
+	// Encrypted Devices can ask with encryption
+	Encrypted *bool `json:"encrypted,omitempty"`
+
+	// Error Why the time service does not answer
+	Error *string `json:"error,omitempty"`
+
+	// OffsetSeconds How far the clock is ahead of the right time
+	OffsetSeconds *float64       `json:"offsetSeconds,omitempty"`
+	Receivers     []TimeReceiver `json:"receivers"`
+
+	// Requests Requests of devices since the time service started
+	Requests *int64 `json:"requests,omitempty"`
+
+	// Serving Devices may ask this firewall
+	Serving bool `json:"serving"`
+
+	// Source The source it follows
+	Source  *string            `json:"source,omitempty"`
+	Sources []TimeSourceStatus `json:"sources"`
+
+	// Stratum Steps from a reference clock. 1 when this firewall has one itself
+	Stratum *int `json:"stratum,omitempty"`
+
+	// Synchronized The clock follows a source
+	Synchronized bool `json:"synchronized"`
 }
 
 // Token defines model for Token.
@@ -9339,6 +9663,18 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
 	GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTimeStatus The clock, the sources it follows and the devices that ask for the time
+	//
+	// Corresponds with GET /status/time (the `GetTimeStatus` operationId).
+	GetTimeStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTimeDevices Devices of this machine that a time source can use
+	//
+	// A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+	//
+	// Corresponds with GET /status/time/devices (the `GetTimeDevices` operationId).
+	GetTimeDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTraffic Traffic of each inside device now
 	//
@@ -11716,6 +12052,38 @@ func (c *Client) GetTelemetryStatus(ctx context.Context, reqEditors ...RequestEd
 // Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
 func (c *Client) GetThreatStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetThreatStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTimeStatus The clock, the sources it follows and the devices that ask for the time
+//
+// Corresponds with GET /status/time (the `GetTimeStatus` operationId).
+func (c *Client) GetTimeStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTimeStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTimeDevices Devices of this machine that a time source can use
+//
+// A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+//
+// Corresponds with GET /status/time/devices (the `GetTimeDevices` operationId).
+func (c *Client) GetTimeDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTimeDevicesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -15887,6 +16255,60 @@ func NewGetThreatStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetTimeStatusRequest constructs an http.Request for the GetTimeStatus method
+func NewGetTimeStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/time"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTimeDevicesRequest constructs an http.Request for the GetTimeDevices method
+func NewGetTimeDevicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/time/devices"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTrafficRequest constructs an http.Request for the GetTraffic method
 func NewGetTrafficRequest(server string) (*http.Request, error) {
 	var err error
@@ -17955,6 +18377,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/threats (the `GetThreatStatus` operationId).
 	GetThreatStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetThreatStatusResponse, error)
+
+	// GetTimeStatusWithResponse The clock, the sources it follows and the devices that ask for the time
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/time (the `GetTimeStatus` operationId).
+	GetTimeStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTimeStatusResponse, error)
+
+	// GetTimeDevicesWithResponse Devices of this machine that a time source can use
+	//
+	// A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/time/devices (the `GetTimeDevices` operationId).
+	GetTimeDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTimeDevicesResponse, error)
 
 	// GetTrafficWithResponse Traffic of each inside device now
 	//
@@ -22970,6 +23408,102 @@ func (r GetThreatStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetTimeStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TimeStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTimeStatusResponse) GetJSON200() *TimeStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTimeStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTimeStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTimeStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTimeStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTimeStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTimeDevicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]TimeDevice
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTimeDevicesResponse) GetJSON200() *[]TimeDevice {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTimeDevicesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTimeDevicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTimeDevicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTimeDevicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTimeDevicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTrafficResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25933,6 +26467,34 @@ func (c *ClientWithResponses) GetThreatStatusWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseGetThreatStatusResponse(rsp)
+}
+
+// GetTimeStatusWithResponse The clock, the sources it follows and the devices that ask for the time
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/time (the `GetTimeStatus` operationId).
+func (c *ClientWithResponses) GetTimeStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTimeStatusResponse, error) {
+	rsp, err := c.GetTimeStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTimeStatusResponse(rsp)
+}
+
+// GetTimeDevicesWithResponse Devices of this machine that a time source can use
+//
+// A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/time/devices (the `GetTimeDevices` operationId).
+func (c *ClientWithResponses) GetTimeDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTimeDevicesResponse, error) {
+	rsp, err := c.GetTimeDevices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTimeDevicesResponse(rsp)
 }
 
 // GetTrafficWithResponse Traffic of each inside device now
@@ -29745,6 +30307,72 @@ func ParseGetThreatStatusResponse(rsp *http.Response) (*GetThreatStatusResponse,
 	return response, nil
 }
 
+// ParseGetTimeStatusResponse parses an HTTP response from a GetTimeStatusWithResponse call
+func ParseGetTimeStatusResponse(rsp *http.Response) (*GetTimeStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTimeStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TimeStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTimeDevicesResponse parses an HTTP response from a GetTimeDevicesWithResponse call
+func ParseGetTimeDevicesResponse(rsp *http.Response) (*GetTimeDevicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTimeDevicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []TimeDevice
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTrafficResponse parses an HTTP response from a GetTrafficWithResponse call
 func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30895,6 +31523,12 @@ type ServerInterface interface {
 	// GetThreatStatus What threat blocking stopped
 	// (GET /status/threats)
 	GetThreatStatus(w http.ResponseWriter, r *http.Request)
+	// GetTimeStatus The clock, the sources it follows and the devices that ask for the time
+	// (GET /status/time)
+	GetTimeStatus(w http.ResponseWriter, r *http.Request)
+	// GetTimeDevices Devices of this machine that a time source can use
+	// (GET /status/time/devices)
+	GetTimeDevices(w http.ResponseWriter, r *http.Request)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
@@ -32949,6 +33583,34 @@ func (siw *ServerInterfaceWrapper) GetThreatStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetTimeStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetTimeStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTimeStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTimeDevices operation middleware
+func (siw *ServerInterfaceWrapper) GetTimeDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTimeDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTraffic operation middleware
 func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Request) {
 
@@ -33667,6 +34329,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/mobile", wrapper.GetMobileStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ups", wrapper.GetUpsStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time", wrapper.GetTimeStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time/devices", wrapper.GetTimeDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/lldp", wrapper.GetLinkNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/central", wrapper.GetCentralStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/invitations", wrapper.InviteFirewall)
@@ -37591,6 +38255,82 @@ func (response GetThreatStatusdefaultJSONResponse) VisitGetThreatStatusResponse(
 	return err
 }
 
+type GetTimeStatusRequestObject struct {
+}
+
+type GetTimeStatusResponseObject interface {
+	VisitGetTimeStatusResponse(w http.ResponseWriter) error
+}
+
+type GetTimeStatus200JSONResponse TimeStatus
+
+func (response GetTimeStatus200JSONResponse) VisitGetTimeStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimeStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTimeStatusdefaultJSONResponse) VisitGetTimeStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimeDevicesRequestObject struct {
+}
+
+type GetTimeDevicesResponseObject interface {
+	VisitGetTimeDevicesResponse(w http.ResponseWriter) error
+}
+
+type GetTimeDevices200JSONResponse []TimeDevice
+
+func (response GetTimeDevices200JSONResponse) VisitGetTimeDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimeDevicesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTimeDevicesdefaultJSONResponse) VisitGetTimeDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTrafficRequestObject struct {
 }
 
@@ -38917,6 +39657,12 @@ type StrictServerInterface interface {
 	// GetThreatStatus What threat blocking stopped
 	// (GET /status/threats)
 	GetThreatStatus(ctx context.Context, request GetThreatStatusRequestObject) (GetThreatStatusResponseObject, error)
+	// GetTimeStatus The clock, the sources it follows and the devices that ask for the time
+	// (GET /status/time)
+	GetTimeStatus(ctx context.Context, request GetTimeStatusRequestObject) (GetTimeStatusResponseObject, error)
+	// GetTimeDevices Devices of this machine that a time source can use
+	// (GET /status/time/devices)
+	GetTimeDevices(ctx context.Context, request GetTimeDevicesRequestObject) (GetTimeDevicesResponseObject, error)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
@@ -41672,6 +42418,54 @@ func (sh *strictHandler) GetThreatStatus(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetThreatStatusResponseObject); ok {
 		if err := validResponse.VisitGetThreatStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTimeStatus operation middleware
+func (sh *strictHandler) GetTimeStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetTimeStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTimeStatus(ctx, request.(GetTimeStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTimeStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTimeStatusResponseObject); ok {
+		if err := validResponse.VisitGetTimeStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTimeDevices operation middleware
+func (sh *strictHandler) GetTimeDevices(w http.ResponseWriter, r *http.Request) {
+	var request GetTimeDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTimeDevices(ctx, request.(GetTimeDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTimeDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTimeDevicesResponseObject); ok {
+		if err := validResponse.VisitGetTimeDevicesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -841,6 +841,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The clock, the sources it follows and the devices that ask for the time */
+        get: operations["getTimeStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/time/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices of this machine that a time source can use
+         * @description A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+         */
+        get: operations["getTimeDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/lldp": {
         parameters: {
             query?: never;
@@ -3337,6 +3374,10 @@ export interface components {
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
             ntp: components["schemas"]["Ntp"];
+            /** @description Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers */
+            timeSources?: components["schemas"]["TimeSource"][];
+            /** @description Keys that this firewall shares with other time servers and with devices that ask it for the time */
+            timeKeys?: components["schemas"]["TimeKey"][];
             /** @description Pass DHCP requests of an interface on to a server elsewhere */
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
             /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
@@ -5163,8 +5204,179 @@ export interface components {
         };
         /** @description Time service. Zones with ntp access can use this firewall as their time server */
         Ntp: {
-            /** @description Time servers this firewall follows */
+            /** @description Time servers this firewall follows. Those that need a key, encryption or other settings are time sources */
             servers: string[];
+            /** @description Also give devices the time when the firewall has not found it from any source since it started. Then they at least agree with each other. Without this they get no answer they accept */
+            keepServing?: boolean;
+            /** @description Also answer devices in zones with ntp access that ask another time server. Encrypted requests to other servers then fail */
+            intercept?: boolean;
+            /** @description Certificate for devices that ask with encryption (NTS). They need a name from it and TCP port 4460, which zones with ntp access reach. Empty turns it off */
+            certificate?: string;
+        };
+        TimeSource: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
+             *     port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
+             *     another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
+             *     clock of the host for a virtual machine
+             * @default server
+             * @enum {string}
+             */
+            type: "server" | "pool" | "gps" | "pulse" | "clock";
+            /** @description Server and pool - name or address */
+            address?: string;
+            /** @description Server and pool - encrypt and check the answers (NTS). The server must offer it, and be named as in its certificate */
+            nts?: boolean;
+            /** @description Server and pool - the number of the key that signs the answers */
+            key?: string;
+            /** @description Gps, pulse and clock - the device, such as /dev/ttyUSB0, /dev/ttyACM0, /dev/pps0 or /dev/ptp0. The command show time devices lists them */
+            device?: string;
+            /** @description Gps - where the pulse of the receiver comes in if not on the same cable, such as /dev/pps0. A pulse on the cable is found by itself */
+            pulseDevice?: string;
+            /** @description Gps and clock - milliseconds to add to the time of the device. For a receiver, how long after the second its message starts. A clock that counts without leap seconds (TAI) needs -37000 */
+            offsetMs?: number;
+            /** @description Use this source rather than others that are right too */
+            prefer?: boolean;
+            /** @description Do not use it */
+            disabled?: boolean;
+        };
+        TimeKey: {
+            /** @description Number of the key, from 1 to 65535. Both sides use the same */
+            id: string;
+            /**
+             * @description How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
+             * @default sha256
+             * @enum {string}
+             */
+            type: "sha256" | "sha1" | "md5";
+            /**
+             * Format: password
+             * @description The secret both sides know. Start it with HEX: for bytes in hexadecimal
+             */
+            secret?: string;
+        };
+        TimeStatus: {
+            /** @description The time service runs */
+            answers: boolean;
+            /** @description The clock follows a source */
+            synchronized: boolean;
+            /** @description The source it follows */
+            source?: string;
+            /** @description Steps from a reference clock. 1 when this firewall has one itself */
+            stratum?: number;
+            /**
+             * Format: double
+             * @description How far the clock is ahead of the right time
+             */
+            offsetSeconds?: number;
+            /**
+             * Format: double
+             * @description The most that the clock can be wrong
+             */
+            accuracySeconds?: number;
+            /** @description Devices may ask this firewall */
+            serving: boolean;
+            /** @description Devices can ask with encryption */
+            encrypted?: boolean;
+            /**
+             * Format: int64
+             * @description Requests of devices since the time service started
+             */
+            requests?: number;
+            /**
+             * Format: int64
+             * @description Requests that got no answer because the device asked too often
+             */
+            dropped?: number;
+            /** @description Why the time service does not answer */
+            error?: string;
+            sources: components["schemas"]["TimeSourceStatus"][];
+            receivers: components["schemas"]["TimeReceiver"][];
+            /** @description Devices that asked, the latest first. At most 200 */
+            clients: components["schemas"]["TimeClient"][];
+        };
+        TimeSourceStatus: {
+            /** @description The server as configured */
+            name: string;
+            /** @description Address of the server */
+            address?: string;
+            /** @description This is the pulse of the receiver */
+            pulse?: boolean;
+            /**
+             * @description Followed is the main source, combined counts too, spare is right but not needed, wrong disagrees with the others, unsteady varies too much, unusable has not given enough good answers
+             * @enum {string}
+             */
+            state: "followed" | "combined" | "spare" | "wrong" | "unsteady" | "unusable";
+            stratum?: number;
+            /** @description How many of the last 8 requests got an answer */
+            answered: number;
+            /**
+             * Format: double
+             * @description How far the clock of the firewall is ahead of this source
+             */
+            offsetSeconds?: number;
+            /**
+             * Format: double
+             * @description How far the measurement can be off
+             */
+            errorSeconds?: number;
+            /**
+             * Format: int64
+             * @description Seconds since the last answer
+             */
+            lastSeconds?: number;
+            /**
+             * @description How the answers are checked
+             * @enum {string}
+             */
+            authenticated?: "nts" | "key";
+        };
+        TimeReceiver: {
+            /** @description The time source */
+            name: string;
+            device: string;
+            /** @description The device is there */
+            connected: boolean;
+            /** @description It gives the time */
+            working: boolean;
+            /** @description Satellites in use */
+            satellites?: number;
+            /** @description Satellites in view */
+            inView?: number;
+            /** @description It marks the start of each second */
+            pulse?: boolean;
+            /**
+             * Format: date-time
+             * @description The time it gave last
+             */
+            time?: string;
+            /** @description Why it does not work */
+            error?: string;
+        };
+        TimeClient: {
+            address: string;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            dropped: number;
+            /**
+             * Format: int64
+             * @description Seconds since the last request
+             */
+            lastSeconds?: number;
+        };
+        TimeDevice: {
+            path: string;
+            /**
+             * @description The type of time source it can be
+             * @enum {string}
+             */
+            kind: "gps" | "pulse" | "clock";
+            /** @description What it is */
+            label: string;
         };
         Shaping: {
             /** @description Interface of the internet connection */
@@ -5386,7 +5598,7 @@ export interface components {
              *     a configuration that could not be applied, service is a service that stopped, commit is a new
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-             *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
+             *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
              *     threat is a device inside that tries to reach a dangerous address,
              *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
              *     module is an optional feature that stops working, container is one of your containers that does,
@@ -5396,7 +5608,7 @@ export interface components {
              *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
              *     a server behind the SSH bastion with another key
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -7277,6 +7489,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTimeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTimeDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Devices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeDevice"][];
                 };
             };
             default: components["responses"]["Error"];

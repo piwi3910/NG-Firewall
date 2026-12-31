@@ -415,6 +415,11 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				line("Firewall", "shutting down")
 			}
 		})
+	case "time":
+		if arg(ws, 1) == "devices" {
+			return c.showTimeDevices(ctx)
+		}
+		return c.showTime(ctx)
 	case "sdwan":
 		return c.showSdwan(ctx)
 	case "telemetry":

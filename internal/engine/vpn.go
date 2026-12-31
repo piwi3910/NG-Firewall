@@ -3,8 +3,10 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/netip"
+	"os"
 	"slices"
 	"strings"
 
@@ -59,6 +61,21 @@ func (e *Engine) addRadiusCertificate(c model.Config, r *render.Rendered) {
 	}
 	r.Files[render.RadiusCert] = render.File{Content: string(cert) + string(ca), Mode: 0o600}
 	r.Files[render.RadiusKey] = render.File{Content: string(key), Mode: 0o600}
+}
+
+// addTimeCertificate adds the certificate for encrypted requests for the time.
+// The time service cannot read the place where certificates are kept.
+func (e *Engine) addTimeCertificate(c model.Config, r *render.Rendered) {
+	for _, x := range model.Items(c.Certificates) {
+		if x.Name != model.Str(c.Ntp.Certificate) {
+			continue
+		}
+		b, err := os.ReadFile(e.path("certificates/" + model.CertificateID(c, x) + ".pem"))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Error("the time service has no certificate", "error", err)
+		}
+		render.TimeEncrypted(r, c, b)
+	}
 }
 
 // VPNCertificate is what IPsec clients must trust.
