@@ -1712,6 +1712,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/internet-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Speed, delay and outages of the internet lines */
+        get: operations["getInternetLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/speed-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether a speed test runs now, and how far it is */
+        get: operations["getSpeedTest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/speed-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the speed of an internet line
+         * @description It fills the line for about 20 seconds. The result appears in the list of tests.
+         */
+        post: operations["startSpeedTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/address-plan": {
         parameters: {
             query?: never;
@@ -4317,6 +4371,8 @@ export interface components {
             notificationRules?: components["schemas"]["NotificationRule"][];
             /** @description Places outside the firewall that get a copy of the configuration after each change */
             backups?: components["schemas"]["BackupPlace"][];
+            /** @description Internet connections whose speed, delay and outages are measured and remembered */
+            internetLines?: components["schemas"]["InternetLine"][];
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
@@ -6557,10 +6613,10 @@ export interface components {
          *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
          *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
          *     could not be stored elsewhere, device is one that was never seen before, if device
-         *     detection reports them
+         *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
@@ -6728,6 +6784,129 @@ export interface components {
             places: components["schemas"]["BackupPlaceStatus"][];
             /** @description Key with which the firewall signs in to sftp servers without a password */
             publicKey: string;
+        };
+        InternetLine: {
+            /** @description Interface of the internet connection */
+            interface: string;
+            /** @description Speed for receiving that the provider promises in Mbit/s */
+            downloadMbit?: number;
+            /** @description Speed for sending that the provider promises in Mbit/s */
+            uploadMbit?: number;
+            /** @description Tell when two tests in a row are slower than this part of the promised speed. Empty means 70 */
+            alertBelowPercent?: number;
+            /**
+             * @description How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
+             * @default daily
+             * @enum {string}
+             */
+            test: "never" | "daily" | "six-hourly" | "hourly";
+            /** @description Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls */
+            time?: string;
+            /** @description Address of your own LibreSpeed server to test with. Empty means Cloudflare */
+            server?: string;
+            /** @description Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer */
+            ping?: string;
+            /** @description Measure nothing on this line */
+            disabled?: boolean;
+        };
+        SpeedTest: {
+            interface: string;
+            /** Format: date-time */
+            time: string;
+            /**
+             * Format: double
+             * @description 0 if it was not measured
+             */
+            downloadMbit: number;
+            /**
+             * Format: double
+             * @description 0 if it was not measured
+             */
+            uploadMbit: number;
+            /**
+             * Format: double
+             * @description Delay to the server while the test did nothing yet
+             */
+            milliseconds: number;
+            /**
+             * Format: double
+             * @description How much the delay changes from one packet to the next in ms
+             */
+            jitter?: number;
+            /**
+             * Format: double
+             * @description Delay while receiving at full speed
+             */
+            downloadMilliseconds?: number;
+            /**
+             * Format: double
+             * @description Delay while sending at full speed
+             */
+            uploadMilliseconds?: number;
+            /** @description Traffic that the test caused */
+            megabytes?: number;
+            server: string;
+            /** @description Nobody asked for it */
+            scheduled: boolean;
+            /** @description Traffic shaping was on, so the result is not higher than its limits */
+            shaped: boolean;
+            /** @description Others used much of the line at the same time */
+            busy: boolean;
+            /** @description Why it was not completed */
+            error?: string;
+        };
+        SpeedTestProgress: {
+            running: boolean;
+            interface?: string;
+            /** @enum {string} */
+            step?: "delay" | "download" | "upload";
+            /**
+             * Format: double
+             * @description Speed at the moment
+             */
+            mbit?: number;
+        };
+        LineOutage: {
+            interface: string;
+            /** Format: date-time */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Missing while it lasts
+             */
+            end?: string;
+        };
+        LineStatus: {
+            interface: string;
+            /** @description False until the first answer or outage */
+            measured: boolean;
+            up: boolean;
+            /**
+             * Format: double
+             * @description Delay in the last hour
+             */
+            milliseconds?: number;
+            /**
+             * Format: double
+             * @description Packets without an answer in the last hour
+             */
+            lossPercent?: number;
+            /**
+             * Format: double
+             * @description Part of the last 30 days, or since measuring began, that the line worked. Time when the firewall was off does not count
+             */
+            availablePercent?: number;
+            /** @description Outages in the last 30 days */
+            outages: number;
+            /** Format: date-time */
+            nextTest?: string;
+        };
+        LinesStatus: {
+            lines: components["schemas"]["LineStatus"][];
+            /** @description Newest first */
+            outages: components["schemas"]["LineOutage"][];
+            /** @description Newest first */
+            tests: components["schemas"]["SpeedTest"][];
         };
         /**
          * @description Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
@@ -9819,6 +9998,73 @@ export interface operations {
         responses: {
             /** @description Forgotten */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInternetLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinesStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSpeedTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedTestProgress"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startSpeedTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    interface: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

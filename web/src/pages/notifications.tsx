@@ -17,6 +17,7 @@ const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 const kinds: Option[] = Object.entries({
   link: "an interface goes down or comes back",
   sdwan: "an internet line or site goes down or comes back",
+  line: "an internet line does not work or is slow",
   mobile: "the mobile connection takes over",
   monitor: "a monitor goes down or comes back",
   "sign-in": "repeated failed sign-ins",

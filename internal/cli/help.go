@@ -62,6 +62,7 @@ var operational = []command{
 		{word: "report", help: "Websites, apps, devices and more on record, or suggestions for policies", next: reportCommands()},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events, and who was told"),
+		leaf("internet-lines", "Speed, delay and outages of the internet connections"),
 		leaf("backups", "Copies of the configuration elsewhere"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
@@ -141,6 +142,12 @@ var operational = []command{
 				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
 			}
 			return []Option{{"trust-new-key", "Forget the key of its server first"}}
+		}},
+		{word: "speed", help: "Test the speed of an internet connection. Fills it for about 20 seconds", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
+			}
+			return nil
 		}},
 	}},
 	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},

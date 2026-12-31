@@ -43,6 +43,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/history"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/linetest"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -260,6 +261,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Alerts().Device = s.DeviceName
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
 	s.Offsite.Leads = clu.Leads
+	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
+	s.Lines.Active = clu.Active
 	decisions.App = names.Name
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
@@ -365,6 +368,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go mods.Run(ctx)
 	go filter.Run(ctx)
 	go s.Offsite.Run(ctx)
+	go s.Lines.Run(ctx)
 	go guest.Run(ctx)
 	go isolated.Run(ctx)
 	go trap.Run(ctx)

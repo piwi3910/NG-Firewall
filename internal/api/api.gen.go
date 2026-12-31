@@ -200,6 +200,7 @@ const (
 	AlertKindDevice              AlertKind = "device"
 	AlertKindFault               AlertKind = "fault"
 	AlertKindFirewall            AlertKind = "firewall"
+	AlertKindLine                AlertKind = "line"
 	AlertKindLink                AlertKind = "link"
 	AlertKindMobile              AlertKind = "mobile"
 	AlertKindModule              AlertKind = "module"
@@ -243,6 +244,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindFault:
 		return true
 	case AlertKindFirewall:
+		return true
+	case AlertKindLine:
 		return true
 	case AlertKindLink:
 		return true
@@ -2218,6 +2221,30 @@ func (e InterfaceType) Valid() bool {
 	}
 }
 
+// Defines values for InternetLineTest.
+const (
+	InternetLineTestDaily     InternetLineTest = "daily"
+	InternetLineTestHourly    InternetLineTest = "hourly"
+	InternetLineTestNever     InternetLineTest = "never"
+	InternetLineTestSixHourly InternetLineTest = "six-hourly"
+)
+
+// Valid indicates whether the value is a known member of the InternetLineTest enum.
+func (e InternetLineTest) Valid() bool {
+	switch e {
+	case InternetLineTestDaily:
+		return true
+	case InternetLineTestHourly:
+		return true
+	case InternetLineTestNever:
+		return true
+	case InternetLineTestSixHourly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IpsBlockSeverity.
 const (
 	IpsBlockSeverityCritical      IpsBlockSeverity = "critical"
@@ -3373,6 +3400,27 @@ func (e SharedConfigOnConflict) Valid() bool {
 	}
 }
 
+// Defines values for SpeedTestProgressStep.
+const (
+	SpeedTestProgressStepDelay    SpeedTestProgressStep = "delay"
+	SpeedTestProgressStepDownload SpeedTestProgressStep = "download"
+	SpeedTestProgressStepUpload   SpeedTestProgressStep = "upload"
+)
+
+// Valid indicates whether the value is a known member of the SpeedTestProgressStep enum.
+func (e SpeedTestProgressStep) Valid() bool {
+	switch e {
+	case SpeedTestProgressStepDelay:
+		return true
+	case SpeedTestProgressStepDownload:
+		return true
+	case SpeedTestProgressStepUpload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SshSessionKind.
 const (
 	SshSessionKindCommand SshSessionKind = "command"
@@ -4373,7 +4421,7 @@ type AlertEventImportance string
 // central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
 // a server behind the SSH bastion with another key, backup is a copy of the configuration that
 // could not be stored elsewhere, device is one that was never seen before, if device
-// detection reports them
+// detection reports them, line is an internet line that does not work or is slower than promised
 type AlertKind string
 
 // AlertTarget defines model for AlertTarget.
@@ -5268,6 +5316,9 @@ type Config struct {
 
 	// Interfaces Network ports
 	Interfaces []Interface `json:"interfaces"`
+
+	// InternetLines Internet connections whose speed, delay and outages are measured and remembered
+	InternetLines *[]InternetLine `json:"internetLines,omitempty"`
 
 	// Ips Intrusion prevention. Policies choose which traffic it looks at
 	Ips *Ips `json:"ips,omitempty"`
@@ -6861,6 +6912,39 @@ type InterfaceStatus struct {
 	Up bool `json:"up"`
 }
 
+// InternetLine defines model for InternetLine.
+type InternetLine struct {
+	// AlertBelowPercent Tell when two tests in a row are slower than this part of the promised speed. Empty means 70
+	AlertBelowPercent *int `json:"alertBelowPercent,omitempty"`
+
+	// Disabled Measure nothing on this line
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// DownloadMbit Speed for receiving that the provider promises in Mbit/s
+	DownloadMbit *int `json:"downloadMbit,omitempty"`
+
+	// Interface Interface of the internet connection
+	Interface string `json:"interface"`
+
+	// Ping Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer
+	Ping *string `json:"ping,omitempty"`
+
+	// Server Address of your own LibreSpeed server to test with. Empty means Cloudflare
+	Server *string `json:"server,omitempty"`
+
+	// Test How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
+	Test *InternetLineTest `json:"test,omitempty"`
+
+	// Time Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls
+	Time *string `json:"time,omitempty"`
+
+	// UploadMbit Speed for sending that the provider promises in Mbit/s
+	UploadMbit *int `json:"uploadMbit,omitempty"`
+}
+
+// InternetLineTest How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
+type InternetLineTest string
+
 // Ips Intrusion prevention. Policies choose which traffic it looks at
 type Ips struct {
 	// BlockSeverity Policies that block stop traffic for signatures of this severity and higher. Others only raise an alert. Empty means major
@@ -7086,6 +7170,46 @@ type Lease struct {
 
 	// Mac Empty for an IPv6 address
 	Mac string `json:"mac"`
+}
+
+// LineOutage defines model for LineOutage.
+type LineOutage struct {
+	// End Missing while it lasts
+	End       *time.Time `json:"end,omitempty"`
+	Interface string     `json:"interface"`
+	Start     time.Time  `json:"start"`
+}
+
+// LineStatus defines model for LineStatus.
+type LineStatus struct {
+	// AvailablePercent Part of the last 30 days, or since measuring began, that the line worked. Time when the firewall was off does not count
+	AvailablePercent *float64 `json:"availablePercent,omitempty"`
+	Interface        string   `json:"interface"`
+
+	// LossPercent Packets without an answer in the last hour
+	LossPercent *float64 `json:"lossPercent,omitempty"`
+
+	// Measured False until the first answer or outage
+	Measured bool `json:"measured"`
+
+	// Milliseconds Delay in the last hour
+	Milliseconds *float64   `json:"milliseconds,omitempty"`
+	NextTest     *time.Time `json:"nextTest,omitempty"`
+
+	// Outages Outages in the last 30 days
+	Outages int  `json:"outages"`
+	Up      bool `json:"up"`
+}
+
+// LinesStatus defines model for LinesStatus.
+type LinesStatus struct {
+	Lines []LineStatus `json:"lines"`
+
+	// Outages Newest first
+	Outages []LineOutage `json:"outages"`
+
+	// Tests Newest first
+	Tests []SpeedTest `json:"tests"`
 }
 
 // LinkNeighbor defines model for LinkNeighbor.
@@ -9045,6 +9169,58 @@ type SourceNat struct {
 	To string `json:"to"`
 }
 
+// SpeedTest defines model for SpeedTest.
+type SpeedTest struct {
+	// Busy Others used much of the line at the same time
+	Busy bool `json:"busy"`
+
+	// DownloadMbit 0 if it was not measured
+	DownloadMbit float64 `json:"downloadMbit"`
+
+	// DownloadMilliseconds Delay while receiving at full speed
+	DownloadMilliseconds *float64 `json:"downloadMilliseconds,omitempty"`
+
+	// Error Why it was not completed
+	Error     *string `json:"error,omitempty"`
+	Interface string  `json:"interface"`
+
+	// Jitter How much the delay changes from one packet to the next in ms
+	Jitter *float64 `json:"jitter,omitempty"`
+
+	// Megabytes Traffic that the test caused
+	Megabytes *int `json:"megabytes,omitempty"`
+
+	// Milliseconds Delay to the server while the test did nothing yet
+	Milliseconds float64 `json:"milliseconds"`
+
+	// Scheduled Nobody asked for it
+	Scheduled bool   `json:"scheduled"`
+	Server    string `json:"server"`
+
+	// Shaped Traffic shaping was on, so the result is not higher than its limits
+	Shaped bool      `json:"shaped"`
+	Time   time.Time `json:"time"`
+
+	// UploadMbit 0 if it was not measured
+	UploadMbit float64 `json:"uploadMbit"`
+
+	// UploadMilliseconds Delay while sending at full speed
+	UploadMilliseconds *float64 `json:"uploadMilliseconds,omitempty"`
+}
+
+// SpeedTestProgress defines model for SpeedTestProgress.
+type SpeedTestProgress struct {
+	Interface *string `json:"interface,omitempty"`
+
+	// Mbit Speed at the moment
+	Mbit    *float64               `json:"mbit,omitempty"`
+	Running bool                   `json:"running"`
+	Step    *SpeedTestProgressStep `json:"step,omitempty"`
+}
+
+// SpeedTestProgressStep defines model for SpeedTestProgress.Step.
+type SpeedTestProgressStep string
+
 // SshHostKey defines model for SshHostKey.
 type SshHostKey struct {
 	Address     string `json:"address"`
@@ -10590,6 +10766,11 @@ type CapturePacketsParamsFormat string
 // CapturePacketsParamsProtocol defines parameters for CapturePackets.
 type CapturePacketsParamsProtocol string
 
+// StartSpeedTestJSONBody defines body for StartSpeedTest for application/json ContentType.
+type StartSpeedTestJSONBody struct {
+	Interface string `json:"interface"`
+}
+
 // FindTelegramChatsJSONBody defines body for FindTelegramChats for application/json ContentType.
 type FindTelegramChatsJSONBody struct {
 	// Name Name of an alert in the draft that has the token
@@ -10713,6 +10894,9 @@ type FindFreeAddressJSONRequestBody = FreeAddressRequest
 
 // TestPolicyJSONRequestBody defines body for TestPolicy for application/json ContentType.
 type TestPolicyJSONRequestBody = PolicyTest
+
+// StartSpeedTestJSONRequestBody defines body for StartSpeedTest for application/json ContentType.
+type StartSpeedTestJSONRequestBody StartSpeedTestJSONBody
 
 // FindTelegramChatsJSONRequestBody defines body for FindTelegramChats for application/json ContentType.
 type FindTelegramChatsJSONRequestBody FindTelegramChatsJSONBody
@@ -11755,6 +11939,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/interfaces (the `GetInterfaceStatus` operationId).
 	GetInterfaceStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetInternetLines Speed, delay and outages of the internet lines
+	//
+	// Corresponds with GET /status/internet-lines (the `GetInternetLines` operationId).
+	GetInternetLines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetIpsStatus Engines and signatures of intrusion prevention
 	//
 	// Corresponds with GET /status/ips (the `GetIpsStatus` operationId).
@@ -11849,6 +12038,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
 	GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSpeedTest Whether a speed test runs now, and how far it is
+	//
+	// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
+	GetSpeedTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
@@ -12023,6 +12217,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /tools/report-test (the `SendReport` operationId).
 	SendReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSpeedTestWithBody Test the speed of an internet line
+	//
+	// It fills the line for about 20 seconds. The result appears in the list of tests.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+	StartSpeedTestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSpeedTest Test the speed of an internet line
+	//
+	// It fills the line for about 20 seconds. The result appears in the list of tests.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+	StartSpeedTest(ctx context.Context, body StartSpeedTestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FindTelegramChatsWithBody Chats that wrote to a Telegram bot lately
 	//
@@ -14491,6 +14703,21 @@ func (c *Client) GetInterfaceStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetInternetLines Speed, delay and outages of the internet lines
+//
+// Corresponds with GET /status/internet-lines (the `GetInternetLines` operationId).
+func (c *Client) GetInternetLines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInternetLinesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetIpsStatus Engines and signatures of intrusion prevention
 //
 // Corresponds with GET /status/ips (the `GetIpsStatus` operationId).
@@ -14746,6 +14973,21 @@ func (c *Client) GetRoutingNeighbors(ctx context.Context, reqEditors ...RequestE
 // Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
 func (c *Client) GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSdwanStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSpeedTest Whether a speed test runs now, and how far it is
+//
+// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
+func (c *Client) GetSpeedTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSpeedTestRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -15160,6 +15402,44 @@ func (c *Client) TestPolicy(ctx context.Context, body TestPolicyJSONRequestBody,
 // Corresponds with POST /tools/report-test (the `SendReport` operationId).
 func (c *Client) SendReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSendReportRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSpeedTestWithBody Test the speed of an internet line
+//
+// It fills the line for about 20 seconds. The result appears in the list of tests.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+func (c *Client) StartSpeedTestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSpeedTestRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSpeedTest Test the speed of an internet line
+//
+// It fills the line for about 20 seconds. The result appears in the list of tests.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+func (c *Client) StartSpeedTest(ctx context.Context, body StartSpeedTestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSpeedTestRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -19493,6 +19773,33 @@ func NewGetInterfaceStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetInternetLinesRequest constructs an http.Request for the GetInternetLines method
+func NewGetInternetLinesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/internet-lines"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetIpsStatusRequest constructs an http.Request for the GetIpsStatus method
 func NewGetIpsStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -19967,6 +20274,33 @@ func NewGetSdwanStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/sdwan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSpeedTestRequest constructs an http.Request for the GetSpeedTest method
+func NewGetSpeedTestRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/speed-test"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -20687,6 +21021,46 @@ func NewSendReportRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewStartSpeedTestRequest calls the generic StartSpeedTest builder with application/json body
+func NewStartSpeedTestRequest(server string, body StartSpeedTestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartSpeedTestRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartSpeedTestRequestWithBody constructs an http.Request for the StartSpeedTest method, with any body, and a specified content type
+func NewStartSpeedTestRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/speed-test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -22449,6 +22823,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/interfaces (the `GetInterfaceStatus` operationId).
 	GetInterfaceStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInterfaceStatusResponse, error)
 
+	// GetInternetLinesWithResponse Speed, delay and outages of the internet lines
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/internet-lines (the `GetInternetLines` operationId).
+	GetInternetLinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternetLinesResponse, error)
+
 	// GetIpsStatusWithResponse Engines and signatures of intrusion prevention
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -22573,6 +22954,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
 	GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error)
+
+	// GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
+	GetSpeedTestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpeedTestResponse, error)
 
 	// GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
@@ -22775,6 +23163,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /tools/report-test (the `SendReport` operationId).
 	SendReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SendReportResponse, error)
+
+	// StartSpeedTestWithBodyWithResponse Test the speed of an internet line
+	//
+	// It fills the line for about 20 seconds. The result appears in the list of tests.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+	StartSpeedTestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSpeedTestResponse, error)
+
+	// StartSpeedTestWithResponse Test the speed of an internet line
+	//
+	// It fills the line for about 20 seconds. The result appears in the list of tests.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+	StartSpeedTestWithResponse(ctx context.Context, body StartSpeedTestJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSpeedTestResponse, error)
 
 	// FindTelegramChatsWithBodyWithResponse Chats that wrote to a Telegram bot lately
 	//
@@ -27796,6 +28202,54 @@ func (r GetInterfaceStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetInternetLinesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LinesStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInternetLinesResponse) GetJSON200() *LinesStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInternetLinesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInternetLinesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInternetLinesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInternetLinesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInternetLinesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetIpsStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28551,6 +29005,54 @@ func (r GetSdwanStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSdwanStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSpeedTestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SpeedTestProgress
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSpeedTestResponse) GetJSON200() *SpeedTestProgress {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSpeedTestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSpeedTestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSpeedTestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSpeedTestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSpeedTestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29428,6 +29930,47 @@ func (r SendReportResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SendReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartSpeedTestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartSpeedTestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartSpeedTestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartSpeedTestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartSpeedTestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartSpeedTestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32081,6 +32624,19 @@ func (c *ClientWithResponses) GetInterfaceStatusWithResponse(ctx context.Context
 	return ParseGetInterfaceStatusResponse(rsp)
 }
 
+// GetInternetLinesWithResponse Speed, delay and outages of the internet lines
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/internet-lines (the `GetInternetLines` operationId).
+func (c *ClientWithResponses) GetInternetLinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternetLinesResponse, error) {
+	rsp, err := c.GetInternetLines(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInternetLinesResponse(rsp)
+}
+
 // GetIpsStatusWithResponse Engines and signatures of intrusion prevention
 //
 // Returns a wrapper object for the known response body format(s).
@@ -32306,6 +32862,19 @@ func (c *ClientWithResponses) GetSdwanStatusWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParseGetSdwanStatusResponse(rsp)
+}
+
+// GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
+func (c *ClientWithResponses) GetSpeedTestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpeedTestResponse, error) {
+	rsp, err := c.GetSpeedTest(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSpeedTestResponse(rsp)
 }
 
 // GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
@@ -32652,6 +33221,36 @@ func (c *ClientWithResponses) SendReportWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseSendReportResponse(rsp)
+}
+
+// StartSpeedTestWithBodyWithResponse Test the speed of an internet line
+//
+// It fills the line for about 20 seconds. The result appears in the list of tests.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+func (c *ClientWithResponses) StartSpeedTestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSpeedTestResponse, error) {
+	rsp, err := c.StartSpeedTestWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSpeedTestResponse(rsp)
+}
+
+// StartSpeedTestWithResponse Test the speed of an internet line
+//
+// It fills the line for about 20 seconds. The result appears in the list of tests.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/speed-test (the `StartSpeedTest` operationId).
+func (c *ClientWithResponses) StartSpeedTestWithResponse(ctx context.Context, body StartSpeedTestJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSpeedTestResponse, error) {
+	rsp, err := c.StartSpeedTest(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSpeedTestResponse(rsp)
 }
 
 // FindTelegramChatsWithBodyWithResponse Chats that wrote to a Telegram bot lately
@@ -36359,6 +36958,39 @@ func ParseGetInterfaceStatusResponse(rsp *http.Response) (*GetInterfaceStatusRes
 	return response, nil
 }
 
+// ParseGetInternetLinesResponse parses an HTTP response from a GetInternetLinesWithResponse call
+func ParseGetInternetLinesResponse(rsp *http.Response) (*GetInternetLinesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInternetLinesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LinesStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetIpsStatusResponse parses an HTTP response from a GetIpsStatusWithResponse call
 func ParseGetIpsStatusResponse(rsp *http.Response) (*GetIpsStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -36866,6 +37498,39 @@ func ParseGetSdwanStatusResponse(rsp *http.Response) (*GetSdwanStatusResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest SdwanStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSpeedTestResponse parses an HTTP response from a GetSpeedTestWithResponse call
+func ParseGetSpeedTestResponse(rsp *http.Response) (*GetSpeedTestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSpeedTestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SpeedTestProgress
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -37473,6 +38138,35 @@ func ParseSendReportResponse(rsp *http.Response) (*SendReportResponse, error) {
 
 	switch {
 	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartSpeedTestResponse parses an HTTP response from a StartSpeedTestWithResponse call
+func ParseStartSpeedTestResponse(rsp *http.Response) (*StartSpeedTestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartSpeedTestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
@@ -38331,6 +39025,9 @@ type ServerInterface interface {
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
+	// GetInternetLines Speed, delay and outages of the internet lines
+	// (GET /status/internet-lines)
+	GetInternetLines(w http.ResponseWriter, r *http.Request)
 	// GetIpsStatus Engines and signatures of intrusion prevention
 	// (GET /status/ips)
 	GetIpsStatus(w http.ResponseWriter, r *http.Request)
@@ -38379,6 +39076,9 @@ type ServerInterface interface {
 	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
 	// (GET /status/sdwan)
 	GetSdwanStatus(w http.ResponseWriter, r *http.Request)
+	// GetSpeedTest Whether a speed test runs now, and how far it is
+	// (GET /status/speed-test)
+	GetSpeedTest(w http.ResponseWriter, r *http.Request)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
@@ -38436,6 +39136,9 @@ type ServerInterface interface {
 	// SendReport Send the report by email now
 	// (POST /tools/report-test)
 	SendReport(w http.ResponseWriter, r *http.Request)
+	// StartSpeedTest Test the speed of an internet line
+	// (POST /tools/speed-test)
+	StartSpeedTest(w http.ResponseWriter, r *http.Request)
 	// FindTelegramChats Chats that wrote to a Telegram bot lately
 	// (POST /tools/telegram-chats)
 	FindTelegramChats(w http.ResponseWriter, r *http.Request)
@@ -40726,6 +41429,20 @@ func (siw *ServerInterfaceWrapper) GetInterfaceStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetInternetLines operation middleware
+func (siw *ServerInterfaceWrapper) GetInternetLines(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInternetLines(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetIpsStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetIpsStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -40985,6 +41702,20 @@ func (siw *ServerInterfaceWrapper) GetSdwanStatus(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSdwanStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSpeedTest operation middleware
+func (siw *ServerInterfaceWrapper) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpeedTest(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41379,6 +42110,20 @@ func (siw *ServerInterfaceWrapper) SendReport(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartSpeedTest operation middleware
+func (siw *ServerInterfaceWrapper) StartSpeedTest(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartSpeedTest(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41916,6 +42661,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/backups", wrapper.GetBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/backup-copy", wrapper.CopyBackup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tools/backup-key/{name}", wrapper.ForgetBackupKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/internet-lines", wrapper.GetInternetLines)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/speed-test", wrapper.GetSpeedTest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/speed-test", wrapper.StartSpeedTest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-plan", wrapper.GetAddressPlan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/free-address", wrapper.FindFreeAddress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
@@ -45922,6 +46670,44 @@ func (response GetInterfaceStatusdefaultJSONResponse) VisitGetInterfaceStatusRes
 	return err
 }
 
+type GetInternetLinesRequestObject struct {
+}
+
+type GetInternetLinesResponseObject interface {
+	VisitGetInternetLinesResponse(w http.ResponseWriter) error
+}
+
+type GetInternetLines200JSONResponse LinesStatus
+
+func (response GetInternetLines200JSONResponse) VisitGetInternetLinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInternetLinesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetInternetLinesdefaultJSONResponse) VisitGetInternetLinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetIpsStatusRequestObject struct {
 }
 
@@ -46516,6 +47302,44 @@ type GetSdwanStatusdefaultJSONResponse struct {
 }
 
 func (response GetSdwanStatusdefaultJSONResponse) VisitGetSdwanStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSpeedTestRequestObject struct {
+}
+
+type GetSpeedTestResponseObject interface {
+	VisitGetSpeedTestResponse(w http.ResponseWriter) error
+}
+
+type GetSpeedTest200JSONResponse SpeedTestProgress
+
+func (response GetSpeedTest200JSONResponse) VisitGetSpeedTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSpeedTestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSpeedTestdefaultJSONResponse) VisitGetSpeedTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -47239,6 +48063,39 @@ type SendReportdefaultJSONResponse struct {
 }
 
 func (response SendReportdefaultJSONResponse) VisitSendReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSpeedTestRequestObject struct {
+	Body *StartSpeedTestJSONRequestBody
+}
+
+type StartSpeedTestResponseObject interface {
+	VisitStartSpeedTestResponse(w http.ResponseWriter) error
+}
+
+type StartSpeedTest202Response struct {
+}
+
+func (response StartSpeedTest202Response) VisitStartSpeedTestResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type StartSpeedTestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartSpeedTestdefaultJSONResponse) VisitStartSpeedTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -48196,6 +49053,9 @@ type StrictServerInterface interface {
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
+	// GetInternetLines Speed, delay and outages of the internet lines
+	// (GET /status/internet-lines)
+	GetInternetLines(ctx context.Context, request GetInternetLinesRequestObject) (GetInternetLinesResponseObject, error)
 	// GetIpsStatus Engines and signatures of intrusion prevention
 	// (GET /status/ips)
 	GetIpsStatus(ctx context.Context, request GetIpsStatusRequestObject) (GetIpsStatusResponseObject, error)
@@ -48244,6 +49104,9 @@ type StrictServerInterface interface {
 	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
 	// (GET /status/sdwan)
 	GetSdwanStatus(ctx context.Context, request GetSdwanStatusRequestObject) (GetSdwanStatusResponseObject, error)
+	// GetSpeedTest Whether a speed test runs now, and how far it is
+	// (GET /status/speed-test)
+	GetSpeedTest(ctx context.Context, request GetSpeedTestRequestObject) (GetSpeedTestResponseObject, error)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
@@ -48301,6 +49164,9 @@ type StrictServerInterface interface {
 	// SendReport Send the report by email now
 	// (POST /tools/report-test)
 	SendReport(ctx context.Context, request SendReportRequestObject) (SendReportResponseObject, error)
+	// StartSpeedTest Test the speed of an internet line
+	// (POST /tools/speed-test)
+	StartSpeedTest(ctx context.Context, request StartSpeedTestRequestObject) (StartSpeedTestResponseObject, error)
 	// FindTelegramChats Chats that wrote to a Telegram bot lately
 	// (POST /tools/telegram-chats)
 	FindTelegramChats(ctx context.Context, request FindTelegramChatsRequestObject) (FindTelegramChatsResponseObject, error)
@@ -51152,6 +52018,30 @@ func (sh *strictHandler) GetInterfaceStatus(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetInternetLines operation middleware
+func (sh *strictHandler) GetInternetLines(w http.ResponseWriter, r *http.Request) {
+	var request GetInternetLinesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInternetLines(ctx, request.(GetInternetLinesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInternetLines")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInternetLinesResponseObject); ok {
+		if err := validResponse.VisitGetInternetLinesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetIpsStatus operation middleware
 func (sh *strictHandler) GetIpsStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetIpsStatusRequestObject
@@ -51540,6 +52430,30 @@ func (sh *strictHandler) GetSdwanStatus(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSdwanStatusResponseObject); ok {
 		if err := validResponse.VisitGetSdwanStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSpeedTest operation middleware
+func (sh *strictHandler) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
+	var request GetSpeedTestRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSpeedTest(ctx, request.(GetSpeedTestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSpeedTest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSpeedTestResponseObject); ok {
+		if err := validResponse.VisitGetSpeedTestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -52037,6 +52951,37 @@ func (sh *strictHandler) SendReport(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendReportResponseObject); ok {
 		if err := validResponse.VisitSendReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartSpeedTest operation middleware
+func (sh *strictHandler) StartSpeedTest(w http.ResponseWriter, r *http.Request) {
+	var request StartSpeedTestRequestObject
+
+	var body StartSpeedTestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartSpeedTest(ctx, request.(StartSpeedTestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartSpeedTest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartSpeedTestResponseObject); ok {
+		if err := validResponse.VisitStartSpeedTestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

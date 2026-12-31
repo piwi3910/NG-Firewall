@@ -1554,6 +1554,48 @@ paths:
       responses:
         '204': { description: Forgotten }
         default: { $ref: '#/components/responses/Error' }
+  /status/internet-lines:
+    get:
+      operationId: getInternetLines
+      tags: [status]
+      summary: Speed, delay and outages of the internet lines
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinesStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/speed-test:
+    get:
+      operationId: getSpeedTest
+      tags: [status]
+      summary: Whether a speed test runs now, and how far it is
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpeedTestProgress' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/speed-test:
+    post:
+      operationId: startSpeedTest
+      tags: [status]
+      summary: Test the speed of an internet line
+      description: It fills the line for about 20 seconds. The result appears in the list of tests.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interface]
+              properties:
+                interface: { type: string }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
   /status/address-plan:
     get:
       operationId: getAddressPlan
@@ -4097,6 +4139,13 @@ components:
           x-cli-key: name
           description: Places outside the firewall that get a copy of the configuration after each change
           items: { $ref: '#/components/schemas/BackupPlace' }
+        internetLines:
+          type: array
+          x-cli-name: internet-line
+          x-cli-key: interface
+          x-ref: [interfaces]
+          description: Internet connections whose speed, delay and outages are measured and remembered
+          items: { $ref: '#/components/schemas/InternetLine' }
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         decryption: { $ref: '#/components/schemas/Decryption' }
@@ -6405,7 +6454,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device]
+      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -6423,7 +6472,7 @@ components:
         central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
         a server behind the SSH bastion with another key, backup is a copy of the configuration that
         could not be stored elsewhere, device is one that was never seen before, if device
-        detection reports them
+        detection reports them, line is an internet line that does not work or is slower than promised
     AlertTarget:
       type: object
       required: [name, type]
@@ -6576,6 +6625,83 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BackupPlaceStatus' }
         publicKey: { type: string, description: Key with which the firewall signs in to sftp servers without a password }
+    InternetLine:
+      type: object
+      required: [interface]
+      properties:
+        interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
+        downloadMbit: { type: integer, x-cli-name: download, minimum: 1, maximum: 400000, description: Speed for receiving that the provider promises in Mbit/s }
+        uploadMbit: { type: integer, x-cli-name: upload, minimum: 1, maximum: 400000, description: Speed for sending that the provider promises in Mbit/s }
+        alertBelowPercent: { type: integer, x-cli-name: alert-below, minimum: 1, maximum: 100, description: Tell when two tests in a row are slower than this part of the promised speed. Empty means 70 }
+        test:
+          type: string
+          enum: [never, daily, six-hourly, hourly]
+          default: daily
+          description: How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
+        time: { type: string, description: 'Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls' }
+        server: { type: string, description: 'Address of your own LibreSpeed server to test with. Empty means Cloudflare' }
+        ping: { type: string, x-object: host, x-ref: [addresses], description: 'Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer' }
+        disabled: { type: boolean, description: Measure nothing on this line }
+    SpeedTest:
+      type: object
+      required: [interface, time, downloadMbit, uploadMbit, milliseconds, server, scheduled, shaped, busy]
+      properties:
+        interface: { type: string }
+        time: { type: string, format: date-time }
+        downloadMbit: { type: number, format: double, description: 0 if it was not measured }
+        uploadMbit: { type: number, format: double, description: 0 if it was not measured }
+        milliseconds: { type: number, format: double, description: Delay to the server while the test did nothing yet }
+        jitter: { type: number, format: double, description: How much the delay changes from one packet to the next in ms }
+        downloadMilliseconds: { type: number, format: double, description: Delay while receiving at full speed }
+        uploadMilliseconds: { type: number, format: double, description: Delay while sending at full speed }
+        megabytes: { type: integer, description: Traffic that the test caused }
+        server: { type: string }
+        scheduled: { type: boolean, description: Nobody asked for it }
+        shaped: { type: boolean, description: 'Traffic shaping was on, so the result is not higher than its limits' }
+        busy: { type: boolean, description: Others used much of the line at the same time }
+        error: { type: string, description: Why it was not completed }
+    SpeedTestProgress:
+      type: object
+      required: [running]
+      properties:
+        running: { type: boolean }
+        interface: { type: string }
+        step: { type: string, enum: [delay, download, upload] }
+        mbit: { type: number, format: double, description: Speed at the moment }
+    LineOutage:
+      type: object
+      required: [interface, start]
+      properties:
+        interface: { type: string }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time, description: Missing while it lasts }
+    LineStatus:
+      type: object
+      required: [interface, up, measured, outages]
+      properties:
+        interface: { type: string }
+        measured: { type: boolean, description: False until the first answer or outage }
+        up: { type: boolean }
+        milliseconds: { type: number, format: double, description: Delay in the last hour }
+        lossPercent: { type: number, format: double, description: Packets without an answer in the last hour }
+        availablePercent: { type: number, format: double, description: 'Part of the last 30 days, or since measuring began, that the line worked. Time when the firewall was off does not count' }
+        outages: { type: integer, description: Outages in the last 30 days }
+        nextTest: { type: string, format: date-time }
+    LinesStatus:
+      type: object
+      required: [lines, outages, tests]
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/LineStatus' }
+        outages:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/LineOutage' }
+        tests:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/SpeedTest' }
     ThreatBlocking:
       type: object
       x-cli-name: threat-blocking
