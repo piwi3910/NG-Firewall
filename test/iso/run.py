@@ -586,9 +586,9 @@ def scheduled_update(name, token):
         change(token, lambda c: c.update(updates={"url": "http://192.168.1.2:8098/versions.json"}))
         s = api("POST", "/updates/check", token=token)
         assert "online" not in s and "held" not in s and not s.get("checkError"), s
-        # The time is that of the firewall, which an earlier test moved to another zone.
         zone = zoneinfo.ZoneInfo(api("GET", "/config/running", token=token)["system"].get("timezone") or "UTC")
-        change(token, lambda c: c["updates"].update(channel="nightly", automatic="restart", installTime=datetime.datetime.now(zone).strftime("%H:%M")))
+        now = datetime.datetime.now(zone).strftime("%H:%M")
+        change(token, lambda c: c["updates"].update(channel="nightly", automatic="restart", installTime=now))
         token, s = installed(last, token)
     finally:
         server.kill()
