@@ -255,10 +255,13 @@ def modules(con, token):
         c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = None
         c["policies"][0].update(ips=None, decrypt=None)
         c["system"]["identifyApps"] = None
+    # One process of a container does not stop when asked.
+    code, out = con.run("systemd-run --collect --slice=kubepods.slice sh -c 'trap \"\" TERM; while :; do sleep 1; done # stubborn'")
+    assert code == 0, out
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.
-    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|postgres'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 60)
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|postgres|[s]tubborn'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
     assert took < 5, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")

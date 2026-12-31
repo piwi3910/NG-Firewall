@@ -1,6 +1,10 @@
 #!/bin/sh
 # Ends every container and what belongs to it. Data in volumes stays.
-systemctl stop kubepods.slice 2>/dev/null
+# One that ignores the request must not hold up the rest, so it has 30 seconds.
+if ! timeout 30 systemctl stop kubepods.slice 2>/dev/null; then
+	echo 1 2>/dev/null >/sys/fs/cgroup/kubepods.slice/cgroup.kill
+	timeout 20 systemctl stop kubepods.slice 2>/dev/null
+fi
 pkill -f '^/usr/lib/ngfw/platform/containerd-shim-runc-v2 '
 i=0
 while pgrep -f '^/usr/lib/ngfw/platform/containerd-shim-runc-v2 ' >/dev/null; do

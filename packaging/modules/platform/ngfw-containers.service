@@ -7,4 +7,6 @@ Before=ngfw-platform.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/true
+# More than the script needs, so it always gets to clean up.
+TimeoutStopSec=120
 ExecStop=/usr/lib/ngfw/platform/stop-containers
