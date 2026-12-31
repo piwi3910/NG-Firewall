@@ -194,6 +194,37 @@ func (c *CLI) showTraffic(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showUsage(ctx context.Context, back string) error {
+	if back == "" {
+		back = "hour"
+	}
+	k, err := conf.Pick(back, []string{"hour", "day", "week", "month"})
+	if err != nil {
+		return err
+	}
+	span := api.HistoryRange(k)
+	var u api.Usage
+	r, err := c.Client.GetUsage(ctx, &api.GetUsageParams{Range: &span})
+	if err := read(r, err, &u); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		for i, x := range []struct {
+			head string
+			list []api.UsageEntry
+		}{{"DEVICE", u.Devices}, {"APP", u.Apps}, {"DESTINATION", u.Destinations}} {
+			if i > 0 {
+				fmt.Fprintln(w)
+			}
+			fmt.Fprintf(w, "%s\tNAME\tRECEIVED\tSENT\n", x.head)
+			for _, e := range x.list {
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", e.Key, or(e.Name, "-"), size(e.ReceivedBytes), size(e.SentBytes))
+			}
+		}
+	})
+	return nil
+}
+
 func (c *CLI) showDynamicDNS(ctx context.Context) error {
 	var l []api.DynamicDnsStatus
 	r, err := c.Client.GetDynamicDns(ctx)

@@ -87,3 +87,27 @@ func (s *Server) StartSystem(ctx context.Context, r api.StartSystemRequestObject
 	}
 	return api.StartSystem202Response{}, nil
 }
+
+func (s *Server) GetDrives(context.Context, api.GetDrivesRequestObject) (api.GetDrivesResponseObject, error) {
+	st, err := s.Updates.Drives()
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDrives200JSONResponse(st), nil
+}
+
+func (s *Server) MirrorDrive(ctx context.Context, r api.MirrorDriveRequestObject) (api.MirrorDriveResponseObject, error) {
+	from(ctx).detail = r.Body.Drive
+	if err := s.Updates.MirrorDrive(r.Body.Drive); err != nil {
+		return nil, updateError(err)
+	}
+	return api.MirrorDrive202Response{}, nil
+}
+
+func (s *Server) RemoveDrive(ctx context.Context, r api.RemoveDriveRequestObject) (api.RemoveDriveResponseObject, error) {
+	from(ctx).detail = r.Body.Drive
+	if err := s.Updates.RemoveDrive(r.Body.Drive); err != nil {
+		return nil, updateError(err)
+	}
+	return api.RemoveDrive202Response{}, nil
+}

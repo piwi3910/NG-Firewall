@@ -19,6 +19,8 @@ const (
 	Command = "/usr/lib/ngfw/ngfw-update"
 	// jobFile tells the control service how far the work is.
 	jobFile = "/run/ngfw-update.json"
+	// drivesFile does the same for work on the drives.
+	drivesFile = "/run/ngfw-drives.json"
 	// configDir has a partition of its own. It also has the boot loader.
 	configDir = "/var/lib/ngfw"
 	grubDir   = configDir + "/boot/grub"
@@ -52,6 +54,10 @@ type Trial struct {
 	Before Before    `json:"before"`
 	// Problem is why the health check gave up.
 	Problem string `json:"problem,omitempty"`
+	// Mirror is set for the same system on mirrored drives. Without is a system
+	// that did not come along.
+	Mirror  bool   `json:"mirror,omitempty"`
+	Without string `json:"without,omitempty"`
 }
 
 // Last is how the latest change of the system ended.
@@ -61,6 +67,7 @@ type Last struct {
 	Undone  bool      `json:"undone"`
 	Reason  string    `json:"reason,omitempty"`
 	Time    time.Time `json:"time"`
+	Mirror  bool      `json:"mirror,omitempty"` // the version is the same, but on mirrored drives
 }
 
 // State is what is known about the systems on the disk.
@@ -102,6 +109,10 @@ const (
 	StepDownload = "downloading"
 	StepInstall  = "installing"
 	StepRestart  = "restarting"
+	StepCopy     = "copying"
+	StepData     = "moving-data"
+	StepAdd      = "adding"
+	StepRemove   = "removing"
 )
 
 // Job is work going on, or the error it ended with.
@@ -113,22 +124,31 @@ type Job struct {
 
 func (j Job) save() error { return store.WriteJSON(jobFile, j) }
 
+func (j Job) saveDrives() error { return store.WriteJSON(drivesFile, j) }
+
 // Run does work and leaves its error for the control service to show.
-func (Job) Run(work func() error) error {
+func (Job) Run(work func() error) error { return runJob(jobFile, work) }
+
+// RunDrives does the same for work on the drives.
+func (Job) RunDrives(work func() error) error { return runJob(drivesFile, work) }
+
+func runJob(file string, work func() error) error {
 	err := work()
+	j := readJob(file)
 	if err != nil {
-		j := readJob()
 		j.Error = err.Error()
-		return errors.Join(err, j.save())
+		return errors.Join(err, store.WriteJSON(file, j))
 	}
-	if readJob().Step != StepRestart {
-		err = os.Remove(jobFile)
+	if j.Step != StepRestart {
+		if err = os.Remove(file); errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
 	}
 	return err
 }
 
-func readJob() Job {
+func readJob(file string) Job {
 	var j Job
-	_ = store.ReadJSON(jobFile, &j) // there is none most of the time
+	_ = store.ReadJSON(file, &j) // there is none most of the time
 	return j
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/catalog"
@@ -11,17 +12,36 @@ import (
 )
 
 func (s *Server) GetEvents(_ context.Context, r api.GetEventsRequestObject) (api.GetEventsResponseObject, error) {
-	q := traffic.Query{Search: model.Str(r.Params.Search), Limit: 100}
-	if r.Params.Kind != nil {
-		q.Kind = *r.Params.Kind
-	}
+	q := query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until)
+	q.Limit = 100
 	if r.Params.After != nil {
 		q.After = *r.Params.After
+	}
+	if r.Params.Before != nil {
+		q.Before = *r.Params.Before
 	}
 	if r.Params.Limit != nil {
 		q.Limit = min(max(*r.Params.Limit, 1), 1000)
 	}
 	return api.GetEvents200JSONResponse(s.Traffic.Find(q)), nil
+}
+
+func query(kind *api.EventKind, search *string, since, until *time.Time) traffic.Query {
+	q := traffic.Query{Search: model.Str(search)}
+	if kind != nil {
+		q.Kind = *kind
+	}
+	if since != nil {
+		q.Since = *since
+	}
+	if until != nil {
+		q.Until = *until
+	}
+	return q
+}
+
+func (s *Server) GetEventSummary(_ context.Context, r api.GetEventSummaryRequestObject) (api.GetEventSummaryResponseObject, error) {
+	return api.GetEventSummary200JSONResponse(s.Traffic.Summary(query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until), time.Now())), nil
 }
 
 func (s *Server) GetModules(context.Context, api.GetModulesRequestObject) (api.GetModulesResponseObject, error) {

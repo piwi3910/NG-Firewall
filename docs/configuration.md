@@ -43,19 +43,28 @@ version 12` tells what one changed, and `show audit` who did what.
 
 === "Web interface"
 
-    **Firewall itself › History** lists the versions. Open one to see what it changed. **Load into draft** goes back to it,
-    once you commit.
+    **Firewall itself › History** lists the versions. **View** shows what one changed. **Go back to this
+    version** first shows what changes on the firewall, and then uses that version. Like any commit, it
+    undoes itself unless you choose **Keep the change** in time.
 
     ![The page History](images/gui/configuration/history.png)
+
+    ![Going back to an earlier version](images/gui/configuration/_go-back.png)
 
 === "Command line"
 
     ```
-    fw# rollback 1
-    fw# commit
+    fw# rollback 1 commit check
+    fw# rollback 1 commit
+    fw# confirm
     ```
 
-`rollback 1` loads the version before the running one into the draft.
+    `rollback 1 commit` uses the version before the running one, and `rollback 1 commit check` only shows
+    what that changes. `rollback 1` alone loads it into the draft, where you can still change it.
+
+An earlier version comes back as a new one, so nothing disappears from the list. It replaces the draft:
+the web interface warns if that has uncommitted changes, and the command line refuses until you type
+`discard`. Users keep the passwords they have now.
 
 ## The command line
 

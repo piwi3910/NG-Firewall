@@ -22,6 +22,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 	m.Sources = map[string]assistant.Source{
 		"firewall":     {About: "Uptime, load, memory, connections, running version and faults", Read: source(s.GetStatus, api.GetStatusRequestObject{})},
 		"interfaces":   {About: "Network ports with link, addresses and traffic", Read: source(s.GetInterfaceStatus, api.GetInterfaceStatusRequestObject{})},
+		"usage":        {About: "Devices, apps and destinations with the most traffic in the last 24 hours", Log: true, Read: source(s.GetUsage, api.GetUsageRequestObject{Params: api.GetUsageParams{Range: model.Ptr(api.HistoryRangeDay)}})},
 		"policies":     {About: "How many connections each policy decided since the last commit", Read: source(s.GetPolicyStatus, api.GetPolicyStatusRequestObject{})},
 		"monitors":     {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
 		"objects":      {About: "Current contents of the address objects", Read: source(s.GetObjects, api.GetObjectsRequestObject{})},
@@ -38,6 +39,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"connections":  {About: "The 100 largest connections now", Read: source(s.GetConnections, api.GetConnectionsRequestObject{Params: api.GetConnectionsParams{Limit: model.Ptr(100)}})},
 		"dynamic-dns":  {About: "Last update of each dynamic DNS name", Read: source(s.GetDynamicDns, api.GetDynamicDnsRequestObject{})},
 		"sdwan":        {About: "SD-WAN: quality of each internet line, which line traffic uses, and connections to other sites", Read: source(s.GetSdwanStatus, api.GetSdwanStatusRequestObject{})},
+		"drives":       {About: "Drives of the firewall, whether they are mirrored, and which one failed", Read: source(s.GetDrives, api.GetDrivesRequestObject{})},
 		"updates":      {About: "Installed versions, newer ones, and how the last update ended", Read: source(s.GetUpdates, api.GetUpdatesRequestObject{})},
 		"modules":      {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
 		"containers":   {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},

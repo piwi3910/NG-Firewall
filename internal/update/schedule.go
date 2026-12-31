@@ -192,7 +192,7 @@ func (m *Manager) watch() {
 	}
 	m.unattended = false
 	m.mu.Lock()
-	j := readJob()
+	j := readJob(jobFile)
 	if m.download != nil {
 		j = *m.download
 	}

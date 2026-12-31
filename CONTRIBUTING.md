@@ -53,7 +53,8 @@ Write a function that only looks at its input, and add it to `features` in
 - `Units`: systemd units with the files they read. They are started, restarted
   when a file changes and stopped when no longer listed. Give a `Check` command when the program can
   test a configuration file, so a bad one is refused before a commit, and set
-  `Reload` when it can read a changed file without dropping connections. Do not enable them in
+  `Reload` when it can read a changed file without dropping connections. `First` starts it before the
+  new rules load, for rules that would decide differently without it. Do not enable them in
   the package. `Optional` is for modules that report their own state: a commit does
   not wait for it, and goes on when it does not start. Put unit files in `packaging/units` and
   restrict what they may do.
@@ -185,6 +186,16 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.
 
+- `Table`: a list of more than 15 rows gets a search by itself and scrolls below its heading. Say `filtered`
+  when the page has a search of its own.
+- `charts.tsx`: `TimeChart`, `Spark` and `Ranking`, with `colors` that mean the same everywhere. What a graph
+  needs over time goes into `internal/server/history.go`, which keeps it for a month.
+- `search.ts`: `logPage(word("policy", name))` links to the log with a filter.
+
+A new page in `main.tsx` gets `words`: what people may call it, also in other firewalls, and the settings on it. The search
+(`find.tsx`) finds it by them, and the entries of the lists in `of` by their names. A page of 1440 by 780 pixels
+should show what matters without scrolling.
+
 Do not write colour values, fonts or `dark:` variants in a page. Icons come from
 `lucide-react`. Names and addresses as the system writes them use `font-mono` or
 `<Tag mono>`. Labels are in sentence case, buttons start with a verb, numbers
@@ -232,10 +243,15 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
 
 ## Pull requests
 
-GitHub runs the usual tests on each pull request, with the traffic tests in four parts next to each
-other. It builds the ISO, installs it and updates it only when the change touches `iso/`, `packaging/`
-or the updates, and for each pull request to `main`. `iso/changed.sh` decides. A traffic test that takes
-over 30 seconds goes in `LONG` in `test/e2e/run.py`.
+GitHub runs the quick checks on each pull request, which take a few minutes. So run the traffic tests
+of your feature yourself before you open it (`test/e2e/vm.sh --only basic,<name>`), and say in the
+pull request which ones passed. When a change touches `iso/`, `packaging/` or the updates, GitHub also
+builds the update and tries it on an installed firewall. A changed installer is installed as a whole.
+`iso/changed.sh` decides.
+
+All traffic tests and a whole installation run for each minor release (`2.1.0`), not for patches
+(`2.1.1`). Start them for any branch by hand with the workflow Build. A traffic test that takes over 30
+seconds goes in `LONG` in `test/e2e/run.py`.
 
 Work on your own branch and keep it to one feature. In lists where several
 branches add a line, keep both lines when merging. Changes to the engine, the

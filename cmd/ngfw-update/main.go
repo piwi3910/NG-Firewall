@@ -28,6 +28,10 @@ In a system:
   entry                  tell the boot loader about the kernel of this system
   install [-start]       install the update that was uploaded or downloaded
   start SYSTEM           restart into another system, on trial
+  mirror [-installing] DRIVE
+                         keep everything on this drive too, which is erased
+  mirror-finish          go on with that after the restart
+  mirror-remove DRIVE    take a drive out of the mirror. missing is any that is gone
   boot                   early at every start: see what the boot loader did
   judge                  on trial: keep this system or go back
   finish                 complete a new system, called inside of it
@@ -80,6 +84,20 @@ func run(ctx context.Context, command string, args []string) error {
 			return errors.New(usage)
 		}
 		return update.Job{}.Run(func() error { return update.Start(args[0]) })
+	case "mirror":
+		installing := fs.Bool("installing", false, "in the installer, where nothing runs yet")
+		_ = fs.Parse(args)
+		if fs.NArg() != 1 {
+			return errors.New(usage)
+		}
+		return update.Job{}.RunDrives(func() error { return update.Mirror(fs.Arg(0), *installing) })
+	case "mirror-finish":
+		return update.Job{}.RunDrives(update.FinishMirror)
+	case "mirror-remove":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
+		return update.Job{}.RunDrives(func() error { return update.RemoveDrive(args[0]) })
 	case "key":
 		if len(args) != 1 {
 			return errors.New(usage)
