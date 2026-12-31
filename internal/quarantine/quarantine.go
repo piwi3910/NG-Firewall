@@ -441,6 +441,14 @@ func (m *Manager) Caught(from netip.Addr, text string) {
 	m.Report(Finding{Addr: from, Reason: Decoy, Text: text, Act: slices.Contains(model.List(q.Reasons), api.QuarantineReasonsDecoy)})
 }
 
+// Asked takes a device that asks for names in a suspicious way.
+func (m *Manager) Asked(from netip.Addr, text string) {
+	m.mu.Lock()
+	q, _ := model.Quarantine(m.c)
+	m.mu.Unlock()
+	m.Report(Finding{Addr: from, Reason: Dns, Text: text, Act: slices.Contains(model.List(q.Reasons), api.QuarantineReasonsDns)})
+}
+
 // Unusual takes unusual behaviour of a device. check is the reason that
 // quarantine may have for it. quiet means that people know already.
 func (m *Manager) Unusual(from netip.Addr, check, text string, quiet bool) {
@@ -451,14 +459,6 @@ func (m *Manager) Unusual(from netip.Addr, check, text string, quiet bool) {
 	if f.Act || !quiet {
 		m.Report(f)
 	}
-}
-
-// Asked takes a device that asks for names in a suspicious way.
-func (m *Manager) Asked(from netip.Addr, text string) {
-	m.mu.Lock()
-	q, _ := model.Quarantine(m.c)
-	m.mu.Unlock()
-	m.Report(Finding{Addr: from, Reason: Dns, Text: text, Act: slices.Contains(model.List(q.Reasons), api.QuarantineReasonsDns)})
 }
 
 func (m *Manager) judge(ctx context.Context, f Finding) {

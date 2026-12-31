@@ -325,9 +325,9 @@ func (m *Manager) forget() {
 	}
 }
 
-// touch sends an empty packet to an address, so the kernel has to find out
+// Touch sends an empty packet to an address, so the kernel has to find out
 // whether somebody has it.
-func touch(iface string, a netip.Addr) {
+func Touch(iface string, a netip.Addr) {
 	d := dialer(iface)
 	d.Timeout = time.Second
 	if c, err := d.Dial("udp", net.JoinHostPort(a.String(), "9")); err == nil {
@@ -357,7 +357,7 @@ func (m *Manager) wake(inside []diag.Inside) {
 	}
 	m.mu.Unlock()
 	for _, t := range ts {
-		touch(t.iface, t.a)
+		Touch(t.iface, t.a)
 	}
 }
 
@@ -383,7 +383,7 @@ func (m *Manager) search(ctx context.Context, inside []diag.Inside) {
 		}
 		for a := range hosts(i.Network) {
 			if a != i.Own {
-				touch(i.Interface, a)
+				Touch(i.Interface, a)
 			}
 			select {
 			case <-ctx.Done():

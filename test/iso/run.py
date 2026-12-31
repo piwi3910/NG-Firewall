@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, tarfile, threading, time
+import argparse, base64, http.client, json, os, platform, re, shutil, signal, socket, ssl, subprocess, sys, tarfile, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso", nargs="?")
@@ -14,6 +14,7 @@ ap.add_argument("--updates", help="directory with the files of updates.sh")
 ap.add_argument("--mirror", action="store_true", help="only install on two drives, and start from either")
 ap.add_argument("--upgrade", help="only install the ISO, of an earlier version, and update it with this file")
 ap.add_argument("--installed", help="directory that keeps the disk after the installation, or has it from before, which saves the installation")
+ap.add_argument("--patches", help="directory with the files of updates.sh, of which --upgrade takes those that need no restart")
 ap.add_argument("--trust", help="file with a public key that the firewall takes updates from, for builds without the real one")
 ap.add_argument("--drives", action="store_true", help="only install, and then move to two drives")
 ap.add_argument("--quiet-minutes", type=int, default=5)
@@ -482,14 +483,85 @@ def shells(con, token):
     assert con.run("getent passwd eve")[0] != 0
 
 
+def upload(name, token):
+    print(f"update: {name}", flush=True)
+    before = api("GET", "/status/updates", token=token)
+    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.patches or args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
+                          "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
+    assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
+    return before
+
+
+class Traffic:
+    """A connection through the firewall and a ping five times a second. Both
+    must go on while an update is installed."""
+
+    def __init__(self):
+        self.bytes, self.gap, self.error = 0, 0, None
+        self.listener = socket.create_server(("0.0.0.0", 8097))
+        threading.Thread(target=self.serve, daemon=True).start()
+        self.client = socket.socket()
+        self.client.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"ngfwlan")
+        self.client.settimeout(20)
+        self.client.connect(("10.0.2.2", 8097))
+        threading.Thread(target=self.read, daemon=True).start()
+        self.ping = subprocess.Popen(["ping", "-i", "0.2", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], stdout=subprocess.PIPE, text=True)
+
+    def serve(self):
+        c, _ = self.listener.accept()
+        try:
+            while True:
+                c.sendall(b"x" * 1000)
+                time.sleep(0.05)
+        except OSError:
+            pass
+
+    def read(self):
+        last = time.time()
+        try:
+            while b := self.client.recv(65536):
+                self.bytes, self.gap, last = self.bytes + len(b), max(self.gap, time.time() - last), time.time()
+            self.error = "closed"
+        except OSError as e:
+            self.error = str(e)
+
+    def end(self):
+        count, gap, error = self.bytes, self.gap, self.error
+        self.ping.send_signal(signal.SIGINT)
+        out = self.ping.communicate()[0]
+        self.client.close()
+        self.listener.close()
+        sent, got = map(int, re.search(r"(\d+) packets transmitted, (\d+) received", out).groups())
+        print(f"{sent - got} of {sent} pings lost, a connection had {count} bytes and waited at most {gap:.1f} seconds", flush=True)
+        assert count and not error, f"the connection ended: {error}"
+        assert sent - got <= 2 and gap < 3, "traffic stops during the update"
+
+
+def live_update(name, token, con):
+    """Installs an update that needs no restart. The machine, connections through
+    it and people who are signed in must not notice."""
+    boot = lambda: con.run("cat /proc/sys/kernel/random/boot_id")[1].split()[-1]
+    last, started = upload(name, token).get("last"), boot()
+    traffic, start = Traffic(), time.time()
+    api("POST", "/updates/install", {"source": "uploaded"}, token)
+
+    def done():
+        s = api("GET", "/status/updates", token=token)
+        job = s.get("job") or {}
+        if s.get("last") != last and (not job or job.get("error")):
+            return s
+        assert not job.get("error"), job
+    s = wait("the end of the update", done, 900)
+    print(f"done after {time.time() - start:.0f} seconds: {s['last']}", flush=True)
+    traffic.end()
+    assert s["last"].get("live") and boot() == started, "the firewall restarted"
+    return s
+
+
 def install_update(name, token):
     """Uploads an update and restarts into it. Returns once a system is up that
     is not on trial, with a new session."""
-    print(f"update: {name}", flush=True)
-    before = api("GET", "/status/updates", token=token)
-    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
-                          "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
-    assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
+    before = upload(name, token)
     api("POST", "/updates/install", {"source": "uploaded", "restart": True}, token)
     return installed(before.get("last"), token)
 
@@ -555,11 +627,26 @@ def settled(last):
     return t, s
 
 
-def trust(con):
+def trust(con, file):
     """Makes this firewall take the updates of updates.sh, which no other takes."""
-    key = open(args.trust or os.path.join(args.updates, "test.pub")).read().strip()
-    code, out = con.run(f"mount -o remount,rw,bind /usr && echo {key} >/usr/share/ngfw/update-keys/test.pub && chmod 644 /usr/share/ngfw/update-keys/test.pub; r=$?; mount -o remount,ro,bind /usr; (exit $r)")
+    key = open(file).read().strip()
+    at = "/usr/share/ngfw/update-keys/" + os.path.basename(file)
+    code, out = con.run(f"mount -o remount,rw,bind /usr && echo {key} >{at} && chmod 644 {at}; r=$?; mount -o remount,ro,bind /usr; (exit $r)")
     assert code == 0, out
+
+
+def patches(con, token, first):
+    """Our own programs change without a restart, and a broken version goes away
+    the same way."""
+    state = lambda s: {x["state"]: x["version"] for x in s["systems"]}
+    s = live_update("a.broken", token, con)
+    assert s["last"]["undone"] and "control service" in s["last"]["reason"] and state(s)["running"] == first and "previous" in state(s), s
+    code, out = con.run("dpkg-query -W ngfw; ngfwd -version; systemctl --failed --no-legend --plain")
+    assert "+a.broken" not in out and not re.search(r"ngfw\S*\.service", out), out
+    s = live_update("b.live", token, con)
+    assert not s["last"]["undone"] and state(s)["running"] == first + "+b.live" and "previous" in state(s), s
+    code, out = con.run("dpkg-query -W ngfw; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")
+    assert "+b.live" in out and re.search(r"\bro\b", out) and "No such file" in out, out
 
 
 def updates(con, token):
@@ -569,26 +656,30 @@ def updates(con, token):
     s = api("GET", "/status/updates", token=token)
     assert s["supported"] and [x["state"] for x in s["systems"]] == ["running"], s
     first = state(s)["running"]
-    trust(con)
+    trust(con, os.path.join(args.updates, "test.pub"))
     con.run(f"echo {240 if SLOW == 1 else 3600} >/etc/ngfw/trial-seconds")
     if SLOW == 1:
         change(token, lambda c: c["zones"].append({"name": "before-update"}))
-        for name, reason in (("a.broken", "control service"), ("b.hanging", "hung")):
-            token, s = install_update(name, token)
-            assert s["last"]["undone"] and reason in s["last"]["reason"] and state(s) == {"running": first, "failed": f"{first}+{name}"}, s
-            assert "before-update" in zones(token), "the configuration is gone"
-            assert not api("GET", "/status", token=token).get("fault")
-    token, s = scheduled_update("c.good", token)
-    assert not s["last"]["undone"] and state(s) == {"running": first + "+c.good", "previous": first}, s
+        patches(con, token, first)
+        running = first + "+b.live"
+        # This one changes how the firewall starts, so it goes to the other partition.
+        token, s = install_update("c.hanging", token)
+        assert s["last"]["undone"] and "hung" in s["last"]["reason"] and state(s) == {"running": running, "failed": f"{first}+c.hanging"}, s
+        assert "before-update" in zones(token), "the configuration is gone"
+        assert not api("GET", "/status", token=token).get("fault")
+    else:
+        running = first
+    token, s = scheduled_update("d.good", token)
+    assert not s["last"]["undone"] and state(s) == {"running": first + "+d.good", "previous": running}, s
     con.login()
     code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS / | cat; findmnt -no OPTIONS /var/log | cat; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
     print(out, flush=True)
     assert "subvol=/@log" in out, out
-    running = re.search(r"root=UUID=(\S+)", out)[1]
+    root = re.search(r"root=UUID=(\S+)", out)[1]
     code, out = con.run("findmnt -no SOURCE /var/lib/ngfw-platform | cat")
     assert "@platform-b" in out, out
     code, out = con.run("cat /var/lib/ngfw/boot/disk.json")
-    assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"]["b"]["fileSystem"] == running, f"{running} is not the second system: {out}"
+    assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"]["b"]["fileSystem"] == root, f"{root} is not the second system: {out}"
     if SLOW > 1:
         return token
     # The watchdog of the trial must have stopped.
@@ -599,7 +690,7 @@ def updates(con, token):
     back = next(x["name"] for x in s["systems"] if x["state"] == "previous")
     api("POST", "/updates/start", {"system": back}, token)
     token, s = settled(s["last"])
-    assert not s["last"]["undone"] and state(s) == {"running": first, "previous": first + "+c.good"}, s
+    assert not s["last"]["undone"] and state(s) == {"running": running, "previous": first + "+d.good"}, s
     assert {"before-update", "after-update"} <= set(zones(token)), zones(token)
     return token
 
@@ -645,8 +736,8 @@ def drives(con, token, vm):
         # The version that did not work stays on the other partition.
         wait("the way to the internet", lambda: subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, 60)
         con.run("echo 240 >/etc/ngfw/trial-seconds")
-        trust(con)
-        token, s = install_update("a.broken", token)
+        trust(con, os.path.join(args.updates, "test.pub"))
+        token, s = install_update("b.broken", token)
         assert s["last"]["undone"], s
         con.login()
     versions = {x["version"] for x in api("GET", "/status/updates", token=token)["systems"]}
@@ -685,9 +776,9 @@ def drives(con, token, vm):
     api("POST", "/drives/mirror", {"drive": name("third")}, token)
     expect({"second": "good", "third": "good"})
     if args.updates and SLOW == 1:
-        token, s = install_update("b.hanging", token)
+        token, s = install_update("c.hanging", token)
         assert s["last"]["undone"] and "hung" in s["last"]["reason"], s
-        token, s = install_update("c.good", token)
+        token, s = install_update("d.good", token)
         assert not s["last"]["undone"], s
         con.login()
     # Take the older one out. The replacement alone starts the new version.
@@ -700,7 +791,7 @@ def drives(con, token, vm):
     con.login()
     assert states()["third"] == "good" and "one-drive" in [z["name"] for z in config()["zones"]], st()
     if args.updates and SLOW == 1:
-        assert next(x["version"] for x in api("GET", "/status/updates", token=token)["systems"] if x["state"] == "running").endswith("c.good")
+        assert next(x["version"] for x in api("GET", "/status/updates", token=token)["systems"] if x["state"] == "running").endswith("d.good")
 
 
 def mirrored(con, token, vm):
@@ -766,7 +857,7 @@ def upgrade(con, token, vm):
     change(token, mine)
     before = config(token)
     if args.trust:
-        trust(con)
+        trust(con, args.trust)
 
     def kept(t):
         now = config(t)
@@ -799,6 +890,9 @@ def upgrade(con, token, vm):
     token, s = start(token, s, old)
     print("went back", flush=True)
     token, s = start(token, s, new)
+    if args.patches:
+        trust(con, os.path.join(args.patches, "test.pub"))
+        patches(con, token, new)
 
     off(vm, con)
     os.remove(W("vars.fd"))

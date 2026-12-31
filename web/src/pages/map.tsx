@@ -7,7 +7,7 @@ import { client, take, useInterfaces, useRights, useStatus } from "../api";
 import { colors, Legend, Ranking, Spark } from "../charts";
 import { logPage, word } from "../search";
 import { Button, IconButton, Notice, PageHead, Panel, rate, Tag } from "../ui";
-import { AddToObject, Correct, type Device, keyOf, KindIcon, titleOf, useFound, whatOf } from "./found";
+import { AddToObject, Correct, type Device, keyOf, KindIcon, placeOf, titleOf, useFound, whatOf } from "./found";
 
 type Port = components["schemas"]["MapInterface"];
 type Flow = components["schemas"]["DeviceFlow"];
@@ -157,6 +157,7 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
           <h2 className="truncate font-semibold">{titleOf(d)}</h2>
           <p className="text-xs text-soft">{[whatOf(d), d.maker, d.user].filter(Boolean).join(" · ") || "Kind not known"}</p>
           <p className="mt-0.5 font-mono text-xs break-all text-soft">{address}</p>
+          {d.link && <p className="mt-0.5 text-xs text-soft">Connected to {placeOf(d)}</p>}
         </div>
         <IconButton label="Stop following" onClick={onClose}>
           <X size={16} />
@@ -248,7 +249,7 @@ export function NetworkMap() {
   if (!map.data) return map.error ? <Notice tone="bad">{map.error.message}</Notice> : <p className="text-soft">Loading…</p>;
   const { lines, networks } = map.data;
   const words = search.trim().toLowerCase();
-  const matches = (s: Spot) => !words || [titleOf(s.device), s.device.maker, s.device.mac, s.device.user, ...s.device.addresses].join(" ").toLowerCase().includes(words);
+  const matches = (s: Spot) => !words || [titleOf(s.device), s.device.maker, s.device.mac, s.device.user, placeOf(s.device), ...s.device.addresses].join(" ").toLowerCase().includes(words);
 
   // Where everything stands.
   const inner = Math.max(width, 760);
@@ -364,7 +365,7 @@ export function NetworkMap() {
                           key={s.key}
                           type="button"
                           aria-pressed={s === chosen}
-                          title={[titleOf(s.device), whatOf(s.device), s.device.maker, ...s.device.addresses].filter(Boolean).join("\n")}
+                          title={[titleOf(s.device), whatOf(s.device), s.device.maker, placeOf(s.device), ...s.device.addresses].filter(Boolean).join("\n")}
                           onClick={() => follow(s === chosen ? "" : s.key)}
                           className={`absolute flex items-center gap-2 rounded-md border bg-panel px-1.5 pr-2.5 text-left transition-opacity hover:bg-hover ${s === chosen || lit.has(s.key) ? "border-accent" : "border-line"} ${chosen && s !== chosen && !lit.has(s.key) ? "opacity-35 hover:opacity-100" : ""}`}
                           style={{ left: x.device, top: top + i * row + 3, width: Math.min(420, inner - x.device), height: row - 6 }}

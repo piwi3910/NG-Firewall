@@ -1,6 +1,7 @@
 package update
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"slices"
@@ -70,6 +71,7 @@ const (
 	stepNone step = iota
 	stepLook
 	stepInstall
+	stepRest // newer parts of Debian for the running version
 	stepRestart
 	stepWait // for the other member, or for a commit to be confirmed
 )
@@ -79,7 +81,8 @@ type situation struct {
 	restart    bool // not only install
 	looked     bool // successfully, in this window
 	failedAgo  time.Duration
-	online     bool   // there is a newer version that is not installed
+	online     string // a newer version that is not installed
+	rest       bool   // parts of Debian have waited long enough
 	installed  bool   // it was tried in this window
 	ready      string // the version that is installed and newer than the running one
 	restarted  bool   // it was tried in this window
@@ -92,9 +95,13 @@ func (s situation) next() step {
 		return stepNone
 	case !s.looked:
 		return stepLook
-	case s.online && !s.installed:
+	case s.online != "" && !s.installed && !s.mayRestart(s.online):
+		return stepWait
+	case s.online != "" && !s.installed:
 		return stepInstall
-	case s.online || s.ready == "" || !s.restart || s.restarted:
+	case s.online == "" && s.ready == "" && s.rest && s.restart && !s.installed:
+		return stepRest
+	case s.online != "" || s.ready == "" || !s.restart || s.restarted:
 		return stepNone
 	case !s.mayRestart(s.ready):
 		return stepWait
@@ -115,7 +122,7 @@ func (m *Manager) Trial() bool {
 		return false
 	}
 	s, err := readState()
-	return err == nil && s.Trial != nil
+	return err == nil && (s.Trial != nil || s.Live != nil)
 }
 
 // due says whether to look for newer versions now.
@@ -141,7 +148,7 @@ func (m *Manager) act(ctx context.Context, now time.Time) {
 	m.mu.Unlock()
 	if mode == "" || began.IsZero() || !ok {
 		if a.waiting != "" {
-			events.Publish("update-waiting", a.waiting, "Version "+a.waiting+" is installed, but the firewall did not restart into it at the set time, because the other member of the cluster was not ready or a commit was not confirmed")
+			events.Publish("update-waiting", a.waiting, "Version "+a.waiting+" is not in use yet. The firewall left it at the set time, because the other member of the cluster was not ready or a commit was not confirmed")
 		}
 		*a = automatic{}
 		return
@@ -150,10 +157,11 @@ func (m *Manager) act(ctx context.Context, now time.Time) {
 		*a = automatic{began: began}
 	}
 	s, err := readState()
-	if err != nil || s.Trial != nil || m.busy() {
+	if err != nil || s.Trial != nil || s.Live != nil || m.busy() {
 		return
 	}
-	in := situation{restart: mode == api.UpdatesAutomaticRestart, installed: a.installed, restarted: a.restarted, ready: s.ready(m.system), mayRestart: m.MayRestart}
+	next := s.ready(m.system)
+	in := situation{restart: mode == api.UpdatesAutomaticRestart, installed: a.installed, restarted: a.restarted, rest: s.restDue(m.system, now), mayRestart: m.MayRestart}
 	m.mu.Lock()
 	in.looked = m.checkError == "" && !m.checked.Before(began)
 	if m.checkError != "" {
@@ -161,8 +169,14 @@ func (m *Manager) act(ctx context.Context, now time.Time) {
 	} else {
 		in.failedAgo = lookAgain
 	}
-	in.online = m.online != nil && m.newest(m.online.Manifest)
+	// One that did not work is not tried again by itself.
+	if m.online != nil && m.newest(m.online.Manifest) && !(s.Last != nil && s.Last.Undone && s.Last.Version == m.online.Version) {
+		in.online = m.online.Version
+	}
 	m.mu.Unlock()
+	if next != nil {
+		in.ready = next.Version
+	}
 	a.waiting = ""
 	switch in.next() {
 	case stepLook:
@@ -170,18 +184,24 @@ func (m *Manager) act(ctx context.Context, now time.Time) {
 	case stepInstall:
 		a.installed = true
 		m.unattended = true
-		if err := m.Install(api.InstallUpdateJSONBodySourceOnline, false); err != nil {
+		if err := m.Install(api.InstallUpdateJSONBodySourceOnline, false, false); err != nil {
+			m.failed(err.Error())
+		}
+	case stepRest:
+		a.installed = true
+		m.unattended = true
+		if err := m.Install(api.InstallUpdateJSONBodySourceUploaded, false, true); err != nil {
 			m.failed(err.Error())
 		}
 	case stepRestart:
 		a.restarted = true
 		m.unattended = true
 		slog.Info("restarting into the new version at the set time", "version", in.ready)
-		if err := m.Start(s.named(in.ready)); err != nil {
+		if err := m.Start(next.Name); err != nil {
 			m.failed(err.Error())
 		}
 	case stepWait:
-		a.waiting = in.ready
+		a.waiting = cmp.Or(in.online, in.ready)
 	}
 }
 
@@ -200,8 +220,9 @@ func (m *Manager) watch() {
 	m.mu.Unlock()
 	if j.Error != "" {
 		m.failed(j.Error)
-	} else if s, err := readState(); err == nil && !restarts && s.ready(m.system) != "" {
-		events.Publish("update-installed", s.ready(m.system), "Version "+s.ready(m.system)+" is installed. Restart into it when it suits you")
+	} else if s, err := readState(); err == nil && !restarts && s.ready(m.system) != nil {
+		v := s.ready(m.system).Version
+		events.Publish("update-installed", v, "Version "+v+" is installed. Restart into it when it suits you")
 	}
 }
 
@@ -209,23 +230,22 @@ func (m *Manager) failed(why string) {
 	events.Publish("update-failed", "", "The update at the set time did not work, and nothing changed: "+why)
 }
 
-// ready returns a version that is installed, was never started, and is newer
+// ready returns a system that is installed, was never started, and is not older
 // than the running one.
-func (s *State) ready(running string) string {
-	for _, x := range s.Systems {
-		if x.Name != running && !x.Started && !x.Failed && newer(x.Version, s.version(running)) {
-			return x.Version
+func (s *State) ready(running string) *System {
+	for i, x := range s.Systems {
+		if x.Name != running && !x.Started && !x.Failed && !newer(s.version(running), x.Version) {
+			return &s.Systems[i]
 		}
 	}
-	return ""
+	return nil
 }
 
-// named returns the system with a version.
-func (s *State) named(version string) string {
-	for _, x := range s.Systems {
-		if x.Version == version {
-			return x.Name
-		}
-	}
-	return ""
+// restAfter is how long parts of Debian wait before the firewall restarts for
+// them alone, if it may.
+const restAfter = 30 * 24 * time.Hour
+
+func (s *State) restDue(running string, now time.Time) bool {
+	x, y := s.find(running), s.find(other(running))
+	return x != nil && len(x.Waiting) > 0 && now.Sub(x.Since) > restAfter && !(y != nil && y.Failed && y.Version == x.Version)
 }

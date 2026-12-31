@@ -306,7 +306,7 @@ func ready() (root, State, error) {
 	if err != nil {
 		return r, s, err
 	}
-	if s.Trial != nil || env[envGood] != r.system {
+	if s.Trial != nil || s.Live != nil || env[envGood] != r.system {
 		return r, s, errors.New("the running version has not proven itself yet. Try again in a few minutes")
 	}
 	return r, s, nil
