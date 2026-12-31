@@ -1,23 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, type ModuleState, take } from "../api";
+import { Link } from "react-router";
+import { client, take } from "../api";
+import { making } from "../making";
 import { CollectionPage } from "../collection";
+import { moduleNames, State } from "../feature";
 import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
 import { fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
-const tones = { off: "plain", starting: "warn", running: "good", fault: "bad" } as const;
-
-export function State({ state, message }: { state: ModuleState; message?: string }) {
-  return (
-    <>
-      <Tag tone={tones[state]}>{state}</Tag>
-      {message && <p className={`mt-1 max-w-xs text-xs break-words ${state === "fault" ? "text-bad" : "text-soft"}`}>{message}</p>}
-    </>
-  );
-}
-
-const names: Record<string, string> = { platform: "Kubernetes", ips: "Intrusion prevention", "dns-filter": "DNS filtering" };
+// Where each is turned on.
+const pages: Record<string, string> = { platform: "/catalog", ips: "/ips", "dns-filter": "/dns-filtering" };
 const memory = (n?: number) => (n === undefined ? "—" : bytes(n));
 const cpu = (n?: number) => (n === undefined ? "—" : `${n.toFixed(1)} %`);
 
@@ -25,14 +18,14 @@ export function Modules() {
   const live = useQuery({ queryKey: ["modules"], queryFn: () => take(client.GET("/status/modules")), refetchInterval: 5000, enabled: onFirewall });
   return (
     <>
-      <PageHead title="Modules" about="Optional features. A module starts when the configuration needs it, and uses no memory or processor time while it is off." />
+      <PageHead title="Modules" about="Optional features. A module starts when the configuration needs it, and uses no memory or processor time while it is off. Its own page turns it on." />
       {live.error && <Notice tone="bad">{live.error.message}</Notice>}
       <Panel>
         <Table head={["Module", "State", "Version", "Memory", "Processor"]} empty="Loading…">
           {(live.data ?? []).map((m) => (
             <tr key={m.name}>
               <Cell>
-                <span className="font-medium">{names[m.name] ?? m.name}</span>
+                {pages[m.name] ? <Link to={pages[m.name]!} className="font-medium">{moduleNames[m.name]}</Link> : <span className="font-medium">{m.name}</span>}
                 <p className="text-xs text-soft">{m.description}</p>
               </Cell>
               <Cell>
@@ -83,7 +76,7 @@ export function Containers() {
           key: "interface",
           label: "Bridge",
           type: "choice",
-          options: (c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })),
+          options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
         { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.10", help: "A free address in the network of the bridge" },

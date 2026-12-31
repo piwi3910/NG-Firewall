@@ -3,6 +3,7 @@ import { Eye, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { client, take, useAction, useDraft } from "../api";
+import { Feature, turn } from "../feature";
 import { Changes } from "../commit";
 import type { components } from "../schema";
 import { Button, Check, Dialog, IconButton, Notice, PageHead, Panel, Tag, when } from "../ui";
@@ -252,14 +253,25 @@ export function AssistantSettings() {
   return (
     <>
       <PageHead title="Assistant settings" about="The assistant is an outside service. It gets your questions and the parts of the configuration, status and logs that it asks for." />
-      <div className="max-w-2xl">
+      <Feature
+        title="Assistant"
+        part="assistant"
+        value={data.config.assistant?.enabled ? "on" : "off"}
+        modes={[
+          { value: "off", label: "Off", about: "Nothing runs and nothing is sent." },
+          { value: "on", label: "On", about: "You can ask it questions and let it look for problems. It changes nothing by itself." },
+        ]}
+        onChange={(c, v) => turn(c, "assistant", v === "on")}
+      >
+        <p className="text-sm text-soft">It needs a key for the Claude API, which you enter below. You pay the service for what you use.</p>
+      </Feature>
+      <div>
         <Section
           config={data.config}
           part={{
             key: "assistant",
-            title: "Assistant",
+            title: "Settings",
             fields: [
-              { key: "enabled", label: "Use the assistant", type: "check", help: "Off, it uses nothing and nothing is sent" },
               { key: "apiKey", label: "Key for the Claude API", type: "password", help: "Make one at platform.claude.com. You pay the service for what you use" },
               { key: "withoutLogs", label: "Never send log lines or the audit record", type: "check", help: "Logs hold addresses, names of devices and who signed in" },
               { key: "checkHours", label: "Look for problems every so many hours", type: "number", placeholder: "Only when asked" },

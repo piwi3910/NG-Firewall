@@ -11,7 +11,7 @@ import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Assistant, AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
-import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
+import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
 import { Bastion } from "./pages/bastion";
@@ -30,6 +30,8 @@ import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { AddressPlan } from "./pages/plan";
 import { Certificates, PublishedServices } from "./pages/publish";
+import { Services } from "./pages/services";
+import { useServices } from "./services";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { Sdwan } from "./pages/sdwan";
 import { TrafficTags } from "./pages/tags";
@@ -38,6 +40,7 @@ import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Threats } from "./pages/threats";
 import { Updates } from "./pages/updates";
+import { type Kind, Makers } from "./making";
 import { scope } from "./scope";
 import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
@@ -102,11 +105,24 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];
 
+/** The pages with the dialogs that menus open to add what is not there yet. */
+const makers: Record<Kind, string> = {
+  addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", certificates: "/certificates", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
+};
+
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
+  useServices(); // the menus of all pages show them
   const status = useStatus();
-  const { look, manage } = useRights();
+  const { look, operate, manage } = useRights();
   const shown = menu.filter((m) => look && (manage || !m.manage) && (scope.kind !== "shared" || m.share));
+  const maker = (kind: Kind) => {
+    if (!operate) return null;
+    // Lines belong to one firewall.
+    if (scope.kind === "shared" && (kind === "sdwan.lines" || !menu.some((m) => m.of?.includes(kind.split(".")[0]!)))) return null;
+    return shown.find((m) => m.to === makers[kind])?.page;
+  };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
     await cache.resetQueries();
@@ -164,6 +180,7 @@ function Shell({ user }: { user: string }) {
           </div>
         </div>
       </aside>
+      <Makers value={maker}>
       <div className="min-w-0">
         <ScopeBanner />
         {look && <CommitBar />}
@@ -188,6 +205,7 @@ function Shell({ user }: { user: string }) {
           </Pages>
         </main>
       </div>
+      </Makers>
     </div>
   );
 }

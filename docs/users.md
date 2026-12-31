@@ -9,13 +9,28 @@ of who uses it. An unknown device never matches such a policy. When a user is
 turned off, expires or signs out, the connections that such a policy allowed end
 within seconds.
 
-```
-fw# set user ann role viewer password "a long password"
-fw# set device tablet user ann mac 02:00:00:00:00:0a
-fw# set policy bedtime from inside to outside user ann action reject
-```
+=== "Web interface"
 
-`two-factor` sets up an authenticator app, `password` changes your password and
+    1. **Access › Users and groups**: **Add user** with a role, or without one for somebody who only needs policies.
+    2. **Access › Devices**: **Add device**, or choose one from the list **On your network now**.
+    3. **Firewall › Policies**: name the user in a policy.
+
+    ![A user](images/gui/users/users+ann.png)
+
+    ![The tablet of this user](images/gui/users/devices+tablet.png)
+
+    ![A policy for this user](images/gui/users/policies+bedtime.png)
+
+=== "Command line"
+
+    ```
+    fw# set user ann role viewer password "a long password"
+    fw# set device tablet user ann mac 02:00:00:00:00:0a
+    fw# set policy bedtime from inside to outside user ann action reject
+    ```
+
+**Your account**, at the bottom of the menu, sets up an authenticator app, changes your password and makes tokens for
+programs. On the command line, `two-factor` sets up an authenticator app, `password` changes your password and
 `token add` makes a token for a program, which sends it as `Authorization: Bearer` or in `NGFW_TOKEN`. `show audit` lists who signed in and changed what.
 On the console, root can always set a new password for `admin`: type `ngfw`, then
 `password`.
@@ -25,12 +40,15 @@ console and with SSH, in zones with `ssh` access. They get the command line and
 nothing else: no shell, no files, no `scp` and no forwarding. Use the password, or a
 key added with `set user ann ssh-key`. The code of a second factor is asked after
 that. Only root gets a shell, on the console with its password and with SSH only with
-a key in `/root/.ssh/authorized_keys`. Names with other characters than letters,
+a key in `/root/.ssh/authorized_keys`. With a password, SSH refuses root
+and says so. Names with other characters than letters,
 digits, dash and underscore, and names that Linux itself uses, only work in the web
 interface. So do users who exist only at an outside service.
 
 One administrator with a password on the firewall always stays. Others can sign
 in through a service you add under Sign-in:
+
+![The page Sign-in](images/gui/users/sign-in.png)
 
 - **Google and other OpenID Connect services.** The firewall needs a real domain
   name, set as the address of the web interface. In the Google Cloud console make

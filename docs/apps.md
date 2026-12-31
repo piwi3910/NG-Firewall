@@ -1,15 +1,28 @@
 # Policies by app
 
+<!-- pictures: set interface eth2 mode static address 192.168.20.1/24; set zone guest interface eth2 access dns access ping -->
+
 A policy can name apps, on any port, and whole categories of them:
 
-```
-fw# set policy no-streaming from guests to outside app video app tiktok action reject
-fw# set app erp domain erp.example.com
-fw# set policy work from inside to outside app erp app teams action allow
-fw# commit
-fw> show apps video
-fw> show apps netfl
-```
+=== "Web interface"
+
+    1. **Firewall › Policies**: choose **Apps** in a policy. Whole categories are in the list too.
+    2. **Firewall › Apps**: **Add app** for something of your own. The page also shows all known apps, by category and with a search.
+
+    ![A policy against streaming](images/gui/apps/policies+no-streaming.png)
+
+    ![An app of your own](images/gui/apps/apps+erp.png)
+
+=== "Command line"
+
+    ```
+    fw# set policy no-streaming from guest to outside app video app tiktok action reject
+    fw# set app erp domain erp.example.com
+    fw# set policy work from inside to outside app erp app teams action allow
+    fw# commit
+    fw> show apps video
+    fw> show apps netfl
+    ```
 
 The firewall knows over 1,400 apps in 31 categories, from streaming and games to banks, smart homes,
 databases and machines in a factory. In the web interface, **Apps** lists them by category, with a

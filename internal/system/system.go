@@ -329,6 +329,18 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 			try("timedatectl", "set-timezone", r.Timezone)
 		}
 	}
+	if now, err := os.ReadFile(keyboardFile); err == nil {
+		if want := keyboard(string(now), r.Keyboard); want != string(now) {
+			if err := os.WriteFile(keyboardFile, []byte(want), 0o644); err != nil {
+				errs = append(errs, err)
+			} else {
+				// The first makes the key map, for every start. The second loads
+				// it, which this service has no right to.
+				try("setupcon", "--save-only", "-k")
+				try("systemctl", "restart", "keyboard-setup.service")
+			}
+		}
+	}
 	for _, k := range []string{"net/ipv4/ip_forward", "net/ipv6/conf/all/forwarding"} {
 		if err := os.WriteFile("/proc/sys/"+k, []byte("1"), 0o644); err != nil {
 			errs = append(errs, err)

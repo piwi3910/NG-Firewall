@@ -12,14 +12,26 @@ It is not for the small Kubernetes that runs on the firewall itself.
 **1. On the firewall**, make the objects and a user that can fill them. The
 operator never makes objects itself, so the firewall decides which exist.
 
-```
-fw# set address k8s-web type dynamic
-fw# set address k8s-nodes type dynamic
-fw# set user k8s role updater
-fw# commit
-fw# exit
-fw> token add k8s home-cluster updater
-```
+=== "Web interface"
+
+    1. **Firewall › Address objects**: **Add address object** of the type **Dynamic** for each.
+    2. **Access › Users and groups**: **Add user** with the role **Updater**, and commit.
+    3. Make a token for this user with the command line. The web interface makes tokens for the user who is signed in.
+
+    ![A dynamic object](images/gui/kubernetes/addresses+k8s-web.png)
+
+    ![The user for the operator](images/gui/kubernetes/users+k8s.png)
+
+=== "Command line"
+
+    ```
+    fw# set address k8s-web type dynamic
+    fw# set address k8s-nodes type dynamic
+    fw# set user k8s role updater
+    fw# commit
+    fw# exit
+    fw> token add k8s home-cluster updater
+    ```
 
 The zone in which the cluster is needs access to the web interface (`https`).
 The role `updater` reads and changes dynamic objects and nothing else, but it

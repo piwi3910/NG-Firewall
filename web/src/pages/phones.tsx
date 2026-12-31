@@ -4,6 +4,7 @@ import { useState } from "react";
 import { renderSVG } from "uqr";
 import type { components } from "../schema";
 import { type Config, type Problem, client, take, useAction, useDraft, useRights } from "../api";
+import { users } from "../objects";
 import { type Field, Input, type Item } from "../form";
 import { Button, CopyButton, Dialog, Notice, Panel, when } from "../ui";
 
@@ -40,7 +41,7 @@ const fields = (zone: string): Field[] => [
     ],
     show: guest,
   },
-  { key: "user", label: "User", type: "choice", none: "Nobody in particular", options: (c: Config) => c.users.map((u) => ({ value: u.name })), help: "Policies can name this user. A disabled user loses access", show: (i) => !guest(i) },
+  { key: "user", label: "User", type: "choice", none: "Nobody in particular", options: users, help: "Policies can name this user. A disabled user loses access", show: (i) => !guest(i) },
   { key: "address", label: "Internet name or address of this firewall", placeholder: "home.example.com", help: "The device connects to it from outside" },
 ];
 

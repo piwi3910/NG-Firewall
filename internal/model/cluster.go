@@ -126,8 +126,8 @@ func (v *checker) cluster() {
 		if l.Type != api.InterfaceTypeEthernet {
 			v.add(at("cluster", "link"), "%s is not a network port", link)
 		}
-		if l.Mode != api.InterfaceModeNone {
-			v.add(at("cluster", "link"), "Set the mode of %s to none. The cluster gives it an address", link)
+		if !Bare(l) {
+			v.add(at("cluster", "link"), "Set the mode of %s to none and its ipv6-mode to off. The cluster gives it an address", link)
 		}
 		for _, z := range v.c.Zones {
 			if slices.Contains(z.Interfaces, link) {

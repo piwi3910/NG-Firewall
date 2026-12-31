@@ -422,7 +422,7 @@ func (f *frrText) isis(t model.RoutingIn, vrf, profile string) {
 			mtu = min(mtu, 1400)
 		}
 		p := func(format string, args ...any) { f.onInterface(i.Interface, format, args...) }
-		v6 := model.Str(x.PrefixFrom) != "" // a network from the provider
+		v6 := model.Str(x.PrefixFrom) != "" || model.SetsIPv6(x) && model.LearnsIPv6(x)
 		v4 := x.Mode == api.InterfaceModeDhcp
 		for _, a := range model.List(x.Addresses) {
 			v4, v6 = v4 || isV4(a), v6 || !isV4(a)

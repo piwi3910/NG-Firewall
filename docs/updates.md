@@ -4,12 +4,21 @@ An update is one signed file with our packages, the kernel and everything else o
 Debian that a firewall has. Upload it on the page Updates, or let the firewall find
 the latest release. It looks once a day and installs nothing without you:
 
-```
-fw> update check
-fw> update install                    # what was found online
-fw> show updates
-fw> update start 0.2.0                # restart into it
-```
+=== "Web interface"
+
+    1. **Firewall itself › Updates**: look for a new version, or choose a file from your computer.
+    2. **Install**, and then **Restart** into it.
+
+    ![The page Updates](images/gui/updates/updates.png)
+
+=== "Command line"
+
+    ```
+    fw> update check
+    fw> update install                    # what was found online
+    fw> show updates
+    fw> update start 0.2.0                # restart into it
+    ```
 
 `update install <file>` takes a file, which needs no internet. It works in the shell of root, after
 typing `ngfw`, because other users have no files on the firewall. The page Updates takes a file from
@@ -35,7 +44,16 @@ A slow machine can get more time: write the seconds for a trial to
 `/etc/ngfw/trial-seconds`. Kernel arguments go in `/etc/ngfw/cmdline`, followed by
 `/usr/lib/ngfw/ngfw-update entry`.
 
-Pushing a tag such as `0.2.0` publishes a release, once all tests passed. Releases
+## Releases
+
+Pushing a tag such as `2.1.0` publishes a release, once all tests passed:
+
+| Release | Such as | Has |
+|---|---|---|
+| Major | `2.0.0` | ISOs, images for ARM boards, and update files |
+| Minor and patch | `2.1.0`, `2.1.1` | Update files. ISOs and images too, if the installer changed |
+
+Install from the newest ISO and then update, which brings everything since. Releases
 and builds from `main` are signed with the repository secret `UPDATE_KEY`, made with
 `ngfw-update key`. A firewall accepts the key of the build it was installed from, so
 losing that key means installing from an ISO again. Other builds use a key that

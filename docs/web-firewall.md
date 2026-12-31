@@ -1,23 +1,41 @@
 # Web application firewall
 
+<!-- pictures: set acme email me@example.com accept-terms; set certificate shop domain shop.example.com challenge http zone outside; set published-service shop from outside mode https port 443 certificate shop host-name shop.example.com; set published-service shop server web1 address 192.168.1.10 port 8080 -->
+
 Services published through the reverse proxy can be protected against attacks in the
 requests themselves, such as SQL injection, scripts, reading files and known holes like
 Log4Shell. It needs no policy and no module, and works for `https` and `http` services:
 
-```
-fw# set published-service shop protection mode detect
-fw# commit
-fw> show log web
-fw> show web-firewall
-```
+=== "Web interface"
+
+    **Publishing › Web firewall**: choose **Detect only** for the service. How suspicious to be, and which applications run there, is in the service itself under **More settings**.
+
+    ![Each service has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)
+
+=== "Command line"
+
+    ```
+    fw# set published-service shop protection mode detect
+    fw# commit
+    fw> show log web
+    fw> show web-firewall
+    ```
 
 Start with `detect`, which only writes to the log what it would stop. Add an exception
 for each normal request that shows up, then change to `block`:
 
-```
-fw# set published-service shop protection exception editor field content path /admin
-fw# set published-service shop protection mode block
-```
+=== "Web interface"
+
+    **Publishing › Web firewall** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the service.
+
+    ![The page Web firewall](images/gui/web-firewall/web-firewall.png)
+
+=== "Command line"
+
+    ```
+    fw# set published-service shop protection exception editor field content path /admin
+    fw# set published-service shop protection mode block
+    ```
 
 - The page Web firewall lists what was found, with a button that fills in the exception.
   An exception can name a `rule`, a `field` and a `path`. The more it names, the smaller it is.
