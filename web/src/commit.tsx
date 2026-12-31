@@ -1,6 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { type Change, client, take, useAction, useRights, useStatus, useWholeDraft } from "./api";
-import { Button, Check, Dialog, Notice } from "./ui";
+import { type Change, type Problem, client, take, useAction, useRights, useStatus, useWholeDraft } from "./api";
+import { Button, Check, Dialog, Notice, when } from "./ui";
 
 const signs = { added: "+", removed: "−", changed: "~", moved: "↕" };
 const colors = { added: "text-good", removed: "text-bad", changed: "text-warn", moved: "text-warn" };
@@ -39,17 +40,69 @@ function movesTo(changes: Change[]): string | undefined {
   return list(c.after).find((a) => /^[\d.]+$/.test(a)) ?? "";
 }
 
+/** What stands in the way of a commit, and what it does to this page. */
+function Before({ changes, problems }: { changes: Change[]; problems: Problem[] }) {
+  const next = movesTo(changes);
+  return (
+    <>
+        {problems.length > 0 && (
+          <Notice tone="bad">
+            <p className="font-semibold">Fix these first</p>
+            <ul className="mt-1 space-y-1">
+              {problems.map((p, i) => (
+                <li key={i}>
+                  {p.path.join(" › ")}: {p.message}
+                </li>
+              ))}
+            </ul>
+          </Notice>
+        )}
+        {next !== undefined && (
+          <Notice tone="warn">
+            <p>
+              This page uses an address that the firewall gives up. After the commit, disconnect your computer from the network and connect it again, so it gets a new address.
+              {next && ` Then open https://${next}, sign in and choose “Keep the change”.`}
+            </p>
+          </Notice>
+        )}
+    </>
+  );
+}
+
+const usual = { comment: "", timed: true, minutes: 5 };
+const sent = (t: typeof usual) => ({ comment: t.comment || undefined, confirmMinutes: t.timed ? t.minutes : 0 });
+
+function Terms({ value, onChange, placeholder, undo = "Go back by itself" }: { value: typeof usual; onChange: (v: typeof usual) => void; placeholder: string; undo?: string }) {
+  return (
+    <>
+        <div>
+          <label htmlFor="comment" className="mb-2 block text-sm font-medium text-ink-2">
+            Comment
+          </label>
+          <input id="comment" className="field" maxLength={500} value={value.comment} onChange={(e) => onChange({ ...value, comment: e.target.value })} placeholder={placeholder} />
+        </div>
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Check aria-label={`${undo} unless I confirm`} checked={value.timed} onChange={(e) => onChange({ ...value, timed: e.target.checked })} />
+            <span>
+              {undo} unless I confirm within{" "}
+              <input type="number" aria-label="Minutes to confirm" min={1} max={60} required={value.timed} disabled={!value.timed} className="field mx-1 inline-block w-16 px-2 py-1" value={value.minutes} onChange={(e) => onChange({ ...value, minutes: e.target.valueAsNumber })} /> minutes
+            </span>
+          </div>
+          <p className="mt-1 pl-[26px] text-xs text-soft">Protects you if the change cuts off your own access.</p>
+        </div>
+    </>
+  );
+}
+
 function Review({ onClose }: { onClose: () => void }) {
   const draft = useWholeDraft();
-  const [comment, setComment] = useState("");
-  const [timed, setTimed] = useState(true);
-  const [minutes, setMinutes] = useState(5);
+  const [terms, setTerms] = useState(usual);
   // Commit what was reviewed, not what someone else changed meanwhile.
   const [seen, setSeen] = useState(draft.data);
-  const commit = useAction(() => take(client.POST("/config/commit", { body: { revision: seen?.revision ?? 0, comment: comment || undefined, confirmMinutes: timed ? minutes : 0 } })));
+  const commit = useAction(() => take(client.POST("/config/commit", { body: { revision: seen?.revision ?? 0, ...sent(terms) } })));
   const discard = useAction(() => take(client.DELETE("/config/draft")));
   if (!seen) return null;
-  const next = movesTo(seen.changes);
   const moved = draft.data && draft.data.revision !== seen.revision;
   return (
     <Dialog side title="Review and commit" onClose={onClose}>
@@ -69,43 +122,9 @@ function Review({ onClose }: { onClose: () => void }) {
             </button>
           </Notice>
         )}
-        {seen.problems.length > 0 && (
-          <Notice tone="bad">
-            <p className="font-semibold">Fix these first</p>
-            <ul className="mt-1 space-y-1">
-              {seen.problems.map((p, i) => (
-                <li key={i}>
-                  {p.path.join(" › ")}: {p.message}
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {next !== undefined && (
-          <Notice tone="warn">
-            <p>
-              This page uses an address that the firewall gives up. After the commit, disconnect your computer from the network and connect it again, so it gets a new address.
-              {next && ` Then open https://${next}, sign in and choose “Keep the change”.`}
-            </p>
-          </Notice>
-        )}
+        <Before changes={seen.changes} problems={seen.problems} />
         <Changes list={seen.changes} none="The draft has no changes." />
-        <div>
-          <label htmlFor="comment" className="mb-2 block text-sm font-medium text-ink-2">
-            Comment
-          </label>
-          <input id="comment" className="field" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What is this change for?" />
-        </div>
-        <div>
-          <div className="flex items-center gap-2.5">
-            <Check aria-label="Go back by itself unless I confirm" checked={timed} onChange={(e) => setTimed(e.target.checked)} />
-            <span>
-              Go back by itself unless I confirm within{" "}
-              <input type="number" aria-label="Minutes to confirm" min={1} max={60} required={timed} disabled={!timed} className="field mx-1 inline-block w-16 px-2 py-1" value={minutes} onChange={(e) => setMinutes(e.target.valueAsNumber)} /> minutes
-            </span>
-          </div>
-          <p className="mt-1 pl-[26px] text-xs text-soft">Protects you if the change cuts off your own access.</p>
-        </div>
+        <Terms value={terms} onChange={setTerms} placeholder="What is this change for?" />
         <div className="flex justify-between gap-2 border-t border-line pt-4">
           <Button look="danger" disabled={discard.isPending || seen.changes.length === 0} onClick={() => discard.mutate(undefined, { onSuccess: onClose })}>
             Discard changes
@@ -114,6 +133,79 @@ function Review({ onClose }: { onClose: () => void }) {
             {commit.isPending ? "Committing…" : "Commit"}
           </Button>
         </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Commits an earlier version again, after showing what that changes now. */
+export function GoBack({ version, onClose }: { version: number; onClose: () => void }) {
+  const d = useQuery({ queryKey: ["version", version], queryFn: () => take(client.GET("/config/history/{version}", { params: { path: { version } } })), gcTime: 0 });
+  const draft = useWholeDraft();
+  const status = useStatus();
+  const [terms, setTerms] = useState(usual);
+  const restore = useAction(() => take(client.POST("/config/history/{version}/restore", { params: { path: { version } }, body: { revision: draft.data?.revision ?? 0, ...sent(terms) } })));
+  const load = useAction(() => take(client.POST("/config/draft/load", { body: { version } })));
+  const failed = restore.error ?? load.error ?? d.error ?? draft.error;
+  const to = d.data?.restore;
+  const lost = draft.data?.changes ?? [];
+  const waiting = status.data?.version.confirmBy !== undefined;
+  const busy = restore.isPending || load.isPending;
+  return (
+    <Dialog side title={`Go back to version ${version}`} onClose={onClose}>
+      <form
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          restore.mutate(undefined, { onSuccess: onClose });
+        }}
+      >
+        {failed && <Notice tone="bad">{failed.message}</Notice>}
+        {d.data && draft.data ? (
+          <>
+            <p className="text-soft">
+              From {when(d.data.info.time)}, by {d.data.info.user}
+              {d.data.info.comment && `: ${d.data.info.comment}`}. It becomes a new version, so you can also return to the one that runs now.
+            </p>
+            {waiting && <Notice tone="warn">The last commit still waits. Choose “Keep the change” or “Go back now” first.</Notice>}
+            {lost.length > 0 && (
+              <Notice tone="warn">
+                <p className="font-semibold">
+                  This drops {lost.length} uncommitted {lost.length === 1 ? "change" : "changes"}
+                </p>
+                <p className="mt-1">The draft is replaced. To keep your work, close this and commit it first.</p>
+                <details className="mt-1">
+                  <summary className="cursor-pointer">Show what is dropped</summary>
+                  <div className="mt-2">
+                    <Changes list={lost} none="" />
+                  </div>
+                </details>
+              </Notice>
+            )}
+            {to ? (
+              <>
+                <Before changes={to.changes} problems={to.problems} />
+                <div>
+                  <h3 className="mb-2 text-sm font-medium text-ink-2">What changes on the firewall</h3>
+                  <Changes list={to.changes} none="Nothing. This version is the same as the running one." />
+                </div>
+                <Terms value={terms} onChange={setTerms} placeholder={`Back to version ${version}`} undo="Return to the version that runs now" />
+              </>
+            ) : (
+              <p className="text-soft">This version is running.</p>
+            )}
+            <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-4">
+              <Button disabled={busy || !to} onClick={() => load.mutate(undefined, { onSuccess: onClose })}>
+                Load into draft instead
+              </Button>
+              <Button look="main" type="submit" disabled={busy || waiting || !to || to.changes.length === 0 || to.problems.length > 0}>
+                {restore.isPending ? "Going back…" : lost.length > 0 ? "Drop the draft and go back" : "Go back"}
+              </Button>
+            </div>
+          </>
+        ) : (
+          !failed && <p className="text-soft">Loading…</p>
+        )}
       </form>
     </Dialog>
   );
@@ -147,7 +239,7 @@ export function CommitBar() {
   return (
     <>
       {until && (
-        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-5 py-2.5 md:px-9">
+        <div role="status" className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           <p>
             <strong className="text-warn">Is everything still working?</strong> The previous version returns in <Countdown until={until} />.
             {(confirm.error ?? back.error) && <span className="ml-2 text-bad">{(confirm.error ?? back.error)?.message}</span>}
@@ -163,7 +255,7 @@ export function CommitBar() {
         </div>
       )}
       {!until && n > 0 && (
-        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-5 py-2.5 md:px-9">
+        <div role="status" className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           <p>
             <strong>
               {n} uncommitted {n === 1 ? "change" : "changes"}

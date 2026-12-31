@@ -1,23 +1,31 @@
-# Installs an earlier build and updates it with a newer one, as people do. Both
-# are runs of the workflow Build on main, whose updates have the same key.
+# Updates an earlier version and goes back, as people do. The earlier one is the
+# version of the last ISO that people installed. Its installed disk is kept, which
+# saves the installation. Started by the workflow Build, or by hand for two runs of
+# Build on main, whose updates have the same key.
 name: Upgrade
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
-      from: { description: "Number of the run with the installed version", required: true }
+      from: { description: "Number of the run with the installed version. Empty for the usual one", required: false }
       to: { description: "Number of the run with the update", required: true }
 permissions: { actions: read, contents: read }
+env:
+  FROM: ${{ inputs.from || '52934944998' }} # build 248
+  TO: ${{ inputs.to }}
+  GH_TOKEN: ${{ github.token }}
 jobs:
   upgrade:
+    concurrency: { group: "upgrade-${{ inputs.to }}-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Get both versions
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FROM: ${{ inputs.from }}
-          TO: ${{ inputs.to }}
+      - uses: actions/cache@v5
+        id: disk
+        with: { path: installed, key: "installed-${{ env.FROM }}" }
+      - name: Get the earlier version
+        if: steps.disk.outputs.cache-hit != 'true'
         run: |
           # Later builds have the ISO as an artifact of its own.
           gh run download "$FROM" -D old -n ng-firewall-amd64
@@ -25,13 +33,20 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FROM/artifacts" --jq '.artifacts[]|select(.name|endswith("amd64.iso"))|.id' |
               xargs -I{} gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{}/zip" >old/ng-firewall.iso
           fi
-          gh run download "$TO" -D new -n ng-firewall-amd64
-          ls -l old new
+      - uses: actions/download-artifact@v8
+        if: env.TO == ''
+        with: { name: ng-firewall-amd64, path: new }
+      - if: env.TO != ''
+        run: gh run download "$TO" -D new -n ng-firewall-amd64
       - run: |
+          ls -l old new installed || true
           sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 ovmf qemu-utils xorriso
           sudo chmod 666 /dev/kvm
-          sudo python3 -u test/iso/run.py old/*.iso --upgrade new/ng-firewall-*.update --install-minutes 12 --quiet-minutes 3
+          # Builds that main did not make have a key of their own.
+          trust=(); if [ -f new/update.pub ]; then trust=(--trust new/update.pub); fi
+          sudo python3 -u test/iso/run.py old/*.iso --installed installed --upgrade new/ng-firewall-*.update "${trust[@]}" --install-minutes 12 --quiet-minutes 3
+          sudo chown -R "$USER" installed
       - name: Console of the virtual machine
         if: failure()
         run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true

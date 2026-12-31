@@ -60,13 +60,12 @@ line in the style of Cisco and Juniper both use one API.
 - **Safe to update**
 
     A new version goes into a second system partition and goes back by itself if something stops working.
-    [Updates](updates.md), [hardening](hardening.md)
+    [Updates](updates.md), [mirrored drives](drives.md), [hardening](hardening.md)
 
 </div>
 
 ## Not there yet
 
-- Uploading your own certificate. Certificates are requested with ACME.
 - The Raspberry Pi 5, whose network port needs a newer kernel than Debian 13 has.
 
 Each page names the limits of its feature.

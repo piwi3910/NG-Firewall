@@ -3,7 +3,40 @@
 const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
 const day = 24 * 60;
 
+/** A line that looks like traffic, between two values. The same every time. */
+const wave = (n, from, to, seed = 1) => Array.from({ length: n }, (_, i) => from + (to - from) * (0.5 + 0.28 * Math.sin(i / 23 + seed) + 0.14 * Math.sin(i / 5 + 2 * seed) + 0.08 * Math.sin(i * 1.7 + seed)));
+const used = (names) => names.map(([key, gigabytes, name], i) => ({ key, name, receivedBytes: gigabytes * 0.93e9, sentBytes: gigabytes * (0.07 + i * 0.001) * 1e9 }));
+
 export const status = {
+  "/status/history": () => {
+    const n = 360;
+    return {
+      from: ago(60), stepSeconds: 10,
+      interfaces: [
+        { name: "eth0", receive: wave(n, 8e6, 310e6), send: wave(n, 2e6, 31e6, 3) },
+        { name: "eth1", receive: wave(n, 2e6, 31e6, 3), send: wave(n, 8e6, 310e6) },
+      ],
+      machine: { processor: wave(n, 6, 31, 2), memory: wave(n, 22, 24, 4), connections: wave(n, 310, 520, 5), temperature: wave(n, 46, 55, 2) },
+      log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
+    };
+  },
+  "/status/usage": {
+    devices: used([["192.168.1.20", 18.4, "laptop"], ["192.168.1.31", 11.2, "television"], ["192.168.1.10", 6.9, "nas"], ["192.168.1.44", 2.8, "phone"], ["192.168.1.52", 0.9]]),
+    apps: used([["youtube", 14.1], ["netflix", 9.6], ["tcp 443", 7.7], ["whatsapp", 1.9], ["udp 443", 1.2], ["dns", 0.1]]),
+    destinations: used([["203.0.113.80", 12.6], ["203.0.113.17", 8.8], ["203.0.113.5", 6.1], ["203.0.113.40", 1.7], ["2001:db8:40::1", 0.8]]),
+  },
+  "/events/summary": () => ({
+    total: 1284, from: ago(60), stepSeconds: 60,
+    bars: Array.from({ length: 60 }, (_, i) => ({ allowed: 14 + ((i * 7) % 11), blocked: 2 + ((i * 5) % 7), other: i % 17 ? 0 : 1 })),
+    top: [
+      { field: "action", values: [{ value: "allow", count: 1012 }, { value: "deny", count: 241 }, { value: "block", count: 24 }, { value: "alert", count: 7 }] },
+      { field: "source", values: [{ value: "192.168.1.20", count: 604 }, { value: "192.168.1.31", count: 377 }, { value: "203.0.113.66", count: 91 }] },
+      { field: "destination", values: [{ value: "203.0.113.80", count: 512 }, { value: "203.0.113.17", count: 311 }, { value: "198.51.100.10", count: 241 }] },
+      { field: "port", values: [{ value: "443", count: 899 }, { value: "53", count: 110 }, { value: "22", count: 64 }] },
+      { field: "app", values: [{ value: "youtube", count: 402 }, { value: "web", count: 298 }] },
+      { field: "policy", values: [{ value: "inside-to-internet", count: 921 }, { value: "none", count: 241 }, { value: "guest-web", count: 91 }] },
+    ],
+  }),
   "/status": () => ({
     hostname: "ngfw", softwareVersion: "0.1.0", architecture: "amd64", uptimeSeconds: 1036800, cpuCount: 4, load: 0.32, memoryTotal: 8.2e9, memoryUsed: 1.9e9, connections: 412, connectionsMax: 262144,
     version: { version: 12, time: ago(2 * day), user: "admin", comment: "Guest network", current: true },
@@ -31,6 +64,11 @@ export const status = {
       { protocol: "tcp", state: "established", source: "192.168.1.10", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
     ],
   },
+  "/certificates": () => [
+    { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
+    { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },
+    { name: "photos", domains: ["photos.example.com"], state: "requesting", selfSigned: true },
+  ],
   "/status/leases": () => [
     { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },
     { address: "192.168.1.131", mac: "02:00:00:00:00:31", hostname: "television", expires: ago(-420) },
@@ -44,6 +82,17 @@ export const status = {
     { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
     { version: 10, time: ago(9 * day), user: "ann", current: false },
   ],
+  "/config/history/11": () => ({
+    info: { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
+    changes: [{ kind: "added", path: ["portForwards", "game"] }],
+    restore: {
+      changes: [
+        { kind: "removed", path: ["zones", "guest"] },
+        { kind: "removed", path: ["policies", "guest-internet"] },
+      ],
+      problems: [],
+    },
+  }),
   "/objects": () => [
     { name: "admins", type: "static", count: 1, entries: ["192.168.1.20"] },
     { name: "servers", type: "static", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
@@ -61,6 +110,13 @@ export const status = {
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
     checked: ago(90),
   }),
+  "/status/drives": {
+    supported: true, state: "single",
+    drives: [
+      { name: "sda", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0001", state: "system" },
+      { name: "sdb", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0002", state: "free" },
+    ],
+  },
   "/status/alerts": () => [
     { time: ago(35), event: "link", message: "eth2 has no link" },
     { time: ago(2 * day), event: "commit", message: "admin committed version 12" },
@@ -90,7 +146,9 @@ export const status = {
       },
       { id: 5, time: ago(6), kind: "policy", action: "reject", policy: "no-servers", protocol: "tcp", source: "192.168.20.14", sourcePort: 40110, destination: "192.168.1.10", destinationPort: 445, in: "eth2", out: "eth1" },
       { id: 4, time: ago(12), kind: "policy", action: "deny", protocol: "tcp", source: "203.0.113.9", sourcePort: 51515, destination: "198.51.100.10", destinationPort: 23, in: "eth0" },
-    ].filter((e) => !query.get("kind") || e.kind === query.get("kind")),
+    ]
+      .filter((e) => !query.get("kind") || e.kind === query.get("kind"))
+      .filter((e) => query.get("search") !== "action:blocked" || ["deny", "reject", "block"].includes(e.action)),
   "/vpn/phones": { address: "home.example.com", ready: false, warnings: [], zone: "inside" },
   "/status/modules": [
     { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },

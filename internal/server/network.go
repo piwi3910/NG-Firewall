@@ -103,10 +103,27 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	return api.GetConnections200JSONResponse(l), err
 }
 
-// GetTraffic finds the inside networks from the addresses in force, which
-// includes networks from the provider's IPv6 prefix.
+// GetTraffic measures the devices in the inside networks.
 func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
 	c := s.engine.Effective()
+	name := deviceNames(ctx, c)
+	out := s.network.devices.Read(inside(c))
+	for n := range out {
+		d := &out[n]
+		called, mac := name(d.Address)
+		if mac != "" {
+			d.Mac = &mac
+		}
+		if called != "" {
+			d.Name = &called
+		}
+	}
+	return api.GetTraffic200JSONResponse(out), nil
+}
+
+// deviceNames returns a function that finds the name and the hardware address
+// of the device with an address. What is not known is empty.
+func deviceNames(ctx context.Context, c model.Config) func(address string) (name, mac string) {
 	names := map[string]string{} // by hardware address and by address
 	for _, d := range c.Dhcp {
 		for _, r := range model.List(d.Reservations) {
@@ -133,6 +150,19 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 			}
 		}
 	}
+	macs := hardware(ctx)
+	return func(address string) (string, string) {
+		mac := macs[address]
+		if n := names[mac]; mac != "" && n != "" {
+			return n, mac
+		}
+		return names[address], mac
+	}
+}
+
+// inside finds the networks with devices from the addresses in force, which
+// includes networks from the provider's IPv6 prefix.
+func inside(c model.Config) []diag.Inside {
 	// A way to the internet is not an inside network.
 	outward := map[string]bool{}
 	for _, r := range c.Routes {
@@ -140,7 +170,7 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 			outward[model.GatewayInterface(c, gw)] = true
 		}
 	}
-	var inside []diag.Inside
+	var out []diag.Inside
 	for _, i := range c.Interfaces {
 		if model.FromProvider(i) || model.Unaddressed(i) || outward[i.Name] {
 			continue
@@ -152,29 +182,11 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 		as, _ := dev.Addrs()
 		for _, a := range as {
 			if p, err := netip.ParsePrefix(a.String()); err == nil && !p.Addr().IsLinkLocalUnicast() {
-				inside = append(inside, diag.Inside{Interface: i.Name, Network: p.Masked(), Own: p.Addr()})
+				out = append(out, diag.Inside{Interface: i.Name, Network: p.Masked(), Own: p.Addr()})
 			}
 		}
 	}
-	macs := hardware(ctx)
-	out := s.network.devices.Read(inside)
-	for n := range out {
-		d := &out[n]
-		if m := macs[d.Address]; m != "" {
-			d.Mac = &m
-		}
-		name := ""
-		if d.Mac != nil {
-			name = names[*d.Mac]
-		}
-		if name == "" {
-			name = names[d.Address]
-		}
-		if name != "" {
-			d.Name = &name
-		}
-	}
-	return api.GetTraffic200JSONResponse(out), nil
+	return out
 }
 
 // TestPolicy answers which rule decides about some traffic.

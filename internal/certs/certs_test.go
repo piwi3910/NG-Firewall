@@ -217,7 +217,7 @@ func TestOwnIsNeverRequested(t *testing.T) {
 		if f.count() != 0 || m.Web() == nil || len(m.All()) != 1 || s.State != "valid" || s.Domains[0] != "www.example.com" {
 			t.Errorf("%d requests, %d certificates, %+v", f.count(), len(m.All()), s)
 		}
-		if err := m.Renew("mine"); !errors.Is(err, ErrOwn) {
+		if err := m.Renew("mine"); !errors.Is(err, ErrUploaded) {
 			t.Errorf("got %v", err)
 		}
 		stop()

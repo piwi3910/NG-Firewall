@@ -78,6 +78,28 @@ func TestPublishedServiceChecks(t *testing.T) {
 		"wildcard needs dns": {func(c *Config, _ *api.PublishedService) {
 			(*c.Certificates)[0].Domains = append((*c.Certificates)[0].Domains, "*.example.org")
 		}, "certificates web domains"},
+		"port 443 for the authority": {func(c *Config, _ *api.PublishedService) { (*c.Certificates)[0].Challenge = "tls-alpn" }, ""},
+		"port 443 is taken": {func(c *Config, s *api.PublishedService) {
+			(*c.Certificates)[0].Challenge = "tls-alpn"
+			s.Mode, s.Certificate, s.HostNames = "tcp", nil, nil
+		}, "certificates web zone"},
+		"provider with several settings": {func(c *Config, _ *api.PublishedService) {
+			(*c.DnsAccounts)[0] = api.DnsAccount{Name: "cf", Provider: "route53", Settings: &[]api.DnsAccountSetting{{Name: "aws-access-key-id", Value: Ptr("AK")}, {Name: "aws-secret-access-key", Secret: Ptr("s")}}}
+		}, ""},
+		"setting is missing": {func(c *Config, _ *api.PublishedService) {
+			(*c.DnsAccounts)[0] = api.DnsAccount{Name: "cf", Provider: "route53", Settings: &[]api.DnsAccountSetting{{Name: "aws-access-key-id", Value: Ptr("AK")}}}
+		}, "dnsAccounts cf settings aws-secret-access-key"},
+		"secret in the open": {func(c *Config, _ *api.PublishedService) {
+			(*c.DnsAccounts)[0].Settings = &[]api.DnsAccountSetting{{Name: "cf-zone-api-token", Value: Ptr("AK")}}
+		}, "dnsAccounts cf settings cf-zone-api-token value"},
+		"unknown setting": {func(c *Config, _ *api.PublishedService) {
+			(*c.DnsAccounts)[0].Settings = &[]api.DnsAccountSetting{{Name: "path", Value: Ptr("x")}}
+		}, "dnsAccounts cf settings path"},
+		"unknown provider": {func(c *Config, _ *api.PublishedService) { (*c.DnsAccounts)[0].Provider = "exec" }, "dnsAccounts cf provider"},
+		"half a key":       {func(c *Config, _ *api.PublishedService) { c.Acme.ExternalKeyId = Ptr("x") }, "acme externalKeyId"},
+		"nothing uploaded": {func(c *Config, _ *api.PublishedService) {
+			(*c.Certificates)[1] = api.Certificate{Name: "wild", Domains: []string{}, Challenge: "upload"}
+		}, "certificates wild chain"},
 		"web interface": {func(c *Config, _ *api.PublishedService) { c.System.Certificate = Ptr("nope") }, "system certificate"},
 	}
 	for name, x := range tests {
