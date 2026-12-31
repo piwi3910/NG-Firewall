@@ -25,7 +25,7 @@ export const PolicyRoutes = () => (
     name="policyRoutes"
     noun="policy route"
     title="Policy routes"
-    about="Send chosen traffic another way than the routing table says, such as over a second internet line. The first match decides. Whether traffic is allowed is up to the policies."
+    about="Policy-based routing (PBR): send chosen traffic another way than the routing table says, such as over a second internet line. The first match decides. Whether traffic is allowed is up to the policies."
     ordered
     empty="No policy routes. All traffic follows the routing table."
     fresh={() => ({ name: "", from: "" })}
@@ -349,7 +349,7 @@ export function Protocols() {
   };
   return (
     <>
-      <PageHead title="Routing protocols" about="Exchange routes with other routers. Each routing table has its own settings.">
+      <PageHead title="Routing protocols" about="BGP, OSPF and others: exchange routes with other routers. Each routing table has its own settings.">
         <Button onClick={() => setOpen({ title: "General settings", fields: general.filter((f) => onFirewall || f.key !== "routerId"), item: routing })}>
           <Pencil size={16} /> General settings
         </Button>

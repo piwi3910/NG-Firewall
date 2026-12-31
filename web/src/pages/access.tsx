@@ -259,7 +259,7 @@ export function SignInSettings() {
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (
     <>
-      <PageHead title="Sign-in" about="How people sign in to the firewall. One administrator with a password here always stays, for when an outside service is down." />
+      <PageHead title="Sign-in" about="How people sign in to the firewall: with a password here, or with Google, OIDC, SAML, LDAP, Active Directory or RADIUS. One administrator with a password here always stays, for when an outside service is down." />
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       <div className="space-y-5">
         <Panel title="Settings">

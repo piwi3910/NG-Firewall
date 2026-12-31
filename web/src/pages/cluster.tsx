@@ -346,7 +346,7 @@ export function Cluster() {
   const settings = draft.data?.config.cluster;
   return (
     <>
-      <PageHead title="Cluster" about="Two firewalls that work as one. When one fails, the other takes over its addresses, connections and work." />
+      <PageHead title="Cluster" about="High availability (HA): two firewalls that work as one. When one fails, the other takes over its addresses, connections and work." />
       {status.error && <Notice tone="bad">{status.error.message}</Notice>}
       {!status.data || !draft.data ? (
         !status.error && <p className="text-soft">Loading…</p>

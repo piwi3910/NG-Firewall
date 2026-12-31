@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
-import { many, Picker } from "./picker";
+import { many, Picker, Suggest } from "./picker";
 import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
@@ -123,15 +123,19 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
           <Additions makes={makes} />
         </select>
       ) : (
-        <input
+        <Suggest
           id={id}
           aria-invalid={invalid}
           className="field"
-          list={left.length ? `${id}-list` : undefined}
+          options={left}
           value={text}
           disabled={disabled}
           placeholder={field.placeholder ?? "Type and press Enter"}
-          onChange={(e) => setText(e.target.value)}
+          onText={setText}
+          onPick={(v) => {
+            onChange([...value, v]);
+            setText("");
+          }}
           onBlur={() => take(text)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && text) {
@@ -151,7 +155,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
     <div className={many ? "space-y-5" : "space-y-2"}>
       {value.map((entry, i) => (
         <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"}`}>
-          <div className={many ? "grid min-w-0 flex-1 grid-cols-2 items-end gap-2 sm:grid-cols-3" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
+          <div className={many ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] items-end gap-2" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
             {field.fields?.map((f) => (
               <div key={f.key} className={many ? "min-w-0" : "min-w-24 flex-1"}>
                 <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v }, field.fields ?? []) : e)))} />
@@ -266,12 +270,15 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       break;
     default: {
       const number = field.type === "number";
+      if (options.length && !field.type) {
+        input = <Suggest {...common} options={options} value={(value as string) ?? ""} placeholder={field.placeholder} onText={(v) => onChange(v || (given.type === "choice" && given.none ? undefined : ""))} />;
+        break;
+      }
       input = (
         <input
           {...common}
           type={field.type ?? "text"}
           autoComplete={field.type === "password" ? "new-password" : "off"}
-          list={options.length ? `${id}-list` : undefined}
           value={(value as string | number) ?? ""}
           placeholder={field.placeholder}
           onChange={(e) => onChange(number ? (e.target.value === "" ? undefined : Number(e.target.value)) : e.target.value || (given.type === "choice" && given.none ? undefined : ""))}
@@ -302,13 +309,6 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
             if (name) onChange(field.type === "list" ? [...((value as string[]) ?? []).filter((v) => v !== name), name] : name);
           }}
         />
-      )}
-      {options.length > 0 && (!field.type || (field.type === "list" && !field.only)) && (
-        <datalist id={`${id}-list`}>
-          {options.map((o) => (
-            <option key={o.value} value={o.value} />
-          ))}
-        </datalist>
       )}
       {help}
     </div>

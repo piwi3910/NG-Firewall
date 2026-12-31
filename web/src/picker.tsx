@@ -1,9 +1,122 @@
 import { Check, ChevronDown, Plus } from "lucide-react";
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type InputHTMLAttributes, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Option } from "./making";
 
 /** From this many entries on, a menu gets a search. */
 export const many = 12;
+
+/** Puts a list below its field, or above it where there is more room. */
+function place(box: HTMLElement, field: HTMLElement) {
+  const from = field.getBoundingClientRect();
+  const below = window.innerHeight - from.bottom - 12;
+  const up = below < 280 && from.top > below;
+  box.style.left = `${from.left}px`;
+  box.style.width = `${from.width}px`;
+  box.style.maxHeight = `${Math.min(380, up ? from.top - 12 : below)}px`;
+  box.style.top = up ? "auto" : `${from.bottom + 4}px`;
+  box.style.bottom = up ? `${window.innerHeight - from.top + 4}px` : "auto";
+}
+
+/** An input for text that suggests entries, and takes anything else too. */
+export function Suggest({ options, value, onText, onPick = onText, onKeyDown, onBlur, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "list"> & {
+  id: string;
+  options: Option[];
+  value: string;
+  onText: (text: string) => void;
+  /** When choosing an entry does something else than typing it. */
+  onPick?: (value: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(false); // until then, all entries show
+  const [at, setAt] = useState(-1);
+  const words = typed ? value.trim().toLowerCase() : "";
+  const found = options.filter((o) => `${o.value} ${o.label ?? ""}`.toLowerCase().includes(words)).slice(0, 200);
+  const shows = open && found.length > 0;
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (!shows || !b || !input.current) return;
+    if (!b.matches(":popover-open")) b.showPopover();
+    place(b, input.current);
+  });
+  useEffect(() => {
+    if (!shows) return;
+    const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("scroll", away, true);
+    window.addEventListener("resize", away);
+    return () => {
+      window.removeEventListener("scroll", away, true);
+      window.removeEventListener("resize", away);
+    };
+  }, [shows]);
+  const show = (typing: boolean) => {
+    setOpen(true);
+    setTyped(typing);
+    setAt(-1);
+  };
+  const pick = (o: Option) => {
+    onPick(o.value);
+    setOpen(false);
+  };
+  const move = (to: number) => {
+    setAt(to);
+    box.current?.children[to]?.scrollIntoView({ block: "nearest" });
+  };
+  return (
+    <>
+      <input
+        {...rest}
+        ref={input}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={shows}
+        aria-controls={`${rest.id}-list`}
+        aria-activedescendant={shows && at >= 0 ? `${rest.id}-${at}` : undefined}
+        autoComplete="off"
+        value={value}
+        onClick={() => !open && show(false)}
+        onChange={(e) => {
+          onText(e.target.value);
+          show(true);
+        }}
+        onBlur={(e) => {
+          setOpen(false);
+          onBlur?.(e);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !shows) show(false);
+          else if (e.key === "ArrowDown") move(Math.min(found.length - 1, at + 1));
+          else if (e.key === "ArrowUp" && shows) move(Math.max(-1, at - 1));
+          else if (e.key === "Enter" && shows && found[at]) pick(found[at]);
+          else if (e.key === "Escape" && shows) {
+            e.stopPropagation(); // the dialog stays
+            setOpen(false);
+          } else return onKeyDown?.(e);
+          e.preventDefault();
+        }}
+      />
+      {shows && (
+        <ul ref={box} id={`${rest.id}-list`} role="listbox" popover="manual" className="fixed m-0 overflow-y-auto rounded-md border border-line bg-raised p-1 text-sm text-ink shadow-lg">
+          {found.map((o, n) => (
+            <li
+              key={o.value}
+              id={`${rest.id}-${n}`}
+              role="option"
+              aria-selected={o.value === value}
+              className={`cursor-pointer truncate rounded-sm px-2 py-1.5 ${n === at ? "bg-hover" : ""}`}
+              onPointerMove={() => at !== n && setAt(n)}
+              onMouseDown={(e) => e.preventDefault()} // the input keeps the focus
+              onClick={() => pick(o)}
+            >
+              {o.label ?? o.value}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
 
 /**
  * A menu with a search, for long lists. With several, it stays open to choose
@@ -37,16 +150,7 @@ export function Picker({ id, value, options, onPick, text, several = false, more
 
   // Also after each choice, because what is chosen can push the menu down.
   useLayoutEffect(() => {
-    const b = box.current;
-    const from = button.current?.getBoundingClientRect();
-    if (!open || !b || !from) return;
-    const below = window.innerHeight - from.bottom - 12;
-    const up = below < 280 && from.top > below;
-    b.style.left = `${from.left}px`;
-    b.style.width = `${from.width}px`;
-    b.style.maxHeight = `${Math.min(380, up ? from.top - 12 : below)}px`;
-    b.style.top = up ? "auto" : `${from.bottom + 4}px`;
-    b.style.bottom = up ? `${window.innerHeight - from.top + 4}px` : "auto";
+    if (open && box.current && button.current) place(box.current, button.current);
   }, [open, value.length]);
   useEffect(() => {
     const b = box.current;

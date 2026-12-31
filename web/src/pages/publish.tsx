@@ -42,7 +42,7 @@ export function PublishedServices() {
       name="publishedServices"
       noun="service"
       title="Published services"
-      about="Offers a server inside to the internet or another zone, with encryption, load balancing and health checks. Needs no policy or port forward."
+      about="A reverse proxy and load balancer: offers a server inside to the internet or another zone, with encryption and health checks. Needs no policy or port forward."
       empty="Nothing is published yet."
       fresh={() => ({ name: "", from: [], mode: "https", port: 443, redirectHttp: true, servers: [{ name: "server1", address: "", port: 80 }] })}
       columns={[
@@ -148,7 +148,7 @@ export function PublishedServices() {
         { key: "healthSeconds", label: "Check every (seconds)", more: true, type: "number", placeholder: "5" },
         { key: "path", label: "Only below this path", more: true, placeholder: "/shop", help: "Lets several services share a host name", show: web },
         { key: "address", label: "Address of the firewall", more: true, options: fixedObjects, placeholder: "Any", help: "Needed when you have several public addresses" },
-        { key: "log", label: "Log requests", type: "check" },
+        { key: "log", label: "Log requests", more: true, type: "check" },
         {
           key: "protection.mode",
           label: "Look for attacks in requests",

@@ -7,10 +7,13 @@ an alert, `block` also stops the connection:
 
 === "Web interface"
 
-    1. **Firewall › Intrusion prevention**: turn on **Look for attacks**, then **Save to draft**.
-    2. **Firewall › Policies**: edit a policy and choose **Block** or **Detect** under **Attacks in this traffic**.
+    1. **Firewall › Intrusion prevention**: choose **Detect only**, which stops nothing. The first time, all policies that let traffic through are inspected.
+    2. Under **Traffic to inspect**, change the choice of a single policy. It is the same setting as **Attacks in this traffic** in the policy itself.
+    3. Commit. If the log shows only real attacks after some days, choose **Detect and block**, for all inspected policies at the top or for one of them below.
 
-    ![The settings of intrusion prevention](images/gui/intrusion-prevention/ips~settings.png)
+    ![The switch of intrusion prevention](images/gui/intrusion-prevention/ips~look-for-attacks.png)
+
+    ![The policies that are inspected](images/gui/intrusion-prevention/ips~traffic-to-inspect.png)
 
     ![A policy that blocks attacks](images/gui/intrusion-prevention/policies=guest-web.png)
 

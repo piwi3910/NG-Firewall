@@ -540,7 +540,7 @@ export const Nat = () => (
         name="destinationNat"
         noun="port forward"
         title="Port forwarding"
-        about="Sends traffic for the firewall to a device inside. A policy must also allow it to the inside address. A device with a public IPv6 address needs only the policy."
+        about="Destination NAT: sends traffic for the firewall to a device inside. A policy must also allow it to the inside address. A device with a public IPv6 address needs only the policy."
         ordered
         empty="No port forwards yet."
         fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
@@ -570,7 +570,7 @@ export const Nat = () => (
         name="sourceNat"
         noun="rule"
         title="Source NAT"
-        about="Lets inside devices share the address of the firewall. A rule is only about IPv4, unless you turn on IPv6 in it."
+        about="Source NAT, or masquerading: lets inside devices share the address of the firewall. A rule is only about IPv4, unless you turn on IPv6 in it."
         ordered
         empty="No rules yet. Devices keep their own address when they leave."
         fresh={() => ({ name: "", to: "" })}

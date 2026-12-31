@@ -35,7 +35,7 @@ export function AddressPlan() {
   const several = (draft.data?.config.central?.firewalls ?? []).length > 0 || subnets.some((s) => s.firewalls.length > 0);
   return (
     <>
-      <PageHead title="Address plan" about="Your networks and who has which address. Use the names for interfaces, DHCP, policies, NAT and routes. A central server shares its plan with all firewalls." />
+      <PageHead title="Address plan" about="IP address management (IPAM): your networks and who has which address. Use the names for interfaces, DHCP, policies, NAT and routes. A central server shares its plan with all firewalls." />
       <div className="mb-4 space-y-2 empty:hidden">
         {plan.error && <Notice tone="bad">{plan.error.message}</Notice>}
         {plan.data?.warnings.map((w) => (
