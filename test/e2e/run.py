@@ -384,17 +384,14 @@ def t_dhcp_dns():
 
 
 def t_port_forward():
-    "port forwarding works only together with a policy"
-    def nat(c):
-        c["destinationNat"] = [{"name": "web", "from": "outside", "protocol": "tcp", "port": "8443", "target": "192.168.1.10"},
-                               {"name": "alt", "from": "outside", "protocol": "tcp", "port": "9000", "target": "192.168.1.10", "targetPort": "80"}]
-    commit(nat)
-    assert not reaches("wan", "203.0.113.2", 8443)
-    def pol(c):
-        c["addresses"].append({"name": "server", "type": "static", "values": ["192.168.1.10"]})
-        c["services"].append({"name": "alt", "protocol": "tcp", "ports": ["8443", "80"]})
-        c["policies"].append({"name": "publish", "from": "outside", "to": "inside", "destinations": ["server"], "services": ["alt"], "action": "allow"})
-    commit(pol)
+    "a policy sends a port to a server inside, and only lets the traffic in when it says allow"
+    def send(c):
+        c["services"] += [{"name": "alt-https", "protocol": "tcp", "ports": ["8443"]}, {"name": "nine", "protocol": "tcp", "ports": ["9000"]}]
+        c["policies"] += [{"name": "web", "from": "outside", "action": "continue", "services": ["alt-https"], "sendTo": {"address": "192.168.1.10"}},
+                          {"name": "alt", "from": "outside", "action": "allow", "services": ["nine"], "sendTo": {"address": "192.168.1.10", "port": "80"}}]
+    commit(send)
+    assert not reaches("wan", "203.0.113.2", 8443), "nothing allows this"
+    commit(lambda c: c["policies"][-2].update(action="allow"))
     assert seen_as("wan", "203.0.113.2", 8443) == "203.0.113.1"
     assert reaches("wan", "203.0.113.2", 9000)
 
@@ -405,10 +402,10 @@ def t_nat_conditions():
     def f(c):
         c["addresses"] += [{"name": "seven", "type": "static", "values": ["198.51.100.7"]}, {"name": "wan-host", "type": "dynamic"}]
         c["services"].append({"name": "two", "protocol": "tcp", "ports": ["8443", "9100-9101"]})
-        c["sourceNat"].insert(0, {"name": "seven", "to": "outside", "destinations": ["seven"], "keep": True})
-        c["destinationNat"].insert(0, {"name": "limited", "from": "outside", "sources": ["wan-host"], "protocol": "tcp", "port": "two", "target": "192.168.1.10"})
-        c["policies"].append({"name": "to-lan", "from": "outside", "to": "inside", "action": "allow"})
-        c["destinationNat"] = c["destinationNat"][:1]
+        c["policies"] = [{"name": "seven", "from": "", "to": "outside", "destinations": ["seven"], "action": "continue", "sender": {"use": "keep"}},
+                         {"name": "limited", "from": "outside", "sources": ["wan-host"], "services": ["two"], "action": "continue", "sendTo": {"address": "192.168.1.10"}},
+                         *(p for p in c["policies"] if p["name"] not in ("web", "alt")),
+                         {"name": "to-lan", "from": "outside", "to": "inside", "action": "allow"}]
     commit(f)
     assert seen_as("lan", "198.51.100.7", 80) == "192.168.1.10", "the exception"
     assert seen_as("lan", "198.51.100.8", 80) == "203.0.113.2", "the rule below"
@@ -419,17 +416,62 @@ def t_nat_conditions():
     commit(back)
 
 
+def t_school_days():
+    "a rule set, a policy that only logs and one with hours: children reach the school always and the rest until their time is over"
+    before = api("GET", "/config/running")
+    # The hours end with a full minute that is far enough away for what comes before.
+    end = (int(time.time()) + 25) // 60 * 60 + 60
+    clock = lambda at: time.strftime("%H:%M", time.gmtime(at))
+    def f(c):
+        c["system"]["timezone"] = "UTC"
+        c["policies"] = [p for p in c["policies"] if p["from"] != "guest"]
+        c["services"].append({"name": "echo", "protocol": "tcp", "ports": ["5001"]})
+        c["addresses"].append({"name": "school", "type": "static", "values": ["198.51.100.7"]})
+        c["timeRanges"] = [{"name": "free-time", "periods": [{"name": "now", "start": clock(end - 3600), "end": clock(end)}]}]
+        c["ruleSets"] = [{"name": "learning", "policies": [{"name": "school", "destinations": ["school"], "action": "allow"}]}]
+        here = {"from": "guest", "to": "outside"}
+        c["policies"] += [{**here, "name": "watch", "action": "continue", "log": True, "logKeyword": "homework"},
+                          {**here, "name": "always", "action": "apply", "ruleSet": "learning"},
+                          {**here, "name": "free", "action": "allow", "services": ["web", "echo"], "during": ["free-time"]}]
+        c["standards"] = (c.get("standards") or []) + [{**here, "name": "refused", "logKeyword": "too-late"}]
+    commit(f)
+    echo()
+    code = "import socket,time\ns=socket.create_connection(('%s',5001),5)\ns.settimeout(4)\nfor n in range(10**6):\n s.sendall(b'x'); assert s.recv(1); n==20 and print('open',flush=True); time.sleep(.02)"
+    talks = {a: subprocess.Popen(["ip", "netns", "exec", "guest", sys.executable, "-c", code % a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for a in ("198.51.100.7", "203.0.113.1")}
+    try:
+        for a, p in talks.items():
+            assert p.stdout.readline() == "open\n", a
+        assert reaches("guest", "203.0.113.1", 80) and not reaches("guest", "203.0.113.1", 8080), "the services of the free time"
+        assert reaches("guest", "198.51.100.7", 8080), "the rule set allows everything to the school"
+        log = lambda word: api("GET", "/events?search=keyword:" + word)
+        seen = wait(lambda: [e for e in log("homework") if e.get("destination") == "203.0.113.1" and e.get("destinationPort") == 80], "the entry of the policy that only logs")
+        assert seen[0]["action"] == "continue" and seen[0]["policy"] == "watch", seen[0]
+        assert wait(lambda: [e for e in log("too-late") if e.get("destinationPort") == 8080], "the entry of what is blocked"), "no entry"
+        m = {p["name"]: p["matches"] for p in api("GET", "/status/policies")}
+        assert m["always.school"] >= 2 and m["watch"] >= 4 and m["free"] >= 2, m
+        assert time.time() < end, "this machine is too slow for the test"
+
+        time.sleep(max(0, end - time.time()))
+        wait(lambda: not reaches("guest", "203.0.113.1", 80, timeout=1), "the end of the free time", 10)
+        assert talks["203.0.113.1"].wait(40) != 0, "a connection went on after the free time"
+        assert talks["198.51.100.7"].poll() is None and reaches("guest", "198.51.100.7", 80), "the school is gone too"
+    finally:
+        for p in talks.values():
+            p.kill(); p.wait()
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_object_names():
     "an object stands for the address of a gateway and of a server, and a change of it reaches both"
     before = json.loads(json.dumps(api("GET", "/config/running")))
     def f(c):
         c["addresses"] += [{"name": "inner", "type": "static", "values": ["192.168.1.10"]}, {"name": "next-hop", "type": "static", "values": ["203.0.113.1"]}]
         c["routes"].append({"destination": "10.77.0.0/16", "gateway": "next-hop"})
-        c["destinationNat"] = [{"name": "named", "from": "outside", "protocol": "tcp", "port": "8443", "target": "inner"}]
-        c["policies"].append({"name": "to-server", "from": "outside", "to": "inside", "destinations": ["inner"], "action": "allow"})
+        c["policies"] = [p for p in c["policies"] if p["name"] not in ("web", "alt")]
+        c["policies"].append({"name": "named", "from": "outside", "services": ["alt-https"], "action": "allow", "sendTo": {"address": "inner"}})
     commit(f)
     assert reaches("wan", "203.0.113.2", 8443), "the port forward to the object"
-    assert api("GET", "/config/running")["destinationNat"][0]["target"] == "inner", "the configuration lost the name"
+    assert api("GET", "/config/running")["policies"][-1]["sendTo"]["address"] == "inner", "the configuration lost the name"
     def g(c): next(a for a in c["addresses"] if a["name"] == "inner")["values"] = ["192.168.1.99"]
     commit(g)
     assert not reaches("wan", "203.0.113.2", 8443), "the port forward still goes to the old address"
@@ -975,7 +1017,7 @@ def cluster_sdwan(talk, power, both, everything):
         c["sdwan"] = {"name": "here", "privateKey": key["here"], "zone": "sites", "defaultLines": ["net", "switch"], "sites": sites, "acceleration": {"enabled": True},
                       "lines": [{"name": "net", "interface": "x0", "gateway": "192.0.2.1", "targets": ["192.0.2.1"], "number": 1},
                                 {"name": "switch", "interface": "x0", "gateway": "192.0.2.9", "targets": ["192.0.2.9"]}]}
-        c["policyRoutes"] = [{"name": "steered", "from": "inside", "services": ["second-way"], "lines": ["switch"]}]
+        c["policies"].insert(0, {"name": "steered", "from": "inside", "services": ["second-way"], "action": "continue", "wayOut": {"lines": ["switch"]}})
     # The other site is a single firewall. A line sends everything to its
     # gateway, so that one passes it on.
     sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv4.conf.all.send_redirects=0 net.ipv4.conf.eth0.send_redirects=0", "net")
@@ -994,7 +1036,7 @@ def cluster_sdwan(talk, power, both, everything):
         c["interfaces"] = [{"name": "x0", "type": "ethernet", "mode": "static", "addresses": ["192.0.2.7/24"]}, {"name": "x1", "type": "ethernet", "mode": "static", "addresses": ["10.9.0.1/24"]}]
         c["zones"] = [{"name": "outside", "interfaces": ["x0"]}, {"name": "inside", "interfaces": ["x1"], "access": ["https"]}, {"name": "sites", "interfaces": []}]
         c["routes"] = [{"destination": "0.0.0.0/0", "gateway": "192.0.2.1"}]
-        c["dhcp"] = []; c["sourceNat"] = []
+        c["dhcp"] = []; c["standards"] = []
         c["policies"] = [{"name": "from-sites", "from": "sites", "to": "inside", "action": "allow"}, {"name": "to-sites", "from": "inside", "to": "sites", "action": "allow"}]
         c["sdwan"] = {"name": "there", "privateKey": key["there"], "zone": "sites", "defaultLines": ["net"], "sites": sites, "acceleration": {"enabled": True},
                       "lines": [{"name": "net", "interface": "x0", "gateway": "192.0.2.1", "targets": ["192.0.2.1"], "number": 1}]}
@@ -1069,7 +1111,7 @@ def cluster_sdwan(talk, power, both, everything):
     def g(c):
         for k in ("zones", "services", "policies"):
             c[k] = before[k]
-        c.pop("policyRoutes"); c.pop("sdwan")
+        c.pop("sdwan")
     commit(g, "run-m2")
     for m in ("m1", "m2"):
         wait(lambda: sh("ip link show sdw0-1-1", m, check=False).returncode, "the end of the tunnel between sites")
@@ -1095,7 +1137,7 @@ def cluster_features(talk, power, both, everything, ps):
         out = {"from": "inside", "to": "outside", "services": ["any-app"]}
         c["policies"][:0] = [out | {"name": "ssh-only", "apps": ["ssh"], "action": "allow"}, out | {"name": "no-other-app", "action": "deny"},
                              {"name": "vpn-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"}]
-        c["policyRoutes"] = [{"name": "another-way", "from": "inside", "services": ["second-way"], "gateway": "192.0.2.9"}]
+        c["policies"].insert(0, {"name": "another-way", "from": "inside", "services": ["second-way"], "action": "continue", "wayOut": {"gateway": "192.0.2.9"}})
     commit(f, "run-m2")
     for m in ("m1", "m2"):
         wait(lambda: os.path.exists(f"{tmp}/root-{m}/etc/ngfw/generated/apps.json") and not sh("ip link show wg0", m, check=False).returncode, "the new configuration")
@@ -1140,7 +1182,6 @@ def cluster_features(talk, power, both, everything, ps):
     def g(c):
         for k in ("interfaces", "zones", "services", "policies"):
             c[k] = before[k]
-        c.pop("policyRoutes")
     wait(both([*everything, "wg0"], []), "the first member to keep the work")
     commit(g, "run-m1")
     wait(lambda: sh("ip link show wg0", "m2", check=False).returncode, "the end of the tunnel on both")
@@ -1226,7 +1267,7 @@ def t_cluster():
             c["zones"] = [{"name": "outside", "interfaces": ["x0"]}, {"name": "inside", "interfaces": ["x1"], "access": ["https", "ping"]}, {"name": "second", "interfaces": ["x2"]}]
             c["routes"] = [{"destination": "0.0.0.0/0", "gateway": "192.0.2.1"}]
             c["dhcp"] = []
-            c["sourceNat"] = [{"name": "internet", "to": "outside"}]
+            c["standards"] = [{"name": "internet", "to": "outside", "sender": {"use": "outgoing"}}]
             c["services"] = (c.get("services") or []) + [{"name": "echo", "protocol": "tcp", "ports": ["7000"]}]
             c["policies"] = [{"name": "one-out", "from": "inside", "to": "outside", "action": "allow"},
                              {"name": "two-out", "from": "second", "to": "outside", "services": ["http", "echo"], "action": "allow"},
@@ -2733,9 +2774,10 @@ def t_ipv6_nat():
     def f(c):
         ifs = {i["name"]: i for i in c["interfaces"]}
         ifs["lan0"]["addresses"].append("fd00:1::1/64")
-        c["destinationNat"].append({"name": "six", "from": "outside", "protocol": "tcp", "port": "9006", "target": "2001:db8:2::10", "targetPort": "80"})
-        c["sourceNat"] += [{"name": "whole", "to": "outside", "insidePrefix": "fd00:1::/64", "outsidePrefix": "2001:db8:77::/64"},
-                           {"name": "shared", "to": "outside", "ipv6": True}]
+        c["networkTranslations"] = [{"name": "whole", "to": "outside", "inside": "fd00:1::/64", "outside": "2001:db8:77::/64"}]
+        next(x for x in c["standards"] if x["to"] == "outside")["sender"]["ipv6"] = True
+        c["services"].append({"name": "six-nine", "protocol": "tcp", "ports": ["9006"]})
+        c["policies"].append({"name": "six", "from": "outside", "services": ["six-nine"], "action": "allow", "sendTo": {"address": "2001:db8:2::10", "port": "80"}})
         c["addresses"].append({"name": "six-server", "type": "static", "values": ["2001:db8:2::10", "fd00:1::10"]})
         c["services"].append({"name": "six-web", "protocol": "tcp", "ports": ["80"]})
         c["policies"].append({"name": "six-publish", "from": "outside", "to": "inside", "destinations": ["six-server"], "services": ["six-web"], "action": "allow"})
@@ -3598,19 +3640,24 @@ def t_published():
     commit(certificate)
     wait(lambda: state("www")["state"] == "valid" and "Pebble" in state("www").get("issuer", ""), "the first certificate", 30)
     guest_password()
+    before = api("GET", "/config/running")
 
     def publish(c):
         c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]
         c["certificates"].append({"name": "app", "domains": ["app.example.test"], "challenge": "http", "zone": "outside"})
         servers = [{"name": "one", "address": "192.168.1.10", "port": 8081}, {"name": "two", "address": "192.168.1.10", "port": 8082}]
-        base = {"mode": "https", "port": 443, "servers": servers}
-        c["publishedServices"] = [
-            {**base, "name": "www", "from": ["outside", "inside"], "certificate": "www", "hostNames": ["www.example.test"], "redirectHttp": True, "healthSeconds": 1, "healthPath": "/health", "balance": "round-robin"},
-            {**base, "name": "admin", "from": ["outside"], "certificate": "www", "hostNames": ["www.example.test"], "path": "/admin", "sources": ["guests"]},
-            {**base, "name": "app", "from": ["outside"], "certificate": "app", "hostNames": ["app.example.test"], "sources": ["guests"]},
-            {**base, "name": "private", "from": ["inside"], "mode": "http", "port": 8088, "servers": servers[:1]},
-            {**base, "name": "raw", "from": ["outside"], "mode": "tcp", "port": 2525, "sources": ["guests"], "servers": [{"name": "pool", "address": "pool", "port": 80}]},
-        ]
+        c["serverPools"] = [{"name": "web", "servers": servers, "healthSeconds": 1, "healthPath": "/health", "balance": "round-robin"},
+                            {"name": "first", "servers": servers[:1]}, {"name": "raw", "servers": [{"name": "pool", "address": "pool", "port": 80}]}]
+        c["services"] += [{"name": f"port-{n}", "protocol": "tcp", "ports": [str(n)]} for n in (443, 8088, 2525)]
+        www = {"pool": "web", "mode": "https", "certificate": "www", "hostNames": ["www.example.test"]}
+        https = {"services": ["port-443"], "action": "allow"}
+        c["policies"][:0] = [
+            {**https, "name": "www", "from": "outside", "sendTo": {**www, "redirectHttp": True}},
+            {**https, "name": "www-inside", "from": "inside", "sendTo": {**www, "redirectHttp": True}},
+            {**https, "name": "admin", "from": "outside", "sources": ["guests"], "sendTo": {**www, "path": "/admin"}},
+            {**https, "name": "app", "from": "outside", "sources": ["guests"], "sendTo": {**www, "certificate": "app", "hostNames": ["app.example.test"]}},
+            {"name": "private", "from": "inside", "services": ["port-8088"], "action": "allow", "sendTo": {"pool": "first", "mode": "http"}},
+            {"name": "raw", "from": "outside", "sources": ["guests"], "services": ["port-2525"], "action": "allow", "sendTo": {"pool": "raw", "mode": "tcp"}}]
     api_draft = edit(publish)
     assert not api_draft["problems"], api_draft["problems"]
     api("POST", "/config/commit", {"revision": api_draft["revision"]})
@@ -3662,7 +3709,7 @@ def t_published():
     finally:
         proxy.terminate(); proxy.wait(); one.terminate()
 
-    commit(lambda c: (c.pop("publishedServices"), c.pop("certificates")))
+    commit(lambda c: (c.clear(), c.update(before), c.pop("certificates")))
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
@@ -3670,12 +3717,12 @@ def t_published():
 def t_webfirewall():
     "attacks on a published service are stopped, normal requests arrive, and the service survives without the inspection"
     web = web_server("lan", 8081, "one")
-    base = {"mode": "http", "from": ["outside"], "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}
+    before = api("GET", "/config/running")
     def publish(c):
-        c["publishedServices"] = [
-            {**base, "name": "shop", "port": 80, "hostNames": ["shop.test"], "protection": {"mode": "block"}},
-            {**base, "name": "watched", "port": 80, "hostNames": ["watched.test"], "protection": {"mode": "detect"}},
-            {**base, "name": "open", "port": 80, "hostNames": ["open.test"]}]
+        c["serverPools"] = [{"name": "web", "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}]
+        c["services"].append({"name": "port-80", "protocol": "tcp", "ports": ["80"]})
+        site = lambda name, **more: {"name": name, "from": "outside", "services": ["port-80"], "action": "allow", "sendTo": {"pool": "web", "mode": "http", "hostNames": [name + ".test"]}, **more}
+        c["policies"][:0] = [site("shop", webFirewall={"mode": "block"}), site("watched", webFirewall={"mode": "detect"}), site("open")]
     commit(publish)
     os.makedirs(f"{tmp}/root/run/ngfw-webfirewall", exist_ok=True)
     def inspect():
@@ -3707,7 +3754,8 @@ def t_webfirewall():
 
         # An exception for this field lets the request through, without a restart.
         def allow(c):
-            c["publishedServices"][0]["protection"]["exceptions"] = [{"name": "id", "field": "id", "path": "/item"}]
+            c["webFirewall"] = {"profiles": [{"name": "shop", "exceptions": [{"name": "id", "field": "id", "path": "/item"}]}]}
+            c["policies"][0]["webFirewall"]["profile"] = "shop"
         commit(allow)
         inspection.send_signal(signal.SIGHUP)
         wait(lambda: get("shop.test", attack)[0] == 200, "the exception")
@@ -3721,7 +3769,7 @@ def t_webfirewall():
             assert get("shop.test")[0] == 200, "the service is gone too"
         inspection = inspect()
         wait(lambda: get("shop.test", attack.replace("/item", "/other"))[0] == 403, "the inspection to come back")
-        commit(lambda c: c.update(webFirewall={"onFailure": "deny"}))
+        commit(lambda c: c["webFirewall"].update(onFailure="deny"))
         proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
         wait(lambda: get("shop.test")[0] == 200, "the inspection")
         inspection.kill(); inspection.wait()
@@ -3730,7 +3778,7 @@ def t_webfirewall():
         proxy.terminate(); proxy.wait(); web.terminate()
         if inspection.poll() is None:
             inspection.terminate()
-    commit(lambda c: (c.pop("publishedServices"), c.pop("webFirewall")))
+    commit(lambda c: (c.clear(), c.update(before)))
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/webfirewall.json")
     assert not api("GET", "/status/web-firewall")["running"]
 

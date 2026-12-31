@@ -295,7 +295,8 @@ Traffic shaping keeps delays short while somebody downloads:
     ```
 
 Use 90 to 95 percent of what a speed test shows. Shaped traffic does not take the fast path, so a
-line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards.
+line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards. To limit
+downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 ## A name for your address
 
