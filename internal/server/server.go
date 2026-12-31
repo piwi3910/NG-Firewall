@@ -56,6 +56,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 const maxBody = 16 << 20
@@ -126,6 +127,8 @@ type Server struct {
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
 	telemetry  *telemetry.Manager
+	// Websites keeps the lists of web filters.
+	Websites *websites.Manager
 	// Threats keeps what threat blocking stopped.
 	Threats *threats.Manager
 	// WebFirewall knows what happens to requests for published services.

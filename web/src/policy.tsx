@@ -32,6 +32,7 @@ const steered = (i: Item) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["
 export const pools = making((c) => (c.serverPools ?? []).map((p) => ({ value: p.name })), "serverPools");
 export const profiles = making((c) => (c.webFirewall?.profiles ?? []).map((p) => ({ value: p.name })), "webFirewall.profiles");
 export const timeRanges = making((c) => (c.timeRanges ?? []).map((t) => ({ value: t.name })), "timeRanges");
+export const webFilters = making((c) => (c.webFilters ?? []).map((f) => ({ value: f.name })), "webFilters");
 export const ruleSets = making((c) => (c.ruleSets ?? []).map((t) => ({ value: t.name })), "ruleSets");
 
 export const senderFields: Field[] = [
@@ -97,7 +98,7 @@ const parts: Part[] = [
   {
     key: "sendTo",
     title: "Send to servers",
-    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "wayOut"),
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !has(i, "wayOut"),
     fields: [
       { key: "sendTo.pool", label: "Server pool", type: "choice", none: "One address", options: pools, show: (i) => !i["sendTo.address"] && i.action !== "continue" },
       { key: "sendTo.address", label: "Address of the server", options: fixedObjects, placeholder: "192.168.1.10", show: (i) => !pooled(i) },
@@ -167,6 +168,14 @@ const parts: Part[] = [
     links: () => [{ label: "Open intrusion prevention", to: "/ips" }],
   },
   {
+    key: "webFilter",
+    title: "Web filter",
+    about: "Decides which websites this policy allows, by kind or by name.",
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !has(i, "sendTo") && !has(i, "wayOut") && !has(i, "sender"),
+    fields: [{ key: "webFilter", label: "Filter", type: "choice", none: "None", options: webFilters }],
+    links: (i) => [i.webFilter ? { label: `Open ${String(i.webFilter)}`, to: openAt("/web-filters", "webFilters", i.webFilter) } : { label: "Open web filters", to: "/web-filters" }],
+  },
+  {
     key: "tls",
     title: "SSL inspection",
     about: "Checks the certificates of servers, or opens encrypted connections (SSL, TLS) so that intrusion prevention can read them.",
@@ -190,14 +199,14 @@ const parts: Part[] = [
   {
     key: "wayOut",
     title: "Way out",
-    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "sendTo"),
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !has(i, "sendTo"),
     fields: wayOutFields,
     links: (i) => (steered(i) ? [{ label: "Open SD-WAN", to: "/sdwan" }] : []),
   },
   {
     key: "sender",
     title: "Change the sender",
-    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !pooled(i),
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !pooled(i),
     start: { "sender.use": "outgoing" },
     fields: senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: undefined } : f)),
   },
@@ -243,7 +252,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "tls", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "tls", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "webFilter", "tls", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "webFilter", "tls", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }

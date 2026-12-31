@@ -4666,6 +4666,87 @@ func (e VoucherState) Valid() bool {
 	}
 }
 
+// Defines values for WebCategoryName.
+const (
+	WebCategoryNameAds           WebCategoryName = "ads"
+	WebCategoryNameDating        WebCategoryName = "dating"
+	WebCategoryNameDoh           WebCategoryName = "doh"
+	WebCategoryNameDynamicDns    WebCategoryName = "dynamic-dns"
+	WebCategoryNameGambling      WebCategoryName = "gambling"
+	WebCategoryNameGames         WebCategoryName = "games"
+	WebCategoryNameMalware       WebCategoryName = "malware"
+	WebCategoryNamePhishing      WebCategoryName = "phishing"
+	WebCategoryNamePiracy        WebCategoryName = "piracy"
+	WebCategoryNamePorn          WebCategoryName = "porn"
+	WebCategoryNameShopping      WebCategoryName = "shopping"
+	WebCategoryNameSmartTv       WebCategoryName = "smart-tv"
+	WebCategoryNameSocial        WebCategoryName = "social"
+	WebCategoryNameStreaming     WebCategoryName = "streaming"
+	WebCategoryNameUrlShorteners WebCategoryName = "url-shorteners"
+	WebCategoryNameViolence      WebCategoryName = "violence"
+	WebCategoryNameVpnProxies    WebCategoryName = "vpn-proxies"
+)
+
+// Valid indicates whether the value is a known member of the WebCategoryName enum.
+func (e WebCategoryName) Valid() bool {
+	switch e {
+	case WebCategoryNameAds:
+		return true
+	case WebCategoryNameDating:
+		return true
+	case WebCategoryNameDoh:
+		return true
+	case WebCategoryNameDynamicDns:
+		return true
+	case WebCategoryNameGambling:
+		return true
+	case WebCategoryNameGames:
+		return true
+	case WebCategoryNameMalware:
+		return true
+	case WebCategoryNamePhishing:
+		return true
+	case WebCategoryNamePiracy:
+		return true
+	case WebCategoryNamePorn:
+		return true
+	case WebCategoryNameShopping:
+		return true
+	case WebCategoryNameSmartTv:
+		return true
+	case WebCategoryNameSocial:
+		return true
+	case WebCategoryNameStreaming:
+		return true
+	case WebCategoryNameUrlShorteners:
+		return true
+	case WebCategoryNameViolence:
+		return true
+	case WebCategoryNameVpnProxies:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFilterUnnamed.
+const (
+	WebFilterUnnamedAllow WebFilterUnnamed = "allow"
+	WebFilterUnnamedBlock WebFilterUnnamed = "block"
+)
+
+// Valid indicates whether the value is a known member of the WebFilterUnnamed enum.
+func (e WebFilterUnnamed) Valid() bool {
+	switch e {
+	case WebFilterUnnamedAllow:
+		return true
+	case WebFilterUnnamedBlock:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebFindingPlace.
 const (
 	WebFindingPlaceBody      WebFindingPlace = "body"
@@ -6399,6 +6480,9 @@ type Config struct {
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
 
+	// WebFilters Which websites may be visited. A policy that allows traffic can name one
+	WebFilters *[]WebFilter `json:"webFilters,omitempty"`
+
 	// WebFirewall Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions
 	WebFirewall *WebFirewall `json:"webFirewall,omitempty"`
 
@@ -7696,6 +7780,9 @@ type Event struct {
 	// To Zone where it leaves
 	To   *string `json:"to,omitempty"`
 	User *string `json:"user,omitempty"`
+
+	// WebFilter Web filter that blocked the website. The category says why
+	WebFilter *string `json:"webFilter,omitempty"`
 }
 
 // EventAction What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
@@ -9520,6 +9607,9 @@ type Policy struct {
 
 	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
 	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
+
+	// WebFilter Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has
+	WebFilter *string `json:"webFilter,omitempty"`
 
 	// WebFirewall Look for attacks in the requests, such as SQL injection. Needs a pool with https or http
 	WebFirewall *PolicyWebFirewall `json:"webFirewall,omitempty"`
@@ -12394,6 +12484,66 @@ type Vrf struct {
 	Routing *Routing `json:"routing,omitempty"`
 }
 
+// WebCategories defines model for WebCategories.
+type WebCategories struct {
+	Categories []WebCategory `json:"categories"`
+
+	// Credit Whose work the lists are
+	Credit string `json:"credit"`
+
+	// Terms Web page with the terms of use
+	Terms string `json:"terms"`
+}
+
+// WebCategory defines model for WebCategory.
+type WebCategory struct {
+	Description string `json:"description"`
+
+	// Domains Names in the list. Missing before the first download
+	Domains *int `json:"domains,omitempty"`
+
+	// Error Why the last download failed
+	Error *string         `json:"error,omitempty"`
+	Name  WebCategoryName `json:"name"`
+	Title string          `json:"title"`
+
+	// Updated When the list was last found to be current
+	Updated *time.Time `json:"updated,omitempty"`
+
+	// Used A web filter that runs names it
+	Used bool `json:"used"`
+}
+
+// WebCategoryName defines model for WebCategoryName.
+type WebCategoryName string
+
+// WebFilter defines model for WebFilter.
+type WebFilter struct {
+	// Allow Websites that are never blocked, also when a category or a name in block has them. Names below them count too
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Block Websites to block, such as example.com. Names below them count too
+	Block *[]string `json:"block,omitempty"`
+
+	// Categories Kinds of websites to block. The firewall downloads the lists and keeps them up to date
+	Categories *[]WebCategoryName `json:"categories,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// OnlyAllowed Block every website that is not in allow
+	OnlyAllowed *bool `json:"onlyAllowed,omitempty"`
+
+	// Unnamed What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
+	Unnamed *WebFilterUnnamed `json:"unnamed,omitempty"`
+}
+
+// WebFilterUnnamed What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
+type WebFilterUnnamed string
+
 // WebFinding defines model for WebFinding.
 type WebFinding struct {
 	// Category Kind of attack, such as SQL injection
@@ -12504,6 +12654,20 @@ type WebFirewallStatus struct {
 	// Running False while no published service in the running configuration uses it
 	Running  bool                       `json:"running"`
 	Services []WebFirewallServiceStatus `json:"services"`
+}
+
+// WebsiteCheck defines model for WebsiteCheck.
+type WebsiteCheck struct {
+	// Categories Categories that have it, of those that are downloaded
+	Categories []WebCategoryName `json:"categories"`
+	Filters    []struct {
+		Blocked bool   `json:"blocked"`
+		Name    string `json:"name"`
+
+		// Reason Empty when nothing is said about the website
+		Reason string `json:"reason"`
+	} `json:"filters"`
+	Site string `json:"site"`
 }
 
 // WifiChange defines model for WifiChange.
@@ -12838,6 +13002,11 @@ type InstallUpdateJSONBodySource string
 type StartSystemJSONBody struct {
 	// System The partition to start, a or b
 	System string `json:"system"`
+}
+
+// CheckWebsiteParams defines parameters for CheckWebsite.
+type CheckWebsiteParams struct {
+	Site string `form:"site" json:"site"`
 }
 
 // AskAssistantJSONRequestBody defines body for AskAssistant for application/json ContentType.
@@ -14638,6 +14807,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 	AddVpnClient(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWebCategories Kinds of websites that web filters can block
+	//
+	// Corresponds with GET /web-filter/categories (the `GetWebCategories` operationId).
+	GetWebCategories(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckWebsite What the running web filters do with a website
+	//
+	// Corresponds with GET /web-filter/check (the `CheckWebsite` operationId).
+	CheckWebsite(ctx context.Context, params *CheckWebsiteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetApps Apps and categories that policies can name
@@ -18427,6 +18606,36 @@ func (c *Client) AddVpnClientWithBody(ctx context.Context, pInterface string, co
 // Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 func (c *Client) AddVpnClient(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddVpnClientRequest(c.Server, pInterface, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWebCategories Kinds of websites that web filters can block
+//
+// Corresponds with GET /web-filter/categories (the `GetWebCategories` operationId).
+func (c *Client) GetWebCategories(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWebCategoriesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckWebsite What the running web filters do with a website
+//
+// Corresponds with GET /web-filter/check (the `CheckWebsite` operationId).
+func (c *Client) CheckWebsite(ctx context.Context, params *CheckWebsiteParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckWebsiteRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24785,6 +24994,83 @@ func NewAddVpnClientRequestWithBody(server string, pInterface string, contentTyp
 	return req, nil
 }
 
+// NewGetWebCategoriesRequest constructs an http.Request for the GetWebCategories method
+func NewGetWebCategoriesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/web-filter/categories"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCheckWebsiteRequest constructs an http.Request for the CheckWebsite method
+func NewCheckWebsiteRequest(server string, params *CheckWebsiteParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/web-filter/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "site", params.Site, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -26671,6 +26957,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /vpn/{interface}/clients (the `AddVpnClient` operationId).
 	AddVpnClientWithResponse(ctx context.Context, pInterface string, body AddVpnClientJSONRequestBody, reqEditors ...RequestEditorFn) (*AddVpnClientResponse, error)
+
+	// GetWebCategoriesWithResponse Kinds of websites that web filters can block
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /web-filter/categories (the `GetWebCategories` operationId).
+	GetWebCategoriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebCategoriesResponse, error)
+
+	// CheckWebsiteWithResponse What the running web filters do with a website
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /web-filter/check (the `CheckWebsite` operationId).
+	CheckWebsiteWithResponse(ctx context.Context, params *CheckWebsiteParams, reqEditors ...RequestEditorFn) (*CheckWebsiteResponse, error)
 }
 
 type GetAppsResponse struct {
@@ -34730,6 +35030,102 @@ func (r AddVpnClientResponse) ContentType() string {
 	return ""
 }
 
+type GetWebCategoriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebCategories
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWebCategoriesResponse) GetJSON200() *WebCategories {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWebCategoriesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWebCategoriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWebCategoriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWebCategoriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWebCategoriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckWebsiteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebsiteCheck
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckWebsiteResponse) GetJSON200() *WebsiteCheck {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckWebsiteResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckWebsiteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckWebsiteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckWebsiteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckWebsiteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetAppsWithResponse Apps and categories that policies can name
 //
 // Returns a wrapper object for the known response body format(s).
@@ -37897,6 +38293,32 @@ func (c *ClientWithResponses) AddVpnClientWithResponse(ctx context.Context, pInt
 		return nil, err
 	}
 	return ParseAddVpnClientResponse(rsp)
+}
+
+// GetWebCategoriesWithResponse Kinds of websites that web filters can block
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /web-filter/categories (the `GetWebCategories` operationId).
+func (c *ClientWithResponses) GetWebCategoriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebCategoriesResponse, error) {
+	rsp, err := c.GetWebCategories(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWebCategoriesResponse(rsp)
+}
+
+// CheckWebsiteWithResponse What the running web filters do with a website
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /web-filter/check (the `CheckWebsite` operationId).
+func (c *ClientWithResponses) CheckWebsiteWithResponse(ctx context.Context, params *CheckWebsiteParams, reqEditors ...RequestEditorFn) (*CheckWebsiteResponse, error) {
+	rsp, err := c.CheckWebsite(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckWebsiteResponse(rsp)
 }
 
 // ParseGetAppsResponse parses an HTTP response from a GetAppsWithResponse call
@@ -43475,6 +43897,72 @@ func ParseAddVpnClientResponse(rsp *http.Response) (*AddVpnClientResponse, error
 	return response, nil
 }
 
+// ParseGetWebCategoriesResponse parses an HTTP response from a GetWebCategoriesWithResponse call
+func ParseGetWebCategoriesResponse(rsp *http.Response) (*GetWebCategoriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWebCategoriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebCategories
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckWebsiteResponse parses an HTTP response from a CheckWebsiteWithResponse call
+func ParseCheckWebsiteResponse(rsp *http.Response) (*CheckWebsiteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckWebsiteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebsiteCheck
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetApps Apps and categories that policies can name
@@ -44002,6 +44490,12 @@ type ServerInterface interface {
 	// AddVpnClient Add a client to a VPN interface in the draft
 	// (POST /vpn/{interface}/clients)
 	AddVpnClient(w http.ResponseWriter, r *http.Request, pInterface string)
+	// GetWebCategories Kinds of websites that web filters can block
+	// (GET /web-filter/categories)
+	GetWebCategories(w http.ResponseWriter, r *http.Request)
+	// CheckWebsite What the running web filters do with a website
+	// (GET /web-filter/check)
+	CheckWebsite(w http.ResponseWriter, r *http.Request, params CheckWebsiteParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -47623,6 +48117,53 @@ func (siw *ServerInterfaceWrapper) AddVpnClient(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetWebCategories operation middleware
+func (siw *ServerInterfaceWrapper) GetWebCategories(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWebCategories(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckWebsite operation middleware
+func (siw *ServerInterfaceWrapper) CheckWebsite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckWebsiteParams
+
+	// ------------- Required query parameter "site" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "site", r.URL.Query(), &params.Site, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "site"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckWebsite(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -47871,6 +48412,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/telemetry", wrapper.GetTelemetryStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/categories", wrapper.GetWebCategories)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/check", wrapper.CheckWebsite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/services", wrapper.GetServices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
@@ -54523,6 +55066,83 @@ func (response AddVpnClientdefaultJSONResponse) VisitAddVpnClientResponse(w http
 	return err
 }
 
+type GetWebCategoriesRequestObject struct {
+}
+
+type GetWebCategoriesResponseObject interface {
+	VisitGetWebCategoriesResponse(w http.ResponseWriter) error
+}
+
+type GetWebCategories200JSONResponse WebCategories
+
+func (response GetWebCategories200JSONResponse) VisitGetWebCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebCategoriesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWebCategoriesdefaultJSONResponse) VisitGetWebCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckWebsiteRequestObject struct {
+	Params CheckWebsiteParams
+}
+
+type CheckWebsiteResponseObject interface {
+	VisitCheckWebsiteResponse(w http.ResponseWriter) error
+}
+
+type CheckWebsite200JSONResponse WebsiteCheck
+
+func (response CheckWebsite200JSONResponse) VisitCheckWebsiteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckWebsitedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckWebsitedefaultJSONResponse) VisitCheckWebsiteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetApps Apps and categories that policies can name
@@ -55050,6 +55670,12 @@ type StrictServerInterface interface {
 	// AddVpnClient Add a client to a VPN interface in the draft
 	// (POST /vpn/{interface}/clients)
 	AddVpnClient(ctx context.Context, request AddVpnClientRequestObject) (AddVpnClientResponseObject, error)
+	// GetWebCategories Kinds of websites that web filters can block
+	// (GET /web-filter/categories)
+	GetWebCategories(ctx context.Context, request GetWebCategoriesRequestObject) (GetWebCategoriesResponseObject, error)
+	// CheckWebsite What the running web filters do with a website
+	// (GET /web-filter/check)
+	CheckWebsite(ctx context.Context, request CheckWebsiteRequestObject) (CheckWebsiteResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -59723,6 +60349,56 @@ func (sh *strictHandler) AddVpnClient(w http.ResponseWriter, r *http.Request, pI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddVpnClientResponseObject); ok {
 		if err := validResponse.VisitAddVpnClientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWebCategories operation middleware
+func (sh *strictHandler) GetWebCategories(w http.ResponseWriter, r *http.Request) {
+	var request GetWebCategoriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWebCategories(ctx, request.(GetWebCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWebCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWebCategoriesResponseObject); ok {
+		if err := validResponse.VisitGetWebCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckWebsite operation middleware
+func (sh *strictHandler) CheckWebsite(w http.ResponseWriter, r *http.Request, params CheckWebsiteParams) {
+	var request CheckWebsiteRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckWebsite(ctx, request.(CheckWebsiteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckWebsite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckWebsiteResponseObject); ok {
+		if err := validResponse.VisitCheckWebsiteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -64,6 +64,7 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 	defer unsteer()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
+	go p.judges.Follow(ctx)
 	failed := make(chan error, 8)
 	serve := func(l net.Listener, f func() error) {
 		context.AfterFunc(ctx, func() { _ = l.Close() })

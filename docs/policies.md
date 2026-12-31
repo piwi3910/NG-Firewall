@@ -198,6 +198,7 @@ What else a policy can do:
 | `send-to` | Sends the traffic to a server inside, or to a pool of them | [Published services](published-services.md), [Port forwards](home-network.md#port-forwards) |
 | `web-firewall` | Looks for attacks in requests to a website | [Web application firewall](web-firewall.md) |
 | `ips` | Looks for attacks in any traffic | [Intrusion prevention](intrusion-prevention.md) |
+| `web-filter` | Chooses which websites it allows | [Web filter](web-filter.md) |
 | `tls` | Checks certificates, or opens encrypted connections for that | [SSL inspection](decryption.md) |
 | `ai` | Takes requests to AI services to the AI gateway | [AI gateway](ai-gateway.md#programs-that-you-dont-set-up) |
 | `company-accounts` | Lets only accounts of your company in | [Company accounts](company-accounts.md) |

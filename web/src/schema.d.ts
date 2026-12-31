@@ -2222,6 +2222,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web-filter/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kinds of websites that web filters can block */
+        get: operations["getWebCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web-filter/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the running web filters do with a website */
+        get: operations["checkWebsite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -3898,6 +3932,8 @@ export interface components {
             decryption?: components["schemas"]["DecryptionResult"];
             /** @description Why the connection was not decrypted */
             decryptionReason?: string;
+            /** @description Web filter that blocked the website. The category says why */
+            webFilter?: string;
             /** @description Address object of threat blocking that has the address */
             list?: string;
             /**
@@ -5352,6 +5388,8 @@ export interface components {
             blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
+            /** @description Which websites may be visited. A policy that allows traffic can name one */
+            webFilters?: components["schemas"]["WebFilter"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             acme?: components["schemas"]["Acme"];
@@ -6510,6 +6548,8 @@ export interface components {
             /** @description Word of your own that comes with the log entries, to find them by */
             logKeyword?: string;
             ips?: components["schemas"]["IpsMode"];
+            /** @description Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has */
+            webFilter?: string;
             tls?: components["schemas"]["PolicyTls"];
             /**
              * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
@@ -8399,6 +8439,60 @@ export interface components {
          * @enum {string}
          */
         IpsMode: "detect" | "block" | "off";
+        WebFilter: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Kinds of websites to block. The firewall downloads the lists and keeps them up to date */
+            categories?: components["schemas"]["WebCategoryName"][];
+            /** @description Websites to block, such as example.com. Names below them count too */
+            block?: string[];
+            /** @description Websites that are never blocked, also when a category or a name in block has them. Names below them count too */
+            allow?: string[];
+            /** @description Block every website that is not in allow */
+            onlyAllowed?: boolean;
+            /**
+             * @description What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
+             * @enum {string}
+             */
+            unnamed?: "allow" | "block";
+        };
+        /** @enum {string} */
+        WebCategoryName: "porn" | "violence" | "dating" | "gambling" | "social" | "streaming" | "games" | "shopping" | "piracy" | "malware" | "phishing" | "ads" | "vpn-proxies" | "doh" | "dynamic-dns" | "url-shorteners" | "smart-tv";
+        WebCategory: {
+            name: components["schemas"]["WebCategoryName"];
+            title: string;
+            description: string;
+            /** @description A web filter that runs names it */
+            used: boolean;
+            /** @description Names in the list. Missing before the first download */
+            domains?: number;
+            /**
+             * Format: date-time
+             * @description When the list was last found to be current
+             */
+            updated?: string;
+            /** @description Why the last download failed */
+            error?: string;
+        };
+        WebCategories: {
+            categories: components["schemas"]["WebCategory"][];
+            /** @description Whose work the lists are */
+            credit: string;
+            /** @description Web page with the terms of use */
+            terms: string;
+        };
+        WebsiteCheck: {
+            site: string;
+            /** @description Categories that have it, of those that are downloaded */
+            categories: components["schemas"]["WebCategoryName"][];
+            filters: {
+                name: string;
+                blocked: boolean;
+                /** @description Empty when nothing is said about the website */
+                reason: string;
+            }[];
+        };
         App: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -12077,6 +12171,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppCatalog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWebCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebCategories"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkWebsite: {
+        parameters: {
+            query: {
+                site: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteCheck"];
                 };
             };
             default: components["responses"]["Error"];

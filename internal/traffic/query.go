@@ -55,6 +55,7 @@ var fields = map[string]func(e api.Event) []string{
 	"list":       func(e api.Event) []string { return []string{model.Str(e.List)} },
 	"name":       func(e api.Event) []string { return []string{model.Str(e.Name)} },
 	"event":      func(e api.Event) []string { return []string{model.Str(e.Event)} },
+	"webfilter":  func(e api.Event) []string { return []string{model.Str(e.WebFilter)} },
 	"keyword":    func(e api.Event) []string { return []string{model.Str(e.Keyword)} },
 	"device":     func(e api.Event) []string { return []string{model.Str(e.DeviceName), model.Str(e.Device)} },
 	"user":       func(e api.Event) []string { return []string{model.Str(e.User)} },

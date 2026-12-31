@@ -21,6 +21,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/ctmark"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 // website is a proxy with one policy, in front of a server that answers with
@@ -213,5 +214,21 @@ func TestLabels(t *testing.T) {
 	p := &Policy{Company: true}
 	if c.rewrites(p, "login.microsoftonline.com") == nil || c.rewrites(p, "device.login.microsoftonline.com") != nil {
 		t.Error("wrong hosts of Microsoft")
+	}
+}
+
+func TestWebFilter(t *testing.T) {
+	w, c := website(t, Settings{
+		WebFilters: []websites.Filter{{Name: "kids", Block: []string{"claude.ai"}}},
+		Policies:   []Policy{{Name: "p", Action: api.PolicyActionAllow, Tls: api.PolicyTlsOpen, WebFilter: "kids"}},
+	}, true, func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "website") })
+	if code, _ := ask(t, c, "GET", "https://claude.ai/", ""); code != 0 {
+		t.Error("a blocked website passes")
+	}
+	if r := <-w.proxy.reports; r.Result != api.DecryptionResultStopped || r.Reason != reasonWebsite+websites.ReasonBlocked || !r.Decision.Log {
+		t.Errorf("%+v", r)
+	}
+	if _, got := ask(t, c, "GET", "https://www.google.com/", ""); got != "website" {
+		t.Errorf("another website: %q", got)
 	}
 }

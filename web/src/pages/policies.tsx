@@ -100,6 +100,11 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
         </Chip>
       )}
       {p.ips === "off" && <Chip to="/ips" state={state}>intrusions: not inspected</Chip>}
+      {p.webFilter && (
+        <Chip to={openAt("/web-filters", "webFilters", p.webFilter)} state={state} tone="good">
+          websites: {p.webFilter}
+        </Chip>
+      )}
       {p.tls && (
         <Chip to="/decryption" state={state} tone={config.decryption?.enabled && (p.tls === "check" || on) ? "good" : "warn"}>
           {config.decryption?.enabled ? `ssl: ${{ check: "certificates", open: "opened", "own-servers": "own servers" }[p.tls]}` : "ssl inspection turned off"}
@@ -157,7 +162,7 @@ const kinds = {
   servers: (p: Policy) => !!p.sendTo,
   addresses: (p: Policy) => !!p.sender || !!p.sendTo,
   way: (p: Policy) => !!p.wayOut,
-  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.signIn?.enabled || p.tls),
+  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter),
 };
 
 export const standardFields: Field[] = [

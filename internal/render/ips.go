@@ -46,6 +46,10 @@ func IpsCacheDir(m string) string { return PlatformDir + "/signatures/" + m }
 // NotePrefix starts the report of a policy that leaves the decision to others.
 const NotePrefix = "N"
 
+// WebsitePrefix starts the report of a policy whose web filter blocked a
+// website.
+const WebsitePrefix = "W"
+
 // logTo sends the packet to ngfwd. show says whether to list it; without that
 // it only tells which policy the connection belongs to, for later alerts.
 func logTo(show bool, policy string, action api.EventAction) string {

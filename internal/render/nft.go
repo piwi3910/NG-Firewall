@@ -570,7 +570,13 @@ func (n *nft) policies(pairs []pair) {
 		n.line("  chain from_%s_to_%s {", k.from, k.to)
 		for _, p := range n.c.Policies {
 			if k.about(p) {
-				n.line("    %sjump policy_%s", during(p.During), p.Name)
+				once := ""
+				if p.Action == api.PolicyActionContinue && k.to != model.Firewall && model.IdentifiesApps(n.c) {
+					// A connection comes here again once its app is known, and again
+					// after a web filter judged it. It was written down the first time.
+					once = appUnknown
+				}
+				n.line("    %s%sjump policy_%s", once, during(p.During), p.Name)
 			}
 		}
 		if k.to != model.Firewall && model.Quiet(n.c, k.from, k.to) {

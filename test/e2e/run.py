@@ -191,7 +191,7 @@ def start_branch():
 
 def start(fast):
     return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root", "-listen", ":443",
-                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "wan0,lan0"], "fw", "ngfwd")
+                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-websites", "http://127.0.0.1:8098/%s.txt", "-ports", "wan0,lan0"], "fw", "ngfwd")
 
 
 def configure(c):
@@ -2668,8 +2668,8 @@ def client_hello(name):
     return out.read()
 
 
-def t_apps():
-    "policies recognize apps on any port, before any of their data gets out, and act as chosen without the classifier"
+def talker():
+    """Starts a server that answers what it gets. Returns how to count that, and how to say something to it."""
     # Echoes what it gets, so an answer shows that data passed both ways.
     spawn([sys.executable, "-uc", """
 import socketserver
@@ -2700,6 +2700,12 @@ except ConnectionResetError: print("reset")
 except TimeoutError: print("silence")
 """
         return sh(f"{sys.executable} -c {shlex.quote(code)}", "lan").stdout.strip()
+    return got, say
+
+
+def t_apps():
+    "policies recognize apps on any port, before any of their data gets out, and act as chosen without the classifier"
+    got, say = talker()
 
     def f(c):
         c["apps"] = [{"name": "erp", "domains": ["erp.example.com"]}]
@@ -2721,7 +2727,7 @@ except TimeoutError: print("silence")
     start_apps = lambda: spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
     p = start_apps()
     queues = lambda: sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout
-    wait(lambda: len(queues().splitlines()) == 2, "the classifier")
+    wait(lambda: len(queues().splitlines()) == 3, "the classifier")
     before = got()
     assert say(eight, netflix) == "silence"
     assert say(seven, b"GET / HTTP/1.1\r\nHost: x\r\n\r\n") == "silence"
@@ -2756,7 +2762,7 @@ except TimeoutError: print("silence")
 
     # Recognize everything, without a policy that names an app.
     p = start_apps()
-    wait(lambda: len(queues().splitlines()) == 2, "the classifier")
+    wait(lambda: len(queues().splitlines()) == 3, "the classifier")
     def g(c):
         c["policies"] = [x for x in c["policies"] if not x.get("apps")]
         c["system"]["identifyApps"] = True
@@ -2770,6 +2776,77 @@ except TimeoutError: print("silence")
     commit(h)
     p.terminate()
     assert say(eight, netflix) == "ok"
+
+
+def t_web_filter():
+    "web filters block websites by kind and by name, or all but a few, before any of their data gets out, and the log says why"
+    before = api("GET", "/config/running")
+    got, say = talker()
+    d = tempfile.mkdtemp(dir=tmp)
+    open(d + "/social.txt", "w").write("# made up\nfriends.example\nchat.example\n")
+    lists = spawn([sys.executable, "-m", "http.server", "8098", "-b", "127.0.0.1", "-d", d], "fw", "website-lists")
+    wait(lambda: reaches("fw", "127.0.0.1", 8098), "the lists")
+    gen, cache = f"{tmp}/root/etc/ngfw/generated", f"{tmp}/root/var/cache/ngfw/websites"
+    seven, eight = "198.51.100.7", "198.51.100.8"
+    def f(c):
+        c["addresses"] += [{"name": "learning", "type": "static", "values": [seven]}, {"name": "leisure", "type": "static", "values": [eight]}]
+        c["webFilters"] = [{"name": "school", "onlyAllowed": True, "allow": ["school.example"], "unnamed": "block"},
+                           {"name": "kids", "categories": ["social"], "block": ["casino.example"], "allow": ["class.friends.example"]}]
+        base = {"from": "inside", "to": "outside", "action": "allow", "log": True}
+        c["policies"][:0] = [base | {"name": "watch", "action": "continue"},
+                             base | {"name": "learn", "destinations": ["learning"], "webFilter": "school"},
+                             base | {"name": "relax", "destinations": ["leisure"], "webFilter": "kids"}]
+    commit(f)
+    classifier = None
+    try:
+        # Without the classifier nobody knows the website.
+        answer = say(seven, client_hello("www.school.example"))
+        assert answer in ("reset", "no connection"), answer
+        assert say(eight, client_hello("www.friends.example")) == "ok"
+        os.makedirs(f"{tmp}/root/run/ngfw-apps", exist_ok=True)
+        classifier = spawn([f"{bins}/ngfw-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", cache, "-socket", f"{tmp}/root/run/ngfw-apps/control.sock"], "fw", "ngfw-apps")
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) == 3, "the classifier")
+        wait(lambda: say(eight, client_hello("www.friends.example")) == "reset", "the list of the category", 30)
+        n = got()
+        plain = lambda host: f"GET / HTTP/1.1\r\nHost: {host}\r\n\r\n".encode()
+        for a, what, blocked in [(eight, client_hello("chat.example"), True), (eight, plain("chat.example"), True), (eight, client_hello("a.casino.example"), True),
+                                 (eight, client_hello("class.friends.example"), False), (eight, client_hello("www.example.org"), False), (eight, b"nobody knows this", False),
+                                 (seven, client_hello("www.school.example"), False), (seven, client_hello("www.example.org"), True),
+                                 (seven, b"SSH-2.0-x\r\n", True)]:
+            answer = say(a, what)
+            assert answer == ("reset" if blocked else "ok"), (a, what[:40], answer)
+            n += not blocked
+            assert got() == n, f"data to a blocked website got out: {what[:40]}"
+        big = client_hello("chat.example")
+        assert say(eight, big[:150], big[150:]) == "ok" and got() == n + 1, "the end of a request to a blocked website got out"
+        stun = b"\x00\x01\x00\x00\x21\x12\xa4\x42" + b"123456789012"
+        assert say(eight, stun, udp=True) == "ok"
+
+        log = lambda q: api("GET", "/events?kind=policy&limit=300&search=" + q)
+        def why(host, filter, reason):
+            e = wait(lambda: next(iter(log(f"server:{host}%20webfilter:{filter}")), None), f"the entry about {host}")
+            assert (e["action"], e["category"]) == ("deny", reason), e
+            return e
+        assert why("www.friends.example", "kids", "Social networks")["policy"] == "relax"
+        why("a.casino.example", "kids", "on the list of blocked websites")
+        e = why("www.example.org", "school", "not on the list of allowed websites")
+        same = [x["policy"] for x in log("policy:watch") if x["sourcePort"] == e["sourcePort"]]
+        assert same == ["watch"], f"the policy above wrote {len(same)} entries"
+
+        # The list changes, and the test on the page says the same.
+        check = lambda s: {f["name"]: f["blocked"] for f in api("GET", "/web-filter/check?site=" + s)["filters"]}
+        assert check("www.friends.example") == {"school": True, "kids": True} and check("school.example") == {"school": False, "kids": False}
+        social = next(c for c in api("GET", "/web-filter/categories")["categories"] if c["name"] == "social")
+        assert social["domains"] == 2 and social["used"] and "error" not in social, social
+        commit(lambda c: c["webFilters"][1].update(block=["example.org"]))
+        classifier.send_signal(signal.SIGHUP)  # on a real firewall, systemd does this
+        wait(lambda: say(eight, client_hello("www.example.org")) == "reset", "the changed filter")
+        assert say(eight, client_hello("a.casino.example")) == "ok"
+    finally:
+        def back(c): c.clear(); c.update(before)
+        commit(back)
+        for p in (classifier, lists):
+            if p: p.terminate()
 
 
 def t_fast():

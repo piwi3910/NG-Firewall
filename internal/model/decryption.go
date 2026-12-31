@@ -86,7 +86,7 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	if !again {
 		ps = ps[:last]
 	}
-	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return len(List(p.Apps)) > 0 || PolicyRewrites(c, p) })
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return AsksFirst(p) || PolicyRewrites(c, p) })
 }
 
 // DecryptServersWalk returns the policies that decide which connections between
@@ -169,6 +169,8 @@ func (v *checker) decryption() {
 			v.add(where, "Zones with interfaces in a VRF cannot be decrypted yet")
 		case t == api.PolicyTlsOwnServers && len(List(p.Apps)) > 0:
 			v.add(where, "A policy for your own servers cannot name apps")
+		case t == api.PolicyTlsOwnServers && Str(p.WebFilter) != "":
+			v.add(at("policies", p.Name, "webFilter"), "A policy for your own servers cannot have a web filter")
 		case t == api.PolicyTlsOwnServers && !Bool(p.Disabled) && before != "":
 			v.add(where, "Move this policy before %s, which names apps", before)
 		case t == api.PolicyTlsOwnServers && p.From == p.To:

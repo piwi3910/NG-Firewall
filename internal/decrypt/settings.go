@@ -12,6 +12,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 // Mark is the bit of the packet mark on the connection between the two halves
@@ -55,6 +56,8 @@ type Settings struct {
 	Policies []Policy   `json:"policies,omitempty"`
 	Apps     []apps.App `json:"apps"`
 
+	WebFilters []websites.Filter `json:"webFilters,omitempty"`
+
 	// Company has what services have to be told so that they only accept
 	// accounts of the company.
 	Company []model.HostHeaders `json:"company,omitempty"`
@@ -82,6 +85,8 @@ type Policy struct {
 	// Ai and Company say which requests are changed on their way.
 	Ai      api.PolicyAi `json:"ai,omitempty"`
 	Company bool         `json:"company,omitempty"`
+	// WebFilter is the name of the one that decides about websites, if any.
+	WebFilter string `json:"webFilter,omitempty"`
 	// Learn4 and Learn6 are the kernel's lists for the sources, if any.
 	Learn4 string `json:"learn4,omitempty"`
 	Learn6 string `json:"learn6,omitempty"`

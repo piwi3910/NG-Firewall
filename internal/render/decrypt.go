@@ -10,6 +10,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 const (
@@ -66,6 +67,9 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 			Log: model.Bool(p.Log), Ai: model.PolicyAi(c, p), Company: model.PolicyCompany(c, p)}
 		if t := model.PolicyTls(c, p); t != api.PolicyTlsOwnServers {
 			x.Tls = t
+		}
+		if _, number := webFilter(c, p); number > 0 {
+			x.WebFilter, s.WebFilters = model.Str(p.WebFilter), websites.Filters(c)
 		}
 		if x.Company {
 			s.Company = model.CompanyHeaders(c)

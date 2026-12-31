@@ -1996,6 +1996,32 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AppCatalog' }
         default: { $ref: '#/components/responses/Error' }
+  /web-filter/categories:
+    get:
+      operationId: getWebCategories
+      tags: [status]
+      summary: Kinds of websites that web filters can block
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebCategories' }
+        default: { $ref: '#/components/responses/Error' }
+  /web-filter/check:
+    get:
+      operationId: checkWebsite
+      tags: [status]
+      summary: What the running web filters do with a website
+      parameters:
+        - { name: site, in: query, required: true, schema: { type: string, maxLength: 253 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebsiteCheck' }
+        default: { $ref: '#/components/responses/Error' }
   /services:
     get:
       operationId: getServices
@@ -3601,6 +3627,7 @@ components:
         direction: { type: string, enum: [out, in, between, firewall], description: 'How the device is involved. With in, others connect to it' }
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
+        webFilter: { type: string, description: 'Web filter that blocked the website. The category says why' }
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         event: { type: string, description: 'Kind of a system event, such as firewall-offline' }
@@ -4920,6 +4947,12 @@ components:
           x-cli-key: name
           description: Your own apps, next to those the firewall knows
           items: { $ref: '#/components/schemas/App' }
+        webFilters:
+          type: array
+          x-cli-name: web-filter
+          x-cli-key: name
+          description: Which websites may be visited. A policy that allows traffic can name one
+          items: { $ref: '#/components/schemas/WebFilter' }
         containers:
           type: array
           x-cli-name: container
@@ -6237,6 +6270,7 @@ components:
         log: { type: boolean, description: Write a log entry for each new connection }
         logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
         ips: { $ref: '#/components/schemas/IpsMode' }
+        webFilter: { type: string, x-cli-name: web-filter, x-ref: [webFilters], description: 'Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has' }
         tls: { $ref: '#/components/schemas/PolicyTls' }
         ai:
           type: string
@@ -8022,6 +8056,73 @@ components:
       type: string
       enum: [detect, block, 'off']
       description: 'Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones'
+    WebFilter:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        categories:
+          type: array
+          x-cli-name: category
+          description: Kinds of websites to block. The firewall downloads the lists and keeps them up to date
+          items: { $ref: '#/components/schemas/WebCategoryName' }
+        block:
+          type: array
+          x-cli-name: block
+          description: Websites to block, such as example.com. Names below them count too
+          items: { type: string }
+        allow:
+          type: array
+          x-cli-name: allow
+          description: Websites that are never blocked, also when a category or a name in block has them. Names below them count too
+          items: { type: string }
+        onlyAllowed: { type: boolean, x-cli-name: only-allowed, description: Block every website that is not in allow }
+        unnamed:
+          type: string
+          enum: [allow, block]
+          description: 'What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow'
+    WebCategoryName:
+      type: string
+      enum: [porn, violence, dating, gambling, social, streaming, games, shopping, piracy, malware, phishing, ads, vpn-proxies, doh, dynamic-dns, url-shorteners, smart-tv]
+    WebCategory:
+      type: object
+      required: [name, title, description, used]
+      properties:
+        name: { $ref: '#/components/schemas/WebCategoryName' }
+        title: { type: string }
+        description: { type: string }
+        used: { type: boolean, description: A web filter that runs names it, so its list is downloaded }
+        domains: { type: integer, description: Names in the list. Missing before the first download }
+        updated: { type: string, format: date-time, description: When the list was last found to be current }
+        error: { type: string, description: Why the last download failed }
+    WebCategories:
+      type: object
+      required: [categories, credit, terms]
+      properties:
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/WebCategory' }
+        credit: { type: string, description: Whose work the lists are }
+        terms: { type: string, description: Web page with the terms of use }
+    WebsiteCheck:
+      type: object
+      required: [site, categories, filters]
+      properties:
+        site: { type: string }
+        categories:
+          type: array
+          description: Categories that have it, of those that are downloaded
+          items: { $ref: '#/components/schemas/WebCategoryName' }
+        filters:
+          type: array
+          items:
+            type: object
+            required: [name, blocked, reason]
+            properties:
+              name: { type: string }
+              blocked: { type: boolean }
+              reason: { type: string, description: 'Empty when nothing is said about the website' }
     App:
       type: object
       required: [name, domains]

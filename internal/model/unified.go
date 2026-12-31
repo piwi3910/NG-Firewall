@@ -67,7 +67,7 @@ func (v *checker) unified(c Config) {
 			if p.To != Firewall {
 				ref(v, zones, "zone", p.To, where("to"))
 			}
-			if len(List(p.Sources))+len(List(p.Destinations))+len(List(p.Services))+len(List(p.Apps))+len(List(p.Users))+len(List(p.Tags))+len(List(p.During)) > 0 || HasParts(p) || p.Ips != nil {
+			if len(List(p.Sources))+len(List(p.Destinations))+len(List(p.Services))+len(List(p.Apps))+len(List(p.Users))+len(List(p.Tags))+len(List(p.During)) > 0 || HasParts(p) || p.Ips != nil || Str(p.WebFilter) != "" {
 				v.add(where("action"), "What a rule set is about stands in its own policies. Here only the zones count")
 			}
 			continue
@@ -128,6 +128,16 @@ func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool,
 	}
 	if len(List(p.Apps)) > 0 && (p.SendTo != nil || p.Sender != nil || p.WayOut != nil) {
 		v.add(where("apps"), "The app shows only after the connection has its server, sender and way out. Choose by service instead")
+	}
+	if Str(p.WebFilter) != "" {
+		switch f := where("webFilter"); {
+		case p.Action != api.PolicyActionAllow:
+			v.add(f, "A web filter chooses among websites that are allowed, so it needs the action allow")
+		case p.To == Firewall:
+			v.add(f, "Traffic to the firewall itself goes to no website")
+		case p.SendTo != nil || p.Sender != nil || p.WayOut != nil:
+			v.add(f, "The website shows only after the connection has its server, sender and way out. Set those in a policy with the action continue, or for all traffic between the zones")
+		}
 	}
 	if p.To == Firewall && (p.SendTo != nil || p.Sender != nil || p.WayOut != nil) {
 		v.add(where("to"), "Choose the zone where the traffic goes. With a server that can be left empty")

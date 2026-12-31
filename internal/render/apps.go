@@ -12,6 +12,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 // The app of a connection is not known before its first data. Until then:
@@ -36,6 +37,12 @@ const (
 // AppsFile has the apps of the configuration for the classifier.
 const AppsFile = GeneratedDir + "/apps.json"
 
+// WebFiltersFile has the web filters for the programs that judge connections.
+const WebFiltersFile = GeneratedDir + "/web-filters.json"
+
+// judged is on packets that a web filter decided about.
+const judged = classify.Passed | classify.Blocked
+
 var (
 	appSettled  = fmt.Sprintf("ct mark and 0x%08x != { 0x%08x, 0x%08x } ", appMask, appWaiting, appRefused)
 	appKnown    = fmt.Sprintf("meta mark and 0x%08x != 0 ", classify.AppMask)
@@ -50,7 +57,19 @@ func identify(r *Rendered, c model.Config, _ objects.Contents) {
 	}
 	b, _ := json.MarshalIndent(model.OwnApps(c), "", "  ")
 	r.Files[AppsFile] = File{Content: string(b) + "\n", Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile}, Reload: true, First: true})
+	b, _ = json.MarshalIndent(websites.Filters(c), "", "  ")
+	r.Files[WebFiltersFile] = File{Content: string(b) + "\n", Mode: 0o644}
+	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile, WebFiltersFile}, Reload: true, First: true})
+}
+
+// webFilter returns the web filter of p and its number, counted from 1.
+func webFilter(c model.Config, p api.Policy) (api.WebFilter, int) {
+	for i, f := range model.List(c.WebFilters) {
+		if f.Name == model.Str(p.WebFilter) {
+			return f, i + 1
+		}
+	}
+	return api.WebFilter{}, 0
 }
 
 // identifyFirst handles packets of connections that wait or were refused.
@@ -152,18 +171,32 @@ func (n *nft) catalog() *apps.Catalog {
 func (n *nft) appGate(p api.Policy, unsure bool, verdict string) bool {
 	names := model.List(p.Apps)
 	allow := p.Action == api.PolicyActionAllow
+	filter, number := webFilter(n.c, p)
 	wait := ""
 	switch {
 	case p.To == model.Firewall:
 	case len(names) > 0 && !allow:
 		wait = appUnknown + fmt.Sprintf("meta mark set meta mark or 0x%08x return", appMaybe)
-	case len(names) > 0 || allow && model.IdentifiesAll(n.c):
+	case len(names) > 0 || allow && (number > 0 || model.IdentifiesAll(n.c)):
 		wait = appUnknown + "goto wait_for_app"
 	case allow && unsure:
 		wait = fmt.Sprintf("meta mark and 0x%08x == 0x%08x goto wait_for_app", classify.AppMask|appMaybe, appMaybe)
 	}
 	if wait == "" {
 		return false
+	}
+	if number > 0 {
+		n.line("  chain ask_%s {", p.Name)
+		// Its next packets wait as well. Without the classifier the client tries
+		// again, and then the policies decide without it.
+		n.line("    ct mark set ct mark and 0x%08x or 0x%08x", ^uint32(appMask), appWaiting)
+		n.line("    meta mark set meta mark and 0x%08x or 0x%08x queue to %d", ^uint32(classify.AppMask), number, classify.SiteQueue)
+		n.line("  }")
+		n.line("  chain blocked_%s {", p.Name)
+		n.line("    counter name policy_%s", p.Name)
+		n.line(`    log prefix "%s %s %s" group %d snaplen 128`, WebsitePrefix, p.Name, api.EventActionDeny, LogGroup)
+		n.line("    goto refuse")
+		n.line("  }")
 	}
 	n.line("  chain app_%s {", p.Name)
 	if tag := setTag(n.c, p.SetTag); tag != "" && len(names) == 0 {
@@ -179,6 +212,15 @@ func (n *nft) appGate(p api.Policy, unsure bool, verdict string) bool {
 			numbers = append(numbers, fmt.Sprint(i+1))
 		}
 		n.line("    meta mark and 0x%08x != { %s } return", classify.AppMask, strings.Join(numbers, ", "))
+	}
+	if number > 0 {
+		// A protocol that nobody knows names no website.
+		unknown := classify.Number(n.catalog(), apps.Unknown)
+		n.line("    meta mark and 0x%08x == 0 meta mark and 0x%08x != 0x%08x goto ask_%s", judged, classify.AppMask, unknown, p.Name)
+		n.line("    meta mark and 0x%08x != 0 goto blocked_%s", classify.Blocked, p.Name)
+		if filter.Unnamed != nil && *filter.Unnamed == api.WebFilterUnnamedBlock {
+			n.line("    meta mark and 0x%08x == 0x%08x goto blocked_%s", classify.AppMask, unknown, p.Name)
+		}
 	}
 	n.line("    %s", verdict)
 	n.line("  }")

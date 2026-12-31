@@ -21,6 +21,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/ctmark"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 const (
@@ -57,6 +58,7 @@ const (
 	reasonName       = "the certificate of the server is for another name"
 	reasonIncomplete = "the server does not send all of its certificates, so nobody can tell whether to trust it"
 	reasonAiOnly     = "only the AI gateway may use AI services here"
+	reasonWebsite    = "the web filter blocks it: "
 	reasonNoCert     = "this firewall does not have the certificate of the server"
 )
 
@@ -76,6 +78,7 @@ type rendezvous struct{ from, to netip.AddrPort }
 // Proxy decrypts the connections that the firewall rules send to it.
 type Proxy struct {
 	settings  atomic.Pointer[chooser]
+	judges    *websites.Judges
 	issuer    *issuer // devices trust this one
 	untrusted *issuer // nobody trusts this one
 	own       atomic.Pointer[ownCertificates]
@@ -107,7 +110,8 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 		return nil, err
 	}
 	p := &Proxy{
-		slots: make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
+		judges: websites.NewJudges(websites.Dir),
+		slots:  make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
 		reports: make(chan Report, maxReports), original: originalDest, marks: ctmark.Of,
 		answers: ctmark.OfAnswers, dialAs: dialAs, seen: map[examined]verdict{},
 	}
@@ -137,7 +141,10 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 }
 
 // Configure changes the settings for new connections.
-func (p *Proxy) Configure(s Settings) { p.settings.Store(newChooser(s)) }
+func (p *Proxy) Configure(s Settings) {
+	p.judges.Use(s.WebFilters)
+	p.settings.Store(newChooser(s))
+}
 
 // Accept serves clients that arrive at l until it is closed.
 func (p *Proxy) Accept(l net.Listener, mark uint32, mode api.PolicyTls) error {
@@ -357,6 +364,15 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 		p.report(report)
 		_ = c.SetLinger(0)
 		return
+	}
+	if chosen != nil && chosen.WebFilter != "" {
+		if blocked, why := p.judges.Named(chosen.WebFilter, h.name, err == nil); blocked {
+			report.Result, report.Reason = api.DecryptionResultStopped, reasonWebsite+why
+			report.Decision.Log = true
+			p.report(report)
+			_ = c.SetLinger(0)
+			return
+		}
 	}
 	if set.forbidden(chosen, report.App, host) {
 		report.Result, report.Reason = api.DecryptionResultStopped, reasonAiOnly

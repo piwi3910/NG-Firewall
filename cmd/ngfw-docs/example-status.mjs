@@ -288,6 +288,21 @@ export const status = {
       peers: [],
     },
   ],
+  "/web-filter/categories": () => {
+    const list = (name, title, description, domains) => ({ name, title, description, used: !!domains, ...(domains ? { domains, updated: ago(180) } : {}) });
+    return {
+      credit: "IPFire Domain Blocklist by the IPFire project. Free to use under CC BY-SA 4.0",
+      terms: "https://www.ipfire.org/dbl",
+      categories: [
+        list("porn", "Adult", "Pornography and other sexual content", 306314),
+        list("violence", "Violence", "Extreme violence and gore", 295),
+        list("gambling", "Gambling", "Casinos, betting and lotteries", 150020),
+        list("social", "Social networks", "Such as Facebook, Instagram and TikTok"),
+        list("malware", "Malware", "Websites that spread harmful software or control it", 194876),
+        list("phishing", "Phishing", "Fake websites that steal passwords", 454564),
+      ],
+    };
+  },
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
