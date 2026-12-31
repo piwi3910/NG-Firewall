@@ -188,6 +188,34 @@ const parts: Part[] = [
     links: () => [{ label: "Open SSL inspection", to: "/decryption" }],
   },
   {
+    key: "ai",
+    title: "AI gateway",
+    about: "Takes requests that programs make to AI services, such as Anthropic, OpenAI and Gemini, to the AI gateway. Its profiles decide about them. The firewall opens these connections, so devices need its certificate.",
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    start: { ai: "gateway" },
+    fields: [
+      {
+        key: "ai",
+        label: "AI services",
+        type: "choice",
+        options: () => [
+          { value: "gateway", label: "Take requests through the gateway" },
+          { value: "gateway-only", label: "And refuse all other AI apps" },
+        ],
+      },
+    ],
+    links: () => [{ label: "Open AI gateway", to: "/ai" }],
+  },
+  {
+    key: "companyAccounts",
+    title: "Only company accounts",
+    about: "People can sign in to services such as Google, Microsoft 365, ChatGPT and Slack only with accounts of your company. The firewall opens these connections, so devices need its certificate.",
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    start: { companyAccounts: true },
+    fields: [{ key: "companyAccounts", label: "Refuse other accounts", type: "check" }],
+    links: () => [{ label: "Open company accounts", to: "/company-accounts" }],
+  },
+  {
     key: "wayOut",
     title: "Way out",
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "sendTo"),
@@ -243,7 +271,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "tls", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "tls", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "tls", "ai", "companyAccounts", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }
