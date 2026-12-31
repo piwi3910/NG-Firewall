@@ -683,7 +683,7 @@ def t_switches():
     d = f"{tmp}/switch"
     sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=switch -keyout {d}.key -out {d}.pem")
     p = spawn([sys.executable, f"{os.path.dirname(os.path.abspath(__file__))}/fakeswitch.py", "8443", f"{d}.pem", f"{d}.key", mac("lan0", "fw") + "=ether1", mac("v20", "guest") + "=ether3"], "lan", "switch")
-    there = lambda: json.loads(sh("curl -sk https://192.168.1.10:8443/all", "lan", check=False).stdout or "{}")
+    there = lambda: json.loads(sh("curl -sk --noproxy 192.168.1.10 https://192.168.1.10:8443/all", "lan", check=False).stdout or "{}")
     vlans = lambda: [v["vlan-ids"] for v in there()["interface/bridge/vlan"]]
     entry = {"name": "office", "type": "mikrotik", "address": "192.168.1.10:8443", "username": "firewall", "password": "switch-password"}
     try:
@@ -720,7 +720,7 @@ def t_switches():
         assert there()["interface/bridge/port"][2]["pvid"] == "20"
     finally:
         p.kill()
-        commit(lambda c: (c.clear(), c.update(before)))
+    commit(lambda c: (c.clear(), c.update(before)))
 
 
 def t_devices():

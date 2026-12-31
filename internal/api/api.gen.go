@@ -473,6 +473,7 @@ func (e ChangeKind) Valid() bool {
 const (
 	ControllerTypeMikrotik ControllerType = "mikrotik"
 	ControllerTypeOmada    ControllerType = "omada"
+	ControllerTypeOpenwrt  ControllerType = "openwrt"
 	ControllerTypeUnifi    ControllerType = "unifi"
 )
 
@@ -482,6 +483,8 @@ func (e ControllerType) Valid() bool {
 	case ControllerTypeMikrotik:
 		return true
 	case ControllerTypeOmada:
+		return true
+	case ControllerTypeOpenwrt:
 		return true
 	case ControllerTypeUnifi:
 		return true
@@ -4673,14 +4676,14 @@ type Controller struct {
 	// Skip Differences that you want to keep. A scan still lists them, but does not choose them
 	Skip *[]string `json:"skip,omitempty"`
 
-	// Type UniFi Network, TP-Link Omada, or a MikroTik switch or router with RouterOS 7
+	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, or a device with OpenWrt
 	Type ControllerType `json:"type"`
 
-	// Username Local account on the controller, without a second factor. For UniFi and MikroTik
+	// Username Local account on the controller, without a second factor. For UniFi, MikroTik and OpenWrt
 	Username *string `json:"username,omitempty"`
 }
 
-// ControllerType UniFi Network, TP-Link Omada, or a MikroTik switch or router with RouterOS 7
+// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, or a device with OpenWrt
 type ControllerType string
 
 // ControllerChanges defines model for ControllerChanges.

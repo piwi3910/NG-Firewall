@@ -8,12 +8,18 @@ port or Wi-Fi network each device is, creates new VLANs there, and checks that b
 | **UniFi Network** | The console, or your own server with port 8443 | A local account, or an API key |
 | **TP-Link Omada** 6 | The controller, usually port 8043 | An API key, or the client ID and secret of an application with client mode |
 | **MikroTik** with RouterOS 7 | Each switch by itself | A user of the switch that may use the REST API. It needs the service `www-ssl` |
+| **OpenWrt** 21.02 or newer | Each device by itself | The user root, with the file below |
 
 The firewall must reach that address, and the account needs the right to change settings.
 
+OpenWrt needs a file that says what the firewall may do. Copy [ng-firewall.json](files/ng-firewall.json) to
+`/usr/share/rpcd/acl.d/` on the device, and run `/etc/init.d/rpcd restart` there. It also needs LuCI with
+HTTPS, and the package `lldpd` for LLDP. After an update of OpenWrt, copy the file again.
+
 !!! note
-    The link was tried with the program of UniFi Network 10.6, without switches. For Omada and MikroTik it
-    was tried only against an imitation of their interfaces. Watch the first changes on your own equipment.
+    The link was tried with the program of UniFi Network 10.6 and with the settings service of OpenWrt, without
+    switches. For Omada and MikroTik it was tried only against an imitation of their interfaces. Watch the
+    first changes on your own equipment.
 
 ## Connect a controller
 
@@ -51,16 +57,16 @@ stays in the list but is not chosen next time. **Check settings** repeats the ch
 
 ## What is checked
 
-| Setting | UniFi | Omada | MikroTik |
-| --- | --- | --- | --- |
-| VLANs of the firewall exist on the switches | yes | yes | yes |
-| LLDP, so both show what is connected | on by default, not checked | access points | yes |
-| Same time server and time zone | yes | time zone by hand | yes |
-| Equipment uses the DNS of the firewall | with a fixed address | no | yes |
-| No second DHCP server | yes | yes | yes |
-| Only the firewall may hand out addresses | yes | yes | yes |
-| No second NAT or gateway | yes | yes | yes |
-| VLANs separate ports | always | always | tells you what to do |
+| Setting | UniFi | Omada | MikroTik | OpenWrt |
+| --- | --- | --- | --- | --- |
+| VLANs of the firewall exist on the switches | yes | yes | yes | yes |
+| LLDP, so both show what is connected | on by default, not checked | access points | yes | with `lldpd` |
+| Same time server and time zone | yes | time zone by hand | yes | yes |
+| Equipment uses the DNS of the firewall | with a fixed address | no | yes | yes |
+| No second DHCP server | yes | yes | yes | yes |
+| Only the firewall may hand out addresses | yes | yes | yes | no |
+| No second NAT or gateway | yes | yes | yes | no |
+| VLANs separate ports | always | always | tells you what to do | tells you what to do |
 
 DNS and time are offered only if the controller is in a network of the firewall, whose zone may use
 these services. With an API key alone, UniFi lets the firewall read and create VLANs, but not change
@@ -105,6 +111,7 @@ one there yourself.
     fw> controller wifi home Things 20
     ```
 
-These changes work at once and have no commit. Ports that lead to other equipment or to the firewall
+These changes work at once and have no commit. OpenWrt undoes a change by itself if the firewall can't reach it
+afterwards. Ports that lead to other equipment or to the firewall
 can't be changed here, so you can't cut yourself off. The [list of devices and the map](devices.md)
 show the switch and port, or the Wi-Fi network, of each device.

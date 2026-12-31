@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
@@ -112,6 +113,7 @@ var makers = map[api.ControllerType]func(context.Context, *caller, api.Controlle
 	api.ControllerTypeUnifi:    openUnifi,
 	api.ControllerTypeOmada:    openOmada,
 	api.ControllerTypeMikrotik: openMikrotik,
+	api.ControllerTypeOpenwrt:  openOpenwrt,
 }
 
 // Open signs in to a controller.
@@ -186,6 +188,18 @@ func missing(l Link, f Facts, w Want) []Finding {
 		})
 	}
 	return out
+}
+
+var moment = time.Second
+
+// pause waits a moment. It returns false when there is no time left.
+func pause(ctx context.Context) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(moment):
+		return true
+	}
 }
 
 func or(s, empty string) string {

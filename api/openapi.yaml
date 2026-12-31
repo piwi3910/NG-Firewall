@@ -2411,12 +2411,12 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [unifi, omada, mikrotik]
+          enum: [unifi, omada, mikrotik, openwrt]
           default: unifi
-          description: UniFi Network, TP-Link Omada, or a MikroTik switch or router with RouterOS 7
+          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, or a device with OpenWrt
         address: { type: string, default: '', description: 'Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used' }
         site: { type: string, description: 'Site on the controller, for UniFi and Omada. Empty means the first' }
-        username: { type: string, description: 'Local account on the controller, without a second factor. For UniFi and MikroTik' }
+        username: { type: string, description: 'Local account on the controller, without a second factor. For UniFi, MikroTik and OpenWrt' }
         password: { type: string, format: password, description: Password of that account. Reads return ******** and sending that back keeps the stored password }
         clientId: { type: string, x-cli-name: client-id, description: 'Client ID of an Omada application in client mode. Empty with an API key' }
         key: { type: string, format: password, description: 'API key of UniFi or Omada, or the client secret of an Omada application' }

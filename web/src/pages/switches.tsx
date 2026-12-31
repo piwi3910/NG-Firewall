@@ -15,16 +15,16 @@ type Scan = components["schemas"]["ControllerScan"];
 type Finding = components["schemas"]["ControllerFinding"];
 type Result = components["schemas"]["ControllerResult"];
 
-const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik" };
+const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik", openwrt: "OpenWrt" };
 const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { connected: ["good", "connected"], fault: ["bad", "fault"], starting: ["plain", "connecting"], off: ["plain", "off"] };
 const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
 
 const fields: Field[] = [
-  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, add each switch by itself" },
+  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik and OpenWrt, add each device by itself" },
   nameField,
   { key: "address", label: "Address", placeholder: "192.168.1.5", help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
-  { key: "username", label: "User name", show: is("unifi", "mikrotik"), help: "A local account that may change settings, without a second factor" },
-  { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik") },
+  { key: "username", label: "User name", show: is("unifi", "mikrotik", "openwrt"), help: "A local account that may change settings, without a second factor" },
+  { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik", "openwrt") },
   { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Instead of an account. With a key alone, UniFi can't block devices or change ports" },
   { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
   { key: "clientId", label: "Client ID", show: is("omada"), help: "Only with a client secret. Empty with an API key" },
@@ -287,7 +287,7 @@ export function Switches() {
         noun="controller"
         title="Switches and Wi-Fi"
         about="Connects the controllers of your switches and access points, so that the firewall knows where devices are and creates VLANs there."
-        empty="No controller yet. Add UniFi Network, TP-Link Omada or a MikroTik switch."
+        empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS or OpenWrt."
         fresh={() => ({ name: "", type: "unifi", address: "" })}
         adder={(x) => <Add {...x} />}
         columns={[
