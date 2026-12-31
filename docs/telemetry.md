@@ -24,7 +24,7 @@ until you set it:
 - **Log servers** get syslog (RFC 5424) with fields such as
   `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is
   known. The kinds are `policy`
-  for policies that log, `ips`, `threat`, `web`, `system`, `audit` and `connection`, an entry with
+  for policies that log, `ips`, `malware`, `threat`, `web`, `system`, `audit` and `connection`, an entry with
   the traffic of each connection when it ends. The last is only sent when asked for.
 - **Flow collectors** get IPFIX over UDP, with the interfaces, the bytes on the
   fast path and the addresses before and after NAT. A connection that goes on is

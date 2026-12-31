@@ -49,6 +49,8 @@ Work from the line inwards, at the machine or with SSH:
   one that decides.
 - With intrusion prevention, `show log ips`. Add an exception for a signature that is wrong on the page
   Intrusion prevention.
+- With malware scanning, `show log malware`. Add the site under `antivirus except-host` when a file is stopped
+  by mistake.
 - With DNS filtering, look at the questions of the device on its page.
 - With threat blocking, `show threats`. With decryption, `show decryption` lists what refuses it.
 
