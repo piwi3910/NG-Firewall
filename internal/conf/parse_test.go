@@ -93,3 +93,17 @@ func TestNotes(t *testing.T) {
 		}
 	}
 }
+
+func TestLinesInsideAWord(t *testing.T) {
+	want := "a \\n \"b\"\nc\\"
+	q := Quote(want)
+	if strings.Contains(q, "\n") {
+		t.Errorf("%q has a line break, which a command cannot have", q)
+	}
+	if ws, err := Split("x " + q); err != nil || len(ws) != 2 || ws[1] != want {
+		t.Errorf("Split: %q, %v", ws, err)
+	}
+	if ts, err := tokens(q); err != nil || len(ts) != 1 || ts[0].text != want {
+		t.Errorf("tokens: %+v, %v", ts, err)
+	}
+}

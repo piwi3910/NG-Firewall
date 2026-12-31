@@ -1,19 +1,16 @@
-import { RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { client, take, useAction, useDraft, useRights } from "../api";
+import { client, take } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
-import { making } from "../making";
-import { bytes, IconButton, Notice, Tag, when } from "../ui";
+import { bytes, Tag } from "../ui";
 import { names } from "./collections";
-import { Section } from "./system";
 import { applications, exceptionFields } from "./webfirewall";
 import { certificates, fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
-const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
-const descriptionField: Field = { key: "description", label: "Description" };
-const nameColumn: Column = {
+export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
+export const descriptionField: Field = { key: "description", label: "Description" };
+export const nameColumn: Column = {
   head: "Name",
   cell: (i) => (
     <>
@@ -22,7 +19,7 @@ const nameColumn: Column = {
     </>
   ),
 };
-const is = (key: string, ...values: string[]) => (i: Item) => values.includes(String(i[key]));
+export const is = (key: string, ...values: string[]) => (i: Item) => values.includes(String(i[key]));
 
 const web = is("mode", "https", "http");
 const chosen = (i: Item, key: string) => web(i) && Boolean(i["protection.mode"] || i[key]);
@@ -194,140 +191,5 @@ export function PublishedServices() {
         { key: "disabled", label: "Turn off without deleting", type: "check" },
       ]}
     />
-  );
-}
-
-const states = { valid: "good", requesting: "plain", waiting: "plain", failed: "bad" } as const;
-
-function Dns() {
-  const own = is("provider", "rfc2136");
-  return (
-    <CollectionPage
-      name="dnsAccounts"
-      noun="DNS account"
-      title="DNS accounts"
-      about="Lets the firewall prove that a domain is yours by adding a DNS record."
-      empty="No DNS accounts yet. Certificates that use port 80 do not need one."
-      fresh={() => ({ name: "", provider: "cloudflare", token: "" })}
-      columns={[nameColumn, { head: "Provider", cell: (i) => String(i.provider) }]}
-      fields={[
-        nameField,
-        descriptionField,
-        {
-          key: "provider",
-          label: "Provider",
-          type: "choice",
-          options: () => [
-            { value: "cloudflare", label: "Cloudflare" },
-            { value: "digitalocean", label: "DigitalOcean" },
-            { value: "duckdns", label: "Duck DNS" },
-            { value: "gandi", label: "Gandi" },
-            { value: "hetzner", label: "Hetzner" },
-            { value: "rfc2136", label: "Your own DNS server (RFC 2136)" },
-          ],
-        },
-        { key: "server", label: "DNS server", options: fixedObjects, placeholder: "192.168.1.5", show: own },
-        { key: "keyName", label: "Name of the key", show: own },
-        { key: "keyAlgorithm", label: "Algorithm of the key", type: "choice", none: "hmac-sha256", options: () => [{ value: "hmac-sha512" }], show: own },
-        { key: "token", label: "API token or secret", type: "password", help: "Give the token no more rights than changing DNS records" },
-      ]}
-    />
-  );
-}
-
-export function Certificates() {
-  const draft = useDraft();
-  const live = useQuery({ queryKey: ["certificates"], queryFn: () => take(client.GET("/certificates")), refetchInterval: 5000, enabled: onFirewall });
-  const { operate } = useRights();
-  const renew = useAction((name: string) => take(client.POST("/certificates/{name}/renew", { params: { path: { name } } })));
-  return (
-    <div className="space-y-10">
-      <div>
-        {renew.error && <Notice tone="bad">{renew.error.message}</Notice>}
-        <CollectionPage
-          name="certificates"
-          noun="certificate"
-          title="Certificates"
-          about="For published services, this web interface and SSL inspection of your own servers. The firewall requests and renews them by itself, or you bring your own."
-          empty="No certificates yet."
-          fresh={() => ({ name: "", domains: [], challenge: "http" })}
-          columns={[
-            nameColumn,
-            { head: "Names", cell: (i) => <Words of={i.challenge === "upload" ? live.data?.find((x) => x.name === i.name)?.domains : i.domains} any="in the certificate" /> },
-            {
-              head: "State", live: true,
-              cell: (i) => {
-                const s = live.data?.find((x) => x.name === i.name);
-                if (!s) return <span className="text-soft">not committed</span>;
-                return (
-                  <>
-                    <Tag tone={states[s.state]}>{s.state}</Tag>
-                    {s.error && <p className="mt-1 max-w-md text-xs break-words text-bad">{s.error}</p>}
-                    {s.error && s.next && <p className="mt-1 text-xs text-soft">Next try {when(s.next)}</p>}
-                  </>
-                );
-              },
-            },
-            {
-              head: "Valid until", live: true,
-              cell: (i) => {
-                const s = live.data?.find((x) => x.name === i.name);
-                if (!s?.expires || s.selfSigned) return <span className="text-soft">—</span>;
-                return (
-                  <>
-                    {when(s.expires)}
-                    <p className="text-xs text-soft">{s.issuer}</p>
-                  </>
-                );
-              },
-            },
-            {
-              head: "Renew", live: true,
-              cell: (i) =>
-                operate && i.challenge !== "upload" && live.data?.some((x) => x.name === i.name) ? (
-                  <IconButton label={`Request ${i.name} again now`} disabled={renew.isPending} onClick={() => renew.mutate(String(i.name))}>
-                    <RefreshCw size={16} />
-                  </IconButton>
-                ) : null,
-            },
-          ]}
-          fields={[
-            nameField,
-            descriptionField,
-            { key: "domains", label: "Domain names", type: "list", show: (i) => i.challenge !== "upload", placeholder: "www.example.com or *.example.com" },
-            {
-              key: "challenge",
-              label: "Where it comes from",
-              type: "choice",
-              options: () => [
-                { value: "http", label: "Requested, proven through port 80 of this firewall" },
-                { value: "dns", label: "Requested, proven with a DNS record" },
-                { value: "upload", label: "I have one already" },
-              ],
-              help: "Names with * need a DNS record",
-            },
-            { key: "chain", label: "Certificate", show: is("challenge", "upload"), placeholder: "-----BEGIN CERTIFICATE-----", help: "Paste the PEM file, with those between it and its authority. It ends up on one line, which is fine" },
-            { key: "key", label: "Private key", type: "password", show: is("challenge", "upload"), help: "Paste the PEM file of the key. It must not have a password, and it is stored as a secret" },
-            { key: "zone", label: "Zone of the internet", type: "choice", options: names("zones"), show: is("challenge", "http"), help: "The names must point to the address of the firewall there" },
-            { key: "dnsAccount", label: "DNS account", type: "choice", options: making((c) => (c.dnsAccounts ?? []).map((x) => ({ value: x.name })), "dnsAccounts"), show: is("challenge", "dns") },
-          ]}
-        />
-      </div>
-      {draft.data && (
-        <Section
-          config={draft.data.config}
-          part={{
-            key: "acme",
-            title: "Certificate authority",
-            fields: [
-              { key: "acceptTerms", label: "I accept the terms of the authority", type: "check", help: "For Let's Encrypt: letsencrypt.org/repository" },
-              { key: "email", label: "Email address", help: "Optional. The authority may write to it about your account" },
-              { key: "directory", label: "Address of another authority", placeholder: "Let's Encrypt", help: "The ACME directory of an authority, also one of your own" },
-            ],
-          }}
-        />
-      )}
-      <Dns />
-    </div>
   );
 }

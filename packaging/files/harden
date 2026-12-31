@@ -56,3 +56,6 @@ fi
 
 # Updates bring everything, so nothing looks for packages by itself.
 systemctl mask apt-daily.timer apt-daily-upgrade.timer
+
+# The control service watches mirrored drives itself.
+systemctl mask mdmonitor.service mdmonitor-oneshot.service mdmonitor-oneshot.timer mdcheck_start.timer mdcheck_continue.timer

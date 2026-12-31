@@ -106,7 +106,7 @@ application firewall. For other servers behind a port forward:
 
 === "Web interface"
 
-    1. **Publishing › Certificates**: add the certificate of the server with **I have one already**, and paste the certificate and its private key.
+    1. **Publishing › Certificates**: add the certificate of the server with **Upload one that you have**, and choose the files of the certificate and its private key.
     2. **Firewall › SSL inspection**: under **Traffic to look at**, choose **Own servers** for the policy that lets visitors in.
     3. Commit.
 

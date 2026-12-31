@@ -524,6 +524,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/history/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back to an earlier version
+         * @description Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+         *     that were not committed are lost. Users keep the passwords and other credentials they have now.
+         */
+        post: operations["restoreVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status": {
         parameters: {
             query?: never;
@@ -761,6 +782,23 @@ export interface paths {
         };
         /** State of the certificates in force */
         get: operations["getCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DNS providers that can prove domains, and the settings each one needs */
+        get: operations["getDnsProviders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1330,6 +1368,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Measurements over time, for graphs
+         * @description The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+         *     of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+         */
+        get: operations["getMeasurements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices, apps and destinations with the most traffic
+         * @description Connections are read twice a minute, so those that end between two readings are missing or
+         *     count too little. Traffic between two inside networks counts for both devices.
+         */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/dynamic-dns": {
         parameters: {
             query?: never;
@@ -1483,6 +1563,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/drives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The drives of the firewall, and whether they are mirrored */
+        get: operations["getDrives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erase a drive and keep everything on it too
+         * @description The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+         */
+        post: operations["mirrorDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a drive out of the mirror and erase it */
+        post: operations["removeDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/updates/file": {
         parameters: {
             query?: never;
@@ -1569,6 +1703,23 @@ export interface paths {
         };
         /** Decisions of policies and alerts of intrusion prevention, newest first */
         get: operations["getEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many events there were over time, and what they have most in common */
+        get: operations["getEventSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2364,6 +2515,12 @@ export interface components {
             info: components["schemas"]["Version"];
             config: components["schemas"]["Config"];
             changes: components["schemas"]["Change"][];
+            restore?: components["schemas"]["RestorePreview"];
+        };
+        /** @description What going back to this version would change now. Absent for the running version */
+        RestorePreview: {
+            changes: components["schemas"]["Change"][];
+            problems: components["schemas"]["Problem"][];
         };
         Status: {
             hostname: string;
@@ -2809,6 +2966,100 @@ export interface components {
             /** @description Everything suspicious in the request, the worst first. The first is also the signature */
             findings?: components["schemas"]["WebFinding"][];
         };
+        EventSummary: {
+            /** @description Events that match */
+            total: number;
+            /**
+             * Format: date-time
+             * @description Beginning of the first bar. Older events are no longer in memory
+             */
+            from: string;
+            /** @description Time of one bar */
+            stepSeconds: number;
+            bars: components["schemas"]["EventBar"][];
+            top: components["schemas"]["EventTop"][];
+        };
+        EventBar: {
+            allowed: number;
+            /** @description Dropped, refused or stopped */
+            blocked: number;
+            /** @description Alerts and events of the firewall itself */
+            other: number;
+        };
+        EventTop: {
+            /** @description Field of the search, such as source */
+            field: string;
+            /** @description The most frequent first */
+            values: components["schemas"]["EventCount"][];
+        };
+        EventCount: {
+            value: string;
+            /** @description What the value means */
+            label?: string;
+            count: number;
+        };
+        /** @enum {string} */
+        HistoryRange: "hour" | "day" | "week" | "month";
+        Measurements: {
+            /**
+             * Format: date-time
+             * @description Time of the first value
+             */
+            from: string;
+            /** @description Time from one value to the next */
+            stepSeconds: number;
+            interfaces: components["schemas"]["InterfaceMeasurements"][];
+            machine: components["schemas"]["MachineMeasurements"];
+            log: components["schemas"]["LogMeasurements"];
+        };
+        /** @description One for each step. It is -1 where nothing was measured */
+        Values: number[];
+        /** @description Bits per second */
+        InterfaceMeasurements: {
+            name: string;
+            receive: components["schemas"]["Values"];
+            send: components["schemas"]["Values"];
+        };
+        /** @description What is empty cannot be measured on this machine */
+        MachineMeasurements: {
+            /** @description Percent of all cores */
+            processor: components["schemas"]["Values"];
+            /** @description Percent in use */
+            memory: components["schemas"]["Values"];
+            /** @description Tracked connections */
+            connections: components["schemas"]["Values"];
+            /** @description Degrees Celsius of the processor */
+            temperature: components["schemas"]["Values"];
+        };
+        /** @description Events in the log per minute */
+        LogMeasurements: {
+            allowed: components["schemas"]["Values"];
+            /** @description Dropped, refused or stopped */
+            blocked: components["schemas"]["Values"];
+            /** @description Attack alerts, also of attacks that were stopped */
+            alerts: components["schemas"]["Values"];
+        };
+        Usage: {
+            devices: components["schemas"]["UsageEntry"][];
+            apps: components["schemas"]["UsageEntry"][];
+            destinations: components["schemas"]["UsageEntry"][];
+        };
+        UsageEntry: {
+            /** @description Address, or name of the app. An app that is not known has its protocol and port, such as tcp 443 */
+            key: string;
+            /** @description Name of the device */
+            name?: string;
+            /**
+             * Format: int64
+             * @description Received by the inside
+             */
+            receivedBytes: number;
+            /**
+             * Format: int64
+             * @description Sent by the inside
+             */
+            sentBytes: number;
+        };
         WebFinding: {
             /** @description Number of the rule */
             rule: number;
@@ -3123,7 +3374,7 @@ export interface components {
              *     Until the first certificate arrives, one made by the firewall itself is in use
              * @enum {string}
              */
-            state: "valid" | "requesting" | "waiting" | "failed";
+            state: "valid" | "requesting" | "waiting" | "failed" | "expired";
             /** @description Who signed the certificate in use */
             issuer?: string;
             /** @description The certificate in use was made by the firewall itself */
@@ -3135,8 +3386,31 @@ export interface components {
              * @description When it is requested again
              */
             next?: string;
+            /** @description You brought it yourself, so the firewall cannot renew it */
+            uploaded?: boolean;
             /** @description Why the last request failed */
             error?: string;
+        };
+        /** @description A DNS provider that can prove domains, and what it needs */
+        DnsProvider: {
+            /** @description For the provider of a DNS account */
+            code: string;
+            name: string;
+            url?: string;
+            popular?: boolean;
+            token?: components["schemas"]["DnsProviderSetting"];
+            settings: components["schemas"]["DnsProviderSetting"][];
+        };
+        DnsProviderSetting: {
+            name: string;
+            label: string;
+            help?: string;
+            secret?: boolean;
+            required?: boolean;
+            /** @description Rarely needed */
+            more?: boolean;
+            /** @description The contents of a file */
+            file?: boolean;
         };
         PublishedStatus: {
             name: string;
@@ -3272,6 +3546,49 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "trial" | "ready" | "previous" | "failed";
+        };
+        Drive: {
+            /** @description Such as sda, or missing */
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            size?: number;
+            model?: string;
+            serial?: string;
+            /**
+             * @description system is the only drive in use, good has everything, and free can be used for a mirror
+             * @enum {string}
+             */
+            state: "system" | "good" | "rebuilding" | "failed" | "missing" | "free" | "unusable";
+            /** @description Why it cannot be used */
+            reason?: string;
+            /** @description There is something on this free drive */
+            used?: boolean;
+            /** @description How much of a rebuilding drive is up to date */
+            percent?: number;
+        };
+        DriveStatus: {
+            /** @description This firewall can mirror its drives */
+            supported: boolean;
+            /** @description Why it cannot */
+            reason?: string;
+            /**
+             * @description In the state degraded, a drive failed or is missing
+             * @enum {string}
+             */
+            state: "single" | "preparing" | "mirrored" | "rebuilding" | "degraded";
+            drives: components["schemas"]["Drive"][];
+            job?: {
+                /** @enum {string} */
+                step: "copying" | "restarting" | "moving-data" | "adding" | "removing";
+                percent: number;
+                /** @description The work ended with this error */
+                error?: string;
+            };
+            /** @description Why the firewall returned to its first drive */
+            undone?: string;
         };
         UpdateStatus: {
             /** @description This firewall can update itself */
@@ -5806,22 +6123,32 @@ export interface components {
             acceptTerms?: boolean;
             /** @description ACME address of the authority. Empty means Let's Encrypt */
             directory?: string;
+            /** @description Key ID that ZeroSSL, Google and some others give you for external account binding */
+            externalKeyId?: string;
+            /**
+             * Format: password
+             * @description The HMAC key that goes with the key ID. Reads return ********
+             */
+            externalKey?: string;
         };
         DnsAccount: {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
             /**
-             * @description DNS provider, or rfc2136 for a DNS server of your own that takes updates
+             * @description DNS provider, such as cloudflare or route53, or rfc2136 for a DNS server of your own that
+             *     takes updates. GET /dns-providers lists them all with what each one needs
              * @default cloudflare
-             * @enum {string}
              */
-            provider: "cloudflare" | "digitalocean" | "duckdns" | "gandi" | "hetzner" | "rfc2136";
+            provider: string;
             /**
              * Format: password
-             * @description API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+             * @description API token that may change DNS records, for providers that need only one, or the TSIG
+             *     secret for rfc2136. Reads return ********
              */
             token?: string;
+            /** @description What else the provider needs, such as aws-access-key-id for route53 */
+            settings?: components["schemas"]["DnsAccountSetting"][];
             /** @description Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53 */
             server?: string;
             /** @description Rfc2136 - name of the TSIG key */
@@ -5832,29 +6159,40 @@ export interface components {
              */
             keyAlgorithm?: "hmac-sha256" | "hmac-sha512";
         };
+        DnsAccountSetting: {
+            /** @description Name of the setting */
+            name: string;
+            /** @description Its value, if it is not secret */
+            value?: string;
+            /**
+             * Format: password
+             * @description Its value, if it is secret. Reads return ********
+             */
+            secret?: string;
+        };
         Certificate: {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Names in the certificate, such as www.example.com or *.example.com. Not needed for upload, where they are in the certificate */
+            /** @description Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty */
             domains: string[];
             /**
-             * @description How you prove that the names are yours. upload means that you bring the certificate and its key
-             *     yourself, and nothing is requested. For http, the authority connects to port 80 of this
-             *     firewall. For dns, the firewall adds a DNS record; a name with * needs this
+             * @description How you prove that the names are yours. For http, the authority connects to port 80 of this
+             *     firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+             *     needs this. upload means that you bring a certificate yourself, and renew it yourself
              * @default http
              * @enum {string}
              */
-            challenge: "http" | "dns" | "upload";
-            /** @description Http - zone where the authority comes in, usually the internet */
+            challenge: "http" | "tls-alpn" | "dns" | "upload";
+            /** @description Http and tls-alpn - zone where the authority comes in, usually the internet */
             zone?: string;
             /** @description Dns - account to add the record with */
             dnsAccount?: string;
-            /** @description Upload - certificate in PEM format, followed by those between it and its authority, all on one line */
+            /** @description Upload - the certificate and those of its issuers, as PEM text */
             chain?: string;
             /**
              * Format: password
-             * @description Upload - private key of the certificate in PEM format on one line
+             * @description Upload - the private key, as PEM text without a password. Reads return ********
              */
             key?: string;
         };
@@ -6085,7 +6423,20 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /**
+         * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
+         *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+         *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+         *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+         *     severity, category, server, service, list, name and decryption.
+         */
+        EventSearch: string;
+        /** @description Only events from this time on */
+        EventsSince: string;
+        /** @description Only events before this time */
+        EventsUntil: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -6892,6 +7243,33 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    restoreVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Committed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getStatus: {
         parameters: {
             query?: never;
@@ -7219,6 +7597,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Providers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProvider"][];
                 };
             };
             default: components["responses"]["Error"];
@@ -7911,6 +8310,54 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getMeasurements: {
+        parameters: {
+            query?: {
+                /** @description How far back, an hour unless you say otherwise */
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measurements, the oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Measurements"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: {
+                /** @description How far back, an hour unless you say otherwise */
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ten largest of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getDynamicDns: {
         parameters: {
             query?: never;
@@ -8104,6 +8551,79 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getDrives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    mirrorDrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the drive, such as sdb. Everything on it is erased */
+                    drive: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeDrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the drive, or missing for those that are gone */
+                    drive: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     uploadUpdate: {
         parameters: {
             query?: never;
@@ -8212,8 +8732,20 @@ export interface operations {
             query?: {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
-                /** @description Only events with this text in an address, policy or signature */
-                search?: string;
+                /**
+                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+                 *     severity, category, server, service, list, name and decryption.
+                 */
+                search?: components["parameters"]["EventSearch"];
+                /** @description Only events from this time on */
+                since?: components["parameters"]["EventsSince"];
+                /** @description Only events before this time */
+                until?: components["parameters"]["EventsUntil"];
+                /** @description Only events with a lower id. Send the lowest id you have to get older ones */
+                before?: number;
                 /** @description Only events with a higher id. Send the highest id you have to follow the log */
                 after?: number;
                 /** @description At most this many */
@@ -8232,6 +8764,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Event"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEventSummary: {
+        parameters: {
+            query?: {
+                /** @description Only events of this kind */
+                kind?: components["schemas"]["EventKind"];
+                /**
+                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+                 *     severity, category, server, service, list, name and decryption.
+                 */
+                search?: components["parameters"]["EventSearch"];
+                /** @description Only events from this time on */
+                since?: components["parameters"]["EventsSince"];
+                /** @description Only events before this time */
+                until?: components["parameters"]["EventsUntil"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSummary"];
                 };
             };
             default: components["responses"]["Error"];
