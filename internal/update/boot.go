@@ -218,11 +218,13 @@ func Entry() (err error) {
 	}
 	// A running system has its kernel where nothing can change it.
 	var at unix.Statfs_t
-	if err := unix.Statfs("/boot", &at); err == nil && at.Flags&unix.ST_RDONLY != 0 {
+	if e := unix.Statfs("/boot", &at); e == nil && at.Flags&unix.ST_RDONLY != 0 {
 		if err := unix.Mount("", "/boot", "", unix.MS_REMOUNT|unix.MS_BIND, ""); err != nil {
 			return fmt.Errorf("making /boot writable: %w", err)
 		}
-		defer func() { err = errors.Join(err, unix.Mount("", "/boot", "", unix.MS_REMOUNT|unix.MS_BIND|unix.MS_RDONLY, "")) }()
+		defer func() {
+			err = errors.Join(err, unix.Mount("", "/boot", "", unix.MS_REMOUNT|unix.MS_BIND|unix.MS_RDONLY, ""))
+		}()
 	}
 	_, dtb := os.Stat("/boot/ngfw.dtb")
 	if err := store.Write("/boot/ngfw.cfg", []byte(entry(id, kernel, string(cmdline), dtb == nil)), 0o644); err != nil {
