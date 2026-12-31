@@ -147,6 +147,24 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		break
 	}
 
+	published := ""
+	if hop.Local && dst == q.Destination && q.Protocol == "tcp" {
+		if l, ok := listener(c, from, in, dst, port); ok {
+			names := []string{}
+			for _, s := range l.All() {
+				names = append(names, s.Name)
+			}
+			published = strings.Join(names, " or ")
+			if sources := l.Sources(); !within(&sources, q.Source) {
+				step("Published service %s is not for this sender", published)
+				published = ""
+			} else {
+				step("Goes to the reverse proxy, for the published service %s", published)
+				port = l.Local
+			}
+		}
+	}
+
 	if !hop.Local && slices.Contains(model.GuestInterfaces(c), in) {
 		g, _ := model.Guests(c)
 		switch {
@@ -220,6 +238,9 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		if policy(model.Firewall) {
 			return res, nil
 		}
+		if published != "" {
+			return decide("allow", "Published service %s answers there. Its own list of sources and the name that the visitor asks for decide as well", published)
+		}
 		var access []api.ZoneAccess
 		for _, z := range c.Zones {
 			if z.Name == from && z.Access != nil {
@@ -252,6 +273,23 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		return res, nil
 	}
 	return decide("deny", "No policy from %s to %s matches, so it is denied", from, to)
+}
+
+// listener finds the listener of published services that gets a connection, with
+// the same order as the rules.
+func listener(c model.Config, zone, in string, dst netip.Addr, port int) (model.Listener, bool) {
+	for _, l := range model.Listeners(c) {
+		if l.Zone != zone || l.Port != port || l.Address.IsValid() && l.Address != dst {
+			continue
+		}
+		z := c.Zones[slices.IndexFunc(c.Zones, func(z api.Zone) bool { return z.Name == zone })]
+		if i, ok := model.FindInterface(c, in); ok && !l.Address.IsValid() && model.Manages(z, port) &&
+			slices.ContainsFunc(model.List(i.Addresses), func(a string) bool { p, err := netip.ParsePrefix(a); return err == nil && p.Addr() == dst }) {
+			continue // where the zone manages the firewall, the firewall itself answers
+		}
+		return l, true
+	}
+	return model.Listener{}, false
 }
 
 // isUser reports whether the traffic belongs to the users of p, with the same

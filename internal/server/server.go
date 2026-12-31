@@ -314,7 +314,7 @@ func (s *Server) ConfirmCommit(context.Context, api.ConfirmCommitRequestObject) 
 }
 
 func (s *Server) CancelCommit(ctx context.Context, _ api.CancelCommitRequestObject) (api.CancelCommitResponseObject, error) {
-	v, err := s.engine.Cancel(ctx)
+	v, err := s.engine.Cancel(ctx, watch(ctx))
 	return api.CancelCommit200JSONResponse(v), err
 }
 

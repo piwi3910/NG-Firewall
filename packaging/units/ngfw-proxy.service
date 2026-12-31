@@ -2,6 +2,7 @@
 Description=Reverse proxy and load balancer of NG Firewall
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/haproxy.cfg
+StartLimitIntervalSec=0
 RequiresMountsFor=/var/lib/ngfw
 
 [Service]
