@@ -470,7 +470,7 @@ func (m *Manager) over(e api.Event) {
 // fromInternet reports whether what comes in at a port comes from the internet.
 // Neighbours on that line are no devices of ours either.
 func fromInternet(c model.Config, port string) bool {
-	zones := model.InternetZones(c)
+	zones := model.UplinkZones(c)
 	return slices.ContainsFunc(c.Zones, func(z api.Zone) bool {
 		return slices.Contains(zones, z.Name) && slices.Contains(z.Interfaces, port)
 	})

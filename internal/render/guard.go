@@ -62,7 +62,7 @@ func (n *nft) guards() {
 	if len(gs) == 0 {
 		return
 	}
-	n.internet = model.InternetZones(n.c)
+	n.internet = model.UplinkZones(n.c)
 	families := n.guardFamilies()
 	for _, g := range gs {
 		for _, x := range []struct{ v, typ string }{{"4_", "ipv4_addr"}, {"6_", "ipv6_addr"}} {

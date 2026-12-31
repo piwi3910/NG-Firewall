@@ -86,9 +86,9 @@ func (v *checker) guard(p api.Policy, where func(...string) []string) {
 	}
 }
 
-// InternetZones lists the zones that lead to the internet: those with source
+// UplinkZones lists the zones that lead to the internet: those with source
 // NAT, or else those of a connection to a provider.
-func InternetZones(c Config) []string {
+func UplinkZones(c Config) []string {
 	var out []string
 	for _, n := range Effective(c).SourceNat {
 		if !Bool(n.Disabled) && !Bool(n.Keep) && !slices.Contains(out, n.To) {

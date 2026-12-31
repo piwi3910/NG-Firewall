@@ -42,7 +42,7 @@ func interfaceNamed(c *model.Config, name string) *api.Interface {
 // homeZone finds the zone whose rights phones get: the one that manages the
 // firewall and has a policy to the internet.
 func homeZone(c model.Config) string {
-	net := model.InternetZones(c)
+	net := model.UplinkZones(c)
 	best, score := "", 0
 	for _, z := range c.Zones {
 		if slices.Contains(net, z.Name) || z.Name == PhoneTunnel || z.Name == GuestTunnel || len(z.Interfaces) == 0 {
@@ -89,7 +89,7 @@ func (e *Engine) PhoneVPN(live func(name string) ([]netip.Addr, error)) api.Phon
 }
 
 func outsideAddress(c model.Config, live func(name string) ([]netip.Addr, error)) (string, []string) {
-	net := model.InternetZones(c)
+	net := model.UplinkZones(c)
 	var v4, v6 netip.Addr
 	changes := false
 	for _, z := range c.Zones {
@@ -224,7 +224,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 	if host == "" {
 		return plan, vpnError("No public address was found. Enter the internet name or address of this firewall")
 	}
-	home, net := homeZone(*c), model.InternetZones(*c)
+	home, net := homeZone(*c), model.UplinkZones(*c)
 	if home == "" || len(net) == 0 {
 		return plan, vpnError("Set up a zone for your own devices and one for the internet first")
 	}
