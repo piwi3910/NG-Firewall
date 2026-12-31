@@ -2596,6 +2596,7 @@ components:
         decryptionReason: { type: string, description: Why the connection was not decrypted }
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
+        event: { type: string, description: 'Kind of a system event, such as firewall-offline' }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
         service: { type: string, description: Published service that the request was for }
@@ -6018,6 +6019,18 @@ components:
         protocol: { type: string, enum: [tls, tcp, udp], default: tls, description: Only tls hides the log from others on the way }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'Empty means 6514 for tls, 601 for tcp and 514 for udp' }
         certificate: { type: string, description: 'Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities' }
+        format:
+          type: string
+          enum: [text, cef, leef, splunk, ecs, ocsf]
+          description: 'How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web'
+        header:
+          type: string
+          enum: [rfc5424, rfc3164, none]
+          description: 'What stands before each entry: the header of syslog, the older one of BSD syslog, or nothing. Empty means rfc3164 for cef and leef, none for ecs and ocsf, so each entry is only JSON, and rfc5424 for the others'
+        framing:
+          type: string
+          enum: [length, line]
+          description: 'Tls and tcp - how entries are kept apart: the length before each, as RFC 5425 asks, or a new line after each. Empty means length for text and line for the others'
         kinds:
           type: array
           x-cli-name: kind

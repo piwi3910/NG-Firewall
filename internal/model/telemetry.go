@@ -22,6 +22,41 @@ func LogKinds(d api.LogServer) []api.LogKind {
 	return []api.LogKind{api.LogKindPolicy, api.LogKindIps, api.LogKindThreat, api.LogKindWeb, api.LogKindSystem, api.LogKindAudit}
 }
 
+// LogFormat is how a log server gets its entries.
+func LogFormat(d api.LogServer) api.LogServerFormat {
+	if d.Format != nil {
+		return *d.Format
+	}
+	return api.LogServerFormatText
+}
+
+// LogHeader is what stands before each entry.
+func LogHeader(d api.LogServer) api.LogServerHeader {
+	if d.Header != nil {
+		return *d.Header
+	}
+	switch LogFormat(d) {
+	case api.LogServerFormatEcs, api.LogServerFormatOcsf:
+		return api.LogServerHeaderNone // programs that read JSON want nothing else
+	case api.LogServerFormatCef, api.LogServerFormatLeef:
+		// Microsoft and IBM show this one, with the entry right after the host.
+		return api.LogServerHeaderRfc3164
+	}
+	return api.LogServerHeaderRfc5424
+}
+
+// LogFraming is how entries are kept apart on a connection. Splunk, Logstash and
+// Filebeat split at new lines unless told otherwise.
+func LogFraming(d api.LogServer) api.LogServerFraming {
+	if d.Framing != nil {
+		return *d.Framing
+	}
+	if LogFormat(d) == api.LogServerFormatText {
+		return api.LogServerFramingLength
+	}
+	return api.LogServerFramingLine
+}
+
 // LogPort is the port of a log server.
 func LogPort(d api.LogServer) int {
 	if d.Port != nil {
@@ -116,6 +151,19 @@ func (v *checker) telemetry() {
 		}
 		certificate(p("certificate"), d.Certificate)
 		kinds(p("kinds"), d.Kinds)
+		if d.Format != nil && !d.Format.Valid() {
+			v.add(p("format"), "Choose text, cef, leef, splunk, ecs or ocsf")
+		}
+		if d.Header != nil && !d.Header.Valid() {
+			v.add(p("header"), "Choose rfc5424, rfc3164 or none")
+		}
+		switch {
+		case d.Framing == nil:
+		case !d.Framing.Valid():
+			v.add(p("framing"), "Choose length or line")
+		case d.Protocol == api.LogServerProtocolUdp:
+			v.add(p("framing"), "Udp sends each entry by itself, so leave this empty")
+		}
 	}
 	names("logServers", logs)
 	for _, d := range List(t.FlowCollectors) {
