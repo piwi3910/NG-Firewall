@@ -71,7 +71,7 @@ func TestProgramForProviders(t *testing.T) {
 echo '{"timeout":30,"interval":5,"sequential":7}'
 read x; case "$x" in *present*one.example.com*) echo '{}';; *) exit 4;; esac
 read x; echo '{"error":"the zone is locked"}'
-read x; echo "it broke" >&2
+read x; exec >&-; sleep 0.2; echo "it broke" >&2
 `
 	if err := os.WriteFile(program, []byte(script), 0o755); err != nil {
 		t.Fatal(err)

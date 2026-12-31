@@ -35,6 +35,7 @@ type dnsProof struct {
 	out    *json.Decoder
 	dir    string
 	stderr tail
+	ended  sync.Once
 	keep   func() // stores what the provider wants to find again
 
 	mu   sync.Mutex
@@ -158,6 +159,7 @@ func (a ACME) dnsProvider(ctx context.Context, account api.DnsAccount) (_ *dnsPr
 		}
 	}
 	d.cmd.Stderr = &d.stderr
+	d.cmd.WaitDelay = time.Second
 	if d.in, err = d.cmd.StdinPipe(); err != nil {
 		return nil, err
 	}
@@ -192,7 +194,7 @@ func (d *dnsProof) answer(ctx context.Context) (proofAnswer, error) {
 		return proofAnswer{}, fmt.Errorf("the DNS provider takes too long: %w", ctx.Err())
 	case r := <-done:
 		if r.err != nil {
-			return r.a, fmt.Errorf("the program for DNS providers stopped: %w. %s", r.err, d.stderr.String())
+			return r.a, d.stopped(r.err)
 		}
 		if r.a.Error != "" {
 			return r.a, errors.New(r.a.Error)
@@ -201,11 +203,28 @@ func (d *dnsProof) answer(ctx context.Context) (proofAnswer, error) {
 	}
 }
 
+// stopped says why the program ended. Its last words can arrive after the end of
+// its answers, so this waits for them.
+func (d *dnsProof) stopped(err error) error {
+	d.wait(time.Second)
+	return fmt.Errorf("the program for DNS providers stopped: %w. %s", err, d.stderr.String())
+}
+
+// wait lets the program end by itself, but not for longer than this.
+func (d *dnsProof) wait(atMost time.Duration) {
+	d.ended.Do(func() {
+		_ = d.in.Close()
+		end := time.AfterFunc(atMost, func() { _ = d.cmd.Process.Kill() })
+		_ = d.cmd.Wait()
+		end.Stop()
+	})
+}
+
 func (d *dnsProof) ask(ctx context.Context, action, domain, token, keyAuth string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err := json.NewEncoder(d.in).Encode(proofRequest{action, domain, token, keyAuth}); err != nil {
-		return fmt.Errorf("the program for DNS providers stopped: %w. %s", err, d.stderr.String())
+		return d.stopped(err)
 	}
 	_, err := d.answer(ctx)
 	return err
@@ -241,10 +260,7 @@ func (d inTurn) Sequential() time.Duration { return seconds(d.info.Sequential) }
 // Close ends the program.
 func (d *dnsProof) Close() {
 	if d.cmd != nil && d.cmd.Process != nil {
-		_ = d.in.Close()
-		end := time.AfterFunc(5*time.Second, func() { _ = d.cmd.Process.Kill() })
-		_ = d.cmd.Wait()
-		end.Stop()
+		d.wait(5 * time.Second)
 	}
 	if d.keep != nil {
 		d.keep()
