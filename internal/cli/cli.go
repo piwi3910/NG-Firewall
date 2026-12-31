@@ -315,6 +315,11 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", i.Name, link, size(i.RxBytes), size(i.TxBytes), strings.Join(i.Addresses, ", "))
 			}
 		})
+		for _, i := range s {
+			if i.Problem != nil {
+				fmt.Fprintf(c.Out, "PROBLEM: %s: %s\n", i.Name, *i.Problem)
+			}
+		}
 	case "policies":
 		var s []api.PolicyStatus
 		r, err := c.Client.GetPolicyStatus(ctx)

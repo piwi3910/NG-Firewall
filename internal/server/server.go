@@ -67,6 +67,8 @@ type Server struct {
 	Sdwan *sdwan.Manager
 	// Acceleration knows the proxy for connections to other sites.
 	Acceleration *accelerate.Manager
+	// CarrierProblems tells why interfaces such as DS-Lite do not work.
+	CarrierProblems func() map[string]string
 	// Central follows a central server, or is one.
 	Central *central.Manager
 	// Cluster works with a second firewall.

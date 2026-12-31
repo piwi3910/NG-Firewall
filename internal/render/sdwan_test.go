@@ -119,6 +119,26 @@ func TestSteering(t *testing.T) {
 	loads(t, rules, script)
 }
 
+// A connection on a line in use must stay there, also when that line is only
+// for IPv6.
+func TestLineForIPv6IsNotLeft(t *testing.T) {
+	moved := func(choice render.Choice) string {
+		c := config(t, `
+interface eth3 address 2001:db8:3::2/64
+sdwan line four interface eth0 target 9.9.9.9
+sdwan line six interface eth3 gateway 2001:db8:3::1 target 2001:db8:9::9
+route-policy all from inside line four line six
+`)
+		for _, p := range model.Validate(c) {
+			t.Errorf("problem at %s: %s", strings.Join(p.Path, " "), p.Message)
+		}
+		return render.SteerScript(c, render.Steering{Routes: map[string]render.Choice{"all": choice}})
+	}
+	four, six := []render.Way{{Line: "four", Weight: 1}}, []render.Way{{Line: "six", Weight: 1}}
+	lacks(t, moved(render.Choice{Internet4: four, Internet6: six}), "jump route_new")
+	has(t, moved(render.Choice{Internet4: four}), "jump route_new")
+}
+
 // Without a choice, nothing of a strict policy route may take another line.
 func TestStrictWithoutChoice(t *testing.T) {
 	c := config(t, sites("dubai")+"route-policy safe from inside line fiber strict\nroute-policy easy from inside line fiber\n")

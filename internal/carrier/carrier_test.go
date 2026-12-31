@@ -73,12 +73,18 @@ func TestTunnelFollowsBothEnds(t *testing.T) {
 		}
 	}
 	step("not tunnel") // no IPv6 yet
+	if m.Problems()["four"] == "" {
+		t.Error("nobody hears why it does not work")
+	}
 	k.local = "fe80::5"
 	step("not tunnel")
 	k.local = "2001:db8:1::5"
 	step("-6 tunnel add four mode ipip6 remote 2001:db8:a::1 local 2001:db8:1::5", "link set four mtu 1452 up", "default dev four metric 2048")
 	k.links = `[{"ifname":"ip6tnl0"},{"ifname":"four","mtu":1452,"flags":["POINTOPOINT","UP"],"linkinfo":{"info_data":{"remote":"2001:db8:a::1","local":"2001:db8:1::5"}}}]`
 	step("not tunnel")
+	if p := m.Problems(); len(p) > 0 {
+		t.Errorf("it works, but has the problem %v", p)
+	}
 	// The provider gives another address, while its DNS server is away.
 	k.local, lookupErr = "2001:db8:2::5", errors.New("no answer")
 	m.links["four"].asked = time.Now().Add(-2 * lookup)

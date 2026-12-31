@@ -273,7 +273,11 @@ func (n *nft) steering(s Steering) []ruleChain {
 		}
 		if model.Str(r.Site) == "" {
 			for name, p := range line {
-				if p.id != 0 && (!used(choice.Internet4, name) || p.gw.Is6() && !used(choice.Internet6, name)) {
+				ways := choice.Internet4
+				if p.gw.Is6() {
+					ways = choice.Internet6
+				}
+				if p.id != 0 && !used(ways, name) {
 					stale[p.mark()] = true
 				}
 			}

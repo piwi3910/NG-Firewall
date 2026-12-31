@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { type Config, client, samePath, take, useAction, useCentral, useEditWhole, useRights, useWholeDraft } from "../api";
 import { Changes } from "../commit";
 import { Words } from "../collection";
-import { Editor, type Field, Input, type Item } from "../form";
+import { choices, Editor, type Field, Input, type Item } from "../form";
 import { enter, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 
@@ -16,6 +16,15 @@ const addresses: Field = {
   type: "list",
   placeholder: "central.example.com or 203.0.113.5",
   help: "A name or address that works from their location. TCP port 8444 is used unless you add another",
+};
+
+const serverRole: Field = {
+  key: "serverRole",
+  label: "What people at the server may do here at most",
+  type: "choice",
+  none: "Everything (admin)",
+  options: choices("operator", "viewer"),
+  help: "This goes to the draft. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either",
 };
 
 /** Edits a part of the central settings in the draft. */
@@ -98,6 +107,9 @@ function Client() {
   const status = useCentral();
   const { manage } = useRights();
   const [asking, setAsking] = useState(false);
+  const [limits, setLimits] = useState(false);
+  const draft = useWholeDraft();
+  const { change } = useCentralEdit();
   const leave = useAction(() => take(client.POST("/central/leave")));
   const s = status.data?.server;
   if (!s) return <p className="text-soft">Connecting…</p>;
@@ -129,9 +141,22 @@ function Client() {
         </Table>
       </Panel>
       {manage && scope.kind === "own" && (
-        <Button look="danger" onClick={() => setAsking(true)}>
-          Leave the server
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setLimits(true)}>Limit the server</Button>
+          <Button look="danger" onClick={() => setAsking(true)}>
+            Leave the server
+          </Button>
+        </div>
+      )}
+      {limits && draft.data && (
+        <Editor
+          title="Limit the server"
+          fields={[serverRole]}
+          initial={{ serverRole: draft.data.config.central?.serverRole }}
+          config={draft.data.config}
+          onClose={() => setLimits(false)}
+          onSave={(item) => change((c) => void (c.serverRole = item.serverRole as Central["serverRole"]))}
+        />
       )}
       {asking && (
         <Dialog title="Leave the central server?" onClose={() => setAsking(false)}>

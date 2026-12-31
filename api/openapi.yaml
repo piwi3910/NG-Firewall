@@ -2045,6 +2045,7 @@ components:
         name: { type: string }
         mac: { type: string }
         up: { type: boolean, description: Link is connected }
+        problem: { type: string, description: 'Why a connection over the other internet protocol, such as DS-Lite, does not work' }
         speedMbps: { type: integer }
         addresses:
           type: array

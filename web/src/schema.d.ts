@@ -2203,6 +2203,8 @@ export interface components {
             mac: string;
             /** @description Link is connected */
             up: boolean;
+            /** @description Why a connection over the other internet protocol, such as DS-Lite, does not work */
+            problem?: string;
             speedMbps?: number;
             addresses: string[];
             /** Format: int64 */

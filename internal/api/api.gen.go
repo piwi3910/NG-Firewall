@@ -4039,9 +4039,12 @@ type InterfaceStatus struct {
 	Addresses []string `json:"addresses"`
 	Mac       string   `json:"mac"`
 	Name      string   `json:"name"`
-	RxBytes   int64    `json:"rxBytes"`
-	SpeedMbps *int     `json:"speedMbps,omitempty"`
-	TxBytes   int64    `json:"txBytes"`
+
+	// Problem Why a connection over the other internet protocol, such as DS-Lite, does not work
+	Problem   *string `json:"problem,omitempty"`
+	RxBytes   int64   `json:"rxBytes"`
+	SpeedMbps *int    `json:"speedMbps,omitempty"`
+	TxBytes   int64   `json:"txBytes"`
 
 	// Up Link is connected
 	Up bool `json:"up"`
