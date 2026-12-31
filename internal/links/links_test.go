@@ -12,7 +12,7 @@ func TestPPPoE(t *testing.T) {
 	c := model.Config{Interfaces: []api.Interface{
 		{Name: "wan0", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeNone},
 		{Name: "dsl", Type: api.InterfaceTypePppoe, Parent: model.Ptr("wan0"), Mode: api.InterfaceModeNone},
-	}}
+	}, Zones: []api.Zone{{Name: "outside", Interfaces: []string{"dsl"}}}}
 	up := map[string]Live{"wan0": {Up: true}}
 	for name, x := range map[string]struct {
 		live map[string]Live
@@ -41,7 +41,7 @@ func TestSameNetwork(t *testing.T) {
 	c := model.Config{Interfaces: []api.Interface{
 		{Name: "a", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeDhcp},
 		{Name: "b", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeStatic},
-	}}
+	}, Zones: []api.Zone{{Name: "all", Interfaces: []string{"a", "b"}}}}
 	live := map[string]Live{"a": {Up: true, Addresses: []string{"192.168.1.50/24", "fe80::1/64"}}, "b": {Up: true, Addresses: []string{"192.168.1.1/24", "fe80::2/64"}}}
 	got := problems(c, live, nil)
 	if len(got) != 1 || !strings.Contains(got["a"], "192.168.1.0/24, is also in use on b") {
@@ -54,6 +54,18 @@ func TestSameNetwork(t *testing.T) {
 	c.Interfaces[1].Mode = api.InterfaceModeDhcp
 	live["b"] = live["a"]
 	if got := problems(c, live, nil); len(got) != 1 {
+		t.Error(got)
+	}
+}
+
+func TestNoZone(t *testing.T) {
+	c := model.Config{Interfaces: []api.Interface{
+		{Name: "a", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeStatic},
+		{Name: "member", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeNone},
+		{Name: "dsl", Type: api.InterfaceTypePppoe, Mode: api.InterfaceModeNone},
+	}}
+	got := problems(c, map[string]Live{"a": {Up: true}, "member": {Up: true}, "dsl": {Up: true}}, nil)
+	if len(got) != 2 || !strings.Contains(got["a"]+got["dsl"], "in no zone") {
 		t.Error(got)
 	}
 }

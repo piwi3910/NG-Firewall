@@ -59,7 +59,28 @@ func problems(c model.Config, live map[string]Live, log func(name string) string
 		}
 	}
 	sameNetwork(c, live, out)
+	noZone(c, live, out)
 	return out
+}
+
+// noZone finds networks in use that no policy can name.
+func noZone(c model.Config, live map[string]Live, out map[string]string) {
+	in := map[string]bool{}
+	for _, z := range c.Zones {
+		for _, i := range z.Interfaces {
+			in[i] = true
+		}
+	}
+	for _, i := range c.Interfaces {
+		switch i.Type {
+		case api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypePppoe:
+		default:
+			continue
+		}
+		if used := i.Mode != api.InterfaceModeNone || i.Type == api.InterfaceTypePppoe; used && live[i.Name].Up && !in[i.Name] && out[i.Name] == "" {
+			out[i.Name] = "This interface is in no zone, so nothing passes. Add it to one on the page Zones"
+		}
+	}
 }
 
 // sameNetwork finds networks that a provider or another router gave out while
