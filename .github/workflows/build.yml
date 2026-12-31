@@ -75,6 +75,11 @@ jobs:
       - name: The real list of countries is readable
         continue-on-error: true
         run: COUNTRIES=yes go test -count=1 -v -run RealCountries ./internal/feeds
+      # Not on every pull request, because the makers want few downloads.
+      - name: The real lists of websites are readable
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: REAL_LISTS=yes go test -count=1 -v -run RealLists ./internal/websites
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
       - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh

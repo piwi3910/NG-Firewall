@@ -23,6 +23,7 @@ export const nouns = {
   dnsAccounts: "DNS account",
   serverPools: "server pool",
   timeRanges: "time range",
+  webFilters: "web filter",
   ruleSets: "rule set",
   bandwidths: "bandwidth",
   "webFirewall.profiles": "profile",

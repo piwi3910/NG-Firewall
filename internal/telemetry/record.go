@@ -112,6 +112,7 @@ func (m *Manager) Event(e api.Event) {
 	r.add("list", model.Str(e.List))
 	r.add("listed", text(e.Listed))
 	r.add("keyword", model.Str(e.Keyword))
+	r.add("web_filter", model.Str(e.WebFilter))
 	r.add("device", model.Str(e.DeviceName))
 	r.add("user", model.Str(e.User))
 	r.add("country", model.Str(e.Country))

@@ -49,13 +49,14 @@ var fields = map[string]func(e api.Event) []string{
 		}
 		return []string{string(*e.Severity)}
 	},
-	"category": func(e api.Event) []string { return []string{model.Str(e.Category)} },
-	"server":   func(e api.Event) []string { return []string{model.Str(e.ServerName)} },
-	"url":      func(e api.Event) []string { return []string{model.Str(e.Url)} },
-	"service":  func(e api.Event) []string { return []string{model.Str(e.Service)} },
-	"list":     func(e api.Event) []string { return []string{model.Str(e.List)} },
-	"name":     func(e api.Event) []string { return []string{model.Str(e.Name)} },
-	"event":    func(e api.Event) []string { return []string{model.Str(e.Event)} },
+	"category":  func(e api.Event) []string { return []string{model.Str(e.Category)} },
+	"server":    func(e api.Event) []string { return []string{model.Str(e.ServerName)} },
+	"url":       func(e api.Event) []string { return []string{model.Str(e.Url)} },
+	"service":   func(e api.Event) []string { return []string{model.Str(e.Service)} },
+	"list":      func(e api.Event) []string { return []string{model.Str(e.List)} },
+	"name":      func(e api.Event) []string { return []string{model.Str(e.Name)} },
+	"event":     func(e api.Event) []string { return []string{model.Str(e.Event)} },
+	"webfilter": func(e api.Event) []string { return []string{model.Str(e.WebFilter)} },
 	"limit": func(e api.Event) []string {
 		if e.Limit == nil {
 			return []string{""}

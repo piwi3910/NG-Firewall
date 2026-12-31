@@ -591,11 +591,14 @@ func (n *nft) matched(p api.Policy) {
 // policies writes the chains of the policies between the zones of pairs.
 func (n *nft) policies(pairs []pair) {
 	unsure := map[string]bool{} // policies after one that denies apps
+	late := map[string]bool{}   // policies after one that waits for the app
 	for _, k := range pairs {
-		denied := false
+		denied, waits := false, false
 		for _, p := range n.c.Policies {
 			if k.about(p) {
 				unsure[p.Name] = denied
+				late[p.Name] = late[p.Name] || waits
+				waits = waits || p.Action == api.PolicyActionAllow && (denied || len(model.List(p.Apps)) > 0 || model.Str(p.WebFilter) != "" || model.IdentifiesAll(n.c))
 				denied = denied || len(model.List(p.Apps)) > 0 && p.Action != api.PolicyActionAllow
 			}
 		}
@@ -620,6 +623,21 @@ func (n *nft) policies(pairs []pair) {
 			n.dnsPorts = dnsPorts(n.c)
 		}
 		verdict := n.verdict(p)
+		counter := fmt.Sprintf("counter name policy_%s ", p.Name)
+		if p.Action == api.PolicyActionContinue && p.To != model.Firewall && model.IdentifiesApps(n.c) {
+			// A connection comes here again once its app is known, and again after
+			// a web filter judged it. It is written down once, but gets its
+			// bandwidth each time. After a policy that waits for the app, the
+			// second time can be the first one that comes this far.
+			once := appUnknown
+			if late[p.Name] || len(model.List(p.Apps)) > 0 {
+				once = fmt.Sprintf("meta mark and 0x%08x == 0 ", judged)
+			}
+			n.line("  chain note_%s {", p.Name)
+			n.line("    %s%s%s", once, counter, verdict)
+			n.line("  }")
+			counter, verdict = "", "goto note_"+p.Name
+		}
 		if model.Str(p.AddSourceTo) != "" || model.PolicyBandwidth(n.c, p) != 0 {
 			// A separate chain, so a full set does not stop the verdict.
 			n.line("  chain matched_%s {", p.Name)
@@ -631,7 +649,7 @@ func (n *nft) policies(pairs []pair) {
 		if model.PolicyDecrypts(n.c, p) {
 			verdict = n.withoutQUIC(p, verdict)
 		}
-		verdict = fmt.Sprintf("counter name policy_%s ", p.Name) + verdict
+		verdict = counter + verdict
 		if n.appGate(p, unsure[p.Name], verdict) {
 			verdict = "goto app_" + p.Name
 		}

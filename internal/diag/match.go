@@ -405,6 +405,9 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 			case api.IpsModeBlock:
 				step("Intrusion prevention looks at the connection and stops attacks")
 			}
+			if f := model.Str(p.WebFilter); f != "" && p.Action == api.PolicyActionAllow {
+				step("Web filter %s then decides by the name of the website. Its page can test a name", f)
+			}
 			res.Policy = &p.Name
 			setTag("Policy", p.Name, model.Str(p.SetTag))
 			if p.Action == "allow" {

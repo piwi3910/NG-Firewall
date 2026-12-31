@@ -18,7 +18,7 @@ import (
 // in it, and neither is a part that somebody adds later without thinking of
 // the assistant.
 var changeable = []string{
-	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "ruleSets", "standards", "serverPools", "networkTranslations", "timeRanges",
+	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "ruleSets", "standards", "serverPools", "networkTranslations", "timeRanges", "webFilters",
 	"routes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "timeSources", "mdns", "igmpProxy", "nat64",
 	"shaping", "ips", "apps", "subnets", "allocations",
 }
@@ -183,6 +183,8 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Server pool %s changes for every policy that sends traffic to it.", name)
 		case "networkTranslations":
 			add("Networks are translated in another way, so their devices can be reached at other addresses.")
+		case "webFilters":
+			add("Policies allow other websites, where they use %s.", name)
 		case "timeRanges":
 			add("Policies hold at other times, where they use %s.", name)
 		case "addresses":

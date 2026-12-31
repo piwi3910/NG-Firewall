@@ -115,6 +115,11 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           {config.antivirus?.enabled ? `malware: ${p.antivirus}` : "malware: turned off"}
         </Chip>
       )}
+      {p.webFilter && (
+        <Chip to={openAt("/web-filters", "webFilters", p.webFilter)} state={state} tone="good">
+          websites: {p.webFilter}
+        </Chip>
+      )}
       {p.tls && (
         <Chip to="/decryption" state={state} tone={config.decryption?.enabled && (p.tls === "check" || on || (p.tls === "open" && p.antivirus && config.antivirus?.enabled)) ? "good" : "warn"}>
           {config.decryption?.enabled ? `ssl: ${{ check: "certificates", open: "opened", "own-servers": "own servers" }[p.tls]}` : "ssl inspection turned off"}
@@ -185,7 +190,7 @@ const kinds = {
   servers: (p: Policy) => !!p.sendTo,
   addresses: (p: Policy) => !!p.sender || !!p.sendTo,
   way: (p: Policy) => !!p.wayOut,
-  checks: (p: Policy) => !!(p.ips || p.antivirus || p.webFirewall || p.signIn?.enabled || p.tls || p.ai || p.companyAccounts),
+  checks: (p: Policy) => !!(p.ips || p.antivirus || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter || p.ai || p.companyAccounts),
 };
 
 export const standardFields: Field[] = [

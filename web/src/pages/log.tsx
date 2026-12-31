@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { client, type Event, take, useDraft, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
+import { openAt } from "../policy";
 import { RuleDialog, type Seen, seenIn } from "../rule";
 import { live as onFirewall } from "../scope";
 import { toggle, word, words } from "../search";
@@ -431,6 +432,7 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
           {row("Service", e.service, "service")}
           {row("Request", e.request)}
           {row("Reference", e.reference)}
+          {row("Web filter", e.webFilter, "webfilter", e.webFilter && <Link className="text-link" to={openAt("/web-filters", "webFilters", e.webFilter)}>{e.webFilter}</Link>)}
           {row("Decryption", e.decryption, "decryption", e.decryption && results[e.decryption] + (e.decryptionReason ? `: ${e.decryptionReason}` : ""))}
         </dl>
         {!!e.findings?.length && (

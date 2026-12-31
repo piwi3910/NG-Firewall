@@ -78,6 +78,8 @@ type Log struct {
 	// Keyword gives the word that a policy puts in its log entries, or what is
 	// blocked between two interfaces when no policy decided.
 	Keyword func(policy, in, out string) string
+	// Website gives the web filter of a policy and why it blocks a host.
+	Website func(policy, host string) (filter, reason string)
 	// Threat hears about traffic that threat blocking stopped.
 	Threat func(api.Event)
 	// Malware hears about each file with malware.

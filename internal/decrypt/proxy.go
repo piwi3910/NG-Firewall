@@ -20,8 +20,10 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/ctmark"
 	"github.com/piwi3910/NG-Firewall/internal/malware"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 const (
@@ -58,6 +60,7 @@ const (
 	reasonName       = "the certificate of the server is for another name"
 	reasonIncomplete = "the server does not send all of its certificates, so nobody can tell whether to trust it"
 	reasonAiOnly     = "only the AI gateway may use AI services here"
+	reasonWebsite    = "the web filter blocks it: "
 	reasonNoCert     = "this firewall does not have the certificate of the server"
 )
 
@@ -77,6 +80,7 @@ type rendezvous struct{ from, to netip.AddrPort }
 // Proxy decrypts the connections that the firewall rules send to it.
 type Proxy struct {
 	settings  atomic.Pointer[chooser]
+	judges    *websites.Judges
 	issuer    *issuer // devices trust this one
 	untrusted *issuer // nobody trusts this one
 	own       atomic.Pointer[ownCertificates]
@@ -109,7 +113,8 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 		return nil, err
 	}
 	p := &Proxy{
-		slots: make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
+		judges: websites.NewJudges(websites.Dir),
+		slots:  make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
 		reports: make(chan Report, maxReports), original: originalDest, marks: ctmark.Of,
 		answers: ctmark.OfAnswers, dialAs: dialAs, seen: map[examined]verdict{}, scanner: malware.New(malware.Settings{}),
 	}
@@ -143,6 +148,7 @@ func (p *Proxy) Configure(s Settings) {
 	if s.Scan != nil {
 		p.scanner.Configure(*s.Scan)
 	}
+	p.judges.Use(s.WebFilters)
 	p.settings.Store(newChooser(s))
 }
 
@@ -354,10 +360,16 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 		}
 	}
 	var chosen *Policy
+	website, isWeb := h.name, err == nil
 	if set.catalog != nil && !visitor {
-		// Only a policy that depends on the app is worth waiting for one.
+		// Only a policy that depends on the app or the website is worth waiting for.
 		candidates := set.candidates(m)
-		report.App, first = set.app(c, first, to.Port(), len(candidates) > 0 && len(set.Policies[candidates[0]].Apps) > 0)
+		var found apps.Result
+		found, first = set.app(c, first, to.Port(), len(candidates) > 0 && set.Policies[candidates[0]].asksFirst())
+		report.App = found.App
+		if err != nil { // a request that is not encrypted names its website too
+			website, isWeb = found.Host, found.App == "web"
+		}
 		if len(candidates) > 0 {
 			chosen = choose(set, candidates, report.App)
 			report.Decision = &Decision{Policy: chosen.Name, Action: chosen.Action, Log: chosen.Log}
@@ -377,6 +389,16 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 		p.report(report)
 		_ = c.SetLinger(0)
 		return
+	}
+	if chosen != nil && chosen.WebFilter != "" {
+		if blocked, why := p.judges.Named(chosen.WebFilter, website, isWeb); blocked {
+			report.Host = websites.Clean(website)
+			report.Result, report.Reason = api.DecryptionResultStopped, reasonWebsite+why
+			report.Decision.Log = true
+			p.report(report)
+			_ = c.SetLinger(0)
+			return
+		}
 	}
 	if set.forbidden(chosen, report.App, host) {
 		report.Result, report.Reason = api.DecryptionResultStopped, reasonAiOnly
