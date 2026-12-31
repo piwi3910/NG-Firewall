@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Clock4, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes as Pages } from "react-router";
@@ -47,6 +47,7 @@ import { Decoy } from "./pages/decoy";
 import { Quarantine } from "./pages/quarantine";
 import { Threats } from "./pages/threats";
 import { Drives } from "./pages/drives";
+import { Time } from "./pages/time";
 import { Updates } from "./pages/updates";
 import { type Kind, Makers } from "./making";
 import { scope } from "./scope";
@@ -85,6 +86,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan />, words: "ipam subnets allocations" },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
   { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns filtering pi-hole ads adblock blocklist parental safe search nexora resolver servers names encrypted dot doh" },
+  { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "timeKeys"], words: "ntp time server clock gps gnss pps ptp nts chrony stratum" },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "deviceLimits"], words: "qos bandwidth limit speed bufferbloat priority" },
   { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns hostname" },
@@ -107,7 +109,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true, words: "ai chat help llm" },
   { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai model api key" },
-  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true, of: ["system", "ntp"], words: "hostname time zone ntp keyboard language restart shut down power backup" },
+  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", words: "hostname time zone keyboard language restart shut down power backup" },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups />, words: "power battery nut" },
   { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, words: "raid mirror disk ssd storage" },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
@@ -121,7 +123,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
 };
 
 /** Pages next to the sections in the menu, and not in one. */

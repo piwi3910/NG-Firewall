@@ -52,6 +52,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"cluster":      {About: "Cluster: which member does what, and what failed", Read: source(s.GetClusterStatus, api.GetClusterStatusRequestObject{})},
 		"mobile":       {About: "4G and 5G connections: state, signal and provider", Read: source(s.GetMobileStatus, api.GetMobileStatusRequestObject{})},
 		"ups":          {About: "Battery backup: whether the power is out, and what is left", Read: source(s.GetUpsStatus, api.GetUpsStatusRequestObject{})},
+		"time":         {About: "The clock: whether it is right, the time servers and receivers it follows, and who asks this firewall for the time", Read: source(s.GetTimeStatus, api.GetTimeStatusRequestObject{})},
 		"bastion":      {About: "SSH bastion: open sessions and known servers", Read: source(s.GetBastionStatus, api.GetBastionStatusRequestObject{})},
 		"guests":       {About: "Guest devices that are signed in", Read: s.guestsWithoutVouchers},
 		"blocked":      {About: "Senders on the internet that are blocked for a while, and why", Log: true, Read: source(s.GetBlocked, api.GetBlockedRequestObject{})},

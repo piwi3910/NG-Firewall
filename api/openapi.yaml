@@ -871,6 +871,33 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UpsStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/time:
+    get:
+      operationId: getTimeStatus
+      tags: [status]
+      summary: The clock, the sources it follows and the devices that ask for the time
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/time/devices:
+    get:
+      operationId: getTimeDevices
+      tags: [status]
+      summary: Devices of this machine that a time source can use
+      description: A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+      responses:
+        '200':
+          description: Devices
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TimeDevice' }
+        default: { $ref: '#/components/responses/Error' }
   /status/lldp:
     get:
       operationId: getLinkNeighbors
@@ -3707,6 +3734,18 @@ components:
           items: { $ref: '#/components/schemas/DhcpServer' }
         dns: { $ref: '#/components/schemas/Dns' }
         ntp: { $ref: '#/components/schemas/Ntp' }
+        timeSources:
+          type: array
+          x-cli-name: time-source
+          x-cli-key: name
+          description: Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers
+          items: { $ref: '#/components/schemas/TimeSource' }
+        timeKeys:
+          type: array
+          x-cli-name: time-key
+          x-cli-key: id
+          description: Keys that this firewall shares with other time servers and with devices that ask it for the time
+          items: { $ref: '#/components/schemas/TimeKey' }
         dhcpRelay:
           type: array
           x-cli-name: dhcp-relay
@@ -5753,8 +5792,107 @@ components:
           x-cli-name: server
           x-ref: [addresses]
           x-object: host
-          description: Time servers this firewall follows
+          description: Time servers this firewall follows. Those that need a key, encryption or other settings are time sources
           items: { type: string }
+        keepServing: { type: boolean, x-cli-name: keep-serving, description: 'Also give devices the time when the firewall has not found it from any source since it started. Then they at least agree with each other. Without this they get no answer they accept' }
+        intercept: { type: boolean, description: Also answer devices in zones with ntp access that ask another time server. Encrypted requests to other servers then fail }
+        certificate: { type: string, x-ref: [certificates], description: 'Certificate for devices that ask with encryption (NTS). They need a name from it and TCP port 4460, which zones with ntp access reach. Empty turns it off' }
+    TimeSource:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [server, pool, gps, pulse, clock]
+          default: server
+          description: |
+            Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
+            port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
+            another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
+            clock of the host for a virtual machine
+        address: { type: string, x-ref: [addresses], x-object: host, description: 'Server and pool - name or address' }
+        nts: { type: boolean, description: 'Server and pool - encrypt and check the answers (NTS). The server must offer it, and be named as in its certificate' }
+        key: { type: string, x-ref: [timeKeys], description: 'Server and pool - the number of the key that signs the answers' }
+        device: { type: string, description: 'Gps, pulse and clock - the device, such as /dev/ttyUSB0, /dev/ttyACM0, /dev/pps0 or /dev/ptp0. The command show time devices lists them' }
+        pulseDevice: { type: string, x-cli-name: pulse-device, description: 'Gps - where the pulse of the receiver comes in if not on the same cable, such as /dev/pps0. A pulse on the cable is found by itself' }
+        offsetMs: { type: integer, minimum: -60000, maximum: 60000, x-cli-name: offset-ms, description: 'Gps and clock - milliseconds to add to the time of the device. For a receiver, how long after the second its message starts. A clock that counts without leap seconds (TAI) needs -37000' }
+        prefer: { type: boolean, description: Use this source rather than others that are right too }
+        disabled: { type: boolean, description: Do not use it }
+    TimeKey:
+      type: object
+      required: [id, type]
+      properties:
+        id: { type: string, description: 'Number of the key, from 1 to 65535. Both sides use the same' }
+        type: { type: string, enum: [sha256, sha1, md5], default: sha256, description: How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5 }
+        secret: { type: string, format: password, description: 'The secret both sides know. Start it with HEX: for bytes in hexadecimal' }
+    TimeStatus:
+      type: object
+      required: [answers, synchronized, serving, sources, receivers, clients]
+      properties:
+        answers: { type: boolean, description: The time service runs }
+        synchronized: { type: boolean, description: The clock follows a source }
+        source: { type: string, description: The source it follows }
+        stratum: { type: integer, description: Steps from a reference clock. 1 when this firewall has one itself }
+        offsetSeconds: { type: number, format: double, description: How far the clock is ahead of the right time }
+        accuracySeconds: { type: number, format: double, description: The most that the clock can be wrong }
+        serving: { type: boolean, description: Devices may ask this firewall }
+        encrypted: { type: boolean, description: Devices can ask with encryption }
+        requests: { type: integer, format: int64, description: Requests of devices since the time service started }
+        dropped: { type: integer, format: int64, description: Requests that got no answer because the device asked too often }
+        error: { type: string, description: Why the time service does not answer }
+        sources: { type: array, items: { $ref: '#/components/schemas/TimeSourceStatus' } }
+        receivers: { type: array, items: { $ref: '#/components/schemas/TimeReceiver' } }
+        clients:
+          type: array
+          description: Devices that asked, the latest first. At most 200
+          items: { $ref: '#/components/schemas/TimeClient' }
+    TimeSourceStatus:
+      type: object
+      required: [name, state, answered]
+      properties:
+        name: { type: string, description: The server as configured, or the name of the time source }
+        address: { type: string, description: Address of the server }
+        pulse: { type: boolean, description: This is the pulse of the receiver }
+        state:
+          type: string
+          enum: [followed, combined, spare, wrong, unsteady, unusable]
+          description: Followed is the main source, combined counts too, spare is right but not needed, wrong disagrees with the others, unsteady varies too much, unusable has not given enough good answers
+        stratum: { type: integer }
+        answered: { type: integer, description: How many of the last 8 requests got an answer }
+        offsetSeconds: { type: number, format: double, description: How far the clock of the firewall is ahead of this source }
+        errorSeconds: { type: number, format: double, description: How far the measurement can be off }
+        lastSeconds: { type: integer, format: int64, description: Seconds since the last answer }
+        authenticated: { type: string, enum: [nts, key], description: How the answers are checked }
+    TimeReceiver:
+      type: object
+      required: [name, device, connected, working]
+      properties:
+        name: { type: string, description: The time source }
+        device: { type: string }
+        connected: { type: boolean, description: The device is there }
+        working: { type: boolean, description: It gives the time }
+        satellites: { type: integer, description: Satellites in use }
+        inView: { type: integer, description: Satellites in view }
+        pulse: { type: boolean, description: It marks the start of each second }
+        time: { type: string, format: date-time, description: The time it gave last }
+        error: { type: string, description: Why it does not work }
+    TimeClient:
+      type: object
+      required: [address, requests, dropped]
+      properties:
+        address: { type: string }
+        requests: { type: integer, format: int64 }
+        dropped: { type: integer, format: int64 }
+        lastSeconds: { type: integer, format: int64, description: Seconds since the last request }
+    TimeDevice:
+      type: object
+      required: [path, kind, label]
+      properties:
+        path: { type: string }
+        kind: { type: string, enum: [gps, pulse, clock], description: The type of time source it can be }
+        label: { type: string, description: What it is }
     Shaping:
       type: object
       required: [interface, downloadMbit, uploadMbit]
@@ -5941,13 +6079,13 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup]
+      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
         configuration, sign-in is repeated failed sign-ins, storage is a disk that
         fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-        power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
+        power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
         threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
         prevention found in what a device inside sends or could not stop from outside, or a connection
         to a decoy, quarantine is a device that is cut off or released,

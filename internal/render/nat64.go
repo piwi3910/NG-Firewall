@@ -227,6 +227,10 @@ func dhcp6(c model.Config, i string, dns []string) string {
 		// lead them around the servers chosen for IPv4.
 		fmt.Fprintf(&b, "dhcp-option=tag:%s,option6:dns-server\n", tag)
 	}
+	if slices.Contains(AccessPorts(c, api.ZoneAccessNtp), i) {
+		// The address stands for that of the interface.
+		fmt.Fprintf(&b, "dhcp-option=tag:%s,option6:sntp-server,[::]\n", tag)
+	}
 	return b.String()
 }
 

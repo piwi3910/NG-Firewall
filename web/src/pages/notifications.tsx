@@ -31,6 +31,7 @@ const kinds: Option[] = Object.entries({
   container: "one of your containers stopped",
   storage: "a disk fills up or a drive fails",
   power: "a power cut, and other news of the battery backup",
+  time: "the clock has no source, or a receiver fails",
   certificate: "a certificate was received or could not be",
   update: "a newer version, or how an update ended",
   signatures: "new signatures could not be downloaded",

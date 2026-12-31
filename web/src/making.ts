@@ -19,6 +19,7 @@ export const nouns = {
   actions: "action",
   alerts: "channel",
   certificates: "certificate",
+  timeKeys: "key",
   dnsAccounts: "DNS account",
   "sdwan.lines": "line",
   "sdwan.qualities": "quality",

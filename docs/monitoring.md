@@ -13,6 +13,7 @@
 | `show connections` | Live traffic | What is open, the largest first |
 | `show log follow` | Log | Decisions of policies, attacks, threats |
 | `show alerts` | Alerts | Recent events |
+| `show time` | Time | Whether the clock is right, and who asks for it |
 | `show audit` | Audit record | Who signed in and changed what |
 
 The overview has graphs of the last hour, day, week or month: traffic of each interface, decisions in

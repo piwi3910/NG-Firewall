@@ -30,6 +30,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
+	"github.com/piwi3910/NG-Firewall/internal/clock"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/console"
 	"github.com/piwi3910/NG-Firewall/internal/decoy"
@@ -146,8 +147,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	certDir := filepath.Join(o.state, "certificates")
 	sys.Certificates = certDir
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	var e *engine.Engine
 	proofs := &certs.TLSChallenge{Address: fmt.Sprintf(":%d", model.TLSChallengePort)}
 	certificates := certs.New(certDir, certs.ACME{Dir: certDir, TLS: proofs, DNSProof: sys.Root + "/usr/lib/ngfw/ngfw-dnsproof"}, func() {
+		// The time service has a copy of its certificate.
+		go func() {
+			if c := e.View(); model.Str(c.Ntp.Certificate) != "" {
+				e.Reapply(ctx)
+			}
+		}()
 		if err := sys.ReloadProxy(ctx); err != nil {
 			slog.Error("the proxy did not load the new certificate", "error", err)
 		}
@@ -180,7 +188,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell)
+	var err error
+	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell)
 	if err != nil {
 		return err
 	}
@@ -244,7 +253,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
 	s.Offsite.Leads = clu.Leads
 	decisions.App = names.Name
-	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
+	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
