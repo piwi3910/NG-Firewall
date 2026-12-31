@@ -155,7 +155,8 @@ def setup():
     sh("ip link add wan0 netns fw type veth peer name eth0 netns wan")
     sh("ip link add lan0 netns fw type veth peer name trunk netns lan")
     # A VLAN-aware view of the trunk: untagged is inside, VLAN 20 is guest.
-    sh("ip link add link trunk name v20 type vlan id 20", "lan")
+    # The guest is a device of its own, so it has its own hardware address.
+    sh("ip link add link trunk name v20 address 02:00:00:00:20:10 type vlan id 20", "lan")
     sh("ip link set v20 netns guest", "lan")
     for ns, dev, addrs in [
         ("fw", "wan0", ["203.0.113.2/24", "2001:db8:1::2/64"]),
