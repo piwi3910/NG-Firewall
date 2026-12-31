@@ -23,7 +23,7 @@ echo "$sum  $netinst" | sha512sum -c
 
 # Everything our package needs, so installing works without internet.
 debs=()
-for p in ngfw ngfw-platform ngfw-ips ngfw-dns-filter; do debs+=("./build/${p}_${version}_$arch.deb"); done
+for p in ngfw ngfw-platform ngfw-ips ngfw-dns-filter ngfw-ai-gateway; do debs+=("./build/${p}_${version}_$arch.deb"); done
 cp "${debs[@]}" "$work/packages/"
 touch "$work/status"
 apt-get update -q

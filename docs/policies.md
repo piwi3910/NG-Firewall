@@ -199,6 +199,8 @@ What else a policy can do:
 | `web-firewall` | Looks for attacks in requests to a website | [Web application firewall](web-firewall.md) |
 | `ips` | Looks for attacks in any traffic | [Intrusion prevention](intrusion-prevention.md) |
 | `tls` | Checks certificates, or opens encrypted connections for that | [SSL inspection](decryption.md) |
+| `ai` | Takes requests to AI services to the AI gateway | [AI gateway](ai-gateway.md#programs-that-you-dont-set-up) |
+| `company-accounts` | Lets only accounts of your company in | [Company accounts](company-accounts.md) |
 | `way-out` | Chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
 | `sender` | Changes the address that the other side sees | [Below](#the-sender-that-others-see) |
 | `during` | Holds only at some times | [Below](#policies-with-hours) |

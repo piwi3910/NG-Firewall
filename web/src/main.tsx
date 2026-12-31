@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation } from "react-router";
@@ -29,6 +29,8 @@ import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
 import { Catalog } from "./pages/catalog";
 import { Containers, Modules } from "./pages/modules";
+import { Ai } from "./pages/ai";
+import { Company } from "./pages/company";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { NetworkMap } from "./pages/map";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
@@ -76,6 +78,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], words: "ids suricata signatures attacks threat prevention inspection" },
+  { to: "/company-accounts", label: "Company accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "tenant restrictions google workspace microsoft 365 chatgpt claude slack personal private accounts" },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
   { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "isolate infected device cut off attack compromised" },
@@ -113,6 +116,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
   { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", words: "docker containers install unifi home assistant" },
   { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], words: "docker kubernetes pods images" },
+  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, words: "k3s memory optional features" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"], words: "accounts roles administrators passwords groups" },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
@@ -138,7 +142,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", ruleSets: "/rule-sets", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", ruleSets: "/rule-sets", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
 };
 
 /** Pages next to the sections in the menu, and not in one. */

@@ -77,6 +77,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),

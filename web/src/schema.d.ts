@@ -2494,6 +2494,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/ai-gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the AI gateway does now */
+        get: operations["getAiGatewayStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/dns-finds": {
         parameters: {
             query?: never;
@@ -4836,6 +4853,18 @@ export interface components {
             /** @description What is wrong */
             error?: string;
         };
+        AiGatewayStatus: {
+            /** @description Whether the running configuration has the gateway */
+            enabled: boolean;
+            /** @description Whether programs get answers through it now */
+            working: boolean;
+            /** @description Whether the usage screens answer */
+            screens: boolean;
+            /** @description Whether the gateway uses the settings of the running configuration */
+            settled?: boolean;
+            /** @description What is wrong */
+            error?: string;
+        };
         CertificateStatus: {
             name: string;
             domains: string[];
@@ -5233,6 +5262,8 @@ export interface components {
             internetLines?: components["schemas"]["InternetLine"][];
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
+            aiGateway?: components["schemas"]["AiGateway"];
+            companyAccounts?: components["schemas"]["CompanyAccounts"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
@@ -5559,6 +5590,114 @@ export interface components {
             idleMinutes?: number;
             /** @description How long recordings are kept. Empty means 90 */
             recordingDays?: number;
+        };
+        /**
+         * @description One address on this firewall for programs that use AI services, such as Claude Code or your
+         *     own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+         */
+        AiGateway: {
+            /** @description Run the gateway */
+            enabled?: boolean;
+            /** @description Zones that may use the gateway. No policy is needed */
+            from?: string[];
+            /** @description Port of the gateway. Empty means 4000 */
+            port?: number;
+            /** @description Services that answer, with your key for each */
+            providers?: components["schemas"]["AiProvider"][];
+            /** @description Models that programs can ask for */
+            models?: components["schemas"]["AiModel"][];
+            /** @description Who may use which models, and how much. The first match decides; no match is refused */
+            profiles?: components["schemas"]["AiProfile"][];
+            /**
+             * @description What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+        };
+        /**
+         * @description Accounts that count as those of your company. Policies with company-accounts only let people
+         *     sign in with these. A service without an entry here stays as it is
+         */
+        CompanyAccounts: {
+            /** @description Domains of your Google Workspace, such as example.com */
+            google?: string[];
+            /** @description Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too */
+            microsoft?: string[];
+            /** @description Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there */
+            microsoftDirectory?: string;
+            /** @description IDs of your ChatGPT Enterprise workspaces */
+            chatgpt?: string[];
+            /** @description IDs of your organizations for the OpenAI API, such as org-abc123 */
+            openai?: string[];
+            /** @description IDs of your Claude organizations, for the website, the apps and the API */
+            claude?: string[];
+            /** @description IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks */
+            slack?: string[];
+        };
+        AiProvider: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+             * @default anthropic
+             * @enum {string}
+             */
+            type: "anthropic" | "openai" | "gemini" | "openrouter" | "mistral" | "groq" | "deepseek" | "xai" | "other";
+            /** @description Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other */
+            address?: string;
+            /**
+             * Format: password
+             * @description API key of your account there. It never leaves the firewall except to this service
+             */
+            key?: string;
+        };
+        AiModel: {
+            /** @description Name that programs ask for, such as claude-sonnet-5-6 or fast */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails */
+            targets?: string[];
+        };
+        AiProfile: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this profile */
+            disabled?: boolean;
+            /** @description Users and groups. Empty means anybody */
+            users?: string[];
+            /** @description Address objects. Empty means any device */
+            sources?: string[];
+            /** @description Models they may use. Empty means all */
+            models?: string[];
+            /** @description Most requests in a minute, for all of them together */
+            requestsPerMinute?: number;
+            /** @description Most tokens in a minute, for all of them together */
+            tokensPerMinute?: number;
+            budget?: components["schemas"]["AiBudget"];
+            /** @description Personal data to replace in requests before a service gets them. Keys are API keys and private keys */
+            mask?: ("emails" | "cards" | "accounts" | "keys")[];
+            /** @description Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key */
+            replaceKey?: boolean;
+        };
+        /** @description Most that everybody in this profile may use together. Requests are refused after that until the next period */
+        AiBudget: {
+            /**
+             * @description How often it starts again. Empty means each month
+             * @default month
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Format: int64
+             * @description Most tokens, of questions and answers together
+             */
+            tokens?: number;
+            /** @description Most US dollars. Only models with a known price count */
+            dollars?: number;
         };
         /**
          * @description A server that access points and switches ask who may join the network. People join with
@@ -6293,6 +6432,13 @@ export interface components {
             logKeyword?: string;
             ips?: components["schemas"]["IpsMode"];
             tls?: components["schemas"]["PolicyTls"];
+            /**
+             * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+             * @enum {string}
+             */
+            ai?: "gateway" | "gateway-only";
+            /** @description Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall */
+            companyAccounts?: boolean;
             /** @description Earlier way to write tls open. Use tls instead */
             decrypt?: boolean;
         };
@@ -12178,6 +12324,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiGatewayStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiGatewayStatus"];
+                };
             };
             default: components["responses"]["Error"];
         };

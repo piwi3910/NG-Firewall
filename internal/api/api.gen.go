@@ -166,6 +166,108 @@ func (e AddressUseKind) Valid() bool {
 	}
 }
 
+// Defines values for AiBudgetPeriod.
+const (
+	AiBudgetPeriodDay   AiBudgetPeriod = "day"
+	AiBudgetPeriodMonth AiBudgetPeriod = "month"
+	AiBudgetPeriodWeek  AiBudgetPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the AiBudgetPeriod enum.
+func (e AiBudgetPeriod) Valid() bool {
+	switch e {
+	case AiBudgetPeriodDay:
+		return true
+	case AiBudgetPeriodMonth:
+		return true
+	case AiBudgetPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiGatewayOnFailure.
+const (
+	AiGatewayOnFailureAllow AiGatewayOnFailure = "allow"
+	AiGatewayOnFailureDeny  AiGatewayOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AiGatewayOnFailure enum.
+func (e AiGatewayOnFailure) Valid() bool {
+	switch e {
+	case AiGatewayOnFailureAllow:
+		return true
+	case AiGatewayOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiProfileMask.
+const (
+	AiProfileMaskAccounts AiProfileMask = "accounts"
+	AiProfileMaskCards    AiProfileMask = "cards"
+	AiProfileMaskEmails   AiProfileMask = "emails"
+	AiProfileMaskKeys     AiProfileMask = "keys"
+)
+
+// Valid indicates whether the value is a known member of the AiProfileMask enum.
+func (e AiProfileMask) Valid() bool {
+	switch e {
+	case AiProfileMaskAccounts:
+		return true
+	case AiProfileMaskCards:
+		return true
+	case AiProfileMaskEmails:
+		return true
+	case AiProfileMaskKeys:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiProviderType.
+const (
+	AiProviderTypeAnthropic  AiProviderType = "anthropic"
+	AiProviderTypeDeepseek   AiProviderType = "deepseek"
+	AiProviderTypeGemini     AiProviderType = "gemini"
+	AiProviderTypeGroq       AiProviderType = "groq"
+	AiProviderTypeMistral    AiProviderType = "mistral"
+	AiProviderTypeOpenai     AiProviderType = "openai"
+	AiProviderTypeOpenrouter AiProviderType = "openrouter"
+	AiProviderTypeOther      AiProviderType = "other"
+	AiProviderTypeXai        AiProviderType = "xai"
+)
+
+// Valid indicates whether the value is a known member of the AiProviderType enum.
+func (e AiProviderType) Valid() bool {
+	switch e {
+	case AiProviderTypeAnthropic:
+		return true
+	case AiProviderTypeDeepseek:
+		return true
+	case AiProviderTypeGemini:
+		return true
+	case AiProviderTypeGroq:
+		return true
+	case AiProviderTypeMistral:
+		return true
+	case AiProviderTypeOpenai:
+		return true
+	case AiProviderTypeOpenrouter:
+		return true
+	case AiProviderTypeOther:
+		return true
+	case AiProviderTypeXai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertEventImportance.
 const (
 	AlertEventImportanceHigh   AlertEventImportance = "high"
@@ -3109,6 +3211,24 @@ func (e PolicyAction) Valid() bool {
 	}
 }
 
+// Defines values for PolicyAi.
+const (
+	PolicyAiGateway     PolicyAi = "gateway"
+	PolicyAiGatewayOnly PolicyAi = "gateway-only"
+)
+
+// Valid indicates whether the value is a known member of the PolicyAi enum.
+func (e PolicyAi) Valid() bool {
+	switch e {
+	case PolicyAiGateway:
+		return true
+	case PolicyAiGatewayOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyRoutePrefer.
 const (
 	PolicyRoutePreferJitter  PolicyRoutePrefer = "jitter"
@@ -4920,6 +5040,139 @@ type AddressUse struct {
 // AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
 type AddressUseKind string
 
+// AiBudget Most that everybody in this profile may use together. Requests are refused after that until the next period
+type AiBudget struct {
+	// Dollars Most US dollars. Only models with a known price count
+	Dollars *int `json:"dollars,omitempty"`
+
+	// Period How often it starts again. Empty means each month
+	Period *AiBudgetPeriod `json:"period,omitempty"`
+
+	// Tokens Most tokens, of questions and answers together
+	Tokens *int64 `json:"tokens,omitempty"`
+}
+
+// AiBudgetPeriod How often it starts again. Empty means each month
+type AiBudgetPeriod string
+
+// AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
+// own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+type AiGateway struct {
+	// Enabled Run the gateway
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones that may use the gateway. No policy is needed
+	From *[]string `json:"from,omitempty"`
+
+	// Models Models that programs can ask for
+	Models *[]AiModel `json:"models,omitempty"`
+
+	// OnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+	OnFailure *AiGatewayOnFailure `json:"onFailure,omitempty"`
+
+	// Port Port of the gateway. Empty means 4000
+	Port *int `json:"port,omitempty"`
+
+	// Profiles Who may use which models, and how much. The first match decides; no match is refused
+	Profiles *[]AiProfile `json:"profiles,omitempty"`
+
+	// Providers Services that answer, with your key for each
+	Providers *[]AiProvider `json:"providers,omitempty"`
+}
+
+// AiGatewayOnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+type AiGatewayOnFailure string
+
+// AiGatewayStatus defines model for AiGatewayStatus.
+type AiGatewayStatus struct {
+	// Enabled Whether the running configuration has the gateway
+	Enabled bool `json:"enabled"`
+
+	// Error What is wrong
+	Error *string `json:"error,omitempty"`
+
+	// Screens Whether the usage screens answer
+	Screens bool `json:"screens"`
+
+	// Settled Whether the gateway uses the settings of the running configuration
+	Settled *bool `json:"settled,omitempty"`
+
+	// Working Whether programs get answers through it now
+	Working bool `json:"working"`
+}
+
+// AiModel defines model for AiModel.
+type AiModel struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Name that programs ask for, such as claude-sonnet-5-6 or fast
+	Name string `json:"name"`
+
+	// Targets Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails
+	Targets *[]string `json:"targets,omitempty"`
+}
+
+// AiProfile defines model for AiProfile.
+type AiProfile struct {
+	// Budget Most that everybody in this profile may use together. Requests are refused after that until the next period
+	Budget *AiBudget `json:"budget,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this profile
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Mask Personal data to replace in requests before a service gets them. Keys are API keys and private keys
+	Mask *[]AiProfileMask `json:"mask,omitempty"`
+
+	// Models Models they may use. Empty means all
+	Models *[]string `json:"models,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// ReplaceKey Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key
+	ReplaceKey *bool `json:"replaceKey,omitempty"`
+
+	// RequestsPerMinute Most requests in a minute, for all of them together
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
+
+	// Sources Address objects. Empty means any device
+	Sources *[]string `json:"sources,omitempty"`
+
+	// TokensPerMinute Most tokens in a minute, for all of them together
+	TokensPerMinute *int `json:"tokensPerMinute,omitempty"`
+
+	// Users Users and groups. Empty means anybody
+	Users *[]string `json:"users,omitempty"`
+}
+
+// AiProfileMask defines model for AiProfile.Mask.
+type AiProfileMask string
+
+// AiProvider defines model for AiProvider.
+type AiProvider struct {
+	// Address Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other
+	Address *string `json:"address,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Key API key of your account there. It never leaves the firewall except to this service
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Type The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+	Type AiProviderType `json:"type"`
+}
+
+// AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+type AiProviderType string
+
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
 	// Error Why the message could not be sent yet
@@ -5849,6 +6102,31 @@ type CommitRequest struct {
 	Revision int `json:"revision"`
 }
 
+// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+// sign in with these. A service without an entry here stays as it is
+type CompanyAccounts struct {
+	// Chatgpt IDs of your ChatGPT Enterprise workspaces
+	Chatgpt *[]string `json:"chatgpt,omitempty"`
+
+	// Claude IDs of your Claude organizations, for the website, the apps and the API
+	Claude *[]string `json:"claude,omitempty"`
+
+	// Google Domains of your Google Workspace, such as example.com
+	Google *[]string `json:"google,omitempty"`
+
+	// Microsoft Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too
+	Microsoft *[]string `json:"microsoft,omitempty"`
+
+	// MicrosoftDirectory Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there
+	MicrosoftDirectory *string `json:"microsoftDirectory,omitempty"`
+
+	// Openai IDs of your organizations for the OpenAI API, such as org-abc123
+	Openai *[]string `json:"openai,omitempty"`
+
+	// Slack IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks
+	Slack *[]string `json:"slack,omitempty"`
+}
+
 // Config defines model for Config.
 type Config struct {
 	// Acme Account at the authority that issues certificates
@@ -5859,6 +6137,10 @@ type Config struct {
 
 	// Addresses Named hosts and networks
 	Addresses []Address `json:"addresses"`
+
+	// AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
+	// own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+	AiGateway *AiGateway `json:"aiGateway,omitempty"`
 
 	// Alerts Where to send a message when something needs attention
 	Alerts *[]AlertTarget `json:"alerts,omitempty"`
@@ -5898,6 +6180,10 @@ type Config struct {
 	// Cluster Two firewalls that act as one. Both have this same configuration, and each address of the
 	// interfaces is on one of them at a time
 	Cluster *Cluster `json:"cluster,omitempty"`
+
+	// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+	// sign in with these. A service without an entry here stays as it is
+	CompanyAccounts *CompanyAccounts `json:"companyAccounts,omitempty"`
 
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
 	Containers *[]Container `json:"containers,omitempty"`
@@ -9126,8 +9412,14 @@ type Policy struct {
 	// AddSourceTo Dynamic address object that remembers the source of matching traffic, a few seconds later
 	AddSourceTo *string `json:"addSourceTo,omitempty"`
 
+	// Ai What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+	Ai *PolicyAi `json:"ai,omitempty"`
+
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
+
+	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
+	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
 	// Decrypt Earlier way to write tls open. Use tls instead
 	Decrypt *bool `json:"decrypt,omitempty"`
@@ -9205,6 +9497,9 @@ type Policy struct {
 
 // PolicyAction Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log
 type PolicyAction string
+
+// PolicyAi What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+type PolicyAi string
 
 // PolicyRoute defines model for PolicyRoute.
 type PolicyRoute struct {
@@ -13426,6 +13721,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAiGatewayStatus What the AI gateway does now
+	//
+	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+	GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -16020,6 +16320,21 @@ func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...Reques
 // Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAddressPlanRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAiGatewayStatus What the AI gateway does now
+//
+// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+func (c *Client) GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiGatewayStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -20905,6 +21220,33 @@ func NewGetAddressPlanRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAiGatewayStatusRequest constructs an http.Request for the GetAiGatewayStatus method
+func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -25187,6 +25529,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error)
+
+	// GetAiGatewayStatusWithResponse What the AI gateway does now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+	GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error)
 
 	// GetAlertsWithResponse Recent events, newest first
 	//
@@ -29594,6 +29943,54 @@ func (r GetAddressPlanResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAddressPlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAiGatewayStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AiGatewayStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiGatewayStatusResponse) GetJSON200() *AiGatewayStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiGatewayStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiGatewayStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiGatewayStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiGatewayStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiGatewayStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -35593,6 +35990,19 @@ func (c *ClientWithResponses) GetAddressPlanWithResponse(ctx context.Context, re
 	return ParseGetAddressPlanResponse(rsp)
 }
 
+// GetAiGatewayStatusWithResponse What the AI gateway does now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+func (c *ClientWithResponses) GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error) {
+	rsp, err := c.GetAiGatewayStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiGatewayStatusResponse(rsp)
+}
+
 // GetAlertsWithResponse Recent events, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -39644,6 +40054,39 @@ func ParseGetAddressPlanResponse(rsp *http.Response) (*GetAddressPlanResponse, e
 	return response, nil
 }
 
+// ParseGetAiGatewayStatusResponse parses an HTTP response from a GetAiGatewayStatusWithResponse call
+func ParseGetAiGatewayStatusResponse(rsp *http.Response) (*GetAiGatewayStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiGatewayStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AiGatewayStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
 func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42984,6 +43427,9 @@ type ServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(w http.ResponseWriter, r *http.Request)
+	// GetAiGatewayStatus What the AI gateway does now
+	// (GET /status/ai-gateway)
+	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -44950,6 +45396,20 @@ func (siw *ServerInterfaceWrapper) GetAddressPlan(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAddressPlan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiGatewayStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiGatewayStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47122,6 +47582,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/dns-finds", wrapper.DeleteDnsFind)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-finds", wrapper.GetDnsFinds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests", wrapper.GetGuests)
@@ -50021,6 +50482,44 @@ type GetAddressPlandefaultJSONResponse struct {
 }
 
 func (response GetAddressPlandefaultJSONResponse) VisitGetAddressPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiGatewayStatusRequestObject struct {
+}
+
+type GetAiGatewayStatusResponseObject interface {
+	VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAiGatewayStatus200JSONResponse AiGatewayStatus
+
+func (response GetAiGatewayStatus200JSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiGatewayStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiGatewayStatusdefaultJSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -53907,6 +54406,9 @@ type StrictServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
+	// GetAiGatewayStatus What the AI gateway does now
+	// (GET /status/ai-gateway)
+	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -56293,6 +56795,30 @@ func (sh *strictHandler) GetAddressPlan(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAddressPlanResponseObject); ok {
 		if err := validResponse.VisitGetAddressPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiGatewayStatus operation middleware
+func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAiGatewayStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiGatewayStatus(ctx, request.(GetAiGatewayStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiGatewayStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiGatewayStatusResponseObject); ok {
+		if err := validResponse.VisitGetAiGatewayStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

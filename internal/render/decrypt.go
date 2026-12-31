@@ -53,19 +53,26 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 	if len(model.List(c.Tags)) > 0 {
 		s.TagMask = model.TagMask
 	}
-	if model.IdentifiesApps(c) {
+	labels := model.DecryptLabels(c)
+	if model.IdentifiesApps(c) || len(labels) > 0 {
 		s.Apps = model.OwnApps(c)
 	}
-	labels := model.DecryptLabels(c)
 	for _, p := range c.Policies {
 		label, ok := labels[p.Name]
 		if !ok {
 			continue
 		}
 		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
-			Log: model.Bool(p.Log)}
-		if model.PolicyIntercepts(c, p) {
-			x.Tls = model.PolicyTls(c, p)
+			Log: model.Bool(p.Log), Ai: model.PolicyAi(c, p), Company: model.PolicyCompany(c, p)}
+		if t := model.PolicyTls(c, p); t != api.PolicyTlsOwnServers {
+			x.Tls = t
+		}
+		if x.Company {
+			s.Company = model.CompanyHeaders(c)
+		}
+		if x.Ai != "" {
+			g, _ := model.AiGateway(c)
+			s.AiGateway, s.StopAi = AiGatewayTaken, g.OnFailure != nil && *g.OnFailure == api.AiGatewayOnFailureDeny
 		}
 		if t, ok := model.Tag(c, model.Str(p.SetTag)); ok {
 			x.Tag = uint32(t.Number)

@@ -2203,6 +2203,18 @@ paths:
       responses:
         '204': { description: Signed out }
         default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway:
+    get:
+      operationId: getAiGatewayStatus
+      tags: [status]
+      summary: What the AI gateway does now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiGatewayStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/dns-finds:
     get:
       operationId: getDnsFinds
@@ -4316,6 +4328,15 @@ components:
         screens: { type: boolean, description: Whether the screens of the filter answer }
         settled: { type: boolean, description: Whether the filter uses the settings of the running configuration }
         error: { type: string, description: What is wrong }
+    AiGatewayStatus:
+      type: object
+      required: [enabled, working, screens]
+      properties:
+        enabled: { type: boolean, description: Whether the running configuration has the gateway }
+        working: { type: boolean, description: Whether programs get answers through it now }
+        screens: { type: boolean, description: Whether the usage screens answer }
+        settled: { type: boolean, description: Whether the gateway uses the settings of the running configuration }
+        error: { type: string, description: What is wrong }
     CertificateStatus:
       type: object
       required: [name, domains, state]
@@ -4829,6 +4850,8 @@ components:
           items: { $ref: '#/components/schemas/InternetLine' }
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
+        aiGateway: { $ref: '#/components/schemas/AiGateway' }
+        companyAccounts: { $ref: '#/components/schemas/CompanyAccounts' }
         decryption: { $ref: '#/components/schemas/Decryption' }
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
@@ -5244,6 +5267,145 @@ components:
         port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the bastion. Empty means 2222 }
         idleMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: idle-minutes, description: End a session without traffic after this time. Empty means never }
         recordingDays: { type: integer, minimum: 1, maximum: 3650, x-cli-name: recording-days, description: How long recordings are kept. Empty means 90 }
+    AiGateway:
+      type: object
+      x-cli-name: ai-gateway
+      description: |
+        One address on this firewall for programs that use AI services, such as Claude Code or your
+        own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+      properties:
+        enabled: { type: boolean, description: Run the gateway }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones that may use the gateway. No policy is needed
+          items: { type: string }
+        port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the gateway. Empty means 4000 }
+        providers:
+          type: array
+          x-cli-name: provider
+          x-cli-key: name
+          description: Services that answer, with your key for each
+          items: { $ref: '#/components/schemas/AiProvider' }
+        models:
+          type: array
+          x-cli-name: model
+          x-cli-key: name
+          description: Models that programs can ask for
+          items: { $ref: '#/components/schemas/AiModel' }
+        profiles:
+          type: array
+          x-cli-name: profile
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Who may use which models, and how much. The first match decides; no match is refused
+          items: { $ref: '#/components/schemas/AiProfile' }
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: 'What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow'
+    CompanyAccounts:
+      type: object
+      x-cli-name: company-accounts
+      description: |
+        Accounts that count as those of your company. Policies with company-accounts only let people
+        sign in with these. A service without an entry here stays as it is
+      properties:
+        google:
+          type: array
+          description: Domains of your Google Workspace, such as example.com
+          items: { type: string }
+        microsoft:
+          type: array
+          description: Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too
+          items: { type: string }
+        microsoftDirectory: { type: string, x-cli-name: microsoft-directory, description: Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there }
+        chatgpt:
+          type: array
+          description: IDs of your ChatGPT Enterprise workspaces
+          items: { type: string }
+        openai:
+          type: array
+          description: 'IDs of your organizations for the OpenAI API, such as org-abc123'
+          items: { type: string }
+        claude:
+          type: array
+          description: 'IDs of your Claude organizations, for the website, the apps and the API'
+          items: { type: string }
+        slack:
+          type: array
+          description: 'IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks'
+          items: { type: string }
+    AiProvider:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [anthropic, openai, gemini, openrouter, mistral, groq, deepseek, xai, other]
+          default: anthropic
+          description: The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+        address: { type: string, description: 'Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other' }
+        key: { type: string, format: password, description: API key of your account there. It never leaves the firewall except to this service }
+    AiModel:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: 'Name that programs ask for, such as claude-sonnet-5-6 or fast' }
+        description: { type: string, description: Free text }
+        targets:
+          type: array
+          x-cli-name: target
+          description: 'Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails'
+          items: { type: string }
+    AiProfile:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this profile }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups. Empty means anybody
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects. Empty means any device
+          items: { type: string }
+        models:
+          type: array
+          x-cli-name: model
+          x-ref: [aiGateway.models]
+          description: Models they may use. Empty means all
+          items: { type: string }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, x-cli-name: requests-per-minute, description: 'Most requests in a minute, for all of them together' }
+        tokensPerMinute: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: tokens-per-minute, description: 'Most tokens in a minute, for all of them together' }
+        budget: { $ref: '#/components/schemas/AiBudget' }
+        mask:
+          type: array
+          description: Personal data to replace in requests before a service gets them. Keys are API keys and private keys
+          items: { type: string, enum: [emails, cards, accounts, keys] }
+        replaceKey: { type: boolean, x-cli-name: replace-key, description: 'Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key' }
+    AiBudget:
+      type: object
+      description: Most that everybody in this profile may use together. Requests are refused after that until the next period
+      properties:
+        period:
+          type: string
+          enum: [day, week, month]
+          default: month
+          description: How often it starts again. Empty means each month
+        tokens: { type: integer, format: int64, minimum: 1, description: 'Most tokens, of questions and answers together' }
+        dollars: { type: integer, minimum: 1, maximum: 1000000, description: 'Most US dollars. Only models with a known price count' }
     Radius:
       type: object
       description: |
@@ -6021,6 +6183,11 @@ components:
         logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
         ips: { $ref: '#/components/schemas/IpsMode' }
         tls: { $ref: '#/components/schemas/PolicyTls' }
+        ai:
+          type: string
+          enum: [gateway, gateway-only]
+          description: 'What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special'
+        companyAccounts: { type: boolean, x-cli-name: company-accounts, description: 'Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall' }
         decrypt: { type: boolean, description: 'Earlier way to write tls open. Use tls instead' }
     SendTo:
       type: object

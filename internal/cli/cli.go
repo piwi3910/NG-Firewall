@@ -580,6 +580,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showThreatFeeds(ctx)
 	case "ips":
 		return c.showIps(ctx)
+	case "ai-gateway":
+		return c.showAiGateway(ctx)
 	case "dns-finds":
 		return c.showDnsFinds(ctx)
 	case "dns-filter":
