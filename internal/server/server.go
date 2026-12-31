@@ -44,6 +44,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/ups"
+	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )

@@ -326,11 +326,41 @@ func (a *Auth) checkCode(u api.User, code string) bool {
 
 // Open starts a session for a user who passed Check.
 func (a *Auth) Open(addr string, l Login) (token string, expires time.Time) {
-	return a.open(session{user: l.User, provider: l.Provider, groups: l.Groups}, addr)
+	s := begin(a.engine.View(), l)
+	if ip, err := netip.ParseAddr(addr); err == nil {
+		s.addr = ip.Unmap().WithZone("")
+	}
+	token = rand.Text() + rand.Text()
+	a.mu.Lock()
+	a.sessions[sha256.Sum256([]byte(token))] = s
+	a.signedIn[s.user] = time.Now()
+	a.mu.Unlock()
+	a.Sweep()
+	return token, s.expires
 }
 
-func (a *Auth) open(s session, addr string) (string, time.Time) {
-	c := a.engine.View()
+// Proof is that somebody signed in elsewhere than on the web interface. It has
+// no token, so nobody can use the API with it.
+type Proof struct{ s session }
+
+// Prove returns the proof for a login of now.
+func (a *Auth) Prove(l Login) Proof {
+	a.mu.Lock()
+	a.signedIn[l.User] = time.Now()
+	a.mu.Unlock()
+	return Proof{begin(a.engine.View(), l)}
+}
+
+// Caller says who signed in, and whether that still counts. Among others, it
+// does not when the time is over, or the user is turned off or got another
+// password.
+func (p Proof) Caller(c model.Config) (Caller, bool) { return p.s.caller(c) }
+
+// Groups lists the groups that the outside service gave.
+func (p Proof) Groups() []string { return p.s.groups }
+
+func begin(c model.Config, l Login) session {
+	s := session{user: l.User, provider: l.Provider, groups: l.Groups}
 	hours := defaultHours
 	if h := model.Int(c.SignIn.SessionHours); h > 0 {
 		hours = h
@@ -339,16 +369,7 @@ func (a *Auth) open(s session, addr string) (string, time.Time) {
 	s.account = known
 	s.password = sha256.Sum256([]byte(model.Str(u.Password)))
 	s.expires = time.Now().Add(time.Duration(hours) * time.Hour)
-	if ip, err := netip.ParseAddr(addr); err == nil {
-		s.addr = ip.Unmap().WithZone("")
-	}
-	token := rand.Text() + rand.Text()
-	a.mu.Lock()
-	a.sessions[sha256.Sum256([]byte(token))] = s
-	a.signedIn[s.user] = time.Now()
-	a.mu.Unlock()
-	a.Sweep()
-	return token, s.expires
+	return s
 }
 
 // caller turns a session into what it allows now, or nothing if it ended.

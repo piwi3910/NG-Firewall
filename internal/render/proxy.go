@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	urlpath "path"
 	"slices"
 	"strconv"
 	"strings"
@@ -228,6 +227,7 @@ resolvers firewall
 		h.backend(s)
 	}
 	h.inspection()
+	h.visitorPage()
 	webFirewall(r, c)
 	files := []string{ProxyFile}
 	r.Files[ProxyFile] = File{Content: h.String(), Mode: 0o644}
@@ -255,7 +255,7 @@ func matches(services []api.PublishedService) []match {
 	var out []match
 	for _, s := range services {
 		// Written the way that requests are compared.
-		under := strings.TrimRight(urlpath.Clean("/"+model.Str(s.Path)), "/")
+		under := cleaned(model.Str(s.Path))
 		hosts := model.List(s.HostNames)
 		if len(hosts) == 0 {
 			hosts = []string{""}
@@ -424,7 +424,12 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 			h.line("    http-request deny status 403 if %s !{ src%s }%s", is, f, challenge)
 		}
 	}
-	h.line("    http-request deny status 404 if !{ var(txn.svc) -m found }%s", challenge)
+	own := challenge
+	if asksVisitors(l) {
+		h.line("    acl visitors var(txn.path) -m beg %s", model.VisitorPath)
+		own += " !visitors"
+	}
+	h.line("    http-request deny status 404 if !{ var(txn.svc) -m found }%s", own)
 	for _, s := range l.Redirects {
 		port := ""
 		if s.Port != 443 {
@@ -436,6 +441,7 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 	for _, n := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Port", "X-Real-IP", webfirewall.HeaderService, webfirewall.HeaderSource} {
 		h.line("    http-request del-header %s", n)
 	}
+	h.noVisitors()
 	proto := "http"
 	if secure {
 		proto = "https"
@@ -447,6 +453,7 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 	if challenge != "" {
 		h.line("    use_backend challenge if challenge")
 	}
+	h.askVisitors(l)
 	h.inspect(l.Services)
 	h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
 }
