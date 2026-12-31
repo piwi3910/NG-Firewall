@@ -180,6 +180,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 		n.line("    devices = %s", quoted(fastPath))
 		n.line("    counter")
 		n.line("  }")
+		n.line("  chain %s { %s; }", fastPathChain, toFastPath)
 	}
 	for _, p := range c.Policies {
 		n.line("  counter policy_%s { }", p.Name)
@@ -221,6 +222,17 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.decrypt(zones)
 	n.line("}")
 	return n.String()
+}
+
+// The rule that puts connections on the fast path has a chain of its own, so
+// that FastPathFresh can take it away for a moment.
+const fastPathChain, toFastPath = "fast_path", "flow add @fast"
+
+// FastPathFresh forgets all connections of the fast path and leaves it without
+// ports. Taking ports off is not enough: the kernel keeps the connections for a
+// while, and they go on as before when the ports come back.
+func FastPathFresh() string {
+	return fmt.Sprintf("flush chain %[1]s %[2]s\ndelete flowtable %[1]s fast\nadd flowtable %[1]s fast { hook ingress priority filter; counter; }\nadd rule %[1]s %[2]s %[3]s\n", Table, fastPathChain, toFastPath)
 }
 
 // FastPathOff takes ports off the fast path, so all packets pass the normal way.
@@ -512,12 +524,12 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	offload += n.noBandwidth()
 	offload += "meta l4proto { tcp, udp } "
 	if fastPath && len(n.paths) == 0 {
-		n.line("    %sflow add @fast", offload)
+		n.line("    %sjump %s", offload, fastPathChain)
 	} else if fastPath {
 		// The kernel finds the way of both directions with the mark of this
 		// packet, so a marked connection waits for a packet with the mark.
-		n.line("    %sct mark and %#x == 0 flow add @fast", offload, pathMask)
-		n.line("    %s%smeta mark and %#x != 0 flow add @fast", offload, n.slowPath(), pathMask)
+		n.line("    %sct mark and %#x == 0 jump %s", offload, pathMask, fastPathChain)
+		n.line("    %s%smeta mark and %#x != 0 jump %s", offload, n.slowPath(), pathMask, fastPathChain)
 	}
 	if identify {
 		n.identifyFirst()
