@@ -23,6 +23,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflag
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-webfirewall" ./cmd/ngfw-webfirewall
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza/v3)/LICENSE" "$root/usr/share/doc/ngfw/coraza.txt"
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza-coreruleset/crs/v4)/LICENSE" "$root/usr/share/doc/ngfw/owasp-crs.txt"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C dnsproof build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-dnsproof" .
+install -Dm644 "$(go -C dnsproof list -m -f '{{.Dir}}' github.com/go-acme/lego/v5)/LICENSE" "$root/usr/share/doc/ngfw/lego.txt"
 # What a firewall has no use for stays out.
 omit=
 for t in ace appconnectors aws bird capture cli clientupdate cloud completion debugportmapper doctor drive kube \

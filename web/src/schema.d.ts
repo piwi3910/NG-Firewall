@@ -790,6 +790,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DNS providers that can prove domains, and the settings each one needs */
+        get: operations["getDnsProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/certificates/{name}/renew": {
         parameters: {
             query?: never;
@@ -3338,7 +3355,7 @@ export interface components {
              *     Until the first certificate arrives, one made by the firewall itself is in use
              * @enum {string}
              */
-            state: "valid" | "requesting" | "waiting" | "failed";
+            state: "valid" | "requesting" | "waiting" | "failed" | "expired";
             /** @description Who signed the certificate in use */
             issuer?: string;
             /** @description The certificate in use was made by the firewall itself */
@@ -3350,8 +3367,31 @@ export interface components {
              * @description When it is requested again
              */
             next?: string;
+            /** @description You brought it yourself, so the firewall cannot renew it */
+            uploaded?: boolean;
             /** @description Why the last request failed */
             error?: string;
+        };
+        /** @description A DNS provider that can prove domains, and what it needs */
+        DnsProvider: {
+            /** @description For the provider of a DNS account */
+            code: string;
+            name: string;
+            url?: string;
+            popular?: boolean;
+            token?: components["schemas"]["DnsProviderSetting"];
+            settings: components["schemas"]["DnsProviderSetting"][];
+        };
+        DnsProviderSetting: {
+            name: string;
+            label: string;
+            help?: string;
+            secret?: boolean;
+            required?: boolean;
+            /** @description Rarely needed */
+            more?: boolean;
+            /** @description The contents of a file */
+            file?: boolean;
         };
         PublishedStatus: {
             name: string;
@@ -6063,22 +6103,32 @@ export interface components {
             acceptTerms?: boolean;
             /** @description ACME address of the authority. Empty means Let's Encrypt */
             directory?: string;
+            /** @description Key ID that ZeroSSL, Google and some others give you for external account binding */
+            externalKeyId?: string;
+            /**
+             * Format: password
+             * @description The HMAC key that goes with the key ID. Reads return ********
+             */
+            externalKey?: string;
         };
         DnsAccount: {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
             /**
-             * @description DNS provider, or rfc2136 for a DNS server of your own that takes updates
+             * @description DNS provider, such as cloudflare or route53, or rfc2136 for a DNS server of your own that
+             *     takes updates. GET /dns-providers lists them all with what each one needs
              * @default cloudflare
-             * @enum {string}
              */
-            provider: "cloudflare" | "digitalocean" | "duckdns" | "gandi" | "hetzner" | "rfc2136";
+            provider: string;
             /**
              * Format: password
-             * @description API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+             * @description API token that may change DNS records, for providers that need only one, or the TSIG
+             *     secret for rfc2136. Reads return ********
              */
             token?: string;
+            /** @description What else the provider needs, such as aws-access-key-id for route53 */
+            settings?: components["schemas"]["DnsAccountSetting"][];
             /** @description Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53 */
             server?: string;
             /** @description Rfc2136 - name of the TSIG key */
@@ -6089,23 +6139,42 @@ export interface components {
              */
             keyAlgorithm?: "hmac-sha256" | "hmac-sha512";
         };
+        DnsAccountSetting: {
+            /** @description Name of the setting */
+            name: string;
+            /** @description Its value, if it is not secret */
+            value?: string;
+            /**
+             * Format: password
+             * @description Its value, if it is secret. Reads return ********
+             */
+            secret?: string;
+        };
         Certificate: {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Names in the certificate, such as www.example.com or *.example.com */
+            /** @description Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty */
             domains: string[];
             /**
              * @description How you prove that the names are yours. For http, the authority connects to port 80 of this
-             *     firewall. For dns, the firewall adds a DNS record; a name with * needs this
+             *     firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+             *     needs this. upload means that you bring a certificate yourself, and renew it yourself
              * @default http
              * @enum {string}
              */
-            challenge: "http" | "dns";
-            /** @description Http - zone where the authority comes in, usually the internet */
+            challenge: "http" | "tls-alpn" | "dns" | "upload";
+            /** @description Http and tls-alpn - zone where the authority comes in, usually the internet */
             zone?: string;
             /** @description Dns - account to add the record with */
             dnsAccount?: string;
+            /** @description Upload - the certificate and those of its issuers, as PEM text */
+            chain?: string;
+            /**
+             * Format: password
+             * @description Upload - the private key, as PEM text without a password. Reads return ********
+             */
+            key?: string;
         };
         PublishedService: {
             name: components["schemas"]["Name"];
@@ -7508,6 +7577,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Providers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProvider"][];
                 };
             };
             default: components["responses"]["Error"];
