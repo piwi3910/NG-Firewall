@@ -848,6 +848,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/controllers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Linked controllers and switches, and what they manage */
+        get: operations["getControllers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare the settings of a controller or switch with what this firewall needs
+         * @description Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+         *     not hold the certificate of the controller, the answer only tells its fingerprint, and no
+         *     password or key is sent
+         */
+        post: operations["scanController"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the chosen changes on a controller or switch
+         * @description The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+         */
+        post: operations["changeController"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/port": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a switch port into a VLAN */
+        post: operations["setSwitchPort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/wifi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the devices of a Wi-Fi network into a VLAN */
+        post: operations["setWifiNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/devices/search": {
         parameters: {
             query?: never;
@@ -2935,6 +3028,7 @@ export interface components {
             maker?: string;
             /** @description What the device says it is */
             model?: string;
+            link?: components["schemas"]["DeviceLink"];
             /** @description The hardware address is made up, as phones do for each network. It can change */
             privateAddress?: boolean;
             /** Format: date-time */
@@ -2979,6 +3073,166 @@ export interface components {
              * @description From the device
              */
             sendBitsPerSecond: number;
+        };
+        Controller: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+             * @default unifi
+             * @enum {string}
+             */
+            type: "unifi" | "omada" | "mikrotik" | "openwrt" | "sonic" | "meraki" | "nebula" | "aruba" | "ruckus" | "snmp";
+            /**
+             * @description Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud
+             * @default
+             */
+            address: string;
+            /** @description Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID */
+            site?: string;
+            /** @description Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password of that account. Reads return ******** and sending that back keeps the stored password
+             */
+            password?: string;
+            /** @description Client ID for Aruba and RUCKUS, or of an Omada application in client mode. Empty with an API key */
+            clientId?: string;
+            /**
+             * Format: password
+             * @description API key of UniFi, Omada, Meraki or Nebula, the client secret for Omada, Aruba or RUCKUS, or the community of SNMP version 2c, which anybody on the way can read
+             */
+            key?: string;
+            /** @description Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address */
+            certificate?: string;
+            /** @description Differences that you want to keep. A scan still lists them, but does not choose them */
+            skip?: string[];
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        ControllerStatus: {
+            name: string;
+            type: string;
+            /** @enum {string} */
+            state: "starting" | "connected" | "fault" | "off";
+            /** @description This firewall only reads from it and changes nothing there */
+            readOnly: boolean;
+            /** @description Why it does not work */
+            error?: string;
+            product?: string;
+            version?: string;
+            /**
+             * Format: date-time
+             * @description Last answer
+             */
+            seen?: string;
+            /** @description Connected devices it knows */
+            devices: number;
+            equipment: components["schemas"]["ControllerEquipment"][];
+            networks: components["schemas"]["ControllerNetwork"][];
+            wifi: components["schemas"]["ControllerWifi"][];
+        };
+        ControllerEquipment: {
+            mac: string;
+            name: string;
+            model?: string;
+            /** @enum {string} */
+            kind: "switch" | "access-point" | "gateway" | "other";
+            address?: string;
+            version?: string;
+            up: boolean;
+            /** @description Hardware address of the equipment it is connected to */
+            above?: string;
+            /** @description Port there */
+            abovePort?: string;
+            ports: components["schemas"]["ControllerPort"][];
+        };
+        ControllerPort: {
+            id: string;
+            name?: string;
+            up: boolean;
+            /** @description Network of devices that do not use VLAN numbers. Zero is the network without a number */
+            vlan?: number;
+            /** @description Leads to other equipment or this firewall, so it cannot be changed here */
+            uplink?: boolean;
+        };
+        ControllerNetwork: {
+            name: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+        };
+        ControllerWifi: {
+            id: string;
+            name: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+            enabled: boolean;
+        };
+        ControllerScan: {
+            /** @description The certificate is the expected one. If not, nothing else is known yet */
+            trusted: boolean;
+            /** @description Fingerprint of the certificate that the controller shows */
+            certificate?: string;
+            product?: string;
+            version?: string;
+            devices?: number;
+            equipment?: number;
+            findings: components["schemas"]["ControllerFinding"][];
+        };
+        ControllerFinding: {
+            id: string;
+            /**
+             * @description Where the setting is. A change on the firewall goes into the draft
+             * @enum {string}
+             */
+            side: "controller" | "firewall";
+            title: string;
+            /** @description The setting now */
+            now: string;
+            /** @description The setting that fits this firewall */
+            wanted: string;
+            why: string;
+            /** @description What to watch out for */
+            risk?: string;
+            /** @description The firewall can change it. If not */
+            change: boolean;
+            /** @description Safe to change, and not one you skipped */
+            advised: boolean;
+        };
+        ControllerChanges: {
+            /** @description Findings of the scan to change */
+            changes: string[];
+        };
+        ControllerResult: {
+            id: string;
+            title: string;
+            done: boolean;
+            error?: string;
+        };
+        SwitchPortChange: {
+            /** @description Hardware address of the switch */
+            equipment: string;
+            port: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+        };
+        WifiChange: {
+            /** @description ID of the Wi-Fi network */
+            wifi: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+        };
+        /** @description Where a device is connected, as a linked controller or switch tells */
+        DeviceLink: {
+            controller: string;
+            /** @description Name of the switch or access point */
+            equipment?: string;
+            equipmentMac?: string;
+            port?: string;
+            /** @description Name of the Wi-Fi network */
+            wifi?: string;
         };
         NetworkMap: {
             /** @description Ways to the internet */
@@ -4883,6 +5137,8 @@ export interface components {
             ups?: components["schemas"]["Ups"];
             /** @description Names on the internet that follow the address of this firewall */
             dynamicDns?: components["schemas"]["DynamicDns"][];
+            /** @description Controllers of switches and access points, and switches, that this firewall works with */
+            controllers?: components["schemas"]["Controller"][];
             nat64?: components["schemas"]["Nat64"];
             mdns?: components["schemas"]["Mdns"];
             igmpProxy?: components["schemas"]["IgmpProxy"];
@@ -5562,6 +5818,8 @@ export interface components {
             mobile?: components["schemas"]["MobileSettings"];
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
             lldp?: boolean;
+            /** @description Controllers and switches on which to create this VLAN, once a commit is confirmed. Taking one out, or deleting the VLAN here, does not delete it there */
+            controllers?: string[];
             tunnel?: components["schemas"]["Tunnel"];
             providerRule?: components["schemas"]["ProviderRule"];
             /** @description Largest packet size */
@@ -7477,6 +7735,11 @@ export interface components {
             exceptions?: string[];
             /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
             allow?: string[];
+            /**
+             * @description Block the device at your switches and access points too, so that it reaches nobody on its own
+             *     network either. It then can't reach what allow names or the web interface of the firewall
+             */
+            atSwitch?: boolean;
         };
         /**
          * @description Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
@@ -9551,6 +9814,127 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeviceStatus"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getControllers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Controllers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllerStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    scanController: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllerScan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeController: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerChanges"];
+            };
+        };
+        responses: {
+            /** @description How each change went */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllerResult"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSwitchPort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchPortChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setWifiNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WifiChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

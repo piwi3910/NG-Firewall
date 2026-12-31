@@ -846,6 +846,90 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/controllers:
+    get:
+      operationId: getControllers
+      tags: [status]
+      summary: Linked controllers and switches, and what they manage
+      responses:
+        '200':
+          description: Controllers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ControllerStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/scan:
+    post:
+      operationId: scanController
+      tags: [network]
+      summary: Compare the settings of a controller or switch with what this firewall needs
+      description: |
+        Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+        not hold the certificate of the controller, the answer only tells its fingerprint, and no
+        password or key is sent
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: What was found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControllerScan' }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/changes:
+    post:
+      operationId: changeController
+      tags: [network]
+      summary: Make the chosen changes on a controller or switch
+      description: The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ControllerChanges' }
+      responses:
+        '200':
+          description: How each change went
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ControllerResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/port:
+    post:
+      operationId: setSwitchPort
+      tags: [network]
+      summary: Put a switch port into a VLAN
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SwitchPortChange' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/wifi:
+    post:
+      operationId: setWifiNetwork
+      tags: [network]
+      summary: Put the devices of a Wi-Fi network into a VLAN
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WifiChange' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
   /status/devices/search:
     post:
       operationId: searchDevices
@@ -2682,6 +2766,7 @@ components:
         detectedSystem: { $ref: '#/components/schemas/DeviceSystem', description: 'What the firewall found out by itself, where the configuration says another system' }
         maker: { type: string, description: Who made it or its network card }
         model: { type: string, description: What the device says it is }
+        link: { $ref: '#/components/schemas/DeviceLink' }
         privateAddress: { type: boolean, description: 'The hardware address is made up, as phones do for each network. It can change' }
         firstSeen: { type: string, format: date-time }
         lastSeen: { type: string, format: date-time }
@@ -2712,6 +2797,156 @@ components:
         connections: { type: integer }
         receiveBitsPerSecond: { type: integer, format: int64, description: Towards the device }
         sendBitsPerSecond: { type: integer, format: int64, description: From the device }
+    Controller:
+      type: object
+      required: [name, type, address]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [unifi, omada, mikrotik, openwrt, sonic, meraki, nebula, aruba, ruckus, snmp]
+          default: unifi
+          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+        address: { type: string, default: '', description: 'Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud' }
+        site: { type: string, description: 'Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID' }
+        username: { type: string, description: 'Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES' }
+        password: { type: string, format: password, description: Password of that account. Reads return ******** and sending that back keeps the stored password }
+        clientId: { type: string, x-cli-name: client-id, description: 'Client ID for Aruba and RUCKUS, or of an Omada application in client mode. Empty with an API key' }
+        key: { type: string, format: password, description: 'API key of UniFi, Omada, Meraki or Nebula, the client secret for Omada, Aruba or RUCKUS, or the community of SNMP version 2c, which anybody on the way can read' }
+        certificate: { type: string, description: 'Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address' }
+        skip:
+          type: array
+          x-cli-name: skip
+          description: Differences that you want to keep. A scan still lists them, but does not choose them
+          items: { type: string }
+        disabled: { type: boolean, description: Turn off without deleting }
+    ControllerStatus:
+      type: object
+      required: [name, type, state, readOnly, devices, equipment, networks, wifi]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        state: { type: string, enum: [starting, connected, fault, off] }
+        readOnly: { type: boolean, description: This firewall only reads from it and changes nothing there }
+        error: { type: string, description: Why it does not work }
+        product: { type: string }
+        version: { type: string }
+        seen: { type: string, format: date-time, description: Last answer }
+        devices: { type: integer, description: Connected devices it knows }
+        equipment:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerEquipment' }
+        networks:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerNetwork' }
+        wifi:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerWifi' }
+    ControllerEquipment:
+      type: object
+      required: [mac, name, kind, up, ports]
+      properties:
+        mac: { type: string }
+        name: { type: string }
+        model: { type: string }
+        kind: { type: string, enum: [switch, access-point, gateway, other] }
+        address: { type: string }
+        version: { type: string }
+        up: { type: boolean }
+        above: { type: string, description: Hardware address of the equipment it is connected to }
+        abovePort: { type: string, description: Port there }
+        ports:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerPort' }
+    ControllerPort:
+      type: object
+      required: [id, up]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        up: { type: boolean }
+        vlan: { type: integer, description: Network of devices that do not use VLAN numbers. Zero is the network without a number }
+        uplink: { type: boolean, description: 'Leads to other equipment or this firewall, so it cannot be changed here' }
+    ControllerNetwork:
+      type: object
+      required: [name, vlan]
+      properties:
+        name: { type: string }
+        vlan: { type: integer, description: Zero is the network without a number }
+    ControllerWifi:
+      type: object
+      required: [id, name, vlan, enabled]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        vlan: { type: integer, description: Zero is the network without a number }
+        enabled: { type: boolean }
+    ControllerScan:
+      type: object
+      required: [trusted, findings]
+      properties:
+        trusted: { type: boolean, description: 'The certificate is the expected one. If not, nothing else is known yet' }
+        certificate: { type: string, description: Fingerprint of the certificate that the controller shows }
+        product: { type: string }
+        version: { type: string }
+        devices: { type: integer }
+        equipment: { type: integer }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerFinding' }
+    ControllerFinding:
+      type: object
+      required: [id, side, title, now, wanted, why, change, advised]
+      properties:
+        id: { type: string }
+        side: { type: string, enum: [controller, firewall], description: Where the setting is. A change on the firewall goes into the draft }
+        title: { type: string }
+        now: { type: string, description: The setting now }
+        wanted: { type: string, description: The setting that fits this firewall }
+        why: { type: string }
+        risk: { type: string, description: What to watch out for }
+        change: { type: boolean, description: The firewall can change it. If not, wanted tells what to do by hand }
+        advised: { type: boolean, description: 'Safe to change, and not one you skipped' }
+    ControllerChanges:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          description: Findings of the scan to change
+          items: { type: string }
+    ControllerResult:
+      type: object
+      required: [id, title, done]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        done: { type: boolean }
+        error: { type: string }
+    SwitchPortChange:
+      type: object
+      required: [equipment, port, vlan]
+      properties:
+        equipment: { type: string, description: Hardware address of the switch }
+        port: { type: string }
+        vlan: { type: integer, minimum: 0, maximum: 4094, description: Zero is the network without a number }
+    WifiChange:
+      type: object
+      required: [wifi, vlan]
+      properties:
+        wifi: { type: string, description: ID of the Wi-Fi network }
+        vlan: { type: integer, minimum: 0, maximum: 4094, description: Zero is the network without a number }
+    DeviceLink:
+      type: object
+      description: Where a device is connected, as a linked controller or switch tells
+      required: [controller]
+      properties:
+        controller: { type: string }
+        equipment: { type: string, description: Name of the switch or access point }
+        equipmentMac: { type: string }
+        port: { type: string }
+        wifi: { type: string, description: Name of the Wi-Fi network }
     NetworkMap:
       type: object
       required: [lines, networks]
@@ -4464,6 +4699,12 @@ components:
           x-cli-key: hostname
           description: Names on the internet that follow the address of this firewall
           items: { $ref: '#/components/schemas/DynamicDns' }
+        controllers:
+          type: array
+          x-cli-name: controller
+          x-cli-key: name
+          description: Controllers of switches and access points, and switches, that this firewall works with
+          items: { $ref: '#/components/schemas/Controller' }
         nat64: { $ref: '#/components/schemas/Nat64' }
         mdns: { $ref: '#/components/schemas/Mdns' }
         igmpProxy: { $ref: '#/components/schemas/IgmpProxy' }
@@ -4741,7 +4982,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64]
+          x-cli-omit: [controllers, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -5225,6 +5466,12 @@ components:
           items: { type: string }
         mobile: { $ref: '#/components/schemas/MobileSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
+        controllers:
+          type: array
+          x-cli-name: controller
+          x-ref: [controllers]
+          description: Controllers and switches on which to create this VLAN, once a commit is confirmed. Taking one out, or deleting the VLAN here, does not delete it there
+          items: { type: string }
         tunnel: { $ref: '#/components/schemas/Tunnel' }
         providerRule: { $ref: '#/components/schemas/ProviderRule' }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
@@ -7119,6 +7366,12 @@ components:
           x-ref: [addresses]
           description: Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too
           items: { type: string }
+        atSwitch:
+          type: boolean
+          x-cli-name: at-switch
+          description: |
+            Block the device at your switches and access points too, so that it reaches nobody on its own
+            network either. It then can't reach what allow names or the web interface of the firewall
     Decoy:
       type: object
       description: |

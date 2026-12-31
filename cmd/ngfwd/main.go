@@ -376,6 +376,20 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	discovered := make(chan struct{})
 	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()
 	defer func() { stop(); <-discovered }() // it saves what it found
+	s.Controllers.Active = clu.Leads
+	s.Controllers.Quarantined = func() (out []string) {
+		c, _ := s.Controllers.Running()
+		if q, _ := model.Quarantine(c); !model.Bool(q.AtSwitch) {
+			return nil
+		}
+		for _, d := range isolated.Status().Devices {
+			if a := model.Str(d.Mac); a != "" {
+				out = append(out, a)
+			}
+		}
+		return out
+	}
+	go s.Controllers.Run(ctx)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go decryption.ServeTrust(ctx)
