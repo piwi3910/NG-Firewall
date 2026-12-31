@@ -1,0 +1,25 @@
+name: Hardware report
+description: How NG Firewall runs on your machine or board, also when everything works
+title: "Hardware: "
+labels: [documentation]
+body:
+  - type: input
+    id: machine
+    attributes:
+      label: Machine or board
+    validations: { required: true }
+  - type: input
+    id: cards
+    attributes:
+      label: Network cards
+      description: From "lspci" as root
+  - type: input
+    id: version
+    attributes:
+      label: Version
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes:
+      label: What works, what does not, and how fast is it?
+    validations: { required: true }

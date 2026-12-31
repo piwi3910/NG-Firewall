@@ -1,10 +1,14 @@
 import { X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { createContext, useContext, useId, useRef, useState } from "react";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
+import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
 export type Item = Record<string, unknown>;
+
+/** Whether inputs belong to an entry of a list. Such entries are shared as a whole. */
+const InEntry = createContext(false);
 
 /** A moment as the browser's input for dates wants it, in the time zone of the user. */
 const localTime = (iso: unknown) => {
@@ -119,6 +123,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
 
 export function Input({ field, item, config, onChange, problems = [], disabled = false }: { field: Field; item: Item; config: Config; onChange: (v: unknown) => void; problems?: string[]; disabled?: boolean }) {
   const id = useId();
+  const entry = useContext(InEntry);
   const value = item[field.key];
   const options = field.options?.(config, item) ?? [];
   const invalid = problems.length > 0;
@@ -133,6 +138,22 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
       {field.help && <p className="mt-1.5 text-xs text-soft">{field.help}</p>}
     </div>
   );
+  // A shared setting can also be left to each firewall, which is not the same as off.
+  if (field.type === "check" && scope.kind === "shared" && !entry) {
+    return (
+      <div>
+        <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink-2">
+          {field.label}
+        </label>
+        <select {...common} value={typeof value === "boolean" ? String(value) : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value === "true")}>
+          <option value="">As each firewall has it</option>
+          <option value="true">On</option>
+          <option value="false">Off</option>
+        </select>
+        {help}
+      </div>
+    );
+  }
   if (field.type === "check") {
     return (
       <div>
@@ -161,7 +182,11 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
       input = <List field={field} id={id} invalid={invalid} value={(value as string[]) ?? []} onChange={onChange} options={options} />;
       break;
     case "items":
-      input = <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />;
+      input = (
+        <InEntry value={true}>
+          <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
+        </InEntry>
+      );
       break;
     case "paragraphs":
       // Each line is an entry. Empty ones stay while typing, and Section drops them.
@@ -286,19 +311,21 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
         }}
       >
         {error && <Notice tone="bad">{error}</Notice>}
-        {shown.map((f) => (
-          <Input
-            key={f.key}
-            field={f}
-            item={item}
-            config={config}
-            onChange={(v) => {
-              latest.current = { ...latest.current, [f.key]: v };
-              setItem(latest.current);
-            }}
-            problems={path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
-          />
-        ))}
+        <InEntry value={Boolean(keyField)}>
+          {shown.map((f) => (
+            <Input
+              key={f.key}
+              field={f}
+              item={item}
+              config={config}
+              onChange={(v) => {
+                latest.current = { ...latest.current, [f.key]: v };
+                setItem(latest.current);
+              }}
+              problems={path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
+            />
+          ))}
+        </InEntry>
         <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
           {/* Keeps the focus where it is, or the button could move away under the pointer before the click. */}

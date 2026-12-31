@@ -139,7 +139,7 @@ func bgpNeighbors(tables []model.RoutingIn, b []byte) []api.RoutingNeighbor {
 				Description: n.Description, As: &n.As, State: "unknown",
 			}
 			var p bgpPeer
-			if raw := vrfs[vrf][n.Address]; raw != nil && json.Unmarshal(raw, &p) == nil {
+			if raw := vrfs[vrf][model.Canonical(n.Address)]; raw != nil && json.Unmarshal(raw, &p) == nil {
 				x.State, x.Up = strings.ToLower(p.State), p.State == "Established"
 				if x.Up {
 					received, sent := 0, 0

@@ -75,6 +75,10 @@ func (s *Server) GetInterfaceStatus(context.Context, api.GetInterfaceStatusReque
 		return nil, err
 	}
 	out := api.GetInterfaceStatus200JSONResponse{}
+	problems := map[string]string{}
+	if s.CarrierProblems != nil {
+		problems = s.CarrierProblems()
+	}
 	for _, i := range ifs {
 		if i.Flags&net.FlagLoopback != 0 {
 			continue
@@ -92,7 +96,15 @@ func (s *Server) GetInterfaceStatus(context.Context, api.GetInterfaceStatusReque
 				st.Addresses = append(st.Addresses, a.String())
 			}
 		}
+		if p := problems[i.Name]; p != "" {
+			st.Problem = &p
+			delete(problems, i.Name)
+		}
 		out = append(out, st)
+	}
+	// Those that could not even be made.
+	for name, p := range problems {
+		out = append(out, api.InterfaceStatus{Name: name, Addresses: []string{}, Problem: &p})
 	}
 	slices.SortFunc(out, func(a, b api.InterfaceStatus) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil

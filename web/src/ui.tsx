@@ -1,4 +1,4 @@
-import { Check as CheckIcon, CircleCheck, CircleX, Copy, TriangleAlert, X } from "lucide-react";
+import { Check as CheckIcon, CircleCheck, CircleX, Copy, Info, TriangleAlert, X } from "lucide-react";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
 
 const looks = {
@@ -51,6 +51,7 @@ export function Tag({ tone = "plain", mono = false, children }: { tone?: keyof t
 }
 
 const notices = {
+  info: { look: "", icon: Info, color: "text-soft" },
   good: { look: "az-alert--good", icon: CircleCheck, color: "text-good" },
   warn: { look: "az-alert--warn", icon: TriangleAlert, color: "text-warn" },
   bad: { look: "az-alert--bad", icon: CircleX, color: "text-bad" },

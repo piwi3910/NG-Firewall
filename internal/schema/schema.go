@@ -39,6 +39,9 @@ type Node struct {
 	Key         string   // identifying property, for Collection
 	Ordered     bool
 	Children    []*Node // of an Object, or of a Collection's entries
+	// False is a value of its own here, not the same as nothing. It is so for
+	// the settings of shared configurations, which can turn something off.
+	False bool
 }
 
 // Child finds a child by its command line word.
@@ -70,7 +73,22 @@ func mustLoad() *Node {
 		panic(err)
 	}
 	schemas := get(get(doc.Content[0], "components"), "schemas")
-	return build("", get(schemas, "Config"), schemas, nil)
+	root := build("", get(schemas, "Config"), schemas, nil)
+	sayFalse(root.At("central.shared.config"))
+	return root
+}
+
+// sayFalse marks the settings below n. Entries of lists are shared as a whole,
+// so there nothing and false stay the same.
+func sayFalse(n *Node) {
+	for _, c := range n.Children {
+		switch {
+		case c.Kind == Object:
+			sayFalse(c)
+		case c.Kind == Leaf && c.Type == "boolean":
+			c.False = true
+		}
+	}
 }
 
 func get(n *yaml.Node, key string) *yaml.Node {

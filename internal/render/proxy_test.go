@@ -1,6 +1,10 @@
 package render
 
 import (
+	"bytes"
+	"fmt"
+	"io"
+	"net"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -8,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
@@ -120,8 +125,77 @@ iifname { "wan0" } fib daddr type local tcp dport 80 redirect`
 	if got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
+	// The authority is not in the sources of the only service on port 80.
+	c = publishing(api.PublishedService{Name: "web", From: []string{"outside"}, Mode: "http", Port: 80, Sources: &[]string{"office"}, Servers: server("10.0.0.1")})
+	if got := proxyRedirects(c); len(got) != 3 || !strings.HasSuffix(got[2], fmt.Sprintf(`iifname { "wan0" } fib daddr type local tcp dport 80 redirect to :%d`, model.ChallengePort)) {
+		t.Errorf("the authority does not come in: %q", got)
+	}
 	if len(proxyRedirects(model.Config{})) != 0 || len(proxyInput(model.Config{})) != 0 {
 		t.Error("rules without a published service")
+	}
+}
+
+// The rules for a path must hold however somebody writes it.
+func TestPathsAreComparedAsServersReadThem(t *testing.T) {
+	if _, err := exec.LookPath("haproxy"); err != nil {
+		t.Skip("haproxy is not installed")
+	}
+	dir := t.TempDir()
+	socket := filepath.Join(dir, "http")
+	conf := fmt.Sprintf(`defaults
+    mode http
+    timeout client 5s
+    timeout connect 5s
+    timeout server 5s
+frontend f
+    bind unix@%s
+    http-request set-var(txn.host) %s
+    http-request set-var(txn.path) %s
+    http-request return status 200 content-type text/plain lf-string "%%[var(txn.host)] %%[var(txn.path)]"
+`, socket, cleanHost, cleanPath)
+	if err := os.WriteFile(filepath.Join(dir, "cfg"), []byte(conf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var said bytes.Buffer
+	cmd := exec.CommandContext(t.Context(), "haproxy", "-db", "-f", filepath.Join(dir, "cfg"))
+	cmd.Stdout, cmd.Stderr = &said, &said
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(path string) string {
+		c, err := net.Dial("unix", socket)
+		for range 100 {
+			if err == nil {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+			c, err = net.Dial("unix", socket)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		fmt.Fprintf(c, "GET %s HTTP/1.1\r\nHost: Shop.example.com.:443\r\nConnection: close\r\n\r\n", path)
+		b, _ := io.ReadAll(c)
+		_, body, _ := strings.Cut(string(b), "\r\n\r\n")
+		return body
+	}
+	defer func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		if t.Failed() {
+			t.Log(said.String())
+		}
+	}()
+	for path, want := range map[string]string{
+		"/admin": "/admin", "/admin/x?y=/../": "/admin/x", "/%61dmin/x": "/admin/x", "//admin///x": "/admin/x",
+		"/./admin/x": "/admin/x", "/././/./admin": "/admin", "/admin;a=b/x": "/admin/x", "/;/admin": "/admin", "/%2f%2e/admin": "/admin",
+		"/shop/..;/admin": "/shop/../admin", "/shop%5c..%5cadmin": "/shop/../admin", "/a.b/.well-known/c": "/a.b/.well-known/c", "/": "/",
+		"/%zz/../admin": "",
+	} {
+		if got := ask(path); got != "shop.example.com "+want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
 	}
 }
 

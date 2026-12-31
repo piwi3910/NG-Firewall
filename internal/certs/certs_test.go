@@ -24,9 +24,11 @@ type fake struct {
 	mu    sync.Mutex
 	calls []Request
 	err   error
+	takes time.Duration
 }
 
 func (f *fake) Obtain(_ context.Context, r Request) ([]byte, error) {
+	time.Sleep(f.takes)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, r)
@@ -147,6 +149,36 @@ func TestFailuresWaitLongerAndSurviveARestart(t *testing.T) {
 		}
 		stop()
 		later()
+	})
+}
+
+func TestAskingDuringARequestIsNotForgotten(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, stop := context.WithCancel(t.Context())
+		f := &fake{err: errors.New("no route"), takes: time.Minute}
+		m := New(t.TempDir(), f, func() {})
+		c := config("a.example.com")
+		m.Running(c)
+		go m.Run(ctx)
+		time.Sleep(settle + 10*time.Second)
+		synctest.Wait()
+		if s := m.Status(c)[0]; s.State != "requesting" {
+			t.Fatalf("status: %+v", s)
+		}
+		if err := m.Renew("web"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Minute) // the first one fails, and the second begins at once
+		f.mu.Lock()
+		f.err = nil
+		f.mu.Unlock()
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if s := m.Status(c)[0]; s.State != "valid" || f.count() != 2 {
+			t.Errorf("%d requests, status: %+v", f.count(), s)
+		}
+		stop()
+		synctest.Wait()
 	})
 }
 

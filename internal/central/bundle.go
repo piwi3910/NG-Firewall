@@ -132,6 +132,7 @@ func (b Bundle) put(c model.Config, placed []Placed) (model.Config, []Placed, er
 	var now []Placed
 	mix(shareable, t, b.Enforced, true, nil, &now)
 	mix(shareable, t, b.Defaults, false, nil, &now)
+	tidy(shareable, t)
 	out, err := conf.FromTree(t)
 	model.Normalize(&out)
 	return out, now, err

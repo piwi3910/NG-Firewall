@@ -17,8 +17,14 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
-// shareable describes what a shared configuration can have.
-var shareable = schema.Root.At("central.shared.config")
+// shareable describes what a bundle can have: the parts of a shared
+// configuration, and the address plan, which comes from the server's own.
+var shareable = withPlan(*schema.Root.At("central.shared.config"))
+
+func withPlan(n schema.Node) *schema.Node {
+	n.Children = append(slices.Clone(n.Children), schema.Root.ByJSON("subnets"), schema.Root.ByJSON("allocations"))
+	return &n
+}
 
 // Placed is a part of the configuration that came from the server. It has what
 // is needed to take it out again.
@@ -32,15 +38,14 @@ type Placed struct {
 	After string `json:"after,omitempty"`
 }
 
-// unset values say nothing, so what the firewall has stays.
+// unset values say nothing, so what the firewall has stays. The server can say
+// that something is off, so false is a value.
 func unset(v any) bool {
 	switch v := v.(type) {
 	case nil:
 		return true
 	case string:
 		return v == ""
-	case bool:
-		return !v
 	case []any:
 		return len(v) == 0
 	case conf.Tree:
@@ -89,7 +94,7 @@ func mix(n *schema.Node, local, shared conf.Tree, enforce bool, path []string, p
 			mixList(c, local, v.([]any), enforce, here, placed)
 		default:
 			old := local[c.JSON]
-			if unset(old) {
+			if unset(old) || old == false {
 				old = nil
 			} else if !enforce {
 				continue
@@ -129,6 +134,23 @@ func mixList(n *schema.Node, local conf.Tree, shared []any, enforce bool, path [
 		list = append(list, block...)
 	}
 	local[n.JSON] = list
+}
+
+// tidy removes what says nothing on a firewall itself: settings that are off, and
+// parts without any setting.
+func tidy(n *schema.Node, t conf.Tree) {
+	for _, c := range n.Children {
+		switch v := t[c.JSON].(type) {
+		case conf.Tree:
+			if tidy(c, v); len(v) == 0 {
+				delete(t, c.JSON)
+			}
+		case bool:
+			if !v && !c.Required {
+				delete(t, c.JSON)
+			}
+		}
+	}
 }
 
 // take removes what was placed and puts back what the firewall had itself.

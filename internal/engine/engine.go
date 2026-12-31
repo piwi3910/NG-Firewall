@@ -796,12 +796,24 @@ func (e *Engine) ConfirmVersion(n int) (api.Version, error) {
 	return e.info(e.running), nil
 }
 
-// Cancel returns to the previous version without waiting for the deadline.
-func (e *Engine) Cancel(ctx context.Context) (api.Version, error) {
+// Cancel returns to the previous version without waiting for the deadline. That
+// is a change like any other, so the guards decide about it too.
+func (e *Engine) Cancel(ctx context.Context, guards ...Guard) (api.Version, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.state.Pending == nil {
 		return api.Version{}, ErrNotPending
+	}
+	if len(guards) > 0 {
+		prev, err := e.readVersion(e.state.Pending.Previous)
+		if err != nil {
+			return api.Version{}, err
+		}
+		for _, g := range guards {
+			if err := g(e.running.Config, prev.Config); err != nil {
+				return api.Version{}, err
+			}
+		}
 	}
 	if err := e.goBack(context.WithoutCancel(ctx)); err != nil {
 		return api.Version{}, err

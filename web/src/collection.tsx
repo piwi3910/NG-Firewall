@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Config, samePath, useCentral, useDraft, useEdit, useRights } from "./api";
+import { type Config, samePath, useDraft, useEdit, useRights } from "./api";
+import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
-import { scope } from "./scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 
 type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config];
@@ -32,7 +32,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
-  const managed = useCentral().data?.managed ?? [];
+  const global = useGlobal();
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
@@ -72,7 +72,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         <Table head={[...columns.map((c) => c.head), ""]} empty={empty}>
           {items.map((item, i) => {
             const key = String(item[keyField]);
-            const central = scope.kind !== "shared" && managed.some((p) => p.length === 2 && samePath(p, [name, key]));
+            const central = global.paths.some((p) => p.length === 2 && samePath(p, [name, key]));
             const own = problems.filter((p) => samePath(p.path, [name, key]));
             const touched = changes.some((c) => samePath(c.path, [name, key]));
             return (
@@ -83,6 +83,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                     {j === 0 && central && (
                       <div className="mt-1.5">
                         <Tag>from the central server</Tag>
+                        <Replaced own={global.own([name, key])} />
                       </div>
                     )}
                     {j === 0 && touched && (

@@ -95,6 +95,28 @@ func TestRoles(t *testing.T) {
 	net.signIn("eye", "wrong password", "", 401)
 }
 
+func TestOnlyAnAdministratorTakesAccessBack(t *testing.T) {
+	_, net, _, admin := ready(t)
+	net.change(admin, 200, add("users", map[string]any{"name": "op", "role": "operator", "password": pw}, map[string]any{"name": "eye", "role": "viewer", "password": pw}))
+	net.commit(admin, 200)
+	op := net.signIn("op", pw, "", 200)
+	try := func(token string) {
+		d := net.do("GET", "/config/draft", token, "", 200)
+		net.do("POST", "/config/commit", token, jsonOf(t, map[string]any{"revision": d["revision"], "confirmMinutes": 5}), 200)
+	}
+	// Going back would give a user the access again that an administrator ended.
+	net.change(admin, 200, func(c map[string]any) { c["users"].([]any)[2].(map[string]any)["disabled"] = true })
+	try(admin)
+	net.do("DELETE", "/config/confirm", op, "", 403)
+	net.signIn("eye", pw, "", 403)
+	net.do("DELETE", "/config/confirm", admin, "", 200)
+	net.signIn("eye", pw, "", 200)
+	net.do("DELETE", "/config/draft", admin, "", 200)
+	net.change(op, 200, func(c map[string]any) { c["system"].(map[string]any)["hostname"] = "edge" })
+	try(op)
+	net.do("DELETE", "/config/confirm", op, "", 200)
+}
+
 func TestPasswordsAreNotKept(t *testing.T) {
 	s, net, _, admin := ready(t)
 	net.change(admin, 422, add("users", map[string]any{"name": "a", "password": "short"}))

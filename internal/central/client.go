@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -22,10 +23,12 @@ import (
 	"golang.org/x/net/http2"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -571,15 +574,48 @@ func (c *client) status(out *api.CentralStatus) {
 	if !c.last.IsZero() {
 		l.LastContact = &c.last
 	}
+	overridden := []api.OverriddenSetting{}
 	if c.saved.Held != nil {
 		l.Shared, l.Version, l.Issued = c.heldB.Shared, &c.heldB.Version, &c.heldB.Issued
 		for _, p := range c.at(int(^uint(0) >> 1)).Placed {
-			if p.Enforced {
-				out.Managed = append(out.Managed, p.Path)
+			if !p.Enforced {
+				continue
+			}
+			out.Managed = append(out.Managed, p.Path)
+			if p.Old != nil && !reflect.DeepEqual(p.Old, p.Value) {
+				own, err := commands(p)
+				if err != nil {
+					slog.Error("cannot show what the server replaced", "error", err)
+				}
+				overridden = append(overridden, api.OverriddenSetting{Path: p.Path, Own: own})
 			}
 		}
 	}
-	out.Server = l
+	out.Server, out.Overridden = l, &overridden
+}
+
+// commands writes what the firewall had itself where p is now, without secrets.
+func commands(p Placed) ([]string, error) {
+	j, err := json.Marshal(p.Old) // a copy
+	if err != nil {
+		return nil, err
+	}
+	var old any
+	if err := json.Unmarshal(j, &old); err != nil {
+		return nil, err
+	}
+	t := conf.Tree{}
+	n, at := follow(t, p.Path)
+	if n == nil {
+		return []string{}, nil // a setting that this software no longer has
+	}
+	if at[n.JSON] = old; n.Kind == schema.Collection {
+		at[n.JSON] = []any{old}
+	}
+	if err := schema.Secrets(t, func([]string, string) (string, error) { return model.SecretMask, nil }); err != nil {
+		return nil, err
+	}
+	return conf.Commands(t, nil)
 }
 
 // Join makes this firewall follow the server that made the code.

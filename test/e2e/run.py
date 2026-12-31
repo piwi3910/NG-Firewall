@@ -416,25 +416,31 @@ def t_address_plan():
         next(i for i in c["interfaces"] if i["name"] == "guest20")["addresses"] = ["guests"]
         c["subnets"] = [{"name": "guests", "prefix": "192.168.20.0/24"}, {"name": "shops", "prefix": "198.51.100.0/24"}]
         c["allocations"] = [{"name": "guest-dhcp", "subnet": "guests", "address": "192.168.20.150-192.168.20.159", "use": "dhcp"},
-                            {"name": "shop", "subnet": "shops", "address": "198.51.100.7"}]
+                            {"name": "shop", "subnet": "shops", "address": "198.51.100.8"}]
         c["dhcp"] = [d for d in c["dhcp"] if d["interface"] != "guest20"] + [{"interface": "guest20", "start": "", "end": ""}]
         c["policies"].insert(0, {"name": "no-shop", "from": "inside", "to": "outside", "destinations": ["shop"], "action": "reject"})
     commit(f)
-    p = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+    p = None
     try:
-        assert not reaches("lan", "198.51.100.7") and reaches("lan", "198.51.100.8"), "the planned address does not decide in the policy"
+        assert not reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1"), "the planned address does not decide in the policy"
+        def moved(c):
+            c["allocations"][1]["address"] = "198.51.100.9"
+        commit(moved)
+        assert reaches("lan", "198.51.100.8"), "the policy did not follow the address"
         commit(lambda c: c["policies"][0].update(destinations=["shops"]))
         assert not reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1"), "the subnet does not decide in the policy"
-        wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.7", "the name of the planned address")
+        p = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+        wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.9", "the name of the planned address")
         got = lease("guest", "v20")
         assert "bound to 192.168.20.15" in got, got[-300:]
         free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 95})["address"]
         assert free == "192.168.20.11-192.168.20.105", free  # behind the guest at .10, which nobody planned
     finally:
-        p.terminate()
+        if p:
+            p.terminate()
         edit(lambda c: (c.clear(), c.update(before)))
         api("POST", "/config/commit", {"revision": api("GET", "/config/draft")["revision"]})
-    assert reaches("lan", "198.51.100.7")
+    assert reaches("lan", "198.51.100.8")
 
 
 def t_dynamic():
@@ -595,7 +601,8 @@ def t_users():
         c["devices"].append({"name": "tablet", "user": "kid", "macs": ["02:00:00:00:00:99"]})
         c["policies"].insert(0, {"name": "bedtime", "from": "inside", "to": "outside", "users": ["children"], "action": "reject", "addSourceTo": "caught"})
         c["addresses"].append({"name": "caught", "type": "dynamic"})
-        c["policies"].insert(0, {"name": "dad-only", "from": "inside", "to": "guest", "users": ["dad"], "services": ["http"], "action": "allow"})
+        c["policies"].insert(0, {"name": "dad-only", "from": "inside", "to": "guest", "users": ["dad"], "services": ["http", "long"], "action": "allow"})
+        c["services"] = (c.get("services") or []) + [{"name": "long", "protocol": "tcp", "ports": ["7300"]}]
     commit(f)
     caught = lambda: next(o for o in api("GET", "/objects") if o["name"] == "caught").get("count", 0)
     assert reaches("lan", "203.0.113.1"), "matched without a known user"
@@ -611,10 +618,22 @@ def t_users():
     assert reaches("lan", "203.0.113.1") and reaches("lan", "192.168.20.10"), "not matched by IP address"
     def off(c):
         next(u for u in c["users"] if u["name"] == "dad")["disabled"] = True
+    # A connection that goes on for long ends too, and does not come back.
+    spawn([sys.executable, "-c", "import socket\ns,_=socket.create_server(('',7300)).accept()\nwhile s.recv(99): pass"], "guest", "long-server")
+    wait(lambda: ":7300" in sh("ss -ltn", "guest").stdout, "the server")
+    spawn([sys.executable, "-c", "import socket,time\ns=socket.create_connection(('192.168.20.10',7300))\nwhile 1: s.sendall(b'x');time.sleep(0.3)"], "lan", "long")
+    lasting = lambda: any("ESTABLISHED" in l or "OFFLOAD" in l for l in sh("conntrack -L -p tcp -s 192.168.1.10 -d 192.168.20.10 --dport 7300", "fw", check=False).stdout.splitlines())
+    wait(lasting, "a long connection")
+    time.sleep(3)
+    assert lasting(), "the connection of a user with access ended"
     commit(off)
     assert not reaches("lan", "192.168.20.10"), "a disabled user still matches"
+    wait(lambda: not lasting(), "the connection of a disabled user to end", 15)
+    time.sleep(3)
+    assert not lasting(), "the connection of a disabled user came back"
     def gone(c):
         c["policies"] = [p for p in c["policies"] if not p.get("users")]
+        c["services"] = [s for s in c["services"] if s["name"] != "long"]
     commit(gone)
 
 
@@ -701,7 +720,7 @@ def t_central():
 
         def serve(c):
             c["central"] = {"role": "server", "addresses": ["203.0.113.2"], "shared": [{"name": "all", "all": True, "config": {
-                "policies": [{"name": "no-web", "from": "inside", "to": "outside", "services": ["http"], "action": "reject"}]}}]}
+                "policies": [{"name": "no-web", "from": "inside", "to": "outside", "services": ["http"], "action": "reject"}], "dns": {"domain": "global.example"}}}]}
         commit(serve)
         code = api("POST", "/central/invitations", {"name": "branch"})["code"]
         api("POST", "/central/join", {"code": code}, want=(422,), run="run2")  # the zone does not let it in yet
@@ -717,6 +736,11 @@ def t_central():
         assert reaches("lan", "203.0.113.1"), "it is in force on the server too"
         there = api("GET", "/central/firewalls/branch/api/config/running")
         assert there["central"]["name"] == "branch" and there["policies"][0]["name"] == "no-web", there["policies"]
+
+        # The global setting replaced the one the branch had, and says so.
+        assert there["dns"]["domain"] == "global.example", there["dns"]
+        had = api("GET", "/status/central", run="run2")["overridden"]
+        assert [o["path"] for o in had] == [["dns", "domain"]] and had[0]["own"][0].startswith("set dns domain "), had
 
         # One address plan for all. The server knows what the branch uses.
         def plan(c):
@@ -3337,6 +3361,7 @@ def t_published():
         base = {"mode": "https", "port": 443, "servers": servers}
         c["publishedServices"] = [
             {**base, "name": "www", "from": ["outside", "inside"], "certificate": "www", "hostNames": ["www.example.test"], "redirectHttp": True, "healthSeconds": 1, "healthPath": "/health", "balance": "round-robin"},
+            {**base, "name": "admin", "from": ["outside"], "certificate": "www", "hostNames": ["www.example.test"], "path": "/admin", "sources": ["guests"]},
             {**base, "name": "app", "from": ["outside"], "certificate": "app", "hostNames": ["app.example.test"], "sources": ["guests"]},
             {**base, "name": "private", "from": ["inside"], "mode": "http", "port": 8088, "servers": servers[:1]},
             {**base, "name": "raw", "from": ["outside"], "mode": "tcp", "port": 2525, "sources": ["guests"], "servers": [{"name": "pool", "address": "pool", "port": 80}]},
@@ -3371,6 +3396,9 @@ def t_published():
         assert not reaches("wan", "203.0.113.2", 8088) and not reaches("guest", "192.168.20.1", 8088)
         assert not any(reaches("wan", "203.0.113.2", p, timeout=1) for p in ports), "a private port is open"
         assert fetch("wan", "https://443/", "app.example.test", "203.0.113.2")[0] == 403
+        for path in ("admin", "admin/x", "%61dmin/x", "/admin", "./admin/x", "admin;a/x"):
+            assert fetch("wan", "https://443/" + path, "www.example.test", "203.0.113.2")[0] == 403, path + " passes by the rule for /admin"
+        assert fetch("wan", "https://443/administration", "www.example.test", "203.0.113.2")[0] == 200
         assert not reaches("wan", "203.0.113.2", 2525, timeout=1)
         api("POST", "/objects/guests/entries", {"add": ["203.0.113.1"]})
         proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()

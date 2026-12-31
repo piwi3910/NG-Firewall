@@ -1,0 +1,93 @@
+# The website of the documentation: make docs. Published by .github/workflows/docs.yml.
+site_name: NG Firewall
+site_description: A next generation firewall on Debian, with a web interface, a command line and one API
+site_url: https://piwi3910.github.io/NG-Firewall/
+repo_url: https://github.com/piwi3910/NG-Firewall
+repo_name: piwi3910/NG-Firewall
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: build/docs
+theme:
+  name: material
+  logo: images/icon.svg
+  favicon: images/icon.svg
+  # Loads no fonts from outside.
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: teal
+      toggle: { icon: material/weather-sunny, name: Use light colours }
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle: { icon: material/weather-night, name: Use dark colours }
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - content.code.copy
+    - content.action.edit
+plugins: [search]
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true, toc_depth: 3 }
+  - pymdownx.superfences
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+nav:
+  - Home: index.md
+  - Start:
+      - Install: install.md
+      - Small ARM boards: boards.md
+      - Set up a home network: home-network.md
+      - Changing the configuration: configuration.md
+      - When something is wrong: troubleshooting.md
+  - Firewall:
+      - Zones, objects and policies: policies.md
+      - Policies by app: apps.md
+      - Intrusion prevention: intrusion-prevention.md
+      - Decryption: decryption.md
+      - Threat blocking: threat-blocking.md
+      - DNS filtering: dns-filtering.md
+  - Network:
+      - Address plan: address-plan.md
+      - IPv6 and IPv4 together: ipv6.md
+      - Mobile backup, power and devices: mobile-power.md
+      - Routing: routing.md
+      - SD-WAN: sd-wan.md
+      - VPN: vpn.md
+  - Publishing:
+      - Published services: published-services.md
+      - Web application firewall: web-firewall.md
+  - Access:
+      - Users and sign-in: users.md
+      - Guest Wi-Fi: guest-wifi.md
+      - Wi-Fi accounts: wifi-accounts.md
+      - SSH bastion: ssh-bastion.md
+  - Operation:
+      - Monitoring and alerts: monitoring.md
+      - Telemetry: telemetry.md
+      - Updates: updates.md
+      - Cluster: cluster.md
+      - Central management: central-management.md
+      - Assistant: assistant.md
+  - Modules:
+      - Modules: modules.md
+      - Containers and apps: containers.md
+      - Kubernetes objects: kubernetes.md
+  - Reference:
+      - Settings: reference/settings.md
+      - Commands: reference/commands.md
+      - API: reference/api.md
+      - Hardening: hardening.md
+      - How it works: how-it-works.md

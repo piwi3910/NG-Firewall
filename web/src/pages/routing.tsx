@@ -7,7 +7,7 @@ import { choices, Editor, type Field, type Item } from "../form";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
-import { descriptionField, disabledField, nameColumn, nameField, names, text } from "./collections";
+import { descriptionField, disabledField, nameColumn, nameField, names, routeTunnels, text } from "./collections";
 
 const prefer = {
   order: "the first line in the list",
@@ -87,9 +87,14 @@ export const Vrfs = () => (
         key: "routes",
         label: "Static routes",
         type: "items",
+        fresh: { destination: "", gateway: "" },
         fields: [
           { key: "destination", label: "Destination", placeholder: "10.20.0.0/16" },
           { key: "gateway", label: "Gateway", placeholder: "192.168.1.2" },
+          { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
+          { key: "metric", label: "Metric", type: "number" },
+          { key: "monitor", label: "Monitor", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((m) => ({ value: m.name })) },
+          { key: "backupGateway", label: "Gateway while the monitor is down" },
         ],
       },
     ]}

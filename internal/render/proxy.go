@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	urlpath "path"
 	"slices"
 	"strconv"
 	"strings"
@@ -201,12 +202,14 @@ type match struct {
 func matches(services []api.PublishedService) []match {
 	var out []match
 	for _, s := range services {
+		// Written the way that requests are compared.
+		under := strings.TrimRight(urlpath.Clean("/"+model.Str(s.Path)), "/")
 		hosts := model.List(s.HostNames)
 		if len(hosts) == 0 {
 			hosts = []string{""}
 		}
 		for _, n := range hosts {
-			out = append(out, match{s.Name, strings.ToLower(n), strings.TrimRight(model.Str(s.Path), "/")})
+			out = append(out, match{s.Name, strings.ToLower(n), under})
 		}
 	}
 	class := func(m match) int {
@@ -330,23 +333,33 @@ func (h *proxyConf) logTCP(service string) {
 	h.line(`    log-format "ngfw service=%s source=%%ci server=%%s ms=%%Tt received=%%U sent=%%B end=%%ts"`, service)
 }
 
+// cleanHost and cleanPath are the name and the path of a request as the servers
+// understand them. Many servers read /%61dmin, //admin, /./admin and /admin;x as
+// /admin, and a name with a dot at the end as the one without. Compared as they
+// were sent, such requests would pass by the service that restricts /admin.
+const (
+	cleanHost = `req.hdr(host),field(1,:),lower,rtrim(.)`
+	cleanPath = `'path,url_dec,regsub("\\x5c",/,g),regsub(";[^/]*",,g),regsub("//+",/,g),regsub("(/[.])+/",/,g)'`
+)
+
 // web writes what happens to requests, either encrypted or not.
 func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    mode http")
 	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B"`)
 	h.line("    http-request set-log-level silent")
-	h.line("    http-request set-var(txn.host) req.hdr(host),field(1,:),lower")
+	h.line("    http-request set-var(txn.host) %s", cleanHost)
+	h.line("    http-request set-var(txn.path) %s", cleanPath)
 	challenge := ""
 	if l.Port == 80 {
 		h.line("    acl challenge path_beg %s", challengePath)
 		challenge = " !challenge"
 	}
 	// Otherwise /shop/../admin could pass as a path below /shop.
-	h.line("    http-request deny status 400 if { path,url_dec -m sub /../ } or { path,url_dec -m end /.. }")
+	h.line("    http-request deny status 400 if !{ var(txn.path) -m found } or { var(txn.path) -m sub /../ } or { var(txn.path) -m end /.. }")
 	for _, m := range matches(l.All()) {
 		cond := m.condition("var(txn.host)")
 		if m.path != "" {
-			cond += fmt.Sprintf(" { path,concat(/) -m beg %s/ }", m.path)
+			cond += fmt.Sprintf(" { var(txn.path),concat(/) -m beg %s/ }", m.path)
 		}
 		h.line("    http-request set-var(txn.svc) str(%s) if !{ var(txn.svc) -m found }%s", m.service, cond)
 	}

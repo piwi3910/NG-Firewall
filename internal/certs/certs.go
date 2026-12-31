@@ -103,6 +103,7 @@ type item struct {
 	asked   time.Time // when the authority was last asked about renewal
 	early   bool      // the authority or a person wants it renewed now
 	working bool
+	again   bool // asked for while a request was on its way
 }
 
 func (i *item) standIn() bool {
@@ -227,6 +228,7 @@ func (m *Manager) Running(c model.Config) {
 		if old != nil && old.req.ID == r.ID {
 			if !old.req.same(r) {
 				old.tries = attempts{} // a changed setting may solve the problem
+				old.again = old.working
 			}
 			old.req = r
 			next[r.Cert.Name] = old
@@ -297,6 +299,7 @@ func (m *Manager) Renew(name string) error {
 		return ErrNotFound
 	}
 	i.early, i.tries.Next = true, time.Time{}
+	i.again = i.working
 	m.poke()
 	return nil
 }
@@ -405,10 +408,15 @@ func (m *Manager) request(ctx context.Context, i *item, r Request) {
 		pause := waits[min(i.tries.Failures, len(waits)-1)]
 		i.tries = attempts{Failures: i.tries.Failures + 1, Next: time.Now().Add(pause), Error: err.Error()}
 		slog.Error("the certificate request failed", "certificate", r.Cert.Name, "error", err, "next", i.tries.Next)
+		if i.again {
+			// The problem may be solved since that request began.
+			i.early, i.tries.Next = true, time.Time{}
+		}
 	} else {
 		i.tries = attempts{}
 		slog.Info("certificate received", "certificate", r.Cert.Name, "expires", i.leaf.NotAfter)
 	}
+	i.again = false
 	if err := store.WriteJSON(i.triesPath(), i.tries); err != nil {
 		slog.Error("cannot store the state of a certificate", "error", err)
 	}

@@ -1,7 +1,8 @@
 VERSION ?= 0.1.0~dev
+REDOC = 3.5.0
 ARCH ?= $(shell dpkg --print-architecture)
 
-.PHONY: all generate web test e2e operator-image operator-test deb modules clean
+.PHONY: all generate web test e2e operator-image operator-test deb modules docs clean
 
 all: web test deb
 
@@ -42,6 +43,14 @@ deb:
 # Needs docker.
 modules:
 	packaging/build-modules.sh $(ARCH) $(VERSION)
+
+# The website in build/docs. Needs: pip install -r docs/requirements.txt
+docs:
+	go run ./cmd/ngfw-docs docs/reference
+	cp api/openapi.yaml docs/reference/
+	mkdir -p build/redoc && cd build/redoc && npm pack --silent redoc@$(REDOC) && tar xzf redoc-$(REDOC).tgz
+	cp build/redoc/package/bundles/redoc.standalone.min.js docs/reference/
+	mkdocs build --strict
 
 clean:
 	rm -rf build web/dist

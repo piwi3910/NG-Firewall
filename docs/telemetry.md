@@ -1,0 +1,31 @@
+# Telemetry
+
+The firewall can tell your monitoring tools what it does. Each of these is off
+until you set it:
+
+```
+fw# set telemetry log-server siem host logs.example.com protocol tls
+fw# set telemetry flow-collector ntop host 192.168.1.20 port 2055
+fw# set telemetry openTelemetry enabled url https://collector.example.com:4318
+fw# set telemetry snmp enabled zone inside user librenms password a-long-password
+fw# commit
+fw> show telemetry
+```
+
+- **Log servers** get syslog (RFC 5424) with fields such as
+  `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is
+  known. The kinds are `policy`
+  for policies that log, `ips`, `threat`, `web`, `system`, `audit` and `connection`, an entry with
+  the traffic of each connection when it ends. The last is only sent when asked for.
+- **Flow collectors** get IPFIX over UDP, with the interfaces, the bytes on the
+  fast path and the addresses before and after NAT. A connection that goes on is
+  reported every minute.
+- **OpenTelemetry** gets measurements and, with `log`, log entries as OTLP over
+  HTTP in JSON.
+- **SNMP** is read-only. Version 3 users need SHA-256 and AES-128. A `community`
+  turns on version 2c, which does not encrypt.
+- **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API token of
+  the role `metrics`: `token add <user> prometheus metrics`.
+
+A destination that is away never slows the firewall down. Entries wait in memory,
+up to a limit, and `show telemetry` counts what was lost.
