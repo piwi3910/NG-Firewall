@@ -1633,6 +1633,24 @@ func (e DnsFilterAnswer) Valid() bool {
 	}
 }
 
+// Defines values for DnsFindKind.
+const (
+	DnsFindKindRandomNames DnsFindKind = "random-names"
+	DnsFindKindTunnel      DnsFindKind = "tunnel"
+)
+
+// Valid indicates whether the value is a known member of the DnsFindKind enum.
+func (e DnsFindKind) Valid() bool {
+	switch e {
+	case DnsFindKindRandomNames:
+		return true
+	case DnsFindKindTunnel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DnsListKind.
 const (
 	DnsListKindAllow DnsListKind = "allow"
@@ -1666,6 +1684,27 @@ func (e DnsRewriteType) Valid() bool {
 	case DnsRewriteTypeAAAA:
 		return true
 	case DnsRewriteTypeCNAME:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsSuspiciousAction.
+const (
+	DnsSuspiciousActionAlert DnsSuspiciousAction = "alert"
+	DnsSuspiciousActionBlock DnsSuspiciousAction = "block"
+	DnsSuspiciousActionOff   DnsSuspiciousAction = "off"
+)
+
+// Valid indicates whether the value is a known member of the DnsSuspiciousAction enum.
+func (e DnsSuspiciousAction) Valid() bool {
+	switch e {
+	case DnsSuspiciousActionAlert:
+		return true
+	case DnsSuspiciousActionBlock:
+		return true
+	case DnsSuspiciousActionOff:
 		return true
 	default:
 		return false
@@ -3113,6 +3152,7 @@ func (e PublishedServiceServerTls) Valid() bool {
 const (
 	QuarantineReasonsAttack QuarantineReasons = "attack"
 	QuarantineReasonsDecoy  QuarantineReasons = "decoy"
+	QuarantineReasonsDns    QuarantineReasons = "dns"
 	QuarantineReasonsThreat QuarantineReasons = "threat"
 )
 
@@ -3122,6 +3162,8 @@ func (e QuarantineReasons) Valid() bool {
 	case QuarantineReasonsAttack:
 		return true
 	case QuarantineReasonsDecoy:
+		return true
+	case QuarantineReasonsDns:
 		return true
 	case QuarantineReasonsThreat:
 		return true
@@ -6284,6 +6326,9 @@ type DnsFilter struct {
 
 	// SafeSearch Make search engines leave out explicit results
 	SafeSearch *SafeSearch `json:"safeSearch,omitempty"`
+
+	// Suspicious Devices that hide data in DNS or try many random names, which no list knows
+	Suspicious *DnsSuspicious `json:"suspicious,omitempty"`
 }
 
 // DnsFilterAnswer Answer for a blocked name. Empty means no-address
@@ -6306,6 +6351,32 @@ type DnsFilterStatus struct {
 	// Settled Whether the filter uses the settings of the running configuration
 	Settled *bool `json:"settled,omitempty"`
 }
+
+// DnsFind defines model for DnsFind.
+type DnsFind struct {
+	// Device Address of the device
+	Device string `json:"device"`
+
+	// Domain The domain of a tunnel
+	Domain *string   `json:"domain,omitempty"`
+	First  time.Time `json:"first"`
+
+	// Kind tunnel is a device that asks for many different names below one domain, as programs do that hide data in
+	// DNS. random-names is one that asks for many random domains that do not exist, as malware does
+	Kind DnsFindKind `json:"kind"`
+	Last time.Time   `json:"last"`
+
+	// Names Most different names within ten minutes
+	Names   int      `json:"names"`
+	Samples []string `json:"samples"`
+
+	// StoppedUntil Nobody gets an answer about the domain until then
+	StoppedUntil *time.Time `json:"stoppedUntil,omitempty"`
+}
+
+// DnsFindKind tunnel is a device that asks for many different names below one domain, as programs do that hide data in
+// DNS. random-names is one that asks for many random domains that do not exist, as malware does
+type DnsFindKind string
 
 // DnsGroup defines model for DnsGroup.
 type DnsGroup struct {
@@ -6412,6 +6483,23 @@ type DnsRewrite struct {
 
 // DnsRewriteType Kind of answer
 type DnsRewriteType string
+
+// DnsSuspicious Devices that hide data in DNS or try many random names, which no list knows
+type DnsSuspicious struct {
+	// Action What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
+	// everybody. Empty means alert
+	Action *DnsSuspiciousAction `json:"action,omitempty"`
+
+	// Hours Hours that a domain stays stopped after the last such question
+	Hours *int `json:"hours,omitempty"`
+
+	// Ignore Domains whose questions are never suspicious
+	Ignore *[]string `json:"ignore,omitempty"`
+}
+
+// DnsSuspiciousAction What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
+// everybody. Empty means alert
+type DnsSuspiciousAction string
 
 // Draft defines model for Draft.
 type Draft struct {
@@ -8809,7 +8897,7 @@ type Quarantine struct {
 
 	// Reasons What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
 	// device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-	// connection to a decoy. Empty means attack
+	// connection to a decoy, dns is a tunnel or random names that the DNS filter finds. Empty means attack
 	Reasons *[]QuarantineReasons `json:"reasons,omitempty"`
 
 	// Severity Least severity of an attack that counts. Empty means major
@@ -11243,6 +11331,15 @@ type GetDeviceFlowsParams struct {
 	Device string `form:"device" json:"device"`
 }
 
+// DeleteDnsFindParams defines parameters for DeleteDnsFind.
+type DeleteDnsFindParams struct {
+	// Device Address of the device
+	Device string `form:"device" json:"device"`
+
+	// Domain The domain, if it is about one
+	Domain *string `form:"domain,omitempty" json:"domain,omitempty"`
+}
+
 // GetHardwareHistoryParams defines parameters for GetHardwareHistory.
 type GetHardwareHistoryParams struct {
 	// Range How far back, an hour unless you say otherwise
@@ -12405,6 +12502,18 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDnsFind Forget something suspicious
+	//
+	// A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+	//
+	// Corresponds with DELETE /status/dns-finds (the `DeleteDnsFind` operationId).
+	DeleteDnsFind(ctx context.Context, params *DeleteDnsFindParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsFinds Devices that asked for names in a suspicious way in the last month
+	//
+	// Corresponds with GET /status/dns-finds (the `GetDnsFinds` operationId).
+	GetDnsFinds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDrives The drives of the firewall, and whether they are mirrored
 	//
@@ -15065,6 +15174,38 @@ func (c *Client) GetDeviceFlows(ctx context.Context, params *GetDeviceFlowsParam
 // Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDnsFilterStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDnsFind Forget something suspicious
+//
+// A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+//
+// Corresponds with DELETE /status/dns-finds (the `DeleteDnsFind` operationId).
+func (c *Client) DeleteDnsFind(ctx context.Context, params *DeleteDnsFindParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDnsFindRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsFinds Devices that asked for names in a suspicious way in the last month
+//
+// Corresponds with GET /status/dns-finds (the `GetDnsFinds` operationId).
+func (c *Client) GetDnsFinds(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsFindsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -20038,6 +20179,95 @@ func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewDeleteDnsFindRequest constructs an http.Request for the DeleteDnsFind method
+func NewDeleteDnsFindRequest(server string, params *DeleteDnsFindParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-finds"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "device", params.Device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Domain != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "domain", *params.Domain, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsFindsRequest constructs an http.Request for the GetDnsFinds method
+func NewGetDnsFindsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-finds"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDrivesRequest constructs an http.Request for the GetDrives method
 func NewGetDrivesRequest(server string) (*http.Request, error) {
 	var err error
@@ -23402,6 +23632,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
+
+	// DeleteDnsFindWithResponse Forget something suspicious
+	//
+	// A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/dns-finds (the `DeleteDnsFind` operationId).
+	DeleteDnsFindWithResponse(ctx context.Context, params *DeleteDnsFindParams, reqEditors ...RequestEditorFn) (*DeleteDnsFindResponse, error)
+
+	// GetDnsFindsWithResponse Devices that asked for names in a suspicious way in the last month
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-finds (the `GetDnsFinds` operationId).
+	GetDnsFindsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFindsResponse, error)
 
 	// GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
 	//
@@ -28425,6 +28671,95 @@ func (r GetDnsFilterStatusResponse) ContentType() string {
 	return ""
 }
 
+type DeleteDnsFindResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteDnsFindResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDnsFindResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDnsFindResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDnsFindResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDnsFindResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsFindsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DnsFind
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsFindsResponse) GetJSON200() *[]DnsFind {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsFindsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsFindsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsFindsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsFindsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsFindsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDrivesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33253,6 +33588,34 @@ func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context
 	return ParseGetDnsFilterStatusResponse(rsp)
 }
 
+// DeleteDnsFindWithResponse Forget something suspicious
+//
+// A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/dns-finds (the `DeleteDnsFind` operationId).
+func (c *ClientWithResponses) DeleteDnsFindWithResponse(ctx context.Context, params *DeleteDnsFindParams, reqEditors ...RequestEditorFn) (*DeleteDnsFindResponse, error) {
+	rsp, err := c.DeleteDnsFind(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDnsFindResponse(rsp)
+}
+
+// GetDnsFindsWithResponse Devices that asked for names in a suspicious way in the last month
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-finds (the `GetDnsFinds` operationId).
+func (c *ClientWithResponses) GetDnsFindsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFindsResponse, error) {
+	rsp, err := c.GetDnsFinds(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsFindsResponse(rsp)
+}
+
 // GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
 //
 // Returns a wrapper object for the known response body format(s).
@@ -37452,6 +37815,68 @@ func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusRes
 	return response, nil
 }
 
+// ParseDeleteDnsFindResponse parses an HTTP response from a DeleteDnsFindWithResponse call
+func ParseDeleteDnsFindResponse(rsp *http.Response) (*DeleteDnsFindResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDnsFindResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsFindsResponse parses an HTTP response from a GetDnsFindsWithResponse call
+func ParseGetDnsFindsResponse(rsp *http.Response) (*GetDnsFindsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsFindsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DnsFind
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDrivesResponse parses an HTTP response from a GetDrivesWithResponse call
 func ParseGetDrivesResponse(rsp *http.Response) (*GetDrivesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39877,6 +40302,12 @@ type ServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
+	// DeleteDnsFind Forget something suspicious
+	// (DELETE /status/dns-finds)
+	DeleteDnsFind(w http.ResponseWriter, r *http.Request, params DeleteDnsFindParams)
+	// GetDnsFinds Devices that asked for names in a suspicious way in the last month
+	// (GET /status/dns-finds)
+	GetDnsFinds(w http.ResponseWriter, r *http.Request)
 	// GetDrives The drives of the firewall, and whether they are mirrored
 	// (GET /status/drives)
 	GetDrives(w http.ResponseWriter, r *http.Request)
@@ -42134,6 +42565,66 @@ func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteDnsFind operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDnsFind(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDnsFindParams
+
+	// ------------- Required query parameter "device" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "device", r.URL.Query(), &params.Device, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "device"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDnsFind(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsFinds operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsFinds(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsFinds(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDrives operation middleware
 func (siw *ServerInterfaceWrapper) GetDrives(w http.ResponseWriter, r *http.Request) {
 
@@ -43631,6 +44122,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/dns-finds", wrapper.DeleteDnsFind)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-finds", wrapper.GetDnsFinds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests", wrapper.GetGuests)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/guests/devices/{mac}", wrapper.EndGuest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests/vouchers", wrapper.GetVouchers)
@@ -47235,6 +47728,77 @@ func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusRes
 	return err
 }
 
+type DeleteDnsFindRequestObject struct {
+	Params DeleteDnsFindParams
+}
+
+type DeleteDnsFindResponseObject interface {
+	VisitDeleteDnsFindResponse(w http.ResponseWriter) error
+}
+
+type DeleteDnsFind204Response struct {
+}
+
+func (response DeleteDnsFind204Response) VisitDeleteDnsFindResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDnsFinddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteDnsFinddefaultJSONResponse) VisitDeleteDnsFindResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsFindsRequestObject struct {
+}
+
+type GetDnsFindsResponseObject interface {
+	VisitGetDnsFindsResponse(w http.ResponseWriter) error
+}
+
+type GetDnsFinds200JSONResponse []DnsFind
+
+func (response GetDnsFinds200JSONResponse) VisitGetDnsFindsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsFindsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsFindsdefaultJSONResponse) VisitGetDnsFindsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDrivesRequestObject struct {
 }
 
@@ -50037,6 +50601,12 @@ type StrictServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
+	// DeleteDnsFind Forget something suspicious
+	// (DELETE /status/dns-finds)
+	DeleteDnsFind(ctx context.Context, request DeleteDnsFindRequestObject) (DeleteDnsFindResponseObject, error)
+	// GetDnsFinds Devices that asked for names in a suspicious way in the last month
+	// (GET /status/dns-finds)
+	GetDnsFinds(ctx context.Context, request GetDnsFindsRequestObject) (GetDnsFindsResponseObject, error)
 	// GetDrives The drives of the firewall, and whether they are mirrored
 	// (GET /status/drives)
 	GetDrives(ctx context.Context, request GetDrivesRequestObject) (GetDrivesResponseObject, error)
@@ -52778,6 +53348,56 @@ func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDnsFilterStatusResponseObject); ok {
 		if err := validResponse.VisitGetDnsFilterStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDnsFind operation middleware
+func (sh *strictHandler) DeleteDnsFind(w http.ResponseWriter, r *http.Request, params DeleteDnsFindParams) {
+	var request DeleteDnsFindRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteDnsFind(ctx, request.(DeleteDnsFindRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDnsFind")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDnsFindResponseObject); ok {
+		if err := validResponse.VisitDeleteDnsFindResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsFinds operation middleware
+func (sh *strictHandler) GetDnsFinds(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsFindsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsFinds(ctx, request.(GetDnsFindsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsFinds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsFindsResponseObject); ok {
+		if err := validResponse.VisitGetDnsFindsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

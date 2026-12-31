@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, hashlib, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -3490,7 +3490,7 @@ def t_dns_filter():
     running = [spawn([sys.executable, "-m", "http.server", "8055", "-d", d], "fw", "list")]
     wait(lambda: reaches("fw", "127.0.0.1", 8055), "the web server", 30)
     running.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", "--user=root", "--pid-file=", "--listen-address=203.0.113.1", "--bind-interfaces",
-                          "--address=/ads.example/9.9.9.1", "--address=/shop.example/9.9.9.2", "--address=/tracker.example/9.9.9.3"], "wan", "dns-outside"))
+                          "--address=/ads.example/9.9.9.1", "--address=/shop.example/9.9.9.2", "--address=/tracker.example/9.9.9.3", "--address=/cdn.example/9.9.9.4", "--server=/tunnel.example/203.0.113.1#5399", "--local=/com/"], "wan", "dns-outside"))
     def ask(n, ns="lan", at="192.168.1.1"):
         r = sh(f"dig +short +time=2 +tries=1 @{at} {n}", ns, check=False)
         return "" if r.returncode else r.stdout.strip()
@@ -3511,12 +3511,14 @@ def t_dns_filter():
         code, _, got = screen("PUT", "/api/v1/allowlist", {"domains": domains, "revision": json.loads(got)["revision"]})
         return code
     config = lambda: api("GET", "/config/running")["dnsFilter"]
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
     latest = lambda: api("GET", "/config/history")[0]
     try:
         commit(f)
-        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/")
+        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("/var/lib/ngfw-dns/", f"{state}/")
         open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
-        running.append(spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq"))
+        names = spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq")
+        running.append(names)
         wait(lambda: ask("ads.example") == "9.9.9.1", "answers before the filter runs", 20)
         assert not status()["filtering"]
         wait(lambda: os.path.exists(f"{state}/keys/proxy.pub"), "the key of the firewall")
@@ -3562,6 +3564,42 @@ def t_dns_filter():
         assert allow("shop.example") == 409, "changed while a commit waits"
         api("POST", "/config/confirm")
 
+        # A real program that carries a network in DNS, next to a device that only asks a lot.
+        finds = lambda: api("GET", "/status/dns-finds")
+        held = lambda: api("GET", "/status/quarantine")["devices"]
+        # The test of quarantine leaves the device cut off or just released, so this is another one.
+        sh("ip link set trunk address 02:00:00:00:00:77", "lan")
+        sh("ip neigh flush to 192.168.1.10", "fw")
+        commit(lambda c: c["dnsFilter"].update(suspicious={"action": "block"}) or c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["dns"]}))
+        for h in held(): api("DELETE", f"/status/quarantine/{h['id']}")
+        ask(" ".join(f"img{i}.cdn.example" for i in range(150)), "guest", "192.168.20.1")
+        running.append(spawn(["iodined", "-f", "-c", "-P", "secret", "-p", "5399", "-l", "203.0.113.1", "10.77.0.1/24", "tunnel.example"], "wan", "iodined"))
+        client = spawn(["iodine", "-f", "-r", "-P", "secret", "192.168.1.1", "tunnel.example"], "lan", "iodine")
+        running.append(client)
+        wait(lambda: sh("ping -c 1 -W 1 10.77.0.1", "lan", check=False).returncode == 0, "the tunnel", 90)
+        sh("ping -q -c 100 -i 0.05 -s 200 10.77.0.1", "lan", check=False)
+        wait(finds, "the tunnel to be found", 60)
+        found = finds()
+        assert len(found) == 1 and found[0]["kind"] == "tunnel" and found[0]["domain"] == "tunnel.example" and found[0]["device"] == "192.168.1.10", found
+        wait(lambda: "tunnel.example" in open(f"{state}/stopped.conf").read(), "the domain to be stopped")
+        wait(held, "the quarantine")
+        assert held()[0]["reason"] == "dns" and "192.168.1.10" in held()[0]["addresses"] and "tunnel.example" in held()[0]["text"], held()
+        assert "attack" in [e["event"] for e in api("GET", "/status/alerts")]
+        api("DELETE", f"/status/quarantine/{held()[0]['id']}")
+        names.send_signal(signal.SIGHUP)  # systemd does it on a firewall
+        header = lambda: sh("dig +time=2 +tries=1 @192.168.1.1 x.tunnel.example", "lan", check=False).stdout
+        wait(lambda: "NXDOMAIN" in header(), "no answer for the tunnel", 20)
+        assert sh("ping -c 3 -W 1 10.77.0.1", "lan", check=False).returncode, "the tunnel still works"
+        assert ask("shop.example") == "9.9.9.2"
+        client.kill(); client.wait()
+        # Many random names that do not exist.
+        ask(" ".join(hashlib.sha256(str(i).encode()).hexdigest()[:16] + ".com" for i in range(25)), "guest", "192.168.20.1")
+        wait(lambda: any(f["kind"] == "random-names" and "domain" not in f for f in finds()), "the random names", 60)
+        api("DELETE", "/status/dns-finds?device=192.168.1.10&domain=tunnel.example")
+        assert "tunnel.example" not in open(f"{state}/stopped.conf").read()
+        names.send_signal(signal.SIGHUP)
+        wait(lambda: "NXDOMAIN" not in header(), "the domain to be answered again", 20)
+
         # A device that asks somebody else, first without and then with interception.
         assert ask("ads.example", at="203.0.113.1") == "9.9.9.1"
         commit(lambda c: c["dnsFilter"].update(intercept=True))
@@ -3583,7 +3621,7 @@ def t_dns_filter():
         assert config() == kept and latest()["version"] == at, "the configuration changed because the filter lost its settings"
     finally:
         def undo(c):
-            c["dnsFilter"] = None
+            c["dnsFilter"] = c["quarantine"] = None
             c["policies"] = [p for p in c["policies"] if p["name"] != "no-names"]
             c["services"] = [s for s in c["services"] if s["name"] != "names"]
             c["dns"]["forwarders"] = ["9.9.9.9"]
@@ -3591,6 +3629,8 @@ def t_dns_filter():
             commit(undo)
         finally:
             for p in running: p.kill(); p.wait()
+            sh(f"ip link set trunk address {mac}", "lan")
+            sh("ip neigh flush to 192.168.1.10", "fw")
     assert status() == {"enabled": False, "filtering": False, "screens": False, "settled": False}, status()
     assert "dns_filter" not in sh("nft list ruleset", "fw").stdout
 

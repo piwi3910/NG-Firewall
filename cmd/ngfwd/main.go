@@ -180,12 +180,19 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
+	filter.Reread = func(ctx context.Context) error {
+		if !sys.Services {
+			return nil
+		}
+		return exec.CommandContext(ctx, "systemctl", "kill", "--signal=HUP", "--kill-whom=main", "ngfw-dnsmasq.service").Run()
+	}
 	mods.Ready["dns-filter"] = filter.Ready
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
 	isolated := quarantine.New(o.state)
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
+	filter.Report = isolated.Asked
 	trap := decoy.New(isolated.Caught)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)

@@ -2360,6 +2360,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/dns-finds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices that asked for names in a suspicious way in the last month */
+        get: operations["getDnsFinds"];
+        put?: never;
+        post?: never;
+        /**
+         * Forget something suspicious
+         * @description A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+         */
+        delete: operations["deleteDnsFind"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/guests": {
         parameters: {
             query?: never;
@@ -4412,6 +4433,30 @@ export interface components {
             updated?: string;
             /** @description Why the last download failed. The previous signatures stay in use */
             error?: string;
+        };
+        DnsFind: {
+            /**
+             * @description tunnel is a device that asks for many different names below one domain, as programs do that hide data in
+             *     DNS. random-names is one that asks for many random domains that do not exist, as malware does
+             * @enum {string}
+             */
+            kind: "tunnel" | "random-names";
+            /** @description Address of the device */
+            device: string;
+            /** @description The domain of a tunnel */
+            domain?: string;
+            /** Format: date-time */
+            first: string;
+            /** Format: date-time */
+            last: string;
+            /** @description Most different names within ten minutes */
+            names: number;
+            samples: string[];
+            /**
+             * Format: date-time
+             * @description Nobody gets an answer about the domain until then
+             */
+            stoppedUntil?: string;
         };
         DnsFilterStatus: {
             /** @description Whether the running configuration filters */
@@ -7362,9 +7407,9 @@ export interface components {
             /**
              * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
              *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-             *     connection to a decoy. Empty means attack
+             *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds. Empty means attack
              */
-            reasons?: ("attack" | "threat" | "decoy")[];
+            reasons?: ("attack" | "threat" | "decoy" | "dns")[];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
@@ -7657,8 +7702,26 @@ export interface components {
             groups?: components["schemas"]["DnsGroup"][];
             /** @description Names that get another answer */
             rewrites?: components["schemas"]["DnsRewrite"][];
+            suspicious?: components["schemas"]["DnsSuspicious"];
             /** @description Accept the terms of lists that are only free for non-commercial use. Some categories need it */
             acceptTerms?: boolean;
+        };
+        /** @description Devices that hide data in DNS or try many random names, which no list knows */
+        DnsSuspicious: {
+            /**
+             * @description What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
+             *     everybody. Empty means alert
+             * @default alert
+             * @enum {string}
+             */
+            action: "alert" | "block" | "off";
+            /**
+             * @description Hours that a domain stays stopped after the last such question
+             * @default 24
+             */
+            hours: number;
+            /** @description Domains whose questions are never suspicious */
+            ignore?: string[];
         };
         /** @description Make search engines leave out explicit results */
         SafeSearch: {
@@ -11264,6 +11327,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsFinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsFind"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDnsFind: {
+        parameters: {
+            query: {
+                /** @description Address of the device */
+                device: string;
+                /** @description The domain, if it is about one */
+                domain?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

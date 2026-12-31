@@ -2088,6 +2088,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/dns-finds:
+    get:
+      operationId: getDnsFinds
+      tags: [status]
+      summary: Devices that asked for names in a suspicious way in the last month
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DnsFind' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDnsFind
+      tags: [status]
+      summary: Forget something suspicious
+      description: A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+      parameters:
+        - { name: device, in: query, required: true, schema: { type: string }, description: Address of the device }
+        - { name: domain, in: query, schema: { type: string }, description: 'The domain, if it is about one' }
+      responses:
+        '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
   /status/guests:
     get:
       operationId: getGuests
@@ -3947,6 +3972,25 @@ components:
         signatures: { type: integer }
         updated: { type: string, format: date-time }
         error: { type: string, description: Why the last download failed. The previous signatures stay in use }
+    DnsFind:
+      type: object
+      required: [kind, device, first, last, names, samples]
+      properties:
+        kind:
+          type: string
+          enum: [tunnel, random-names]
+          description: |
+            tunnel is a device that asks for many different names below one domain, as programs do that hide data in
+            DNS. random-names is one that asks for many random domains that do not exist, as malware does
+        device: { type: string, description: Address of the device }
+        domain: { type: string, description: The domain of a tunnel }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        names: { type: integer, description: Most different names within ten minutes }
+        samples:
+          type: array
+          items: { type: string }
+        stoppedUntil: { type: string, format: date-time, description: Nobody gets an answer about the domain until then }
     DnsFilterStatus:
       type: object
       required: [enabled, filtering, screens]
@@ -7022,8 +7066,8 @@ components:
           description: |
             What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
             device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-            connection to a decoy. Empty means attack
-          items: { type: string, enum: [attack, threat, decoy] }
+            connection to a decoy, dns is a tunnel or random names that the DNS filter finds. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy, dns] }
         severity:
           type: string
           enum: [critical, major, minor]
@@ -7369,10 +7413,27 @@ components:
           x-cli-key: name
           description: Names that get another answer
           items: { $ref: '#/components/schemas/DnsRewrite' }
+        suspicious: { $ref: '#/components/schemas/DnsSuspicious' }
         acceptTerms:
           type: boolean
           x-cli-name: accept-terms
           description: Accept the terms of lists that are only free for non-commercial use. Some categories need it
+    DnsSuspicious:
+      type: object
+      description: Devices that hide data in DNS or try many random names, which no list knows
+      properties:
+        action:
+          type: string
+          enum: [alert, block, 'off']
+          default: alert
+          description: |
+            What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
+            everybody. Empty means alert
+        hours: { type: integer, default: 24, description: Hours that a domain stays stopped after the last such question }
+        ignore:
+          type: array
+          description: Domains whose questions are never suspicious
+          items: { type: string }
     SafeSearch:
       type: object
       x-cli-name: safe-search
