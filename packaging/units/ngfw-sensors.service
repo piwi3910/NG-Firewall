@@ -1,0 +1,18 @@
+[Unit]
+Description=NG Firewall drivers for the fans and temperatures of the mainboard
+ConditionVirtualization=no
+ConditionArchitecture=x86-64
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Linux does not load these by itself. Each looks for its chip and gives up if there is none.
+ExecStart=-/usr/sbin/modprobe -q nct6775
+ExecStart=-/usr/sbin/modprobe -q it87
+ExecStart=-/usr/sbin/modprobe -q f71882fg
+CapabilityBoundingSet=CAP_SYS_MODULE
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX

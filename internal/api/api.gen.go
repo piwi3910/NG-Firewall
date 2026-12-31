@@ -200,6 +200,7 @@ const (
 	AlertKindDevice              AlertKind = "device"
 	AlertKindFault               AlertKind = "fault"
 	AlertKindFirewall            AlertKind = "firewall"
+	AlertKindHardware            AlertKind = "hardware"
 	AlertKindLine                AlertKind = "line"
 	AlertKindLink                AlertKind = "link"
 	AlertKindMobile              AlertKind = "mobile"
@@ -244,6 +245,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindFault:
 		return true
 	case AlertKindFirewall:
+		return true
+	case AlertKindHardware:
 		return true
 	case AlertKindLine:
 		return true
@@ -2020,6 +2023,171 @@ func (e GuestDeviceMethod) Valid() bool {
 	case GuestDeviceMethodUser:
 		return true
 	case GuestDeviceMethodVoucher:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareDriveHealth.
+const (
+	HardwareDriveHealthFailing HardwareDriveHealth = "failing"
+	HardwareDriveHealthGood    HardwareDriveHealth = "good"
+	HardwareDriveHealthUnknown HardwareDriveHealth = "unknown"
+	HardwareDriveHealthWarning HardwareDriveHealth = "warning"
+)
+
+// Valid indicates whether the value is a known member of the HardwareDriveHealth enum.
+func (e HardwareDriveHealth) Valid() bool {
+	switch e {
+	case HardwareDriveHealthFailing:
+		return true
+	case HardwareDriveHealthGood:
+		return true
+	case HardwareDriveHealthUnknown:
+		return true
+	case HardwareDriveHealthWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareDriveKind.
+const (
+	HardwareDriveKindFlash HardwareDriveKind = "flash"
+	HardwareDriveKindHdd   HardwareDriveKind = "hdd"
+	HardwareDriveKindNvme  HardwareDriveKind = "nvme"
+	HardwareDriveKindSsd   HardwareDriveKind = "ssd"
+)
+
+// Valid indicates whether the value is a known member of the HardwareDriveKind enum.
+func (e HardwareDriveKind) Valid() bool {
+	switch e {
+	case HardwareDriveKindFlash:
+		return true
+	case HardwareDriveKindHdd:
+		return true
+	case HardwareDriveKindNvme:
+		return true
+	case HardwareDriveKindSsd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareProblemPart.
+const (
+	HardwareProblemPartDrive       HardwareProblemPart = "drive"
+	HardwareProblemPartFan         HardwareProblemPart = "fan"
+	HardwareProblemPartMemory      HardwareProblemPart = "memory"
+	HardwareProblemPartPort        HardwareProblemPart = "port"
+	HardwareProblemPartProcessor   HardwareProblemPart = "processor"
+	HardwareProblemPartTemperature HardwareProblemPart = "temperature"
+)
+
+// Valid indicates whether the value is a known member of the HardwareProblemPart enum.
+func (e HardwareProblemPart) Valid() bool {
+	switch e {
+	case HardwareProblemPartDrive:
+		return true
+	case HardwareProblemPartFan:
+		return true
+	case HardwareProblemPartMemory:
+		return true
+	case HardwareProblemPartPort:
+		return true
+	case HardwareProblemPartProcessor:
+		return true
+	case HardwareProblemPartTemperature:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareReadingUnit.
+const (
+	HardwareReadingUnitVolt HardwareReadingUnit = "volt"
+	HardwareReadingUnitWatt HardwareReadingUnit = "watt"
+)
+
+// Valid indicates whether the value is a known member of the HardwareReadingUnit enum.
+func (e HardwareReadingUnit) Valid() bool {
+	switch e {
+	case HardwareReadingUnitVolt:
+		return true
+	case HardwareReadingUnitWatt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareSeriesKind.
+const (
+	HardwareSeriesKindFan         HardwareSeriesKind = "fan"
+	HardwareSeriesKindFileSystem  HardwareSeriesKind = "file-system"
+	HardwareSeriesKindLost        HardwareSeriesKind = "lost"
+	HardwareSeriesKindMemory      HardwareSeriesKind = "memory"
+	HardwareSeriesKindPackets     HardwareSeriesKind = "packets"
+	HardwareSeriesKindPower       HardwareSeriesKind = "power"
+	HardwareSeriesKindProcessor   HardwareSeriesKind = "processor"
+	HardwareSeriesKindRead        HardwareSeriesKind = "read"
+	HardwareSeriesKindTemperature HardwareSeriesKind = "temperature"
+	HardwareSeriesKindWrite       HardwareSeriesKind = "write"
+)
+
+// Valid indicates whether the value is a known member of the HardwareSeriesKind enum.
+func (e HardwareSeriesKind) Valid() bool {
+	switch e {
+	case HardwareSeriesKindFan:
+		return true
+	case HardwareSeriesKindFileSystem:
+		return true
+	case HardwareSeriesKindLost:
+		return true
+	case HardwareSeriesKindMemory:
+		return true
+	case HardwareSeriesKindPackets:
+		return true
+	case HardwareSeriesKindPower:
+		return true
+	case HardwareSeriesKindProcessor:
+		return true
+	case HardwareSeriesKindRead:
+		return true
+	case HardwareSeriesKindTemperature:
+		return true
+	case HardwareSeriesKindWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HardwareTemperatureOf.
+const (
+	HardwareTemperatureOfBoard     HardwareTemperatureOf = "board"
+	HardwareTemperatureOfDrive     HardwareTemperatureOf = "drive"
+	HardwareTemperatureOfMemory    HardwareTemperatureOf = "memory"
+	HardwareTemperatureOfPort      HardwareTemperatureOf = "port"
+	HardwareTemperatureOfProcessor HardwareTemperatureOf = "processor"
+)
+
+// Valid indicates whether the value is a known member of the HardwareTemperatureOf enum.
+func (e HardwareTemperatureOf) Valid() bool {
+	switch e {
+	case HardwareTemperatureOfBoard:
+		return true
+	case HardwareTemperatureOfDrive:
+		return true
+	case HardwareTemperatureOfMemory:
+		return true
+	case HardwareTemperatureOfPort:
+		return true
+	case HardwareTemperatureOfProcessor:
 		return true
 	default:
 		return false
@@ -4408,7 +4576,8 @@ type AlertEventImportance string
 // AlertKind Link is an interface that goes down or comes back, fault is
 // a configuration that could not be applied, service is a service that stopped, commit is a new
 // configuration, sign-in is repeated failed sign-ins, storage is a disk that
-// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+// fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
+// that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
 // power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
 // threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
 // prevention found in what a device inside sends or could not stop from outside, or a connection
@@ -6731,6 +6900,370 @@ type GuestStatus struct {
 
 	// Error What keeps guests from signing in
 	Error *string `json:"error,omitempty"`
+}
+
+// Hardware defines model for Hardware.
+type Hardware struct {
+	Drives      []HardwareDrive      `json:"drives"`
+	Fans        []HardwareFan        `json:"fans"`
+	FileSystems []HardwareFileSystem `json:"fileSystems"`
+	Machine     HardwareMachine      `json:"machine"`
+
+	// Memory In bytes
+	Memory HardwareMemory `json:"memory"`
+
+	// Ports Ports of network cards
+	Ports []HardwarePort `json:"ports"`
+
+	// Problems What needs attention, the worst first
+	Problems []HardwareProblem `json:"problems"`
+
+	// Processes Programs that use the most, those with the same name together
+	Processes []HardwareProcess `json:"processes"`
+	Processor HardwareProcessor `json:"processor"`
+
+	// Readings Voltages and power
+	Readings     []HardwareReading     `json:"readings"`
+	Temperatures []HardwareTemperature `json:"temperatures"`
+
+	// Time When this was measured
+	Time time.Time `json:"time"`
+}
+
+// HardwareDrive defines model for HardwareDrive.
+type HardwareDrive struct {
+	// BusyPercent Part of the time in which it had work
+	BusyPercent *float64 `json:"busyPercent,omitempty"`
+	Celsius     *float64 `json:"celsius,omitempty"`
+
+	// Checked When the drive was asked
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// Errors Places that could not be read or were replaced
+	Errors   *int64  `json:"errors,omitempty"`
+	Firmware *string `json:"firmware,omitempty"`
+
+	// Health What the drive reports about itself. Unknown when it reports nothing
+	Health HardwareDriveHealth `json:"health"`
+
+	// Hours How long it was on
+	Hours *int64 `json:"hours,omitempty"`
+
+	// Kind Flash is an SD card or eMMC
+	Kind  HardwareDriveKind `json:"kind"`
+	Model *string           `json:"model,omitempty"`
+
+	// Name Such as nvme0n1
+	Name               string   `json:"name"`
+	ReadBytesPerSecond *float64 `json:"readBytesPerSecond,omitempty"`
+
+	// Reasons Why the health is not good
+	Reasons []string `json:"reasons"`
+	Serial  *string  `json:"serial,omitempty"`
+
+	// Size Bytes
+	Size int64 `json:"size"`
+
+	// SparePercent Spare space that is left
+	SparePercent *int `json:"sparePercent,omitempty"`
+
+	// Starts How often it was switched on
+	Starts *int64 `json:"starts,omitempty"`
+
+	// WearPercent How much of its planned life is used. It can be more than 100
+	WearPercent         *int     `json:"wearPercent,omitempty"`
+	WriteBytesPerSecond *float64 `json:"writeBytesPerSecond,omitempty"`
+
+	// WrittenBytes Written in its whole life
+	WrittenBytes *int64 `json:"writtenBytes,omitempty"`
+}
+
+// HardwareDriveHealth What the drive reports about itself. Unknown when it reports nothing
+type HardwareDriveHealth string
+
+// HardwareDriveKind Flash is an SD card or eMMC
+type HardwareDriveKind string
+
+// HardwareFan defines model for HardwareFan.
+type HardwareFan struct {
+	Name string `json:"name"`
+
+	// Rpm Turns per minute
+	Rpm int `json:"rpm"`
+
+	// Stopped It turned before and does not now
+	Stopped bool `json:"stopped"`
+}
+
+// HardwareFileSystem defines model for HardwareFileSystem.
+type HardwareFileSystem struct {
+	Device string `json:"device"`
+	Path   string `json:"path"`
+
+	// Size Bytes that can be used
+	Size int64 `json:"size"`
+
+	// Type Such as ext4
+	Type string `json:"type"`
+
+	// Used Bytes
+	Used int64 `json:"used"`
+}
+
+// HardwareHistory defines model for HardwareHistory.
+type HardwareHistory struct {
+	// From Time of the first value
+	From   time.Time        `json:"from"`
+	Series []HardwareSeries `json:"series"`
+
+	// StepSeconds Time from one value to the next
+	StepSeconds int `json:"stepSeconds"`
+}
+
+// HardwareMachine defines model for HardwareMachine.
+type HardwareMachine struct {
+	// Board Mainboard
+	Board *string `json:"board,omitempty"`
+
+	// Firmware Version of the BIOS or UEFI
+	Firmware     *string `json:"firmware,omitempty"`
+	FirmwareDate *string `json:"firmwareDate,omitempty"`
+
+	// Kernel Version of Linux
+	Kernel  string  `json:"kernel"`
+	Product *string `json:"product,omitempty"`
+
+	// SecureBoot Left out on machines without UEFI
+	SecureBoot *bool   `json:"secureBoot,omitempty"`
+	Serial     *string `json:"serial,omitempty"`
+	Vendor     *string `json:"vendor,omitempty"`
+
+	// Virtual This is a virtual machine
+	Virtual bool `json:"virtual"`
+}
+
+// HardwareMemory In bytes
+type HardwareMemory struct {
+	// Cache Copies of files. Programs get this memory when they need it
+	Cache int64 `json:"cache"`
+
+	// Corrected Errors that ECC memory corrected since the start. Left out without ECC
+	Corrected *int64                 `json:"corrected,omitempty"`
+	Free      int64                  `json:"free"`
+	Modules   []HardwareMemoryModule `json:"modules"`
+	SwapTotal int64                  `json:"swapTotal"`
+	SwapUsed  int64                  `json:"swapUsed"`
+	Total     int64                  `json:"total"`
+
+	// Uncorrected Errors that ECC memory found but could not correct
+	Uncorrected *int64 `json:"uncorrected,omitempty"`
+
+	// Used What programs and Linux need
+	Used int64 `json:"used"`
+}
+
+// HardwareMemoryModule defines model for HardwareMemoryModule.
+type HardwareMemoryModule struct {
+	// Megatransfers Speed in millions of transfers per second
+	Megatransfers *int `json:"megatransfers,omitempty"`
+
+	// Part Part number
+	Part *string `json:"part,omitempty"`
+
+	// Size Bytes
+	Size int64  `json:"size"`
+	Slot string `json:"slot"`
+
+	// Type Such as DDR5
+	Type   *string `json:"type,omitempty"`
+	Vendor *string `json:"vendor,omitempty"`
+}
+
+// HardwarePort defines model for HardwarePort.
+type HardwarePort struct {
+	// Damaged Packets with errors since the start, received or sent
+	Damaged int64   `json:"damaged"`
+	Driver  *string `json:"driver,omitempty"`
+
+	// Dropped Packets that Linux did not want, such as unknown protocols, or had no room for
+	Dropped  int64   `json:"dropped"`
+	Firmware *string `json:"firmware,omitempty"`
+
+	// HalfDuplex It cannot send and receive at the same time, which is nearly always a fault
+	HalfDuplex *bool `json:"halfDuplex,omitempty"`
+
+	// LinkLosses How often the link went down since the start
+	LinkLosses int64   `json:"linkLosses"`
+	Mac        *string `json:"mac,omitempty"`
+
+	// Megabits Speed of the link in Mbit/s
+	Megabits *int `json:"megabits,omitempty"`
+
+	// Missed Packets that the card lost because the firewall did not take them in time
+	Missed int64   `json:"missed"`
+	Model  *string `json:"model,omitempty"`
+
+	// Module SFP or QSFP module in the port
+	Module *HardwarePortModule `json:"module,omitempty"`
+	Name   string              `json:"name"`
+
+	// Queues Receive queues. Several spread the packets over the processor
+	Queues                  int      `json:"queues"`
+	ReceiveBitsPerSecond    *float64 `json:"receiveBitsPerSecond,omitempty"`
+	ReceivePacketsPerSecond *float64 `json:"receivePacketsPerSecond,omitempty"`
+
+	// Received Packets since the start
+	Received             int64    `json:"received"`
+	SendBitsPerSecond    *float64 `json:"sendBitsPerSecond,omitempty"`
+	SendPacketsPerSecond *float64 `json:"sendPacketsPerSecond,omitempty"`
+
+	// Sent Packets since the start
+	Sent int64 `json:"sent"`
+
+	// Slot Connection to the mainboard now, such as 8.0 GT/s x4
+	Slot *string `json:"slot,omitempty"`
+
+	// SlotMax The fastest one that the card can have
+	SlotMax *string `json:"slotMax,omitempty"`
+	Up      bool    `json:"up"`
+	Vendor  *string `json:"vendor,omitempty"`
+}
+
+// HardwarePortModule SFP or QSFP module in the port
+type HardwarePortModule struct {
+	Celsius *float64 `json:"celsius,omitempty"`
+	Part    *string  `json:"part,omitempty"`
+
+	// ReceiveDbm Light that arrives. The weakest one if there are several
+	ReceiveDbm *float64 `json:"receiveDbm,omitempty"`
+
+	// ReceiveLowDbm Below this the module warns
+	ReceiveLowDbm *float64 `json:"receiveLowDbm,omitempty"`
+
+	// SendDbm Light that is sent
+	SendDbm *float64 `json:"sendDbm,omitempty"`
+	Serial  *string  `json:"serial,omitempty"`
+	Vendor  *string  `json:"vendor,omitempty"`
+	Volts   *float64 `json:"volts,omitempty"`
+}
+
+// HardwareProblem defines model for HardwareProblem.
+type HardwareProblem struct {
+	// Name Which one, such as nvme0n1
+	Name string              `json:"name"`
+	Part HardwareProblemPart `json:"part"`
+
+	// Severe It can stop the firewall or lose data
+	Severe bool `json:"severe"`
+
+	// Text What is wrong and what to do
+	Text string `json:"text"`
+}
+
+// HardwareProblemPart defines model for HardwareProblem.Part.
+type HardwareProblemPart string
+
+// HardwareProcess defines model for HardwareProcess.
+type HardwareProcess struct {
+	Count int `json:"count"`
+
+	// Memory Bytes. Memory that programs share counts for each
+	Memory int64  `json:"memory"`
+	Name   string `json:"name"`
+
+	// Percent Part of all processor threads
+	Percent *float64 `json:"percent,omitempty"`
+}
+
+// HardwareProcessor defines model for HardwareProcessor.
+type HardwareProcessor struct {
+	Cores *int `json:"cores,omitempty"`
+
+	// Dropped Packets that were lost since the start because the processor was too busy
+	Dropped int64 `json:"dropped"`
+
+	// Load Average number of programs that want to run, over 1, 5 and 15 minutes
+	Load         []float64 `json:"load"`
+	MaxMegahertz *int      `json:"maxMegahertz,omitempty"`
+
+	// Megahertz Average clock of all threads
+	Megahertz *int    `json:"megahertz,omitempty"`
+	Model     *string `json:"model,omitempty"`
+
+	// Network Percent for handling packets, and other interrupts
+	Network *float64 `json:"network,omitempty"`
+
+	// Percent How busy all threads together are
+	Percent *float64 `json:"percent,omitempty"`
+
+	// Programs Percent for programs
+	Programs *float64 `json:"programs,omitempty"`
+	Sockets  *int     `json:"sockets,omitempty"`
+
+	// System Percent for Linux without network
+	System  *float64         `json:"system,omitempty"`
+	Threads []HardwareThread `json:"threads"`
+
+	// Throttled How often the processor slowed down because of heat since the start
+	Throttled *int64 `json:"throttled,omitempty"`
+
+	// Waiting Percent that waited for a drive. This time is free for others
+	Waiting *float64 `json:"waiting,omitempty"`
+}
+
+// HardwareReading defines model for HardwareReading.
+type HardwareReading struct {
+	Name  string              `json:"name"`
+	Unit  HardwareReadingUnit `json:"unit"`
+	Value float64             `json:"value"`
+}
+
+// HardwareReadingUnit defines model for HardwareReading.Unit.
+type HardwareReadingUnit string
+
+// HardwareSeries defines model for HardwareSeries.
+type HardwareSeries struct {
+	// Kind Processor is percent, with the names all, network and waiting. Memory and file-system are percent
+	// in use, temperature is degrees Celsius, fan is turns per minute, power is watts, read and write are
+	// bytes per second of a drive, packets is packets per second of a port in both directions, and lost is
+	// damaged and missed packets per second
+	Kind HardwareSeriesKind `json:"kind"`
+	Name string             `json:"name"`
+
+	// Values One for each step. It is -1 where nothing was measured
+	Values Values `json:"values"`
+}
+
+// HardwareSeriesKind Processor is percent, with the names all, network and waiting. Memory and file-system are percent
+// in use, temperature is degrees Celsius, fan is turns per minute, power is watts, read and write are
+// bytes per second of a drive, packets is packets per second of a port in both directions, and lost is
+// damaged and missed packets per second
+type HardwareSeriesKind string
+
+// HardwareTemperature defines model for HardwareTemperature.
+type HardwareTemperature struct {
+	Celsius float64 `json:"celsius"`
+	Hot     bool    `json:"hot"`
+
+	// Limit From here on it is too hot
+	Limit *float64 `json:"limit,omitempty"`
+	Name  string   `json:"name"`
+
+	// Of Part of the machine
+	Of HardwareTemperatureOf `json:"of"`
+}
+
+// HardwareTemperatureOf Part of the machine
+type HardwareTemperatureOf string
+
+// HardwareThread defines model for HardwareThread.
+type HardwareThread struct {
+	Megahertz *int `json:"megahertz,omitempty"`
+
+	// Network Part of percent that handles packets, and other interrupts
+	Network *float64 `json:"network,omitempty"`
+	Number  int      `json:"number"`
+	Percent *float64 `json:"percent,omitempty"`
 }
 
 // HistoryRange defines model for HistoryRange.
@@ -10710,6 +11243,12 @@ type GetDeviceFlowsParams struct {
 	Device string `form:"device" json:"device"`
 }
 
+// GetHardwareHistoryParams defines parameters for GetHardwareHistory.
+type GetHardwareHistoryParams struct {
+	// Range How far back, an hour unless you say otherwise
+	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
 // GetMeasurementsParams defines parameters for GetMeasurements.
 type GetMeasurementsParams struct {
 	// Range How far back, an hour unless you say otherwise
@@ -11925,6 +12464,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 	DeleteVoucher(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
+	//
+	// Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
+	// asks and 10 seconds otherwise. What the machine cannot measure is left out.
+	//
+	// Corresponds with GET /status/hardware (the `GetHardware` operationId).
+	GetHardware(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHardwareHistory Measurements of the hardware over time, for graphs
+	//
+	// In the same steps as the measurements of the overview.
+	//
+	// Corresponds with GET /status/hardware/history (the `GetHardwareHistory` operationId).
+	GetHardwareHistory(ctx context.Context, params *GetHardwareHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMeasurements Measurements over time, for graphs
 	//
@@ -14660,6 +15214,41 @@ func (c *Client) CreateVouchers(ctx context.Context, body CreateVouchersJSONRequ
 // Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 func (c *Client) DeleteVoucher(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteVoucherRequest(c.Server, code)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
+//
+// Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
+// asks and 10 seconds otherwise. What the machine cannot measure is left out.
+//
+// Corresponds with GET /status/hardware (the `GetHardware` operationId).
+func (c *Client) GetHardware(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHardwareRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHardwareHistory Measurements of the hardware over time, for graphs
+//
+// In the same steps as the measurements of the overview.
+//
+// Corresponds with GET /status/hardware/history (the `GetHardwareHistory` operationId).
+func (c *Client) GetHardwareHistory(ctx context.Context, params *GetHardwareHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHardwareHistoryRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -19692,6 +20281,87 @@ func NewDeleteVoucherRequest(server string, code string) (*http.Request, error) 
 	return req, nil
 }
 
+// NewGetHardwareRequest constructs an http.Request for the GetHardware method
+func NewGetHardwareRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/hardware"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetHardwareHistoryRequest constructs an http.Request for the GetHardwareHistory method
+func NewGetHardwareHistoryRequest(server string, params *GetHardwareHistoryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/hardware/history"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetMeasurementsRequest constructs an http.Request for the GetMeasurements method
 func NewGetMeasurementsRequest(server string, params *GetMeasurementsParams) (*http.Request, error) {
 	var err error
@@ -22805,6 +23475,25 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 	DeleteVoucherWithResponse(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*DeleteVoucherResponse, error)
+
+	// GetHardwareWithResponse The machine itself, with processor, memory, sensors, drives and network cards
+	//
+	// Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
+	// asks and 10 seconds otherwise. What the machine cannot measure is left out.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/hardware (the `GetHardware` operationId).
+	GetHardwareWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareResponse, error)
+
+	// GetHardwareHistoryWithResponse Measurements of the hardware over time, for graphs
+	//
+	// In the same steps as the measurements of the overview.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/hardware/history (the `GetHardwareHistory` operationId).
+	GetHardwareHistoryWithResponse(ctx context.Context, params *GetHardwareHistoryParams, reqEditors ...RequestEditorFn) (*GetHardwareHistoryResponse, error)
 
 	// GetMeasurementsWithResponse Measurements over time, for graphs
 	//
@@ -28106,6 +28795,102 @@ func (r DeleteVoucherResponse) ContentType() string {
 	return ""
 }
 
+type GetHardwareResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Hardware
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHardwareResponse) GetJSON200() *Hardware {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetHardwareResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHardwareResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHardwareResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHardwareResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHardwareResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetHardwareHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *HardwareHistory
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHardwareHistoryResponse) GetJSON200() *HardwareHistory {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetHardwareHistoryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHardwareHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHardwareHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHardwareHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHardwareHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMeasurementsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32595,6 +33380,37 @@ func (c *ClientWithResponses) DeleteVoucherWithResponse(ctx context.Context, cod
 	return ParseDeleteVoucherResponse(rsp)
 }
 
+// GetHardwareWithResponse The machine itself, with processor, memory, sensors, drives and network cards
+//
+// Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
+// asks and 10 seconds otherwise. What the machine cannot measure is left out.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/hardware (the `GetHardware` operationId).
+func (c *ClientWithResponses) GetHardwareWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHardwareResponse, error) {
+	rsp, err := c.GetHardware(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHardwareResponse(rsp)
+}
+
+// GetHardwareHistoryWithResponse Measurements of the hardware over time, for graphs
+//
+// In the same steps as the measurements of the overview.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/hardware/history (the `GetHardwareHistory` operationId).
+func (c *ClientWithResponses) GetHardwareHistoryWithResponse(ctx context.Context, params *GetHardwareHistoryParams, reqEditors ...RequestEditorFn) (*GetHardwareHistoryResponse, error) {
+	rsp, err := c.GetHardwareHistory(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHardwareHistoryResponse(rsp)
+}
+
 // GetMeasurementsWithResponse Measurements over time, for graphs
 //
 // The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
@@ -36892,6 +37708,72 @@ func ParseDeleteVoucherResponse(rsp *http.Response) (*DeleteVoucherResponse, err
 	return response, nil
 }
 
+// ParseGetHardwareResponse parses an HTTP response from a GetHardwareWithResponse call
+func ParseGetHardwareResponse(rsp *http.Response) (*GetHardwareResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHardwareResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Hardware
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetHardwareHistoryResponse parses an HTTP response from a GetHardwareHistoryWithResponse call
+func ParseGetHardwareHistoryResponse(rsp *http.Response) (*GetHardwareHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHardwareHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HardwareHistory
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetMeasurementsResponse parses an HTTP response from a GetMeasurementsWithResponse call
 func ParseGetMeasurementsResponse(rsp *http.Response) (*GetMeasurementsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39019,6 +39901,12 @@ type ServerInterface interface {
 	// DeleteVoucher Withdraw a voucher
 	// (DELETE /status/guests/vouchers/{code})
 	DeleteVoucher(w http.ResponseWriter, r *http.Request, code string)
+	// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
+	// (GET /status/hardware)
+	GetHardware(w http.ResponseWriter, r *http.Request)
+	// GetHardwareHistory Measurements of the hardware over time, for graphs
+	// (GET /status/hardware/history)
+	GetHardwareHistory(w http.ResponseWriter, r *http.Request, params GetHardwareHistoryParams)
 	// GetMeasurements Measurements over time, for graphs
 	// (GET /status/history)
 	GetMeasurements(w http.ResponseWriter, r *http.Request, params GetMeasurementsParams)
@@ -41382,6 +42270,53 @@ func (siw *ServerInterfaceWrapper) DeleteVoucher(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetHardware operation middleware
+func (siw *ServerInterfaceWrapper) GetHardware(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHardware(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHardwareHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetHardwareHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetHardwareHistoryParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHardwareHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMeasurements operation middleware
 func (siw *ServerInterfaceWrapper) GetMeasurements(w http.ResponseWriter, r *http.Request) {
 
@@ -42649,6 +43584,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware", wrapper.GetHardware)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware/history", wrapper.GetHardwareHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/traffic", wrapper.GetTrafficReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/advice", wrapper.GetReportAdvice)
@@ -46593,6 +47530,83 @@ func (response DeleteVoucherdefaultJSONResponse) VisitDeleteVoucherResponse(w ht
 	return err
 }
 
+type GetHardwareRequestObject struct {
+}
+
+type GetHardwareResponseObject interface {
+	VisitGetHardwareResponse(w http.ResponseWriter) error
+}
+
+type GetHardware200JSONResponse Hardware
+
+func (response GetHardware200JSONResponse) VisitGetHardwareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHardwaredefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetHardwaredefaultJSONResponse) VisitGetHardwareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHardwareHistoryRequestObject struct {
+	Params GetHardwareHistoryParams
+}
+
+type GetHardwareHistoryResponseObject interface {
+	VisitGetHardwareHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetHardwareHistory200JSONResponse HardwareHistory
+
+func (response GetHardwareHistory200JSONResponse) VisitGetHardwareHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHardwareHistorydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetHardwareHistorydefaultJSONResponse) VisitGetHardwareHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeasurementsRequestObject struct {
 	Params GetMeasurementsParams
 }
@@ -49047,6 +50061,12 @@ type StrictServerInterface interface {
 	// DeleteVoucher Withdraw a voucher
 	// (DELETE /status/guests/vouchers/{code})
 	DeleteVoucher(ctx context.Context, request DeleteVoucherRequestObject) (DeleteVoucherResponseObject, error)
+	// GetHardware The machine itself, with processor, memory, sensors, drives and network cards
+	// (GET /status/hardware)
+	GetHardware(ctx context.Context, request GetHardwareRequestObject) (GetHardwareResponseObject, error)
+	// GetHardwareHistory Measurements of the hardware over time, for graphs
+	// (GET /status/hardware/history)
+	GetHardwareHistory(ctx context.Context, request GetHardwareHistoryRequestObject) (GetHardwareHistoryResponseObject, error)
 	// GetMeasurements Measurements over time, for graphs
 	// (GET /status/history)
 	GetMeasurements(ctx context.Context, request GetMeasurementsRequestObject) (GetMeasurementsResponseObject, error)
@@ -51961,6 +52981,56 @@ func (sh *strictHandler) DeleteVoucher(w http.ResponseWriter, r *http.Request, c
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteVoucherResponseObject); ok {
 		if err := validResponse.VisitDeleteVoucherResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHardware operation middleware
+func (sh *strictHandler) GetHardware(w http.ResponseWriter, r *http.Request) {
+	var request GetHardwareRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHardware(ctx, request.(GetHardwareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHardware")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHardwareResponseObject); ok {
+		if err := validResponse.VisitGetHardwareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHardwareHistory operation middleware
+func (sh *strictHandler) GetHardwareHistory(w http.ResponseWriter, r *http.Request, params GetHardwareHistoryParams) {
+	var request GetHardwareHistoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHardwareHistory(ctx, request.(GetHardwareHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHardwareHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHardwareHistoryResponseObject); ok {
+		if err := validResponse.VisitGetHardwareHistoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

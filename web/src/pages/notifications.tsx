@@ -31,6 +31,7 @@ const kinds: Option[] = Object.entries({
   module: "an optional feature stopped",
   container: "one of your containers stopped",
   storage: "a disk fills up or a drive fails",
+  hardware: "heat, a fan, a drive, memory or a network card needs attention",
   power: "a power cut, and other news of the battery backup",
   time: "the clock has no source, or a receiver fails",
   certificate: "a certificate was received or could not be",
