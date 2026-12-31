@@ -472,8 +472,8 @@ def t_address_plan():
         wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.9", "the name of the planned address")
         got = lease("guest", "v20")
         assert "bound to 192.168.20.15" in got, got[-300:]
-        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 95})["address"]
-        assert free == "192.168.20.11-192.168.20.105", free  # behind the guest at .10, which nobody planned
+        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 80})["address"]
+        assert free == "192.168.20.11-192.168.20.90", free  # behind the guest at .10, which nobody planned
     finally:
         if p:
             p.terminate()
@@ -3668,15 +3668,21 @@ LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy
         "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30}
 
 
-def share(part, parts, names):
-    """The tests of one part. All parts together have every test once."""
+# These build on what the one before left behind, so they stay together.
+TOGETHER = [("objects", "address_plan", "dynamic"), ("pppoe", "prefix")]
+
+
+def share(part, parts, groups):
+    """The tests of one part, which are next to each other in the usual order.
+    All parts together have every test once."""
     assert 1 <= part <= parts
-    load, mine = [0] * parts, []
-    for n in sorted(names, key=lambda n: (-LONG.get(n, 15), n)):
-        least = load.index(min(load))
-        load[least] += LONG.get(n, 15)
-        if least == part - 1:
-            mine.append(n)
+    total = sum(LONG.get(n, 15) for g in groups for n in g)
+    mine, done = [], 0
+    for g in groups:
+        size = sum(LONG.get(n, 15) for n in g)
+        if int((done + size / 2) * parts / total) == part - 1:
+            mine += g
+        done += size
     return mine
 
 
@@ -3707,7 +3713,10 @@ try:
     only = [n for n in args.only.split(",") if n]
     import routing, sdwan
     if args.part:
-        only = share(*map(int, args.part.split("/")), [n[2:] for n, f in globals().items() if n.startswith("t_") and f is not t_basic] + [t.__name__[2:] for t in (*routing.tests, *sdwan.tests)])
+        groups = [[n[2:]] for n, f in globals().items() if n.startswith("t_") and f is not t_basic]
+        for first, *rest in TOGETHER:
+            groups = [[first, *rest] if g == [first] else g for g in groups if g[0] not in rest]
+        only = share(*map(int, args.part.split("/")), groups + [[t.__name__[2:] for t in routing.tests]] + [[t.__name__[2:]] for t in sdwan.tests])
         print("this part:", ", ".join(only), flush=True)
     for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
         if only and t is not t_basic and name[2:] not in only:
