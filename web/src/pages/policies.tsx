@@ -6,17 +6,25 @@ import { type Config, client, samePath, take, useDraft, useEdit, useRename, useR
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
-import { ipsField, keywordField, openAt, PolicyDialog, prefer, senderFields, wayOutFields } from "../policy";
+import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, senderFields, wayOutFields } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { making } from "../making";
 import { logPage, word } from "../search";
-import { Button, Cell, Check, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { Button, Cell, Check, Choice, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { useSecurityCheck } from "./securitycheck";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 
 type Policy = Config["policies"][number];
 type Standard = NonNullable<Config["standards"]>[number];
 
 const list = (v: unknown) => (v as string[] | undefined) ?? [];
+
+/** How long ago a policy was used, in the largest unit that fits. */
+const ago = (iso: string) => {
+  const minutes = (Date.now() - Date.parse(iso)) / 60_000;
+  const [n, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [minutes / 60, "hour"] : [minutes / 1440, "day"];
+  return minutes < 1 ? "used just now" : `last ${new Intl.RelativeTimeFormat("en").format(-Math.floor(n as number), unit as "day")}`;
+};
 
 /** What the link to the settings of something takes along, for the way back. */
 const from = (p: Item) => ({ back: { to: openAt("/policies", "policies", p.name), label: `Policy ${String(p.name)}` } });
@@ -57,6 +65,8 @@ const Chip = ({ to, state, tone, title, children }: { to: string; state?: unknow
 );
 
 const senderWords = (s: NonNullable<Policy["sender"]>) => (s.use === "keep" ? "sender unchanged" : s.use === "address" ? `sender ${s.address ?? "?"}` : "sender: address of the way out");
+const guardWords = (g: NonNullable<Policy["guard"]>) =>
+  `each sender: ${[g.newPerMinute && `${g.newPerMinute} new a minute`, g.open && `${g.open} open`, g.scans && `${g.scans} targets a minute`].filter(Boolean).join(", ")}${g.then === "block" ? `, or blocked for ${g.minutes ?? 10} min` : ""}`;
 const wayWords = (w: NonNullable<Policy["wayOut"]>) =>
   w.normal ? "way out: routing table" : `way out: ${[w.lines?.join(", ") || w.interface || w.gateway || "any line", w.site && `through ${w.site}`, w.prefer && w.prefer !== "order" && prefer[w.prefer], w.quality].filter(Boolean).join(", ")}${w.strict ? ", or drop" : ""}`;
 
@@ -110,8 +120,20 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           {config.decryption?.enabled ? `ssl: ${{ check: "certificates", open: "opened", "own-servers": "own servers" }[p.tls]}` : "ssl inspection turned off"}
         </Chip>
       )}
+      {p.ai && (
+        <Chip to="/ai" state={state} tone={config.aiGateway?.enabled && config.decryption?.enabled ? "good" : "warn"}>
+          {!config.aiGateway?.enabled ? "ai gateway turned off" : p.ai === "gateway-only" ? "ai: only the gateway" : "ai: gateway"}
+        </Chip>
+      )}
+      {p.companyAccounts && (
+        <Chip to="/company-accounts" state={state} tone={config.decryption?.enabled ? "good" : "warn"}>
+          only company accounts
+        </Chip>
+      )}
+      {p.bandwidth && <Chip to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>bandwidth {p.bandwidth}</Chip>}
       {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag>{wayWords(p.wayOut)}</Tag>)}
       {p.sender && <Tag>{senderWords(p.sender)}</Tag>}
+      {p.guard && (p.guard.then === "block" ? <Chip to="/blocked" state={state} tone="good" title="Show who is blocked">{guardWords(p.guard)}</Chip> : <Tag>{guardWords(p.guard)}</Tag>)}
       {(p.during ?? []).map((t) => (
         <Chip key={t} to={openAt("/time-ranges", "timeRanges", t)} state={state}>
           only {t}
@@ -127,7 +149,7 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
 const acts = { allow: { tone: "good", label: "allow" }, deny: { tone: "bad", label: "deny" }, reject: { tone: "bad", label: "reject" }, continue: { tone: "plain", label: "log only" }, apply: { tone: "plain", label: "rule set" } } as const;
 const Act = ({ p }: { p: Policy }) => {
   const { tone, label } = acts[p.action];
-  return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut) ? "goes on" : label}</Tag>;
+  return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut || p.bandwidth || p.guard) ? "goes on" : label}</Tag>;
 };
 
 /** The columns that rows of policies share, after the name. */
@@ -139,6 +161,7 @@ export function PolicyCells({ p, config, servers }: { p: Policy; config: Config;
         <Objects of={p.sources} config={config} policy={i} />
         {!!p.users?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">by <Words of={p.users} /></span>}
         {!!p.tags?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">tag <Words of={p.tags} /></span>}
+        {!!p.dscp?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">priority mark <Words of={p.dscp} /></span>}
       </Cell>
       <Cell>
         {p.sendTo?.hostNames?.length ? <Words of={p.sendTo.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">this firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
@@ -162,7 +185,7 @@ const kinds = {
   servers: (p: Policy) => !!p.sendTo,
   addresses: (p: Policy) => !!p.sender || !!p.sendTo,
   way: (p: Policy) => !!p.wayOut,
-  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter),
+  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.signIn?.enabled || p.tls || p.webFilter || p.ai || p.companyAccounts),
 };
 
 export const standardFields: Field[] = [
@@ -172,6 +195,7 @@ export const standardFields: Field[] = [
   { key: "to", label: "To zone", type: "choice", options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }], "zones") },
   ...senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: "The sender itself, unchanged" } : f)).map((f) => ({ ...f, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
   { ...ipsField, label: "Attacks in this traffic", none: "Do not look for them", show: (i) => i.to !== "firewall" },
+  { key: "bandwidth", label: "Bandwidth", type: "choice", none: "Not limited", options: bandwidths, help: "For policies without a bandwidth of their own", show: (i) => i.to !== "firewall" },
   ...wayOutFields.map((f) => ({ ...f, more: true, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
   { key: "quiet", label: "Do not log what is blocked by default", type: "check", more: true },
   { ...keywordField, help: "For what is blocked by default", more: true },
@@ -187,6 +211,7 @@ export function Policies() {
   const { operate } = useRights();
   const global = useGlobal();
   const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000, enabled: onFirewall });
+  const advice = useSecurityCheck(true);
   const published = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
   const [open, setOpen] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [standard, setStandard] = useState<Item | null>(null);
@@ -250,6 +275,8 @@ export function Policies() {
       if (i >= 0) c.policies[i] = p;
       // One for any zone stands above the groups on this page, so it also has to come first.
       else if (!p.from || (!p.to && !p.sendTo)) c.policies.splice(c.policies.findIndex((x) => x.from && (x.to || x.sendTo)) >>> 0, 0, p);
+      // One that decides nothing would never be asked below one that allows everything.
+      else if (p.action === "continue") c.policies.splice(c.policies.findIndex((x) => x.action !== "continue" && x.from === p.from && x.to === p.to) >>> 0, 0, p);
       else c.policies.push(p);
     });
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: "policies", from: old, to: String(item.name) });
@@ -273,7 +300,23 @@ export function Policies() {
       c.standards = all.filter((x) => !(x.quiet === false && Object.keys(x).every((k) => ["name", "from", "to", "quiet"].includes(k)) && !all.some((y) => y !== x && !y.from && y.to === x.to && y.quiet)));
       if (c.standards.length === 0) delete c.standards;
     });
-  const count = (name: string) => hits.data?.find((h) => h.name === name)?.matches.toLocaleString() ?? "";
+  const uses = (name: string) => {
+    const h = hits.data?.find((h) => h.name === name);
+    const hint = advice.data?.findings.find((f) => f.kind === "policy" && !f.accepted && f.path?.[1] === name.split(".")[0] && f.path?.[0] === "policies");
+    return (
+      <>
+        {h && (
+          <p title={`${h.matches.toLocaleString()} new connections since the last commit${h.since ? `, ${(h.total ?? 0).toLocaleString()} since ${when(h.since)}` : ""}`}>{(h.total ?? h.matches).toLocaleString()}</p>
+        )}
+        {h?.since && <p className="text-xs whitespace-nowrap text-soft">{h.last ? ago(h.last) : "never used"}</p>}
+        {hint && (
+          <Link className="text-xs whitespace-nowrap text-link" to="/security-check" title={hint.title}>
+            Advice
+          </Link>
+        )}
+      </>
+    );
+  };
   const serversOf = (name: string) => {
     const s = published.data?.find((x) => x.name === name)?.servers;
     return s?.length ? { up: s.filter((x) => x.state === "up" || x.state === "unchecked").length, all: s.length } : undefined;
@@ -484,7 +527,7 @@ export function Policies() {
                           ) : (
                             <PolicyCells p={p} config={config} servers={serversOf(p.name)} />
                           )}
-                          {onFirewall && <Cell className="tabular-nums">{p.action === "apply" ? "" : count(p.name)}</Cell>}
+                          {onFirewall && <Cell className="tabular-nums">{p.action === "apply" ? "" : uses(p.name)}</Cell>}
                           <Cell className="w-0 py-1">
                             <div className={operate && !central ? "flex justify-end" : "hidden"}>
                               <IconButton label={`Edit ${p.name}`} onClick={() => setOpen({ item: p as unknown as Item, isNew: false })}>
@@ -505,7 +548,7 @@ export function Policies() {
                                 </span>
                               </Cell>
                               <PolicyCells p={{ ...r, from: p.from, to: p.to }} config={config} servers={serversOf(`${p.name}.${r.name}`)} />
-                              {onFirewall && <Cell className="tabular-nums">{count(`${p.name}.${r.name}`)}</Cell>}
+                              {onFirewall && <Cell className="tabular-nums">{uses(`${p.name}.${r.name}`)}</Cell>}
                               <Cell />
                             </tr>
                           ))}
@@ -546,6 +589,7 @@ export function Policies() {
           { head: "Sender", cell: (i) => (i.sender ? senderWords(i.sender as NonNullable<Policy["sender"]>) : <span className="text-soft">unchanged</span>) },
           { head: "Way out", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">routing table</span>) },
           { head: "Intrusions", cell: (i) => (i.ips ? String(i.ips) : <span className="text-soft">not inspected</span>) },
+          { head: "Bandwidth", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">not limited</span>) },
           { head: "Default block", cell: (i) => (i.quiet ? "not logged" : i.logKeyword ? `logged: ${String(i.logKeyword)}` : <span className="text-soft">logged</span>) },
         ]}
         fields={standardFields}

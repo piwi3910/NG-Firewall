@@ -70,6 +70,7 @@ if [ -f build/update.key ]; then
 	go run ./cmd/ngfw-update public build/update.key >"$root/usr/share/ngfw/update-keys/release.pub"
 	chmod 644 "$root/usr/share/ngfw/update-keys/release.pub"
 fi
+install -Dm755 packaging/files/ppp-ipv6-up "$root/etc/ppp/ipv6-up.d/ngfw"
 install -Dm755 packaging/files/cloudflared-net "$root/usr/lib/ngfw/cloudflared-net"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
 install -Dm644 packaging/files/sysctl-hardening.conf "$root/usr/lib/sysctl.d/61-ngfw-hardening.conf"
@@ -115,6 +116,11 @@ if [ "$1" = configure ]; then
 	if [ "$(cat /etc/resolv.conf 2>/dev/null)" = "nameserver 127.0.0.1" ]; then
 		printf 'nameserver 127.0.0.2\nnameserver 127.0.0.1\n' >/etc/resolv.conf
 	fi
+fi
+# This version may keep something on the data partition that earlier ones did not have.
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+	# As a unit, because an update sees mounts of its own, which end with it.
+	systemd-run --quiet --wait --collect --unit=ngfw-volumes /usr/lib/ngfw/ngfw-update volumes || true
 fi
 # A live update starts what changed again itself, once everything is there.
 if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$NGFW_LIVE" ]; then

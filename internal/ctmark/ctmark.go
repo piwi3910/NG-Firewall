@@ -35,7 +35,7 @@ func attribute(typ uint16, data ...[]byte) []byte {
 	return append(b, make([]byte, -len(b)&3)...)
 }
 
-func ask(tuple uint16, from, to netip.AddrPort) []byte {
+func ask(tuple uint16, protocol uint8, from, to netip.AddrPort) []byte {
 	family, source, dest := byte(unix.AF_INET), uint16(1), uint16(2)
 	if to.Addr().Is6() {
 		family, source, dest = unix.AF_INET6, 3, 4
@@ -47,7 +47,7 @@ func ask(tuple uint16, from, to netip.AddrPort) []byte {
 	b[16] = family
 	b = append(b, attribute(tuple|nested,
 		attribute(tupleIP|nested, attribute(source, from.Addr().AsSlice()), attribute(dest, to.Addr().AsSlice())),
-		attribute(tupleProto|nested, attribute(protoNumber, []byte{unix.IPPROTO_TCP}), attribute(protoSource, port(from.Port())), attribute(protoDest, port(to.Port()))))...)
+		attribute(tupleProto|nested, attribute(protoNumber, []byte{protocol}), attribute(protoSource, port(from.Port())), attribute(protoDest, port(to.Port()))))...)
 	binary.NativeEndian.PutUint32(b, uint32(len(b)))
 	return b
 }
@@ -93,26 +93,42 @@ func readMarks(b []byte) (m Marks, err error) {
 }
 
 // Of returns the marks of the TCP connection that a client at from made to to.
-func Of(from, to netip.AddrPort) (Marks, error) { return get(ask(ctOriginal, from, to)) }
+func Of(from, to netip.AddrPort) (Marks, error) {
+	return get(ask(ctOriginal, unix.IPPROTO_TCP, from, to))
+}
 
 // OfAnswers does the same for the connection whose answers go from from to to.
 // That finds it also when its addresses were translated.
-func OfAnswers(from, to netip.AddrPort) (Marks, error) { return get(ask(ctReply, from, to)) }
+func OfAnswers(from, to netip.AddrPort) (Marks, error) {
+	return get(ask(ctReply, unix.IPPROTO_TCP, from, to))
+}
 
 func get(request []byte) (m Marks, err error) {
-	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_RAW|unix.SOCK_CLOEXEC, unix.NETLINK_NETFILTER)
+	fd, err := open()
 	if err != nil {
 		return m, err
 	}
 	defer unix.Close(fd)
-	_ = unix.SetsockoptTimeval(fd, unix.SOL_SOCKET, unix.SO_RCVTIMEO, &unix.Timeval{Sec: 2})
-	if err := unix.Sendto(fd, request, 0, &unix.SockaddrNetlink{Family: unix.AF_NETLINK}); err != nil {
-		return m, err
-	}
-	b := make([]byte, 1<<14)
-	n, _, err := unix.Recvfrom(fd, b, 0)
+	b, err := exchange(fd, request)
 	if err != nil {
 		return m, err
 	}
-	return readMarks(b[:n])
+	return readMarks(b)
+}
+
+func open() (int, error) {
+	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_RAW|unix.SOCK_CLOEXEC, unix.NETLINK_NETFILTER)
+	if err == nil {
+		_ = unix.SetsockoptTimeval(fd, unix.SOL_SOCKET, unix.SO_RCVTIMEO, &unix.Timeval{Sec: 2})
+	}
+	return fd, err
+}
+
+func exchange(fd int, request []byte) ([]byte, error) {
+	if err := unix.Sendto(fd, request, 0, &unix.SockaddrNetlink{Family: unix.AF_NETLINK}); err != nil {
+		return nil, err
+	}
+	b := make([]byte, 1<<14)
+	n, _, err := unix.Recvfrom(fd, b, 0)
+	return b[:max(n, 0)], err
 }

@@ -25,6 +25,7 @@ export const nouns = {
   timeRanges: "time range",
   webFilters: "web filter",
   ruleSets: "rule set",
+  bandwidths: "bandwidth",
   "webFirewall.profiles": "profile",
   "sdwan.lines": "line",
   "sdwan.qualities": "quality",

@@ -55,6 +55,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
@@ -208,8 +209,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
 	words := server.NewKeywords()
+	usage := review.OpenUsage(filepath.Join(o.state, "policy-usage.json"))
+	if !o.rulesOnly {
+		sys.Restarting = server.CountUntilRestart(usage)
+	}
 	var err error
-	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
+	e, err = engine.Open(o.state, sys, first, usage, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
 	if err != nil {
 		return err
 	}
@@ -270,12 +275,14 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Hardware = hardware.New(sys.Services)
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
+	s.Usage = usage
+	defer usage.Save()
 	s.Reports = server.NewReports(filepath.Join(o.log, "reports"), filepath.Join(o.state, "report-sent"))
 	defer s.Reports.Save()
 	habits := behaviour.New(o.state)
 	habits.Tell = isolated.Unusual
 	defer habits.Save()
-	s.Reports.Behaviour, clu.Behaviour = habits, habits
+	s.Reports.Behaviour, clu.Behaviour, clu.Usage = habits, habits, usage
 	tele.Report, decisions.Describe, decisions.Refused = s.Reports.Flow, s.Reports.Describe, s.Reports.Event
 	if sys.Services || sys.Tunnels {
 		s.UseCut()
@@ -403,6 +410,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go s.Hardware.Run(ctx)
 	go s.Measure(ctx)
+	go s.WatchUse(ctx)
 	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)
 	discovered := make(chan struct{})
 	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()

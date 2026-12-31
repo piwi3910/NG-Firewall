@@ -35,6 +35,8 @@ nobody looks. Quarantine is off until you turn it on:
 - Devices on the same network reach each other through the switch, which the
   firewall does not see. Put devices you trust less in a zone of their own, or
   [block it at the switch](#block-it-at-the-switch-too).
+- Turning quarantine off does not forget anybody: a device whose time is not over is cut
+  off again when you turn it back on. Release it to let it go.
 - A device is known by its hardware address, so another IP address does not
   help it. Behind another router only the IP address is known.
 
@@ -73,7 +75,8 @@ MikroTik, Meraki, Nebula, and for Wi-Fi OpenWrt. With the others, only the firew
 - With `reason dns`, a tunnel or many random names that the
   [DNS filter](dns-filtering.md#suspicious-questions) finds.
 - With `reason country`, `volume` or `scan`, [unusual behaviour](unusual-behaviour.md) of
-  that kind. Watch its alerts for some weeks first.
+  that kind. Watch its alerts for some weeks first. `scan` and `flood` also count what
+  goes over the [limits of a policy](limits.md).
 - You, with **Add device** on the page:
 
     ```

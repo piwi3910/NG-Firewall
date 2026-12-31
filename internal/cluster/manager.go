@@ -30,6 +30,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/peer"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -68,6 +69,7 @@ type Manager struct {
 	Guests       *guests.Manager
 	Quarantine   *quarantine.Manager
 	Behaviour    *behaviour.Manager
+	Usage        *review.Usage
 	// Taken has what to do after a shared file changed, by its name.
 	Taken map[string]func()
 	// Restart starts the DHCP server again after its leases changed.

@@ -60,7 +60,7 @@ func aiGateway(c model.Config, image, secrets string) []object {
 		"hostNetwork": true, "automountServiceAccountToken": false, "enableServiceLinks": false,
 		"priorityClassName": "ngfw-module", "tolerations": always, "terminationGracePeriodSeconds": 30,
 		"securityContext": object{"runAsNonRoot": true, "runAsUser": aigateway.User, "runAsGroup": aigateway.User},
-		"dnsPolicy":       "None", "dnsConfig": object{"nameservers": []string{"127.0.0.1"}},
+		"dnsPolicy":       "None", "dnsConfig": object{"nameservers": []string{model.OwnDNS, "127.0.0.1"}},
 		"initContainers": []object{database},
 		"containers":     []object{gateway},
 		"volumes": []object{

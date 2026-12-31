@@ -103,6 +103,11 @@ func (n *nft) proxyRedirects() []string {
 		out = append(out, n.refusedBefore(l, m)...)
 		to := fmt.Sprintf("tcp dport %d %sredirect to :%d", l.Port, counted(l), l.Local)
 		sources := l.Sources()
+		// Which of the policies behind a port the visitor wants shows only later,
+		// so the limits of all of them count.
+		for _, p := range guardsOf(l) {
+			out = append(out, fmt.Sprintf("%stcp dport %d jump guard_%s", m, l.Port, p))
+		}
 		if len(sources) == 0 {
 			out = append(out, m+to)
 		}
@@ -145,6 +150,17 @@ func offeredBy(l model.Listener) string {
 	return name
 }
 
+// guardsOf names the policies behind a listener that have limits.
+func guardsOf(l model.Listener) []string {
+	var out []string
+	for _, s := range l.All() {
+		if p := model.PolicyOf(s.Name); s.Guard != nil && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // counted counts and logs what goes to the only policy behind a listener.
 func counted(l model.Listener) string {
 	name := offeredBy(l)
@@ -168,7 +184,7 @@ func (n *nft) refusedBefore(l model.Listener, start string) []string {
 		if model.Bool(p.Log) {
 			verdict += logTo(true, p.Name, api.EventAction(p.Action)) + " "
 		}
-		for _, m := range each(fromUsers(p.Name, p.Users, true), n.match(p.Sources, p.Destinations, p.Services, "")) {
+		for _, m := range marked(p.Dscp, each(fromUsers(p.Name, p.Users, true), n.match(p.Sources, p.Destinations, p.Services, ""))) {
 			if l.Address.IsValid() && otherFamily(m, l.Address.Is4()) || otherFamily(m, true) && otherFamily(m, false) || !tcpOnly(m) {
 				continue
 			}

@@ -405,6 +405,7 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
         <dl>
           {row("About", e.name, "name")}
           {row("Policy", e.policy ?? (e.kind === "policy" ? "none" : undefined), "policy", e.policy ?? "No policy matched")}
+          {row("Over the limit", e.limit && { new: "new connections a minute", open: "open connections", scan: "different targets a minute" }[e.limit])}
           {row("Keyword", e.keyword, "keyword")}
           {row("Device", e.device, "device", e.deviceName ? <>{e.deviceName} <span className="font-mono text-soft">{e.device}</span></> : mono(e.device))}
           {row("User", e.user, "user")}

@@ -47,7 +47,7 @@ func (v *checker) quarantine() {
 	refs(v, known, "address object", List(q.Allow), p("allow"))
 	for _, r := range List(q.Reasons) {
 		if !r.Valid() {
-			v.add(p("reasons"), "Choose attack, threat, decoy, dns, country, volume or scan")
+			v.add(p("reasons"), "Choose attack, threat, decoy, dns, country, volume, scan or flood")
 		}
 	}
 	if q.Severity != nil && *q.Severity != "" && !q.Severity.Valid() {

@@ -303,3 +303,38 @@ func TestUnusual(t *testing.T) {
 		t.Errorf("%s, %s", why, w.kinds())
 	}
 }
+
+func TestOverALimit(t *testing.T) {
+	c := config()
+	block := api.PolicyGuardThenBlock
+	c.Policies = []api.Policy{
+		{Name: "calm", Action: "continue", Guard: &api.PolicyGuard{NewPerMinute: model.Ptr(30), Scans: model.Ptr(9)}},
+		{Name: "strict", Action: "continue", Guard: &api.PolicyGuard{NewPerMinute: model.Ptr(30), Then: &block}},
+	}
+	c.Quarantine.Reasons = &[]api.QuarantineReasons{"scan"}
+	w := start(t, t.TempDir(), c)
+	over := func(policy string, limit api.EventLimit, from string) {
+		w.Event(api.Event{Kind: api.EventKindPolicy, Policy: &policy, Limit: &limit, Source: &from})
+		for len(w.findings) > 0 {
+			w.judge(t.Context(), <-w.findings)
+		}
+	}
+	over("calm", api.EventLimitNew, first.String())
+	if len(w.events) != 0 {
+		t.Errorf("a busy device raises an alert: %s", w.kinds())
+	}
+	over("strict", api.EventLimitNew, first.String())
+	over("calm", api.EventLimitScan, outside.String())
+	if n := len(w.Status().Devices); n != 0 || len(w.events) != 1 {
+		t.Errorf("%d devices in quarantine, events: %s", n, w.kinds())
+	}
+	// A neighbour on the line to the internet looks like a device inside.
+	c.SourceNat = []api.SourceNat{{Name: "internet", To: "servers"}}
+	if !fromInternet(c, "lan1") || fromInternet(c, "lan0") {
+		t.Error("the way to the internet is not known")
+	}
+	over("calm", api.EventLimitScan, first.String())
+	if d := w.Status().Devices; len(d) != 1 || !strings.Contains(d[0].Text, "more than 9 different") {
+		t.Errorf("after a scan: %v", d)
+	}
+}

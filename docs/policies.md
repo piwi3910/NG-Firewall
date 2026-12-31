@@ -189,7 +189,8 @@ tagging rules.
 - `log` writes an entry for each new connection.
 - A commit decides about new connections. Those already allowed go on until they close, or until
   `clear connections`.
-- `show policies` counts the matches, and `disabled` skips a policy without deleting it.
+- `show policies` counts the matches and tells when the last one was, and `disabled` skips a policy without
+  deleting it. The [security check](security-check.md) names policies that are not used or allow too much.
 
 What else a policy can do:
 
@@ -204,10 +205,12 @@ What else a policy can do:
 | `company-accounts` | Lets only accounts of your company in | [Company accounts](company-accounts.md) |
 | `way-out` | Chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
 | `sender` | Changes the address that the other side sees | [Below](#the-sender-that-others-see) |
+| `guard` | Limits each sender, against floods and scans | [Floods and port scans](limits.md) |
 | `during` | Holds only at some times | [Below](#policies-with-hours) |
 | `user` | Only for some users | [Users and sign-in](users.md) |
 | `app` | Only for some apps, on any port | [Apps](apps.md) |
 | `tag`, `set-tag` | Reads or sets a mark | [Traffic and route tags](tags.md) |
+| `dscp`, `bandwidth` | Reads the priority mark of packets, limits the speed or gives priority | [Bandwidth and priority](bandwidth.md) |
 
 To see what would happen to a connection, ask. Nothing is sent:
 
@@ -225,13 +228,13 @@ To see what would happen to a connection, ask. Nothing is sent:
 
 ## Only log, to find something
 
-A policy with the action `continue` decides nothing. It writes to the log and leaves the decision to the
+A policy with the action `continue` decides nothing, but its [limits](limits.md) hold. It writes to the log and leaves the decision to the
 policies below, so it can stand anywhere while you look for something. With a keyword you find just its
 entries:
 
 === "Web interface"
 
-    **Firewall › Policies**: **Add policy** with **Log only**, and a word of your own as **Keyword in the log**.
+    **Firewall › Policies**: **Add policy** with **Log or adjust only**, and a word of your own as **Keyword in the log**.
     Then a click on the word in the list opens the log with these entries.
 
     ![A policy that only logs](images/gui/policies/policies+find-printer.png)

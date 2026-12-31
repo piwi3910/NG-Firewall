@@ -579,6 +579,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bandwidths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What went through each bandwidth since the last commit */
+        get: operations["getBandwidthStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/policies": {
         parameters: {
             query?: never;
@@ -1670,6 +1687,43 @@ export interface paths {
         get: operations["getReportAdvice"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/security-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How safe the configuration is, and advice on policies
+         * @description Everything is worked out on this firewall and nothing leaves it
+         */
+        get: operations["getSecurityCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the change that the security check proposes in the draft */
+        post: operations["applyAdvice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3542,9 +3596,24 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall
+             * @description New connections that matched since the last commit. A policy is missing where this is not known, such as when several share a port of the firewall
              */
             matches: number;
+            /**
+             * Format: int64
+             * @description New connections that matched, also before earlier commits
+             */
+            total?: number;
+            /**
+             * Format: date-time
+             * @description When a connection last matched, to about half a minute. Missing if none did
+             */
+            last?: string;
+            /**
+             * Format: date-time
+             * @description Since when the policy is as it is now
+             */
+            since?: string;
         };
         RouteTable: {
             /** @description Number of routes that match */
@@ -3784,6 +3853,8 @@ export interface components {
             sentBytes: number;
             /** Format: int64 */
             receivedBytes: number;
+            /** @description The bandwidth that a policy gave this connection */
+            bandwidth?: string;
             /** @description Tag of the connection */
             tag?: string;
             /** @description Handled by the kernel flow table */
@@ -3867,6 +3938,8 @@ export interface components {
             from?: string;
             /** @description Zone of the destination */
             to?: string;
+            /** @description The bandwidth that a policy gives it */
+            bandwidth?: string;
             /** @description Tag that the connection ends up with */
             tag?: string;
             /** @description What happens to the traffic, in order */
@@ -3892,6 +3965,11 @@ export interface components {
             policy?: string;
             /** @description Keyword of the policy that wrote this entry */
             keyword?: string;
+            /**
+             * @description Limit of the policy that the sender went over, so the connection was dropped
+             * @enum {string}
+             */
+            limit?: "new" | "open" | "scan";
             /** @description Interface where the traffic came in */
             in?: string;
             /** @description Interface where the traffic leaves */
@@ -4082,6 +4160,66 @@ export interface components {
             /** @description Search that shows the traffic in the report */
             search?: string;
             rule?: components["schemas"]["TrafficRule"];
+        };
+        /** @description What the security check leaves alone. The check itself always runs and changes nothing */
+        SecurityCheck: {
+            /** @description Findings that are as you want them. They no longer lower the score */
+            accepted?: components["schemas"]["AcceptedFinding"][];
+        };
+        AcceptedFinding: {
+            /** @description Finding as show security-check names it, such as unused/old-camera */
+            finding: string;
+            /** @description Why it is fine */
+            reason?: string;
+        };
+        SecurityReport: {
+            /** @description From 0 to 100, from the checks that apply to this firewall. It stays below 60 while something important is open. Advice on policies does not count */
+            score: number;
+            /** @description Every check that applies */
+            checks: components["schemas"]["SecurityCheckResult"][];
+            findings: components["schemas"]["SecurityFinding"][];
+            /**
+             * Format: date-time
+             * @description Since when the use of policies is on record
+             */
+            policiesSince?: string;
+        };
+        SecurityCheckResult: {
+            name: string;
+            /** @enum {string} */
+            area: "access" | "traffic" | "protection" | "upkeep";
+            /** @description What is right when the check passes */
+            title: string;
+            importance: components["schemas"]["Importance"];
+            /** @enum {string} */
+            state: "passed" | "failed" | "accepted";
+        };
+        /** @enum {string} */
+        Importance: "high" | "medium" | "low";
+        SecurityFinding: {
+            /** @description Stays the same while the finding is there */
+            id: string;
+            /** @description The check that found it */
+            check: string;
+            /**
+             * @description Security counts for the score. Policy is advice that keeps the list of policies short and right
+             * @enum {string}
+             */
+            kind: "security" | "policy";
+            importance: components["schemas"]["Importance"];
+            title: string;
+            /** @description Why it matters, and what to do */
+            text: string;
+            /** @description The part of the configuration it is about */
+            path?: string[];
+            /** @description What the proposed change does, such as Turn it off. Missing where only a person can decide */
+            fix?: string;
+            /** @description Somebody said that this is fine */
+            accepted?: boolean;
+            /** @description Why it is fine */
+            reason?: string;
+            /** @description The draft brings this. It is not in the running configuration */
+            new?: boolean;
         };
         TrafficRule: {
             /**
@@ -5357,6 +5495,8 @@ export interface components {
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
             /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
             shaping?: components["schemas"]["Shaping"][];
+            /** @description How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these */
+            bandwidths?: components["schemas"]["Bandwidth"][];
             /** @description Most speed that each device may use. The first match decides */
             deviceLimits?: components["schemas"]["DeviceLimit"][];
             ups?: components["schemas"]["Ups"];
@@ -5385,6 +5525,7 @@ export interface components {
             quarantine?: components["schemas"]["Quarantine"];
             decoy?: components["schemas"]["Decoy"];
             behaviour?: components["schemas"]["Behaviour"];
+            securityCheck?: components["schemas"]["SecurityCheck"];
             blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
@@ -6522,6 +6663,8 @@ export interface components {
             apps?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
             tags?: string[];
+            /** @description Priority marks (DSCP) that the first packet carries, one of them. Programs and phones set these themselves. Empty means any */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always */
             during?: string[];
             /** @description Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that */
@@ -6539,6 +6682,7 @@ export interface components {
             signIn?: components["schemas"]["VisitorSignIn"];
             wayOut?: components["schemas"]["PolicyWayOut"];
             sender?: components["schemas"]["PolicySender"];
+            guard?: components["schemas"]["PolicyGuard"];
             /** @description Dynamic address object that remembers the source of matching traffic, a few seconds later */
             addSourceTo?: string;
             /** @description How long the source is remembered after its last matching connection. Empty means 60 */
@@ -6550,6 +6694,8 @@ export interface components {
             ips?: components["schemas"]["IpsMode"];
             /** @description Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has */
             webFilter?: string;
+            /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
+            bandwidth?: string;
             tls?: components["schemas"]["PolicyTls"];
             /**
              * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
@@ -6585,6 +6731,25 @@ export interface components {
             path?: string;
             /** @description Also listen on port 80 and send visitors to https */
             redirectHttp?: boolean;
+        };
+        /**
+         * @description Limits for each sender, against floods and scans. With the action continue they also hold where no
+         *     policy allows the traffic. Senders on the internet count by their /64 network with IPv6
+         */
+        PolicyGuard: {
+            /** @description New connections in a minute */
+            newPerMinute?: number;
+            /** @description Connections that are open at the same time */
+            open?: number;
+            /** @description Different targets in a minute, each an address with a port. Whoever tries more is looking for a way in */
+            scans?: number;
+            /**
+             * @description What happens above a limit. Limit drops the new connections that are too many. Block drops all new connections of the sender from this zone for a while, whatever they are for. Empty means limit
+             * @enum {string}
+             */
+            then?: "limit" | "block";
+            /** @description How long block lasts. Empty means 10 */
+            minutes?: number;
         };
         /** @description Look for attacks in the requests, such as SQL injection. Needs a pool with https or http */
         PolicyWebFirewall: {
@@ -6672,6 +6837,8 @@ export interface components {
             sender?: components["schemas"]["PolicySender"];
             wayOut?: components["schemas"]["PolicyWayOut"];
             ips?: components["schemas"]["IpsMode"];
+            /** @description Speed limit and priority for policies that allow traffic between these zones and have none themselves */
+            bandwidth?: string;
             /** @description Do not log what is blocked between these zones because no policy allows it */
             quiet?: boolean;
             /** @description Word of your own that comes with the log entries, to find them by */
@@ -6741,6 +6908,8 @@ export interface components {
             during?: string[];
             /** @description Set by policies */
             users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
             /** @description Address objects the traffic goes to, after a port forward. Empty means any */
@@ -6775,6 +6944,8 @@ export interface components {
             during?: string[];
             /** @description Set by policies */
             users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects of the senders. Empty means any */
             sources?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
@@ -6836,6 +7007,8 @@ export interface components {
             during?: string[];
             /** @description Set by policies */
             users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects the traffic comes from. Empty means any */
             sources?: string[];
             /** @description Address objects the traffic goes to. Empty means everything that only the default route reaches, so other inside networks stay reachable */
@@ -7723,6 +7896,43 @@ export interface components {
             /** @description Turn off without deleting */
             disabled?: boolean;
         };
+        Bandwidth: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited */
+            downloadMbit?: number;
+            /** @description Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited */
+            uploadMbit?: number;
+            /**
+             * @description Together: all connections of all policies with this bandwidth share the speed. Each: every address that opens connections has the speed for itself. Empty means together
+             * @enum {string}
+             */
+            share?: "together" | "each";
+            /**
+             * @description What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets
+             * @enum {string}
+             */
+            priority?: "low" | "normal" | "high" | "highest";
+        };
+        BandwidthStatus: {
+            name: string;
+            /**
+             * Format: int64
+             * @description From the side that opened the connections
+             */
+            uploadBytes: number;
+            /**
+             * Format: int64
+             * @description To the side that opened the connections
+             */
+            downloadBytes: number;
+            /**
+             * Format: int64
+             * @description Dropped to hold the speed. Some are normal
+             */
+            droppedPackets: number;
+        };
         DeviceLimit: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -8257,9 +8467,10 @@ export interface components {
              * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
              *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
              *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
-             *     volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
+             *     volume are unusual behaviour, scan is contact with many devices or ports, and flood is going over
+             *     the limits of a policy. Empty means attack
              */
-            reasons?: ("attack" | "threat" | "decoy" | "dns" | "country" | "volume" | "scan")[];
+            reasons?: ("attack" | "threat" | "decoy" | "dns" | "country" | "volume" | "scan" | "flood")[];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
@@ -8384,6 +8595,7 @@ export interface components {
             exceptions?: string[];
         };
         BlockedStatus: {
+            /** @description Automatic blocks are on. Policies can block senders without that */
             enabled: boolean;
             /** @description Blocked senders, the latest first */
             senders: components["schemas"]["BlockedSender"][];
@@ -8397,6 +8609,8 @@ export interface components {
             text: string;
             /** @description Who blocked it by hand */
             by?: string;
+            /** @description Policy whose limits it went over. Only that zone is closed to it, for new connections */
+            policy?: string;
             /** Format: date-time */
             since: string;
             /** Format: date-time */
@@ -8981,6 +9195,7 @@ export interface components {
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
             signIn?: components["schemas"]["VisitorSignIn"];
+            guard?: components["schemas"]["PolicyGuard"];
             /** @description Set by policies */
             users?: string[];
         };
@@ -10068,6 +10283,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterfaceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBandwidthStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bandwidths that policies use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandwidthStatus"][];
                 };
             };
             default: components["responses"]["Error"];
@@ -11446,6 +11682,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportAdvice"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSecurityCheck: {
+        parameters: {
+            query?: {
+                /** @description Look at the draft and mark what it would make worse. Otherwise at the running configuration */
+                draft?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The most important first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyAdvice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Finding of the security check, such as unused/old-camera */
+                    finding: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft with the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
                 };
             };
             default: components["responses"]["Error"];
