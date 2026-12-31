@@ -69,6 +69,9 @@ var operational = []command{
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
 		leaf("modules", "Optional features and what they use"),
+		{word: "services", help: "Services that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
+			return []Option{{"<text>", "Only services with this in their name, use, category or ports"}}
+		}},
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
 		}},
@@ -220,11 +223,7 @@ func (c *CLI) tableArg(ws []string) []Option {
 	if len(ws) > 0 {
 		return nil
 	}
-	out := []Option{{"main", "The main routing table"}}
-	for _, v := range model.List(c.draft.Config.Vrfs) {
-		out = append(out, Option{v.Name, "VRF"})
-	}
-	return out
+	return append([]Option{{"main", "The main routing table"}}, c.entryNames(schema.Root.ByJSON("vrfs"), c.tree())...)
 }
 
 func numberArg(*CLI, []string) []Option { return []Option{{"<number>", "From show history"}} }
@@ -290,8 +289,34 @@ func appOptions() []Option {
 		out = append(out, Option{c.Name, "Category: " + c.Title})
 	}
 	for _, a := range apps.Builtin() {
-		if !slices.ContainsFunc(out, func(o Option) bool { return o.Word == a.Name }) {
+		if !slices.ContainsFunc(out[:len(apps.Categories)], func(o Option) bool { return o.Word == a.Name }) {
 			out = append(out, Option{a.Name, a.Title})
+		}
+	}
+	return out
+}
+
+// manyApps is in place of the apps while nothing of the name is typed, because
+// there are too many to read.
+var manyApps = Option{"<app>", "One of the known apps. Type the start of its name, or look with: show apps <text>"}
+
+// fewer leaves out the known apps, but not the categories and own ones.
+func fewer(all []Option) []Option {
+	first := slices.Index(all, appOptions()[0])
+	if first < 0 {
+		return all
+	}
+	end := first + len(appOptions())
+	return slices.Concat(all[:first+len(apps.Categories)], []Option{manyApps}, all[end:])
+}
+
+// serviceOptions lists the services that every firewall knows, but for those
+// that the configuration has itself.
+func serviceOptions(own []Option) []Option {
+	var out []Option
+	for _, k := range model.KnownServices() {
+		if !slices.ContainsFunc(own, func(o Option) bool { return o.Word == k.Name }) {
+			out = append(out, Option{k.Name, k.Title})
 		}
 	}
 	return out
@@ -310,7 +335,11 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			at, _ = at[p].(conf.Tree)
 		}
 		if coll := schema.Root.At(r); coll != nil {
-			out = append(out, c.entryNames(coll, at)...)
+			own := c.entryNames(coll, at)
+			out = append(out, own...)
+			if r == "services" {
+				out = append(out, serviceOptions(own)...)
+			}
 		}
 	}
 	for _, v := range n.Values {
@@ -442,7 +471,11 @@ func (c *CLI) complete(line string) (string, []Option) {
 		ws = ws[:len(ws)-1]
 	}
 	var hits []Option
-	for _, o := range c.options(ws) {
+	all := c.options(ws)
+	if part == "" {
+		all = fewer(all)
+	}
+	for _, o := range all {
 		if strings.HasPrefix(o.Word, part) || (part == "" && strings.HasPrefix(o.Word, "<")) {
 			hits = append(hits, o)
 		}

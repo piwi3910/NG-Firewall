@@ -42,17 +42,6 @@ func FirstConfig(ports []string) model.Config {
 		System: api.System{Hostname: "ngfw"},
 		Dns:    api.Dns{Forwarders: []string{"9.9.9.9", "1.1.1.1"}, Domain: model.Ptr("home.arpa")},
 		Ntp:    api.Ntp{Servers: []string{"0.debian.pool.ntp.org", "1.debian.pool.ntp.org", "2.debian.pool.ntp.org"}},
-		Services: []api.Service{
-			{Name: "http", Protocol: api.ServiceProtocolTcp, Ports: &[]string{"80"}},
-			{Name: "https", Protocol: api.ServiceProtocolTcp, Ports: &[]string{"443"}},
-			{Name: "quic", Protocol: api.ServiceProtocolUdp, Ports: &[]string{"443"}},
-			{Name: "web", Protocol: api.ServiceProtocolGroup, Members: &[]string{"http", "https", "quic"}},
-			{Name: "dns", Protocol: api.ServiceProtocolGroup, Members: &[]string{"dns-tcp", "dns-udp"}},
-			{Name: "dns-tcp", Protocol: api.ServiceProtocolTcp, Ports: &[]string{"53"}},
-			{Name: "dns-udp", Protocol: api.ServiceProtocolUdp, Ports: &[]string{"53"}},
-			{Name: "ssh", Protocol: api.ServiceProtocolTcp, Ports: &[]string{"22"}},
-			{Name: "ping", Protocol: api.ServiceProtocolIcmp},
-		},
 	}
 	access := []api.ZoneAccess{api.ZoneAccessHttps, api.ZoneAccessSsh, api.ZoneAccessPing, api.ZoneAccessDns, api.ZoneAccessNtp}
 	inside := api.Zone{Name: "inside", Interfaces: []string{}, Access: &access}

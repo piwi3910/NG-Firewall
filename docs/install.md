@@ -24,11 +24,11 @@ A Raspberry Pi and similar boards use a [disk image](boards.md) instead.
 1. Sign in to GitHub and open the
    [builds of main](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain).
 2. Open the newest one in which the job `iso (amd64, …)` has a green mark.
-3. Download `ng-firewall-amd64` at the bottom, under Artifacts, and unpack it. It has the ISO
-   and its checksum, next to an update file and packages that you do not need now. GitHub
-   deletes builds after 14 days.
+3. Download the file that ends in `-amd64.iso` at the bottom, under Artifacts. If your browser
+   gives you a zip, unpack it first. GitHub deletes builds after 14 days.
 
-Check the download with `sha256sum -c *.iso.sha256`.
+The page shows the SHA-256 of the file under Digest. Compare it with `sha256sum FILE`, or
+`shasum -a 256 FILE` on a Mac.
 
 !!! note "Updates only work with builds that share a key"
     A firewall accepts updates signed with the key that its ISO was built with. Releases always
@@ -44,17 +44,33 @@ Use balenaEtcher, Raspberry Pi Imager or Rufus (in Rufus choose "DD image"), or 
 sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
-`/dev/sdX` is the stick, which `lsblk` shows. `dd` overwrites whatever you name there.
+`/dev/sdX` is the stick, which `lsblk` shows. `dd` overwrites whatever you name there. On a Mac
+`diskutil list external` shows the stick, such as `disk4`. With its number instead of `N`:
+
+```
+diskutil unmountDisk /dev/diskN
+sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/rdiskN bs=4m
+```
+
+A Mac then says that it can't read the disk. Choose **Eject**.
 
 ## 3. Install
 
 1. Start the machine from the stick. Most show a menu of devices with F12, F11 or F8.
 2. Choose **Install NG Firewall**. For a serial console, choose the entry for that.
-3. Type a password for `root`. It is for emergencies at the machine itself.
-4. Choose the disk, and confirm that it may be erased.
-5. The machine restarts by itself. Take the stick out.
+3. Choose the layout of your keyboard. The installed firewall uses it too, and
+   `set system keyboard be` or the page System changes it later.
+4. Type a password for `root`. It is for emergencies at the machine itself.
+5. Choose the disk, and confirm that it may be erased.
+6. The machine restarts by itself. Take the stick out.
 
 The network is not used during the installation, so the cables can wait.
+
+Secure Boot can stay on.
+
+If you leave the stick in, or start from it again later, its menu finds the installed firewall and
+starts it after 10 seconds. To install again, choose **Install NG Firewall** before that. On a
+machine that starts with BIOS instead of UEFI, the menu always offers the installation.
 
 ## 4. Connect
 
@@ -82,16 +98,30 @@ numbers often do not follow the names. The login screen shows the address of the
    itself. Go on anyway.
 2. Type the **setup code** from the login screen of the firewall, and choose a password of at
    least 10 characters for `admin`.
+   ![The first sign-in](images/gui/install/_setup.png)
+
 3. The overview appears. Devices on the inside can use the internet now, if the first port gets
    an address from the provider or your present router.
 
-The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at the machine.
+   ![The overview](images/gui/install/overview.png)
+
+Settings are on the pages of the menu, on the left. A change goes into a draft first, and applies when you choose
+[**Review and commit**](configuration.md) at the top.
+
+The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at the machine. SSH takes `root` only with a key.
 
 ## 6. Before you rely on it
 
-1. Turn on a second factor: the name at the bottom of the menu opens your account.
+1. Turn on a second factor: **Your account**, the name at the bottom of the menu, has it. Scan the QR code
+   with an authenticator app and type the code it shows.
+
+    ![Second factor](images/gui/install/account~second-factor.png)
+
 2. Set up [your internet line, VLANs and the rest](home-network.md).
-3. Set the time zone on the page System, which schedules use.
+3. Set the time zone under **Firewall itself › System**, which schedules use.
+
+    ![The settings of the firewall](images/gui/install/system~firewall.png)
+
 4. Make a [copy of the configuration](configuration.md#make-a-copy).
 
 Before you unplug it, shut it down on the page System or with `shut-down now`. `restart now` restarts it.

@@ -1,32 +1,40 @@
-import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { Config } from "../api";
 import { client, take, useDraft, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
+import { making } from "../making";
 import { Cell, Panel, Table, Tag, when } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
-import { fixedObjects } from "../objects";
+import { devices, dynamicObjects, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
 import { live as onFirewall } from "../scope";
+import { portOptions, serviceOptions } from "../services";
 
-export const names = (key: "interfaces" | "zones" | "addresses" | "services" | "subnets") => (c: Config, item: Item) =>
-  (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
+export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
+  making((c, item) => (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name })), key);
 
 /** What a policy can name: address objects, and the subnets and addresses of the plan. */
 export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])];
 
 /** Names of the plan that an interface can take its address from. */
-export const planned = (c: Config) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name }));
+export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name })), "subnets");
 
-export const tagOptions = (c: Config) => (c.tags ?? []).map((t) => ({ value: t.name }));
+/** Whether an address, or what a name of the address plan stands for, is IPv6. */
+const isIpv6 = (v: string, c: Config) => {
+  const planned = c.allocations?.find((a) => a.name === v)?.address ?? c.subnets?.find((s) => s.name === v)?.prefix;
+  return (planned ?? v).includes(":");
+};
+const plannedOf = (six: boolean) => Object.assign((c: Config) => planned(c).filter((o) => isIpv6(o.value, c) === six), { makes: planned.makes });
+
+export const tagOptions = making((c) => (c.tags ?? []).map((t) => ({ value: t.name })), "tags");
 export const priorities = choices("ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0");
 /** For entries that look only at traffic with a tag. */
 export const tagsField: Field = { key: "tags", label: "Only with these tags", type: "list", only: true, options: tagOptions, help: "One of them is enough. Tagging rules and policies set tags. Empty means any traffic" };
 /** Shows the tags that an entry asks for, if any. */
 export const tagWords = (i: Item) => ((i.tags as string[] | undefined)?.length ? <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">tag <Words of={i.tags} /></span> : null);
-export const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
+export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
 export const descriptionField: Field = { key: "description", label: "Description" };
 export const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
 export const nameColumn: Column = {
@@ -55,6 +63,7 @@ export function Interfaces() {
   // In a table the tunnel is a property, in the editor its settings are.
   const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
   const dialsUp = is("pppoe", "mobile", ...carried);
+  const hasIpv6 = (i: Item) => !is("mobile", ...carried, "tailscale", "cloudflared")(i);
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
@@ -63,7 +72,7 @@ export function Interfaces() {
       title="Interfaces"
       about="Physical ports, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
-      fresh={() => ({ name: "", type: "vlan", mode: "static" })}
+      fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
       columns={[
         nameColumn,
         {
@@ -105,14 +114,19 @@ export function Interfaces() {
         {
           head: "Addresses",
           cell: (i) => {
-            if (i.mode === "static") return <Words of={i.addresses} />;
             const s = live.data?.find((x) => x.name === i.name);
-            const got = s?.addresses.filter((a) => !a.startsWith("fe80")) ?? [];
-            if (i.mode === "none" && !dialsUp(i)) return <span className="text-soft">none</span>;
+            const fixed = (i.addresses as string[] | undefined) ?? [];
+            const got = s?.addresses.filter((a) => !a.startsWith("fe80") && !fixed.includes(a)) ?? [];
+            const six = hasIpv6(i) ? ipv6Mode(i) : "off";
+            const ways = [
+              dialsUp(i) ? "from the provider" : i.mode === "dhcp" ? "IPv4 automatic (DHCP)" : "",
+              learnsIpv6(i) ? "IPv6 automatic" : six === "prefix" ? `IPv6 network from ${String(i.prefixFrom ?? "?")}` : "",
+            ].filter(Boolean);
+            if (!fixed.length && !ways.length) return <span className="text-soft">{six === "link-local" ? "link-local only" : "none"}</span>;
             return (
               <>
-                <span className="text-soft">{dialsUp(i) ? "from the provider" : "automatic (DHCP)"}</span>
-                <Words of={got} />
+                {ways.length > 0 && <span className="text-soft">{ways.join(", ")}</span>}
+                <Words of={ways.length ? [...fixed, ...got] : fixed} />
               </>
             );
           },
@@ -124,13 +138,15 @@ export function Interfaces() {
           key: "type",
           label: "Type",
           type: "choice",
+          // Most providers with PPPoE and IPv6 announce it.
+          then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : {}),
           options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
-        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need the address setting None" },
+        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need no address: None for IPv4 and Off for IPv6" },
         {
           key: "bondMode",
           label: "How to use the ports",
@@ -154,7 +170,7 @@ export function Interfaces() {
           type: "choice",
           none: "Only when the main connection has no link",
           show: is("mobile"),
-          options: (c, item) => (c.monitors ?? []).filter((m) => m.interface && m.interface !== item.name).map((m) => ({ value: m.name })),
+          options: making((c, item) => (c.monitors ?? []).filter((m) => m.interface && m.interface !== item.name).map((m) => ({ value: m.name })), "monitors"),
           help: "A monitor that tests something on the internet over the main connection also notices trouble at the provider",
         },
         { key: "mobile.roaming", label: "Also connect abroad (roaming)", type: "check", show: is("mobile"), help: "This can be expensive" },
@@ -179,28 +195,44 @@ export function Interfaces() {
         { key: "tunnel.ttl", label: "Hops allowed on the way", type: "number", show: is("gre", "ipip", "sit", "vxlan", "geneve"), placeholder: "64" },
         {
           key: "mode",
-          label: "Address",
+          label: "IPv4 address",
+          at: "IPv4",
           type: "choice",
-          options: () => [
-            { value: "static", label: "Fixed" },
-            { value: "dhcp", label: "Automatic (DHCP)" },
-            { value: "none", label: "None" },
-          ],
-          show: (i) => !dialsUp(i),
+          options: (...[, i]) =>
+            i.type === "pppoe"
+              ? [{ value: "none", label: "From the provider" }]
+              : [
+                  { value: "static", label: "Fixed" },
+                  { value: "dhcp", label: "Automatic (DHCP)" },
+                  { value: "none", label: "None" },
+                ],
+          show: (i) => i.type === "pppoe" || !dialsUp(i),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", options: planned, show: (i) => i.mode === "static", help: "Or the name of a subnet or address of the address plan" },
-        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp" || (i.mode === "static" && !i.prefixFrom), help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
+        { key: "addresses", label: "Fixed IPv4 addresses", at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && i.mode === "static", help: "Or the name of a subnet or address of the address plan" },
+        {
+          key: "ipv6Mode",
+          label: "IPv6 address",
+          at: "IPv6",
+          type: "choice",
+          start: (i) => ipv6Mode(i),
+          // Without named parameters, because a shared configuration also has these choices.
+          options: (...[, i]) => Object.entries(ipv6Modes).filter(([m]) => m === i.ipv6Mode || (i.type === "pppoe" ? m !== "prefix" : is("gre", "ipip", "sit")(i) ? ["static", "prefix", "off"].includes(m) : true)).map(([value, label]) => ({ value, label })),
+          show: hasIpv6,
+          help: "Members of a bridge or of joined ports need Off",
+        },
         {
           key: "prefixFrom",
           label: "IPv6 network from",
+          at: "IPv6",
           type: "choice",
-          none: "None",
-          show: (i) => i.type !== "pppoe" && i.mode === "static",
+          show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix",
           options: (c, item) => c.interfaces.filter((x) => (x.requestPrefix || x.type === "6rd") && x.name !== item.name).map((x) => ({ value: x.name })),
-          help: "Internet connection whose IPv6 prefix devices here use",
+          help: "Internet connection that asks for a prefix. Devices here use a part of it",
         },
-        { key: "prefixId", label: "IPv6 network number", type: "number", placeholder: "Automatic", show: (i) => Boolean(i.prefixFrom) && i.mode === "static" },
+        { key: "prefixId", label: "IPv6 network number", at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
+        { key: "addresses", label: "Fixed IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: "Or the name of a subnet or address of the address plan" },
+        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: "For an internet connection. Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
         { key: "lldp", label: "Show what is connected here (LLDP)", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
@@ -268,20 +300,13 @@ export function Policies() {
       name="policies"
       noun="policy"
       title="Policies"
-      about="Checked from top to bottom. The first match decides. Traffic that matches none is denied."
+      about="Traffic goes from one zone to another, so only the policies of that pair count. They are checked from top to bottom, and the first match decides. Traffic that matches none is denied."
       ordered
+      group={(i) => `${String(i.from) || "?"} → ${i.to === "firewall" ? "this firewall" : String(i.to) || "?"}`}
       empty="No policies yet. All traffic between zones is denied."
       fresh={() => ({ name: "", from: "", to: "", action: "allow" })}
       columns={[
         nameColumn,
-        {
-          head: "Zones",
-          cell: (i) => (
-            <span className="flex items-center gap-1.5 whitespace-nowrap">
-              {String(i.from) || "?"} <ArrowRight size={14} aria-label="to" className="text-soft" /> {String(i.to) || "?"}
-            </span>
-          ),
-        },
         { head: "Source", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
         { head: "User", cell: (i) => <Words of={i.users} any="any" /> },
         { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
@@ -304,34 +329,6 @@ export function Policies() {
       fields={[
         nameField,
         descriptionField,
-        { key: "from", label: "From zone", type: "choice", options: names("zones") },
-        {
-          key: "to",
-          label: "To zone",
-          type: "choice",
-          options: (c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }],
-        },
-        { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
-        {
-          key: "users",
-          label: "Users and groups",
-          type: "list",
-          only: true,
-          options: (c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })),
-          help: "Traffic from their devices, sign-ins and VPN connections. Empty means anyone. An unknown device never matches",
-        },
-        { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
-        { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
-        {
-          key: "apps",
-          label: "Apps",
-          type: "list",
-          only: true,
-          options: (c) => appChoices(apps.data, c),
-          show: (i) => i.to !== "firewall",
-          help: "On any port. Empty means any app. The app shows in the first data of a connection, which waits until the policies have decided",
-        },
-        tagsField,
         {
           key: "action",
           label: "Action",
@@ -342,6 +339,39 @@ export function Policies() {
             { value: "reject", label: "Reject, and tell the sender" },
           ],
         },
+        { key: "from", label: "From zone", at: "From", type: "choice", options: names("zones") },
+        {
+          key: "to",
+          label: "To zone",
+          at: "To",
+          type: "choice",
+          options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }], "zones"),
+        },
+        { key: "sources", label: "Sources", at: "From", type: "list", only: true, options: names("addresses"), any: "Any address" },
+        {
+          key: "users",
+          label: "Users and groups",
+          at: "From",
+          any: "Anyone",
+          type: "list",
+          only: true,
+          options: people,
+          help: "Traffic from their devices, sign-ins and VPN connections. An unknown device never matches",
+        },
+        { key: "destinations", label: "Destinations", at: "To", type: "list", only: true, options: names("addresses"), any: "Any address" },
+        { key: "services", label: "Services", at: "What", type: "list", only: true, options: serviceOptions, any: "Any service" },
+        {
+          key: "apps",
+          label: "Apps",
+          at: "What",
+          any: "Any app",
+          type: "list",
+          only: true,
+          options: making((c) => appChoices(apps.data, c), "apps"),
+          show: (i) => i.to !== "firewall",
+          help: "On any port. The app shows in the first data of a connection, which waits until the policies have decided",
+        },
+        { ...tagsField, more: true },
         {
           key: "ips",
           label: "Attacks in this traffic",
@@ -364,13 +394,14 @@ export function Policies() {
         {
           key: "addSourceTo",
           label: "Remember the source in",
+          more: true,
           type: "choice",
           none: "Do not remember",
-          options: (c) => c.addresses.filter((a) => a.type === "dynamic").map((a) => ({ value: a.name })),
+          options: dynamicObjects,
           help: "Adds the sender to a dynamic object, for example to block port scanners for a day with another policy",
         },
-        { key: "addSourceMinutes", label: "Remember for how many minutes", type: "number", placeholder: "60", show: (i) => Boolean(i.addSourceTo) },
-        { key: "setTag", label: "Set the tag", type: "choice", none: "Leave it unchanged", options: tagOptions, show: (i) => i.action === "allow", help: "For source NAT, speed limits and the priority of packets. The way out is chosen before policies, so policy routes need a tagging rule" },
+        { key: "addSourceMinutes", label: "Remember for how many minutes", type: "number", placeholder: "60", more: true, show: (i) => Boolean(i.addSourceTo) },
+        { key: "setTag", label: "Set the tag", more: true, type: "choice", none: "Leave it unchanged", options: tagOptions, show: (i) => i.action === "allow", help: "For source NAT, speed limits and the priority of packets. The way out is chosen before policies, so policy routes need a tagging rule" },
         { key: "log", label: "Log new connections", type: "check" },
         disabledField,
       ]}
@@ -386,6 +417,21 @@ const countries = countryCodes.map((value) => ({ value, label: `${countryNames.o
 /** Where an address object keeps what defines it, besides values. */
 const definedBy: Record<string, string> = { group: "members", zone: "zones", device: "devices", user: "users", tag: "tags", country: "countries" };
 
+const kind = (type: string, title: string, about: string) => ({ [type]: { title, about, fresh: { type } } });
+const kinds = {
+  ...kind("static", "Hosts and networks", "Addresses, networks and ranges that you type"),
+  ...kind("group", "Groups", "Other objects together under one name"),
+  ...kind("dns", "DNS names", "The addresses of host names, looked up again and again"),
+  ...kind("feed", "Lists from the web", "Downloaded regularly, ready-made or your own"),
+  ...kind("dynamic", "Dynamic", "Filled by programs, policies and monitors, without a commit"),
+  ...kind("interface", "Interfaces", "The networks of an interface, also when the provider changes them"),
+  ...kind("zone", "Zones", "The networks behind the interfaces of a zone"),
+  ...kind("device", "Devices", "Known devices, wherever they are now"),
+  ...kind("user", "Users", "The devices, sign-ins and VPN connections of people"),
+  ...kind("country", "Countries", "Networks used in some countries"),
+  ...kind("tag", "Route tags", "The networks of all routes with a tag"),
+};
+
 export function Addresses() {
   const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
   const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000, enabled: onFirewall });
@@ -398,9 +444,10 @@ export function Addresses() {
       about="Named addresses for policies, NAT and routes. All but static ones change while the firewall runs."
       empty="No address objects yet."
       fresh={() => ({ name: "", type: "static" })}
+      group={(i) => String(i.type ?? "static")}
+      groups={kinds}
       columns={[
         nameColumn,
-        { head: "Type", cell: text("type") },
         {
           head: "Definition",
           cell: (i) =>
@@ -446,8 +493,8 @@ export function Addresses() {
         { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
         { key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), show: is("interface") },
         { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), show: is("zone"), help: "A zone with the way to the internet stands for its own networks, not for the internet" },
-        { key: "devices", label: "Devices", type: "list", only: true, options: (c) => (c.devices ?? []).map((d) => ({ value: d.name })), show: is("device") },
-        { key: "users", label: "Users and groups", type: "list", only: true, options: (c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })), show: is("user") },
+        { key: "devices", label: "Devices", type: "list", only: true, options: devices, show: is("device") },
+        { key: "users", label: "Users and groups", type: "list", only: true, options: people, show: is("user") },
         { key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, show: is("tag"), help: "Static routes and routes from other routers" },
         { key: "countries", label: "Countries", type: "list", only: true, options: () => countries, show: is("country"), help: "Where an address is used, which a VPN or a mobile network can hide. Updated every month" },
         { key: "hostPart", label: "Only the device with an IPv6 address that ends with", placeholder: "::10", show: is("interface"), help: "Empty means the whole IPv4 and IPv6 networks" },
@@ -469,29 +516,6 @@ export function Addresses() {
     </CollectionPage>
   );
 }
-
-export const Services = () => (
-  <CollectionPage
-    name="services"
-    noun="service"
-    title="Services"
-    about="Named protocols and ports for policies."
-    empty="No services yet."
-    fresh={() => ({ name: "", protocol: "tcp" })}
-    columns={[
-      nameColumn,
-      { head: "Protocol", cell: text("protocol") },
-      { head: "Ports or members", cell: (i) => <Words of={i.protocol === "group" ? i.members : i.ports} any={i.protocol === "icmp" ? "" : "all ports"} /> },
-    ]}
-    fields={[
-      nameField,
-      descriptionField,
-      { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp", "group") },
-      { key: "ports", label: "Ports", type: "list", placeholder: "443 or 8000-8100", help: "Empty means all ports", show: (i) => i.protocol === "tcp" || i.protocol === "udp" },
-      { key: "members", label: "Members", type: "list", only: true, options: names("services"), show: (i) => i.protocol === "group" },
-    ]}
-  />
-);
 
 const nat64: Part = {
   key: "nat64",
@@ -525,7 +549,7 @@ export const Nat = () => (
         name="destinationNat"
         noun="port forward"
         title="Port forwarding"
-        about="Sends traffic for the firewall to a device inside. A policy must also allow it to the inside address. A device with a public IPv6 address needs only the policy."
+        about="Destination NAT: sends traffic for the firewall to a device inside. A policy must also allow it to the inside address. A device with a public IPv6 address needs only the policy."
         ordered
         empty="No port forwards yet."
         fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
@@ -542,7 +566,7 @@ export const Nat = () => (
           { key: "sources", label: "Only from", type: "list", only: true, options: names("addresses"), help: "Such as the countries that may connect. Empty means any address" },
           { key: "address", label: "Arrives at address", options: fixedObjects, placeholder: "Any address of the firewall" },
           { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
-          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: (c, i) => c.services.filter((s) => s.protocol === i.protocol && s.ports?.length).map((s) => ({ value: s.name })), help: "Or the name of a service with ports" },
+          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: portOptions, help: "Or the name of a service with ports" },
           { key: "target", label: "Inside address", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
           tagsField,
@@ -555,7 +579,7 @@ export const Nat = () => (
         name="sourceNat"
         noun="rule"
         title="Source NAT"
-        about="Lets inside devices share the address of the firewall. A rule is only about IPv4, unless you turn on IPv6 in it."
+        about="Source NAT, or masquerading: lets inside devices share the address of the firewall. A rule is only about IPv4, unless you turn on IPv6 in it."
         ordered
         empty="No rules yet. Devices keep their own address when they leave."
         fresh={() => ({ name: "", to: "" })}
@@ -574,7 +598,7 @@ export const Nat = () => (
           { key: "to", label: "To zone", type: "choice", options: names("zones") },
           { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
           { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
-          { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service", show: (i) => !i.insidePrefix },
+          { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service", show: (i) => !i.insidePrefix },
           { ...tagsField, show: (i) => !i.insidePrefix },
           { key: "keep", label: "Leave the sender as it is, as an exception to the rules below", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.ipv6 },
           { key: "address", label: "New address", options: fixedObjects, placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },
@@ -613,7 +637,7 @@ export const Routes = () => (
       { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions, help: "Routing protocols and address objects can ask for it" },
-      { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
+      { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: monitors, help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}
   >

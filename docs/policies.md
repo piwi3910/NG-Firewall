@@ -9,10 +9,19 @@ log explains each decision.
 A zone is a group of interfaces with the same trust, such as `inside`, `outside` or `guest`. Policies
 name zones and not ports, so they stay right when you move a network.
 
-```
-fw# set interface eth2 mode static address 192.168.20.1/24
-fw# set zone guest interface eth2 access dns access ping
-```
+=== "Web interface"
+
+    1. **Network › Interfaces**: edit the port and give it an address.
+    2. **Network › Zones**: **Add zone** with this interface.
+
+    ![A zone for guests](images/gui/policies/zones+guest.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface eth2 mode static address 192.168.20.1/24
+    fw# set zone guest interface eth2 access dns access ping
+    ```
 
 `access` says which services of the firewall itself the zone may use: `https` (web interface and
 API), `ssh`, `ping`, `dns`, `ntp` and `central`. The outside has none at first. An interface without a
@@ -21,11 +30,21 @@ zone passes no traffic.
 For finer rules about the firewall itself, use a policy to the zone `firewall`. Such policies come
 before `access`:
 
-```
-fw# set address admins value 192.168.1.20
-fw# set policy manage from inside to firewall source admins service https action allow
-fw# set policy no-manage from inside to firewall service https action reject
-```
+=== "Web interface"
+
+    1. **Firewall › Address objects**: **Add address object** with the addresses of the administrators.
+    2. **Firewall › Policies**: **Add policy** with **This firewall itself** as **To zone** that allows them, and below it one that
+       rejects the others.
+
+    ![Only administrators may open the web interface](images/gui/policies/policies+manage.png)
+
+=== "Command line"
+
+    ```
+    fw# set address admins value 192.168.1.20
+    fw# set policy manage from inside to firewall source admins service https action allow
+    fw# set policy no-manage from inside to firewall service https action reject
+    ```
 
 ## Address objects
 
@@ -47,15 +66,25 @@ ones.
 
 An object without contents matches nobody.
 
-```
-fw# set address servers value 192.168.1.10 value "192.168.1.20 - 192.168.1.30"
-fw# set address updates type dns value deb.debian.org
-fw# set address quarantine type dynamic
-fw# commit
-fw# exit
-fw> object quarantine add 192.168.1.77
-fw> show objects
-```
+=== "Web interface"
+
+    **Firewall › Address objects**: **Add** next to a type. The list shows what each object holds now.
+
+    ![An object with hosts and a range](images/gui/policies/addresses+servers.png)
+
+    ![The list of address objects](images/gui/policies/addresses.png)
+
+=== "Command line"
+
+    ```
+    fw# set address servers value 192.168.1.10 value "192.168.1.20 - 192.168.1.30"
+    fw# set address updates type dns value deb.debian.org
+    fw# set address quarantine type dynamic
+    fw# commit
+    fw# exit
+    fw> object quarantine add 192.168.1.77
+    fw> show objects
+    ```
 
 The API and the [Kubernetes operator](kubernetes.md) fill dynamic objects too. A policy can also do
 it: `add-source-to` puts the sender of matching traffic into an object, for example to keep somebody
@@ -70,12 +99,20 @@ Static objects, groups of them and names from the [address plan](address-plan.md
 addresses: gateways, DNS and DHCP servers, the target of a port forward, networks behind a VPN, SD-WAN
 sites, BGP networks, RADIUS clients, SSH servers and log servers.
 
-```
-fw# set address nas value 192.168.1.10
-fw# set address core-router value 192.168.1.2
-fw# set destination-nat web from outside protocol tcp port 443 target nas
-fw# set route 10.20.0.0/16 gateway core-router
-```
+=== "Web interface"
+
+    The fields for such addresses offer the objects while you type.
+
+    ![A port forward to an object](images/gui/policies/nat+web.png)
+
+=== "Command line"
+
+    ```
+    fw# set address nas value 192.168.1.10
+    fw# set address core-router value 192.168.1.2
+    fw# set destination-nat web from outside protocol tcp port 443 target nas
+    fw# set route 10.20.0.0/16 gateway core-router
+    ```
 
 Where one address is needed, the object must have exactly one. A host name that is also the name of
 an object with several addresses stays a host name.
@@ -89,21 +126,58 @@ moment does not move to its new name.
 
 ## Services
 
-Services name protocols and ports. A new firewall has `http`, `https`, `quic`, `web`, `dns`, `ssh` and
-`ping`.
+The firewall knows more than 200 services by name, from websites and mail to VPNs, calls, databases,
+cameras, building controls and games. Use them wherever a service can be chosen: policies, NAT,
+policy routes, tagging and SD-WAN.
 
-```
-fw# set service minecraft protocol tcp port 25565
-fw# set service play protocol group member minecraft member ping
-```
+=== "Web interface"
+
+    Every menu for services has them, with a search by name, use or port. **Firewall › Services** lists them
+    below your own. **Add service** makes one of your own, and
+    the protocol **group** joins several.
+
+    ![A service of your own](images/gui/policies/services+erp.png)
+
+=== "Command line"
+
+    ```
+    fw# set policy remote-help from inside to outside service rdp service teamviewer action allow
+    fw# set service erp protocol tcp port 8100 port 9200-9210
+    fw# set service office protocol group member erp member rdp
+    fw# commit
+    fw> show services mail
+    fw> show services 3389
+    ```
+
+- A service with several protocols has parts, such as `dns` with `dns-tcp` and `dns-udp`. A port forward
+  takes the part of its own protocol by itself.
+- A service of your own takes the place of a known one with the same name, also in groups.
+- Known services are not in the configuration file. New ones come with updates of the firewall. A firewall
+  that a central server manages must know a service too, so update it before you share policies with new names.
+- Ports can only say so much: `teams` or `zoom` cover sound and video, and the rest of these goes over `https`.
+  To allow or stop a program on any port, name an [app](apps.md).
+- `ftp` is only the control connection. Files travel over ports that the server chooses, so add those of
+  your server.
 
 ## Policies
 
-```
-fw# set policy guest-web from guest to outside service web action allow log
-fw# set policy no-servers from guest to inside destination servers action reject
-fw# move policy no-servers before guest-web
-```
+=== "Web interface"
+
+    **Firewall › Policies**: **Add policy**. The list shows the policies of each pair of zones together,
+    because only those compete. Drag a policy by the dots in front of it to change the order, or press
+    the arrow keys there. A menu that lacks what you need has **New…** at its end.
+
+    ![A policy for guests](images/gui/policies/policies+guest-web.png)
+
+    ![The list of policies](images/gui/policies/policies.png)
+
+=== "Command line"
+
+    ```
+    fw# set policy guest-web from guest to outside service web action allow log
+    fw# set policy no-servers from guest to inside destination servers action reject
+    fw# move policy no-servers before guest-web
+    ```
 
 - They are checked from top to bottom, and the first match decides. **What matches none is denied.**
 - `deny` drops silently, `reject` tells the sender. Answers to allowed connections always pass.
@@ -125,9 +199,17 @@ What else a policy can do:
 
 To see what would happen to a connection, ask. Nothing is sent:
 
-```
-fw> test policy from 192.168.1.10 to 203.0.113.80 protocol tcp port 443
-```
+=== "Web interface"
+
+    **Diagnosis › Troubleshoot**, part **Which policy decides?** It can also try the draft before you commit.
+
+    ![Which policy decides](images/gui/policies/troubleshoot~which-policy-decides.png)
+
+=== "Command line"
+
+    ```
+    fw> test policy from 192.168.1.10 to 203.0.113.80 protocol tcp port 443
+    ```
 
 ## NAT
 
@@ -141,6 +223,10 @@ A new firewall shares its internet address among all devices with one source NAT
   with `keep` it leaves the sender unchanged, such as towards a VPN. The port of a port forward can be a
   service object.
 - IPv6 needs no NAT. For lines without a prefix, see [IPv6](ipv6.md).
+
+Both are in the web interface under **Firewall › NAT**:
+
+![Port forwards and source NAT](images/gui/policies/nat.png)
 
 ## Fast path
 

@@ -82,7 +82,7 @@ func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatu
 		maps.Copy(problems, s.CarrierProblems())
 	}
 	for _, i := range ifs {
-		if i.Flags&net.FlagLoopback != 0 {
+		if i.Flags&net.FlagLoopback != 0 || model.KernelDevice(i.Name) {
 			continue
 		}
 		sys := filepath.Join("/sys/class/net", i.Name)

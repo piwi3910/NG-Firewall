@@ -61,9 +61,20 @@ func ForwardPorts(c Config, r api.DestinationNat) ([]string, error) {
 		}
 		return []string{fmt.Sprintf("%d-%d", from, to)}, nil
 	}
-	for _, s := range c.Services {
-		if s.Name != r.Port {
-			continue
+	services := withServices(c).Services
+	find := func(name string) (api.Service, bool) {
+		i := slices.IndexFunc(services, func(s api.Service) bool { return s.Name == name })
+		if i < 0 {
+			return api.Service{}, false
+		}
+		return services[i], true
+	}
+	if s, ok := find(r.Port); ok {
+		// Of a service with two protocols, such as dns, take the one of the port forward.
+		if s.Protocol == api.ServiceProtocolGroup {
+			if part, ok := find(s.Name + "-" + string(r.Protocol)); ok && slices.Contains(List(s.Members), part.Name) {
+				s = part
+			}
 		}
 		if string(s.Protocol) != string(r.Protocol) || len(List(s.Ports)) == 0 {
 			return nil, fmt.Errorf("%s is not a %s service with ports", r.Port, r.Protocol)
@@ -241,6 +252,12 @@ func refs[T any](v *checker, known map[string]T, kind string, names []string, pa
 	}
 }
 
+// KernelDevice tells whether Linux made an interface by itself. These exist as
+// soon as it can do tunnels, carry nothing and cannot be set up or removed.
+func KernelDevice(name string) bool {
+	return slices.Contains([]string{"gre0", "gretap0", "erspan0", "tunl0", "sit0", "ip6gre0", "ip6tnl0", "ip_vti0", "ip6_vti0"}, name)
+}
+
 func (v *checker) interfaces(ifaces map[string]api.Interface) {
 	bridgeOf := map[string]string{}
 	vlans := map[string]string{}
@@ -253,8 +270,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 	vrfOf := VrfOf(v.c)
 	for _, i := range v.c.Interfaces {
 		p := func(f string) []string { return at("interfaces", i.Name, f) }
-		if slices.Contains([]string{"gre0", "gretap0", "erspan0", "tunl0", "sit0", "ip6gre0", "ip6tnl0", "ip_vti0", "ip6_vti0"}, i.Name) {
-			// These exist as soon as the first tunnel does, and cannot be set up.
+		if KernelDevice(i.Name) {
 			v.add(at("interfaces", i.Name), "Linux uses the name %q itself. Choose another one, such as %s1", i.Name, strings.TrimSuffix(i.Name, "0"))
 		}
 		if slices.Contains([]string{"lo", "all", "default"}, i.Name) {
@@ -263,18 +279,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if strings.HasPrefix(i.Name, ClusterDevice) {
 			v.add(at("interfaces", i.Name), "Names that start with %s are for clusters. Choose another", ClusterDevice)
 		}
-		switch i.Mode {
-		case api.InterfaceModeStatic:
-			if len(List(i.Addresses)) == 0 && !DialsUp(i.Type) && Str(i.PrefixFrom) == "" {
-				v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
-			}
-		case api.InterfaceModeDhcp, api.InterfaceModeNone:
-			if len(List(i.Addresses)) > 0 {
-				v.add(p("addresses"), "Addresses need the mode static")
-			}
-		default:
-			v.add(p("mode"), "%q is not a mode", i.Mode)
-		}
+		v.addressing(i)
 		if i.Mtu != nil && (*i.Mtu < 1280 || *i.Mtu > 9216) {
 			v.add(p("mtu"), "The MTU must be between 1280 and 9216")
 		}
@@ -324,6 +329,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 					if mi.Mode != api.InterfaceModeNone {
 						v.add(p("members"), "Set the mode of %s to none. %s holds the address", m, i.Name)
+					} else if !Bare(mi) {
+						v.add(p("members"), "Turn IPv6 of %s off. %s holds the address", m, i.Name)
 					}
 				}
 			}
@@ -520,11 +527,11 @@ func (v *checker) services(svcs map[string]api.Service) {
 					v.add(p("ports"), "%v", err)
 				}
 			}
-		case api.ServiceProtocolIcmp, api.ServiceProtocolGroup:
+		case api.ServiceProtocolIcmp, api.ServiceProtocolEsp, api.ServiceProtocolAh, api.ServiceProtocolGre, api.ServiceProtocolGroup:
 			if len(List(s.Ports)) > 0 {
 				v.add(p("ports"), "Only tcp and udp services have ports")
 			}
-			if s.Protocol == api.ServiceProtocolIcmp {
+			if s.Protocol != api.ServiceProtocolGroup {
 				break
 			}
 			if len(List(s.Members)) == 0 {
@@ -758,12 +765,27 @@ func (v *checker) dnsAndNtp() {
 	if d.Hosts != nil {
 		keys(v, "dns", *d.Hosts, func(h api.DnsHost) string { return h.Name }, nil, "")
 		for _, h := range *d.Hosts {
-			if !HostName(h.Name) {
+			if !HostName(strings.TrimPrefix(h.Name, "*.")) {
 				v.add(at("dns", "hosts", h.Name), "%q is not a host name", h.Name)
 			}
-			if a, err := netip.ParseAddr(h.Address); err != nil || a.Zone() != "" {
+			a, err := netip.ParseAddr(h.Address)
+			if err != nil || a.Zone() != "" {
 				v.add(at("dns", "hosts", h.Name, "address"), "%q is not an IP address", h.Address)
 			}
+			if s := Str(h.Ipv6); s != "" {
+				if b, err := netip.ParseAddr(s); err != nil || !b.Is6() || b.Is4In6() || b.Zone() != "" {
+					v.add(at("dns", "hosts", h.Name, "ipv6"), "%q is not an IPv6 address", s)
+				} else if a.IsValid() && !a.Is4() {
+					v.add(at("dns", "hosts", h.Name, "ipv6"), "The other address is IPv6 already. Put an IPv4 address there")
+				}
+			}
+		}
+	}
+	for _, s := range List(v.c.System.DnsServers) {
+		if a, err := netip.ParseAddr(s); err != nil || a.Zone() != "" || a.IsUnspecified() {
+			v.add(at("system", "dnsServers"), "%q is not an IP address", s)
+		} else if a.Unmap().IsLoopback() {
+			v.add(at("system", "dnsServers"), "%s is the firewall itself. Leave this empty to use the same servers as the network", s)
 		}
 	}
 	for _, s := range v.c.Ntp.Servers {

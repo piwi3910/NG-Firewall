@@ -1,19 +1,31 @@
 # Cluster of two firewalls
 
+<!-- pictures: without examples -->
+
 Two firewalls can work as one. When one fails, the other takes over its
 addresses, and connections go on. Connect the same ports of both to the same
 networks, and one spare port of each directly to the other with a cable:
 
-```
-first>  cluster create fw-1 eth3
-first>  cluster invite fw-2
-second> cluster join <the code it prints>
-first>  show cluster
-```
+=== "Web interface"
+
+    1. On the first firewall, **Firewall itself › Cluster**: choose the port with the cable, then **Make the cluster**.
+    2. Invite the other one there. This makes a code.
+    3. On the second firewall, enter the code on the same page.
+
+    ![The page Cluster before there is one](images/gui/cluster/cluster.png)
+
+=== "Command line"
+
+    ```
+    first>  cluster create fw-1 eth3
+    first>  cluster invite fw-2
+    second> cluster join <the code it prints>
+    first>  show cluster
+    ```
 
 Both have the same configuration from then on, and you can change it on either.
 The addresses of the interfaces belong to the cluster, so devices keep using the
-ones they know. `Cluster` in the web interface does the same.
+ones they know.
 
 - **Active/backup** is the start: the first member does all the work and the other
   waits. After a repair the work stays where it is.
@@ -21,14 +33,20 @@ ones they know. `Cluster` in the web interface does the same.
   interfaces on different members crosses the cable. With a public address for
   each member, both can use the same internet line:
 
-  ```
-  fw# set cluster member fw-2 interface guest
-  fw# set cluster member fw-2 address 203.0.113.3/24
-  ```
+    === "Web interface"
 
-  Each still takes over everything when the other fails, so one must be able to
-  carry all of it. `set cluster failback false` keeps the work where it is after
-  a repair.
+        **Firewall itself › Cluster**: choose **Work** at a member, and then its interfaces and addresses.
+
+    === "Command line"
+
+        ```
+        fw# set cluster member fw-2 interface guest
+        fw# set cluster member fw-2 address 203.0.113.3/24
+        ```
+
+    Each still takes over everything when the other fails, so one must be able to
+    carry all of it. `set cluster failback false` keeps the work where it is after
+    a repair.
 - **Updates**: `cluster standby fw-1` hands its work over first, and `cluster
   active fw-1` gives it back.
 - A member that loses the connection on a port hands over its work if the other

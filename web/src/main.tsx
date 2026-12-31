@@ -11,14 +11,14 @@ import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Assistant, AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
-import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
+import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
 import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
 import { Guests } from "./pages/guests";
 import { Alerts } from "./pages/alerts";
-import { DnsFilter } from "./pages/dnsfilter";
+import { Dns } from "./pages/dns";
 import { Decryption, InstallCertificate } from "./pages/decryption";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
@@ -30,6 +30,8 @@ import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { AddressPlan } from "./pages/plan";
 import { Certificates, PublishedServices } from "./pages/publish";
+import { Services } from "./pages/services";
+import { useServices } from "./services";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { Sdwan } from "./pages/sdwan";
 import { TrafficTags } from "./pages/tags";
@@ -38,6 +40,7 @@ import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Threats } from "./pages/threats";
 import { Updates } from "./pages/updates";
+import { type Kind, Makers } from "./making";
 import { scope } from "./scope";
 import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
@@ -55,7 +58,6 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"] },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"] },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"] },
-  { to: "/dns-filtering", label: "DNS filtering", icon: Funnel, page: <DnsFilter />, share: true, of: ["dnsFilter"] },
   { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"] },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"] },
   { to: "/log", label: "Log", icon: List, page: <Log /> },
@@ -71,6 +73,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
   { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"] },
+  { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"] },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "deviceLimits"] },
   { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"] },
@@ -93,7 +96,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true },
   { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"] },
-  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true, of: ["system", "dns", "ntp"] },
+  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true, of: ["system", "ntp"] },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups /> },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"] },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
@@ -102,11 +105,24 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];
 
+/** The pages with the dialogs that menus open to add what is not there yet. */
+const makers: Record<Kind, string> = {
+  addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", certificates: "/certificates", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
+};
+
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
+  useServices(); // the menus of all pages show them
   const status = useStatus();
-  const { look, manage } = useRights();
+  const { look, operate, manage } = useRights();
   const shown = menu.filter((m) => look && (manage || !m.manage) && (scope.kind !== "shared" || m.share));
+  const maker = (kind: Kind) => {
+    if (!operate) return null;
+    // Lines belong to one firewall.
+    if (scope.kind === "shared" && (kind === "sdwan.lines" || !menu.some((m) => m.of?.includes(kind.split(".")[0]!)))) return null;
+    return shown.find((m) => m.to === makers[kind])?.page;
+  };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
     await cache.resetQueries();
@@ -164,6 +180,7 @@ function Shell({ user }: { user: string }) {
           </div>
         </div>
       </aside>
+      <Makers value={maker}>
       <div className="min-w-0">
         <ScopeBanner />
         {look && <CommitBar />}
@@ -184,10 +201,12 @@ function Shell({ user }: { user: string }) {
             {scope.kind === "own" && <Route path="/account" element={<Account />} />}
             {scope.kind === "shared" && look && <Route path="/" element={<Navigate to="/policies" replace />} />}
             {!look && <Route path="/" element={<Account />} />}
+            <Route path="/dns-filtering" element={<Navigate to="/dns" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
       </div>
+      </Makers>
     </div>
   );
 }

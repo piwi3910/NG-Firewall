@@ -1,0 +1,306 @@
+// Makes the pictures of the web interface for the documentation:
+//   node cmd/ngfw-docs/screenshots.mjs build/ngfwd build/ngfw web/dist [pages of docs/, without .md]
+// make docs runs it
+//
+// It starts the service of the firewall without touching the system. For each
+// section of a page in docs/, it types the examples into the draft. Then it takes
+// each picture that the section shows. The name of a picture says what is on it:
+//   images/gui/PAGE/MENU.png         a page of the web interface, such as policies
+//   images/gui/PAGE/MENU+NAME.png    the dialog that adds the entry NAME
+//   images/gui/PAGE/MENU=NAME.png    the dialog that changes it. In a name, _ stands for /
+//                                     and --WORD at the end tells two pictures of the same apart
+//   images/gui/PAGE/MENU!BUTTON.png  the dialog that a button opens
+//   images/gui/PAGE/MENU~TITLE.png   one part of a page, by its heading
+//   images/gui/PAGE/_WHAT.png        one of the special ones below
+// Commands that only the pictures need stand in a comment of the page:
+//   <!-- pictures: set zone guest interface eth2; set user ann -->
+// and <!-- pictures: without examples --> takes the pictures of a section without its examples.
+// So a page that shows something the web interface no longer has does not build.
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { request } from "node:http";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { status } from "./example-status.mjs";
+
+// make docs installs it there. CHROME names a browser other than the one of the system.
+const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
+const [daemon, cli, web, ...only] = process.argv.slice(2);
+if (only.length !== 1) {
+  // Each page of the documentation has a firewall of its own, four at a time.
+  const names = only.length ? only : readdirSync("docs").filter((f) => f.endsWith(".md") && readFileSync(`docs/${f}`, "utf8").includes("](images/gui/")).map((f) => f.replace(".md", ""));
+  if (!only.length) rmSync("docs/images/gui", { recursive: true, force: true });
+  let next = 0;
+  let bad = 0;
+  await Promise.all(
+    [0, 1, 2, 3].map(async (n) => {
+      while (next < names.length) {
+        const child = spawn(process.execPath, [process.argv[1], daemon, cli, web, names[next++]], { stdio: "inherit", env: { ...process.env, SCREENSHOT_PORT: String(18443 + n) } });
+        if (await new Promise((done) => child.on("exit", done))) bad++;
+      }
+    }),
+  );
+  process.exit(bad ? 1 : 0);
+}
+const doc = only[0];
+const port = Number(process.env.SCREENSHOT_PORT ?? 18443);
+const password = "only for the pictures";
+const work = mkdtempSync(join(tmpdir(), "ngfw-docs-"));
+const sock = join(work, "run/api.sock");
+for (const d of ["state", "run", "log", "root"]) mkdirSync(join(work, d));
+
+const ngfwd = spawn(resolve(daemon), ["-state", `${work}/state`, "-run", `${work}/run`, "-log", `${work}/log`, "-root", `${work}/root`, "-services=false", "-listen", `127.0.0.1:${port}`, "-web", web, "-ports", "eth0,eth1,eth2,eth3,eth4"], { stdio: ["ignore", "pipe", "pipe"] });
+process.on("exit", () => {
+  ngfwd.kill();
+  rmSync(work, { recursive: true, force: true });
+});
+let said = "";
+ngfwd.stdout.on("data", (b) => (said += b));
+ngfwd.stderr.on("data", (b) => (said += b));
+
+/** Asks the API on the local socket, which needs no sign-in. */
+const api = (method, path, body) =>
+  new Promise((done, fail) => {
+    const r = request({ socketPath: sock, method, path: `/api/v1${path}`, headers: { "Content-Type": "application/json" } }, (a) => {
+      let text = "";
+      a.on("data", (b) => (text += b));
+      a.on("end", () => (a.statusCode < 300 ? done(text && JSON.parse(text)) : fail(new Error(`${method} ${path}: ${a.statusCode} ${text}`))));
+    });
+    r.on("error", fail);
+    r.end(body && JSON.stringify(body));
+  });
+
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Splits a page of docs/ into sections with their examples and pictures. */
+function sections(text) {
+  const out = [{ title: "", commands: [], pictures: [] }];
+  for (const line of text.split("\n")) {
+    const at = out[out.length - 1];
+    let m;
+    if ((m = /^## (.*)/.exec(line))) out.push({ title: m[1], commands: [], pictures: [] });
+    else if ((m = /^\s*fw# ((?:set|delete|move) .*)/.exec(line))) m[1].includes("...") || at.commands.push(m[1]);
+    else if ((m = /<!-- pictures: (.*) -->/.exec(line))) m[1] === "without examples" ? (at.commands.push = () => 0) : at.commands.push(...m[1].split("; "));
+    else for (const p of line.matchAll(/\(images\/gui\/([^)]+)\.png\)/g)) at.pictures.push(p[1]);
+  }
+  return out;
+}
+
+// These sections are alternatives to what comes before, as in reference_test.go.
+const instead = ["Internet with a fixed address", "Change the inside network"];
+
+const home = "https://192.168.1.1";
+let browser, page, clean;
+let calm = true; // hide which entries are not committed yet
+
+async function start() {
+  for (let i = 0; !said.includes("ready"); i++) {
+    if (i > 100 || ngfwd.exitCode !== null) throw new Error(`the service does not start:\n${said}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  browser = await chromium.launch({
+    ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }),
+    // Some pages show the address that the browser uses.
+    args: [`--host-resolver-rules=MAP 192.168.1.1:443 127.0.0.1:${port}`, "--no-proxy-server"],
+  });
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5, reducedMotion: "reduce", colorScheme: "dark", timezoneId: "UTC", locale: "en-GB" });
+  page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(`${home}/`);
+  await page.getByLabel("Setup code").waitFor();
+}
+
+async function signIn() {
+  if (await page.getByLabel("Setup code").count()) {
+    await page.getByLabel("Setup code").fill(/setup code: (\w+)/.exec(said)[1]);
+    await page.getByLabel("New password for admin").fill(password);
+    await page.getByLabel("Repeat the password").fill(password);
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: "Policies" }).first().waitFor();
+  }
+  // What a firewall in use would say. Everything else is the real answer.
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace("/api/v1", "");
+    if (route.request().method() !== "GET") return route.continue();
+    if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
+    const example = status[path];
+    if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
+    return route.continue();
+  });
+}
+
+const type = (commands) => execFileSync(cli, ["-socket", sock], { input: `configure\n${commands.join("\n")}\n`, stdio: ["pipe", "pipe", "pipe"] });
+
+async function reset() {
+  const d = await api("GET", "/config/draft");
+  await api("PUT", "/config/draft", { revision: d.revision, config: clean });
+}
+
+/** Opens a page and waits until it has its data. */
+async function open(menu) {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${home}/${menu === "overview" ? "" : menu}`);
+  await page.locator("main h1").first().waitFor();
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(150);
+}
+
+/** A picture of the whole page. The menu is on few of them, because it makes the rest small. */
+async function whole(file, menu = false) {
+  const height = await page.evaluate(() => Math.ceil(document.querySelector("main").getBoundingClientRect().bottom + scrollY));
+  await page.setViewportSize({ width: 1280, height: Math.min(Math.max(height, 620), 1500) });
+  await page.waitForTimeout(100);
+  if (menu) return page.screenshot({ path: file });
+  const main = await page.locator("main").boundingBox();
+  await page.screenshot({ path: file, clip: { ...main, height: Math.min(main.height, 1500) } });
+}
+
+const dialog = () => page.locator("dialog[open]");
+
+async function shoot(box, file) {
+  await box.waitFor();
+  await page.setViewportSize({ width: 1280, height: 2400 });
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(150);
+  await box.screenshot({ path: file });
+}
+
+const special = {
+  /** The first sign-in of a new firewall. */
+  async _setup(file) {
+    await page.setViewportSize({ width: 900, height: 620 });
+    await page.screenshot({ path: file });
+  },
+  /** The dialog that shows what changes before a commit. */
+  async _commit(file) {
+    calm = false;
+    await open("policies");
+    await page.getByRole("button", { name: "Review and commit" }).click();
+    await dialog().waitFor();
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await page.waitForTimeout(150);
+    await dialog().screenshot({ path: file });
+    calm = true;
+  },
+  /** The bar that says there is something to commit. */
+  async _draft(file) {
+    calm = false;
+    await open("policies");
+    await whole(file, true);
+    calm = true;
+  },
+};
+
+async function picture(name, file) {
+  const what = name.split("/")[1];
+  if (special[what]) return special[what](file);
+  const [, menu, sign, rest] = /^([a-z-]+)(?:([+=~!])(.*?)(?:--.*)?)?$/.exec(what);
+  await open(menu);
+  if (!sign) return whole(file, menu === "overview");
+  if (sign === "~") {
+    const heads = page.locator("main h2");
+    for (const [i, t] of (await heads.allInnerTexts()).entries())
+      if (slug(t) === rest) {
+        const h = heads.nth(i);
+        // A list below another one has its heading outside of its frame.
+        const card = h.locator("xpath=ancestor::section[1]");
+        return (await card.count()) ? shoot(card, file) : below(h, file);
+      }
+    throw new Error(`the page ${menu} has no part ${rest}, only: ${(await heads.allInnerTexts()).map(slug).join(", ")}`);
+  }
+  if (sign === "!") {
+    const buttons = page.locator("main button");
+    const found = await buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label") ?? b.innerText));
+    const i = found.findIndex((t) => slug(t) === rest);
+    if (i < 0) throw new Error(`the page ${menu} has no button ${rest}, only: ${found.map(slug).join(", ")}`);
+    await buttons.nth(i).click();
+    return shoot(dialog(), file);
+  }
+  await page.getByRole("button", { name: `Edit ${rest.replaceAll("_", "/")}`, exact: true }).first().click({ timeout: 5000 });
+  await dialog().waitFor();
+  // The form has every field there is. Leave out those that nothing is entered in.
+  await page.evaluate(() => {
+    for (const f of document.querySelectorAll("dialog[open] [data-field]")) {
+      if (f.querySelector("li")) continue;
+      const inputs = [...f.querySelectorAll("input, select, textarea")];
+      if (inputs.length && inputs.every((x) => (x.type === "checkbox" ? !x.checked : !x.value))) f.style.display = "none";
+    }
+    for (const f of document.querySelectorAll("dialog[open] details:has([data-field])")) {
+      const used = [...f.querySelectorAll("[data-field]")].some((x) => x.style.display !== "none");
+      if (used) f.open = true;
+      else f.style.display = "none";
+    }
+  });
+  if (sign === "+")
+    await page.evaluate(() => {
+      // Adding an entry looks the same, except for these.
+      const d = document.querySelector("dialog[open]");
+      const h = d.querySelector("h2");
+      h.textContent = h.textContent.replace(/^Edit (.*) \S+$/, "Add $1");
+      for (const p of d.querySelectorAll("p")) if (p.textContent.startsWith("A new name also goes")) p.style.display = "none";
+      for (const x of d.querySelectorAll("details")) if (x.textContent.startsWith("Used in")) x.style.display = "none";
+    });
+  await shoot(dialog(), file);
+}
+
+/** A heading with the list below it. */
+async function below(h, file) {
+  await page.setViewportSize({ width: 1280, height: 2400 });
+  await page.waitForTimeout(150);
+  const a = await h.evaluate((e) => {
+    const top = e.parentElement.parentElement;
+    const r = top.getBoundingClientRect();
+    const s = top.nextElementSibling?.matches("section") ? top.nextElementSibling : top.nextElementSibling?.nextElementSibling;
+    return { x: r.left - 16, y: r.top - 16, width: r.width + 32, height: (s ?? top).getBoundingClientRect().bottom - r.top + 32 };
+  });
+  await page.screenshot({ path: file, clip: a });
+}
+
+const failed = [];
+let taken = 0;
+try {
+  await start();
+  const dir = `docs/images/gui/${doc}`;
+  mkdirSync(dir, { recursive: true });
+  const all = sections(readFileSync(`docs/${doc}.md`, "utf8"));
+  if (doc === "install") await special._setup(`${dir}/_setup.png`);
+  await signIn();
+  clean = (await api("GET", "/config/draft")).config;
+  let usual = [];
+  const done = new Set(["install/_setup"]);
+  for (const s of all) {
+    const commands = instead.includes(s.title) ? s.commands : (usual = [...usual, ...s.commands]);
+    if (!s.pictures.length) continue;
+    try {
+      await reset();
+      if (commands.length) type(commands);
+      const { problems } = await api("GET", "/config/draft");
+      if (problems.length) throw new Error(`the examples have problems: ${JSON.stringify(problems)}`);
+    } catch (e) {
+      failed.push(`${doc}, ${s.title}: ${e.stderr ?? ""} ${e.message}`);
+      continue;
+    }
+    for (const p of s.pictures) {
+      if (p === "install/_setup") continue;
+      try {
+        if (done.has(p)) throw new Error("this name is used twice");
+        if (!p.startsWith(`${doc}/`)) throw new Error("its directory must have the name of the page");
+        done.add(p);
+        await picture(p, `docs/images/gui/${p}.png`);
+        taken++;
+      } catch (e) {
+        failed.push(`${doc}: ${p}: ${e.message.split("\n")[0]}`);
+      }
+    }
+  }
+} finally {
+  await browser?.close();
+  ngfwd.kill();
+}
+console.log(`${doc}: ${taken} pictures`);
+if (failed.length) {
+  console.error(failed.join("\n"));
+  process.exit(1);
+}

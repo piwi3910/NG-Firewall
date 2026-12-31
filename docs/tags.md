@@ -1,17 +1,33 @@
 # Traffic and route tags
 
+<!-- pictures: set interface eth0 mode static address 198.51.100.10/24; delete interface eth0 request-prefix; delete interface eth1 prefix-from; set route 0.0.0.0/0 gateway 198.51.100.1; set interface eth2 mode static address 192.168.20.1/24; set zone guest interface eth2 access dns access ping; set address phones value 192.168.1.32/28 -->
+
 Tags mark traffic and routes, so that other features can act on them. A tag is on a whole connection, in both directions.
 
-```
-fw# set tag voice number 1 dscp ef
-fw# set tag partner number 2 community 65001:200
-fw# set tag bulk number 3
-fw# set tagging phones from inside source phones tag voice
-fw# set route-policy calls from inside tag voice gateway 198.51.100.1
-fw# set policy guests from guest to outside action allow set-tag bulk
-fw# set source-nat bulk to outside tag bulk address 203.0.113.7
-fw# set routing ospf redistribute static redistribute-tag partner
-```
+=== "Web interface"
+
+    1. **Firewall › Traffic tags**: **Add tag** for each tag.
+    2. On the same page, **Add tagging rule** sets a tag as traffic arrives.
+    3. Then use the tag: policies, NAT, policy routes and speed limits have a field **Only with these tags**, and policies also **Set the tag**.
+
+    ![Tags and tagging rules](images/gui/tags/tags.png)
+
+    ![A tagging rule](images/gui/tags/tags+phones.png)
+
+    ![A policy route for the tag](images/gui/tags/policy-routes+calls.png)
+
+=== "Command line"
+
+    ```
+    fw# set tag voice number 1 dscp ef
+    fw# set tag partner number 2 community 65001:200
+    fw# set tag bulk number 3
+    fw# set tagging phones from inside source phones tag voice
+    fw# set route-policy calls from inside tag voice gateway 198.51.100.1
+    fw# set policy guests from guest to outside action allow set-tag bulk
+    fw# set source-nat bulk to outside tag bulk address 203.0.113.7
+    fw# set routing ospf redistribute static redistribute-tag partner
+    ```
 
 - **Tagging rules** look at a connection as it arrives, before port forwards and
   before the way out is chosen. The first match sets the tag. They can ask for
@@ -30,5 +46,5 @@ fw# set routing ospf redistribute static redistribute-tag partner
 `show connections tag voice` lists what has a tag, and `test policy` tells which
 rule set it.
 
-In the web interface, tags and tagging rules are under **Traffic tags**. See also
+See also
 [Zones, objects and policies](policies.md) and [Routing](routing.md).

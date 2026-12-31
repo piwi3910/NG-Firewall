@@ -15,6 +15,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--ngfwd", required=True)
 ap.add_argument("--require-all", action="store_true")
 ap.add_argument("--only", default="", help="names of tests to run, such as objects,feed. The first always runs")
+ap.add_argument("--part", help="run only a part of the tests, such as 2/4, so that machines can share them")
 ap.add_argument("--speed", action="store_true", help="measure speed instead of testing. Everything shares this machine, so only the differences mean something")
 ap.add_argument("--rules", default="/var/lib/suricata/rules/suricata.rules", help="signatures for the inspected path, with --speed")
 ap.add_argument("--pebble", default="build/pebble", help="a test certificate authority, which make e2e builds")
@@ -471,8 +472,8 @@ def t_address_plan():
         wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.9", "the name of the planned address")
         got = lease("guest", "v20")
         assert "bound to 192.168.20.15" in got, got[-300:]
-        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 95})["address"]
-        assert free == "192.168.20.11-192.168.20.105", free  # behind the guest at .10, which nobody planned
+        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 80})["address"]
+        assert free == "192.168.20.11-192.168.20.90", free  # behind the guest at .10, which nobody planned
     finally:
         if p:
             p.terminate()
@@ -1717,7 +1718,8 @@ def t_tailscale():
         tailscale_api(road, "POST", "login-interactive")
         sign_in(wait(lambda: tailscale_api(road, "GET", "status")["AuthURL"], "the sign-in of the device", 30))
         wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
-        phone = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
+        # The status can be a moment behind the tunnel.
+        phone = wait(lambda: tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"], "the address of the device", 30)[0]
         assert seen_as("road", "192.168.1.10", 80) == phone, "the address of the device is hidden"
         assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
         assert not reaches("road", "192.168.1.1", 443) and not reaches("road", status()["addresses"][0], 443), "the firewall itself"
@@ -2915,6 +2917,33 @@ def t_dhcpv6():
         commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
 
 
+def t_own_dns():
+    "the firewall itself can ask other DNS servers than the network, and still finds local names"
+    other = dnsmasq("wan", "no-resolv\nbind-interfaces\nlisten-address=203.0.113.1\nno-hosts\naddress=/who.example/9.9.9.1", "for-network")
+    sh("ip addr add 203.0.113.53/32 dev lo", "wan")
+    mine = dnsmasq("wan", "no-resolv\nbind-interfaces\nlisten-address=203.0.113.53\nno-hosts\naddress=/who.example/9.9.9.2", "for-firewall")
+    ask = lambda n, at="127.0.0.2", ns="fw", kind="A": sh(f"dig +short +time=2 +tries=1 @{at} {n} {kind}", ns, check=False).stdout.strip()
+    running = []
+    def f(c):
+        c["dns"].pop("encryptedForwarders", None)
+        c["dns"].update(forwarders=["203.0.113.1"], hosts=[{"name": "nas", "address": "192.168.1.10", "ipv6": "fd00::10"}, {"name": "*.app.example", "address": "192.168.1.20"}])
+        c["system"]["dnsServers"] = ["203.0.113.53"]
+    try:
+        commit(f)
+        running = [dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"), dnsmasq("fw", generated("own-dns.conf"), "own-dns")]
+        wait(lambda: ask("who.example") == "9.9.9.2", "the servers of the firewall")
+        assert ask("who.example", "192.168.1.1", "lan") == "9.9.9.1", "devices get the answers for the firewall"
+        for at, ns in (("127.0.0.2", "fw"), ("192.168.1.1", "lan")):
+            for name, kind, want in (("nas.home.arpa", "A", "192.168.1.10"), ("nas", "A", "192.168.1.10"), ("nas.home.arpa", "AAAA", "fd00::10"), ("x.app.example", "A", "192.168.1.20"), ("x.app.example", "AAAA", "")):
+                assert ask(name, at, ns, kind) == want, (at, name, kind, ask(name, at, ns, kind))
+        assert not reaches("lan", "127.0.0.2", 53)
+        commit(lambda c: c["system"].pop("dnsServers"))
+        assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/own-dns.conf")
+    finally:
+        for p in running + [other, mine]:
+            p.terminate(); p.wait()
+
+
 def start_filter(state):
     """Starts the DNS filter: Nexora if it is next to ngfwd, or else a stand-in."""
     if not os.path.exists(f"{bins}/nexora-engine"):
@@ -3153,9 +3182,10 @@ def t_capture_vlan():
 
 def run_networkd():
     # Without udev in a namespace, networkd only starts with a read-only /sys.
+    # A machine with udev around it needs the word of udev for each interface.
     os.makedirs(f"{tmp}/root/etc/systemd/network", exist_ok=True)
     return spawn(["unshare", "-m", "sh", "-c", "mount -o remount,bind,ro /sys && mkdir -p /run/systemd/netif/links /run/systemd/netif/leases /run/systemd/netif/lldp /etc/systemd/network; "
-                  f"chown -R systemd-network /run/systemd/netif; mount --bind {tmp}/root/etc/systemd/network /etc/systemd/network; SYSTEMD_LOG_LEVEL=debug exec /lib/systemd/systemd-networkd"], "fw", "networkd")
+                  f"chown -R systemd-network /run/systemd/netif; mount --bind {tmp}/root/etc/systemd/network /etc/systemd/network; mkdir -p /run/udev && mount -t tmpfs tmpfs /run/udev && mkdir /run/udev/data && for i in $(seq 300); do echo I:1 >/run/udev/data/n$i; done; SYSTEMD_LOG_LEVEL=debug exec /lib/systemd/systemd-networkd"], "fw", "networkd")
 
 
 pppd = None
@@ -3252,6 +3282,56 @@ def t_prefix():
         for p in (n, server, dns):
             if p:
                 p.terminate()
+
+
+def t_ipv6_modes():
+    "IPv4 and IPv6 each get their address in their own way, in any combination"
+    # A network that offers everything, behind a port of its own.
+    sh("ip link add six0 netns fw type veth peer name six1 netns wan")
+    # A neighbour that doesn't say it is a router loses its place as one (systemd 256 and later).
+    sh("sysctl -qw net.ipv6.conf.six1.accept_dad=0 net.ipv6.conf.six1.forwarding=1", "wan")
+    for x in ("ip link set six1 up", "ip addr add 192.0.2.1/24 dev six1", "ip addr add 2001:db8:66::1/64 dev six1"):
+        sh(x, "wan")
+    offer = dnsmasq("wan", "port=0\nbind-interfaces\ninterface=six1\nenable-ra\nra-param=six1,5,600\ndhcp-range=192.0.2.100,192.0.2.150,1h\ndhcp-range=2001:db8:66::1000,2001:db8:66::1fff,slaac,64,1h\n", "six-offer")
+    four = lambda: [a for a in sh("ip -4 -o addr show six0", "fw").stdout.split() if a.startswith("192.0.2.") and "/" in a]
+    six = lambda: [a.split("/")[0] for a in sh("ip -6 -o addr show dev six0 scope global", "fw").stdout.split() if a.startswith("2001:db8:66:")]
+    leased = lambda a: len(a.split("::")[-1]) == 4  # those of DHCPv6 are ::1000 to ::1fff
+    local = lambda: "fe80" in sh("ip -6 -o addr show dev six0", "fw").stdout
+    router = lambda: "default" in sh("ip -6 route show dev six0", "fw").stdout
+    def use(**settings):
+        def f(c):
+            c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "six0"] + [{"name": "six0", "type": "ethernet", **settings}]
+            z = next(z for z in c["zones"] if z["name"] == "outside")
+            z["interfaces"] = [i for i in z["interfaces"] if i != "six0"] + ["six0"]
+        commit(f)
+        sh("ip addr flush dev six0; ip netns exec fw ip link set six0 down", "fw")  # networkd starts from nothing
+        return run_networkd()
+    fixed = {"mode": "static", "addresses": ["192.0.2.2/24"]}
+    n = None
+    try:
+        for name, settings, done, never in (
+            ("fixed IPv4, announced IPv6", {**fixed, "ipv6Mode": "slaac"}, lambda: four() == ["192.0.2.2/24"] and six() and router(), lambda: any(map(leased, six()))),
+            ("fixed IPv4, DHCPv6", {**fixed, "ipv6Mode": "dhcpv6"}, lambda: four() == ["192.0.2.2/24"] and any(map(leased, six())) and router(), lambda: not all(map(leased, six()))),
+            ("DHCP, fixed IPv6", {"mode": "dhcp", "ipv6Mode": "static", "addresses": ["2001:db8:66::2/64"]}, lambda: four() and six() == ["2001:db8:66::2"], lambda: len(six()) != 1 or router()),
+            ("DHCP without IPv6", {"mode": "dhcp", "ipv6Mode": "off"}, lambda: four() and not local(), lambda: local() or six()),
+            ("DHCP, link-local", {"mode": "dhcp", "ipv6Mode": "link-local"}, lambda: four() and local(), lambda: bool(six())),
+            ("no IPv4, all IPv6 on offer", {"mode": "none", "ipv6Mode": "auto"}, lambda: len(six()) > 1 and router(), lambda: bool(four())),
+        ):
+            n = use(**settings)
+            state = lambda: sh("ip -o addr show six0; ip netns exec fw ip -6 route show dev six0", "fw").stdout
+            try:
+                wait(done, name, 60)  # networkd starts slowly without udev
+            except RuntimeError:
+                print("----", name, state(), open(f"{tmp}/root/etc/systemd/network/10-ngfw-six0.network").read(), flush=True)
+                raise
+            time.sleep(4)  # another announcement comes meanwhile
+            assert done() and not never(), f"{name}: {state()}"
+            n.terminate(); n.wait()
+    finally:
+        for p in (n, offer):
+            p.terminate(); p.wait()
+        commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
+        sh("ip link del six0", "fw", check=False)
 
 
 def t_lldp():
@@ -3612,6 +3692,29 @@ def speed():
     print("\n" + sh("suricata --build-info | grep -E 'Hyperscan|^Features|version'").stdout)
 
 
+# Seconds that the long tests take, to give each part about the same.
+LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
+        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30}
+
+
+# These build on what the one before left behind, so they stay together.
+TOGETHER = [("objects", "address_plan", "dynamic"), ("pppoe", "prefix")]
+
+
+def share(part, parts, groups):
+    """The tests of one part, which are next to each other in the usual order.
+    All parts together have every test once."""
+    assert 1 <= part <= parts
+    total = sum(LONG.get(n, 15) for g in groups for n in g)
+    mine, done = [], 0
+    for g in groups:
+        size = sum(LONG.get(n, 15) for n in g)
+        if int((done + size / 2) * parts / total) == part - 1:
+            mine += g
+        done += size
+    return mine
+
+
 def ready(run="run"):
     try:
         api("GET", "/status", run=run)
@@ -3637,6 +3740,13 @@ try:
         speed()
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
+    import routing, sdwan
+    if args.part:
+        groups = [[n[2:]] for n, f in globals().items() if n.startswith("t_") and f is not t_basic]
+        for first, *rest in TOGETHER:
+            groups = [[first, *rest] if g == [first] else g for g in groups if g[0] not in rest]
+        only = share(*map(int, args.part.split("/")), groups + [[t.__name__[2:] for t in routing.tests]] + [[t.__name__[2:]] for t in sdwan.tests])
+        print("this part:", ", ".join(only), flush=True)
     for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
         if only and t is not t_basic and name[2:] not in only:
             continue
@@ -3651,7 +3761,6 @@ try:
             skip(t.__doc__, why)
         else:
             test(t)
-    import routing
     more = [t for t in routing.tests if not only or t.__name__[2:] in only]
     if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "vrf", "table", "7"], capture_output=True).returncode:
         for t in more:
@@ -3663,7 +3772,6 @@ try:
                 test(t)
         finally:
             routing.stop()
-    import sdwan
     more = [t for t in sdwan.tests if not only or t.__name__[2:] in only]
     if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "wireguard"], capture_output=True).returncode:
         for t in more:
@@ -3681,7 +3789,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

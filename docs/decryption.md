@@ -1,15 +1,29 @@
 # Decryption
 
+<!-- pictures: set ips enabled -->
+
 Most traffic is encrypted, so inspection sees little of it. A policy can open its
 connections first:
 
-```
-fw# set decryption enabled
-fw# set policy inside-to-internet ips block
-fw# set policy inside-to-internet decrypt
-fw# commit
-fw> show decryption
-```
+=== "Web interface"
+
+    1. **Firewall › Decryption**: turn on **Decrypt**, then **Save to draft**.
+    2. **Firewall › Policies**: edit a policy that looks for attacks and turn on **Look into encrypted connections**.
+    3. After the commit, install the certificate on the devices. The page Decryption has it, with instructions.
+
+    ![The page Decryption](images/gui/decryption/decryption.png)
+
+    ![A policy that decrypts](images/gui/decryption/policies=inside-to-internet.png)
+
+=== "Command line"
+
+    ```
+    fw# set decryption enabled
+    fw# set policy inside-to-internet ips block
+    fw# set policy inside-to-internet decrypt
+    fw# commit
+    fw> show decryption
+    ```
 
 Every device whose traffic is decrypted has to trust the certificate that the
 firewall makes. `https://<firewall>/certificate` explains that for each kind of

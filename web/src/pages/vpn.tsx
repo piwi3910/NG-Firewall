@@ -7,7 +7,8 @@ import { Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
 import { PhonePanel } from "./phones";
-import { fixedObjects } from "../objects";
+import { names } from "./collections";
+import { fixedObjects, users } from "../objects";
 
 type Schemas = components["schemas"];
 type Interface = Schemas["Interface"];
@@ -34,7 +35,7 @@ const tunnelFields: Field[] = [
   { key: "kind", label: "Type", type: "choice", options: () => Object.entries(kinds).map(([value, label]) => ({ value, label })) },
   { key: "name", label: "Name", help: "Up to 15 letters, digits and dashes, such as vpn0" },
   { key: "description", label: "Description" },
-  { key: "zone", label: "Zone", options: (c) => c.zones.map((z) => ({ value: z.name })), help: "Choose a zone or type a new name. Policies of this zone decide what the tunnel may reach" },
+  { key: "zone", label: "Zone", options: names("zones"), help: "Choose a zone or type a new name. Policies of this zone decide what the tunnel may reach" },
   { key: "addresses", label: "Address of this firewall in the tunnel", type: "list", placeholder: "10.8.0.1/24", help: "Devices get an address from the same network", show: is("wireguard") },
   { key: "addresses", label: "Address of this firewall in the tunnel", type: "list", placeholder: "10.255.0.1/30", help: "Usually not needed", show: is("site") },
   { key: "addresses", label: "Address of this firewall in the tunnel", type: "list", placeholder: "10.9.0.1/24", help: "Optional. It can be in the network for users", show: is("users") },
@@ -73,7 +74,6 @@ const tunnelFields: Field[] = [
   { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", show: is("wireguard", "site", "users") },
 ];
 
-const users = (c: Config) => (c.users ?? []).map((u) => ({ value: u.name }));
 const userField: Field = { key: "user", label: "User", type: "choice", none: "Nobody in particular", options: users, help: "Policies can name this user. A disabled user loses access" };
 const offField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
 
@@ -232,7 +232,7 @@ export function Vpn() {
     });
   return (
     <>
-      <PageHead title="VPN" about="Tunnels to other firewalls and to your own devices. A tunnel belongs to a zone, and only policies let its traffic through.">
+      <PageHead title="VPN" about="WireGuard, IPsec, Tailscale and Cloudflare Tunnel: tunnels to other firewalls and to your own devices. A tunnel belongs to a zone, and only policies let its traffic through.">
         {operate && (
           <Button look="main" onClick={() => setOpen({ what: "tunnel" })}>
             <Plus size={16} /> Add tunnel

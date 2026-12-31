@@ -3,9 +3,67 @@ import { type Config, client, samePath, take, useAction, useDraft, useEdit, useR
 import { type Field, flatten, Input, type Item, unflatten } from "../form";
 import { scope } from "../scope";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
-import { fixedObjects } from "../objects";
+import { certificates } from "../objects";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64" | "bastion" | "radius" | "guestAccess"; title: string; about?: string; fields: Field[] };
+
+// The one of this browser comes first.
+const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const zones = [
+  ...(here === "UTC" ? [] : [{ value: here, label: here.replaceAll("_", " "), group: "Of this browser" }]),
+  ...Intl.supportedValuesOf("timeZone").filter((z) => z !== here).map((z) => ({ value: z, label: z.replaceAll("_", " "), group: z.split("/")[0] })),
+];
+
+const keyboards: Record<NonNullable<Config["system"]["keyboard"]>, string> = {
+  us: "English (US)",
+  "us-intl": "English (US, international)",
+  "us-dvorak": "English (Dvorak)",
+  "us-colemak": "English (Colemak)",
+  gb: "English (UK)",
+  ie: "Irish",
+  za: "English (South Africa)",
+  be: "Belgian",
+  nl: "Dutch",
+  fr: "French",
+  "fr-latin9": "French (Latin-9)",
+  "fr-bepo": "French (BÉPO)",
+  ca: "French (Canada)",
+  "ch-fr": "French (Switzerland)",
+  de: "German",
+  at: "German (Austria)",
+  ch: "German (Switzerland)",
+  it: "Italian",
+  es: "Spanish",
+  "es-cat": "Catalan",
+  latam: "Spanish (Latin America)",
+  pt: "Portuguese",
+  br: "Portuguese (Brazil)",
+  dk: "Danish",
+  no: "Norwegian",
+  se: "Swedish",
+  fi: "Finnish",
+  is: "Icelandic",
+  fo: "Faroese",
+  ee: "Estonian",
+  lv: "Latvian",
+  lt: "Lithuanian",
+  pl: "Polish",
+  cz: "Czech",
+  sk: "Slovak",
+  hu: "Hungarian",
+  si: "Slovenian",
+  hr: "Croatian",
+  ba: "Bosnian",
+  me: "Montenegrin",
+  "rs-latin": "Serbian (Latin)",
+  ro: "Romanian",
+  al: "Albanian",
+  mt: "Maltese",
+  tr: "Turkish",
+  vn: "Vietnamese",
+  jp: "Japanese",
+  epo: "Esperanto",
+};
 
 const sections: Part[] = [
   {
@@ -16,55 +74,26 @@ const sections: Part[] = [
       {
         key: "timezone",
         label: "Time zone",
-        placeholder: "UTC",
-        options: () => Intl.supportedValuesOf("timeZone").map((value) => ({ value })),
-        help: `Schedules follow it. This browser uses ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+        type: "choice",
+        none: "UTC",
+        options: () => zones,
+        help: "Schedules and the times in the log follow it",
+      },
+      {
+        key: "keyboard",
+        label: "Keyboard",
+        type: "choice",
+        none: "As chosen in the installer",
+        options: () => Object.entries(keyboards).map(([value, label]) => ({ value, label })),
+        help: "For a keyboard connected to the firewall itself",
       },
       {
         key: "certificate",
         label: "Certificate of the web interface",
         type: "choice",
         none: "Made by the firewall itself",
-        options: (c) => (c.certificates ?? []).map((x) => ({ value: x.name })),
+        options: certificates,
         help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
-      },
-    ],
-  },
-  {
-    key: "dns",
-    title: "DNS",
-    fields: [
-      { key: "forwarders", label: "Forward to", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "Servers that answer names this firewall does not know" },
-      {
-        key: "encryptedForwarders",
-        label: "Forward encrypted to",
-        type: "items",
-        help: "DNS over TLS. The provider cannot see or change the questions. The servers above are then only used to find the time servers",
-        fields: [
-          { key: "name", label: "Name", placeholder: "dns.quad9.net" },
-          { key: "addresses", label: "Addresses", type: "list", options: fixedObjects, placeholder: "9.9.9.9" },
-        ],
-      },
-      {
-        key: "domains",
-        label: "Other servers for some domains",
-        type: "items",
-        help: "Such as the domain of an office behind a VPN",
-        fields: [
-          { key: "name", label: "Domain", placeholder: "corp.example" },
-          { key: "servers", label: "Servers", type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
-        ],
-      },
-      { key: "domain", label: "Local domain", placeholder: "home.arpa" },
-      {
-        key: "hosts",
-        label: "Own names",
-        type: "items",
-        help: "The firewall answers these itself",
-        fields: [
-          { key: "name", label: "Name" },
-          { key: "address", label: "Address", options: fixedObjects },
-        ],
       },
     ],
   },
@@ -82,10 +111,11 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   return (
     <Panel title={part.title}>
       <form
-        className="space-y-5 p-5"
+        className="@container space-y-5 p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
+          for (const f of shown) if (f.type === "paragraphs" && kept[f.key]) kept[f.key] = (kept[f.key] as string[]).map((t) => t.trim()).filter(Boolean);
           const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0) || (part.key === "ups" && !kept.connection) || (part.key === "nat64" && !kept.enabled && !kept.zone);
           // Other settings of this part may have changed in the meantime.
           const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key.split(".")[0] === k)));
@@ -95,16 +125,19 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
       >
         {part.about && <p className="text-sm text-soft">{part.about}</p>}
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        {shown.map((f) => (
-          <Input
-            key={f.key}
-            field={f}
-            item={now}
-            config={config}
-            onChange={(v) => setItem({ ...now, [f.key]: v })}
-            problems={data?.problems.filter((p) => samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
-          />
-        ))}
+        <div className="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
+          {shown.map((f) => (
+            <div key={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+              <Input
+                field={f}
+                item={now}
+                config={config}
+                onChange={(v) => setItem({ ...now, [f.key]: v })}
+                problems={data?.problems.filter((p) => samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
+              />
+            </div>
+          ))}
+        </div>
         <div className="flex justify-end gap-2">
           {item && <Button onClick={() => setItem(null)}>Undo</Button>}
           <Button look={look} type="submit" disabled={!item || !operate || edit.isPending}>
@@ -162,7 +195,7 @@ export function System() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="System" about="DNS, time and settings of the firewall itself." />
+      <PageHead title="System" about="Name, time and other settings of the firewall itself. Its DNS servers are on the page DNS." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         {sections.filter((s) => scope.kind !== "shared" || s.key !== "system").map((s) => (
           <Section key={s.key} part={s} config={data.config} />

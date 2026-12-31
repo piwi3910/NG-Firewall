@@ -6,10 +6,18 @@
 the command line. The device can connect at once, without a commit. A draft that
 somebody works on stays as it is.
 
-```
-fw> phone anna-phone user anna
-fw> phone visitor days 3 reach internet
-```
+=== "Web interface"
+
+    **Network › VPN**: **Add phone**, then scan the QR code with the WireGuard app.
+
+    ![Add a phone](images/gui/vpn/vpn!add-phone.png)
+
+=== "Command line"
+
+    ```
+    fw> phone anna-phone user anna
+    fw> phone visitor days 3 reach internet
+    ```
 
 - The first phone makes what is missing: the tunnel `phones` with a zone of the
   same name, and a copy of each policy for your own devices, so a phone may do
@@ -35,14 +43,26 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 | Another firewall | a peer with its public key and networks | role `site`, with a shared secret |
 | People | a peer per device, with a file for the WireGuard app | role `users`, with the VPN client built into their system |
 
-```
-fw# set interface vpn0 type wireguard mode static address 10.8.0.1/24
-fw# set interface vpn0 wireguard listen-port 51820 public-address vpn.example.com
-fw# set zone vpn interface vpn0
-fw# set policy vpn-inside from vpn to inside action allow
-fw# vpn-client vpn0 anna-phone user anna
-fw# commit
-```
+=== "Web interface"
+
+    1. **Network › VPN**: **Add tunnel** with its zone.
+    2. **Firewall › Policies**: allow what the zone may reach.
+    3. **Add device** or **Add firewall** at the tunnel, and commit.
+
+    ![A WireGuard tunnel](images/gui/vpn/vpn+vpn0.png)
+
+    ![The tunnel in the list](images/gui/vpn/vpn.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface vpn0 type wireguard mode static address 10.8.0.1/24
+    fw# set interface vpn0 wireguard listen-port 51820 public-address vpn.example.com
+    fw# set zone vpn interface vpn0
+    fw# set policy vpn-inside from vpn to inside action allow
+    fw# vpn-client vpn0 anna-phone user anna
+    fw# commit
+    ```
 
 - The firewall makes its own keys. `show vpn` lists the tunnels and its public
   keys. What `vpn-client` prints for a device is shown only once.

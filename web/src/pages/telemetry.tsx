@@ -158,7 +158,7 @@ export function TelemetryPage() {
   const cloud = status("open-telemetry");
   return (
     <>
-      <PageHead title="Telemetry" about="Send logs, measurements and traffic records to your monitoring tools. What you leave off uses nothing.">
+      <PageHead title="Telemetry" about="Syslog, IPFIX, OpenTelemetry and SNMP: send logs, measurements and traffic records to your monitoring tools. What you leave off uses nothing.">
         {operate && (
           <>
             <Button look="main" onClick={() => setOpen({ list: "logServers", item: lists.logServers.fresh, at: -1 })}>

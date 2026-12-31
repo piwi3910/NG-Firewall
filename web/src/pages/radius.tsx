@@ -1,17 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download, Plus } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { type Config, base, client, samePath, take, useDraft, useEdit, useRights } from "../api";
+import { useState } from "react";
+import { type Config, base, client, take, useDraft, useEdit, useRights } from "../api";
+import { Feature, turn } from "../feature";
 import { CollectionPage, Words } from "../collection";
-import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
+import { Editor, ended, expiresField, type Field, type Item } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { deviceFields } from "./access";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
-import { fixedObjects } from "../objects";
+import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
+import { Section } from "./system";
 
 const settings: Field[] = [
-  { key: "enabled", label: "Run the RADIUS server", type: "check" },
   { key: "from", label: "Zones with the access points and switches", type: "list", only: true, options: names("zones") },
 ];
 
@@ -26,7 +27,7 @@ const accountFields: Field[] = [
   { key: "name", label: "Name", help: "To join with. Letters, digits, dots, dashes, underscores and @" },
   descriptionField,
   { key: "password", label: "Password", help: "Only for the network, so not the one for signing in to the firewall. It is not shown again after saving. Type a new one if it is lost" },
-  { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: (c) => c.users.map((u) => ({ value: u.name })), help: "Policies for this user then apply to the devices that join with this account" },
+  { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users, help: "Policies for this user then apply to the devices that join with this account" },
   { key: "vlan", label: "VLAN", type: "number", placeholder: "the one of the access point or switch" },
   expiresField,
   { key: "disabled", label: "Turn off without deleting", type: "check" },
@@ -38,41 +39,6 @@ const password = () => {
   const s = [...crypto.getRandomValues(new Uint8Array(20))].map((n) => letters[n % 32]).join("");
   return s.match(/.{5}/g)!.join("-");
 };
-
-function Settings() {
-  const { data } = useDraft();
-  const edit = useEdit();
-  const [item, setItem] = useState<Item | null>(null);
-  if (!data) return null;
-  const now = item ?? ((data.config.radius ?? {}) as Item);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    void edit.mutateAsync((c) => void (c.radius = now)).then(() => setItem(null), () => {});
-  };
-  return (
-    <Panel title="Settings">
-      <form className="max-w-2xl space-y-5 p-5" onSubmit={save}>
-        {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        {settings.map((f) => (
-          <Input
-            key={f.key}
-            field={f}
-            item={now}
-            config={data.config}
-            onChange={(v) => setItem({ ...now, [f.key]: v })}
-            problems={data.problems.filter((p) => samePath(p.path, ["radius", f.key])).map((p) => p.message)}
-          />
-        ))}
-        <div className="flex justify-end gap-2">
-          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-          <Button look="main" type="submit" disabled={!item || edit.isPending}>
-            Save to draft
-          </Button>
-        </div>
-      </form>
-    </Panel>
-  );
-}
 
 function Live() {
   const s = useQuery({ queryKey: ["radius"], queryFn: () => take(client.GET("/status/radius")), refetchInterval: 5000, enabled: onFirewall });
@@ -153,11 +119,26 @@ function Live() {
 }
 
 export function RadiusPage() {
+  const draft = useDraft();
+  if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
+  const { config } = draft.data;
   return (
     <>
-      <PageHead title="Wi-Fi accounts" about="Access points and switches ask this firewall who may join. Each person has a name and password of their own, which you can end without changing anything for the others." />
+      <PageHead title="Wi-Fi accounts" about="WPA Enterprise and 802.1X: access points and switches ask this firewall who may join. Each person has a name and password of their own, which you can end without changing anything for the others." />
       <div className="mb-10">
-        <Settings />
+        <Feature
+          title="RADIUS server"
+          part="radius"
+          value={config.radius?.enabled ? "on" : "off"}
+          modes={[
+            { value: "off", label: "Off", about: "Nothing runs. Access points and switches get no answer." },
+            { value: "on", label: "On", about: "Answers the access points and switches below." },
+          ]}
+          onChange={(c, v) => turn(c, "radius", v === "on")}
+        >
+          <p className="text-sm text-soft">Then choose the zone of the access points, add each of them with a secret, and add an account for each person.</p>
+        </Feature>
+        <Section config={config} part={{ key: "radius", title: "Settings", fields: settings }} />
       </div>
       <CollectionPage
         name="networkAccounts"
