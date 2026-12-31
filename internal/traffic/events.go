@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -198,41 +197,10 @@ func (l *Log) owner(c Conn) (owner, bool) {
 	return owner{}, false
 }
 
-// Query says which events to return.
-type Query struct {
-	Kind   api.EventKind
-	Search string
-	After  int64
-	Limit  int
-}
-
-// Find returns events, newest first.
-func (l *Log) Find(q Query) []api.Event {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	out := []api.Event{}
-	search := strings.ToLower(q.Search)
-	for _, e := range slices.Backward(l.list) {
-		if e.Id <= q.After || len(out) >= q.Limit {
-			break
-		}
-		if (q.Kind == "" || e.Kind == q.Kind) && (search == "" || has(e, search)) {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
 func has(e api.Event, s string) bool {
-	port := func(p *int) string {
-		if p == nil {
-			return ""
-		}
-		return strconv.Itoa(*p)
-	}
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
 		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Event), model.Str(e.Name), model.Str(e.Text),
-		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), port(e.DestinationPort), port(e.SourcePort)} {
+		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), number(e.DestinationPort), number(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}

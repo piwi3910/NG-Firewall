@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
@@ -37,6 +38,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
+	"github.com/piwi3910/NG-Firewall/internal/history"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
@@ -140,7 +142,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer stop()
 	certDir := filepath.Join(o.state, "certificates")
 	sys.Certificates = certDir
-	certificates := certs.New(certDir, certs.ACME{Dir: certDir}, func() {
+	proofs := &certs.TLSChallenge{Address: fmt.Sprintf(":%d", model.TLSChallengePort)}
+	certificates := certs.New(certDir, certs.ACME{Dir: certDir, TLS: proofs, DNSProof: sys.Root + "/usr/lib/ngfw/ngfw-dnsproof"}, func() {
 		if err := sys.ReloadProxy(ctx); err != nil {
 			slog.Error("the proxy did not load the new certificate", "error", err)
 		}
@@ -221,7 +224,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		o.Policy, o.In, o.Out, o.App = decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
 		return o
 	}
-	decisions.OnAdd = tele.Event
+	s.Past = server.NewPast(history.Open(o.log))
+	defer s.Past.Save()
+	decisions.OnAdd = func(e api.Event) {
+		tele.Event(e)
+		s.Past.Seen(e)
+	}
 	decisions.App = names.Name
 	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
 	s.Mobile.Active = clu.Active
@@ -281,7 +289,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			}
 			return own.Load(), nil
 		},
-		MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
+		GetConfigForClient: proofs.Config,
+		MinVersion:         tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
 	})
 	if err != nil {
 		return err
@@ -307,6 +316,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go clu.Run(ctx)
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
+	go s.Measure(ctx)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go web.Run(ctx, decisions.Web)

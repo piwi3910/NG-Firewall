@@ -3,13 +3,14 @@
 ## A change locked me out
 
 Wait. A commit that nobody confirms goes back after 5 minutes. If it was confirmed, sign in at the
-machine as `admin` and load the version before. If the web interface still opens, **Load into draft** on the
-page History does the same.
+machine as `admin` and go back to the version before. If the web interface still opens, **Go back to this
+version** on the page History does the same.
 
 ```
 fw> configure
-fw# rollback 1
-fw# commit
+fw# discard
+fw# rollback 1 commit
+fw# confirm
 ```
 
 ## I forgot the password

@@ -77,7 +77,7 @@ var needs = map[string]model.Rights{
 	"GetMetrics":     model.Metrics,
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,
-	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage,
+	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage, "MirrorDrive": model.Manage, "RemoveDrive": model.Manage,
 	"BackupConfig": model.Manage, "ControlPower": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
