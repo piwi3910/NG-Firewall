@@ -619,6 +619,22 @@ def main():
         wait("the reason why PPPoE does not connect", lambda: "Nothing answers on" in reason(), 90)
         commit(lambda c: c["interfaces"].pop())
 
+        # Joined ports are made anew when their settings change. What is on top has to follow.
+        def join(c):
+            c["interfaces"] += [{"name": "joined", "type": "bond", "mode": "static", "addresses": ["10.61.0.1/24"], "bondMode": "active-backup"},
+                                {"name": "ontop", "type": "vlan", "parent": "joined", "vlanId": 60, "mode": "static", "addresses": ["10.60.0.1/24"]}]
+        has = lambda name, a: any(i["name"] == name and a in i["addresses"] for i in api("GET", "/status/interfaces", token=token))
+        commit(join)
+        wait("a VLAN on joined ports", lambda: has("ontop", "10.60.0.1/24") and has("joined", "10.61.0.1/24"), 30)
+        commit(lambda c: c["interfaces"][-2].update(bondMode="lacp"))
+        time.sleep(3)
+        try:
+            wait("the VLAN after a change of the joined ports", lambda: has("ontop", "10.60.0.1/24") and has("joined", "10.61.0.1/24"), 30)
+        except RuntimeError:
+            print(con.run("ip -br addr; journalctl -u systemd-networkd -n 40 --no-pager -o cat")[1], flush=True)
+            raise
+        commit(lambda c: c.update(interfaces=c["interfaces"][:-2]))
+
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)
         draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "protection": {"mode": "block"}, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
