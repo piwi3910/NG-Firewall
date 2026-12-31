@@ -1718,7 +1718,8 @@ def t_tailscale():
         tailscale_api(road, "POST", "login-interactive")
         sign_in(wait(lambda: tailscale_api(road, "GET", "status")["AuthURL"], "the sign-in of the device", 30))
         wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
-        phone = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
+        # The status can be a moment behind the tunnel.
+        phone = wait(lambda: tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"], "the address of the device", 30)[0]
         assert seen_as("road", "192.168.1.10", 80) == phone, "the address of the device is hidden"
         assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
         assert not reaches("road", "192.168.1.1", 443) and not reaches("road", status()["addresses"][0], 443), "the firewall itself"

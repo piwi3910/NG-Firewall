@@ -180,6 +180,14 @@ func TestCompletion(t *testing.T) {
 		}
 	}
 	c.configuring = true
+	// Too many apps to read, until something is typed.
+	_, some := c.complete("set policy web app ")
+	if len(some) > 60 || !slices.Contains(some, manyApps) || !slices.ContainsFunc(some, func(o Option) bool { return o.Word == "video" }) {
+		t.Errorf("%d choices for an app", len(some))
+	}
+	if _, some = c.complete("set policy web app netfli"); len(some) != 1 || some[0].Word != "netflix" {
+		t.Error(some)
+	}
 	_, opts := c.complete("set policy web ")
 	var ws []string
 	for _, o := range opts {

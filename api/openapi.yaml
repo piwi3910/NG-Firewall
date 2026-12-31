@@ -2391,6 +2391,10 @@ components:
         title: { type: string }
         category: { type: string }
         own: { type: boolean, description: From the running configuration }
+        partOf:
+          type: array
+          description: Other categories and apps that stand for this one too
+          items: { type: string }
     RadiusStatus:
       type: object
       required: [enabled, running, connected, recent]
