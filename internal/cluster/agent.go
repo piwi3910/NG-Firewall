@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -90,11 +91,10 @@ type Agent struct {
 	written  State
 	checked  time.Time
 	again    []time.Time // when to announce the addresses again
-	fresh    []address
-	linked   string // the cable with linkName
-	stranger string // run of a firewall that is no longer a member
-	removed  bool   // the other member says that we were removed
-	cut      bool   // see view
+	linked   string      // the cable with linkName
+	stranger string      // run of a firewall that is no longer a member
+	removed  bool        // the other member says that we were removed
+	cut      bool        // see view
 	conntrak *tracker
 
 	other struct {
@@ -291,6 +291,9 @@ func (a *Agent) hear(p packet) {
 		a.other.since = p.at
 		slog.Info("the other member is there")
 		a.conntrak.resync()
+		// While the two could not hear each other, that one may have announced
+		// addresses that stay here. The neighbours have to learn that.
+		a.announceAgain()
 	}
 	a.other.last, a.other.view = p.at, b.View
 }
@@ -417,10 +420,8 @@ func (a *Agent) step(ctx context.Context) {
 		moved = !reflect.DeepEqual(want.addresses, a.now.addresses)
 		a.now = want
 		if len(fresh) > 0 {
-			a.fresh = fresh
 			announce(fresh)
-			n := time.Now()
-			a.again = []time.Time{n.Add(500 * time.Millisecond), n.Add(2 * time.Second), n.Add(6 * time.Second)}
+			a.announceAgain()
 		}
 	}
 	if time.Since(a.checked) > checkEvery {
@@ -428,7 +429,7 @@ func (a *Agent) step(ctx context.Context) {
 	}
 	if len(a.again) > 0 && time.Now().After(a.again[0]) {
 		a.again = a.again[1:]
-		announce(slices.DeleteFunc(slices.Clone(a.fresh), func(x address) bool { return !a.now.addresses[x] }))
+		announce(slices.Collect(maps.Keys(a.now.addresses)))
 	}
 	a.holds = next
 	if changed {
@@ -438,6 +439,13 @@ func (a *Agent) step(ctx context.Context) {
 	if moved {
 		forget(a.plan, want)
 	}
+}
+
+// announceAgain has step announce the addresses that are here then some more
+// times. One message can get lost.
+func (a *Agent) announceAgain() {
+	n := time.Now()
+	a.again = []time.Time{n.Add(500 * time.Millisecond), n.Add(2 * time.Second), n.Add(6 * time.Second)}
 }
 
 // link gives the cable its addresses, and a VLAN for each interface.
