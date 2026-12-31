@@ -587,6 +587,9 @@ def upgrade(con, token, vm):
         code, out = con.run("systemctl --failed --no-legend --plain")
         assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, "no forwarding"
+        code, out = con.run("cat /etc/resolv.conf; getent ahosts github.com")
+        assert code == 0, "the firewall itself finds no names: " + out
+        print(out, flush=True)
         return st["softwareVersion"]
     old = kept(token)
     token, s = install_update(args.upgrade, token)
