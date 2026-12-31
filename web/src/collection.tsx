@@ -1,8 +1,10 @@
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Config, samePath, useDraft, useEdit, useReferences, useRename, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
+import { Making } from "./making";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
 
@@ -17,6 +19,13 @@ export type CollectionProps = {
   noun: string;
   keyField?: string;
   ordered?: boolean;
+  /**
+   * Shows entries with the same title together. Only for entries that never compete
+   * with those of another title, because the order between the groups is not visible.
+   */
+  group?: (item: Item) => string;
+  /** The groups there can be, by what group returns. They show even without entries, each with a button to add one. */
+  groups?: Record<string, { title: string; about: string; fresh: Item }>;
   columns: Column[];
   fields: Field[];
   fresh: () => Item;
@@ -29,7 +38,7 @@ export type CollectionProps = {
 };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns: all, fields, fresh, empty, part, children, minor }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -38,17 +47,50 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const columns = all.filter((c) => live || !c.live);
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
   const [leaving, setLeaving] = useState("");
+  const [search, setSearch] = useState("");
+  const [folded, setFolded] = useState<string[]>([]);
+  const [said, setSaid] = useState("");
+  const making = useContext(Making);
+  if (making && making.kind !== name) return children;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
   const items = (config[name] ?? []) as unknown as Item[];
   const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
-  const move = (from: number, to: number) => change((l) => void l.splice(to, 0, ...l.splice(from, 1)));
+  const move = (from: number, to: number) => {
+    const same = items.flatMap((x, i) => (group?.(x) === group?.(items[from]!) ? i : []));
+    setSaid(`${String(items[from]?.[keyField])} is now ${same.indexOf(to) + 1} of ${same.length}`);
+    void change((l) => void l.splice(to, 0, ...l.splice(from, 1))).catch(() => {}); // the page shows why
+  };
   const remove = (key: string) => change((l) => void l.splice(l.findIndex((x) => x[keyField] === key), 1));
   const add = operate && (
     <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
       <Plus size={16} /> Add {noun}
     </Button>
   );
+  // A menu of another page asks for a new entry.
+  if (making)
+    return createPortal(
+      <Editor
+        title={`Add ${noun}`}
+        fields={fields}
+        initial={{ ...fresh(), ...making.with }}
+        config={config}
+        keyField={keyField}
+        taken={items.map((x) => String(x[keyField]))}
+        onClose={() => making.onDone()}
+        onSave={async (item) => {
+          await change((l) => void l.push(item));
+          // It may have become something else that the menu does not take.
+          if (Object.entries(making.with ?? {}).every(([k, v]) => item[k] === v)) making.onDone(String(item[keyField]));
+        }}
+      />,
+      document.body,
+    );
+  const words = search.trim().toLowerCase();
+  const found = items.flatMap((x, i) => (!words || JSON.stringify(Object.values(x)).toLowerCase().includes(words) ? i : []));
+  const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
+  const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
+  const plural = noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`;
   const general = problems.filter((p) => p.path[0] === name && p.path.length === 1);
   return (
     <>
@@ -73,15 +115,48 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
           </Notice>
         ))}
       </div>
+      {(items.length > 8 || search) && (
+        <input aria-label={`Search ${plural}`} type="search" className="field mb-4" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+      )}
       <Panel>
-        <Table head={[...columns.map((c) => c.head), ""]} empty={empty}>
-          {items.map((item, i) => {
+        <Table head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
+          {groups.map(({ title, of }) => (
+            <Fragment key={title}>
+              {group && (
+                <tr data-group={title}>
+                  <td colSpan={columns.length + (ordered ? 2 : 1)} className={`bg-raised ${kinds ? "py-1!" : "py-2!"}`}>
+                    <div className="flex items-center justify-between gap-3">
+                    <button type="button" aria-expanded={!folded.includes(title)} className="flex min-w-0 flex-wrap items-center gap-x-2 text-left font-medium text-ink" onClick={() => setFolded(folded.includes(title) ? folded.filter((f) => f !== title) : [...folded, title])}>
+                      <ChevronDown size={16} aria-hidden className={folded.includes(title) ? "-rotate-90" : ""} />
+                      {kinds?.[title]?.title ?? title}
+                      <span className="text-xs font-normal text-soft">{kinds ? of.length || "" : of.length === 1 ? `1 ${noun}` : `${of.length} ${plural}`}</span>
+                      {kinds?.[title] && <span className="text-xs font-normal text-soft">{kinds[title].about}</span>}
+                    </button>
+                    {operate && kinds?.[title] && (
+                      <Button look="quiet" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
+                        <Plus size={16} /> Add
+                      </Button>
+                    )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {(group && folded.includes(title) ? [] : of).map((i, n) => {
+            const item = items[i]!;
             const key = String(item[keyField]);
             const central = global.paths.some((p) => p.length === 2 && samePath(p, [name, key]));
             const own = problems.filter((p) => samePath(p.path, [name, key]));
             const touched = changes.some((c) => samePath(c.path, [name, key]));
             return (
-              <tr key={`${key}-${i}`} className={item.disabled ? "opacity-55" : ""}>
+              <tr key={key} data-order={i} className={item.disabled ? "opacity-55" : ""}>
+                {ordered && (
+                  <Cell className="w-0 pr-0!">
+                    <span className="flex items-center gap-1">
+                      {operate && !central && !words && of.length > 1 && <Handle name={key} at={n} of={of} busy={edit.isPending} onMove={(to) => move(i, to)} />}
+                      <span className="text-xs text-soft tabular-nums">{(group ? items.slice(0, i).filter((x) => group(x) === title).length : i) + 1}</span>
+                    </span>
+                  </Cell>
+                )}
                 {columns.map((c, j) => (
                   <Cell key={c.head}>
                     {c.cell(item, config)}
@@ -106,16 +181,6 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                 ))}
                 <Cell className="w-0 py-1">
                   <div className={operate && !central ? "flex justify-end" : "hidden"}>
-                    {ordered && (
-                      <>
-                        <IconButton label={`Move ${key} up`} disabled={i === 0 || edit.isPending} onClick={() => move(i, i - 1)}>
-                          <ArrowUp size={16} />
-                        </IconButton>
-                        <IconButton label={`Move ${key} down`} disabled={i === items.length - 1 || edit.isPending} onClick={() => move(i, i + 1)}>
-                          <ArrowDown size={16} />
-                        </IconButton>
-                      </>
-                    )}
                     <IconButton label={`Edit ${key}`} onClick={() => setOpen({ item, at: i })}>
                       <Pencil size={16} />
                     </IconButton>
@@ -126,8 +191,13 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                 </Cell>
               </tr>
             );
-          })}
+              })}
+            </Fragment>
+          ))}
         </Table>
+        <p role="status" className="sr-only">
+          {said}
+        </p>
       </Panel>
       {children}
       {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
@@ -156,6 +226,63 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         </Editor>
       )}
     </>
+  );
+}
+
+/**
+ * Drags the row it is in to another place, also with a finger. With the keyboard,
+ * the arrow keys move the row. of are the places it can go to, at is its own among them.
+ */
+function Handle({ name, at, of, busy, onMove }: { name: string; at: number; of: number[]; busy: boolean; onMove: (to: number) => void }) {
+  const drag = useRef<{ row: HTMLElement; rows: HTMLElement[]; to: number } | null>(null);
+  const over = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    if (e.clientY < 60) window.scrollBy(0, -12);
+    else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+    // Its place is after all the others whose middle is above the pointer.
+    const others = d.rows.filter((r) => r !== d.row);
+    d.to = others.filter((r) => r.getBoundingClientRect().top + r.offsetHeight / 2 < e.clientY).length;
+    for (const r of d.rows) delete r.dataset.drop;
+    if (d.to === at) return;
+    if (d.to < others.length) others[d.to]!.dataset.drop = "before";
+    else others.at(-1)!.dataset.drop = "after";
+  };
+  const end = (done: boolean) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    for (const r of d.rows) delete r.dataset.drop;
+    delete d.row.dataset.dragged;
+    if (done && d.to !== at) onMove(of[d.to]!);
+  };
+  return (
+    <button
+      type="button"
+      aria-label={`Move ${name}`}
+      title="Drag to change the order, or use the arrow keys"
+      aria-disabled={busy}
+      className="cursor-grab touch-none rounded-sm p-1 text-soft hover:text-ink active:cursor-grabbing"
+      onPointerDown={(e) => {
+        const row = e.currentTarget.closest("tr");
+        if (busy || e.button !== 0 || !row) return;
+        const rows = of.flatMap((i) => row.parentElement?.querySelector<HTMLElement>(`:scope > [data-order="${i}"]`) ?? []);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { row, rows, to: at };
+        row.dataset.dragged = "";
+      }}
+      onPointerMove={over}
+      onPointerUp={() => end(true)}
+      onPointerCancel={() => end(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") return end(false);
+        const to = e.key === "ArrowUp" ? at - 1 : e.key === "ArrowDown" ? at + 1 : -1;
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault();
+        if (!busy && of[to] !== undefined) onMove(of[to]);
+      }}
+    >
+      <GripVertical size={16} aria-hidden />
+    </button>
   );
 }
 

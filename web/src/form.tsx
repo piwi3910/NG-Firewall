@@ -1,7 +1,10 @@
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
+import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
+import { many, Picker } from "./picker";
 import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
@@ -31,12 +34,18 @@ export type Field = {
   type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time";
   placeholder?: string;
   /** Choices, or suggestions for a list that also takes typed values. */
-  options?: (config: Config, item: Item) => { value: string; label?: string }[];
+  options?: Options;
   /** A list that only takes values from options. */
   only?: boolean;
+  /** What an empty list means, such as "Any address". */
+  any?: string;
   /** The choice can be left empty, shown with this label. */
   none?: string;
   show?: (item: Item) => boolean;
+  /** In an Editor: the column it stands in. Columns are next to each other. */
+  at?: string;
+  /** In an Editor: rarely needed, so it is below "More settings". */
+  more?: boolean;
   /** Inputs of each entry, for type items. */
   fields?: Field[];
   /** A new entry, for type items. */
@@ -45,10 +54,48 @@ export type Field = {
 
 export const choices = (...values: string[]) => () => values.map((value) => ({ value }));
 
-function List({ field, value, onChange, options, id, invalid }: { field: Field; value: string[]; onChange: (v: string[]) => void; options: { value: string; label?: string }[]; id: string; invalid: boolean }) {
+/** The value of the entries in a menu that add something, followed by which. */
+const add = "\n";
+
+const Additions = ({ makes }: { makes: Make[] }) =>
+  makes.length > 0 && (
+    <>
+      <hr />
+      {makes.map((m, i) => (
+        <option key={m.kind} value={add + i}>
+          New {nouns[m.kind]}…
+        </option>
+      ))}
+    </>
+  );
+
+/** The entries of a short menu. */
+const Entries = ({ of }: { of: Option[] }) =>
+  of.map((o) => (
+    <option key={o.value} value={o.value}>
+      {o.label ?? o.value}
+    </option>
+  ));
+
+const long = (options: Option[]) => options.length > many || options.some((o) => o.group);
+const additions = (makes: Make[], onMake: (m: Make) => void) => makes.map((m) => ({ label: `New ${nouns[m.kind]}…`, onPick: () => onMake(m) }));
+
+/** The dialog of another page on top of this one, to add what a menu lacks. */
+function NewEntry({ make, onDone }: { make: Make; onDone: (name?: string) => void }) {
+  const page = useContext(Makers)(make.kind);
+  return createPortal(
+    // Events pass from here to the form around it, which must not take them for its own.
+    <div hidden onSubmit={(e) => e.stopPropagation()}>
+      <Making value={{ ...make, onDone }}>{page}</Making>
+    </div>,
+    document.body,
+  );
+}
+
+function List({ field, value, onChange, options, id, invalid, disabled, makes, onMake }: { disabled: boolean; makes: Make[]; onMake: (m: Make) => void; field: Field; value: string[]; onChange: (v: string[]) => void; options: Option[]; id: string; invalid: boolean }) {
   const [text, setText] = useState("");
   const left = options.filter((o) => !value.includes(o.value));
-  const add = (raw: string) => {
+  const take = (raw: string) => {
     const words = raw.split(/[\s,]+/).filter((w) => w && !value.includes(w));
     if (words.length) onChange([...value, ...words]);
     setText("");
@@ -67,14 +114,13 @@ function List({ field, value, onChange, options, id, invalid }: { field: Field; 
           ))}
         </ul>
       )}
-      {field.only ? (
-        <select id={id} aria-invalid={invalid} className="field" value="" disabled={left.length === 0} onChange={(e) => onChange([...value, e.target.value])}>
-          <option value="">{left.length ? "Add…" : "Nothing left to add"}</option>
-          {left.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label ?? o.value}
-            </option>
-          ))}
+      {field.only && long(options) ? (
+        <Picker id={id} invalid={invalid} disabled={disabled} several value={value} options={options} text={value.length === 0 && field.any ? field.any : "Add…"} onPick={(v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])} more={additions(makes, onMake)} />
+      ) : field.only ? (
+        <select id={id} aria-invalid={invalid} className="field" value="" disabled={disabled || left.length + makes.length === 0} onChange={(e) => (e.target.value.startsWith(add) ? onMake(makes[Number(e.target.value.slice(1))]!) : onChange([...value, e.target.value]))}>
+          <option value="">{value.length === 0 && field.any ? field.any : left.length + makes.length ? "Add…" : options.length ? "Nothing left to add" : "There is nothing to choose yet"}</option>
+          <Entries of={left} />
+          <Additions makes={makes} />
         </select>
       ) : (
         <input
@@ -83,13 +129,14 @@ function List({ field, value, onChange, options, id, invalid }: { field: Field; 
           className="field"
           list={left.length ? `${id}-list` : undefined}
           value={text}
+          disabled={disabled}
           placeholder={field.placeholder ?? "Type and press Enter"}
           onChange={(e) => setText(e.target.value)}
-          onBlur={() => add(text)}
+          onBlur={() => take(text)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && text) {
               e.preventDefault();
-              add(text);
+              take(text);
             }
           }}
         />
@@ -132,6 +179,9 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   const field = typed(given);
   const id = useId();
   const entry = useContext(InEntry);
+  const maker = useContext(Makers);
+  const [making, setMaking] = useState<Make | null>(null);
+  const makes = !disabled ? (given.options?.makes ?? []).filter((m) => maker(m.kind)) : [];
   const value = item[field.key];
   const options = field.options?.(config, item) ?? [];
   const invalid = problems.length > 0;
@@ -174,20 +224,24 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   }
   let input;
   switch (field.type) {
-    case "choice":
+    case "choice": {
+      const empty = field.none ? (scope.kind === "shared" && !entry ? `As each firewall has it. Without a choice there: ${field.none}` : field.none) : "Choose…";
+      if (long(options)) {
+        const all = field.none ? [{ value: "", label: empty }, ...options] : options;
+        input = <Picker id={id} invalid={invalid} disabled={disabled} help={`${id}-help`} value={[(value as string) ?? ""]} options={all} text={options.find((o) => o.value === value)?.label ?? (value ? String(value) : empty)} onPick={(v) => onChange(v || (field.none ? undefined : ""))} more={additions(makes, setMaking)} />;
+        break;
+      }
       input = (
-        <select {...common} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || (field.none ? undefined : ""))}>
-          {(field.none || !value) && <option value="">{field.none ? (scope.kind === "shared" && !entry ? `As each firewall has it. Without a choice there: ${field.none}` : field.none) : "Choose…"}</option>}
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label ?? o.value}
-            </option>
-          ))}
+        <select {...common} value={(value as string) ?? ""} onChange={(e) => (e.target.value.startsWith(add) ? setMaking(makes[Number(e.target.value.slice(1))]!) : onChange(e.target.value || (field.none ? undefined : "")))}>
+          {(field.none || !value) && <option value="">{empty}</option>}
+          <Entries of={options} />
+          <Additions makes={makes} />
         </select>
       );
       break;
+    }
     case "list":
-      input = <List field={field} id={id} invalid={invalid} value={(value as string[]) ?? []} onChange={onChange} options={options} />;
+      input = <List field={field} id={id} invalid={invalid} disabled={disabled} makes={makes} onMake={setMaking} value={(value as string[]) ?? []} onChange={onChange} options={options} />;
       break;
     case "items":
       input = (
@@ -225,12 +279,30 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       );
     }
   }
+  // A menu offers this itself.
+  const beside = field.type === "choice" || field.only ? [] : makes;
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink-2">
-        {field.label}
-      </label>
+      <div className="mb-2 flex items-end justify-between gap-2">
+        <label htmlFor={id} className="block text-sm font-medium text-ink-2">
+          {field.label}
+        </label>
+        {beside.map((m) => (
+          <button key={m.kind} type="button" title={`New ${nouns[m.kind]}`} aria-label={`New ${nouns[m.kind]} for: ${field.label}`} className="flex shrink-0 items-center gap-1 text-xs text-link hover:underline" onClick={() => setMaking(m)}>
+            <Plus size={13} aria-hidden /> New
+          </button>
+        ))}
+      </div>
       {input}
+      {making && (
+        <NewEntry
+          make={making}
+          onDone={(name) => {
+            setMaking(null);
+            if (name) onChange(field.type === "list" ? [...((value as string[]) ?? []).filter((v) => v !== name), name] : name);
+          }}
+        />
+      )}
       {options.length > 0 && (!field.type || (field.type === "list" && !field.only)) && (
         <datalist id={`${id}-list`}>
           {options.map((o) => (
@@ -269,6 +341,9 @@ export function unflatten(item: Item, fields: Field[]): Item {
   }
   return out;
 }
+
+/** Whether an input has a value. */
+const given = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== "" && v !== false);
 
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
 export function Editor({ title, fields, initial, config, problems = [], path = [], keyField, taken, onSave, onClose, children }: {
@@ -310,33 +385,65 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
       setSaving(false);
     }
   };
+  const [expanded, setExpanded] = useState(() => fields.some((f) => f.more && given(item[f.key])));
+  const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []);
+  const input = (f: Field) => (
+    <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+      <Input
+        field={f}
+        item={item}
+        config={config}
+        onChange={(v) => {
+          latest.current = { ...latest.current, [f.key]: v };
+          setItem(latest.current);
+        }}
+        problems={problemsOf(f)}
+      />
+    </div>
+  );
+  const usual = shown.filter((f) => !f.more);
+  const more = shown.filter((f) => f.more);
+  const first = usual.findIndex((f) => f.at);
+  const columns = [...new Set(usual.flatMap((f) => f.at ?? []))];
+  const wide = fields.length > 4;
+  const grid = wide ? "grid gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3" : "space-y-5";
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={title} onClose={onClose} wide={wide}>
       <form
-        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
+          e.stopPropagation(); // it can be on top of another one
           void save();
         }}
       >
-        {error && <Notice tone="bad">{error}</Notice>}
         <InEntry value={Boolean(keyField)}>
-          {shown.map((f) => (
-            <Input
-              key={f.key}
-              field={f}
-              item={item}
-              config={config}
-              onChange={(v) => {
-                latest.current = { ...latest.current, [f.key]: v };
-                setItem(latest.current);
-              }}
-              problems={path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
-            />
-          ))}
+          <div className={wide ? "space-y-4 [&_.field]:py-2" : "space-y-5"}>
+            {error && <Notice tone="bad">{error}</Notice>}
+            <div className={grid}>{(first < 0 ? usual : usual.slice(0, first)).map(input)}</div>
+            {columns.length > 0 && (
+              <div className={`${grid} border-y border-line py-3.5`}>
+                {columns.map((c) => (
+                  <fieldset key={c} className="min-w-0 space-y-3.5">
+                    <legend className="sr-only">{c}</legend>
+                    {usual.filter((f) => f.at === c).map(input)}
+                  </fieldset>
+                ))}
+              </div>
+            )}
+            {first >= 0 && <div className={grid}>{usual.slice(first).filter((f) => !f.at).map(input)}</div>}
+            {more.length > 0 && (
+              <details open={expanded || more.some((f) => problemsOf(f).length)} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+                <summary className="cursor-pointer text-sm">
+                  <span className="font-medium">More settings</span>
+                  {!expanded && <span className="text-soft">: {more.map((f) => f.label.toLowerCase()).join(", ")}</span>}
+                </summary>
+                <div className={`mt-4 ${grid}`}>{more.map(input)}</div>
+              </details>
+            )}
+          </div>
         </InEntry>
-        {children}
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        {children && <div className="mt-5">{children}</div>}
+        <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           <Button onClick={onClose}>Cancel</Button>
           {/* Keeps the focus where it is, or the button could move away under the pointer before the click. */}
           <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>

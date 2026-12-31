@@ -68,6 +68,9 @@ var operational = []command{
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
 		leaf("modules", "Optional features and what they use"),
+		{word: "services", help: "Services that every firewall knows, besides your own", args: func(*CLI, []string) []Option {
+			return []Option{{"<text>", "Only services with this in their name, use, category or ports"}}
+		}},
 		{word: "apps", help: "Apps that policies can name", args: func(*CLI, []string) []Option {
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
 		}},
@@ -292,6 +295,18 @@ func appOptions() []Option {
 	return out
 }
 
+// serviceOptions lists the services that every firewall knows, but for those
+// that the configuration has itself.
+func serviceOptions(own []Option) []Option {
+	var out []Option
+	for _, k := range model.KnownServices() {
+		if !slices.ContainsFunc(own, func(o Option) bool { return o.Word == k.Name }) {
+			out = append(out, Option{k.Name, k.Title})
+		}
+	}
+	return out
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
@@ -305,7 +320,11 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			at, _ = at[p].(conf.Tree)
 		}
 		if coll := schema.Root.At(r); coll != nil {
-			out = append(out, c.entryNames(coll, at)...)
+			own := c.entryNames(coll, at)
+			out = append(out, own...)
+			if r == "services" {
+				out = append(out, serviceOptions(own)...)
+			}
 		}
 	}
 	for _, v := range n.Values {

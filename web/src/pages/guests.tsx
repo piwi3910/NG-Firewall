@@ -6,6 +6,7 @@ import { client, type Config, samePath, take, useAction, useDraft, useEdit, useR
 import { type Field, Input, type Item } from "../form";
 import type { components } from "../schema";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { certificates, devices, people } from "../objects";
 import { names } from "./collections";
 import { live as onFirewall } from "../scope";
 
@@ -28,7 +29,7 @@ const settings: Field[] = [
     ],
     help: "Any of these is enough",
   },
-  { key: "users", label: "Who may sign in with a password", type: "list", only: true, options: (c: Config) => [...c.groups, ...c.users].map((x) => ({ value: x.name })), show: (i) => has(i, "user"), help: "Users and groups" },
+  { key: "users", label: "Who may sign in with a password", type: "list", only: true, options: people, show: (i) => has(i, "user"), help: "Users and groups" },
   { key: "hours", label: "Hours until a device signs in again", type: "number", placeholder: "24", help: "A voucher has its own time" },
   { key: "title", label: "Name of the network", placeholder: "Guest Wi-Fi", help: "At the top of the page" },
   { key: "welcome", label: "Welcome text" },
@@ -39,11 +40,11 @@ const settings: Field[] = [
     label: "Certificate of the page",
     type: "choice",
     none: "None, the page has no encryption",
-    options: (c) => (c.certificates ?? []).map((x) => ({ value: x.name })),
+    options: certificates,
     help: "Its first name becomes the address of the page. Signing in with a password needs one",
   },
   { key: "allow", label: "Reachable without signing in", type: "list", only: true, options: names("addresses"), help: "Address objects, such as your own website. A policy must allow it too" },
-  { key: "devices", label: "Devices that never sign in", type: "list", only: true, options: (c) => c.devices.map((d) => ({ value: d.name })), help: "Such as a printer or a television" },
+  { key: "devices", label: "Devices that never sign in", type: "list", only: true, options: devices, help: "Such as a printer or a television" },
 ];
 
 function Settings() {

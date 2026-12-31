@@ -8,8 +8,9 @@ import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag
 import { mono } from "./live";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
 import { descriptionField, disabledField, nameColumn, nameField, names, routeTunnels, tagOptions, tagsField, tagWords, text } from "./collections";
-import { fixedObjects } from "../objects";
+import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
+import { serviceOptions } from "../services";
 
 const prefer = {
   order: "the first line in the list",
@@ -54,7 +55,7 @@ export const PolicyRoutes = () => (
       { key: "from", label: "From zone", type: "choice", options: names("zones") },
       { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
       { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means everything that would take the default route, so other inside networks stay reachable" },
-      { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
+      { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service" },
       { ...tagsField, help: "One of them is enough. Only tagging rules count, because policies decide later. Empty means any traffic" },
       { key: "normal", label: "Follow the routing table, as an exception to the entries below", type: "check" },
       { key: "gateway", label: "Next router", options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i.normal && !steered(i), help: "Leave this empty for an interface that knows its own" },
@@ -97,7 +98,7 @@ export const Vrfs = () => (
           { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions },
           { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
           { key: "metric", label: "Metric", type: "number" },
-          { key: "monitor", label: "Monitor", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((m) => ({ value: m.name })) },
+          { key: "monitor", label: "Monitor", type: "choice", none: "None", options: monitors },
           { key: "backupGateway", label: "Gateway while the monitor is down", options: fixedObjects },
         ],
       },
@@ -114,7 +115,7 @@ type Part = {
   lists: { key: string; noun: string; keyField: string; columns: Column[]; fields: Field[]; empty: string }[];
 };
 
-const ports = (c: Config) => c.interfaces.map((i) => ({ value: i.name }));
+const ports = names("interfaces");
 const port: Field = { key: "interface", label: "Interface", type: "choice", options: ports };
 const passive: Field = { key: "passive", label: "Do not look for neighbors here, only announce the network", type: "check" };
 const bfd: Field = { key: "bfd", label: "Detect a dead neighbor within a second (BFD)", type: "check", help: "The neighbor must have it on too" };

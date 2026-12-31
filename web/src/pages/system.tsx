@@ -3,7 +3,7 @@ import { type Config, client, samePath, take, useAction, useDraft, useEdit, useR
 import { type Field, flatten, Input, type Item, unflatten } from "../form";
 import { scope } from "../scope";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
-import { fixedObjects } from "../objects";
+import { certificates, fixedObjects } from "../objects";
 
 export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64"; title: string; about?: string; fields: Field[] };
 
@@ -84,7 +84,7 @@ const sections: Part[] = [
         label: "Certificate of the web interface",
         type: "choice",
         none: "Made by the firewall itself",
-        options: (c) => (c.certificates ?? []).map((x) => ({ value: x.name })),
+        options: certificates,
         help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
       },
     ],

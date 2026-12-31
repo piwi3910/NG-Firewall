@@ -639,7 +639,7 @@ func (n *nft) services(names []string) []string {
 		add(name)
 	}
 	var out []string
-	for _, proto := range []string{"tcp", "udp"} {
+	for _, proto := range []string{"tcp", "udp", "esp", "ah", "gre"} {
 		if all[proto] {
 			out = append(out, "meta l4proto "+proto+" ")
 		} else if len(ports[proto]) > 0 {

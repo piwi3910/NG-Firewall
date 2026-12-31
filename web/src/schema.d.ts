@@ -1631,6 +1631,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Services that every firewall knows, and their categories */
+        get: operations["getServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/modules": {
         parameters: {
             query?: never;
@@ -3284,7 +3301,7 @@ export interface components {
             zones: components["schemas"]["Zone"][];
             /** @description Named hosts and networks */
             addresses: components["schemas"]["Address"][];
-            /** @description Named protocols and ports */
+            /** @description Named protocols and ports, besides those that every firewall knows. An own service takes the place of a known one with the same name */
             services: components["schemas"]["Service"][];
             /** @description Marks for traffic and routes, such as voice or backup. Tagging rules, policies and routes set them, and most features can match them */
             tags?: components["schemas"]["Tag"][];
@@ -4217,15 +4234,36 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description Protocol, or group to join other services
+             * @description Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
              * @default tcp
              * @enum {string}
              */
-            protocol: "tcp" | "udp" | "icmp" | "group";
+            protocol: "tcp" | "udp" | "icmp" | "esp" | "ah" | "gre" | "group";
             /** @description Port or range, such as 443 or 8000-8100 */
             ports?: string[];
             /** @description Services joined by a group */
             members?: string[];
+        };
+        ServiceCatalog: {
+            services: components["schemas"]["ServiceInfo"][];
+            categories: components["schemas"]["ServiceCategory"][];
+        };
+        ServiceCategory: {
+            name: string;
+            title: string;
+        };
+        ServiceInfo: {
+            /** @description The name that policies use */
+            name: string;
+            title: string;
+            category: string;
+            /** @description As in a service of the configuration */
+            protocol: string;
+            ports?: string[];
+            /** @description Services joined by a group */
+            members?: string[];
+            /** @description The service that this is one protocol of */
+            partOf?: string;
         };
         /**
          * @description Two letters of a country (ISO 3166)
@@ -8218,6 +8256,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppCatalog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceCatalog"];
                 };
             };
             default: components["responses"]["Error"];
