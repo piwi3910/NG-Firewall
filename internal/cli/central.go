@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 func (c *CLI) central(ctx context.Context, ws []string) error {
@@ -66,6 +68,26 @@ func (c *CLI) central(ctx context.Context, ws []string) error {
 	return nil
 }
 
+// global says which parts of the configuration come from the central server.
+func (c *CLI) global(ctx context.Context, t conf.Tree) map[string]string {
+	if x, _ := t["central"].(conf.Tree); x["role"] != "client" {
+		return nil
+	}
+	var s api.CentralStatus
+	r, err := c.Client.GetCentralStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return nil // the configuration itself can still be shown
+	}
+	out := map[string]string{}
+	for _, p := range s.Managed {
+		out[conf.PathWords(p)] = "from the central server"
+	}
+	for _, o := range model.List(s.Overridden) {
+		out[conf.PathWords(o.Path)] = "from the central server, instead of this firewall's own"
+	}
+	return out
+}
+
 func (c *CLI) showCentral(ctx context.Context) error {
 	var s api.CentralStatus
 	r, err := c.Client.GetCentralStatus(ctx)
@@ -96,6 +118,11 @@ func (c *CLI) showCentral(ctx context.Context) error {
 		})
 		for _, p := range s.Managed {
 			fmt.Fprintf(c.Out, "  managed by the server: %s\n", conf.PathWords(p))
+			for _, o := range model.List(s.Overridden) {
+				if slices.Equal(o.Path, p) {
+					fmt.Fprintf(c.Out, "    instead of this firewall's own: %s\n", strings.Join(o.Own, "\n                                    "))
+				}
+			}
 		}
 	default:
 		c.table(func(w io.Writer) {

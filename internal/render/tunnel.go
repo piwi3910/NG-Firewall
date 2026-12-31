@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -94,10 +95,19 @@ func tunnelMtu(c model.Config, i api.Interface) int {
 	if model.IsEvpn(i) {
 		return evpnMtu(c, i)
 	}
-	if remote, err := netip.ParseAddr(model.Str(model.TunnelOf(i).Remote)); err == nil && remote.Is6() {
-		return 1430
+	mtu := 1450
+	remote, err := netip.ParseAddr(model.Str(model.TunnelOf(i).Remote))
+	if err != nil {
+		return mtu
 	}
-	return 1450
+	if remote.Is6() {
+		mtu = 1430
+	}
+	// A far end in a network of our own is not behind the PPPoE connection.
+	if model.GatewayInterface(c, remote) == "" && slices.ContainsFunc(c.Interfaces, func(o api.Interface) bool { return o.Type == api.InterfaceTypePppoe }) {
+		mtu -= 8
+	}
+	return mtu
 }
 
 // tunnelInput lets the packets of tunnels in, only from the far end.

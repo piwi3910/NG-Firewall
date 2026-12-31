@@ -400,7 +400,7 @@ func commands(n *schema.Node, at Tree, prefix []string, out *[]string) {
 				emit(c.Name, Quote(Text(e)))
 			}
 		case schema.Leaf:
-			if v != nil && v != "" && v != false {
+			if v != nil && v != "" && (v != false || c.False) {
 				emit(c.Name, Quote(Text(v)))
 			}
 		}
@@ -419,49 +419,62 @@ func Text(v any) string {
 }
 
 // Block writes what is below path in nested form.
-func Block(t Tree, path []string) (string, error) {
-	n, at, _, err := walk(t, path)
+func Block(t Tree, path []string) (string, error) { return BlockWith(t, path, nil) }
+
+// BlockWith also writes notes as comments. They are found by the words of the
+// part they are about, as PathWords gives them.
+func BlockWith(t Tree, path []string, notes map[string]string) (string, error) {
+	n, at, prefix, err := walk(t, path)
 	if err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	block(&b, n, at, "")
+	block(&b, n, at, "", prefix[1:], notes)
 	return b.String(), nil
 }
 
-func block(b *strings.Builder, n *schema.Node, at Tree, indent string) {
+func block(b *strings.Builder, n *schema.Node, at Tree, indent string, path []string, notes map[string]string) {
 	for _, c := range Settable(n) {
 		v := at[c.JSON]
+		here := append(slices.Clone(path), c.Name)
+		note := func(words []string) string {
+			if s := notes[strings.Join(words, " ")]; s != "" {
+				return " # " + s
+			}
+			return ""
+		}
 		switch c.Kind {
 		case schema.Object:
 			var in strings.Builder
 			m, _ := v.(Tree)
-			if block(&in, c, m, indent+"    "); in.Len() > 0 {
+			if block(&in, c, m, indent+"    ", here, notes); in.Len() > 0 {
 				fmt.Fprintf(b, "%s%s {\n%s%s}\n", indent, c.Name, in.String(), indent)
 			}
 		case schema.Collection:
 			list, _ := v.([]any)
 			for _, e := range list {
 				m := e.(Tree)
-				fmt.Fprintf(b, "%s%s %s {\n", indent, c.Name, Quote(fmt.Sprint(m[c.Key])))
-				block(b, c, m, indent+"    ")
+				key := Quote(fmt.Sprint(m[c.Key]))
+				entry := append(slices.Clone(here), key)
+				fmt.Fprintf(b, "%s%s %s {%s\n", indent, c.Name, key, note(entry))
+				block(b, c, m, indent+"    ", entry, notes)
 				fmt.Fprintf(b, "%s}\n", indent)
 			}
 		case schema.List:
 			if list, _ := v.([]any); len(list) == 1 {
-				fmt.Fprintf(b, "%s%s %s;\n", indent, c.Name, Quote(Text(list[0])))
+				fmt.Fprintf(b, "%s%s %s;%s\n", indent, c.Name, Quote(Text(list[0])), note(here))
 			} else if len(list) > 1 {
 				var ws []string
 				for _, e := range list {
 					ws = append(ws, Quote(Text(e)))
 				}
-				fmt.Fprintf(b, "%s%s [ %s ];\n", indent, c.Name, strings.Join(ws, " "))
+				fmt.Fprintf(b, "%s%s [ %s ];%s\n", indent, c.Name, strings.Join(ws, " "), note(here))
 			}
 		case schema.Leaf:
 			if v == true {
-				fmt.Fprintf(b, "%s%s;\n", indent, c.Name)
-			} else if v != nil && v != "" && v != false {
-				fmt.Fprintf(b, "%s%s %s;\n", indent, c.Name, Quote(Text(v)))
+				fmt.Fprintf(b, "%s%s;%s\n", indent, c.Name, note(here))
+			} else if v != nil && v != "" && (v != false || c.False) {
+				fmt.Fprintf(b, "%s%s %s;%s\n", indent, c.Name, Quote(Text(v)), note(here))
 			}
 		}
 	}

@@ -246,9 +246,18 @@ func (f *frrText) table(t model.RoutingIn) {
 	}
 }
 
+// bgpNeighbors lists the neighbors with addresses as FRRouting writes them.
+func bgpNeighbors(list []api.BgpNeighbor) []api.BgpNeighbor {
+	out := slices.Clone(list)
+	for i := range out {
+		out[i].Address = model.Canonical(out[i].Address)
+	}
+	return out
+}
+
 func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
-	own := model.Int(t.Bgp.As)
-	for _, n := range model.List(t.Bgp.Neighbors) {
+	own, neighbors := model.Int(t.Bgp.As), bgpNeighbors(model.List(t.Bgp.Neighbors))
+	for _, n := range neighbors {
 		v4 := isV4(n.Address)
 		ip := "ipv6"
 		if v4 {
@@ -274,7 +283,7 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 		f.line(" bgp router-id %s", t.RouterID)
 	}
 	f.line(" bgp log-neighbor-changes\n no bgp ebgp-requires-policy\n no bgp default ipv4-unicast\n bgp network import-check")
-	for _, n := range model.List(t.Bgp.Neighbors) {
+	for _, n := range neighbors {
 		p := func(format string, args ...any) { f.line(" neighbor "+n.Address+" "+format, args...) }
 		p("remote-as %d", n.As)
 		if d := strings.Join(strings.Fields(model.Str(n.Description)), " "); d != "" {
@@ -289,7 +298,9 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 		if s := model.Str(n.Source); s != "" {
 			p("update-source %s", s)
 		}
-		if n.Multihop != nil {
+		// One hop is what FRRouting assumes. It leaves that out of its own
+		// configuration, so it would look like a change at every reload.
+		if model.Int(n.Multihop) > 1 {
 			p("ebgp-multihop %d", *n.Multihop)
 		}
 		if h := model.Int(n.HoldSeconds); h > 0 {
@@ -307,14 +318,14 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 		f.line(" address-family %s unicast", family)
 		for _, n := range model.List(t.Bgp.Networks) {
 			if isV4(n) == v4 {
-				f.line("  network %s", n)
+				f.line("  network %s", model.Canonical(n))
 			}
 		}
 		f.redistribute(t, words(t.Bgp.Redistribute), v4, "  redistribute %s route-map %s")
 		if m := model.Int(t.Bgp.MaxPaths); m > 0 {
 			f.line("  maximum-paths %d\n  maximum-paths ibgp %d", m, m)
 		}
-		for _, n := range model.List(t.Bgp.Neighbors) {
+		for _, n := range neighbors {
 			if isV4(n.Address) != v4 {
 				continue
 			}
@@ -438,7 +449,7 @@ func (f *frrText) isis(t model.RoutingIn, vrf, profile string) {
 			mtu = min(mtu, 1400)
 		}
 		p := func(format string, args ...any) { f.onInterface(i.Interface, format, args...) }
-		v6 := false
+		v6 := model.Str(x.PrefixFrom) != "" // a network from the provider
 		v4 := x.Mode == api.InterfaceModeDhcp
 		for _, a := range model.List(x.Addresses) {
 			v4, v6 = v4 || isV4(a), v6 || !isV4(a)

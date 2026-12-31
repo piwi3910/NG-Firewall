@@ -537,6 +537,9 @@ export const Nat = () => (
   </div>
 );
 
+/** Interfaces that a static route can lead into without a gateway. */
+export const routeTunnels = (c: Config) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip", "sit"].includes(i.type ?? "")).map((i) => ({ value: i.name }));
+
 export const Routes = () => (
   <CollectionPage
     name="routes"
@@ -554,7 +557,7 @@ export const Routes = () => (
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the IPv4 internet, and ::/0 to the IPv6 internet" },
       { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
-      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip", "sit"].includes(i.type ?? "")).map((i) => ({ value: i.name })) },
+      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },

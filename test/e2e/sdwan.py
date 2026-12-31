@@ -527,7 +527,9 @@ def t_acceleration_speed():
         small = statistics.median(float(python(fetch, "west-in", "10.1.0.10", 100)) for _ in range(3))
         for l in lines:
             sh(f"tc qdisc replace dev {l} root netem limit 10000 delay 30ms loss 1%", NET)
-        return small, float(python(fetch, "west-in", "10.1.0.10", size))
+        # A transfer that loses nothing in its first second is fast without help
+        # too, which happened once. So three of them count together.
+        return small, sum(float(python(fetch, "west-in", "10.1.0.10", size)) for _ in range(3)) / 3
     try:
         plain = measure()
         for l in lines:

@@ -2,6 +2,7 @@
 Description=Decryption of connections for inspection by NG Firewall
 After=network.target ngfw-rules.service
 ConditionPathExists=/etc/ngfw/generated/decrypt.json
+StartLimitIntervalSec=0
 RequiresMountsFor=/var/lib/ngfw
 
 [Service]

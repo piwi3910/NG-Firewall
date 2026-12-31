@@ -1,0 +1,107 @@
+# Install
+
+This takes about ten minutes on an ordinary PC. The installer needs no internet.
+
+!!! warning "Early version"
+    So far NG Firewall was installed and tested on virtual machines only, not on real
+    hardware. Keep the router you have now at hand, so you can put it back.
+
+## What you need
+
+- A PC with an Intel, AMD or 64-bit ARM processor and UEFI. On Intel and AMD, BIOS works as well.
+- Two network ports. One is enough together with a switch that knows VLANs.
+- 2 GB of memory, or 4 GB for intrusion prevention, DNS filtering or containers.
+- A disk of 16 GB or more. **Everything on it is erased.**
+- A USB stick, and a screen and keyboard for the installation. A serial console works too.
+
+A Raspberry Pi and similar boards use a [disk image](boards.md) instead.
+
+## 1. Get the ISO
+
+[Releases](https://github.com/piwi3910/NG-Firewall/releases) have the ISO for `amd64`
+(Intel and AMD) and `arm64`. While there is no release yet, take a build:
+
+1. Sign in to GitHub and open the
+   [builds of main](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain).
+2. Open the newest one in which the job `iso (amd64, …)` has a green mark.
+3. Download `ng-firewall-amd64` at the bottom, under Artifacts, and unpack it. It has the ISO
+   and its checksum, next to an update file and packages that you do not need now. GitHub
+   deletes builds after 14 days.
+
+Check the download with `sha256sum -c *.iso.sha256`.
+
+!!! note "Updates only work with builds that share a key"
+    A firewall accepts updates signed with the key that its ISO was built with. Releases always
+    use the permanent key. Builds of `main` use it only if they were made after the repository
+    got the secret `UPDATE_KEY`. A firewall from an earlier build works, but has to be
+    installed again to get a newer version. See [Updates](updates.md).
+
+## 2. Write it to a USB stick
+
+Use balenaEtcher, Raspberry Pi Imager or Rufus (in Rufus choose "DD image"), or on Linux:
+
+```
+sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+```
+
+`/dev/sdX` is the stick, which `lsblk` shows. `dd` overwrites whatever you name there.
+
+## 3. Install
+
+1. Start the machine from the stick. Most show a menu of devices with F12, F11 or F8.
+2. Choose **Install NG Firewall**. For a serial console, choose the entry for that.
+3. Type a password for `root`. It is for emergencies at the machine itself.
+4. Choose the disk, and confirm that it may be erased.
+5. The machine restarts by itself. Take the stick out.
+
+The network is not used during the installation, so the cables can wait.
+
+## 4. Connect
+
+The ports are sorted by the name Linux gives them, such as `enp1s0`, `enp2s0`:
+
+| Port | Use |
+| --- | --- |
+| First | Internet, zone `outside`. Gets its address with DHCP |
+| Second | Your network, zone `inside`. Address 192.168.1.1, and hands out 192.168.1.100 to 192.168.1.249 |
+| Others | Unused until you set them up |
+
+With one port, that port is the inside and gets its address with DHCP from your present router.
+
+Connect a computer to the second port. If it gets no address, try the other ports: the printed
+numbers often do not follow the names. The login screen shows the address of the web interface.
+
+!!! warning "When your present network is 192.168.1.x too"
+    Behind an existing router that uses 192.168.1.x on its inside, both sides would have the
+    same network. Leave the first port unplugged, [change the inside network](home-network.md#change-the-inside-network)
+    and connect the first port after that.
+
+## 5. First sign-in
+
+1. Open `https://192.168.1.1`. The browser warns, because the firewall made its certificate
+   itself. Go on anyway.
+2. Type the **setup code** from the login screen of the firewall, and choose a password of at
+   least 10 characters for `admin`.
+3. The overview appears. Devices on the inside can use the internet now, if the first port gets
+   an address from the provider or your present router.
+
+The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at the machine.
+
+## 6. Before you rely on it
+
+1. Turn on a second factor: the name at the bottom of the menu opens your account.
+2. Set up [your internet line, VLANs and the rest](home-network.md).
+3. Make a [copy of the configuration](configuration.md#make-a-copy).
+
+If something does not work, see [When something is wrong](troubleshooting.md).
+
+## On an existing Debian
+
+The packages also install on Debian 13. This hands the whole network of the machine to the
+firewall, and updates with two partitions are not available, so it is meant for trying things out:
+
+```
+apt install ./ngfw_*_amd64.deb
+/usr/lib/ngfw/take-over --yes
+reboot
+```

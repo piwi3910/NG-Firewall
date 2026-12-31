@@ -165,7 +165,7 @@ func b2i(b bool) int {
 }
 
 // ChallengeZones lists the zones where a certificate authority comes in and
-// where no listener answers on port 80 of every address.
+// where no listener answers everybody on port 80 of every address.
 func ChallengeZones(c Config) []string {
 	var out []string
 	for _, x := range Items(c.Certificates) {
@@ -174,7 +174,7 @@ func ChallengeZones(c Config) []string {
 		}
 	}
 	for _, l := range Listeners(c) {
-		if l.Port == 80 && !l.Address.IsValid() {
+		if l.Port == 80 && !l.Address.IsValid() && len(l.Sources()) == 0 {
 			out = slices.DeleteFunc(out, func(z string) bool { return z == l.Zone })
 		}
 	}

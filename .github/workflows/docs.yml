@@ -1,0 +1,44 @@
+# The website of the documentation, https://piwi3910.github.io/NG-Firewall/
+name: Docs
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [docs/**, mkdocs.yml, Makefile, api/openapi.yaml, internal/cli/**, internal/schema/**, cmd/ngfw-docs/**, .github/workflows/docs.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    concurrency: { group: "docs-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    outputs: { pages: "${{ steps.pages.outputs.on }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - run: pipx install --quiet "$(cat docs/requirements.txt)" --include-deps
+      - run: make docs
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request'
+        with: { path: build/docs }
+      # On after Settings, Pages, Source: GitHub Actions.
+      - id: pages
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          on=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          echo "on=$on" >> "$GITHUB_OUTPUT"
+          [ "$on" = true ] || echo "::notice::GitHub Pages is off, so the website is not published"
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.pages == 'true'
+    needs: build
+    concurrency: { group: pages }
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
