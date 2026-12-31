@@ -97,3 +97,30 @@ func TestNothingDecryptsWhenOff(t *testing.T) {
 		}
 	}
 }
+
+func TestChecksCertificatesWithoutInspection(t *testing.T) {
+	c := withDecryption()
+	c.Ips = nil
+	c.Policies[1].Decrypt, c.Policies[1].Tls, c.Policies[1].Ips = nil, model.Ptr(api.PolicyTlsCheck), nil
+	rules := Render(c, objects.Contents{}).Ruleset(nil)
+	has(t, rules, part(rules, "chain d_policy_open"), "redirect to :28008")
+	has(t, rules, part(rules, "chain input"), "ct status dnat tcp dport 28008 accept")
+	if strings.Contains(rules, "28009") {
+		t.Error("looks for our own servers")
+	}
+}
+
+func TestOpensOwnServers(t *testing.T) {
+	c := withDecryption()
+	c.Policies[1].Tls, c.Policies[1].Decrypt = model.Ptr(api.PolicyTlsOwnServers), nil
+	r := Render(c, objects.Contents{"tv": nil})
+	rules := r.Ruleset(nil)
+	has(t, rules, part(rules, "chain decrypt_servers"), "socket transparent 1 meta mark set meta mark or 0x00400000 accept", "ip saddr @a4_tv accept",
+		`iifname { "a0" } tcp dport { 443, 8443 } fib daddr . mark oifname { "b0" } jump servers_in_to_out`)
+	has(t, rules, part(rules, "chain servers_in_to_out"), "jump s_policy_first", "jump s_policy_open")
+	has(t, rules, part(rules, "chain s_policy_open"), "tproxy to :28009", `log prefix "D open allow"`)
+	has(t, rules, part(rules, "chain input"), "meta mark and 0x00400000 != 0 meta l4proto tcp accept")
+	if strings.Contains(rules, "d_policy_open") {
+		t.Error("also intercepts it as a connection to a server elsewhere")
+	}
+}

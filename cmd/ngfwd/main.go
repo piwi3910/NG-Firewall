@@ -124,11 +124,14 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer stop()
 	certDir := filepath.Join(o.state, "certificates")
 	sys.Certificates = certDir
+	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
 	certificates := certs.New(certDir, certs.ACME{Dir: certDir}, func() {
 		if err := sys.ReloadProxy(ctx); err != nil {
 			slog.Error("the proxy did not load the new certificate", "error", err)
 		}
+		decryption.Certificates()
 	})
+	decryption.Own = certificates.All
 	mon := monitor.New(sys.Services)
 	wan := sdwan.New(sys.Services || sys.Tunnels)
 	fast := accelerate.NewManager(sys.Root + render.AccelerateSocket)
@@ -141,7 +144,6 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
-	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
@@ -291,6 +293,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
+	go decryption.ServeTrust(ctx)
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	go filter.Run(ctx)

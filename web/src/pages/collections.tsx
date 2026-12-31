@@ -286,7 +286,7 @@ export function Policies() {
             <span className="flex flex-wrap gap-1">
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
               {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
-              {i.decrypt ? <Tag tone={c.decryption?.enabled && c.ips?.enabled ? "good" : "warn"}>{c.decryption?.enabled && c.ips?.enabled ? "decrypt" : "decryption off"}</Tag> : null}
+              {i.tls ? <Tag tone={c.decryption?.enabled && (i.tls === "check" || c.ips?.enabled) ? "good" : "warn"}>{c.decryption?.enabled ? `ssl ${i.tls}` : "ssl inspection off"}</Tag> : null}
               {i.setTag ? <Tag>tag {String(i.setTag)}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
@@ -353,11 +353,17 @@ export function Policies() {
           help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
         },
         {
-          key: "decrypt",
-          label: "Look into encrypted connections",
-          type: "check",
-          show: (i) => i.action === "allow" && i.to !== "firewall" && !!i.ips,
-          help: "Needs decryption to be on, and devices that trust the certificate of this firewall. Others show warnings, or their connections fail once and are then left alone",
+          key: "tls",
+          label: "Encrypted connections (SSL, TLS)",
+          type: "choice",
+          none: "Leave them closed",
+          options: () => [
+            { value: "check", label: "Only check the certificates of servers" },
+            { value: "open", label: "Open them: devices need our certificate" },
+            { value: "own-servers", label: "Open them to our own servers" },
+          ],
+          show: (i) => i.action === "allow" && i.to !== "firewall",
+          help: "Needs SSL inspection to be on, where each choice is explained. To open them, also look for attacks",
         },
         {
           key: "addSourceTo",

@@ -120,6 +120,7 @@ var operational = []command{
 		return settingOptions(captureSettings)(c, ws[1:])
 	}},
 	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
+	{word: "make", help: "Make something that is needed later", next: []command{leaf("decryption-certificate", "The certificate that devices must trust before policies open their connections")}},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
 	}}}},

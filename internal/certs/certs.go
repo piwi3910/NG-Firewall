@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -39,6 +40,9 @@ const standInName = "NG Firewall"
 // ErrNotFound is returned for a certificate that is not in the running
 // configuration.
 var ErrNotFound = errors.New("there is no such certificate in the running configuration")
+
+// ErrOwn is returned for a request to renew a certificate that the user brought.
+var ErrOwn = errors.New("this is your own certificate, so replace it with a new one yourself")
 
 // waits are the pauses after failed requests. Authorities limit how often a
 // request may fail.
@@ -69,6 +73,9 @@ func (r Request) directory() string {
 	}
 	return LetsEncrypt
 }
+
+// own says that the user brought the certificate, so nothing is requested.
+func (r Request) own() bool { return r.Cert.Challenge == api.CertificateChallengeOwn }
 
 func (r Request) same(o Request) bool {
 	token := func(r Request) string {
@@ -107,7 +114,7 @@ type item struct {
 }
 
 func (i *item) standIn() bool {
-	return i.leaf.Issuer.CommonName == standInName && i.leaf.Subject.CommonName == standInName
+	return !i.req.own() && i.leaf.Issuer.CommonName == standInName && i.leaf.Subject.CommonName == standInName
 }
 
 // renewAt leaves a third of the lifetime for renewing.
@@ -167,6 +174,16 @@ func requests(c model.Config) []Request {
 func (m *Manager) load(r Request) (*item, error) {
 	path := filepath.Join(m.dir, r.ID+".pem")
 	i := &item{req: r, path: path}
+	if r.own() {
+		b, _, err := model.OwnCertificate(r.Cert)
+		if err == nil {
+			err = i.parse(b)
+		}
+		if err == nil {
+			err = errors.Join(os.MkdirAll(m.dir, 0o700), store.Write(path, b, 0o600))
+		}
+		return i, err
+	}
 	b, err := os.ReadFile(path)
 	if err == nil {
 		err = i.parse(b)
@@ -298,10 +315,28 @@ func (m *Manager) Renew(name string) error {
 	if i == nil {
 		return ErrNotFound
 	}
+	if i.req.own() {
+		return ErrOwn
+	}
 	i.early, i.tries.Next = true, time.Time{}
 	i.again = i.working
 	m.poke()
 	return nil
+}
+
+// All returns every certificate that is not a stand-in, with its key as PEM.
+func (m *Manager) All() [][]byte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out [][]byte
+	for _, name := range slices.Sorted(maps.Keys(m.items)) {
+		if i := m.items[name]; !i.standIn() {
+			if b, err := os.ReadFile(i.path); err == nil {
+				out = append(out, b)
+			}
+		}
+	}
+	return out
 }
 
 // Status describes the certificates in the order of c.
@@ -314,7 +349,7 @@ func (m *Manager) Status(c model.Config) []api.CertificateStatus {
 		if i == nil {
 			continue
 		}
-		s := api.CertificateStatus{Name: x.Name, Domains: x.Domains, State: "valid", Expires: model.Ptr(i.leaf.NotAfter)}
+		s := api.CertificateStatus{Name: x.Name, Domains: append([]string{}, model.CertificateNames(x)...), State: "valid", Expires: model.Ptr(i.leaf.NotAfter)}
 		if i.standIn() {
 			s.State, s.SelfSigned = "waiting", model.Ptr(true)
 		} else {
@@ -323,7 +358,11 @@ func (m *Manager) Status(c model.Config) []api.CertificateStatus {
 		if i.tries.Error != "" {
 			s.State, s.Error = "failed", model.Ptr(i.tries.Error)
 		}
-		if i.working || i.early {
+		if i.req.own() {
+			if time.Now().After(i.leaf.NotAfter) {
+				s.State, s.Error = "failed", model.Ptr("It has expired. Replace it with a new one")
+			}
+		} else if i.working || i.early {
 			s.State = "requesting"
 		} else {
 			s.Next = model.Ptr(i.due())
@@ -374,6 +413,9 @@ func (m *Manager) nextDue() (*item, Request, time.Duration) {
 		return nil, Request{}, time.Minute
 	}
 	for _, i := range m.items {
+		if i.req.own() {
+			continue
+		}
 		d := max(time.Until(i.due()), time.Until(m.start))
 		if d <= 0 {
 			i.working = true
@@ -446,7 +488,7 @@ func (m *Manager) askAuthority(ctx context.Context) {
 	m.mu.Lock()
 	var ask []question
 	for _, i := range m.items {
-		if !i.standIn() && i.tries.Error == "" && time.Since(i.asked) > 6*time.Hour {
+		if !i.req.own() && !i.standIn() && i.tries.Error == "" && time.Since(i.asked) > 6*time.Hour {
 			i.asked = time.Now()
 			ask = append(ask, question{i, i.req, i.leaf})
 		}

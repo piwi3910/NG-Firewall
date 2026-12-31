@@ -38,6 +38,15 @@ func (s *Server) GetDecryptionAuthority(context.Context, api.GetDecryptionAuthor
 	return api.GetDecryptionAuthority200JSONResponse(a), err
 }
 
+// MakeDecryptionAuthority makes the authority before a policy needs it.
+func (s *Server) MakeDecryptionAuthority(context.Context, api.MakeDecryptionAuthorityRequestObject) (api.MakeDecryptionAuthorityResponseObject, error) {
+	if err := s.Decryption.Make(s.engine.View().System.Hostname); err != nil {
+		return nil, err
+	}
+	a, _, err := s.authority()
+	return api.MakeDecryptionAuthority200JSONResponse(a), err
+}
+
 func (s *Server) DownloadDecryptionAuthority(_ context.Context, r api.DownloadDecryptionAuthorityRequestObject) (api.DownloadDecryptionAuthorityResponseObject, error) {
 	a, der, err := s.authority()
 	if err != nil {

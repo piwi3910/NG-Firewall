@@ -87,7 +87,7 @@ server with a cookie, `balance source` does it by address.
 
 ## Limits
 
-- Your own certificates cannot be uploaded yet, only requested.
+- To use a certificate that you have already, choose **I have one already** and paste it with its private key. On the command line it is `challenge own` with `chain` and `key`, each on one line. The firewall cannot renew it, so replace it before it ends.
 - No HTTP/3 to visitors. Browsers use HTTP/2.
 - Servers see the address of the firewall. For `http` and `https` the address of the visitor is in the
   header `X-Forwarded-For`.

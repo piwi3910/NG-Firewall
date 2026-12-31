@@ -144,6 +144,10 @@ func Items[T any](l *[]T) []T {
 // authority signs, so going back to an earlier configuration finds its
 // certificate, and the files that use it are known without a look at the disk.
 func CertificateID(c Config, x api.Certificate) string {
+	if x.Challenge == api.CertificateChallengeOwn {
+		h := sha256.Sum256([]byte("own\n" + Str(x.Chain) + "\n" + Str(x.Key)))
+		return hex.EncodeToString(h[:12])
+	}
 	names := slices.Clone(x.Domains)
 	for i := range names {
 		names[i] = strings.ToLower(names[i])
@@ -248,11 +252,18 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 		v.add(at("acme", "directory"), "Enter an https address")
 	}
 	certs := keys(v, "certificates", Items(v.c.Certificates), func(x api.Certificate) string { return x.Name }, nameRE, nameRule)
-	if len(certs) > 0 && !Bool(m.AcceptTerms) {
+	if slices.ContainsFunc(Items(v.c.Certificates), func(x api.Certificate) bool { return x.Challenge != api.CertificateChallengeOwn }) && !Bool(m.AcceptTerms) {
 		v.add(at("acme", "acceptTerms"), "Accept the terms of the certificate authority to request certificates")
 	}
 	for _, x := range Items(v.c.Certificates) {
 		p := func(f string) []string { return at("certificates", x.Name, f) }
+		if x.Challenge == api.CertificateChallengeOwn {
+			v.ownCertificate(x, p)
+			continue
+		}
+		if Str(x.Chain) != "" || Str(x.Key) != "" {
+			v.add(p("chain"), "Only the challenge own takes a certificate and a key")
+		}
 		if len(x.Domains) == 0 {
 			v.add(p("domains"), "Add a name")
 		}
@@ -360,7 +371,7 @@ func (v *checker) published() {
 				v.add(p("hostNames"), "%q is not a host name", h)
 			} else if slices.ContainsFunc(hosts[:i], func(o string) bool { return strings.EqualFold(o, h) }) {
 				v.add(p("hostNames"), "%q is listed twice", h)
-			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(x.Domains, func(d string) bool { return covers(d, h) }) {
+			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(CertificateNames(x), func(d string) bool { return covers(d, h) }) {
 				v.add(p("hostNames"), "%q is not in the certificate %s", h, x.Name)
 			}
 		}

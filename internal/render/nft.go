@@ -306,7 +306,7 @@ func (n *nft) antiSpoof() {
 }
 
 var accessRules = map[api.ZoneAccess][]string{
-	api.ZoneAccessHttps: {"tcp dport 443 accept"},
+	api.ZoneAccessHttps: {fmt.Sprintf("tcp dport { 443, %d } accept", model.TrustPort)},
 	api.ZoneAccessSsh:   {"tcp dport 22 accept"},
 	api.ZoneAccessPing:  {"icmp type echo-request accept", "icmpv6 type echo-request accept"},
 	api.ZoneAccessDns:   {"meta l4proto { tcp, udp } th dport 53 accept"},

@@ -15,7 +15,7 @@ const kinds = [
 ] as const;
 
 const tones = { allow: "good", deny: "bad", reject: "bad", alert: "warn", block: "bad" } as const;
-const results = { decrypted: "decrypted", passed: "not decrypted", stopped: "stopped" };
+const results = { decrypted: "decrypted", checked: "certificate checked", passed: "not decrypted", stopped: "stopped" };
 const time = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "medium" });
 const end = (address?: string, port?: number) => (address ? (port ? (address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`) : address) : "—");
 

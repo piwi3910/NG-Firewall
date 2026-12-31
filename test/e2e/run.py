@@ -2057,6 +2057,114 @@ def t_decrypt():
     assert "5310" not in sh("ip rule", "fw").stdout, "the proxy left its routes"
 
 
+def t_decrypt_modes():
+    "certificates are checked without opening connections, and those to our own servers are opened with their own certificate"
+    run, rules, d = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips", tempfile.mkdtemp(dir=tmp)
+    real, seven, server, server6 = f"{d}/real.pem", "198.51.100.7", "192.168.1.10", "2001:db8:2::10"
+    open(d + "/test.rules", "w").write('alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"TEST visitor"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000012; rev:1;)\n')
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -keyout {d}/ca.key -out {real}")
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=self -addext subjectAltName=DNS:self.test -keyout {d}/self.key -out {d}/self.pem")
+    for name in ("site", "ours"):
+        sh(f"openssl req {ec} -subj /CN={name}.test -keyout {d}/{name}.key -out {d}/{name}.csr")
+        open(d + "/ext", "w").write(f"subjectAltName=DNS:{name}.test")
+        sh(f"openssl x509 -req -in {d}/{name}.csr -CA {real} -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/{name}.pem")
+    def web(*certs):
+        return ("import http.server,socket,ssl\nclass H(http.server.BaseHTTPRequestHandler):\n def do_GET(self):\n  b=self.client_address[0].replace('::ffff:','').encode()\n  self.send_response(200)\n"
+                "  self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)\n def log_message(*a): pass\n"
+                "class S(http.server.ThreadingHTTPServer): address_family=socket.AF_INET6; request_queue_size=128\n"
+                f"C={{}}\nfor n in {certs!r}:\n C[n+'.test']=c=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain('{d}/'+n+'.pem','{d}/'+n+'.key')\n"
+                f"m=C['{certs[0]}.test']; m.sni_callback=lambda s,n,_: setattr(s,'context',C.get(n,m))\n"
+                "s=S(('::',443),H); s.socket=m.wrap_socket(s.socket,server_side=True,do_handshake_on_connect=False); s.serve_forever()\n")
+    mine = [spawn([sys.executable, "-c", web("site", "self")], "wan", "secure-web"), spawn([sys.executable, "-c", web("ours")], "lan", "own-web"),
+            spawn([sys.executable, "-m", "http.server", "8097", "-d", d], "fw", "signatures")]
+    wait(lambda: reaches("fw", "127.0.0.1", 8097) and reaches("fw", seven, 443) and reaches("fw", server, 443), "the web servers", 30)
+    def f(c):
+        c["ips"] = {"enabled": True, "sources": [{"name": "test", "url": "http://127.0.0.1:8097/test.rules"}]}
+        c["decryption"] = {"enabled": True, "exceptHosts": ["except.test"]}
+        c["addresses"].append({"name": "server", "type": "static", "values": [server, server6]})
+        c["destinationNat"].append({"name": "to-server", "from": "outside", "protocol": "tcp", "port": "443", "target": server})
+        c["certificates"] = [{"name": "ours", "domains": [], "challenge": "own", "chain": open(d + "/ours.pem").read().replace("\n", ""), "key": open(d + "/ours.key").read().replace("\n", "")}]
+        c["policies"][:0] = [{"name": "checks", "from": "inside", "to": "outside", "action": "allow", "tls": "check", "log": True},
+                             {"name": "visitors", "from": "outside", "to": "inside", "destinations": ["server"], "action": "allow", "tls": "own-servers", "ips": "block", "log": True}]
+
+    def get(host, a, ns="lan", path="/", trust=f"--cacert {real}"):
+        at = f"[{a}]" if ":" in a else a
+        return sh(f"curl -s -m 5 {trust} --resolve {host}:443:{at} https://{host}{path}", ns, check=False).stdout
+    def last(policy, **more):
+        found = lambda: next((e for e in api("GET", f"/events?kind=policy&search={policy}") if all(e.get(k) == v for k, v in more.items())), None)
+        return wait(found, f"a log entry of {policy} with {more}")
+    try:
+        # The certificate can be made and tried before any policy needs it.
+        a = api("POST", "/decryption/authority")
+        assert api("POST", "/decryption/authority") == a
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/trust.pem http://ngfw/api/v1/decryption/authority/pem")
+        tries = lambda name, trust: sh(f"curl -s -m 5 -o /dev/null -w '%{{http_code}}' --resolve fw.test:28012:192.168.1.1 --cacert {trust} https://{name}:28012/", "lan", check=False).stdout
+        wait(lambda: tries("192.168.1.1", d + "/trust.pem") == "204", "the check of a device")
+        assert tries("fw.test", d + "/trust.pem") == "204" and tries("fw.test", real) == "000"
+
+        commit(f)
+        os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+        def start_proxy():
+            mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/ngfw-decrypt", "-config", f"{tmp}/root/etc/ngfw/generated/decrypt.json",
+                               "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+            wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+            return mine[-1]
+        # Without the proxy, visitors still reach the server.
+        assert get("ours.test", "203.0.113.2", "wan") == "203.0.113.1", "a port forward without the proxy"
+        proxy = start_proxy()
+        engine = bool(sh("nft list chain inet ngfw inspect_block | grep queue", "fw", check=False).stdout)
+        if engine:
+            conf = open(f"{tmp}/root/etc/ngfw/generated/ips-block.yaml").read().replace("/run/ngfw/ips", run).replace("/var/cache/ngfw/ips", rules)
+            open(f"{tmp}/ips-modes.yaml", "w").write(conf)
+            wait(lambda: os.path.exists(rules + "/block.rules") and "9000012" in open(rules + "/block.rules").read(), "the signatures", 30)
+            n = min(os.cpu_count(), 32)
+            mine.append(spawn(["suricata", "-c", f"{tmp}/ips-modes.yaml", "-q", f"100:{100 + n - 1}" if n > 1 else "100", "--runmode", "workers"], "fw", "suricata-block"))
+            wait(lambda: (e := api("GET", "/status/ips")["engines"]) and e[0]["running"] and e[0]["signatures"] == 1, "the engine", 90)
+
+        # Only a look at the certificate: the client sees the real one.
+        for _ in range(2):
+            assert get("site.test", seven) == "203.0.113.2", "a good certificate was refused"
+        assert last("checks", serverName="site.test")["decryption"] == "checked"
+        for host, why in (("self.test", "not trusted"), ("wrong.test", "another name")):
+            assert get(host, seven, trust="-k") == "", f"{host} got through"
+            e = last("checks", serverName=host)
+            assert (e["decryption"], e["action"]) == ("stopped", "deny") and why in e["decryptionReason"], e
+        assert get("except.test", seven, trust="-k") == "203.0.113.2", "an exception was ignored"
+        assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2"
+
+        # Visitors see the certificate of the server, and the server sees the visitors.
+        assert get("ours.test", "203.0.113.2", "wan") == "203.0.113.1", "a port forward"
+        e = last("visitors", decryption="decrypted")
+        assert (e["source"], e["destination"], e["destinationPort"], e["serverName"], e.get("in"), e.get("out")) == ("203.0.113.1", server, 443, "ours.test", "wan0", "lan0"), e
+        assert get("ours.test", server6, "wan") == "2001:db8:1::1", "a server without a port forward"
+        many = sh("seq 60 | ip netns exec wan xargs -P 30 -I% curl -s -m 10 --cacert " + real + " --resolve ours.test:443:203.0.113.2 'https://ours.test/?%' -w ' '").stdout.split()
+        assert many == ["203.0.113.1"] * 60, many
+        if engine:
+            assert get("ours.test", "203.0.113.2", "wan", "/attack") == "", "an attack on our own server got through"
+            e = wait(lambda: api("GET", "/events?kind=ips&search=visitor"), "the alert")[0]
+            assert (e["policy"], e["action"], e["source"], e["destination"], e["destinationPort"], e.get("decryption")) == ("visitors", "block", "203.0.113.1", server, 443, "decrypted"), e
+        assert not any(reaches(ns, a, p, timeout=1) for ns, a in (("lan", "192.168.1.1"), ("wan", "203.0.113.2")) for p in (28008, 28009, 28012 if ns == "wan" else 28013)), "the proxy is open to everyone"
+
+        # A server whose certificate is not here stays as it is.
+        commit(lambda c: c.update(certificates=None))
+        proxy.send_signal(signal.SIGHUP)
+        time.sleep(1)
+        assert get("ours.test", "203.0.113.2", "wan") == "203.0.113.1"
+        assert "does not have the certificate" in last("visitors", decryption="passed")["decryptionReason"]
+        assert api("GET", "/status/decryption")["checked"] >= 2
+    finally:
+        for p in mine: p.terminate()
+        for p in mine: p.wait()
+        def undo(c):
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("checks", "visitors")]
+            c["addresses"] = [a for a in c["addresses"] if a["name"] != "server"]
+            c["destinationNat"] = [n for n in c["destinationNat"] if n["name"] != "to-server"]
+            c["ips"] = c["decryption"] = c["certificates"] = None
+        if any(p["name"] == "checks" for p in edit(lambda c: None)["config"]["policies"]):
+            commit(undo)
+
+
 def client_hello(name):
     """What a browser sends first to a server with this name."""
     c = ssl.create_default_context()
@@ -3643,7 +3751,7 @@ try:
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
-        missing = [b for b in {t_mobile: ("fakemodem",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_mobile: ("fakemodem",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
