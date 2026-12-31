@@ -7,6 +7,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
@@ -79,6 +80,9 @@ var operational = []command{
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
 		leaf("certificates", "Certificates, when they expire and what went wrong"),
+		{word: "dns-providers", help: "DNS providers that can prove a domain, or what one of them needs", args: func(c *CLI, _ []string) []Option {
+			return c.refOptions(&schema.Node{Refs: []string{"builtinDnsProviders"}})
+		}},
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
@@ -297,11 +301,40 @@ func appOptions() []Option {
 	return out
 }
 
+// dnsSettingOptions lists the settings that the provider of a DNS account knows.
+func dnsSettingOptions(account conf.Tree, n *schema.Node) []Option {
+	code, _ := account["provider"].(string)
+	if p, ok := dnsproviders.Find(code); ok {
+		var out []Option
+		for _, s := range p.Settings {
+			help := s.Label
+			if s.Secret {
+				help += " (secret)"
+			}
+			if s.Required {
+				help += " (needed)"
+			}
+			if s.Help != "" {
+				help += ". " + s.Help
+			}
+			out = append(out, Option{s.Name, help})
+		}
+		return out
+	}
+	return []Option{{"<name>", n.Description}}
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
-		if r == "builtinApps" {
+		switch r {
+		case "builtinApps":
 			out = append(out, appOptions()...)
+			continue
+		case "builtinDnsProviders":
+			for _, p := range dnsproviders.All() {
+				out = append(out, Option{p.Code, p.Name})
+			}
 			continue
 		}
 		at := c.tree()
@@ -347,6 +380,9 @@ func (c *CLI) setOptions(ws []string) []Option {
 			at, _ = at[x.JSON].(conf.Tree)
 			n = x
 		case schema.Collection:
+			if last && slices.Contains(x.Refs, "builtinDnsSettings") {
+				return dnsSettingOptions(at, x)
+			}
 			if last {
 				return append(append(c.entryNames(x, at), c.refOptions(x)...), Option{"<" + x.Key + ">", x.Description})
 			}

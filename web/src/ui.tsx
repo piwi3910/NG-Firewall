@@ -1,5 +1,5 @@
 import { Check as CheckIcon, CircleCheck, CircleX, Copy, Info, TriangleAlert, X } from "lucide-react";
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 const looks = {
   main: "az-btn--primary",
@@ -117,6 +117,25 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
         </button>
       ))}
     </div>
+  );
+}
+
+/** One of a few choices that need a sentence each. why says what makes a choice impossible now. */
+export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T | ""; options: { value: T; label: string; help: string; why?: string }[]; onChange: (v: T) => void }) {
+  const name = useId();
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-2 text-sm font-medium text-ink-2">{label}</legend>
+      {options.map((o) => (
+        <label key={o.value} className={`flex items-start gap-3 rounded-md border p-3 ${o.value === value ? "border-link bg-hover" : "border-line"} ${o.why ? "opacity-55" : "cursor-pointer"}`}>
+          <input type="radio" name={name} className="mt-1" value={o.value} checked={o.value === value} disabled={Boolean(o.why)} onChange={() => onChange(o.value)} />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-ink">{o.label}</span>
+            <span className="mt-0.5 block text-xs text-soft">{o.why ?? o.help}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

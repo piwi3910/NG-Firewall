@@ -35,10 +35,16 @@ export type CollectionProps = {
   children?: ReactNode;
   /** The page already has another main button. */
   minor?: boolean;
+  /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
+  adder?: (x: { config: Config; onClose: () => void; onDone: (name: string) => void }) => ReactNode;
+  /** For fields that are not settings of the entry as they are. */
+  convert?: { in: (item: Item) => Item; out: (item: Item) => Item };
 };
 
+const asIs = { in: (i: Item) => i, out: (i: Item) => i };
+
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, adder, convert = asIs }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -68,18 +74,19 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     </Button>
   );
   // A menu of another page asks for a new entry.
+  if (making && adder) return createPortal(adder({ config, onClose: () => making.onDone(), onDone: making.onDone }), document.body);
   if (making)
     return createPortal(
       <Editor
         title={`Add ${noun}`}
         fields={fields}
-        initial={{ ...fresh(), ...making.with }}
+        initial={convert.in({ ...fresh(), ...making.with })}
         config={config}
         keyField={keyField}
         taken={items.map((x) => String(x[keyField]))}
         onClose={() => making.onDone()}
         onSave={async (item) => {
-          await change((l) => void l.push(item));
+          await change((l) => void l.push(convert.out(item)));
           // It may have become something else that the menu does not take.
           if (Object.entries(making.with ?? {}).every(([k, v]) => item[k] === v)) making.onDone(String(item[keyField]));
         }}
@@ -201,18 +208,20 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       </Panel>
       {children}
       {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
-      {open && (
+      {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
+      {open && !(open.at < 0 && adder) && (
         <Editor
           title={open.at < 0 ? `Add ${noun}` : `Edit ${noun} ${String(open.item[keyField])}`}
           fields={open.at < 0 ? fields : fields.map((f) => (f.key === keyField ? { ...f, help: "A new name also goes into everything that uses it" } : f))}
-          initial={open.item}
+          initial={convert.in(open.item)}
           config={config}
           problems={problems}
           path={open.at < 0 ? [] : [name, String(open.item[keyField])]}
           keyField={keyField}
           taken={items.filter((x) => x !== open.item).map((x) => String(x[keyField]))}
           onClose={() => setOpen(null)}
-          onSave={async (item) => {
+          onSave={async (edited) => {
+            const item = convert.out(edited);
             const old = open.item[keyField];
             await change((l) => {
               const i = open.at < 0 ? -1 : l.findIndex((x) => x[keyField] === old);

@@ -175,7 +175,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.As(err, &problems):
 		code, body.Problems = http.StatusUnprocessableEntity, (*[]api.Problem)(&problems)
 	case errors.Is(err, engine.ErrConflict), errors.Is(err, engine.ErrPending), errors.Is(err, engine.ErrNotPending),
-		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic):
+		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic), errors.Is(err, certs.ErrUploaded):
 		code = http.StatusConflict
 	case errors.As(err, &vpnError):
 		code = http.StatusUnprocessableEntity

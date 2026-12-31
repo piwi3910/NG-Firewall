@@ -393,8 +393,10 @@ func (e CentralStatusRole) Valid() bool {
 
 // Defines values for CertificateChallenge.
 const (
-	CertificateChallengeDns  CertificateChallenge = "dns"
-	CertificateChallengeHttp CertificateChallenge = "http"
+	CertificateChallengeDns     CertificateChallenge = "dns"
+	CertificateChallengeHttp    CertificateChallenge = "http"
+	CertificateChallengeTlsAlpn CertificateChallenge = "tls-alpn"
+	CertificateChallengeUpload  CertificateChallenge = "upload"
 )
 
 // Valid indicates whether the value is a known member of the CertificateChallenge enum.
@@ -404,6 +406,10 @@ func (e CertificateChallenge) Valid() bool {
 		return true
 	case CertificateChallengeHttp:
 		return true
+	case CertificateChallengeTlsAlpn:
+		return true
+	case CertificateChallengeUpload:
+		return true
 	default:
 		return false
 	}
@@ -411,6 +417,7 @@ func (e CertificateChallenge) Valid() bool {
 
 // Defines values for CertificateStatusState.
 const (
+	CertificateStatusStateExpired    CertificateStatusState = "expired"
 	CertificateStatusStateFailed     CertificateStatusState = "failed"
 	CertificateStatusStateRequesting CertificateStatusState = "requesting"
 	CertificateStatusStateValid      CertificateStatusState = "valid"
@@ -420,6 +427,8 @@ const (
 // Valid indicates whether the value is a known member of the CertificateStatusState enum.
 func (e CertificateStatusState) Valid() bool {
 	switch e {
+	case CertificateStatusStateExpired:
+		return true
 	case CertificateStatusStateFailed:
 		return true
 	case CertificateStatusStateRequesting:
@@ -1360,36 +1369,6 @@ func (e DnsAccountKeyAlgorithm) Valid() bool {
 	case DnsAccountKeyAlgorithmHmacSha256:
 		return true
 	case DnsAccountKeyAlgorithmHmacSha512:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DnsAccountProvider.
-const (
-	DnsAccountProviderCloudflare   DnsAccountProvider = "cloudflare"
-	DnsAccountProviderDigitalocean DnsAccountProvider = "digitalocean"
-	DnsAccountProviderDuckdns      DnsAccountProvider = "duckdns"
-	DnsAccountProviderGandi        DnsAccountProvider = "gandi"
-	DnsAccountProviderHetzner      DnsAccountProvider = "hetzner"
-	DnsAccountProviderRfc2136      DnsAccountProvider = "rfc2136"
-)
-
-// Valid indicates whether the value is a known member of the DnsAccountProvider enum.
-func (e DnsAccountProvider) Valid() bool {
-	switch e {
-	case DnsAccountProviderCloudflare:
-		return true
-	case DnsAccountProviderDigitalocean:
-		return true
-	case DnsAccountProviderDuckdns:
-		return true
-	case DnsAccountProviderGandi:
-		return true
-	case DnsAccountProviderHetzner:
-		return true
-	case DnsAccountProviderRfc2136:
 		return true
 	default:
 		return false
@@ -3201,6 +3180,12 @@ type Acme struct {
 
 	// Email Address for messages about your certificates
 	Email *string `json:"email,omitempty"`
+
+	// ExternalKey The HMAC key that goes with the key ID. Reads return ********
+	ExternalKey *string `json:"externalKey,omitempty"`
+
+	// ExternalKeyId Key ID that ZeroSSL, Google and some others give you for external account binding
+	ExternalKeyId *string `json:"externalKeyId,omitempty"`
 }
 
 // Action defines model for Action.
@@ -3773,8 +3758,12 @@ type CentralStatusRole string
 
 // Certificate defines model for Certificate.
 type Certificate struct {
+	// Chain Upload - the certificate and those of its issuers, as PEM text
+	Chain *string `json:"chain,omitempty"`
+
 	// Challenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-	// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+	// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+	// needs this. upload means that you bring a certificate yourself, and renew it yourself
 	Challenge CertificateChallenge `json:"challenge"`
 
 	// Description Free text
@@ -3783,18 +3772,22 @@ type Certificate struct {
 	// DnsAccount Dns - account to add the record with
 	DnsAccount *string `json:"dnsAccount,omitempty"`
 
-	// Domains Names in the certificate, such as www.example.com or *.example.com
+	// Domains Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
 	Domains []string `json:"domains"`
+
+	// Key Upload - the private key, as PEM text without a password. Reads return ********
+	Key *string `json:"key,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Zone Http - zone where the authority comes in, usually the internet
+	// Zone Http and tls-alpn - zone where the authority comes in, usually the internet
 	Zone *string `json:"zone,omitempty"`
 }
 
 // CertificateChallenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+// needs this. upload means that you bring a certificate yourself, and renew it yourself
 type CertificateChallenge string
 
 // CertificateStatus defines model for CertificateStatus.
@@ -3818,6 +3811,9 @@ type CertificateStatus struct {
 	// State waiting means that no request was made yet, failed that the last one did not work.
 	// Until the first certificate arrives, one made by the firewall itself is in use
 	State CertificateStatusState `json:"state"`
+
+	// Uploaded You brought it yourself, so the firewall cannot renew it
+	Uploaded *bool `json:"uploaded,omitempty"`
 }
 
 // CertificateStatusState waiting means that no request was made yet, failed that the last one did not work.
@@ -4649,21 +4645,35 @@ type DnsAccount struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Provider DNS provider, or rfc2136 for a DNS server of your own that takes updates
-	Provider DnsAccountProvider `json:"provider"`
+	// Provider DNS provider, such as cloudflare or route53, or rfc2136 for a DNS server of your own that
+	// takes updates. GET /dns-providers lists them all with what each one needs
+	Provider string `json:"provider"`
 
 	// Server Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53
 	Server *string `json:"server,omitempty"`
 
-	// Token API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+	// Settings What else the provider needs, such as aws-access-key-id for route53
+	Settings *[]DnsAccountSetting `json:"settings,omitempty"`
+
+	// Token API token that may change DNS records, for providers that need only one, or the TSIG
+	// secret for rfc2136. Reads return ********
 	Token *string `json:"token,omitempty"`
 }
 
 // DnsAccountKeyAlgorithm Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
 type DnsAccountKeyAlgorithm string
 
-// DnsAccountProvider DNS provider, or rfc2136 for a DNS server of your own that takes updates
-type DnsAccountProvider string
+// DnsAccountSetting defines model for DnsAccountSetting.
+type DnsAccountSetting struct {
+	// Name Name of the setting
+	Name string `json:"name"`
+
+	// Secret Its value, if it is secret. Reads return ********
+	Secret *string `json:"secret,omitempty"`
+
+	// Value Its value, if it is not secret
+	Value *string `json:"value,omitempty"`
+}
 
 // DnsCategory defines model for DnsCategory.
 type DnsCategory struct {
@@ -4787,6 +4797,31 @@ type DnsList struct {
 
 // DnsListKind What to do with the names in it
 type DnsListKind string
+
+// DnsProvider A DNS provider that can prove domains, and what it needs
+type DnsProvider struct {
+	// Code For the provider of a DNS account
+	Code     string               `json:"code"`
+	Name     string               `json:"name"`
+	Popular  *bool                `json:"popular,omitempty"`
+	Settings []DnsProviderSetting `json:"settings"`
+	Token    *DnsProviderSetting  `json:"token,omitempty"`
+	Url      *string              `json:"url,omitempty"`
+}
+
+// DnsProviderSetting defines model for DnsProviderSetting.
+type DnsProviderSetting struct {
+	// File The contents of a file
+	File  *bool   `json:"file,omitempty"`
+	Help  *string `json:"help,omitempty"`
+	Label string  `json:"label"`
+
+	// More Rarely needed
+	More     *bool  `json:"more,omitempty"`
+	Name     string `json:"name"`
+	Required *bool  `json:"required,omitempty"`
+	Secret   *bool  `json:"secret,omitempty"`
+}
 
 // DnsRewrite defines model for DnsRewrite.
 type DnsRewrite struct {
@@ -8839,6 +8874,11 @@ type ClientInterface interface {
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	//
+	// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+	GetDnsProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
@@ -10530,6 +10570,21 @@ func (c *Client) GetDecryptionAuthority(ctx context.Context, reqEditors ...Reque
 // Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDownloadDecryptionAuthorityRequest(c.Server, format)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+//
+// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+func (c *Client) GetDnsProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsProvidersRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -13735,6 +13790,33 @@ func NewDownloadDecryptionAuthorityRequest(server string, format DownloadDecrypt
 	}
 
 	operationPath := "/decryption/authority/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsProvidersRequest constructs an http.Request for the GetDnsProviders method
+func NewGetDnsProvidersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/dns-providers"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -17296,6 +17378,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthorityWithResponse(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadDecryptionAuthorityResponse, error)
 
+	// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+	GetDnsProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsProvidersResponse, error)
+
 	// GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -19965,6 +20054,54 @@ func (r DownloadDecryptionAuthorityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DownloadDecryptionAuthorityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsProvidersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DnsProvider
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsProvidersResponse) GetJSON200() *[]DnsProvider {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsProvidersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsProvidersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsProvidersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsProvidersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsProvidersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24812,6 +24949,19 @@ func (c *ClientWithResponses) DownloadDecryptionAuthorityWithResponse(ctx contex
 	return ParseDownloadDecryptionAuthorityResponse(rsp)
 }
 
+// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+func (c *ClientWithResponses) GetDnsProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsProvidersResponse, error) {
+	rsp, err := c.GetDnsProviders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsProvidersResponse(rsp)
+}
+
 // GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -27562,6 +27712,39 @@ func ParseDownloadDecryptionAuthorityResponse(rsp *http.Response) (*DownloadDecr
 			headers.ContentDisposition = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsProvidersResponse parses an HTTP response from a GetDnsProvidersWithResponse call
+func ParseGetDnsProvidersResponse(rsp *http.Response) (*GetDnsProvidersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsProvidersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DnsProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil
@@ -30473,6 +30656,9 @@ type ServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat)
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	// (GET /dns-providers)
+	GetDnsProviders(w http.ResponseWriter, r *http.Request)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
@@ -31504,6 +31690,20 @@ func (siw *ServerInterfaceWrapper) DownloadDecryptionAuthority(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadDecryptionAuthority(w, r, format)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsProviders operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsProviders(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33410,6 +33610,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/mobile", wrapper.GetMobileStatus)
@@ -35025,6 +35226,44 @@ type DownloadDecryptionAuthoritydefaultJSONResponse struct {
 }
 
 func (response DownloadDecryptionAuthoritydefaultJSONResponse) VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsProvidersRequestObject struct {
+}
+
+type GetDnsProvidersResponseObject interface {
+	VisitGetDnsProvidersResponse(w http.ResponseWriter) error
+}
+
+type GetDnsProviders200JSONResponse []DnsProvider
+
+func (response GetDnsProviders200JSONResponse) VisitGetDnsProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsProvidersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsProvidersdefaultJSONResponse) VisitGetDnsProvidersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -38439,6 +38678,9 @@ type StrictServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(ctx context.Context, request DownloadDecryptionAuthorityRequestObject) (DownloadDecryptionAuthorityResponseObject, error)
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	// (GET /dns-providers)
+	GetDnsProviders(ctx context.Context, request GetDnsProvidersRequestObject) (GetDnsProvidersResponseObject, error)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
@@ -39813,6 +40055,30 @@ func (sh *strictHandler) DownloadDecryptionAuthority(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DownloadDecryptionAuthorityResponseObject); ok {
 		if err := validResponse.VisitDownloadDecryptionAuthorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsProviders operation middleware
+func (sh *strictHandler) GetDnsProviders(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsProvidersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsProviders(ctx, request.(GetDnsProvidersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsProviders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsProvidersResponseObject); ok {
+		if err := validResponse.VisitGetDnsProvidersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"net/netip"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
 )
 
 // The proxy listens on private ports of the firewall. The rules send traffic
@@ -22,6 +24,8 @@ const (
 	proxyPortCount = 8000
 	// ChallengePort is where the firewall answers a certificate authority.
 	ChallengePort = 28000
+	// TLSChallengePort is where it does so for the challenge tls-alpn.
+	TLSChallengePort = 28008
 )
 
 // Listener is one port of the firewall, seen from one zone, where published
@@ -144,6 +148,10 @@ func Items[T any](l *[]T) []T {
 // authority signs, so going back to an earlier configuration finds its
 // certificate, and the files that use it are known without a look at the disk.
 func CertificateID(c Config, x api.Certificate) string {
+	if x.Challenge == "upload" {
+		h := sha256.Sum256([]byte("upload\n" + Str(x.Chain) + "\n" + Str(x.Key)))
+		return hex.EncodeToString(h[:12])
+	}
 	names := slices.Clone(x.Domains)
 	for i := range names {
 		names[i] = strings.ToLower(names[i])
@@ -164,21 +172,36 @@ func b2i(b bool) int {
 	return 0
 }
 
-// ChallengeZones lists the zones where a certificate authority comes in and
-// where no listener answers everybody on port 80 of every address.
-func ChallengeZones(c Config) []string {
-	var out []string
-	for _, x := range Items(c.Certificates) {
-		if z := Str(x.Zone); x.Challenge == "http" && z != "" && !slices.Contains(out, z) {
-			out = append(out, z)
-		}
-	}
+// ChallengeZones lists the zones where a certificate authority comes in on port
+// 80, or on port 443 for tls-alpn, and where no listener answers everybody on that
+// port of every address.
+func ChallengeZones(c Config, port int) []string {
+	out := authorityZones(c, port)
 	for _, l := range Listeners(c) {
-		if l.Port == 80 && !l.Address.IsValid() && len(l.Sources()) == 0 {
+		if l.Port == port && !l.Address.IsValid() && len(l.Sources()) == 0 {
 			out = slices.DeleteFunc(out, func(z string) bool { return z == l.Zone })
 		}
 	}
 	return out
+}
+
+func authorityZones(c Config, port int) []string {
+	challenge := api.CertificateChallenge("http")
+	if port == 443 {
+		challenge = "tls-alpn"
+	}
+	var out []string
+	for _, x := range Items(c.Certificates) {
+		if z := Str(x.Zone); x.Challenge == challenge && z != "" && !slices.Contains(out, z) {
+			out = append(out, z)
+		}
+	}
+	return out
+}
+
+// Challenged says whether a certificate authority may come to l with tls-alpn.
+func (l Listener) Challenged(c Config) bool {
+	return l.Port == 443 && slices.Contains(authorityZones(c, 443), l.Zone)
 }
 
 // managementPorts are the ports the firewall itself uses, per access.
@@ -211,31 +234,7 @@ func covers(domain, host string) bool {
 func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certificate {
 	accounts := keys(v, "dnsAccounts", Items(v.c.DnsAccounts), func(a api.DnsAccount) string { return a.Name }, nameRE, nameRule)
 	for _, a := range Items(v.c.DnsAccounts) {
-		p := func(f string) []string { return at("dnsAccounts", a.Name, f) }
-		if Str(a.Token) == "" {
-			v.add(p("token"), "Enter the token or secret")
-		}
-		server := Str(a.Server)
-		switch a.Provider {
-		case "cloudflare", "digitalocean", "duckdns", "gandi", "hetzner":
-			if server != "" || Str(a.KeyName) != "" || a.KeyAlgorithm != nil {
-				v.add(p("server"), "Only rfc2136 has a server and a key")
-			}
-		case "rfc2136":
-			_, err1 := netip.ParseAddr(server)
-			_, err2 := netip.ParseAddrPort(server)
-			if err1 != nil && err2 != nil {
-				v.add(p("server"), "Enter the address of the DNS server")
-			}
-			if !HostName(Str(a.KeyName)) {
-				v.add(p("keyName"), "Enter the name of the key")
-			}
-			if g := a.KeyAlgorithm; g != nil && *g != "hmac-sha256" && *g != "hmac-sha512" {
-				v.add(p("keyAlgorithm"), "%q is not a supported algorithm", *g)
-			}
-		default:
-			v.add(p("provider"), "%q is not a supported provider", a.Provider)
-		}
+		v.dnsAccount(a)
 	}
 	var m api.Acme
 	if v.c.Acme != nil {
@@ -247,12 +246,23 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 	if s := Str(m.Directory); s != "" && (!strings.HasPrefix(s, "https://") || strings.ContainsAny(s, " \t")) {
 		v.add(at("acme", "directory"), "Enter an https address")
 	}
+	if (Str(m.ExternalKeyId) == "") != (Str(m.ExternalKey) == "") {
+		v.add(at("acme", "externalKeyId"), "Enter both the key ID and the key that the authority gave you")
+	}
 	certs := keys(v, "certificates", Items(v.c.Certificates), func(x api.Certificate) string { return x.Name }, nameRE, nameRule)
-	if len(certs) > 0 && !Bool(m.AcceptTerms) {
+	requested := func(x api.Certificate) bool { return x.Challenge != "upload" }
+	if slices.ContainsFunc(Items(v.c.Certificates), requested) && !Bool(m.AcceptTerms) {
 		v.add(at("acme", "acceptTerms"), "Accept the terms of the certificate authority to request certificates")
 	}
 	for _, x := range Items(v.c.Certificates) {
 		p := func(f string) []string { return at("certificates", x.Name, f) }
+		if !requested(x) {
+			v.uploaded(x)
+			continue
+		}
+		if Str(x.Chain) != "" || Str(x.Key) != "" {
+			v.add(p("chain"), "Only a certificate that you upload has this. The authority sends its own")
+		}
 		if len(x.Domains) == 0 {
 			v.add(p("domains"), "Add a name")
 		}
@@ -270,23 +280,27 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 			}
 		}
 		switch x.Challenge {
-		case "http":
+		case "http", "tls-alpn":
+			port, modes := 80, []api.PublishedServiceMode{"http"}
+			if x.Challenge == "tls-alpn" {
+				port, modes = 443, []api.PublishedServiceMode{"https", "tls", "tls-passthrough"}
+			}
 			ref(v, zones, "zone", Str(x.Zone), p("zone"))
 			if Str(x.DnsAccount) != "" {
 				v.add(p("dnsAccount"), "Only the challenge dns uses a DNS account")
 			}
-			if n := v.forwarded(Str(x.Zone), netip.Addr{}, 80); n != "" {
-				v.add(p("zone"), "Port 80 is forwarded by %s, so the authority cannot reach the firewall", n)
+			if n := v.forwarded(Str(x.Zone), netip.Addr{}, port); n != "" {
+				v.add(p("zone"), "Port %d is forwarded by %s, so the authority cannot reach the firewall", port, n)
 			}
 			for _, s := range Published(v.c) {
-				if s.Port == 80 && s.Mode != "http" && slices.Contains(s.From, Str(x.Zone)) {
-					v.add(p("zone"), "Port 80 is used by %s, so the authority cannot reach the firewall", s.Name)
+				if s.Port == port && !slices.Contains(modes, s.Mode) && slices.Contains(s.From, Str(x.Zone)) {
+					v.add(p("zone"), "Port %d is used by %s, so the authority cannot reach the firewall", port, s.Name)
 				}
 			}
 		case "dns":
 			ref(v, accounts, "DNS account", Str(x.DnsAccount), p("dnsAccount"))
 			if Str(x.Zone) != "" {
-				v.add(p("zone"), "Only the challenge http uses a zone")
+				v.add(p("zone"), "Only the challenges http and tls-alpn use a zone")
 			}
 		default:
 			v.add(p("challenge"), "%q is not a challenge", x.Challenge)
@@ -296,6 +310,90 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 		ref(v, certs, "certificate", n, at("system", "certificate"))
 	}
 	return certs
+}
+
+// uploaded checks a certificate that someone brings.
+func (v *checker) uploaded(x api.Certificate) {
+	p := func(f string) []string { return at("certificates", x.Name, f) }
+	if Str(x.Zone) != "" || Str(x.DnsAccount) != "" {
+		v.add(p("challenge"), "A certificate that you upload has no zone and no DNS account")
+	}
+	if len(x.Domains) > 0 {
+		v.add(p("domains"), "Leave this empty. The names are in the certificate that you upload")
+	}
+	if _, err := Pair(Str(x.Chain), Str(x.Key)); err != nil {
+		f := "chain"
+		var k KeyError
+		if errors.As(err, &k) {
+			f = "key"
+		}
+		v.add(p(f), "%s", err)
+	}
+}
+
+func (v *checker) dnsAccount(a api.DnsAccount) {
+	p := func(f ...string) []string { return append(at("dnsAccounts", a.Name), f...) }
+	provider, ok := dnsproviders.Find(a.Provider)
+	if !ok {
+		v.add(p("provider"), "%q is not a supported provider", a.Provider)
+		return
+	}
+	if provider.Token == nil && Str(a.Token) != "" {
+		v.add(p("token"), "%s has no token. It needs these settings: %s", provider.Name, strings.Join(needs(provider), ", "))
+	} else if provider.Token != nil && Str(a.Token) == "" {
+		v.add(p("token"), "Enter the token or secret")
+	}
+	set := map[string]bool{}
+	for _, s := range Items(a.Settings) {
+		known, ok := provider.Setting(s.Name)
+		value, secret := Str(s.Value), Str(s.Secret)
+		switch {
+		case !ok:
+			v.add(p("settings", s.Name), "%s has no setting %q", provider.Name, s.Name)
+		case set[s.Name]:
+			v.add(p("settings", s.Name), "%q is set twice", s.Name)
+		case known.Secret && value != "":
+			v.add(p("settings", s.Name, "value"), "%s is secret, so enter it as secret and not as value", known.Label)
+		case !known.Secret && secret != "":
+			v.add(p("settings", s.Name, "secret"), "%s is not secret, so enter it as value", known.Label)
+		case strings.ContainsRune(value+secret, 0):
+			v.add(p("settings", s.Name), "This is not text")
+		}
+		set[s.Name] = value+secret != ""
+	}
+	for _, s := range provider.Settings {
+		if s.Required && !set[s.Name] {
+			v.add(p("settings", s.Name), "%s needs %s (%s)", provider.Name, s.Label, s.Name)
+		}
+	}
+	server := Str(a.Server)
+	if a.Provider != "rfc2136" {
+		if server != "" || Str(a.KeyName) != "" || a.KeyAlgorithm != nil {
+			v.add(p("server"), "Only rfc2136 has a server and a key")
+		}
+		return
+	}
+	_, err1 := netip.ParseAddr(server)
+	_, err2 := netip.ParseAddrPort(server)
+	if err1 != nil && err2 != nil {
+		v.add(p("server"), "Enter the address of the DNS server")
+	}
+	if !HostName(Str(a.KeyName)) {
+		v.add(p("keyName"), "Enter the name of the key")
+	}
+	if g := a.KeyAlgorithm; g != nil && *g != "" && *g != "hmac-sha256" && *g != "hmac-sha512" {
+		v.add(p("keyAlgorithm"), "%q is not a supported algorithm", *g)
+	}
+}
+
+func needs(p dnsproviders.Provider) []string {
+	var out []string
+	for _, s := range p.Settings {
+		if s.Required {
+			out = append(out, s.Name)
+		}
+	}
+	return out
 }
 
 // forwarded finds a port forward that takes tcp traffic for the firewall.
@@ -360,7 +458,7 @@ func (v *checker) published() {
 				v.add(p("hostNames"), "%q is not a host name", h)
 			} else if slices.ContainsFunc(hosts[:i], func(o string) bool { return strings.EqualFold(o, h) }) {
 				v.add(p("hostNames"), "%q is listed twice", h)
-			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(x.Domains, func(d string) bool { return covers(d, h) }) {
+			} else if x, ok := certs[Str(s.Certificate)]; ok && decrypts && !slices.ContainsFunc(CertificateNames(x), func(d string) bool { return covers(d, h) }) {
 				v.add(p("hostNames"), "%q is not in the certificate %s", h, x.Name)
 			}
 		}
