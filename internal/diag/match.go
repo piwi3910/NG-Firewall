@@ -81,6 +81,8 @@ type Question struct {
 	App                 string // empty leaves out the policies that name apps
 	Dscp                string // priority in the packets
 	Waiting             bool   // the sender did not sign in as a guest
+	// Isolated has the end that is in quarantine, if one is.
+	Isolated netip.Addr
 }
 
 // services of the firewall itself, as in the access setting of a zone.
@@ -256,6 +258,23 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 				step("Goes to the reverse proxy, for the published service %s", published)
 				port = l.Local
 			}
+		}
+	}
+
+	if q.Isolated.IsValid() {
+		q2, _ := model.Quarantine(c)
+		other := dst
+		if q.Isolated != q.Source {
+			other = q.Source
+		}
+		switch {
+		case hop.Local && slices.Contains(render.QuarantineOpen, port) && q.Protocol == "tcp":
+			step("%s is in quarantine, but may still manage the firewall if the zone may", q.Isolated)
+		case !hop.Local && len(model.List(q2.Allow)) > 0 && within(q2.Allow, other):
+			step("%s is in quarantine, but may still reach %s", q.Isolated, other)
+		default:
+			step("%s is in quarantine", q.Isolated)
+			return decide("deny", "%s is in quarantine. Policies are not asked before it is released", q.Isolated)
 		}
 	}
 

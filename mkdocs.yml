@@ -62,6 +62,7 @@ nav:
       - Intrusion prevention: intrusion-prevention.md
       - Decryption: decryption.md
       - Threat blocking: threat-blocking.md
+      - Quarantine: quarantine.md
       - DNS filtering: dns-filtering.md
   - Network:
       - Address plan: address-plan.md

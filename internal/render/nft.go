@@ -153,10 +153,10 @@ func FastPathPorts(c model.Config) []string {
 // Ruleset writes the complete nftables ruleset. fastPath lists the ports to
 // put in the flow table; they must exist when the ruleset is loaded.
 func Ruleset(c model.Config, contents objects.Contents, fastPath []string) string {
-	return ruleset(c, contents, Steering{}, nil, fastPath)
+	return ruleset(c, contents, Steering{}, nil, nil, fastPath)
 }
 
-func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, fastPath []string) string {
+func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, isolated []Isolated, fastPath []string) string {
 	contents = WithNat64(c, contents)
 	n := &nft{c: c, contents: contents, used: usedObjects(c), macs: map[string]bool{}, via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
@@ -194,6 +194,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	}
 	n.threats()
 	n.guestChains(guests)
+	n.quarantineChains(isolated)
 	n.antiSpoof()
 	n.vrfConnections()
 	n.tagging(zones)
@@ -316,6 +317,7 @@ var accessRules = map[api.ZoneAccess][]string{
 func (n *nft) input(zones map[string]api.Zone) {
 	n.line("  chain input {")
 	n.line("    type filter hook input priority filter; policy drop;")
+	n.quarantineGate("input")
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line(`    iifname "lo" accept`)
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, mld-listener-query } ip6 hoplimit { 1, 255 } accept")
@@ -405,6 +407,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.mobileSix(false)
 	n.hubLoop()
 	// First, so that no translation is a way around it.
+	n.quarantineGate("forward")
 	n.guestGate()
 	n.translated(zones)
 	n.mapT()

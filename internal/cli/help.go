@@ -64,6 +64,7 @@ var operational = []command{
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
+		leaf("quarantine", "Devices that are cut off, and why"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
 		leaf("updates", "Installed versions and newer ones"),
@@ -149,6 +150,10 @@ var operational = []command{
 	{word: "voucher", help: "Codes that let guests in", next: []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
+	}},
+	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
+		{word: "add", help: "Cut a device off now", args: quarantineArgs},
+		{word: "release", help: "Let a device back", args: quarantined},
 	}},
 	{word: "central", help: "Manage firewalls from one place", next: []command{
 		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {

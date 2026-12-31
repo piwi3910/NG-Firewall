@@ -147,6 +147,7 @@ var features = []func(v *checker){
 	(*checker).dnsFilter,
 	(*checker).decryption,
 	(*checker).guests,
+	(*checker).quarantine,
 	(*checker).apps,
 	(*checker).containers,
 	(*checker).published,

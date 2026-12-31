@@ -170,6 +170,7 @@ func (e AddressUseKind) Valid() bool {
 const (
 	AlertTargetEventsAccess              AlertTargetEvents = "access"
 	AlertTargetEventsAssistant           AlertTargetEvents = "assistant"
+	AlertTargetEventsAttack              AlertTargetEvents = "attack"
 	AlertTargetEventsCertificate         AlertTargetEvents = "certificate"
 	AlertTargetEventsCluster             AlertTargetEvents = "cluster"
 	AlertTargetEventsCommit              AlertTargetEvents = "commit"
@@ -181,6 +182,7 @@ const (
 	AlertTargetEventsModule              AlertTargetEvents = "module"
 	AlertTargetEventsMonitor             AlertTargetEvents = "monitor"
 	AlertTargetEventsPower               AlertTargetEvents = "power"
+	AlertTargetEventsQuarantine          AlertTargetEvents = "quarantine"
 	AlertTargetEventsSchedule            AlertTargetEvents = "schedule"
 	AlertTargetEventsSdwan               AlertTargetEvents = "sdwan"
 	AlertTargetEventsService             AlertTargetEvents = "service"
@@ -199,6 +201,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsAccess:
 		return true
 	case AlertTargetEventsAssistant:
+		return true
+	case AlertTargetEventsAttack:
 		return true
 	case AlertTargetEventsCertificate:
 		return true
@@ -221,6 +225,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsMonitor:
 		return true
 	case AlertTargetEventsPower:
+		return true
+	case AlertTargetEventsQuarantine:
 		return true
 	case AlertTargetEventsSchedule:
 		return true
@@ -2452,6 +2458,45 @@ func (e PublishedServiceServerTls) Valid() bool {
 	}
 }
 
+// Defines values for QuarantineReasons.
+const (
+	QuarantineReasonsAttack QuarantineReasons = "attack"
+	QuarantineReasonsThreat QuarantineReasons = "threat"
+)
+
+// Valid indicates whether the value is a known member of the QuarantineReasons enum.
+func (e QuarantineReasons) Valid() bool {
+	switch e {
+	case QuarantineReasonsAttack:
+		return true
+	case QuarantineReasonsThreat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuarantineSeverity.
+const (
+	QuarantineSeverityCritical QuarantineSeverity = "critical"
+	QuarantineSeverityMajor    QuarantineSeverity = "major"
+	QuarantineSeverityMinor    QuarantineSeverity = "minor"
+)
+
+// Valid indicates whether the value is a known member of the QuarantineSeverity enum.
+func (e QuarantineSeverity) Valid() bool {
+	switch e {
+	case QuarantineSeverityCritical:
+		return true
+	case QuarantineSeverityMajor:
+		return true
+	case QuarantineSeverityMinor:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RipRedistribute.
 const (
 	RipRedistributeBgp       RipRedistribute = "bgp"
@@ -3388,7 +3433,9 @@ type AlertTarget struct {
 	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
 	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-	// threat is a device inside that tries to reach a dangerous address,
+	// threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+	// prevention found in what a device inside sends or could not stop from outside, quarantine is a
+	// device that is cut off or released,
 	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
 	// module is an optional feature that stops working, container is one of your containers that does,
 	// certificate is one that was received or could not be, signatures is a failed download for
@@ -4121,6 +4168,10 @@ type Config struct {
 
 	// PublishedServices Inside servers offered to other zones through the reverse proxy and load balancer
 	PublishedServices *[]PublishedService `json:"publishedServices,omitempty"`
+
+	// Quarantine Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
+	// nothing through the firewall, and nobody reaches it
+	Quarantine *Quarantine `json:"quarantine,omitempty"`
 
 	// Radius A server that access points and switches ask who may join the network. People join with
 	// their own name and password instead of one that everybody knows, and get their own VLAN
@@ -6495,6 +6546,82 @@ type PublishedStatus struct {
 	Up bool `json:"up"`
 }
 
+// Quarantine Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
+// nothing through the firewall, and nobody reaches it
+type Quarantine struct {
+	// Allow Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too
+	Allow *[]string `json:"allow,omitempty"`
+
+	// Enabled Put devices in quarantine
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Exceptions Address objects with devices that never go into quarantine, such as servers you cannot miss
+	Exceptions *[]string `json:"exceptions,omitempty"`
+
+	// Minutes How long it lasts after the last attack. Empty means 60
+	Minutes *int `json:"minutes,omitempty"`
+
+	// Reasons What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
+	// device sends, threat is an attempt to reach an address on a list of threat blocking. Empty
+	// means attack
+	Reasons *[]QuarantineReasons `json:"reasons,omitempty"`
+
+	// Severity Least severity of an attack that counts. Empty means major
+	Severity *QuarantineSeverity `json:"severity,omitempty"`
+
+	// Zones Zones whose devices can go into quarantine, such as the network of the staff
+	Zones *[]string `json:"zones,omitempty"`
+}
+
+// QuarantineReasons defines model for Quarantine.Reasons.
+type QuarantineReasons string
+
+// QuarantineSeverity Least severity of an attack that counts. Empty means major
+type QuarantineSeverity string
+
+// QuarantineRequest defines model for QuarantineRequest.
+type QuarantineRequest struct {
+	// Address IP address or hardware address of the device
+	Address string `json:"address"`
+
+	// Minutes Empty means the time in the settings
+	Minutes *int `json:"minutes,omitempty"`
+
+	// Text Why
+	Text *string `json:"text,omitempty"`
+}
+
+// QuarantineStatus defines model for QuarantineStatus.
+type QuarantineStatus struct {
+	// Devices Devices in quarantine, the latest first
+	Devices []QuarantinedDevice `json:"devices"`
+	Enabled bool                `json:"enabled"`
+}
+
+// QuarantinedDevice defines model for QuarantinedDevice.
+type QuarantinedDevice struct {
+	Addresses []string `json:"addresses"`
+
+	// By Who put it there by hand
+	By       *string `json:"by,omitempty"`
+	Hostname *string `json:"hostname,omitempty"`
+
+	// Id Hardware address, or the IP address of a device behind another router
+	Id        string  `json:"id"`
+	Interface *string `json:"interface,omitempty"`
+
+	// Mac Hardware address
+	Mac *string `json:"mac,omitempty"`
+
+	// Reason What put it there: attack, threat, manual for a person, or another part of the firewall
+	Reason string    `json:"reason"`
+	Since  time.Time `json:"since"`
+
+	// Text What happened
+	Text  string    `json:"text"`
+	Until time.Time `json:"until"`
+}
+
 // Question defines model for Question.
 type Question struct {
 	Text string `json:"text"`
@@ -8387,6 +8514,9 @@ type CompleteSetupJSONRequestBody = SetupRequest
 // CreateVouchersJSONRequestBody defines body for CreateVouchers for application/json ContentType.
 type CreateVouchersJSONRequestBody = VoucherRequest
 
+// AddToQuarantineJSONRequestBody defines body for AddToQuarantine for application/json ContentType.
+type AddToQuarantineJSONRequestBody = QuarantineRequest
+
 // ControlPowerJSONRequestBody defines body for ControlPower for application/json ContentType.
 type ControlPowerJSONRequestBody = PowerRequest
 
@@ -9309,6 +9439,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
 	GetPublishedStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetQuarantine Devices in quarantine
+	//
+	// Corresponds with GET /status/quarantine (the `GetQuarantine` operationId).
+	GetQuarantine(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddToQuarantineWithBody Put a device in quarantine now
+	//
+	// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+	AddToQuarantineWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddToQuarantine Put a device in quarantine now
+	//
+	// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+	AddToQuarantine(ctx context.Context, body AddToQuarantineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseFromQuarantine Release a device from quarantine
+	//
+	// What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+	//
+	// Corresponds with DELETE /status/quarantine/{device} (the `ReleaseFromQuarantine` operationId).
+	ReleaseFromQuarantine(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
 	//
@@ -11626,6 +11786,76 @@ func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEdito
 // Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
 func (c *Client) GetPublishedStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPublishedStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetQuarantine Devices in quarantine
+//
+// Corresponds with GET /status/quarantine (the `GetQuarantine` operationId).
+func (c *Client) GetQuarantine(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetQuarantineRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddToQuarantineWithBody Put a device in quarantine now
+//
+// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+func (c *Client) AddToQuarantineWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddToQuarantineRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddToQuarantine Put a device in quarantine now
+//
+// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+func (c *Client) AddToQuarantine(ctx context.Context, body AddToQuarantineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddToQuarantineRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseFromQuarantine Release a device from quarantine
+//
+// What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+//
+// Corresponds with DELETE /status/quarantine/{device} (the `ReleaseFromQuarantine` operationId).
+func (c *Client) ReleaseFromQuarantine(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseFromQuarantineRequest(c.Server, device)
 	if err != nil {
 		return nil, err
 	}
@@ -15686,6 +15916,107 @@ func NewGetPublishedStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetQuarantineRequest constructs an http.Request for the GetQuarantine method
+func NewGetQuarantineRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/quarantine"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddToQuarantineRequest calls the generic AddToQuarantine builder with application/json body
+func NewAddToQuarantineRequest(server string, body AddToQuarantineJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddToQuarantineRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddToQuarantineRequestWithBody constructs an http.Request for the AddToQuarantine method, with any body, and a specified content type
+func NewAddToQuarantineRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/quarantine"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReleaseFromQuarantineRequest constructs an http.Request for the ReleaseFromQuarantine method
+func NewReleaseFromQuarantineRequest(server string, device string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/quarantine/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetRadiusStatusRequest constructs an http.Request for the GetRadiusStatus method
 func NewGetRadiusStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -17913,6 +18244,40 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
 	GetPublishedStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublishedStatusResponse, error)
+
+	// GetQuarantineWithResponse Devices in quarantine
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/quarantine (the `GetQuarantine` operationId).
+	GetQuarantineWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetQuarantineResponse, error)
+
+	// AddToQuarantineWithBodyWithResponse Put a device in quarantine now
+	//
+	// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+	AddToQuarantineWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddToQuarantineResponse, error)
+
+	// AddToQuarantineWithResponse Put a device in quarantine now
+	//
+	// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+	AddToQuarantineWithResponse(ctx context.Context, body AddToQuarantineJSONRequestBody, reqEditors ...RequestEditorFn) (*AddToQuarantineResponse, error)
+
+	// ReleaseFromQuarantineWithResponse Release a device from quarantine
+	//
+	// What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/quarantine/{device} (the `ReleaseFromQuarantine` operationId).
+	ReleaseFromQuarantineWithResponse(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*ReleaseFromQuarantineResponse, error)
 
 	// GetRadiusStatusWithResponse The RADIUS server, who joined through it and what it answered
 	//
@@ -22682,6 +23047,143 @@ func (r GetPublishedStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetQuarantineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *QuarantineStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetQuarantineResponse) GetJSON200() *QuarantineStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetQuarantineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetQuarantineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetQuarantineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetQuarantineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetQuarantineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddToQuarantineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *QuarantinedDevice
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddToQuarantineResponse) GetJSON200() *QuarantinedDevice {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddToQuarantineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddToQuarantineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddToQuarantineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddToQuarantineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddToQuarantineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReleaseFromQuarantineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReleaseFromQuarantineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReleaseFromQuarantineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReleaseFromQuarantineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReleaseFromQuarantineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReleaseFromQuarantineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRadiusStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25855,6 +26357,64 @@ func (c *ClientWithResponses) GetPublishedStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetPublishedStatusResponse(rsp)
+}
+
+// GetQuarantineWithResponse Devices in quarantine
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/quarantine (the `GetQuarantine` operationId).
+func (c *ClientWithResponses) GetQuarantineWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetQuarantineResponse, error) {
+	rsp, err := c.GetQuarantine(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetQuarantineResponse(rsp)
+}
+
+// AddToQuarantineWithBodyWithResponse Put a device in quarantine now
+//
+// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+func (c *ClientWithResponses) AddToQuarantineWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddToQuarantineResponse, error) {
+	rsp, err := c.AddToQuarantineWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddToQuarantineResponse(rsp)
+}
+
+// AddToQuarantineWithResponse Put a device in quarantine now
+//
+// Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/quarantine (the `AddToQuarantine` operationId).
+func (c *ClientWithResponses) AddToQuarantineWithResponse(ctx context.Context, body AddToQuarantineJSONRequestBody, reqEditors ...RequestEditorFn) (*AddToQuarantineResponse, error) {
+	rsp, err := c.AddToQuarantine(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddToQuarantineResponse(rsp)
+}
+
+// ReleaseFromQuarantineWithResponse Release a device from quarantine
+//
+// What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/quarantine/{device} (the `ReleaseFromQuarantine` operationId).
+func (c *ClientWithResponses) ReleaseFromQuarantineWithResponse(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*ReleaseFromQuarantineResponse, error) {
+	rsp, err := c.ReleaseFromQuarantine(ctx, device, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseFromQuarantineResponse(rsp)
 }
 
 // GetRadiusStatusWithResponse The RADIUS server, who joined through it and what it answered
@@ -29547,6 +30107,101 @@ func ParseGetPublishedStatusResponse(rsp *http.Response) (*GetPublishedStatusRes
 	return response, nil
 }
 
+// ParseGetQuarantineResponse parses an HTTP response from a GetQuarantineWithResponse call
+func ParseGetQuarantineResponse(rsp *http.Response) (*GetQuarantineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetQuarantineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest QuarantineStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddToQuarantineResponse parses an HTTP response from a AddToQuarantineWithResponse call
+func ParseAddToQuarantineResponse(rsp *http.Response) (*AddToQuarantineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddToQuarantineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest QuarantinedDevice
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReleaseFromQuarantineResponse parses an HTTP response from a ReleaseFromQuarantineWithResponse call
+func ParseReleaseFromQuarantineResponse(rsp *http.Response) (*ReleaseFromQuarantineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReleaseFromQuarantineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetRadiusStatusResponse parses an HTTP response from a GetRadiusStatusWithResponse call
 func ParseGetRadiusStatusResponse(rsp *http.Response) (*GetRadiusStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30877,6 +31532,15 @@ type ServerInterface interface {
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(w http.ResponseWriter, r *http.Request)
+	// GetQuarantine Devices in quarantine
+	// (GET /status/quarantine)
+	GetQuarantine(w http.ResponseWriter, r *http.Request)
+	// AddToQuarantine Put a device in quarantine now
+	// (POST /status/quarantine)
+	AddToQuarantine(w http.ResponseWriter, r *http.Request)
+	// ReleaseFromQuarantine Release a device from quarantine
+	// (DELETE /status/quarantine/{device})
+	ReleaseFromQuarantine(w http.ResponseWriter, r *http.Request, device string)
 	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
 	// (GET /status/radius)
 	GetRadiusStatus(w http.ResponseWriter, r *http.Request)
@@ -32833,6 +33497,60 @@ func (siw *ServerInterfaceWrapper) GetPublishedStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetQuarantine operation middleware
+func (siw *ServerInterfaceWrapper) GetQuarantine(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetQuarantine(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddToQuarantine operation middleware
+func (siw *ServerInterfaceWrapper) AddToQuarantine(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddToQuarantine(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReleaseFromQuarantine operation middleware
+func (siw *ServerInterfaceWrapper) ReleaseFromQuarantine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "device" -------------
+	var device string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "device", r.PathValue("device"), &device, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReleaseFromQuarantine(w, r, device)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRadiusStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetRadiusStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -33728,6 +34446,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests/vouchers", wrapper.GetVouchers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/guests/vouchers", wrapper.CreateVouchers)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/guests/vouchers/{code}", wrapper.DeleteVoucher)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/quarantine", wrapper.GetQuarantine)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/quarantine", wrapper.AddToQuarantine)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/quarantine/{device}", wrapper.ReleaseFromQuarantine)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ips/update", wrapper.UpdateSignatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant", wrapper.GetAssistant)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations", wrapper.AskAssistant)
@@ -37362,6 +38083,116 @@ func (response GetPublishedStatusdefaultJSONResponse) VisitGetPublishedStatusRes
 	return err
 }
 
+type GetQuarantineRequestObject struct {
+}
+
+type GetQuarantineResponseObject interface {
+	VisitGetQuarantineResponse(w http.ResponseWriter) error
+}
+
+type GetQuarantine200JSONResponse QuarantineStatus
+
+func (response GetQuarantine200JSONResponse) VisitGetQuarantineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuarantinedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetQuarantinedefaultJSONResponse) VisitGetQuarantineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddToQuarantineRequestObject struct {
+	Body *AddToQuarantineJSONRequestBody
+}
+
+type AddToQuarantineResponseObject interface {
+	VisitAddToQuarantineResponse(w http.ResponseWriter) error
+}
+
+type AddToQuarantine200JSONResponse QuarantinedDevice
+
+func (response AddToQuarantine200JSONResponse) VisitAddToQuarantineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddToQuarantinedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddToQuarantinedefaultJSONResponse) VisitAddToQuarantineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseFromQuarantineRequestObject struct {
+	Device string `json:"device"`
+}
+
+type ReleaseFromQuarantineResponseObject interface {
+	VisitReleaseFromQuarantineResponse(w http.ResponseWriter) error
+}
+
+type ReleaseFromQuarantine204Response struct {
+}
+
+func (response ReleaseFromQuarantine204Response) VisitReleaseFromQuarantineResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReleaseFromQuarantinedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReleaseFromQuarantinedefaultJSONResponse) VisitReleaseFromQuarantineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRadiusStatusRequestObject struct {
 }
 
@@ -38899,6 +39730,15 @@ type StrictServerInterface interface {
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(ctx context.Context, request GetPublishedStatusRequestObject) (GetPublishedStatusResponseObject, error)
+	// GetQuarantine Devices in quarantine
+	// (GET /status/quarantine)
+	GetQuarantine(ctx context.Context, request GetQuarantineRequestObject) (GetQuarantineResponseObject, error)
+	// AddToQuarantine Put a device in quarantine now
+	// (POST /status/quarantine)
+	AddToQuarantine(ctx context.Context, request AddToQuarantineRequestObject) (AddToQuarantineResponseObject, error)
+	// ReleaseFromQuarantine Release a device from quarantine
+	// (DELETE /status/quarantine/{device})
+	ReleaseFromQuarantine(ctx context.Context, request ReleaseFromQuarantineRequestObject) (ReleaseFromQuarantineResponseObject, error)
 	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
 	// (GET /status/radius)
 	GetRadiusStatus(ctx context.Context, request GetRadiusStatusRequestObject) (GetRadiusStatusResponseObject, error)
@@ -41526,6 +42366,87 @@ func (sh *strictHandler) GetPublishedStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPublishedStatusResponseObject); ok {
 		if err := validResponse.VisitGetPublishedStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetQuarantine operation middleware
+func (sh *strictHandler) GetQuarantine(w http.ResponseWriter, r *http.Request) {
+	var request GetQuarantineRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetQuarantine(ctx, request.(GetQuarantineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetQuarantine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetQuarantineResponseObject); ok {
+		if err := validResponse.VisitGetQuarantineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddToQuarantine operation middleware
+func (sh *strictHandler) AddToQuarantine(w http.ResponseWriter, r *http.Request) {
+	var request AddToQuarantineRequestObject
+
+	var body AddToQuarantineJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddToQuarantine(ctx, request.(AddToQuarantineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddToQuarantine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddToQuarantineResponseObject); ok {
+		if err := validResponse.VisitAddToQuarantineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReleaseFromQuarantine operation middleware
+func (sh *strictHandler) ReleaseFromQuarantine(w http.ResponseWriter, r *http.Request, device string) {
+	var request ReleaseFromQuarantineRequestObject
+
+	request.Device = device
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReleaseFromQuarantine(ctx, request.(ReleaseFromQuarantineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReleaseFromQuarantine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReleaseFromQuarantineResponseObject); ok {
+		if err := validResponse.VisitReleaseFromQuarantineResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

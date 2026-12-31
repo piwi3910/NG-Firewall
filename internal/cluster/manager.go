@@ -27,6 +27,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
@@ -64,6 +65,7 @@ type Manager struct {
 	Central      *central.Manager
 	Monitors     *monitor.Manager
 	Guests       *guests.Manager
+	Quarantine   *quarantine.Manager
 	// Taken has what to do after a shared file changed, by its name.
 	Taken map[string]func()
 	// Restart starts the DHCP server again after its leases changed.

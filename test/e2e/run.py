@@ -1587,6 +1587,63 @@ def xfrm_interface(name):
     sh(f"ip link add {name} type xfrm if_id {number}", "fw"); sh(f"ip link set {name} mtu 1400 up", "fw")
 
 
+def t_quarantine():
+    "a device that attacks others is cut off, also in open connections, until somebody releases it"
+    before = api("GET", "/config/running")
+    echo()
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    def talk():
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c",
+            "import socket,time\ns=socket.create_connection(('203.0.113.1',5001),5)\ns.settimeout(4)\nfor n in range(10**6):\n s.sendall(b'x'); assert s.recv(1); n==20 and print('open',flush=True); time.sleep(.02)"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        assert p.stdout.readline() == "open\n"
+        return p
+    def attack(source, severity="Major"):
+        "what an engine of intrusion prevention writes when it finds an attack"
+        s = socket.socket(socket.AF_UNIX)
+        s.connect(f"{tmp}/root/run/ngfw/ips/block.events")
+        s.sendall(json.dumps({"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000000+0000", time.gmtime()), "event_type": "alert", "src_ip": source, "src_port": 40000, "dest_ip": "203.0.113.1", "dest_port": 80, "proto": "TCP",
+            "alert": {"action": "blocked", "signature_id": 9000009, "signature": "TEST worm", "severity": 1, "metadata": {"signature_severity": [severity]}}}).encode() + b"\n")
+        s.close()
+    held = lambda: api("GET", "/status/quarantine")["devices"]
+    alerts = lambda: [e["event"] for e in api("GET", "/status/alerts")]
+    def f(c):
+        c["policies"][:0] = [{"name": "all-out", "from": "inside", "to": "outside", "action": "allow"}]
+        c["addresses"].append({"name": "updates", "type": "static", "values": ["198.51.100.8"]})
+        c["quarantine"] = {"enabled": True, "zones": ["inside"], "allow": ["updates"]}
+    commit(f)
+    try:
+        open_ = talk()
+        assert reaches("lan", "203.0.113.1", 80) and reaches("lan", "198.51.100.7", 80) and reaches("lan", "192.168.1.1", 53)
+        attack("192.168.1.10", "Minor")
+        attack("192.168.1.10")
+        wait(held, "the quarantine")
+        d = held()[0]
+        assert d["id"] == mac and "192.168.1.10" in d["addresses"] and "TEST worm" in d["text"], d
+        assert open_.wait(15) != 0, "an open connection went on"
+        assert not reaches("lan", "203.0.113.1", 80) and not pings("lan", "203.0.113.1") and not reaches("lan", "192.168.1.1", 53)
+        assert reaches("lan", "198.51.100.8", 80), "what stays reachable"
+        assert reaches("lan", "192.168.1.1", 443), "nobody could undo a mistake"
+        assert {"attack", "quarantine"} <= set(alerts()), alerts()
+        why = api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80})
+        assert why["action"] == "deny" and "quarantine" in why["reason"], why
+        # A commit loads new rules. They begin with the device.
+        commit(lambda c: c["quarantine"].update(minutes=30))
+        assert not reaches("lan", "203.0.113.1", 80)
+        api("DELETE", f"/status/quarantine/{mac}")
+        assert held() == [] and reaches("lan", "203.0.113.1", 80)
+        attack("192.168.1.10"); time.sleep(1)
+        assert held() == [], "back at once after a release"
+        # By hand it can go back.
+        assert api("POST", "/status/quarantine", {"address": "192.168.1.10", "text": "Looks odd"})["reason"] == "manual"
+        assert not reaches("lan", "203.0.113.1", 80)
+        api("POST", "/status/quarantine", {"address": "203.0.113.1"}, want=(422,))
+        commit(lambda c: c["quarantine"].update(exceptions=["lan-host"]) or c["addresses"].append({"name": "lan-host", "type": "static", "values": ["192.168.1.10"]}))
+        wait(lambda: reaches("lan", "203.0.113.1", 80), "the exception", 10)
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
+
+
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()

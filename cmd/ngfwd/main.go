@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
@@ -43,6 +44,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
@@ -165,16 +167,18 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
+	isolated := quarantine.New(o.state)
+	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast, shell)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, fast, shell)
 	if err != nil {
 		return err
 	}
 	cen.Attach(e)
 	clu.Attach(e)
-	clu.Central, clu.Certificates, clu.Monitors, clu.Guests = cen, certificates, mon, guest
+	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine = cen, certificates, mon, guest, isolated
 	mon.Active, wan.Leads, fast.Leads = clu.Active, clu.Leads, clu.Leads
 	again := func(unit string) {
 		if !sys.Services {
@@ -220,7 +224,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		o.Policy, o.In, o.Out, o.App = decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
 		return o
 	}
-	decisions.OnAdd = tele.Event
+	decisions.OnAdd = func(e api.Event) {
+		tele.Event(e)
+		isolated.Event(e)
+	}
 	decisions.App = names.Name
 	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
 	s.Mobile.Active = clu.Active
@@ -229,6 +236,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
 	s.UseGuests(guest)
+	s.UseQuarantine(isolated)
+	isolated.Leads = clu.Leads
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
@@ -312,6 +321,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go mods.Run(ctx)
 	go filter.Run(ctx)
 	go guest.Run(ctx)
+	go isolated.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
