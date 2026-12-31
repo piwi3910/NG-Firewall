@@ -395,7 +395,7 @@ export function Policies() {
             { value: "block", label: "Stop: the file does not arrive" },
           ],
           show: (i) => i.action === "allow" && i.to !== "firewall",
-          help: "Needs malware scanning to be on. Encrypted downloads are only scanned where connections are opened, see below",
+          help: "Needs malware scanning to be on. Encrypted downloads are only scanned where the policy also opens connections",
         },
         {
           key: "tls",
