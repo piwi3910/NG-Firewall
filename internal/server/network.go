@@ -114,7 +114,10 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 	if l, err := leases(); err == nil {
 		for _, x := range l {
 			if x.Hostname != nil {
-				names[x.Address], names[strings.ToLower(x.Mac)] = *x.Hostname, *x.Hostname
+				names[x.Address] = *x.Hostname
+				if x.Mac != "" {
+					names[strings.ToLower(x.Mac)] = *x.Hostname
+				}
 			}
 		}
 	}
@@ -207,6 +210,7 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 	if model.Bool(b.Draft) {
 		c = s.engine.DraftConfig()
 	}
+	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
 	res, err := diag.Policy(c, s.engine.Contents(c), func(a netip.Addr) (diag.Hop, error) { return diag.Route(ctx, a) }, q)
 	if err != nil {
 		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
@@ -310,10 +314,14 @@ func leases() ([]api.Lease, error) {
 			continue
 		}
 		exp, err := strconv.ParseInt(w[0], 10, 64)
-		if err != nil || net.ParseIP(w[2]).To4() == nil {
+		a, err2 := netip.ParseAddr(w[2])
+		if err != nil || err2 != nil {
 			continue
 		}
 		l := api.Lease{Address: w[2], Mac: w[1], Expires: time.Unix(exp, 0)}
+		if a.Is6() {
+			l.Mac = "" // the number of a DHCPv6 lease is there instead
+		}
 		if w[3] != "*" {
 			l.Hostname = &w[3]
 		}

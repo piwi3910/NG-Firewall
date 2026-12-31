@@ -6,11 +6,13 @@ firewall gets three more networks:
   line2  a second internet line, on wan1
   far    the far end of the tunnels, which only they lead to
   reda, redb   two hosts in the VRF red, with addresses used elsewhere too
+  desk   a host on a network that EVPN stretches to other sites
 """
 import copy, ctypes, glob, os, subprocess, time
+import __main__ as main
 from __main__ import api, bins, commit, edit, has_flowtable, listen, offloaded, pings, plain, reaches, seen_as, sh, spawn, tmp, wait  # noqa: F401
 
-NS = ["peer", "line2", "far", "reda", "redb"]
+NS = ["peer", "line2", "far", "reda", "redb", "desk"]
 state = {"networkd": None, "frr": None, "files": {}}
 FRR = "/usr/lib/frr/"
 
@@ -48,10 +50,25 @@ def frr(ns, *config):
         raise RuntimeError(f"FRRouting does not start: {e} {open(f'{tmp}/frr-{ns}.log').read()[-1500:]}")
 
 
+def answers():
+    """Lets ngfwd ask the FRRouting of this test, which it finds where the one of a real firewall is."""
+    for d in ("zebra", "bgpd"):
+        if not os.path.exists(f"/run/frr/{d}.vty"):
+            os.symlink(f"fw/{d}.vty", f"/run/frr/{d}.vty")
+    # Started again, because the directory is only in the mounts of this test.
+    main.fwd.terminate(); main.fwd.wait()
+    main.fwd = main.start(main.fast)
+    wait(main.ready, "the restart", 60)
+
+
 def reload(ns):
     """Loads a changed configuration without a restart, as the service does."""
     r = sh(f"{FRR}frr-reload.py --reload --pathspace {ns} --bindir /usr/bin --confdir /etc/frr/{ns} --rundir /var/run/frr/{ns} /etc/frr/{ns}/frr.conf", ns, check=False, timeout=90)
-    assert r.returncode == 0, r.stdout[-600:] + r.stderr[-600:]
+    said = [x for x in (r.stdout + r.stderr).splitlines() if not x.endswith(("sending configuration", "done", "No such file or directory'.", "failure: 11"))]
+    if r.returncode:
+        for f in glob.glob("/var/log/frr/frr-reload*.log"):
+            said += [x for x in open(f, errors="replace").read().splitlines()[-400:] if "ERROR" in x or "WARNING" in x]
+        raise RuntimeError("\n".join(said)[-4000:])
 
 
 def sync():
@@ -104,7 +121,7 @@ def start():
     os.makedirs("/run/udev/data")
     for i in range(1, 300):
         open(f"/run/udev/data/n{i}", "w").write("I:1\n")
-    for m in ("vrf", "ip_gre", "ip6_gre", "ipip", "ip6_tunnel", "vxlan", "geneve", "l2tp_eth", "l2tp_ip", "l2tp_ip6", "nft_fib_inet"):
+    for m in ("vrf", "ip_gre", "ip6_gre", "ipip", "ip6_tunnel", "sit", "vxlan", "geneve", "l2tp_eth", "l2tp_ip", "l2tp_ip6", "nft_fib_inet"):
         sh(f"modprobe {m}", check=False)
     for n in NS:
         sh(f"ip netns del {n}", check=False)
@@ -309,8 +326,9 @@ def t_tunnels():
         for i, (k, (t, _)) in enumerate(kinds.items()):
             c["interfaces"].append({"name": f"t-{k}", "type": k, "mode": "static", "addresses": [f"10.200.{i}.1/24"], "tunnel": {"remote": "203.0.113.1", **t}})
             c["routes"].append({"destination": f"10.210.{i}.0/24", "gateway": f"10.200.{i}.2"})
+        c["interfaces"].append({"name": "t-sit", "type": "sit", "mode": "static", "addresses": ["2001:db8:60::1/64"], "tunnel": {"remote": "203.0.113.1", "local": "203.0.113.2"}})
         c["interfaces"].append({"name": "t-gre6", "type": "gre", "mode": "static", "addresses": ["10.200.9.1/24"], "tunnel": {"remote": "2001:db8:1::1", "local": "2001:db8:1::2"}})
-        zone(c, "sites", *[f"t-{k}" for k in kinds], "t-gre6")
+        zone(c, "sites", *[f"t-{k}" for k in kinds], "t-gre6", "t-sit")
         allow(c, "inside", "sites")
     apply(f)
     def far(name, *addrs):
@@ -328,6 +346,9 @@ def t_tunnels():
         far(f"far-{k}", f"10.200.{i}.2/24", f"10.210.{i}.1/24")
     sh("ip link add far-gre6 type ip6gre remote 2001:db8:1::2 local 2001:db8:1::1", "wan")
     far("far-gre6", "10.200.9.2/24")
+    sh("ip link add far-sit type sit remote 203.0.113.2 local 203.0.113.1 ttl 64", "wan")
+    far("far-sit", "2001:db8:60::2/64")
+    sh("ip -6 route replace 2001:db8:2::/64 via 2001:db8:60::1", "far")
     bad = []
     for i, k in enumerate(kinds):
         try:
@@ -342,6 +363,8 @@ def t_tunnels():
     sh("ip route replace 192.168.1.0/24 via 10.200.9.1", "far")
     if not pings("lan", "10.200.9.2"):
         bad.append("GRE over IPv6")
+    if not pings("lan", "2001:db8:60::2") or pings("far", "2001:db8:2::10"):
+        bad.append("6in4")
     assert not bad, bad
     # Without the tunnels nothing of them is left, and they come back.
     def gone(c):
@@ -352,12 +375,127 @@ def t_tunnels():
     assert "t-" not in sh("ip -br link", "fw").stdout and not reaches("wan", "203.0.113.2", 443)
 
 
+def site(ns, local, n, asn):
+    """Another site: the stretched network 100 and the VRF red, as a router of any brand would have them."""
+    for vni, br in ((100, "stretch"), (4000, "red-sites")):
+        sh(f"ip link add {br} type bridge", ns)
+        sh(f"ip link add vx{vni} type vxlan id {vni} local {local} dstport 4789 nolearning", ns)
+        sh(f"ip link set vx{vni} master {br} addrgenmode none", ns)
+        sh(f"bridge link set dev vx{vni} learning off neigh_suppress on", ns)
+    sh("ip link add red type vrf table 100", ns); sh("ip link set red-sites master red addrgenmode none", ns)
+    sh("ip link add shop type dummy", ns); sh("ip link set shop master red", ns)
+    for d in ("red", "stretch", "vx100", "red-sites", "vx4000", "shop"):
+        sh(f"ip link set {d} up", ns)
+    sh(f"ip addr add 10.50.0.{n}/24 dev stretch", ns)
+    sh(f"ip addr add 10.6{n}.0.1/24 dev shop", ns); sh(f"ip addr add 2001:db8:6{n}::1/64 dev shop", ns)
+    sh("ip route replace 192.168.1.0/24 via 10.50.0.1", ns)  # answers, and lets this site try
+    config = ("vrf red", " vni 4000", "exit-vrf",
+              f"router bgp {asn}", f" bgp router-id 10.0.0.{n}", " no bgp ebgp-requires-policy", " no bgp default ipv4-unicast", " neighbor 10.0.12.1 remote-as 65001", " neighbor 10.0.12.1 timers connect 2",
+              " address-family l2vpn evpn", "  neighbor 10.0.12.1 activate", "  advertise-all-vni", "  advertise-svi-ip", " exit-address-family", "exit",
+              f"router bgp {asn} vrf red", f" bgp router-id 10.0.0.{n}", " address-family ipv4 unicast", "  redistribute connected", " exit-address-family", " address-family ipv6 unicast", "  redistribute connected", " exit-address-family",
+              " address-family l2vpn evpn", "  advertise ipv4 unicast", "  advertise ipv6 unicast", " exit-address-family", "exit")
+    if os.path.exists(f"/etc/frr/{ns}/daemons"):
+        # It starts afresh: a reload reports an error when IS-IS with a hello interval leaves an interface.
+        sh(f"{FRR}frrinit.sh stop {ns} > /dev/null 2>&1 < /dev/null", ns, timeout=60)
+    frr(ns, *config)
+    time.sleep(3)
+    reload(ns)
+
+
+def forged(ns, mac):
+    """Whether a tunnel packet from ns reaches the desk. It poses as a device on the stretched network."""
+    dump = subprocess.Popen(["ip", "netns", "exec", "desk", "timeout", "6", "tcpdump", "-lnnei", "eth0", "ether", "src", mac], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    time.sleep(2)
+    frame = b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) + b"\x88\xb5" + bytes(50)
+    packet = b"\x08\0\0\0" + (100 << 8).to_bytes(4, "big") + frame
+    sh(f"python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); [s.sendto(bytes.fromhex(\"{packet.hex()}\"), (\"10.0.12.1\", 4789)) for _ in range(3)]'", ns)
+    return mac in dump.communicate()[0]
+
+
+def t_evpn():
+    "EVPN stretches a network to two other sites and routes between the parts of a VRF, only from known far ends and as policies allow"
+    sh("ip link add desk0 netns fw type veth peer name eth0 netns desk")
+    sh("ip link set eth0 up", "desk"); sh("ip addr add 10.50.0.10/24 dev eth0", "desk"); sh("ip route add default via 10.50.0.1", "desk")
+    sh("ip addr add 2001:db8:77::10/64 dev eth0", "reda"); sh("ip route add default via 2001:db8:77::1", "reda")
+    sh("ip route replace 10.0.12.0/24 via 198.18.0.2", "line2"); sh("ip route replace 10.0.12.0/24 via 203.0.113.2", "wan")
+    def f(c):
+        c["addresses"].append({"name": "sites", "type": "static", "values": ["10.0.12.2", "198.18.0.1"]})
+        for i in c["interfaces"]:
+            if i["name"] == "red0":
+                i["addresses"].append("2001:db8:77::1/64")
+        evpn = {"evpn": True, "local": "10.0.12.1", "farEnds": ["sites"]}
+        c["interfaces"] += [
+            {"name": "desk0", "type": "ethernet", "mode": "none"},
+            {"name": "vx-desk", "type": "vxlan", "mode": "none", "tunnel": {**evpn, "id": 100}},
+            {"name": "stretch", "type": "bridge", "mode": "static", "addresses": ["10.50.0.1/24"], "members": ["desk0", "vx-desk"]},
+            {"name": "red-sites", "type": "vxlan", "mode": "none", "tunnel": {**evpn, "id": 4000}}]
+        c["vrfs"][0]["interfaces"].append("red-sites")
+        c["vrfs"][0]["routes"] = [{"destination": "0.0.0.0/0", "gateway": "10.77.0.10"}]
+        c["vrfs"][0]["routing"] = {"bgp": {"as": 65001, "redistribute": ["connected"], "networks": ["0.0.0.0/0"]}}
+        c["routing"] = {"routerId": "10.0.0.1", "bgp": {"as": 65001, "neighbors": [
+            {"address": "10.0.12.2", "as": 65002, "evpn": True},
+            {"address": "198.18.0.1", "as": 65001, "source": "10.0.12.1", "evpn": True, "routeReflectorClient": True}]}}
+        zone(c, "stretched", "stretch"); zone(c, "redsites", "red-sites")
+        allow(c, "inside", "stretched"); allow(c, "reda", "redsites")
+    state["before"] = {k: copy.deepcopy(v) for k, v in api("GET", "/config/draft")["config"].items() if k in ("interfaces", "vrfs", "routing", "zones", "policies", "addresses")}
+    apply(f)
+    if state["frr"] is None:
+        state["frr"] = open(f"{tmp}/root/etc/frr/frr.conf").read()
+        frr("fw", state["frr"])
+        time.sleep(3)
+        reload("fw")
+    site("peer", "10.0.12.2", 2, 65002)
+    site("line2", "198.18.0.1", 3, 65001)
+    show = lambda ns, what: sh(f"vtysh -N {ns} -c 'show {what}'", ns, check=False).stdout
+    answers()
+    try:
+        for n in (2, 3):
+            wait(lambda: pings("desk", f"10.50.0.{n}"), f"the stretched network at site {n}", 60)
+            assert pings("lan", f"10.50.0.{n}"), f"no way from inside to site {n}"
+            assert not reaches(("peer", "line2")[n - 2], "192.168.1.10"), "it lets traffic in"
+            wait(lambda: pings("reda", f"10.6{n}.0.1"), f"the VRF at site {n}", 30)
+            wait(lambda: pings("reda", f"2001:db8:6{n}::1"), f"the VRF at site {n} over IPv6", 30)
+            assert not pings("redb", f"10.6{n}.0.1"), "no policy allows this"
+            assert not pings("lan", f"10.6{n}.0.1"), "the VRF leaks"
+        # Not allowed, but it tells the firewall the address of the desk.
+        wait(lambda: pings("desk", "10.50.0.1") or any("10.50.0.10" in d["addresses"] for d in api("GET", "/status/evpn")["devices"]), "the address of the desk", 60)
+        st = api("GET", "/status/evpn")
+        nets = {x["id"]: x for x in st["networks"]}
+        assert nets[100]["type"] == "bridged" and nets[100]["bridge"] == "stretch" and nets[100]["farEnds"] == ["10.0.12.2", "198.18.0.1"] and nets[100]["up"], nets
+        assert nets[4000]["type"] == "routed" and nets[4000]["interface"] == "red-sites" and nets[4000]["vrf"] == "red" and nets[4000]["farEnds"] == ["10.0.12.2", "198.18.0.1"], nets
+        where = {a: d.get("farEnd") for d in st["devices"] for a in d["addresses"]}
+        assert where.get("10.50.0.2") == "10.0.12.2" and "10.50.0.10" in where and where["10.50.0.10"] is None, st["devices"]
+        assert {r["hops"][0]["interface"] for r in api("GET", "/status/routes?table=red&protocol=bgp")["routes"]} == {"red-sites"}
+        assert "default" in sh("ip route show vrf red", "peer").stdout, "the way to the internet is not announced"
+        # A site learns of the others through this firewall, with their own address.
+        assert '"nexthops":[{"ip":"10.0.12.2"' in "".join(show("line2", "bgp l2vpn evpn route type multicast json").split()), "routes are not passed on, or with a wrong next hop"
+        # Large packets must fit, also over the routed one.
+        listen("line2", 81, "listen-shop")
+        assert sh("sh -c 'head -c 3000000 /dev/zero | nc -N -w 5 10.50.0.3 81'", "lan", check=False).returncode == 0, "large packets do not fit"
+    except Exception as e:
+        raise RuntimeError(f"{e}\n" + "".join(f"--- {ns} {w}\n" + show(ns, w) for ns in ("fw", "peer", "line2") for w in ("bgp l2vpn evpn summary", "evpn vni detail", "bgp l2vpn evpn", "evpn mac vni all json", "evpn arp-cache vni all json", "evpn next-hops vni all json", "ip route vrf red"))
+                           + sh("ip -d link", "fw").stdout + sh("bridge fdb", "fw").stdout + sh("nft list chain inet ngfw input", "fw", check=False).stdout)
+    assert forged("peer", "02:00:00:00:00:77"), "the test of forged packets proves nothing"
+    assert not forged("wan", "02:00:00:00:00:78"), "anyone can send into the tunnel"
+    # A site that is gone is forgotten, and nothing stays when the feature is off.
+    sh("ip link set eth0 down", "peer")
+    try:
+        wait(lambda: not pings("desk", "10.50.0.2") and pings("desk", "10.50.0.3"), "only the other site", 20)
+    finally:
+        sh("ip link set eth0 up", "peer")
+    apply(lambda c: c.update(state["before"], routing=state["before"].get("routing")))
+    links = sh("ip -br link", "fw").stdout
+    assert "vx-desk" not in links and "evpn-" not in links and "red-sites" not in links, links
+    assert "vni" not in show("fw", "running-config"), "settings stay behind"
+    assert api("GET", "/status/evpn")["networks"] == [] and pings("reda", "192.168.1.1")
+
+
 def stop():
-    for ns in ("fw", "peer"):
+    for ns in ("fw", "peer", "line2"):
         if os.path.exists(f"/etc/frr/{ns}"):
             sh(f"{FRR}frrinit.sh stop {ns}", ns, check=False, timeout=60)
     for n in NS:
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
 
 
-tests = (t_vrf, t_protocols, t_neighbors, t_policy_routes, t_tunnels)
+tests = (t_vrf, t_protocols, t_neighbors, t_policy_routes, t_tunnels, t_evpn)

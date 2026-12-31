@@ -81,6 +81,7 @@ func two(t *testing.T) (a, b *box) {
 			c := engine.FirstConfig([]string{"a0", "b0", "c0"})
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "dsl", Type: api.InterfaceTypePppoe, Parent: model.Ptr("a0"), Mode: api.InterfaceModeNone, Username: model.Ptr("u"), Password: model.Ptr("p")})
 			c.Interfaces[0].Mode = api.InterfaceModeNone
+			c.Interfaces[0].RequestPrefix, c.Interfaces[1].PrefixFrom = nil, nil
 			c.Addresses = append(c.Addresses, api.Address{Name: "bad", Type: api.AddressTypeDynamic})
 			return c
 		}, m)
@@ -104,6 +105,9 @@ func two(t *testing.T) (a, b *box) {
 	a, b = boxes[0], boxes[1]
 	if err := a.Create(context.Background(), "admin", "one", "c0"); err != nil {
 		t.Fatal(err)
+	}
+	if running, _ := a.engine.Running(); model.Str(running.Cluster.Secret) != model.Str(a.engine.DraftConfig().Cluster.Secret) {
+		t.Fatal("the next commit would change the secret, and the members would not know each other")
 	}
 	a.join(b, "two")
 	return a, b

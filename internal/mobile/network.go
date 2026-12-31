@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/netip"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 )
 
 // metric is above that of all other routes, so a mobile connection is used
@@ -32,6 +35,12 @@ func ip(ctx context.Context, args ...string) ([]byte, error) {
 	return out, err
 }
 
+// whole lets a clean-up go on to its end when ctx ends. What it leaves behind
+// would keep taking traffic.
+func whole(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+}
+
 // setUp gives the interface the address of the data connection.
 func setUp(ctx context.Context, dev string, b bearer, mtu int) error {
 	if mtu == 0 {
@@ -42,8 +51,20 @@ func setUp(ctx context.Context, dev string, b bearer, mtu int) error {
 			return err
 		}
 	}
+	if _, err := ip(ctx, "link", "set", dev, "up"); err != nil {
+		return err
+	}
+	if err := setUpSix(ctx, dev, b.six); err != nil {
+		if b.address == "" {
+			return err
+		}
+		slog.Warn("the mobile connection has no IPv6", "interface", dev, "error", err)
+	}
+	if b.address == "" {
+		return nil
+	}
 	// Removing the address would end all connections that use it.
-	have, err := addresses(ctx, dev)
+	have, err := addresses(ctx, dev, "-4")
 	if err != nil {
 		return err
 	}
@@ -53,7 +74,6 @@ func setUp(ctx context.Context, dev string, b bearer, mtu int) error {
 		}
 	}
 	for _, a := range [][]string{
-		{"link", "set", dev, "up"},
 		{"address", "replace", b.address, "dev", dev},
 		{"route", "replace", "default", "dev", dev, "metric", metric},
 	} {
@@ -64,9 +84,51 @@ func setUp(ctx context.Context, dev string, b bearer, mtu int) error {
 	return nil
 }
 
+// setUpSix gives the interface its IPv6 address. There is no route in the main
+// table: the mobile connection gets IPv6 traffic only when it takes over.
+func setUpSix(ctx context.Context, dev string, s six) error {
+	if s.address == "" {
+		_, err := ip(ctx, "-6", "address", "flush", "dev", dev, "scope", "global")
+		return err
+	}
+	if err := listen(dev, s); err != nil {
+		return err
+	}
+	own, err := netip.ParsePrefix(s.address)
+	if err != nil {
+		return err
+	}
+	if s.ask {
+		// The network tells the first half, the modem the second.
+		b := own.Addr().As16()
+		clear(b[:8])
+		if _, err := ip(ctx, "token", "set", netip.AddrFrom16(b).String(), "dev", dev); err != nil {
+			return err
+		}
+	}
+	_, err = ip(ctx, "-6", "address", "replace", s.address, "dev", dev, "nodad")
+	return err
+}
+
+// listen makes the kernel follow what the network announces, if s needs that.
+func listen(dev string, s six) error {
+	ask := "0"
+	if s.ask {
+		ask = "2" // also on a router
+	}
+	for _, v := range [][2]string{{"disable_ipv6", "0"}, {"accept_ra_defrtr", "0"}, {"autoconf", "1"}, {"accept_ra", ask}} {
+		if err := os.WriteFile("/proc/sys/net/ipv6/conf/"+dev+"/"+v[0], []byte(v[1]), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // tearDown takes the interface out of use. It can be gone already.
 func tearDown(ctx context.Context, dev string) {
-	for _, a := range [][]string{{"-4", "address", "flush", "dev", dev}, {"link", "set", dev, "down"}} {
+	ctx, cancel := whole(ctx)
+	defer cancel()
+	for _, a := range [][]string{{"-4", "address", "flush", "dev", dev}, {"-6", "address", "flush", "dev", dev}, {"link", "set", dev, "down"}} {
 		if _, err := ip(ctx, a...); err != nil {
 			slog.Debug("taking down a mobile connection", "error", err)
 		}
@@ -75,15 +137,41 @@ func tearDown(ctx context.Context, dev string) {
 
 // take sends all internet traffic over dev, also while another default route
 // exists, or stops doing so.
-func take(ctx context.Context, dev string, on bool) error {
+func take(ctx context.Context, dev string, b bearer, on bool) error {
 	if !on {
-		// It fails when the interface went down, which removes the route too.
-		if _, err := ip(ctx, "-4", "route", "del", "default", "dev", dev, "table", takenTable); err != nil {
-			slog.Debug("returning from a mobile connection", "error", err)
+		ctx, cancel := whole(ctx)
+		defer cancel()
+		for _, family := range []string{"-4", "-6"} {
+			// It fails when the interface went down, which removes the route too.
+			if _, err := ip(ctx, family, "route", "del", "default", "dev", dev, "table", takenTable); err != nil {
+				slog.Debug("returning from a mobile connection", "error", err)
+			}
 		}
 		return nil
 	}
-	if _, err := ip(ctx, "-4", "route", "replace", "default", "dev", dev, "table", takenTable); err != nil {
+	if b.address != "" {
+		if err := takeFamily(ctx, "-4", "default", "dev", dev); err != nil {
+			return err
+		}
+	}
+	if b.six.address == "" {
+		return nil
+	}
+	way := []string{"default", "dev", dev}
+	if b.six.gateway != "" {
+		way = []string{"default", "via", b.six.gateway, "dev", dev, "onlink"}
+	}
+	if err := takeFamily(ctx, "-6", way...); err != nil {
+		if b.address == "" {
+			return err
+		}
+		slog.Warn("IPv6 does not go over the mobile connection", "interface", dev, "error", err)
+	}
+	return nil
+}
+
+func takeFamily(ctx context.Context, family string, way ...string) error {
+	if _, err := ip(ctx, append(append([]string{family, "route", "replace"}, way...), "table", takenTable)...); err != nil {
 		return err
 	}
 	// Without the route, these rules change nothing, so they can stay.
@@ -91,14 +179,14 @@ func take(ctx context.Context, dev string, on bool) error {
 		{"priority", ruleSpecific, "lookup", "main", "suppress_prefixlength", "0"},
 		{"priority", ruleTaken, "lookup", takenTable},
 	} {
-		have, err := ip(ctx, "-4", "rule", "show", "priority", r[1])
+		have, err := ip(ctx, family, "rule", "show", "priority", r[1])
 		if err != nil {
 			return err
 		}
 		if len(have) > 0 {
 			continue
 		}
-		if _, err := ip(ctx, append([]string{"-4", "rule", "add"}, r...)...); err != nil {
+		if _, err := ip(ctx, append([]string{family, "rule", "add"}, r...)...); err != nil {
 			return err
 		}
 	}
@@ -152,17 +240,19 @@ func defaults(b []byte, own []string) (all, live []string, err error) {
 // address, so that they start again over the new way at once.
 func forget(ctx context.Context, devs []string) {
 	for _, d := range devs {
-		as, _ := addresses(ctx, d) // the interface can be gone
-		for _, a := range as {
-			// It fails when there are none.
-			_ = exec.CommandContext(ctx, "conntrack", "-D", "-q", a).Run()
+		for _, family := range []string{"-4", "-6"} {
+			as, _ := addresses(ctx, d, family) // the interface can be gone
+			for _, a := range as {
+				// It fails when there are none.
+				_ = exec.CommandContext(ctx, "conntrack", "-D", "-f", map[string]string{"-4": "ipv4", "-6": "ipv6"}[family], "-q", a).Run()
+			}
 		}
 	}
 }
 
-// addresses returns the IPv4 addresses of an interface.
-func addresses(ctx context.Context, dev string) ([]string, error) {
-	b, err := ip(ctx, "-j", "-4", "address", "show", "dev", dev)
+// addresses returns the IPv4 (-4) or IPv6 (-6) addresses of an interface.
+func addresses(ctx context.Context, dev, family string) ([]string, error) {
+	b, err := ip(ctx, "-j", family, "address", "show", "dev", dev)
 	if err != nil {
 		return nil, err
 	}

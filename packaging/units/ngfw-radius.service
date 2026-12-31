@@ -1,0 +1,41 @@
+[Unit]
+Description=RADIUS server of NG Firewall
+After=systemd-networkd.service ngfwd.service
+ConditionPathExists=/etc/ngfw/generated/radius.conf
+StartLimitIntervalSec=0
+
+[Service]
+LoadCredential=radius.conf:/etc/ngfw/generated/radius.conf
+LoadCredential=accounts:/etc/ngfw/generated/radius-accounts
+LoadCredential=devices:/etc/ngfw/generated/radius-devices
+LoadCredential=certificate:/etc/ngfw/generated/radius-certificate.pem
+LoadCredential=key:/etc/ngfw/generated/radius-key.pem
+ExecStart=/usr/sbin/freeradius -f -l stdout -d ${CREDENTIALS_DIRECTORY} -n radius
+Restart=always
+RestartSec=2
+DynamicUser=yes
+# ngfwd reads there who joined.
+RuntimeDirectory=ngfw-radius
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# It looks for a debugger at the start, which may fail.
+SystemCallErrorNumber=EPERM
+UMask=0077

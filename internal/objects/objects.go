@@ -29,6 +29,8 @@ const (
 	defaultDNSRefresh  = 5 * time.Minute
 	defaultFeedRefresh = 60 * time.Minute
 	retry              = time.Minute
+	// interfaceRefresh costs next to nothing, as only this machine is asked.
+	interfaceRefresh = 5 * time.Second
 	// catalogRetry is longer, because makers of lists shut out who asks too often.
 	catalogRetry      = 15 * time.Minute
 	maxDynamicEntries = 100_000
@@ -122,6 +124,8 @@ func source(a api.Address) string {
 		return "feed " + model.Str(a.Url)
 	case api.AddressTypeDynamic:
 		return "dynamic"
+	case api.AddressTypeInterface:
+		return "interface " + strings.Join(model.List(a.Interfaces), " ") + " " + model.Str(a.HostPart)
 	}
 	return ""
 }
@@ -136,6 +140,9 @@ func ready(a api.Address) (feeds.Feed, bool) {
 
 // every is the time between two updates of a.
 func every(a api.Address) time.Duration {
+	if a.Type == api.AddressTypeInterface {
+		return interfaceRefresh
+	}
 	t := defaultFeedRefresh
 	if a.Type == api.AddressTypeDns {
 		t = defaultDNSRefresh
@@ -154,7 +161,7 @@ func every(a api.Address) time.Duration {
 }
 
 func refreshed(a api.Address) bool {
-	return a.Type == api.AddressTypeDns || a.Type == api.AddressTypeFeed
+	return a.Type == api.AddressTypeDns || a.Type == api.AddressTypeFeed || a.Type == api.AddressTypeInterface
 }
 
 // Define sets the objects of the running configuration.
@@ -505,7 +512,7 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 			}
 			if err != nil {
 				l.err = err.Error()
-				l.next = time.Now().Add(retry)
+				l.next = time.Now().Add(min(retry, every(a)))
 				if _, catalog := ready(a); catalog {
 					l.next = time.Now().Add(catalogRetry)
 				}
@@ -553,6 +560,9 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 func (m *Manager) fetch(ctx context.Context, a api.Address) ([]ipset.Range, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
+	if a.Type == api.AddressTypeInterface {
+		return networks(a, addressesOf)
+	}
 	if a.Type == api.AddressTypeDns {
 		var rs []ipset.Range
 		for _, host := range model.List(a.Values) {

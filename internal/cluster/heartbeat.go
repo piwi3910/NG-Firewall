@@ -65,18 +65,21 @@ type radio struct {
 	In    chan packet
 
 	mu     sync.Mutex
-	joined map[int]bool
+	joined map[int]bool // only for find
+	ways   []int        // interfaces with a connection, see find
 	number uint64
 	beat   beat
 	secret string
 	ifaces []string
 	told   time.Time // when beat was set
 	closed bool
+	found  bool // find has looked at the interfaces
 }
 
 // stuck is after how long without news from the Agent the radio stops, because
-// this member does not work any more.
-const stuck = 5 * time.Second
+// this member does not work any more. Changing many interfaces takes seconds on
+// a slow machine, while its addresses go on working.
+const stuck = 30 * time.Second
 
 func newRadio() (*radio, error) {
 	c, err := net.ListenPacket("udp6", net.JoinHostPort("::", port(model.ClusterHeartbeatPort)))
@@ -100,6 +103,7 @@ func newRadio() (*radio, error) {
 			}
 		}
 	}()
+	go r.find()
 	go func() {
 		t := time.NewTicker(beatEvery)
 		defer t.Stop()
@@ -125,6 +129,13 @@ func (r *radio) close() {
 	_ = r.conn.Close()
 }
 
+// ready reports whether beats go out, as far as there are connections.
+func (r *radio) ready() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.found
+}
+
 // quiet ends the repeats.
 func (r *radio) quiet() {
 	r.mu.Lock()
@@ -148,23 +159,44 @@ func (r *radio) send() {
 	b := r.beat
 	b.Number = r.number
 	p := seal(b, r.secret)
-	for _, name := range r.ifaces {
-		i, err := net.InterfaceByName(name)
-		if err != nil || i.Flags&net.FlagUp == 0 {
-			continue
+	for _, i := range r.ways {
+		_ = r.conn.SetWriteDeadline(time.Now().Add(100 * time.Millisecond))
+		_, _ = r.conn.WriteTo(p, &ipv6.ControlMessage{IfIndex: i}, r.group)
+	}
+}
+
+// find keeps the list of interfaces to send on, and listens on them. While the
+// kernel makes or removes an interface it can take seconds to answer about any
+// of them, so this is apart from sending.
+func (r *radio) find() {
+	for {
+		r.mu.Lock()
+		names, closed := r.ifaces, r.closed
+		r.mu.Unlock()
+		if closed {
+			return
 		}
-		if !r.joined[i.Index] {
-			if err := r.conn.JoinGroup(i, r.group); err != nil {
-				slog.Debug("cannot listen for the other member", "interface", name, "error", err)
-			} else {
-				r.joined[i.Index] = true
+		var ways []int
+		for _, name := range names {
+			i, err := net.InterfaceByName(name)
+			if err != nil || i.Flags&net.FlagUp == 0 {
+				continue
+			}
+			if !r.joined[i.Index] {
+				if err := r.conn.JoinGroup(i, r.group); err != nil {
+					slog.Debug("cannot listen for the other member", "interface", name, "error", err)
+				} else {
+					r.joined[i.Index] = true
+				}
+			}
+			// Without a cable, sending would wait or fail, and nobody hears it.
+			if i.Flags&net.FlagRunning != 0 {
+				ways = append(ways, i.Index)
 			}
 		}
-		// Without a cable, sending would wait or fail, and nobody hears it.
-		if i.Flags&net.FlagRunning == 0 {
-			continue
-		}
-		_ = r.conn.SetWriteDeadline(time.Now().Add(20 * time.Millisecond))
-		_, _ = r.conn.WriteTo(p, &ipv6.ControlMessage{IfIndex: i.Index}, r.group)
+		r.mu.Lock()
+		r.ways, r.found = ways, r.found || len(names) > 0
+		r.mu.Unlock()
+		time.Sleep(beatEvery)
 	}
 }

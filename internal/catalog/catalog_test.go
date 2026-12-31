@@ -189,7 +189,7 @@ func TestInstallRefuses(t *testing.T) {
 
 func TestAddressesInUseAreLeftAlone(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
-	c.Interfaces[1].Mode, c.Interfaces[1].Addresses = api.InterfaceModeNone, nil
+	c.Interfaces[1].Mode, c.Interfaces[1].Addresses, c.Interfaces[1].PrefixFrom = api.InterfaceModeNone, nil, nil
 	c.Interfaces = append(c.Interfaces, api.Interface{Name: "lan", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Members: &[]string{"eth1"}, Addresses: &[]string{"192.168.1.1/24"}})
 	c.Zones[1].Interfaces = []string{"lan"}
 	c.Dhcp = []api.DhcpServer{{Interface: "lan", Start: "192.168.1.11", End: "192.168.1.249"}}

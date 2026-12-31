@@ -167,6 +167,9 @@ func userContainer(c model.Config, x api.Container) object {
 		gateway = n.Addr().String()
 		a, _ := netip.ParseAddr(x.Address)
 		where = fmt.Sprintf("%s %s %s", x.Interface, netip.PrefixFrom(a, n.Bits()), gateway)
+		if h := model.Str(x.HostPart); h != "" {
+			where += " " + h
+		}
 	}
 	first := []object{}
 	if a, err := netip.ParseAddrPort(model.Str(x.WaitFor)); err == nil {

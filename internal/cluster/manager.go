@@ -23,6 +23,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
@@ -62,6 +63,7 @@ type Manager struct {
 	Certificates *certs.Manager
 	Central      *central.Manager
 	Monitors     *monitor.Manager
+	Guests       *guests.Manager
 	// Taken has what to do after a shared file changed, by its name.
 	Taken map[string]func()
 	// Restart starts the DHCP server again after its leases changed.
@@ -194,8 +196,14 @@ func (m *Manager) Place(c model.Config) model.Config {
 	}
 	c.Interfaces = slices.Clone(c.Interfaces)
 	for n, i := range c.Interfaces {
-		if i.Mode == api.InterfaceModeDhcp && !m.serves(c, i.Name) {
+		if m.serves(c, i.Name) {
+			continue
+		}
+		if i.Mode == api.InterfaceModeDhcp {
 			c.Interfaces[n].Mode = api.InterfaceModeStatic
+		}
+		if i.Type != api.InterfaceTypePppoe {
+			c.Interfaces[n].RequestPrefix = nil
 		}
 	}
 	away := func(iface string) bool { return !m.serves(c, iface) }
@@ -222,7 +230,7 @@ func (m *Manager) Placed(c model.Config, r *render.Rendered) {
 	r.Units = slices.DeleteFunc(r.Units, func(u render.Unit) bool {
 		return u.Interface != "" && !m.serves(c, u.Interface) || u.Leader && !leads
 	})
-	for _, i := range c.Interfaces {
+	for _, i := range model.WithOverlay(c).Interfaces {
 		if !m.serves(c, i.Name) {
 			r.Without(i.Name)
 		}
@@ -590,11 +598,12 @@ func (m *Manager) Create(ctx context.Context, user, name, link string) error {
 	if err != nil {
 		return err
 	}
+	secret := newSecret() // once, because the change is made in the draft too
 	_, err = m.engine.Change(ctx, user, "Made the cluster", 0, func(c *model.Config) error {
 		if model.Clustered(*c) {
 			return errors.New("this firewall is in a cluster already")
 		}
-		c.Cluster = &api.Cluster{Link: &link, Secret: model.Ptr(newSecret()), Members: &[]api.ClusterMember{{Name: name, Key: &id.Fingerprint}}}
+		c.Cluster = &api.Cluster{Link: &link, Secret: &secret, Members: &[]api.ClusterMember{{Name: name, Key: &id.Fingerprint}}}
 		return nil
 	})
 	return err

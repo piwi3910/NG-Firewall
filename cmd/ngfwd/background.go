@@ -8,6 +8,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/mdns"
+	"github.com/piwi3910/NG-Firewall/internal/mld"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/shape"
@@ -25,7 +26,7 @@ func background(ctx context.Context, e *engine.Engine, s *server.Server, units b
 	alerts := s.Alerts()
 	events.Subscribe(alerts.Receive)
 	go alerts.Run(ctx)
-	fs := []follower{&shape.Shaper{}, &mdns.Repeater{}, s.DynamicDNS(), alerts, s.Threats, s.Mobile, s.Ups}
+	fs := []follower{&shape.Shaper{}, &mdns.Repeater{}, &mld.Proxy{}, s.DynamicDNS(), alerts, s.Threats, s.Mobile, s.Ups}
 	watch := alert.NewWatcher()
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()

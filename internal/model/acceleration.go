@@ -7,6 +7,13 @@ import "github.com/piwi3910/NG-Firewall/internal/api"
 // through it instead of a tunnel. The proxy makes it.
 const AccelerationInterface = "sdw0-fast"
 
+// The proxy takes connections from other sites on the first of these ports, and
+// tells other proxies on the second that it is there.
+const (
+	AccelerationPort      = 28010
+	AccelerationHelloPort = 28011
+)
+
 // Acceleration returns the settings, never nil.
 func Acceleration(c Config) api.Acceleration {
 	if a := Sdwan(c).Acceleration; a != nil {

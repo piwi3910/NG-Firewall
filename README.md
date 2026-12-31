@@ -6,7 +6,7 @@ API, described in [api/openapi.yaml](api/openapi.yaml).
 
 **Status: early development.** The first milestone covers zones, policies,
 shared address objects, NAT, VLANs, bridges, link aggregation, PPPoE, tunnels, IPv6
-prefix delegation, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
+with prefix delegation and translation from and to IPv4, traffic shaping, static and policy routes, VRFs, routing protocols, SD-WAN,
 4G and 5G backup, battery backup, speed limits per device, DHCP, encrypted and dynamic DNS, device discovery between networks, IPTV, monitors,
 alerts, troubleshooting tools, time, users and sign-in, VPN, services published through
 a reverse proxy with automatic certificates and a web application firewall, policies by app, intrusion prevention and
@@ -88,9 +88,103 @@ fw# set vrf lab interface eth3
 - **BGP, OSPF, IS-IS, RIP and BFD** run in FRRouting, which starts only when one
   of them is configured. `show routing` lists the neighbors, `show routes` all
   routes in force. A neighbor needs no policy to reach the firewall.
-- **Tunnels** (`gre`, `ipip`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
+- **Tunnels** (`gre`, `ipip`, `sit`, `vxlan`, `geneve`, `l2tp`) do not encrypt.
+- **EVPN** connects many sites with one VXLAN interface. BGP finds the sites and
+  tells where each device is, see below.
 - **VRFs** are separate routing tables. An interface in a VRF cannot offer DHCP,
   DNS or time.
+
+### Networks over several sites (EVPN)
+
+```
+fw# set routing bgp as 65001 neighbor 10.0.0.2 as 65001 evpn
+fw# set interface vx-office type vxlan mode none tunnel evpn local 10.0.0.1 id 100
+fw# set interface office type bridge mode static address 10.50.0.1/24 member eth3 member vx-office
+fw# set interface shops type vxlan mode none tunnel evpn local 10.0.0.1 id 4000
+fw# set vrf red interface shops interface eth4
+fw# set vrf red routing bgp as 65001 redistribute connected
+fw# set zone sites interface shops
+```
+
+- **In a bridge**, the interface stretches that network: devices at all sites
+  with the same number are on one network. Policies apply to what enters or leaves
+  the bridge, not between devices on it.
+- **In a VRF**, without a bridge, it routes: each site announces its networks of
+  the VRF, and policies decide about traffic from and to the zone of the interface.
+  To announce the way to the internet, add `network 0.0.0.0/0` to the BGP settings
+  of the VRF, which needs a default route in it.
+- Only the BGP neighbors with `evpn` can send into the tunnel. If other sites
+  send too, such as behind a route reflector, name them with `far-end`, an address
+  object. EVPN does not encrypt. Across the internet, use the address of a VPN
+  interface as `local`.
+- `show evpn` lists the sites and the devices. Other routers work too, if they
+  use VXLAN. Set `route-target` when they do not make it from the number.
+- Tunnel packets are 50 bytes larger. Devices on a stretched network need an MTU
+  of 1450, unless the networks between the sites carry more.
+- It does not work in a cluster yet, and far ends have IPv4 addresses. One
+  firewall is the gateway of a stretched network, not one at each site.
+
+## IPv6, and IPv4 beside it
+
+A new firewall asks the provider for an IPv6 prefix and gives a part of it to the
+inside. IPv4 and IPv6 then work side by side, under the same policies.
+
+```
+fw# set interface dsl request-prefix 56
+fw# set interface lan prefix-from dsl
+fw# set address nas type interface interface lan host-part ::10
+fw# set policy publish-nas from outside to inside destination nas service web action allow
+fw# set dhcp lan ipv6 both reservation nas mac 00:11:22:33:44:55 address 192.168.1.10 host-part ::10
+fw# set nat64 enabled true zone outside ipv6-only-network phones
+fw# set interface four type dslite mode none tunnel remote aftr.example.net
+```
+
+- **With PPPoE**, move `request-prefix` from the port to the PPPoE interface, and
+  let the inside take its part from there. It also works next to a fixed IPv4
+  address.
+- **Address objects of the type `interface`** hold the networks of an interface,
+  or with `host-part` one device in them. They follow within seconds when the
+  provider changes the prefix. `dynamic-dns` can publish such a device.
+- **Devices choose their own address** unless `ipv6` of the DHCP server is
+  `assigned` or `both`. Android cannot use assigned addresses.
+- **NAT** is not needed for IPv6. For a line without a prefix, `ipv6 true` in a
+  source NAT rule shares the address of the firewall. `inside-prefix` and
+  `outside-prefix` translate a whole network one to one. Port forwards take IPv6
+  targets as well.
+- **NAT64 and DNS64** let devices without IPv4 reach IPv4 servers. Policies about
+  IPv4 addresses, users and zones hold for them. Phones and computers that
+  support it stop using IPv4 in an `ipv6-only-network`, others keep it. The
+  translator is a normal program and slower than the fast path, does not follow
+  policy routes or SD-WAN, and reaches only the internet, not IPv4 devices inside.
+  With DNS filtering, all devices of such a network count as one.
+- **Providers with only one of the two**: `dslite`, `map-e` and `map-t` carry IPv4
+  over IPv6, `6rd` and `sit` (6in4) IPv6 over IPv4. The numbers for `map-e`,
+  `map-t` and `6rd` come from the provider and are typed in. The firewall does
+  not read them from the DHCP answers of the provider:
+
+  ```
+  fw# set interface four type map-e mode none tunnel remote 2001:db8:ffff::1
+  fw# set interface four provider-rule ipv6-prefix 2001:db8::/40 ipv4-prefix 192.0.2.0/24 ea-length 16
+  fw# set interface six type 6rd mode none tunnel remote 192.0.2.1
+  fw# set interface six provider-rule ipv6-prefix 2001:db8::/32
+  fw# set interface lan prefix-from six
+  ```
+
+  With an address that customers share, connections use only your ports, and a
+  port forward works only on one of those. There can be one interface for IPv4
+  and one for 6rd, not in a VRF or a cluster. All traffic of `map-e` goes
+  through the gateway of the provider, also to other customers. For `map-t` the
+  provider must give a prefix, not only an address.
+- **DHCPv6 in another network**: `dhcp-relay` takes IPv6 addresses of servers too.
+  Prefixes for routers behind it are not passed on.
+- **Television over IPv6**: `set igmp-proxy ipv6 true` passes on what receivers
+  ask for.
+- **VPN users** get IPv6 next to IPv4: phones from a private network of their own,
+  under the address of the firewall on the internet, other WireGuard devices from
+  the IPv6 address of the interface, and IPsec users from `address-pool-ipv6`.
+  Phone tunnels made before this have IPv4 only.
+- **Cloudflare Tunnel** reaches your services over IPv4. Visitors can use IPv6,
+  because Cloudflare takes care of their side.
 
 ## Mobile backup, power and devices
 
@@ -106,7 +200,9 @@ fw# set interface eth1 lldp
   type `mobile`. Put it in the zone of the internet. It takes over when no other
   connection has a link, or while a monitor is down, which must test something on
   the internet over the main connection. With `on-demand` it uses no data before
-  that. Connections start again when the line changes. It carries IPv4 only. As a
+  that. Connections start again when the line changes. IPv6 goes along
+  when the mobile network has it, under the address of this firewall. With SD-WAN
+  it carries IPv4 only. As a
   default line of SD-WAN it is always connected, and SD-WAN decides when it is used. USB
   sticks that behave like a small router are ordinary ports with DHCP.
 - **UPS**: on a USB cable, or shared by another machine with NUT, such as a NAS.
@@ -223,6 +319,44 @@ Somebody from outside can sign in when the configuration has a user for them
 (same mail address, or for LDAP and RADIUS the same name and no password), or a
 group that lists one of their outside groups. Somebody removed from the service
 stays signed in until the session ends, 12 hours unless you change it.
+
+## Guest Wi-Fi
+
+Devices in the zones you choose see a page of the firewall first. They get
+further once somebody accepts your terms, enters a voucher or signs in as a user.
+It works with any access points, as long as guests have their own zone, such as a
+VLAN. It is off until you turn it on.
+
+```
+fw# set guest-access enabled zone guest method terms method voucher
+fw# set guest-access title "Seaside Guest House" terms "Use this network fairly."
+fw# set policy guest-internet from guest to outside action allow
+fw# commit
+fw# confirm
+fw# exit
+fw> voucher add count 10 hours 48 for "Room 12"
+fw> show guests
+```
+
+- The zone needs a fixed IPv4 address, `dns` in its access settings, and a policy
+  that says where guests may go. `test policy` tells whether a device waits on
+  the page.
+- **Vouchers** count from the first use. They work at once, without a commit, and
+  the web interface prints them. Deleting one, or `clear guest <hardware
+  address>`, ends its devices and their connections within seconds.
+- **Signing in with a password** works for the users and groups you list, also
+  from LDAP and RADIUS, but not with Google or SAML. The page then needs a
+  `certificate`. The first name in it becomes the address of the page, which the
+  firewall itself answers for guests. Policies can name these users.
+- With a certificate, new phones and laptops also find the page through DHCP
+  (RFC 8910). Without one they find it because pages without TLS lead there.
+- `allow` lists address objects that everybody reaches before signing in, and
+  `devices` lists devices that never sign in, such as a printer.
+
+Limits: a device is known by its hardware address, which can be faked, so this
+keeps honest guests in order and is no lock. Names can be looked up before
+signing in. The buttons of the page are in English. Guests who get their address
+from another router than this firewall cannot use it.
 
 ## Assistant
 
@@ -360,6 +494,15 @@ Everything else follows the work:
   Give a tunnel to the member that has the internet address it uses.
 - **Routing protocols** run on the first member, or on the one that replaces it.
   With them, one member does all the work.
+- **SD-WAN** measures and chooses lines, and has the tunnels to other sites, on
+  the member that does the work. `show sdwan` on the other one shows no lines.
+  With SD-WAN, one member does all the work.
+  Accelerated connections to other sites end at a failover, and new ones are
+  accelerated again as soon as the firewalls have found each other.
+- **Mobile connections** need a modem and a SIM card in each member. Only the
+  member that does the work goes online with its own. With a mobile connection,
+  one member does all the work.
+- **DNS filtering** runs on both members, each with its own log of questions.
 - **VRFs and Tailscale** belong to the first member while both work.
 - **Your own containers** run on the member that serves their network. The other
   one starts them at a failover, which can take a few minutes, and has its own
@@ -370,6 +513,44 @@ Everything else follows the work:
   has the internet line.
 - **Bridges** of several ports use the spanning tree protocol, because both
   members join the same networks. The switches must let it pass.
+
+## Wi-Fi accounts (RADIUS)
+
+Access points and switches can ask the firewall who may join. Each person then
+has a name and password of their own instead of one that everybody knows, and an
+account can end without a change for the others. It is off until you turn it on.
+
+```
+fw# set radius enabled from inside
+fw# set radius-client ap-hall address 192.168.1.10 secret kd83-hhf2-9sla-0dke
+fw# set network-account anna user anna vlan 20 password "blue horse 17"
+fw# set network-account visitor vlan 30 password welcome-2027 expires 2027-01-15T00:00:00Z
+fw# set device printer mac 00:11:22:33:44:55 admit vlan 40
+fw# commit
+fw> show radius
+```
+
+- **Wi-Fi accounts** in the web interface suggests a password and a secret. Write
+  them down, as they are not shown again after saving.
+- On the access point, choose WPA2 or WPA3 Enterprise (802.1X on a switch), with
+  the address of the firewall on that network, port 1812, port 1813 for
+  accounting, and the secret.
+- Devices join with PEAP (MSCHAPv2) or TTLS. They must trust the certificate of the
+  firewall, which `show vpn-certificate` prints, and may ask for its domain,
+  `radius.ngfw.internal`. A device that does not check it can be tricked into
+  giving its password to a false access point.
+- Policies for a user apply to devices that joined with an account of that user,
+  on networks that the firewall itself routes.
+- `admit` lets a printer or camera in by its hardware address, when the access
+  point or switch asks for that. Others can fake such an address, so give those
+  devices a VLAN of their own.
+- Access points are told to ask again every hour. A device that is already
+  connected can stay up to an hour after its account ends, or longer when the
+  access point ignores this. Its user loses the policies at once.
+- The configuration contains the network passwords, because this way of signing
+  in needs them. They are not the passwords of the firewall users.
+- In a cluster both members answer. After a failover the policies know a device
+  again when its access point next asks.
 
 ## SSH bastion
 
@@ -456,7 +637,9 @@ can use them.
 | API specification, the source of the server, client and command line syntax | `api/openapi.yaml` |
 | Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
+| RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
+| Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | App catalogue | `internal/catalog`, `test/apps` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
@@ -485,6 +668,34 @@ a mistake is set aside and the last good configuration stays in force. Passwords
 in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
 
 ## VPN
+
+### Phones and laptops
+
+**Add phone** on the VPN page shows a QR code for the WireGuard app, and so does
+the command line. The device can connect at once, without a commit. A draft that
+somebody works on stays as it is.
+
+```
+fw> phone anna-phone user anna
+fw> phone visitor days 3 reach internet
+```
+
+- The first phone makes what is missing: the tunnel `phones` with a zone of the
+  same name, and a copy of each policy for your own devices, so a phone may do
+  the same as at home, with the same inspection. Policies for certain addresses
+  are not copied. The copies are ordinary policies: later changes of the
+  originals do not reach them. The web interface and SSH of the firewall stay
+  closed to phones until you give the zone access.
+- A guest gets an end, and with `reach internet` a tunnel of its own,
+  `vpn-guests`, that leads only to the internet. To let a guest stay longer,
+  change `expires` of the device.
+- Phones connect to the first dynamic DNS name, or else to the public address of
+  the firewall. If your provider shares one address between customers they cannot
+  reach it. Use Tailscale then.
+- The settings with the private key are shown only once and not kept. For a lost
+  phone, delete the device and commit.
+
+### Tunnels
 
 A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
@@ -635,6 +846,10 @@ fw# set interface apps type bridge mode static address 192.168.50.1/24
 fw# set zone apps interface apps
 fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
 ```
+
+With an IPv6 network on the bridge, a container has IPv6 too. `host-part ::10` fixes
+the end of its address. An address object of the type `interface` with the same
+`host-part` stands for it in policies, also after the provider changed the prefix.
 
 ### App catalogue
 
@@ -821,7 +1036,7 @@ nobody keeps.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before adding a feature.
 
 Needs Go, Node.js 22 and, for the traffic tests, root on Linux with nftables,
-dnsmasq, unbound, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
+dnsmasq, unbound, tayga, wireguard-tools, strongSwan, igmpproxy, tcpdump, openssl, systemd-networkd, iperf3, conntrack, snmpd, snmpget, nfdump,
 dhclient, dig, ping, pppd, pppoe-server, ssh, sshd and sshpass.
 
 ```

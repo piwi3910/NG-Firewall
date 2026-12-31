@@ -510,6 +510,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/evpn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Networks shared with other sites over EVPN */
+        get: operations["getEvpnStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/sdwan": {
         parameters: {
             query?: never;
@@ -1114,6 +1131,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vpn/phones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether phones can connect from outside, and at which address */
+        get: operations["getPhoneVpn"];
+        put?: never;
+        /**
+         * Let a phone or laptop connect, at once
+         * @description Makes what is still missing (a WireGuard tunnel, its zone and its policies), adds the device and
+         *     commits only that. Other edits stay in the draft. The answer is the only copy of the settings,
+         *     which hold the private key. The WireGuard app reads them from a QR code of the text.
+         */
+        post: operations["addPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/radius": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The RADIUS server, who joined through it and what it answered */
+        get: operations["getRadiusStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vpn/ca": {
         parameters: {
             query?: never;
@@ -1121,7 +1178,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Certificate that IPsec clients must trust */
+        /** Certificate that IPsec clients and devices on networks with the RADIUS server must trust */
         get: operations["getVpnCa"];
         put?: never;
         post?: never;
@@ -1653,6 +1710,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guest devices that are signed in */
+        get: operations["getGuests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/guests/devices/{mac}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign a guest device out
+         * @description Its connections end too. It can sign in again.
+         */
+        delete: operations["endGuest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/guests/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vouchers for guests, the newest first
+         * @description For those who may change the configuration. Vouchers stay in the list for a week after their end.
+         */
+        get: operations["getVouchers"];
+        put?: never;
+        /**
+         * Make vouchers for guests
+         * @description They work at once, without a commit.
+         */
+        post: operations["createVouchers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/guests/vouchers/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a voucher
+         * @description Devices that used it are signed out.
+         */
+        delete: operations["deleteVoucher"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ips/update": {
         parameters: {
             query?: never;
@@ -2150,8 +2288,41 @@ export interface components {
             /** @description Why a BGP session ended last */
             error?: string;
         };
+        EvpnStatus: {
+            networks: components["schemas"]["EvpnNetwork"][];
+            /** @description The first 1000 devices on the stretched networks */
+            devices: components["schemas"]["EvpnDevice"][];
+            totalDevices: number;
+        };
+        EvpnNetwork: {
+            /** @description Network number */
+            id: number;
+            interface: string;
+            /**
+             * @description Bridged stretches one network over the sites, routed connects the networks of a VRF
+             * @enum {string}
+             */
+            type: "bridged" | "routed";
+            /** @description Bridge that a bridged network belongs to */
+            bridge?: string;
+            /** @description Empty for the main routing table */
+            vrf?: string;
+            /** @description BGP announces this network */
+            up: boolean;
+            /** @description Addresses of the sites that have this network too */
+            farEnds: string[];
+        };
+        EvpnDevice: {
+            /** @description Network number */
+            id: number;
+            mac: string;
+            addresses: string[];
+            /** @description Site where the device is. Empty for a device here */
+            farEnd?: string;
+        };
         Lease: {
             address: string;
+            /** @description Empty for an IPv6 address */
             mac: string;
             hostname?: string;
             /** Format: date-time */
@@ -2195,6 +2366,47 @@ export interface components {
             category: string;
             /** @description From the running configuration */
             own?: boolean;
+        };
+        RadiusStatus: {
+            enabled: boolean;
+            /** @description The service answers */
+            running: boolean;
+            /** @description Name in the certificate. Devices ask for it */
+            server?: string;
+            /** @description Devices that joined and whose access point or switch did not say that they left */
+            connected: components["schemas"]["RadiusSession"][];
+            /** @description The last answers, newest first */
+            recent: components["schemas"]["RadiusAnswer"][];
+        };
+        RadiusSession: {
+            mac: string;
+            /** @description Empty for a device that joined by its hardware address */
+            account?: string;
+            user?: string;
+            /** @description The access point or switch */
+            client: string;
+            vlan?: number;
+            addresses: string[];
+            /** Format: date-time */
+            since: string;
+            /**
+             * Format: date-time
+             * @description When it last signed in or was reported
+             */
+            seen: string;
+        };
+        RadiusAnswer: {
+            /** Format: date-time */
+            time: string;
+            accepted: boolean;
+            /** @description The access point or switch */
+            client: string;
+            mac?: string;
+            /** @description Name that was given. Empty for a device that asked by its hardware address */
+            account?: string;
+            vlan?: number;
+            /** @description Why it was refused */
+            reason?: string;
         };
         BastionStatus: {
             enabled: boolean;
@@ -2779,6 +2991,33 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description User the client belongs to */
             user?: string;
+            /** @description Last moment the client may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
+        };
+        PhoneVpn: {
+            /** @description The tunnel for phones exists */
+            ready: boolean;
+            /** @description Internet name or address that phones connect to. Empty means that none was found */
+            address?: string;
+            /** @description Phones may do what devices in this zone may */
+            zone?: string;
+            /** @description What can keep phones from connecting */
+            warnings: string[];
+        };
+        PhoneRequest: {
+            name: components["schemas"]["Name"];
+            /** @description User the device belongs to */
+            user?: string;
+            /** @description For a guest: last moment the device may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
+            /**
+             * @description Home lets the device do what devices at home may do. Internet lets it use only the internet connection
+             * @default home
+             * @enum {string}
+             */
+            reach: "home" | "internet";
+            /** @description Internet name or address of this firewall. Empty means the one it finds itself */
+            address?: string;
         };
         VpnClient: {
             name: string;
@@ -2903,6 +3142,7 @@ export interface components {
             ups?: components["schemas"]["Ups"];
             /** @description Names on the internet that follow the address of this firewall */
             dynamicDns?: components["schemas"]["DynamicDns"][];
+            nat64?: components["schemas"]["Nat64"];
             mdns?: components["schemas"]["Mdns"];
             igmpProxy?: components["schemas"]["IgmpProxy"];
             /** @description Where to send a message when something needs attention */
@@ -2910,6 +3150,7 @@ export interface components {
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
+            guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
@@ -2935,6 +3176,11 @@ export interface components {
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
+            radius?: components["schemas"]["Radius"];
+            /** @description Access points and switches that ask the RADIUS server who may join */
+            radiusClients?: components["schemas"]["RadiusClient"][];
+            /** @description Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server */
+            networkAccounts?: components["schemas"]["NetworkAccount"][];
             central?: components["schemas"]["Central"];
             cluster?: components["schemas"]["Cluster"];
         };
@@ -3217,6 +3463,50 @@ export interface components {
             /** @description How long recordings are kept. Empty means 90 */
             recordingDays?: number;
         };
+        /**
+         * @description A server that access points and switches ask who may join the network. People join with
+         *     their own name and password instead of one that everybody knows, and get their own VLAN
+         */
+        Radius: {
+            /** @description Run the RADIUS server */
+            enabled?: boolean;
+            /** @description Zones with the access points and switches. No policy is needed */
+            from?: string[];
+        };
+        RadiusClient: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description IP address of the access point or switch, or a network with several, such as 192.168.1.0/28
+             * @default
+             */
+            address: string;
+            /**
+             * Format: password
+             * @description Shared secret of 16 to 64 characters. Enter the same one there
+             */
+            secret?: string;
+        };
+        NetworkAccount: {
+            /** @description Name to join with. Letters, digits, dot, dash, underscore and @ */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Refuse this account without deleting it */
+            disabled?: boolean;
+            /** @description Last moment this account may join, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
+            /** @description User this account belongs to. Policies for that user then apply to its devices. A disabled user cannot join */
+            user?: string;
+            /**
+             * Format: password
+             * @description Password for the network
+             */
+            password?: string;
+            /** @description VLAN for the devices of this account. Empty means what the access point or switch uses */
+            vlan?: number;
+        };
         SshServer: {
             name: components["schemas"]["Name"];
             /** @description Free text. Users see it when they choose a server */
@@ -3279,6 +3569,10 @@ export interface components {
             macs?: string[];
             /** @description IP addresses, for devices behind another router */
             addresses?: string[];
+            /** @description Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked */
+            admit?: boolean;
+            /** @description VLAN for this device when it joins that way. Empty means what the access point or switch uses */
+            vlan?: number;
         };
         /** @description How users sign in */
         SignIn: {
@@ -3450,11 +3744,11 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these five encrypts. The others are VPN tunnels
+             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
             /** @description Interface that carries this VLAN or PPPoE connection */
             parent?: string;
             /** @description VLAN number */
@@ -3469,7 +3763,7 @@ export interface components {
              */
             password?: string;
             /**
-             * @description How the interface gets its address. Use none for bridge members, PPPoE and mobile
+             * @description How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
              * @default static
              * @enum {string}
              */
@@ -3480,6 +3774,7 @@ export interface components {
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
             lldp?: boolean;
             tunnel?: components["schemas"]["Tunnel"];
+            providerRule?: components["schemas"]["ProviderRule"];
             /** @description Largest packet size */
             mtu?: number;
             /**
@@ -3488,7 +3783,7 @@ export interface components {
              * @enum {string}
              */
             bondMode: "lacp" | "active-backup";
-            /** @description Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For PPPoE and DHCP */
+            /** @description Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection */
             requestPrefix?: number;
             /** @description Take an IPv6 network from the prefix that this interface got, and announce it to the devices here */
             prefixFrom?: string;
@@ -3501,10 +3796,16 @@ export interface components {
             tailscale?: components["schemas"]["TailscaleSettings"];
             cloudflared?: components["schemas"]["CloudflaredSettings"];
         };
-        /** @description Far end and numbers of a gre, ipip, vxlan, geneve or l2tp interface */
+        /** @description Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface */
         Tunnel: {
-            /** @description Address of the far end */
+            /** @description Address of the far end. For dslite, map-e and 6rd the name or address of the provider's gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule). A vxlan interface with evpn has none */
             remote?: string;
+            /** @description For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn */
+            evpn?: boolean;
+            /** @description Address objects with the far ends. With evpn, only these can send into the tunnel. Empty means the BGP neighbors with evpn */
+            farEnds?: string[];
+            /** @description Label that says which routes belong to this network with evpn, such as 65001:100. Empty makes one from the network number, which fits other sites that do the same */
+            routeTarget?: string;
             /** @description Address of this firewall to use. Empty follows the route to the far end */
             local?: string;
             /** @description Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp */
@@ -3519,6 +3820,19 @@ export interface components {
             port?: number;
             /** @description Hops a tunnel packet may take. 64 unless set */
             ttl?: number;
+        };
+        /** @description Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together */
+        ProviderRule: {
+            /** @description IPv6 network of the rule, such as 2001:db8::/32 */
+            ipv6Prefix?: string;
+            /** @description IPv4 network of the rule. For 6rd the part that all customers have in common, or empty */
+            ipv4Prefix?: string;
+            /** @description Length of the embedded address bits. For map-e and map-t */
+            eaLength?: number;
+            /** @description Offset of the port numbers. 6 unless the provider says otherwise */
+            psidOffset?: number;
+            /** @description Build the IPv6 address as in the draft of the standard, which some providers in Japan use */
+            draftAddress?: boolean;
         };
         /** @description Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface */
         CloudflaredSettings: {
@@ -3620,6 +3934,8 @@ export interface components {
             serverName?: string;
             /** @description Network that users get an address from, such as 10.9.0.0/24 */
             addressPool?: string;
+            /** @description IPv6 network that users get a second address from, a /64 such as fd00:9::/64 */
+            addressPoolIpv6?: string;
             /** @description DNS servers for users. Empty means they keep their own */
             clientDns?: string[];
             /** @description Who can connect. The name is the user name in the VPN client */
@@ -3661,15 +3977,20 @@ export interface components {
             description?: string;
             /**
              * @description static lists addresses, group joins other objects, dns follows host names, feed downloads
-             *     a list, dynamic is filled through the API while the firewall runs
+             *     a list, dynamic is filled through the API while the firewall runs, interface follows the
+             *     networks of interfaces, also when the provider changes the IPv6 prefix
              * @default static
              * @enum {string}
              */
-            type: "static" | "group" | "dns" | "feed" | "dynamic";
+            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface";
             /** @description Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names */
             values?: string[];
             /** @description Objects joined by a group */
             members?: string[];
+            /** @description Interfaces whose IPv4 and IPv6 networks an interface object holds */
+            interfaces?: string[];
+            /** @description For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes */
+            hostPart?: string;
             /** @description Address of a feed. One host, network or range per line */
             url?: string;
             /**
@@ -3752,8 +4073,14 @@ export interface components {
             to: string;
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
-            /** @description IPv4 address to use. Empty means the address of the outgoing port */
+            /** @description IPv4 or IPv6 address to use. Empty means the address of the outgoing port */
             address?: string;
+            /** @description Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line */
+            ipv6?: boolean;
+            /** @description Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it */
+            insidePrefix?: string;
+            /** @description Network of the same size that others see instead of the inside prefix */
+            outsidePrefix?: string;
         };
         DestinationNat: {
             name: components["schemas"]["Name"];
@@ -3766,7 +4093,7 @@ export interface components {
              * @default
              */
             from: string;
-            /** @description IPv4 address the traffic is sent to. Empty means any address of the firewall */
+            /** @description Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall */
             address?: string;
             /**
              * @description Protocol
@@ -3780,7 +4107,7 @@ export interface components {
              */
             port: string;
             /**
-             * @description Inside IPv4 address to forward to
+             * @description Inside IPv4 or IPv6 address to forward to
              * @default
              */
             target: string;
@@ -3790,7 +4117,7 @@ export interface components {
         Route: {
             /** @description Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object */
             destination: string;
-            /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre and ipip tunnels */
+            /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels */
             interface?: string;
             /**
              * @description Next router
@@ -3940,6 +4267,8 @@ export interface components {
             enabled: boolean;
             /** @description False means connections pass without acceleration */
             running: boolean;
+            /** @description The other member of the cluster has the lines and accelerates */
+            reserve?: boolean;
             sites: components["schemas"]["AccelerationSite"][];
             /** @description Accelerated now */
             connections: number;
@@ -4091,6 +4420,8 @@ export interface components {
             routeReflectorClient?: boolean;
             /** @description Announce a default route to this neighbor */
             defaultRoute?: boolean;
+            /** @description Also exchange EVPN routes. These connect the vxlan interfaces that have evpn. The accept and announce lists do not apply to them */
+            evpn?: boolean;
             /** @description Address objects. Only networks inside them are accepted. Empty accepts all */
             accept?: string[];
             /** @description Address objects. Only networks inside them are announced. Empty announces all */
@@ -4292,18 +4623,24 @@ export interface components {
             /** @description Port to serve */
             interface: string;
             /**
-             * @description First address to hand out
+             * @description First IPv4 address to hand out. Empty on an interface without IPv4
              * @default
              */
             start: string;
             /**
-             * @description Last address to hand out
+             * @description Last IPv4 address to hand out
              * @default
              */
             end: string;
+            /**
+             * @description How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6
+             * @default automatic
+             * @enum {string}
+             */
+            ipv6: "automatic" | "assigned" | "both";
             /** @description How long a device keeps its address */
             leaseMinutes?: number;
-            /** @description DNS servers to hand out. Empty means this firewall */
+            /** @description IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall */
             dnsServers?: string[];
             /** @description Devices that always get the same address */
             reservations?: components["schemas"]["Reservation"][];
@@ -4324,7 +4661,7 @@ export interface components {
         DhcpRelay: {
             /** @description Interface with the devices */
             interface: string;
-            /** @description IPv4 addresses of the DHCP servers */
+            /** @description Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server */
             servers?: string[];
         };
         Reservation: {
@@ -4340,6 +4677,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both */
+            hostPart?: string;
         };
         /** @description DNS service of the firewall */
         Dns: {
@@ -4551,8 +4890,28 @@ export interface components {
             password?: string;
             /** @description Also publish the IPv6 address */
             ipv6?: boolean;
+            /** @description Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address */
+            hostPart?: string;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        /**
+         * @description Lets devices without an IPv4 address reach the IPv4 internet (NAT64 and DNS64). Policies
+         *     decide about this traffic as if it went straight to the zone
+         */
+        Nat64: {
+            /** @description Translate */
+            enabled?: boolean;
+            /** @description Zone of the IPv4 internet connection */
+            zone?: string;
+            /** @description IPv6 network of length 96 that stands for all IPv4 addresses. Empty means 64:ff9b::/96 */
+            prefix?: string;
+            /**
+             * @description Interfaces whose devices need no IPv4 address. The DNS service of the firewall gives them
+             *     IPv6 addresses for names that have only IPv4, and its DHCP server tells phones and
+             *     computers that support it to leave out IPv4. Other devices still get an IPv4 address
+             */
+            ipv6OnlyNetworks?: string[];
         };
         /** @description Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast */
         Mdns: {
@@ -4565,6 +4924,8 @@ export interface components {
             upstream?: string;
             /** @description Interfaces with television receivers */
             downstream?: string[];
+            /** @description Also pass on IPv6 multicast (MLD) */
+            ipv6?: boolean;
         };
         AlertTarget: {
             name: components["schemas"]["Name"];
@@ -4706,6 +5067,106 @@ export interface components {
             /** @description Free text */
             description?: string;
         };
+        /**
+         * @description A page where devices in some zones sign in before they get further than the firewall, such as
+         *     guests on Wi-Fi. After that, policies decide as usual
+         */
+        GuestAccess: {
+            /** @description Let devices in these zones through only after they signed in */
+            enabled?: boolean;
+            /** @description Zones with guests. Devices must be connected directly, not through another router */
+            zones?: string[];
+            /**
+             * @description How guests get in. Any of these is enough. Terms lets in everyone who presses a button,
+             *     voucher asks for a code, user asks for the name and password of a user
+             */
+            methods?: ("terms" | "voucher" | "user")[];
+            /** @description Users and groups that may sign in with the method user */
+            users?: string[];
+            /** @description How long a device stays signed in. Empty means 24. A voucher has its own time */
+            hours?: number;
+            /** @description Name of the network at the top of the page. Empty means Guest Wi-Fi */
+            title?: string;
+            /** @description A few words below the title */
+            welcome?: string;
+            /** @description Terms that guests accept when they connect. Each entry is a paragraph */
+            terms?: string[];
+            /** @description Web address that is offered after signing in, such as https://example.com */
+            destination?: string;
+            /**
+             * @description Certificate for the page, which then has the first name in it as its address. Needed for the
+             *     method user. Devices also find the page faster
+             */
+            certificate?: string;
+            /** @description Address objects that devices may reach before they signed in. A policy must allow it too */
+            allow?: string[];
+            /** @description Devices that never have to sign in, such as a printer */
+            devices?: string[];
+        };
+        GuestStatus: {
+            enabled: boolean;
+            /** @description Web address of the page. Missing when each network has its own */
+            address?: string;
+            /** @description What keeps guests from signing in */
+            error?: string;
+            /** @description Devices that are signed in, the latest first */
+            devices: components["schemas"]["GuestDevice"][];
+        };
+        GuestDevice: {
+            /** @description Hardware address */
+            mac: string;
+            addresses: string[];
+            hostname?: string;
+            /** @enum {string} */
+            method: "terms" | "voucher" | "user";
+            /** @description Who signed in */
+            user?: string;
+            /** @description The voucher that was used, by its last part only */
+            voucher?: string;
+            /** @description Description of the voucher */
+            description?: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        Voucher: {
+            code: string;
+            description?: string;
+            /** @description Time from the first use */
+            hours: number;
+            /** @description Devices that may use it */
+            devices: number;
+            /** @description Devices that used it */
+            used: number;
+            /** @enum {string} */
+            state: "unused" | "used" | "over";
+            /** Format: date-time */
+            created: string;
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description Last moment for the first use
+             */
+            useBefore: string;
+            /**
+             * Format: date-time
+             * @description End of its time. Missing before the first use
+             */
+            until?: string;
+        };
+        VoucherRequest: {
+            /** @description How many. Empty means 1 */
+            count?: number;
+            /** @description Time from the first use. Empty means 24 */
+            hours?: number;
+            /** @description Devices that may use each. Empty means 1 */
+            devices?: number;
+            /** @description Days until an unused one ends. Empty means 365 */
+            useWithinDays?: number;
+            /** @description What they are for, such as a room or an event */
+            description?: string;
+        };
         /** @description DNS filtering for the zones with dns access. The screens of the filter change the same settings */
         DnsFilter: {
             /** @description Filter names. While the filter is down, the firewall answers without it */
@@ -4842,6 +5303,8 @@ export interface components {
              * @default
              */
             address: string;
+            /** @description End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice */
+            hostPart?: string;
             /** @description Settings for the program */
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data */
@@ -5934,6 +6397,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getEvpnStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Networks with their far ends and devices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvpnStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getSdwanStatus: {
         parameters: {
             query?: never;
@@ -6663,6 +7147,73 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getPhoneVpn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the first phone would get */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneVpn"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Settings for the device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnClient"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRadiusStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the RADIUS server */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiusStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getVpnCa: {
         parameters: {
             query?: never;
@@ -7356,6 +7907,115 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mac: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vouchers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createVouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherRequest"];
+            };
+        };
+        responses: {
+            /** @description The new vouchers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

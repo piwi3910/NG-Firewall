@@ -85,6 +85,9 @@ func (c *CLI) showAcceleration(ctx context.Context) error {
 	case !s.Enabled:
 		fmt.Fprintln(c.Out, "Off. Turn it on with: set sdwan acceleration enabled")
 		return nil
+	case s.Reserve != nil && *s.Reserve:
+		fmt.Fprintln(c.Out, "In reserve. The other member of the cluster accelerates connections")
+		return nil
 	case !s.Running:
 		fmt.Fprintln(c.Out, "PROBLEM: not running. Connections pass without it")
 	default:

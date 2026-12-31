@@ -277,6 +277,17 @@ func (m *Manager) Wake() { m.poke() }
 // there is none from an authority.
 func (m *Manager) Web() *tls.Certificate { return m.web.Load() }
 
+// Issued returns the certificate with this name, or nil while there is none from
+// an authority.
+func (m *Manager) Issued(name string) *tls.Certificate {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if i := m.items[name]; i != nil && !i.standIn() {
+		return i.pair
+	}
+	return nil
+}
+
 // Renew requests a certificate again now.
 func (m *Manager) Renew(name string) error {
 	m.mu.Lock()

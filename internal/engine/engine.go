@@ -219,6 +219,7 @@ func (e *Engine) render(c model.Config) render.Rendered {
 	contents, here := e.resolve(c), e.place(c)
 	r := render.Render(e.routed(here), contents)
 	e.addVPNCertificate(here, &r)
+	e.addRadiusCertificate(here, &r)
 	if model.Clustered(c) {
 		r.Files[render.ClusterFile] = render.ClusterPlanFile(e.routed(c), contents)
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +22,9 @@ import (
 type Manager struct {
 	// Down tells whether a monitor is down.
 	Down func(monitor string) bool
+	// Active tells whether this member of a cluster does the work of an
+	// interface. The modem of the other one stays offline.
+	Active func(iface string) bool
 
 	publish func(kind, name, text string)
 
@@ -32,7 +36,7 @@ type Manager struct {
 
 // New returns a manager that is idle until Follow gets a mobile interface.
 func New(down func(monitor string) bool) *Manager {
-	return &Manager{Down: down, publish: events.Publish, lines: map[string]*line{}}
+	return &Manager{Down: down, Active: func(string) bool { return true }, publish: events.Publish, lines: map[string]*line{}}
 }
 
 type line struct {
@@ -47,6 +51,7 @@ type line struct {
 	bus     *dbus.Conn
 	path    dbus.ObjectPath
 	up      bool   // the interface has the address of a data connection
+	bearer  bearer // while up
 	taken   bool   // all internet traffic goes here
 	refused string // PIN that the card did not accept
 
@@ -86,7 +91,7 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 	}
 	keep := map[string]bool{}
 	for _, i := range c.Interfaces {
-		if i.Type != api.InterfaceTypeMobile {
+		if i.Type != api.InterfaceTypeMobile || !m.Active(i.Name) {
 			continue
 		}
 		keep[i.Name] = true
@@ -120,7 +125,11 @@ func (m *Manager) Status() []api.MobileStatus {
 	defer m.mu.Unlock()
 	out := []api.MobileStatus{}
 	for _, n := range m.names {
-		out = append(out, m.lines[n].status)
+		if l := m.lines[n]; l != nil {
+			out = append(out, l.status)
+		} else {
+			out = append(out, api.MobileStatus{Name: n, State: "in reserve"})
+		}
 	}
 	return out
 }
@@ -176,6 +185,8 @@ func (l *line) end() {
 
 // hangUp ends the data connection.
 func (l *line) hangUp(ctx context.Context) {
+	ctx, cancel := whole(ctx)
+	defer cancel()
 	if l.up && l.bus != nil && l.path != "" {
 		if err := disconnect(ctx, l.bus, l.path); err != nil {
 			slog.Warn("the modem does not disconnect", "interface", l.i.Name, "error", err)
@@ -187,7 +198,7 @@ func (l *line) hangUp(ctx context.Context) {
 // drop stops using the interface.
 func (l *line) drop(ctx context.Context) {
 	if l.taken {
-		_ = take(ctx, l.i.Name, false)
+		_ = take(ctx, l.i.Name, l.bearer, false)
 	}
 	if l.up {
 		tearDown(ctx, l.i.Name)
@@ -263,13 +274,13 @@ func (l *line) bySdwan() bool {
 func (l *line) steer(ctx context.Context) {
 	if l.bySdwan() {
 		if l.taken {
-			_ = take(ctx, l.i.Name, false)
+			_ = take(ctx, l.i.Name, l.bearer, false)
 		}
 		l.taken, l.news = false, false
 		return
 	}
 	if l.up && !l.taken && since(l.needed, settle) {
-		if err := take(ctx, l.i.Name, true); err != nil {
+		if err := take(ctx, l.i.Name, l.bearer, true); err != nil {
 			slog.Error("the mobile connection cannot take over", "error", err)
 			return
 		}
@@ -281,7 +292,7 @@ func (l *line) steer(ctx context.Context) {
 		}
 	}
 	if l.taken && since(l.unneeded, comeback) {
-		_ = take(ctx, l.i.Name, false)
+		_ = take(ctx, l.i.Name, l.bearer, false)
 		l.taken = false
 		forget(ctx, []string{l.i.Name})
 		if l.news {
@@ -322,6 +333,9 @@ func (l *line) modem(ctx context.Context, s *api.MobileStatus) error {
 	quick, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	m, err := find(quick, l.bus, l.i.Name)
+	if ctx.Err() != nil {
+		return ctx.Err() // that says nothing about the modem, and end cleans up
+	}
 	if err != nil {
 		s.State = "no modem"
 		l.path = ""
@@ -358,6 +372,9 @@ func (l *line) modem(ctx context.Context, s *api.MobileStatus) error {
 	case st == stateConnected && l.up:
 		if wanted {
 			s.State = "connected"
+			if l.bearer.six.ask {
+				_ = listen(l.i.Name, l.bearer.six) // networkd resets it at some changes
+			}
 			l.m.mu.Lock()
 			s.Address = l.status.Address
 			l.m.mu.Unlock()
@@ -411,16 +428,16 @@ func (l *line) modem(ctx context.Context, s *api.MobileStatus) error {
 
 // use puts the address of the data connection on the interface.
 func (l *line) use(ctx context.Context, b bearer, s *api.MobileStatus) error {
-	l.up = true // also when only a part works, for the cleaning up
+	l.up, l.bearer = true, b // also when only a part works, for the cleaning up
 	if err := setUp(ctx, l.i.Name, b, model.Int(l.i.Mtu)); err != nil {
 		l.hangUp(ctx)
 		return err
 	}
 	if !l.taken {
 		// An earlier run of this program can have left these routes.
-		_ = take(ctx, l.i.Name, false)
+		_ = take(ctx, l.i.Name, l.bearer, false)
 	}
 	l.retry = time.Time{}
-	s.State, s.Address = "connected", model.Ptr(b.address)
+	s.State, s.Address = "connected", model.Ptr(strings.Trim(b.address+", "+b.six.address, ", "))
 	return nil
 }

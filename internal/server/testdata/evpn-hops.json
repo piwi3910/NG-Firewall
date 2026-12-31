@@ -1,0 +1,13 @@
+{
+  "4000":{
+    "numNextHops":2,
+    "::ffff:a00:c02":{
+      "nexthopIp":"::ffff:a00:c02",
+      "routerMac":"7e:76:4c:e3:af:1c"
+    },
+    "10.0.12.2":{
+      "nexthopIp":"10.0.12.2",
+      "routerMac":"7e:76:4c:e3:af:1c"
+    }
+  }
+}

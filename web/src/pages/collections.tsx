@@ -1,12 +1,13 @@
 import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { Config } from "../api";
-import { client, take, useInterfaces } from "../api";
+import { client, take, useDraft, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Cell, Panel, Table, Tag, when } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { LiveRoutes } from "./live";
+import { type Part, Section } from "./system";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
   c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
@@ -32,11 +33,14 @@ export function Interfaces() {
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   const typeNames: Record<string, string> = {
     ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Mobile (4G or 5G)", bond: "Joined ports",
-    gre: "GRE tunnel", ipip: "IPIP tunnel", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
+    gre: "GRE tunnel", ipip: "IPIP tunnel", sit: "IPv6 over IPv4 (6in4)", "6rd": "IPv6 over IPv4 (6rd)", "map-e": "IPv4 over IPv6 (MAP-E)", "map-t": "IPv4 over IPv6 (MAP-T)", dslite: "IPv4 over IPv6 (DS-Lite)", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
     wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
   };
-  const tunnels = ["gre", "ipip", "vxlan", "geneve", "l2tp"];
-  const dialsUp = is("pppoe", "mobile");
+  const tunnels = ["gre", "ipip", "sit", "vxlan", "geneve", "l2tp"];
+  const carried = ["6rd", "dslite", "map-e", "map-t"];
+  // In a table the tunnel is a property, in the editor its settings are.
+  const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
+  const dialsUp = is("pppoe", "mobile", ...carried);
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
@@ -75,7 +79,7 @@ export function Interfaces() {
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
               {is("bridge", "bond")(i) && <Words of={i.members} any="no members" />}
-              {tunnels.includes(String(i.type)) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
+              {evpn(i) ? <> {String((i.tunnel as Item).id ?? "?")}, sites from BGP</> : (tunnels.includes(String(i.type)) || carried.includes(String(i.type))) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
             </>
           ),
         },
@@ -120,8 +124,8 @@ export function Interfaces() {
           none: "All together (LACP)",
           help: "LACP must also be set up on the switch",
         },
-        { key: "username", label: "User name", show: dialsUp, help: "Mobile connections rarely need one" },
-        { key: "password", label: "Password", type: "password", show: dialsUp },
+        { key: "username", label: "User name", show: is("pppoe", "mobile"), help: "Mobile connections rarely need one" },
+        { key: "password", label: "Password", type: "password", show: is("pppoe", "mobile") },
         { key: "mobile.apn", label: "Access point name (APN)", placeholder: "Automatic", show: is("mobile"), help: "Your mobile provider can tell, such as internet" },
         { key: "mobile.pin", label: "PIN of the SIM card", type: "password", show: is("mobile") },
         { key: "mobile.onDemand", label: "Connect only when the main connection is out", type: "check", show: is("mobile"), help: "Uses no data before. Taking over then takes about half a minute" },
@@ -135,14 +139,25 @@ export function Interfaces() {
           help: "A monitor that tests something on the internet over the main connection also notices trouble at the provider",
         },
         { key: "mobile.roaming", label: "Also connect abroad (roaming)", type: "check", show: is("mobile"), help: "This can be expensive" },
-        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: is(...tunnels), help: "Tunnels do not encrypt. Use a VPN across the internet" },
-        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.evpn", label: "Connect many sites, which BGP finds (EVPN)", type: "check", show: is("vxlan"), help: "In a bridge, this stretches the network to all sites. In a VRF, it routes between the sites. Needs a BGP neighbor with EVPN" },
+        { key: "tunnel.remote", label: "Far end at the provider", placeholder: "aftr.example.net", show: is("dslite", "map-e"), help: "Name or IPv6 address of the AFTR or border relay. The IPv6 connection must work first" },
+        { key: "tunnel.remote", label: "Far end at the provider (border relay)", placeholder: "192.0.2.1", show: is("6rd") },
+        { key: "tunnel.remote", label: "Network that stands for IPv4 (default mapping rule)", placeholder: "2001:db8:ffff::/64", show: is("map-t") },
+        { key: "providerRule.ipv6Prefix", label: "IPv6 network of the provider's rule", placeholder: "2001:db8::/32", show: is("6rd", "map-e", "map-t") },
+        { key: "providerRule.ipv4Prefix", label: "IPv4 network of the provider's rule", placeholder: "192.0.2.0/24", show: is("6rd", "map-e", "map-t"), help: "For 6rd the part that all customers have in common. It can be empty there" },
+        { key: "providerRule.eaLength", label: "Length of the embedded address bits", type: "number", placeholder: "16", show: is("map-e", "map-t") },
+        { key: "providerRule.psidOffset", label: "Offset of the port numbers", type: "number", placeholder: "6", show: is("map-e", "map-t") },
+        { key: "providerRule.draftAddress", label: "Address as in the draft of the standard", type: "check", show: is("map-e", "map-t"), help: "Some providers in Japan need this" },
+        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: "Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.farEnds", label: "Far ends that may send", type: "list", only: true, options: names("addresses"), show: evpn, help: "Empty means the BGP neighbors with EVPN. Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.routeTarget", label: "Route target", placeholder: "Automatic", show: evpn, help: "Only when other routers use a fixed one, such as 65001:100" },
         { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
         { key: "tunnel.peerId", label: "Tunnel number of the far end", type: "number", show: is("l2tp"), placeholder: "The same" },
         { key: "tunnel.sessionId", label: "Session number", type: "number", show: is("l2tp"), placeholder: "The tunnel number" },
         { key: "tunnel.peerSessionId", label: "Session number of the far end", type: "number", show: is("l2tp"), placeholder: "The tunnel number of the far end" },
         { key: "tunnel.port", label: "UDP port", type: "number", show: is("vxlan", "geneve", "l2tp"), placeholder: "Usual", help: "L2TP uses no UDP unless a port is set" },
-        { key: "tunnel.ttl", label: "Hops allowed on the way", type: "number", show: is("gre", "ipip", "vxlan", "geneve"), placeholder: "64" },
+        { key: "tunnel.ttl", label: "Hops allowed on the way", type: "number", show: is("gre", "ipip", "sit", "vxlan", "geneve"), placeholder: "64" },
         {
           key: "mode",
           label: "Address",
@@ -152,17 +167,17 @@ export function Interfaces() {
             { value: "dhcp", label: "Automatic (DHCP)" },
             { value: "none", label: "None" },
           ],
-          help: "PPPoE, mobile connections and bridge members need None",
+          help: "PPPoE, mobile connections, connections over the other protocol and bridge members need None",
         },
         { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
-        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp", help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
+        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp" || (i.mode === "static" && !i.prefixFrom), help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
         {
           key: "prefixFrom",
           label: "IPv6 network from",
           type: "choice",
           none: "None",
           show: (i) => i.type !== "pppoe" && i.mode === "static",
-          options: (c, item) => c.interfaces.filter((x) => x.requestPrefix && x.name !== item.name).map((x) => ({ value: x.name })),
+          options: (c, item) => c.interfaces.filter((x) => (x.requestPrefix || x.type === "6rd") && x.name !== item.name).map((x) => ({ value: x.name })),
           help: "Internet connection whose IPv6 prefix devices here use",
         },
         { key: "prefixId", label: "IPv6 network number", type: "number", placeholder: "Automatic", show: (i) => Boolean(i.prefixFrom) && i.mode === "static" },
@@ -349,7 +364,7 @@ export function Addresses() {
       name="addresses"
       noun="address object"
       title="Address objects"
-      about="Named addresses for policies, NAT and routes. DNS, feed and dynamic objects change while the firewall runs."
+      about="Named addresses for policies, NAT and routes. DNS, feed, interface and dynamic objects change while the firewall runs."
       empty="No address objects yet."
       fresh={() => ({ name: "", type: "static" })}
       columns={[
@@ -358,7 +373,7 @@ export function Addresses() {
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
+            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
         },
         {
           head: "Now",
@@ -386,12 +401,15 @@ export function Addresses() {
             { value: "group", label: "Group: other objects together" },
             { value: "dns", label: "DNS: follows host names" },
             { value: "feed", label: "Feed: a list from the web" },
+            { value: "interface", label: "Interface: its networks, also when the provider changes them" },
             { value: "dynamic", label: "Dynamic: filled through the API" },
           ],
         },
         { key: "values", label: "Addresses", type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
         { key: "values", label: "Host names", type: "list", placeholder: "example.com", show: is("dns") },
         { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
+        { key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), show: is("interface") },
+        { key: "hostPart", label: "Only the device with an IPv6 address that ends with", placeholder: "::10", show: is("interface"), help: "Empty means the whole IPv4 and IPv6 networks" },
         {
           key: "catalog",
           label: "Ready-made list",
@@ -430,6 +448,31 @@ export const Services = () => (
   />
 );
 
+const nat64: Part = {
+  key: "nat64",
+  title: "IPv4 internet for devices with only IPv6",
+  about: "Translates IPv6 into IPv4 (NAT64), so a network can do without IPv4 addresses. Policies treat this traffic as if it went straight to the zone.",
+  fields: [
+    { key: "enabled", label: "Translate", type: "check" },
+    { key: "zone", label: "Zone of the IPv4 internet connection", type: "choice", options: names("zones"), show: (i) => Boolean(i.enabled || i.zone) },
+    {
+      key: "ipv6OnlyNetworks",
+      label: "Networks that need no IPv4",
+      type: "list",
+      only: true,
+      options: names("interfaces"),
+      show: (i) => Boolean(i.enabled || i.zone),
+      help: "Devices here get an IPv6 address for every name (DNS64). Phones and computers that support it stop using IPv4. The others keep it",
+    },
+    { key: "prefix", label: "Network that stands for IPv4", placeholder: "64:ff9b::/96", show: (i) => Boolean(i.enabled || i.zone), help: "Only change this if the usual one is in use already" },
+  ],
+};
+
+function Nat64() {
+  const { data } = useDraft();
+  return data ? <Section part={nat64} config={data.config} look="plain" /> : null;
+}
+
 export const Nat = () => (
   <div className="space-y-10">
     <div>
@@ -437,7 +480,7 @@ export const Nat = () => (
         name="destinationNat"
         noun="port forward"
         title="Port forwarding"
-        about="Sends traffic for the firewall to a device inside. A policy must also allow it to the inside address."
+        about="Sends traffic for the firewall to a device inside. A policy must also allow it to the inside address. A device with a public IPv6 address needs only the policy."
         ordered
         empty="No port forwards yet."
         fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
@@ -454,7 +497,7 @@ export const Nat = () => (
           { key: "address", label: "Arrives at address", placeholder: "Any address of the firewall" },
           { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
           { key: "port", label: "Port", placeholder: "443 or 8000-8100" },
-          { key: "target", label: "Inside address", placeholder: "192.168.1.10" },
+          { key: "target", label: "Inside address", placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
           disabledField,
         ]}
@@ -465,7 +508,7 @@ export const Nat = () => (
         name="sourceNat"
         noun="rule"
         title="Source NAT"
-        about="Lets inside devices share the address of the firewall."
+        about="Lets inside devices share the address of the firewall. A rule is only about IPv4, unless you turn on IPv6 in it."
         ordered
         empty="No rules yet. Devices keep their own address when they leave."
         fresh={() => ({ name: "", to: "" })}
@@ -474,19 +517,23 @@ export const Nat = () => (
           { head: "From", cell: text("from", "any") },
           { head: "To", cell: text("to") },
           { head: "Sources", cell: (i) => <Words of={i.sources} any="any" /> },
-          { head: "New address", cell: text("address", "outgoing interface") },
+          { head: "New address", cell: (i) => (i.insidePrefix ? <span className="font-mono">{`${i.insidePrefix} becomes ${i.outsidePrefix ?? "?"}`}</span> : <>{text("address", "outgoing interface")(i)}{i.ipv6 ? " (IPv4 and IPv6)" : ""}</>) },
         ]}
         fields={[
           nameField,
           descriptionField,
           { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
           { key: "to", label: "To zone", type: "choice", options: names("zones") },
-          { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
-          { key: "address", label: "New address", placeholder: "Address of the outgoing interface" },
+          { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
+          { key: "address", label: "New address", placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix },
+          { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
+          { key: "insidePrefix", label: "Or translate a whole network", placeholder: "fd00:1::/56", help: "Every device keeps an address of its own" },
+          { key: "outsidePrefix", label: "Into this network", placeholder: "2001:db8:1::/56", show: (i) => Boolean(i.insidePrefix), help: "Of the same size" },
           disabledField,
         ]}
       />
     </div>
+    <Nat64 />
   </div>
 );
 
@@ -505,9 +552,9 @@ export const Routes = () => (
       { head: "Metric", cell: text("metric") },
     ]}
     fields={[
-      { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the internet" },
+      { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the IPv4 internet, and ::/0 to the IPv6 internet" },
       { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
-      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip"].includes(i.type ?? "")).map((i) => ({ value: i.name })) },
+      { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip", "sit"].includes(i.type ?? "")).map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
@@ -525,12 +572,12 @@ export function Dhcp() {
       noun="server"
       keyField="interface"
       title="DHCP"
-      about="Gives devices an address, the gateway and a DNS server."
+      about="Gives devices an address, the gateway and a DNS server. Interfaces with a part of the provider's IPv6 prefix announce it by themselves."
       empty="No DHCP servers yet."
       fresh={() => ({ interface: "", start: "", end: "" })}
       columns={[
         { head: "Interface", cell: text("interface") },
-        { head: "Range", cell: (i) => `${i.start} to ${i.end}` },
+        { head: "Range", cell: (i) => (i.start ? `${i.start} to ${i.end}` : <span className="text-soft">only IPv6</span>) },
         { head: "DNS servers", cell: (i) => <Words of={i.dnsServers} any="this firewall" /> },
         { head: "Reservations", cell: (i) => ((i.reservations as unknown[]) ?? []).length || "" },
       ]}
@@ -538,6 +585,17 @@ export function Dhcp() {
         { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
         { key: "start", label: "First address", placeholder: "192.168.1.100" },
         { key: "end", label: "Last address", placeholder: "192.168.1.249" },
+        {
+          key: "ipv6",
+          label: "IPv6 addresses",
+          type: "choice",
+          none: "Devices choose their own",
+          options: () => [
+            { value: "assigned", label: "Assigned by this server (DHCPv6)" },
+            { value: "both", label: "Both" },
+          ],
+          help: "Android devices cannot use assigned addresses, so choose Both if there are any",
+        },
         { key: "leaseMinutes", label: "Lease time (minutes)", type: "number", placeholder: "720" },
         { key: "dnsServers", label: "DNS servers", type: "list", help: "Empty means this firewall" },
         {
@@ -549,6 +607,7 @@ export function Dhcp() {
             { key: "name", label: "Name" },
             { key: "mac", label: "Hardware address" },
             { key: "address", label: "Address" },
+            { key: "hostPart", label: "End of IPv6 address" },
           ],
         },
         {
@@ -570,7 +629,7 @@ export function Dhcp() {
             <tr key={l.address}>
               <Cell>{l.address}</Cell>
               <Cell>{l.hostname}</Cell>
-              <Cell>{l.mac}</Cell>
+              <Cell>{l.mac || "—"}</Cell>
               <Cell>{when(l.expires)}</Cell>
             </tr>
           ))}
@@ -591,7 +650,7 @@ export function Dhcp() {
         ]}
         fields={[
           { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
-          { key: "servers", label: "DHCP servers", type: "list", placeholder: "192.168.1.10" },
+          { key: "servers", label: "DHCP servers", type: "list", placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
         ]}
       />
     </CollectionPage>

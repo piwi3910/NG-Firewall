@@ -30,7 +30,7 @@ func (e *Engine) addVPNCertificate(c model.Config, r *render.Rendered) {
 		if i.Type != api.InterfaceTypeIpsec || !model.ForUsers(i) {
 			continue
 		}
-		cert, key, err := vpn.ServerCertificate(e.dir, model.Str(model.Ipsec(i).ServerName))
+		cert, key, err := vpn.ServerCertificate(e.dir, "vpn-server.pem", model.Str(model.Ipsec(i).ServerName))
 		if err != nil {
 			slog.Error("the VPN has no certificate", "error", err)
 			continue
@@ -38,6 +38,26 @@ func (e *Engine) addVPNCertificate(c model.Config, r *render.Rendered) {
 		r.Files[render.IPsecCert] = render.File{Content: string(cert), Mode: 0o644}
 		r.Files[render.IPsecKey] = render.File{Content: string(key), Mode: 0o600}
 	}
+}
+
+// addRadiusCertificate adds the certificate that devices check before they send
+// a password. The authority comes with it, because some devices only offer to
+// trust one that they are shown.
+func (e *Engine) addRadiusCertificate(c model.Config, r *render.Rendered) {
+	if !model.RadiusOn(c) {
+		return
+	}
+	cert, key, err := vpn.ServerCertificate(e.dir, "radius-server.pem", model.RadiusServer)
+	var ca []byte
+	if err == nil {
+		ca, err = vpn.CA(e.dir)
+	}
+	if err != nil {
+		slog.Error("the RADIUS server has no certificate", "error", err)
+		return
+	}
+	r.Files[render.RadiusCert] = render.File{Content: string(cert) + string(ca), Mode: 0o600}
+	r.Files[render.RadiusKey] = render.File{Content: string(key), Mode: 0o600}
 }
 
 // VPNCertificate is what IPsec clients must trust.
@@ -86,7 +106,7 @@ func addIPsecClient(i *api.Interface, req api.VpnClientRequest) (api.VpnClient, 
 		return api.VpnClient{}, vpnError("There is already a client named %s", req.Name)
 	}
 	password := model.NewPassword()
-	clients = append(clients, api.IpsecClient{Name: req.Name, User: req.User, Password: &password})
+	clients = append(clients, api.IpsecClient{Name: req.Name, User: req.User, Expires: req.Expires, Password: &password})
 	i.Ipsec.Clients = &clients
 	return api.VpnClient{Name: req.Name, Server: i.Ipsec.ServerName, Username: &req.Name, Password: &password}, nil
 }
@@ -117,7 +137,7 @@ func addWireguardClient(c model.Config, i *api.Interface, req api.VpnClientReque
 		return api.VpnClient{}, vpnError("Give %s an address first, such as 10.8.0.1/24. Clients get theirs from the same network", i.Name)
 	}
 	private, shared := model.NewWireguardKey(), model.NewWireguardKey() // a shared key is any 32 random bytes
-	peers = append(peers, api.WireguardPeer{Name: req.Name, User: req.User, PublicKey: model.WireguardPublic(private), PresharedKey: &shared, Networks: &addrs})
+	peers = append(peers, api.WireguardPeer{Name: req.Name, User: req.User, Expires: req.Expires, PublicKey: model.WireguardPublic(private), PresharedKey: &shared, Networks: &addrs})
 	i.Wireguard.Peers = &peers
 
 	dns := model.List(w.ClientDns)

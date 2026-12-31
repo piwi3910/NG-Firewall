@@ -45,6 +45,7 @@ type Question struct {
 	Hardware            string // address of the network card of the sender, if known
 	Interface           string // empty follows the route to the source
 	App                 string // empty leaves out the policies that name apps
+	Waiting             bool   // the sender did not sign in as a guest
 }
 
 // services of the firewall itself, as in the access setting of a zone.
@@ -61,12 +62,16 @@ var ownServices = []struct {
 // same order as the rules in internal/render/nft.go.
 func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (Hop, error), q Question) (api.PolicyTestResult, error) {
 	res := api.PolicyTestResult{Steps: []string{}}
+	contents = render.WithNat64(c, contents)
 	step := func(format string, args ...any) { res.Steps = append(res.Steps, fmt.Sprintf(format, args...)) }
 	decide := func(action, format string, args ...any) (api.PolicyTestResult, error) {
 		res.Action, res.Reason = action, fmt.Sprintf(format, args...)
 		return res, nil
 	}
 	zoneOf := func(iface string) string {
+		if iface == model.Nat64Interface {
+			return render.Nat64Zone(c)
+		}
 		for _, z := range c.Zones {
 			if slices.Contains(z.Interfaces, iface) {
 				return z.Name
@@ -117,7 +122,7 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		return res, err
 	}
 	for _, r := range c.DestinationNat {
-		if model.Bool(r.Disabled) || r.From != from || string(r.Protocol) != q.Protocol || !dst.Is4() {
+		if model.Bool(r.Disabled) || r.From != from || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
 			continue
 		}
 		a, b, err := model.PortRange(r.Port)
@@ -140,6 +145,19 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 			return res, err
 		}
 		break
+	}
+
+	if !hop.Local && slices.Contains(model.GuestInterfaces(c), in) {
+		g, _ := model.Guests(c)
+		switch {
+		case !q.Waiting:
+			step("The sender signed in as a guest, or does not have to")
+		case len(model.List(g.Allow)) > 0 && within(g.Allow, dst):
+			step("The sender did not sign in as a guest, but everybody there may reach this address")
+		default:
+			step("The sender did not sign in as a guest")
+			return decide("deny", "Guests in zone %s sign in first. Policies are not asked before that", from)
+		}
 	}
 
 	catalog := apps.New(model.OwnApps(c))
@@ -219,6 +237,9 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		return decide("deny", "The access settings of zone %s do not include this service of the firewall", from)
 	}
 
+	if hop.Interface == model.Nat64Interface {
+		step("Is for an IPv4 address, so it is translated on the way")
+	}
 	to := zoneOf(hop.Interface)
 	if to == "" {
 		step("Leaves on %s, which is in no zone", hop.Interface)
@@ -243,15 +264,24 @@ func isUser(c model.Config, contents objects.Contents, p api.Policy, q Question)
 }
 
 func sourceNat(c model.Config, within func(*[]string, netip.Addr) bool, step func(string, ...any), from, to string, src netip.Addr) {
-	if !src.Is4() {
-		return
-	}
 	for _, r := range c.SourceNat {
 		if model.Bool(r.Disabled) || r.To != to || (model.Str(r.From) != "" && *r.From != from) || !within(r.Sources, src) {
 			continue
 		}
-		if a := model.Str(r.Address); a != "" {
+		inside, outside, prefix := model.PrefixNat(r)
+		a := model.Str(r.Address)
+		switch {
+		case prefix && !inside.Contains(src):
+			continue
+		case !prefix && a != "" && strings.Contains(a, ":") != src.Is6():
+			continue
+		case !prefix && a == "" && src.Is6() && !model.Bool(r.Ipv6):
+			continue
+		}
+		if a != "" {
 			step("Source NAT %s changes the sender to %s", r.Name, a)
+		} else if inside.IsValid() {
+			step("Source NAT %s changes the network of the sender to %s", r.Name, outside)
 		} else {
 			step("Source NAT %s changes the sender to the address of the outgoing interface", r.Name)
 		}

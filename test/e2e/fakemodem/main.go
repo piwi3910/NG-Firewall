@@ -32,7 +32,7 @@ type quality struct {
 }
 
 type fake struct {
-	iface, address, pin string
+	iface, address, six, gateway, pin string
 
 	mu        sync.Mutex
 	locked    bool
@@ -70,7 +70,8 @@ func (f *fake) GetAll(string) (props, *dbus.Error) {
 	defer f.mu.Unlock()
 	return props{"Interface": dbus.MakeVariant(f.iface), "Connected": dbus.MakeVariant(f.connected), "Properties": dbus.MakeVariant(f.settings),
 		"Ip4Config": dbus.MakeVariant(props{"method": dbus.MakeVariant(uint32(2)), "address": dbus.MakeVariant(f.address),
-			"prefix": dbus.MakeVariant(uint32(24)), "mtu": dbus.MakeVariant(uint32(1430))})}, nil
+			"prefix": dbus.MakeVariant(uint32(24)), "mtu": dbus.MakeVariant(uint32(1430))}),
+		"Ip6Config": dbus.MakeVariant(props{"method": dbus.MakeVariant(uint32(2)), "address": dbus.MakeVariant(f.six), "gateway": dbus.MakeVariant(f.gateway), "prefix": dbus.MakeVariant(uint32(64))})}, nil
 }
 
 func (f *fake) SendPin(pin string) *dbus.Error {
@@ -88,6 +89,9 @@ func (f *fake) SendPin(pin string) *dbus.Error {
 func (f *fake) Connect(s props) (dbus.ObjectPath, *dbus.Error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if s["ip-type"].Value() != uint32(4) {
+		return "/", dbus.NewError(mm+".Error.Core.Failed", []any{"IPv4 only"})
+	}
 	fmt.Println("connect", s["apn"].Value(), s["allow-roaming"].Value())
 	f.connected, f.settings = true, s
 	return data, nil
@@ -105,6 +109,8 @@ func main() {
 	f := &fake{locked: true, tries: 3}
 	flag.StringVar(&f.iface, "interface", "wwan0", "network interface of the modem")
 	flag.StringVar(&f.address, "address", "100.64.9.2", "address the network gives")
+	flag.StringVar(&f.six, "six", "fe80::9:2", "IPv6 address, which the network completes")
+	flag.StringVar(&f.gateway, "gateway", "fe80::9:1", "IPv6 gateway")
 	flag.StringVar(&f.pin, "pin", "1234", "PIN of the SIM card")
 	flag.Parse()
 	bus, err := dbus.ConnectSystemBus()

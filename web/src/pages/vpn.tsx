@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Download, ExternalLink, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { Download, ExternalLink, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { components } from "../schema";
 import { type Config, type Problem, base, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
-import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
+import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
+import { PhonePanel } from "./phones";
 
 type Schemas = components["schemas"];
 type Interface = Schemas["Interface"];
@@ -43,6 +44,7 @@ const tunnelFields: Field[] = [
   { key: "clientNetworks", label: "Networks that devices reach through the tunnel", type: "list", placeholder: "192.168.1.0/24", help: "Used for new devices. Empty sends all their traffic through the tunnel", show: is("wireguard") },
   { key: "serverName", label: "Internet name or address of this firewall", placeholder: "vpn.example.com", help: "People enter this as the server", show: is("users") },
   { key: "addressPool", label: "Network for users", placeholder: "10.9.0.0/24", help: "Each connection gets an address from it", show: is("users") },
+  { key: "addressPoolIpv6", label: "IPv6 network for users", placeholder: "fd00:9::/64", help: "Each connection gets an address from it too. Empty means only IPv4", show: is("users") },
   { key: "remoteAddress", label: "Internet name or address of the other firewall", placeholder: "branch.example.com", help: "Empty means the other firewall connects to this one", show: is("site") },
   { key: "remoteId", label: "Name the other firewall gives itself", help: "Optional when its address is an IP address", show: is("site") },
   { key: "localId", label: "Name this firewall gives itself", placeholder: "Its address", show: is("site") },
@@ -127,20 +129,6 @@ function store(c: Config, item: Item, before?: string) {
   if (!z) c.zones.push({ name: target, interfaces: [next.name], ...(kind === "cloudflared" ? { access: ["dns" as const] } : {}) });
   else if (!z.interfaces.includes(next.name)) z.interfaces.push(next.name);
 }
-
-const CopyButton = ({ text }: { text: string }) => {
-  const [done, setDone] = useState(false);
-  return (
-    <Button
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setDone(true);
-      }}
-    >
-      <Copy size={16} /> {done ? "Copied" : "Copy"}
-    </Button>
-  );
-};
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   <div>
@@ -255,12 +243,13 @@ export function Vpn() {
           <Notice tone="bad">{edit.error.message}</Notice>
         </div>
       )}
+      <PhonePanel />
       {tunnels.length === 0 && (
-        <Panel>
+        <Panel className="mt-6">
           <p className="px-5 py-12 text-center text-sm text-soft">No tunnels yet.</p>
         </Panel>
       )}
-      <div className="space-y-6">
+      <div className="mt-6 space-y-6">
         {tunnels.map((t) => {
           const kind = kindOf(t);
           const now = live.data?.find((s) => s.interface === t.name);

@@ -63,6 +63,8 @@ func FirstConfig(ports []string) model.Config {
 		case i == 0:
 			port.Mode = api.InterfaceModeDhcp
 			if len(ports) > 1 {
+				// Most providers with IPv6 give a /56 or let us have less.
+				port.RequestPrefix = model.Ptr(56)
 				outside.Interfaces = append(outside.Interfaces, p)
 			} else {
 				inside.Interfaces = append(inside.Interfaces, p)
@@ -70,6 +72,7 @@ func FirstConfig(ports []string) model.Config {
 		case i == 1:
 			port.Mode = api.InterfaceModeStatic
 			port.Addresses = &[]string{"192.168.1.1/24"}
+			port.PrefixFrom = model.Ptr(ports[0])
 			inside.Interfaces = append(inside.Interfaces, p)
 			c.Dhcp = []api.DhcpServer{{Interface: p, Start: "192.168.1.100", End: "192.168.1.249"}}
 		}
