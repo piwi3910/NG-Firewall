@@ -178,6 +178,15 @@ func (c *CLI) hardwareSensors(h api.Hardware) {
 			fmt.Fprintf(w, "%s\t%.2f %s\t-\n", r.Name, r.Value, map[api.HardwareReadingUnit]string{api.HardwareReadingUnitVolt: "V", api.HardwareReadingUnitWatt: "W"}[r.Unit])
 		}
 	})
+	if h.NoFans != nil {
+		fmt.Fprintln(c.Out, "\nNo fans: "+*h.NoFans)
+	}
+	if len(h.SensorChips) > 0 {
+		fmt.Fprintln(c.Out, "\nChips with sensors: "+strings.Join(h.SensorChips, ", "))
+	}
+	for _, d := range h.SensorDrivers {
+		fmt.Fprintf(c.Out, "Driver %s: %s\n", d.Name, or(d.Error, "loaded"))
+	}
 }
 
 func (c *CLI) hardwareDrives(h api.Hardware) {

@@ -273,7 +273,7 @@ function ProcessorView({ h, past }: { h: Hardware; past: Past }) {
 }
 
 function Sensors({ h, past }: { h: Hardware; past: Past }) {
-  const others = h.fans.length + h.readings.length > 0;
+  const others = h.fans.length + h.readings.length > 0 || (h.noFans && !h.machine.virtual);
   return (
     <div className="grid items-start gap-3 lg:grid-cols-12">
       <Part title="Temperatures" className={others ? "lg:col-span-7" : "lg:col-span-12"}>
@@ -316,6 +316,13 @@ function Sensors({ h, past }: { h: Hardware; past: Past }) {
               )),
             ]}
           </Table>
+          {h.noFans && (
+            <div className="space-y-1 p-4 text-sm text-soft">
+              <p>{h.noFans}</p>
+              {h.sensorChips.length > 0 && <p>Chips with sensors: {h.sensorChips.join(", ")}</p>}
+              {h.sensorDrivers.length > 0 && <p>Drivers tried: {h.sensorDrivers.map((d) => `${d.name} (${d.loaded ? "loaded" : d.error})`).join(", ")}</p>}
+            </div>
+          )}
         </Part>
       )}
     </div>
