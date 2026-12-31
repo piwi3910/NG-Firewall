@@ -49,6 +49,8 @@ nobody looks. Quarantine is off until you turn it on:
 - With `reason decoy`, a connection to a [decoy](decoy.md).
 - With `reason dns`, a tunnel or many random names that the
   [DNS filter](dns-filtering.md#suspicious-questions) finds.
+- With `reason country`, `volume` or `scan`, [unusual behaviour](unusual-behaviour.md) of
+  that kind. Watch its alerts for some weeks first.
 - You, with **Add device** on the page:
 
     ```

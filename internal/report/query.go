@@ -312,3 +312,31 @@ func (s *Store) Since() (time.Time, bool) {
 	}
 	return time.Unix(oldest, 0).UTC(), oldest != 0
 }
+
+// Each calls f for everything that was counted in a range, the oldest step
+// first. at is when the step began.
+func (s *Store) Each(span string, now time.Time, f func(at time.Time, k Key, c Count)) {
+	sp := spans[span]
+	t := tiers[sp.tier]
+	last := now.Unix() / t.step
+	for slot := last - sp.slots + 1; slot <= last; slot++ {
+		b, held := s.at(sp.tier, slot)
+		if b == nil {
+			continue
+		}
+		type entry struct {
+			k Key
+			c Count
+		}
+		all := make([]entry, 0, len(b.rows))
+		for n, c := range b.rows {
+			all = append(all, entry{b.key(n), *c})
+		}
+		if held {
+			s.mu.Unlock()
+		}
+		for _, e := range all {
+			f(time.Unix(slot*t.step, 0), e.k, e.c)
+		}
+	}
+}

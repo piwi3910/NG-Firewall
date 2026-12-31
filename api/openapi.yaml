@@ -2221,6 +2221,39 @@ paths:
       responses:
         '204': { description: Released }
         default: { $ref: '#/components/responses/Error' }
+  /status/behaviour:
+    get:
+      operationId: getBehaviour
+      tags: [status]
+      summary: Devices that behave in another way than usual, and what is usual
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BehaviourStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour/findings/{id}:
+    delete:
+      operationId: acceptBehaviour
+      tags: [status]
+      summary: Say that something unusual is normal for this device
+      description: From now on it counts as usual. A device that is in quarantine only for this is released.
+      parameters:
+        - { name: id, in: path, required: true, description: The id in the list, schema: { type: string } }
+      responses:
+        '204': { description: Remembered }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour/devices/{device}:
+    delete:
+      operationId: relearnBehaviour
+      tags: [status]
+      summary: Forget what is usual for a device and learn it anew
+      parameters:
+        - { name: device, in: path, required: true, description: The device in the list, schema: { type: string } }
+      responses:
+        '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
   /status/blocked:
     get:
       operationId: getBlocked
@@ -4466,6 +4499,7 @@ components:
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         quarantine: { $ref: '#/components/schemas/Quarantine' }
         decoy: { $ref: '#/components/schemas/Decoy' }
+        behaviour: { $ref: '#/components/schemas/Behaviour' }
         blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array
@@ -6767,7 +6801,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, time, mobile, threat, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -6777,7 +6811,7 @@ components:
         power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
         threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
         prevention found in what a device inside sends or could not stop from outside, or a connection
-        to a decoy, quarantine is a device that is cut off or released,
+        to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
         update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
         module is an optional feature that stops working, container is one of your containers that does,
         certificate is one that was received or could not be, signatures is a failed download for
@@ -7066,8 +7100,9 @@ components:
           description: |
             What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
             device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-            connection to a decoy, dns is a tunnel or random names that the DNS filter finds. Empty means attack
-          items: { type: string, enum: [attack, threat, decoy, dns] }
+            connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
+            volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy, dns, country, volume, scan] }
         severity:
           type: string
           enum: [critical, major, minor]
@@ -7096,6 +7131,71 @@ components:
           x-cli-name: address
           description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
           items: { type: string }
+    Behaviour:
+      type: object
+      description: |
+        Learns what each device inside usually does, and raises an alert when it does something else. It
+        stops nothing by itself. It rests while reporting is off
+      properties:
+        enabled: { type: boolean, description: Watch for unusual behaviour }
+        checks:
+          type: array
+          x-cli-name: check
+          description: |
+            What to look for. Country is a connection to a country where the device never was, volume is far
+            more sent to the internet than usual, scan is contact with many devices or ports in a short
+            time. Empty means all of them
+          items: { type: string, enum: [country, volume, scan] }
+        learnDays: { type: integer, x-cli-name: learn-days, minimum: 1, maximum: 30, description: On how many days a device must have been in use before it is known. Empty means 7 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: 'Address objects with devices that never raise this alert, such as one that searches the network for you'
+          items: { type: string }
+    BehaviourStatus:
+      type: object
+      required: [enabled, waits, learnDays, findings, devices]
+      properties:
+        enabled: { type: boolean, description: Whether it learns and watches now }
+        waits: { type: boolean, description: 'It is on in the configuration, but rests because reporting is off' }
+        learnDays: { type: integer }
+        findings:
+          type: array
+          description: What was unusual in the last 30 days and nobody called normal, the latest first
+          items: { $ref: '#/components/schemas/BehaviourFinding' }
+        devices:
+          type: array
+          description: What is usual for each device
+          items: { $ref: '#/components/schemas/BehaviourDevice' }
+    BehaviourFinding:
+      type: object
+      required: [id, device, address, check, text, first, last, quarantined]
+      properties:
+        id: { type: string }
+        device: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        name: { type: string }
+        address: { type: string, description: The address that the device had }
+        check: { type: string, enum: [country, volume, scan] }
+        text: { type: string, description: What happened }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        quarantined: { type: boolean, description: Whether the device is in quarantine now }
+    BehaviourDevice:
+      type: object
+      required: [device, address, known, days, since, last, countries, hourBytes, dayBytes, contacts]
+      properties:
+        device: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        name: { type: string }
+        address: { type: string, description: The address that it had last }
+        known: { type: boolean, description: 'Whether the firewall has learned enough. Before that, only a scan of very many devices raises an alert' }
+        days: { type: integer, description: Days on which it was in use so far. It counts the last 30 }
+        since: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        countries: { type: array, description: 'Where it has been, as two letters', items: { type: string } }
+        hourBytes: { type: integer, format: int64, description: The most that it sent to the internet in an hour }
+        dayBytes: { type: integer, format: int64, description: The most that it sent to the internet in a day }
+        contacts: { type: integer, description: The most devices that it contacted within ten minutes }
     BlockAttackers:
       type: object
       x-cli-name: block-attackers

@@ -81,6 +81,9 @@ var operational = []command{
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
 		leaf("quarantine", "Devices that are cut off, and why"),
+		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
+			leaf("devices", "What is usual for each device"),
+		}},
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
 		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
@@ -195,6 +198,10 @@ var operational = []command{
 	{word: "voucher", help: "Codes that let guests in", next: []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
+	}},
+	{word: "behaviour", help: "Say what is normal for a device", next: []command{
+		{word: "normal", help: "Something unusual counts as usual from now on", args: unusual},
+		{word: "relearn", help: "Forget what is usual for a device, and learn it anew", args: habitual},
 	}},
 	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
 		{word: "add", help: "Cut a device off now", args: quarantineArgs},

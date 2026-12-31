@@ -149,6 +149,9 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 	if _, on := model.Quarantine(c); on && s.Quarantine != nil {
 		m.gauge("ngfw_quarantine_devices", "Devices in quarantine", float64(len(s.Quarantine.Status().Devices)))
 	}
+	if _, on := model.Behaviour(c); on && s.Reports != nil && s.Reports.Behaviour != nil {
+		m.gauge("ngfw_unusual_behaviour", "Unusual behaviour of devices that nobody called normal", float64(len(s.Reports.Behaviour.Status().Findings)))
+	}
 	if _, on := model.BlockAttackers(c); on && s.Quarantine != nil {
 		m.gauge("ngfw_blocked_senders", "Senders on the internet that are blocked for a while", float64(len(s.Quarantine.Blocked().Senders)))
 	}
