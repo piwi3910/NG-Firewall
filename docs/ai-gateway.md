@@ -5,8 +5,8 @@ Your programs ask the firewall, and the firewall asks the service. So you decide
 how much, and your API keys stay on the firewall. It is off until you turn it on, and uses nothing until then.
 
 It is for programs that use an API: Claude Code, editors, scripts and home automation. Chat websites and apps
-with a sign-in of their own, such as claude.ai and ChatGPT, can't go through it. Policies can only
-[allow or block](apps.md) those.
+with a sign-in of their own, such as claude.ai and ChatGPT, can't go through it. Policies can
+[allow or block](apps.md) those, or only let [accounts of your company](company-accounts.md) in.
 
 ## Turn it on
 
@@ -49,6 +49,47 @@ Use the address of the firewall in the network of the program, here 192.168.1.1:
 If a program insists on a key, enter any text. The gateway ignores it, because it knows who asks: the
 [device](users.md) and the person it belongs to, or who signed in there. Each program can use each model,
 also when the service behind it speaks the other format.
+
+## Programs that you don't set up
+
+A policy can send requests through the gateway that programs make straight to a service. The program notices
+nothing, and pays with its own key. The first profile that fits decides about the models and limits, and
+removes personal data.
+
+The firewall has to open these connections. So each device needs its
+[certificate](decryption.md#install-the-certificate). Start with a policy for one device.
+
+=== "Web interface"
+
+    1. **Firewall › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
+       **Check certificates only**, or open more if you like.
+    2. **Services › AI gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
+       policy of these devices.
+    3. Commit.
+
+    ![Policies that send requests to the gateway](images/gui/ai-gateway/ai~programs-that-are-not-set-up.png)
+
+=== "Command line"
+
+    ```
+    fw> make decryption-certificate
+    fw# set decryption enabled
+    fw# set policy inside-to-internet ai gateway
+    fw# commit
+    ```
+
+- The services are Anthropic, OpenAI, Gemini, OpenRouter, Mistral, Groq, DeepSeek and xAI, at the addresses that
+  their programs use. All other connections stay as they are.
+- Models in a profile then also count by the name that the service has for them. Without models, all are allowed.
+- `gateway-only` also refuses all other apps of the category `ai`, such as claude.ai, ChatGPT and GitHub Copilot.
+  Programs that sign in on such a website, such as Claude Code with a subscription, then can't sign in.
+- `set ai-gateway profile family replace-key` uses your keys and models for these requests too. That works for
+  requests in the formats of OpenAI and Anthropic.
+- While the gateway does not run, the requests go straight to the service. `set ai-gateway on-failure deny`
+  refuses them.
+- A program that does not accept the certificate is left alone for a day after its first attempt, unless
+  `decryption on-failure` is `deny`. Some programs have their own list of certificates. For those made with Node.js,
+  set `NODE_EXTRA_CA_CERTS` to the file of the certificate.
 
 ## Limits for each person
 
@@ -132,4 +173,4 @@ A model can have several targets. The next one is used when the one before it fa
   to the services with encryption.
 - While the gateway does not run, programs that use its address get no answers.
 - It has no WebSockets, which a few programs need for live speech, and Codex with a ChatGPT sign-in.
-- Programs that you don't set up still reach the services directly, if your policies allow it.
+- Programs that you don't set up reach the services directly, unless a policy sends them here or refuses them.

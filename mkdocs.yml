@@ -61,6 +61,7 @@ nav:
       - Policies by app: apps.md
       - Intrusion prevention: intrusion-prevention.md
       - SSL inspection: decryption.md
+      - Company accounts only: company-accounts.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md

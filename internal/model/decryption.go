@@ -49,13 +49,15 @@ func PolicyTls(c Config, p api.Policy) api.PolicyTls {
 
 // PolicyDecrypts reports whether encrypted connections of p go through the
 // proxy, to be opened or checked.
-func PolicyDecrypts(c Config, p api.Policy) bool { return PolicyTls(c, p) != "" }
+func PolicyDecrypts(c Config, p api.Policy) bool {
+	return PolicyTls(c, p) != "" || PolicyRewrites(c, p)
+}
 
 // PolicyIntercepts reports whether the proxy answers in place of servers
-// elsewhere, to open or check connections of p.
+// elsewhere, to open or check connections of p, or some of them.
 func PolicyIntercepts(c Config, p api.Policy) bool {
 	t := PolicyTls(c, p)
-	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck
+	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck || PolicyRewrites(c, p)
 }
 
 // Decrypts reports whether any policy needs the proxy.
@@ -68,7 +70,8 @@ const maxDecryptLabels = 128
 
 // DecryptWalk returns the policies that decide which connections between two
 // zones the proxy intercepts, in order. byApp says that the app matters for that. Then
-// the proxy has to decide, which sees the first data of a connection.
+// the proxy has to decide, which sees the first data of a connection. It also
+// has to know the policy when that changes requests.
 func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	last, again := 0, false // again: what no app matches goes on to later policies
 	for _, p := range c.Policies {
@@ -83,7 +86,7 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	if !again {
 		ps = ps[:last]
 	}
-	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return len(List(p.Apps)) > 0 })
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return len(List(p.Apps)) > 0 || PolicyRewrites(c, p) })
 }
 
 // DecryptServersWalk returns the policies that decide which connections between

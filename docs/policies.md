@@ -196,6 +196,8 @@ What else a policy can do:
 | `app` | [Apps](apps.md) |
 | `ips` | [Intrusion prevention](intrusion-prevention.md) |
 | `tls` | [SSL inspection](decryption.md) |
+| `ai` | Requests to AI services go through the [AI gateway](ai-gateway.md#programs-that-you-dont-set-up) |
+| `company-accounts` | Only [accounts of your company](company-accounts.md) get in |
 | `tag`, `set-tag` | [Traffic and route tags](tags.md) |
 
 To see what would happen to a connection, ask. Nothing is sent:

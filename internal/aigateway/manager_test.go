@@ -67,7 +67,7 @@ func TestPeople(t *testing.T) {
 	r, _ := ipset.Parse("192.0.2.0/24")
 	s := people(example(), []identity.Known{at("192.0.2.1", "kim"), at("198.51.100.1", "kim"), at("192.0.2.2", "sam")}, objects.Contents{"house": {r}})
 	b, _ := json.Marshal(s)
-	want := `{"secret":"","profiles":[{"name":"children","ranges":["192.0.2.1-192.0.2.1"]},{"name":"house","ranges":["192.0.2.0-192.0.2.255"]}],"names":{"192.0.2.1":"kim","192.0.2.2":"sam","192.0.2.50":"printer","198.51.100.1":"kim"}}`
+	want := `{"secret":"","profiles":[{"name":"children","ranges":["192.0.2.1-192.0.2.1"],"models":["fast","haiku","org/small"]},{"name":"house","ranges":["192.0.2.0-192.0.2.255"]}],"names":{"192.0.2.1":"kim","192.0.2.2":"sam","192.0.2.50":"printer","198.51.100.1":"kim"},"settled":false}`
 	if string(b) != want {
 		t.Error(string(b))
 	}

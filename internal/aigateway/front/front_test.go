@@ -123,3 +123,60 @@ func TestMaskedRequests(t *testing.T) {
 		t.Error("a request without a body:", w.Code)
 	}
 }
+
+// Requests that were on their way to a service go on there with their own key,
+// unless the profile says otherwise.
+func TestTaken(t *testing.T) {
+	var got *http.Request
+	up := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r }))
+	defer up.Close()
+	u, _ := url.Parse(up.URL)
+	f := New(u)
+	ask := func(from, host, path string, headers ...string) int {
+		got = nil
+		r := httptest.NewRequest("POST", path, strings.NewReader("{}"))
+		r.Header.Set("X-Api-Key", "mine")
+		r.Header.Set(SourceHeader, from)
+		if host != "" {
+			r.Header.Set(HostHeader, host)
+		}
+		for i := 0; i < len(headers); i += 2 {
+			r.Header.Set(headers[i], headers[i+1])
+		}
+		w := httptest.NewRecorder()
+		f.Taken().ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := ask("", "", "/"); c != 503 {
+		t.Error("ready without a state:", c)
+	}
+	if err := f.Set(State{Secret: "s", Settled: true, Profiles: []Profile{{Name: "a", Ranges: []string{"192.0.2.1"}, Models: []string{"m"}}, {Name: "b", Ranges: []string{"2001:db8::1"}, ReplaceKey: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	if c := ask("", "", "/"); c != 204 {
+		t.Error("not ready:", c)
+	}
+	claims := func() string {
+		p := strings.Split(got.Header.Get(CallerHeader), ".")
+		b, _ := hex.DecodeString(p[1])
+		return string(b)
+	}
+	if c := ask("192.0.2.1", "generativelanguage.googleapis.com", "/v1beta/models/g:generateContent", "Origin", "https://example.com"); c != 200 || got.URL.Path != "/v1beta/models/g:generateContent" ||
+		got.Header.Get("X-Api-Key") != "mine" || got.Header.Get(HostHeader) != "" || !strings.Contains(claims(), `"models":["m"],"origin":"https://generativelanguage.googleapis.com"`) {
+		t.Error(c, got)
+	}
+	if c := ask("2001:db8::1", "openrouter.ai", "/api/v1/chat/completions"); c != 200 || got.URL.Path != "/v1/chat/completions" || got.Header.Get("X-Api-Key") != "" || strings.Contains(claims(), "origin") {
+		t.Error(c, got)
+	}
+	for name, c := range map[string]int{
+		"nobody":  ask("192.0.2.2", "api.openai.com", "/v1/models"),
+		"page":    ask("2001:db8::1", "api.openai.com", "/v1/models", "Origin", "https://example.com"),
+		"no host": ask("192.0.2.1", "evil.com", "/v1/models"),
+		"socket":  ask("192.0.2.1", "api.openai.com", "/v1/realtime", "Upgrade", "websocket"),
+		"path":    ask("192.0.2.1", "api.openai.com", "/v1/a%2Fb"),
+	} {
+		if c < 400 || got != nil {
+			t.Error(name, c)
+		}
+	}
+}

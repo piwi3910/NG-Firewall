@@ -187,6 +187,24 @@ func (e AiBudgetPeriod) Valid() bool {
 	}
 }
 
+// Defines values for AiGatewayOnFailure.
+const (
+	AiGatewayOnFailureAllow AiGatewayOnFailure = "allow"
+	AiGatewayOnFailureDeny  AiGatewayOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AiGatewayOnFailure enum.
+func (e AiGatewayOnFailure) Valid() bool {
+	switch e {
+	case AiGatewayOnFailureAllow:
+		return true
+	case AiGatewayOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AiProfileMask.
 const (
 	AiProfileMaskAccounts AiProfileMask = "accounts"
@@ -2794,6 +2812,24 @@ func (e PolicyAction) Valid() bool {
 	}
 }
 
+// Defines values for PolicyAi.
+const (
+	PolicyAiGateway     PolicyAi = "gateway"
+	PolicyAiGatewayOnly PolicyAi = "gateway-only"
+)
+
+// Valid indicates whether the value is a known member of the PolicyAi enum.
+func (e PolicyAi) Valid() bool {
+	switch e {
+	case PolicyAiGateway:
+		return true
+	case PolicyAiGatewayOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyRoutePrefer.
 const (
 	PolicyRoutePreferJitter  PolicyRoutePrefer = "jitter"
@@ -4443,6 +4479,9 @@ type AiGateway struct {
 	// Models Models that programs can ask for
 	Models *[]AiModel `json:"models,omitempty"`
 
+	// OnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+	OnFailure *AiGatewayOnFailure `json:"onFailure,omitempty"`
+
 	// Port Port of the gateway. Empty means 4000
 	Port *int `json:"port,omitempty"`
 
@@ -4452,6 +4491,9 @@ type AiGateway struct {
 	// Providers Services that answer, with your key for each
 	Providers *[]AiProvider `json:"providers,omitempty"`
 }
+
+// AiGatewayOnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+type AiGatewayOnFailure string
 
 // AiGatewayStatus defines model for AiGatewayStatus.
 type AiGatewayStatus struct {
@@ -4502,6 +4544,9 @@ type AiProfile struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// ReplaceKey Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key
+	ReplaceKey *bool `json:"replaceKey,omitempty"`
 
 	// RequestsPerMinute Most requests in a minute, for all of them together
 	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
@@ -5378,6 +5423,31 @@ type CommitRequest struct {
 	Revision int `json:"revision"`
 }
 
+// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+// sign in with these. A service without an entry here stays as it is
+type CompanyAccounts struct {
+	// Chatgpt IDs of your ChatGPT Enterprise workspaces
+	Chatgpt *[]string `json:"chatgpt,omitempty"`
+
+	// Claude IDs of your Claude organizations, for the website, the apps and the API
+	Claude *[]string `json:"claude,omitempty"`
+
+	// Google Domains of your Google Workspace, such as example.com
+	Google *[]string `json:"google,omitempty"`
+
+	// Microsoft Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too
+	Microsoft *[]string `json:"microsoft,omitempty"`
+
+	// MicrosoftDirectory Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there
+	MicrosoftDirectory *string `json:"microsoftDirectory,omitempty"`
+
+	// Openai IDs of your organizations for the OpenAI API, such as org-abc123
+	Openai *[]string `json:"openai,omitempty"`
+
+	// Slack IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks
+	Slack *[]string `json:"slack,omitempty"`
+}
+
 // Config defines model for Config.
 type Config struct {
 	// Acme Account at the authority that issues certificates
@@ -5427,6 +5497,10 @@ type Config struct {
 	// Cluster Two firewalls that act as one. Both have this same configuration, and each address of the
 	// interfaces is on one of them at a time
 	Cluster *Cluster `json:"cluster,omitempty"`
+
+	// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+	// sign in with these. A service without an entry here stays as it is
+	CompanyAccounts *CompanyAccounts `json:"companyAccounts,omitempty"`
 
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
 	Containers *[]Container `json:"containers,omitempty"`
@@ -7922,8 +7996,14 @@ type Policy struct {
 	// AddSourceTo Dynamic address object that remembers the source of matching traffic, a few seconds later
 	AddSourceTo *string `json:"addSourceTo,omitempty"`
 
+	// Ai What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+	Ai *PolicyAi `json:"ai,omitempty"`
+
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
+
+	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
+	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
 	// Decrypt Earlier way to write tls open. Use tls instead
 	Decrypt *bool `json:"decrypt,omitempty"`
@@ -7977,6 +8057,9 @@ type Policy struct {
 
 // PolicyAction Deny drops silently, reject tells the sender
 type PolicyAction string
+
+// PolicyAi What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+type PolicyAi string
 
 // PolicyRoute defines model for PolicyRoute.
 type PolicyRoute struct {

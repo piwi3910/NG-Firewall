@@ -3595,10 +3595,12 @@ def t_dns_filter():
     assert "dns_filter" not in sh("nft list ruleset", "fw").stdout
 
 
-def start_ai(state):
-    """Starts the AI gateway: Fast LLM Proxy if it is next to ngfwd, or else a stand-in."""
+def start_ai(state, service="", trust=""):
+    """Starts the AI gateway: Fast LLM Proxy if it is next to ngfwd, or else a
+    stand-in. service is the address of api.anthropic.com, and trust the file
+    with the authority of its certificate."""
     if not os.path.exists(f"{bins}/fastllm-proxy"):
-        return [spawn([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/llm.py", f"{state}/secrets.json"], "fw", "llm")]
+        return [spawn([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/llm.py", f"{state}/secrets.json", service, trust], "fw", "llm")]
     for d in (tmp, f"{tmp}/root", f"{tmp}/root/var", f"{tmp}/root/var/lib"):
         os.chmod(d, 0o755)  # the database does not run as root
     pg = "/usr/lib/postgresql/" + sorted(os.listdir("/usr/lib/postgresql"))[-1] + "/bin"
@@ -3614,6 +3616,8 @@ def start_ai(state):
     secrets = json.load(open(f"{state}/secrets.json"))
     env = {"DATABASE_URL": f"postgres://fastllm@localhost/fastllm?host={run}", "TRUSTED_CALLER_SECRET": secrets["caller"], "ENCRYPTION_KEY": secrets["key"],
            "PROXY_TOKEN": secrets["token"], "SSRF_ACCEPT": "203.0.113.1"}
+    if trust:
+        env["CA_BUNDLE"] = trust
     return out + [spawn(["env"] + [f"FASTLLM_{k}={v}" for k, v in env.items()] + own + [f"{bins}/fastllm-proxy", "--role", "all", "--host", "127.0.0.1", "--port", "5304", "--admin-port", "5305"], "fw", "fastllm")]
 
 
@@ -3713,6 +3717,91 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
             for p in running: p.kill(); p.wait()
     assert status() == {"enabled": False, "working": False, "screens": False, "settled": False}, status()
     assert "dport 4000" not in sh("nft list ruleset", "fw").stdout
+
+
+def t_ai_on_the_way():
+    "requests to AI services go through the gateway without any setting in the program, and only company accounts get in"
+    d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/ngfw-ai"
+    os.chmod(tmp, 0o755); os.chmod(d, 0o755)
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -keyout {d}/ca.key -out {d}/real.pem")
+    sh(f"openssl req {ec} -subj /CN=site -keyout {d}/site.key -out {d}/site.csr")
+    open(d + "/ext", "w").write("subjectAltName=DNS:api.anthropic.com,DNS:claude.ai,DNS:www.google.com,DNS:site.test")
+    sh(f"openssl x509 -req -in {d}/site.csr -CA {d}/real.pem -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
+    code = f"""
+import http.server, json, ssl
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *a): pass
+    def do_GET(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        own = lambda k: k.lower() in ("x-api-key", "x-googapps-allowed-domains") or k.lower().startswith(("x-ngfw", "x-fastllm"))
+        b = json.dumps({{"id": "m", "type": "message", "role": "assistant", "content": [], "usage": {{"input_tokens": 3, "output_tokens": 4}}, "from": self.client_address[0], "path": self.path, "headers": {{k.lower(): v for k, v in self.headers.items() if own(k)}}}}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    do_POST = do_GET
+s = http.server.ThreadingHTTPServer(("", 443), H)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain("{d}/site.pem", "{d}/site.key")
+s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+s.serve_forever()
+"""
+    running, gateway = [spawn([sys.executable, "-c", code], "wan", "services")], []
+    wait(lambda: reaches("fw", seven, 443), "the services")
+    def ask(host="api.anthropic.com", model="", trust="ours", ns="lan"):
+        data = f"""-H 'X-Api-Key: mine' -H 'X-GoogApps-Allowed-Domains: evil.com' {f"-H 'Content-Type: application/json' -d '" + json.dumps({"model": model, "messages": []}) + "'" if model else ""}"""
+        r = sh(f"curl -s -m 10 -w '\n%{{http_code}}' --cacert {d}/{trust}.pem --resolve {host}:443:{seven} {data} https://{host}/v1/messages", ns, check=False)
+        text, _, number = r.stdout.rpartition("\n")
+        return int(number or 0), json.loads(text) if text.startswith("{") else text
+    status = lambda: api("GET", "/status/ai-gateway")
+    def f(c):
+        c["decryption"] = {"enabled": True}
+        c["companyAccounts"] = {"google": ["example.com"]}
+        c["aiGateway"] = {"enabled": True, "from": ["inside"], "providers": [{"name": "far", "type": "other", "address": "http://203.0.113.1:8066/v1"}],
+                          "models": [{"name": "small", "targets": ["far/small-1"]}], "profiles": [{"name": "all", "models": ["small"]}]}
+        c["policies"].insert(0, {"name": "ai", "from": "inside", "to": "outside", "action": "allow", "ai": "gateway-only", "companyAccounts": True, "log": True})
+    try:
+        commit(f)
+        for x in ("ngfw-ai-gateway", "ngfw-decrypt"):
+            os.makedirs(f"{tmp}/root/run/{x}", exist_ok=True)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/ours.pem http://ngfw/api/v1/decryption/authority/pem")
+        settings = f"{tmp}/root/etc/ngfw/generated/decrypt.json"
+        own = json.load(open(settings))
+        assert own["aiGateway"] == "/run/ngfw-ai-gateway/taken.sock", own
+        json.dump({**own, "aiGateway": f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"}, open(f"{d}/decrypt.json", "w"))
+        running.append(spawn(["env", f"SSL_CERT_FILE={d}/real.pem", f"{bins}/ngfw-decrypt", "-config", f"{d}/decrypt.json",
+                              "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        # Without the gateway, requests go straight on, and say nothing of us.
+        code, got = ask(model="big")
+        assert code == 200 and got["headers"] == {"x-api-key": "mine", "x-googapps-allowed-domains": "evil.com"}, got
+        # A service for everybody learns which accounts are ours.
+        code, got = ask("www.google.com")
+        assert code == 200 and got["headers"]["x-googapps-allowed-domains"] == "example.com", got
+        # Other sites stay closed, and other AI services are refused.
+        assert ask("site.test")[0] == 0 and ask("site.test", trust="real")[0] == 200, "a site was opened that nobody asked for"
+        assert ask("claude.ai")[0] == 0 and ask("claude.ai", trust="real")[0] == 0, "another AI service gets through"
+        seen = wait(lambda: [e for e in api("GET", "/events?kind=policy&search=claude.ai") if e.get("decryption") == "stopped"], "the log entry")[0]
+        assert seen["policy"] == "ai" and "AI" in json.dumps(seen), seen
+
+        gateway += [spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")]
+        wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
+        os.makedirs("/etc/netns/fw", exist_ok=True)
+        open("/etc/netns/fw/hosts", "w").write(f"127.0.0.1 localhost\n{seven} api.anthropic.com\n")
+        gateway += start_ai(state, seven, f"{d}/real.pem")
+        wait(lambda: status()["working"] and status()["settled"], "the gateway", 90)
+        # Now the profile decides about the model, and the program pays with its own key.
+        wait(lambda: ask(model="big")[0] == 403, "the gateway to refuse a model", 20)
+        code, got = ask(model="small-1")
+        assert code == 200 and got["path"] == "/v1/messages" and got["headers"] == {"x-api-key": "mine", "x-googapps-allowed-domains": "evil.com"}, got
+        assert ask("www.google.com")[0] == 200
+    finally:
+        shutil.rmtree("/etc/netns/fw", ignore_errors=True)
+        def undo(c):
+            c["aiGateway"] = c["companyAccounts"] = c["decryption"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] != "ai"]
+        try:
+            commit(undo)
+        finally:
+            for p in running + gateway: p.kill(); p.wait()
 
 
 def t_alerts():
@@ -4432,7 +4521,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "time": 70}
+        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70}
 
 
 # These build on what the one before left behind, so they stay together.

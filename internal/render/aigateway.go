@@ -21,6 +21,9 @@ const (
 	AiGatewayFile    = GeneratedDir + "/ai-gateway.env"
 	AiGatewayUnit    = "ngfw-ai-gateway.service"
 	AiGatewaySocket  = "/run/ngfw-ai-gateway/control.sock"
+	// AiGatewayTaken is where the proxy that opens connections brings requests
+	// that were on their way to a service.
+	AiGatewayTaken = "/run/ngfw-ai-gateway/taken.sock"
 )
 
 func init() {

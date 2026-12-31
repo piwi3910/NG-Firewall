@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """A small stand-in for Fast LLM Proxy, the AI gateway: its settings, screens and
-chat requests. Usage: llm.py SECRETS-FILE
+chat requests. Usage: llm.py SECRETS-FILE [ADDRESS CERTIFICATES]
+
+The address is where all services are that requests were on their way to.
 
 It is used when the real one is not next to ngfwd."""
-import hashlib, hmac, http.server, json, sys, threading, time, urllib.request
+import hashlib, hmac, http.client, http.server, json, socket, ssl, sys, threading, time, urllib.request
 
 secrets = json.load(open(sys.argv[1]))
 settings, digest, seen = {"providers": [], "models": [], "callers": []}, None, {}
@@ -45,8 +47,10 @@ class Models(Base):
         if not who or "user" in who:
             return self.error(401, "who are you")
         caller = next((c for c in settings["callers"] if c["name"] == who["principal"]), None)
-        if not caller or not any(m in ("*", ask["model"]) for m in caller["models"]):
+        if not caller or "origin" not in who and not any(m in ("*", ask["model"]) for m in caller["models"]):
             return self.error(403, "not allowed")
+        if "origin" in who:
+            return self.go_on(who, ask)
         used = seen.setdefault(caller["name"], [])
         used[:] = [t for t in used if t > time.time() - 60] + [time.time()]
         if len(used) > caller.get("requests_per_min", 1e9):
@@ -60,6 +64,17 @@ class Models(Base):
             except OSError:
                 pass
         self.error(502, "nobody answers")
+
+
+    def go_on(self, who, ask):
+        if ask["model"] not in who.get("models", [ask["model"]]):
+            return self.error(403, "not allowed")
+        host = who["origin"].removeprefix("https://")
+        c = http.client.HTTPSConnection(host, context=ssl.create_default_context(cafile=sys.argv[3]))
+        c._create_connection = lambda _, *a: socket.create_connection((sys.argv[2], 443), 5)
+        c.request("POST", self.path, json.dumps(ask), {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "x-fastllm-caller")})
+        r = c.getresponse()
+        self.answer(r.status, r.read())
 
 
 class Admin(Base):

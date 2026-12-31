@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router";
 import { type Config, client, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
 import { type Column, Handle, Removal, Uses, Words } from "../collection";
-import { Feature, turn } from "../feature";
+import { Feature, PolicyModes, turn } from "../feature";
 import { Editor, type Field, type Item } from "../form";
 import { Making, making } from "../making";
 import { people } from "../objects";
@@ -147,6 +148,7 @@ const lists: List[] = [
       { key: "budget.dollars", label: "Most US dollars", type: "number", placeholder: "No limit", help: "For everybody in this profile together. Only models with a known price count" },
       { key: "budget.tokens", label: "Most tokens", type: "number", placeholder: "No limit", help: "Questions and answers together" },
       { key: "mask", label: "Remove from requests", type: "list", only: true, any: "Nothing", options: () => Object.entries(masks).map(([value, label]) => ({ value, label })), help: "The service gets a word such as [email 1] instead, and its answers have that too" },
+      { key: "replaceKey", label: "Use the keys and models of the gateway for requests that policies send here", type: "check", more: true, help: "Otherwise each program pays with its own key and gets the model that it asks for" },
       { key: "requestsPerMinute", label: "Most requests in a minute", type: "number", placeholder: "No limit", more: true },
       { key: "tokensPerMinute", label: "Most tokens in a minute", type: "number", placeholder: "No limit", more: true },
       { key: "disabled", label: "Turn off without deleting", type: "check", more: true },
@@ -157,6 +159,13 @@ const lists: List[] = [
 const settings: Field[] = [
   { key: "from", label: "Zones that may use it", type: "list", only: true, options: names("zones"), help: "No policy is needed for it" },
   { key: "port", label: "Port", type: "number", placeholder: "4000" },
+  {
+    key: "onFailure",
+    label: "While it does not run, requests that policies send here",
+    type: "choice",
+    none: "Go straight to the service",
+    options: () => [{ value: "deny", label: "Are refused" }],
+  },
 ];
 
 type Open = { list: List; item: Item; old?: string };
@@ -342,6 +351,37 @@ export function Ai() {
             </Panel>
           );
         })}
+        {on && (
+          <div>
+            <PolicyModes
+              title="Programs that are not set up"
+              about="Policies can send requests here that programs make straight to Anthropic, OpenAI, Gemini, OpenRouter, Mistral, Groq, DeepSeek or xAI. The profiles above then count for them. Each program pays with its own key."
+              value={(p) => p.ai ?? "none"}
+              modes={[
+                { value: "none", label: "Leave them" },
+                { value: "gateway", label: "Through the gateway" },
+                { value: "gateway-only", label: "And refuse other AI" },
+              ]}
+              onChange={(p, v) => {
+                if (v === "none") delete p.ai;
+                else p.ai = v;
+              }}
+            />
+            {config.policies.some((p) => p.ai && !p.disabled) && (
+              <Notice tone={config.decryption?.enabled ? "info" : "warn"}>
+                {config.decryption?.enabled ? (
+                  <p>
+                    The devices need the <Link to="/certificate">certificate of this firewall</Link>, because it opens these connections.
+                  </p>
+                ) : (
+                  <p>
+                    Turn on <Link to="/decryption">SSL inspection</Link> too, because the firewall has to open these connections.
+                  </p>
+                )}
+              </Notice>
+            )}
+          </div>
+        )}
         <p role="status" className="sr-only">
           {said}
         </p>

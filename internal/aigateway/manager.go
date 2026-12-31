@@ -186,9 +186,10 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 	}
 	who := m.People(c)
 	who.Secret = s.Caller
-	told := m.tell(ctx, who)
 	g, _ := model.AiGateway(c)
 	settled, screens, err := m.sync(ctx, s, g)
+	who.Settled = settled
+	told := m.tell(ctx, who)
 	if ctx.Err() != nil {
 		return
 	}

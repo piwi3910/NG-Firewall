@@ -4349,6 +4349,7 @@ export interface components {
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             aiGateway?: components["schemas"]["AiGateway"];
+            companyAccounts?: components["schemas"]["CompanyAccounts"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
@@ -4692,6 +4693,32 @@ export interface components {
             models?: components["schemas"]["AiModel"][];
             /** @description Who may use which models, and how much. The first match decides; no match is refused */
             profiles?: components["schemas"]["AiProfile"][];
+            /**
+             * @description What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+        };
+        /**
+         * @description Accounts that count as those of your company. Policies with company-accounts only let people
+         *     sign in with these. A service without an entry here stays as it is
+         */
+        CompanyAccounts: {
+            /** @description Domains of your Google Workspace, such as example.com */
+            google?: string[];
+            /** @description Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too */
+            microsoft?: string[];
+            /** @description Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there */
+            microsoftDirectory?: string;
+            /** @description IDs of your ChatGPT Enterprise workspaces */
+            chatgpt?: string[];
+            /** @description IDs of your organizations for the OpenAI API, such as org-abc123 */
+            openai?: string[];
+            /** @description IDs of your Claude organizations, for the website, the apps and the API */
+            claude?: string[];
+            /** @description IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks */
+            slack?: string[];
         };
         AiProvider: {
             name: components["schemas"]["Name"];
@@ -4738,6 +4765,8 @@ export interface components {
             budget?: components["schemas"]["AiBudget"];
             /** @description Personal data to replace in requests before a service gets them. Keys are API keys and private keys */
             mask?: ("emails" | "cards" | "accounts" | "keys")[];
+            /** @description Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key */
+            replaceKey?: boolean;
         };
         /** @description Most that everybody in this profile may use together. Requests are refused after that until the next period */
         AiBudget: {
@@ -5473,6 +5502,13 @@ export interface components {
             log?: boolean;
             ips?: components["schemas"]["IpsMode"];
             tls?: components["schemas"]["PolicyTls"];
+            /**
+             * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+             * @enum {string}
+             */
+            ai?: "gateway" | "gateway-only";
+            /** @description Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall */
+            companyAccounts?: boolean;
             /** @description Earlier way to write tls open. Use tls instead */
             decrypt?: boolean;
         };

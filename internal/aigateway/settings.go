@@ -120,6 +120,21 @@ func people(c model.Config, known []identity.Known, contents objects.Contents) f
 		for _, k := range model.List(x.Mask) {
 			p.Mask = append(p.Mask, string(k))
 		}
+		p.ReplaceKey = model.Bool(x.ReplaceKey)
+		// Programs that were not set up ask for a model by the name that the
+		// service has for it.
+		for _, m := range model.Items(g.Models) {
+			if slices.Contains(model.List(x.Models), m.Name) {
+				p.Models = append(p.Models, m.Name)
+				for _, t := range model.List(m.Targets) {
+					if _, n, ok := model.AiTarget(t); ok {
+						p.Models = append(p.Models, n)
+					}
+				}
+			}
+		}
+		slices.Sort(p.Models)
+		p.Models = slices.Compact(p.Models)
 		users, sources := model.List(x.Users), model.List(x.Sources)
 		var from []ipset.Range
 		for _, n := range sources {

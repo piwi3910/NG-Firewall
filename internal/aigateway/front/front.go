@@ -22,12 +22,14 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // CallerHeader tells Fast LLM Proxy who asks. AdminHeader signs in to its
@@ -35,6 +37,10 @@ import (
 const (
 	CallerHeader = "X-Fastllm-Caller"
 	AdminHeader  = "X-Fastllm-Admin"
+	// SourceHeader and HostHeader come with a request that the firewall took
+	// from its way: who sent it, and the service it was for.
+	SourceHeader = "X-Ngfw-Source"
+	HostHeader   = "X-Ngfw-Host"
 )
 
 // State is what ngfwd tells the front. Without it, nobody gets an answer.
@@ -43,6 +49,8 @@ type State struct {
 	Profiles []Profile `json:"profiles"`
 	// Names has the person or device behind an address, for the usage screens.
 	Names map[string]string `json:"names,omitempty"`
+	// Settled says that Fast LLM Proxy knows the profiles.
+	Settled bool `json:"settled"`
 }
 
 // Profile says from where it counts. The first one that fits decides.
@@ -52,6 +60,11 @@ type Profile struct {
 	Ranges []string `json:"ranges,omitempty"`
 	// Mask has the kinds of personal data that must not get to a service.
 	Mask []string `json:"mask,omitempty"`
+	// Models are those that may be asked for on the way to a service. Empty
+	// means all.
+	Models []string `json:"models,omitempty"`
+	// ReplaceKey treats such requests like those that were sent here.
+	ReplaceKey bool `json:"replaceKey,omitempty"`
 }
 
 // Hash changes with the state.
@@ -84,6 +97,8 @@ type state struct {
 type Front struct {
 	state atomic.Pointer[state]
 	proxy *httputil.ReverseProxy
+	// up is where Fast LLM Proxy listens.
+	up string
 }
 
 type whoKey struct{}
@@ -91,11 +106,17 @@ type whoKey struct{}
 // largest is what a masked request can have. Services take no more either.
 const largest = 32 << 20
 
-type who struct{ secret, profile, name string }
+type who struct {
+	secret, profile, name string
+	// origin is the service that a request was on its way to, with the key of
+	// the program, and models are those it may ask for there.
+	origin string
+	models []string
+}
 
 // New returns a front for Fast LLM Proxy at upstream.
 func New(upstream *url.URL) *Front {
-	f := &Front{}
+	f := &Front{up: upstream.Host}
 	f.proxy = &httputil.ReverseProxy{
 		FlushInterval: -1, // words must arrive while the model writes them
 		Transport: &http.Transport{
@@ -106,11 +127,16 @@ func New(upstream *url.URL) *Front {
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(upstream)
 			r.Out.Host = ""
-			clean(r.Out.Header)
 			w := r.In.Context().Value(whoKey{}).(who)
-			r.Out.Header.Set(CallerHeader, Sign(w.secret, map[string]any{
-				"exp": time.Now().Add(time.Minute).Unix(), "principal": w.profile, "subject": w.name,
-			}))
+			clean(r.Out.Header, w.origin == "")
+			claims := map[string]any{"exp": time.Now().Add(time.Minute).Unix(), "principal": w.profile, "subject": w.name}
+			if w.origin != "" {
+				claims["origin"] = w.origin
+				if len(w.models) > 0 {
+					claims["models"] = w.models
+				}
+			}
+			r.Out.Header.Set(CallerHeader, Sign(w.secret, claims))
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			if r.Context().Err() == nil {
@@ -122,14 +148,18 @@ func New(upstream *url.URL) *Front {
 	return f
 }
 
-// clean removes everything with which a client could say who it is. Programs
-// insist on sending some key, and the firewall has the real one.
-func clean(h http.Header) {
+// clean removes everything with which a client could say who it is to us. With
+// keys it also removes what is meant for a service: programs insist on sending
+// some key, and the firewall has the real one.
+func clean(h http.Header, keys bool) {
 	for k := range h {
 		l := strings.ToLower(k)
-		if strings.HasPrefix(l, "x-fastllm-") || strings.HasPrefix(l, "x-forwarded-") {
+		if strings.HasPrefix(l, "x-fastllm-") || strings.HasPrefix(l, "x-ngfw-") || strings.HasPrefix(l, "x-forwarded-") {
 			h.Del(k)
 		}
+	}
+	if !keys {
+		return
 	}
 	for _, k := range []string{"Authorization", "X-Api-Key", "Api-Key", "X-Goog-Api-Key", "Cookie", "Forwarded", "X-Real-Ip"} {
 		h.Del(k)
@@ -151,18 +181,40 @@ func fromPage(r *http.Request) bool {
 	return o == "null" || strings.HasPrefix(o, "http:") || strings.HasPrefix(o, "https:") || site != "" && site != "none"
 }
 
-func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) { f.serve(w, r, r.RemoteAddr, "") }
+
+// Taken answers requests that the firewall took from their way to a service.
+// One without a service only asks whether that works now.
+func (f *Front) Taken() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Header.Get(HostHeader)
+		switch s := f.state.Load(); {
+		case host != "" && model.AiHost(host):
+			f.serve(w, r, net.JoinHostPort(r.Header.Get(SourceHeader), "0"), host)
+		case host != "" || s == nil || !s.Settled:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		default:
+			c, err := (&net.Dialer{Timeout: time.Second}).DialContext(r.Context(), "tcp", f.up)
+			if err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			_ = c.Close()
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})
+}
+
+// serve answers a request from an address. It was for service, or for us when
+// that is empty.
+func (f *Front) serve(w http.ResponseWriter, r *http.Request, from, service string) {
 	s := f.state.Load()
 	if s == nil {
 		w.Header().Set("Retry-After", "2")
 		refuse(w, http.StatusServiceUnavailable, "api_error", "The AI gateway of the firewall is starting. Try again in a moment")
 		return
 	}
-	if fromPage(r) {
-		refuse(w, http.StatusForbidden, "permission_error", "Web pages may not use the AI gateway of the firewall")
-		return
-	}
-	a, err := netip.ParseAddrPort(r.RemoteAddr)
+	a, err := netip.ParseAddrPort(from)
 	if err != nil {
 		refuse(w, http.StatusForbidden, "permission_error", "The sender is not known")
 		return
@@ -173,8 +225,18 @@ func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusForbidden, "permission_error", "No profile of the AI gateway of the firewall is for you or this device, "+addr.String())
 		return
 	}
+	taken := service != "" && !profile.ReplaceKey // it goes on to where it was going
+	// A page with a key of its own does what it would do without us.
+	if !taken && fromPage(r) {
+		refuse(w, http.StatusForbidden, "permission_error", "Web pages may not use the AI gateway of the firewall")
+		return
+	}
+	// Some services have more in front of the same paths.
+	if at := strings.Index(r.URL.Path, "/v1/"); service != "" && !taken && at > 0 {
+		r.URL.Path = r.URL.Path[at:]
+	}
 	// Only plain paths, so that both sides mean the same by them.
-	if r.URL.RawPath != "" || path.Clean(r.URL.Path) != r.URL.Path || !strings.HasPrefix(r.URL.Path, "/v1/") {
+	if r.URL.RawPath != "" || strings.TrimSuffix(r.URL.Path, "/") != strings.TrimSuffix(path.Clean(r.URL.Path), "/") || !taken && !strings.HasPrefix(r.URL.Path, "/v1/") {
 		refuse(w, http.StatusNotFound, "not_found_error", "This is the AI gateway of the firewall. Programs use addresses below /v1/ here")
 		return
 	}
@@ -186,6 +248,9 @@ func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := who{secret: s.Secret, profile: profile.Name, name: s.Names[addr.String()]}
+	if taken {
+		who.origin, who.models = "https://"+service, profile.Models
+	}
 	if who.name == "" {
 		who.name = addr.String()
 	}
@@ -274,13 +339,27 @@ func (f *Front) Control() http.Handler {
 	return mux
 }
 
-// Run listens for devices and for ngfwd until ctx ends.
-func (f *Front) Run(ctx context.Context, listen, socket string, ready func()) error {
+func local(socket string) (net.Listener, error) {
 	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return net.Listen("unix", socket)
+}
+
+// Run listens for devices and for ngfwd until ctx ends.
+func (f *Front) Run(ctx context.Context, listen, socket, takenAt string, ready func()) error {
+	control, err := local(socket)
+	if err != nil {
 		return err
 	}
-	control, err := net.Listen("unix", socket)
+	taken, err := local(takenAt)
 	if err != nil {
+		return err
+	}
+	// The proxy that brings requests here is another user. Only the services
+	// of the firewall itself can reach this, and all it gives them is what the
+	// address they name may do.
+	if err := errors.Join(os.Chmod(socket, 0o600), os.Chmod(takenAt, 0o666), os.Chmod(filepath.Dir(takenAt), 0o711)); err != nil { //nolint:gosec
 		return err
 	}
 	devices, err := net.Listen("tcp", listen)
@@ -291,10 +370,12 @@ func (f *Front) Run(ctx context.Context, listen, socket string, ready func()) er
 		{Handler: f.Control(), ReadHeaderTimeout: 5 * time.Second},
 		// An answer can take many minutes, so only the start has a limit.
 		{Handler: f, ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10},
+		{Handler: f.Taken(), ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 2 * time.Minute},
 	}
-	stopped := make(chan error, 2)
+	stopped := make(chan error, 3)
 	go func() { stopped <- servers[0].Serve(control) }()
 	go func() { stopped <- servers[1].Serve(devices) }()
+	go func() { stopped <- servers[2].Serve(taken) }()
 	ready()
 	select {
 	case err = <-stopped:
@@ -302,6 +383,7 @@ func (f *Front) Run(ctx context.Context, listen, socket string, ready func()) er
 		end, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		_ = servers[1].Shutdown(end)
+		_ = servers[2].Shutdown(end)
 		err = nil
 	}
 	return err

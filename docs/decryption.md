@@ -127,11 +127,17 @@ address of the visitor, as without inspection, and has to send its answers throu
 
 The policy cannot name apps, and has to come before policies between the same zones that do.
 
+## Only some services
+
+Two settings of a policy open connections to a few services, and leave all others as `tls` says. They need the
+certificate on the devices, but no intrusion prevention: requests to AI services through the
+[AI gateway](ai-gateway.md#programs-that-you-dont-set-up), and [company accounts only](company-accounts.md).
+
 ## Good to know
 
 - `tls` in a policy needs `set decryption enabled`. `set decryption port` changes the ports, which
   are 443 and 8443.
-- QUIC is refused on policies that open or check, so browsers use TCP.
+- QUIC is refused on policies that open or check, or that have one of these two settings, so browsers use TCP.
 - A policy can name apps and open connections, for example only of social media. Where the app
   decides, connections to the encrypted ports go through the proxy, which reads the
   app from their first data and follows the policy for it.
