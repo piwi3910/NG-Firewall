@@ -4763,7 +4763,10 @@ type DnsHost struct {
 	// Address IPv4 or IPv6 address
 	Address string `json:"address"`
 
-	// Name Host name
+	// Ipv6 IPv6 address as well, if the address above is IPv4
+	Ipv6 *string `json:"ipv6,omitempty"`
+
+	// Name Host name, such as nas or nas.example.com, or *.example.com for every name below example.com
 	Name string `json:"name"`
 }
 
@@ -7303,6 +7306,9 @@ type SubnetStatus struct {
 type System struct {
 	// Certificate Certificate of the web interface. Empty uses one the firewall made itself
 	Certificate *string `json:"certificate,omitempty"`
+
+	// DnsServers DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always
+	DnsServers *[]string `json:"dnsServers,omitempty"`
 
 	// Hostname Name of this firewall
 	Hostname string `json:"hostname"`

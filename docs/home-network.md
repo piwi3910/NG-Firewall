@@ -182,7 +182,7 @@ between its ports.
 
     1. **Network › DHCP**: edit the server and add the device under **Reservations**. The list **Leases** on the same page
        shows the hardware address of each device.
-    2. **Firewall itself › System**: add the name under **Own names**.
+    2. **Network › DNS**: add the name under **Names on your network**.
 
     ![A reservation for a NAS](images/gui/home-network/dhcp=eth1--reservation.png)
 
@@ -203,10 +203,12 @@ The firewall answers DNS for zones with `dns` access, and asks 9.9.9.9 and 1.1.1
 
 === "Web interface"
 
-    **Firewall itself › System**, part **DNS**: add the servers under **Forward encrypted to** and the domain under **Other
-    servers for some domains**. Then **Save to draft**.
+    **Network › DNS**: the page shows on top how a name is looked up, for your network and for the firewall itself. Under
+    **DNS servers**, add the servers under **Ask these servers, encrypted** and the domain under **Other servers for some
+    domains**. Then **Save to draft**.
 
-    ![The DNS settings](images/gui/home-network/system~dns.png)
+    ![How a name is looked up](images/gui/home-network/dns~how-a-name-is-looked-up.png)
+    ![The DNS servers](images/gui/home-network/dns~dns-servers.png)
 
 === "Command line"
 
@@ -219,6 +221,35 @@ With an encrypted forwarder nothing goes out unencrypted any more, except questi
 servers, because encryption needs the right time. `forward-domain` asks another server for one
 domain, such as the one of a company behind a VPN. Blocking advertising and malware is
 [DNS filtering](dns-filtering.md).
+
+`dns host` answers names of your own, with an IPv6 address as well if you like. `*.` in front stands for
+every name below a domain, for example when a proxy at home serves them all:
+
+```
+fw# set dns host *.home.example.com address 192.168.1.20
+```
+
+### DNS for the firewall itself
+
+All of this is for the devices on your network. The firewall uses the same servers for its own work, such as
+updates, lists and time servers, but never asks the DNS filter. It can also have servers of its own:
+
+=== "Web interface"
+
+    **Network › DNS**, part **Only for the firewall itself**: add them under **Ask other servers**.
+
+    ![DNS servers of the firewall itself](images/gui/home-network/dns~dns-servers-of-the-firewall-itself.png)
+
+=== "Command line"
+
+    ```
+    fw# set system dns-server 1.1.1.1 dns-server 9.9.9.9
+    ```
+
+- Local names, and domains with other servers, are found as before.
+- These servers are asked without encryption. If none of them answers, the firewall asks like your network does.
+- Address objects with names, and published services, always look names up like the devices do, so policies
+  match the addresses that devices connect to.
 
 ## Port forwards
 

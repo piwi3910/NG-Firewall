@@ -2915,6 +2915,33 @@ def t_dhcpv6():
         commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
 
 
+def t_own_dns():
+    "the firewall itself can ask other DNS servers than the network, and still finds local names"
+    other = dnsmasq("wan", "no-resolv\nbind-interfaces\nlisten-address=203.0.113.1\nno-hosts\naddress=/who.example/9.9.9.1", "for-network")
+    sh("ip addr add 203.0.113.53/32 dev lo", "wan")
+    mine = dnsmasq("wan", "no-resolv\nbind-interfaces\nlisten-address=203.0.113.53\nno-hosts\naddress=/who.example/9.9.9.2", "for-firewall")
+    ask = lambda n, at="127.0.0.2", ns="fw", kind="A": sh(f"dig +short +time=2 +tries=1 @{at} {n} {kind}", ns, check=False).stdout.strip()
+    running = []
+    def f(c):
+        c["dns"].pop("encryptedForwarders", None)
+        c["dns"].update(forwarders=["203.0.113.1"], hosts=[{"name": "nas", "address": "192.168.1.10", "ipv6": "fd00::10"}, {"name": "*.app.example", "address": "192.168.1.20"}])
+        c["system"]["dnsServers"] = ["203.0.113.53"]
+    try:
+        commit(f)
+        running = [dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"), dnsmasq("fw", generated("own-dns.conf"), "own-dns")]
+        wait(lambda: ask("who.example") == "9.9.9.2", "the servers of the firewall")
+        assert ask("who.example", "192.168.1.1", "lan") == "9.9.9.1", "devices get the answers for the firewall"
+        for at, ns in (("127.0.0.2", "fw"), ("192.168.1.1", "lan")):
+            for name, kind, want in (("nas.home.arpa", "A", "192.168.1.10"), ("nas", "A", "192.168.1.10"), ("nas.home.arpa", "AAAA", "fd00::10"), ("x.app.example", "A", "192.168.1.20"), ("x.app.example", "AAAA", "")):
+                assert ask(name, at, ns, kind) == want, (at, name, kind, ask(name, at, ns, kind))
+        assert not reaches("lan", "127.0.0.2", 53)
+        commit(lambda c: c["system"].pop("dnsServers"))
+        assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/own-dns.conf")
+    finally:
+        for p in running + [other, mine]:
+            p.terminate(); p.wait()
+
+
 def start_filter(state):
     """Starts the DNS filter: Nexora if it is next to ngfwd, or else a stand-in."""
     if not os.path.exists(f"{bins}/nexora-engine"):
@@ -3681,7 +3708,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

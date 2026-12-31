@@ -448,8 +448,19 @@ func dnsmasq(c model.Config) string {
 	if c.Dns.Hosts != nil {
 		for _, h := range *c.Dns.Hosts {
 			names := strings.TrimSuffix(h.Name, ".")
+			if strings.HasPrefix(names, "*.") {
+				p("address=/%s/%s", names, h.Address)
+				if v6 := model.Str(h.Ipv6); v6 != "" {
+					p("address=/%s/%s", names, v6)
+				}
+				p("local=/%s/", names) // or others are asked for the kinds of address that are not here
+				continue
+			}
 			if domain != "" && !strings.Contains(names, ".") {
 				names += "," + names + "." + domain
+			}
+			if v6 := model.Str(h.Ipv6); v6 != "" {
+				names += "," + v6
 			}
 			p("host-record=%s,%s", names, h.Address)
 		}
