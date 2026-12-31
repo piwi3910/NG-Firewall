@@ -520,6 +520,27 @@ func TestModels(t *testing.T) {
 	}
 }
 
+// These are the words of vLLM, in its newer and its older form, and of Ollama.
+func TestAServiceWithoutFunctions(t *testing.T) {
+	for _, body := range []string{
+		`{"error":{"message":"\"auto\" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set","type":"BadRequestError","param":null,"code":400}}`,
+		`{"object":"error","message":"\"auto\" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set","type":"BadRequestError","param":null,"code":400}`,
+		`{"error":{"message":"registry.ollama.ai/library/x does not support tools","type":"api_error","param":null,"code":null}}`,
+	} {
+		m, _, _ := open(t, nil)
+		web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(400)
+			_, _ = w.Write([]byte(body))
+		}))
+		defer web.Close()
+		m.set.Url = &web.URL
+		c := ask(t, m, "Hi")
+		if last := c.Entries[len(c.Entries)-1]; last.Kind != api.ConversationEntryKindError || !strings.Contains(last.Text, "call functions") || !strings.Contains(last.Text, "It says: “") || !strings.Contains(last.Text, "tool") {
+			t.Errorf("%+v", last)
+		}
+	}
+}
+
 func TestTriesAgain(t *testing.T) {
 	n := 0
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

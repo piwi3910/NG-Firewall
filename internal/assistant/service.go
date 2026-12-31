@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -326,6 +327,9 @@ func (m *Manager) Models(ctx context.Context) (api.AssistantModels, error) {
 	return api.AssistantModels{Models: names}, nil
 }
 
+// How services say that a model has no functions, or that they are off.
+var aboutTools = regexp.MustCompile(`(?i)\btools?\b|tool[_-]|function call`)
+
 // explain turns an error into something an administrator can act on.
 func (m *Manager) explain(err error) string {
 	var s stopped
@@ -348,6 +352,8 @@ func (m *Manager) explain(err error) string {
 			text = "The service has too many requests from this account. Try again later."
 		case r.status >= 500:
 			text = fmt.Sprintf("The service has a problem of its own (%d). Try again later.", r.status)
+		case aboutTools.MatchString(r.said):
+			text = "The service does not let this model call functions, which the assistant needs. Turn that on in the service, or choose another model. vLLM needs the options --enable-auto-tool-choice and --tool-call-parser."
 		default:
 			text = fmt.Sprintf("The service refused the request (%d). The model must be able to call functions, and to read long texts.", r.status)
 		}
