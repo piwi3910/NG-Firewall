@@ -36,6 +36,13 @@ install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" 
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C cloudflared build -trimpath -buildvcs=false \
 	-ldflags "-s -w -X main.Version=ngfw-$version" -o "$root/usr/lib/ngfw/cloudflared" github.com/cloudflare/cloudflared/cmd/cloudflared
 install -Dm644 "$(go -C cloudflared list -m -f '{{.Dir}}' github.com/cloudflare/cloudflared)/LICENSE" "$root/usr/share/doc/ngfw/cloudflared.txt"
+# Not built with Go, so another architecture needs a compiler for it.
+[ "$arch" = "$(dpkg --print-architecture)" ] || : "${CC:?set CC to a C compiler for $arch that finds OpenSSL}"
+plugin=usr/lib/ipsec/plugins/libstrongswan-ngfw-mlkem.so
+packaging/build-mlkem.sh "$root/$plugin"
+chmod 644 "$root/$plugin"
+install -Dm644 packaging/files/strongswan-mlkem.conf "$root/etc/strongswan.d/charon/ngfw-mlkem.conf"
+install -Dm644 packaging/mlkem/mlkem.c "$root/usr/share/doc/ngfw/mlkem.c" # its license and source
 install -d "$root/usr/share/ngfw" "$root/etc/ngfw" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/ngfw/web"
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
@@ -82,7 +89,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, freeradius, modemmanager, polkitd, usb-modeswitch, console-setup, kbd,$signed ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, freeradius, modemmanager, polkitd, usb-modeswitch, console-setup, kbd,$signed ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line

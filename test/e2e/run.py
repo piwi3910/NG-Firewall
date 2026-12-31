@@ -1580,7 +1580,7 @@ def charon(ns, directory):
     os.makedirs(f"{directory}/etc/swanctl/conf.d", exist_ok=True)
     open(f"{directory}/etc/swanctl/swanctl.conf", "w").write("include conf.d/*.conf\n")
     open(f"{directory}/strongswan.conf", "w").write(
-        "charon-systemd {\n load_modular = yes\n install_routes = %s\n plugins {\n  include /etc/strongswan.d/charon/*.conf\n  vici { socket = unix://%s/run/charon.vici }\n }\n}\n"
+        "charon-systemd {\n filelog { stdout { flush_line = yes } }\n load_modular = yes\n install_routes = %s\n plugins {\n  include /etc/strongswan.d/charon/*.conf\n  vici { socket = unix://%s/run/charon.vici }\n }\n}\n"
         % ("no" if ns == "fw" else "yes", directory))
     p = spawn(["env", f"STRONGSWAN_CONF={directory}/strongswan.conf", "/usr/sbin/charon-systemd"], ns, f"charon-{ns}")
     wait(lambda: os.path.exists(f"{directory}/run/charon.vici"), "strongSwan", 30)
@@ -1720,11 +1720,14 @@ def t_blocked():
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()
+    # The package installs these two. Only once, as writing over a library in use crashes its program.
+    shutil.copy(f"{bins}/ngfw-mlkem.so", "/usr/lib/ipsec/plugins/libstrongswan-ngfw-mlkem.so")
+    shutil.copy("packaging/files/strongswan-mlkem.conf", "/etc/strongswan.d/charon/ngfw-mlkem.conf")
     root, road = f"{tmp}/root", f"{tmp}/road"
     running = [charon("fw", root), charon("road", road)]
     try:
         # A site, with another firewall that has a plain policy-based tunnel.
-        open(f"{road}/etc/swanctl/conf.d/site.conf", "w").write("""
+        site = """
 connections { fw { version = 2
  remote_addrs = 203.0.113.2
  proposals = aes256gcm16-prfsha384-ecp384
@@ -1735,7 +1738,8 @@ connections { fw { version = 2
   remote_ts = 192.168.1.0/24
   esp_proposals = aes256gcm16-ecp384 } } } }
 secrets { ike { secret = "shared \\"secret\\" #1" } }
-""")
+"""
+        open(f"{road}/etc/swanctl/conf.d/site.conf", "w").write(site)
         ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
         def f(c):
             add_tunnel(c, {"name": "branch", "type": "ipsec", "mode": "none", "ipsec": {
@@ -1754,6 +1758,27 @@ secrets { ike { secret = "shared \\"secret\\" #1" } }
         assert not vpn_peer("branch", "branch")["connected"] and not reaches("lan", "10.60.0.1")
         commit(lambda c: named(c["interfaces"], "branch")["ipsec"].update(presharedKey='shared "secret" #1'))
         wait(lambda: reaches("lan", "10.60.0.1", timeout=1), "the site to come back", 30)
+        # The other side cannot do post-quantum key exchange, until it is told to.
+        assert vpn_peer("branch", "branch")["postQuantum"] is False
+        commit(lambda c: named(c["interfaces"], "branch")["ipsec"].update(postQuantum="required"))
+        time.sleep(3)
+        assert not vpn_peer("branch", "branch")["connected"] and not reaches("lan", "10.60.0.1"), "required, but the tunnel came up without it"
+        open(f"{road}/etc/swanctl/conf.d/site.conf", "w").write(site.replace("ecp384", "ecp384-ke1_mlkem768"))
+        ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
+        ok, out = swanctl("road", road, "--initiate", "--child", "fw", "--timeout", "20"); assert ok, out
+        wait(lambda: vpn_peer("branch", "branch").get("postQuantum"), "the site with post-quantum keys", 30)
+        assert reaches("lan", "10.60.0.1")
+        # It stays so when the keys are renewed, for the connection and its traffic.
+        for what in ("--child", "--ike"):
+            ok, out = swanctl("road", road, "--rekey", what, "fw"); assert ok, out
+            wait(lambda: reaches("lan", "10.60.0.1", timeout=1), "the site after new keys", 15)
+        sas = ""
+        def renewed():
+            nonlocal sas
+            sas = swanctl("road", road, "--list-sas")[1]
+            return sas.count("KE1_ML_KEM_768") == 2 and sas.count("ESTABLISHED") == 1
+        wait(renewed, "post-quantum keys for both", 15)
+        assert vpn_peer("branch", "branch")["postQuantum"], sas
         commit(lambda c: drop_tunnel(c, "branch"))
         sh("ip link del branch", "fw")
         os.remove(f"{road}/etc/swanctl/conf.d/site.conf")

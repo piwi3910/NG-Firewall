@@ -2263,6 +2263,27 @@ func (e IpsecSettingsEncryption) Valid() bool {
 	}
 }
 
+// Defines values for IpsecSettingsPostQuantum.
+const (
+	IpsecSettingsPostQuantumOff       IpsecSettingsPostQuantum = "off"
+	IpsecSettingsPostQuantumPreferred IpsecSettingsPostQuantum = "preferred"
+	IpsecSettingsPostQuantumRequired  IpsecSettingsPostQuantum = "required"
+)
+
+// Valid indicates whether the value is a known member of the IpsecSettingsPostQuantum enum.
+func (e IpsecSettingsPostQuantum) Valid() bool {
+	switch e {
+	case IpsecSettingsPostQuantumOff:
+		return true
+	case IpsecSettingsPostQuantumPreferred:
+		return true
+	case IpsecSettingsPostQuantumRequired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IpsecSettingsRole.
 const (
 	IpsecSettingsRoleSite  IpsecSettingsRole = "site"
@@ -6798,6 +6819,9 @@ type IpsecSettings struct {
 	// LocalNetworks Networks on this side. Empty means all, for a tunnel that follows routes
 	LocalNetworks *[]string `json:"localNetworks,omitempty"`
 
+	// PostQuantum A second key exchange (ML-KEM) next to the usual one, so that traffic recorded today cannot be read with a quantum computer later. Preferred uses it when the other side can and is the default. Required refuses others
+	PostQuantum *IpsecSettingsPostQuantum `json:"postQuantum,omitempty"`
+
 	// PresharedKey Secret that both firewalls share
 	PresharedKey *string `json:"presharedKey,omitempty"`
 
@@ -6819,6 +6843,9 @@ type IpsecSettings struct {
 
 // IpsecSettingsEncryption Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users
 type IpsecSettingsEncryption string
+
+// IpsecSettingsPostQuantum A second key exchange (ML-KEM) next to the usual one, so that traffic recorded today cannot be read with a quantum computer later. Preferred uses it when the other side can and is the default. Required refuses others
+type IpsecSettingsPostQuantum string
 
 // IpsecSettingsRole Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system
 type IpsecSettingsRole string
@@ -9936,7 +9963,10 @@ type VpnPeerStatus struct {
 	// Endpoint Where the peer connects from
 	Endpoint *string `json:"endpoint,omitempty"`
 	Name     string  `json:"name"`
-	RxBytes  int64   `json:"rxBytes"`
+
+	// PostQuantum The keys of this IPsec connection are safe from quantum computers. Only given while it is connected
+	PostQuantum *bool `json:"postQuantum,omitempty"`
+	RxBytes     int64 `json:"rxBytes"`
 
 	// Since Last handshake of WireGuard
 	Since   *time.Time `json:"since,omitempty"`
