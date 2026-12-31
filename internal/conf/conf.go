@@ -298,9 +298,17 @@ func Move(t Tree, words []string) error {
 // Quote writes a word so that Split and Parse read it back.
 func Quote(s string) string {
 	if s == "" || strings.ContainsAny(s, " \t\n\"\\|?;#{}[]") {
-		return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+		return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(s) + `"`
 	}
 	return s
+}
+
+// unescape returns what \ followed by r stands for inside quotes.
+func unescape(r rune) rune {
+	if r == 'n' {
+		return '\n'
+	}
+	return r
 }
 
 // Split cuts a line into words. Quotes keep spaces together.
@@ -311,7 +319,7 @@ func Split(line string) ([]string, error) {
 	for _, r := range line {
 		switch {
 		case escaped:
-			cur.WriteRune(r)
+			cur.WriteRune(unescape(r))
 			escaped = false
 		case r == '\\' && quoted:
 			escaped = true

@@ -546,6 +546,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VersionDetail' }
         default: { $ref: '#/components/responses/Error' }
+  /config/history/{version}/restore:
+    post:
+      operationId: restoreVersion
+      tags: [configuration]
+      summary: Go back to an earlier version
+      description: |
+        Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+        that were not committed are lost. Users keep the passwords and other credentials they have now.
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommitRequest' }
+      responses:
+        '200':
+          description: Committed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
   /status:
     get:
       operationId: getStatus
@@ -771,6 +796,20 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/CertificateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /dns-providers:
+    get:
+      operationId: getDnsProviders
+      tags: [status]
+      summary: DNS providers that can prove domains, and the settings each one needs
+      responses:
+        '200':
+          description: Providers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DnsProvider' }
         default: { $ref: '#/components/responses/Error' }
   /certificates/{name}/renew:
     post:
@@ -1222,6 +1261,40 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceTraffic' }
         default: { $ref: '#/components/responses/Error' }
+  /status/history:
+    get:
+      operationId: getMeasurements
+      tags: [status]
+      summary: Measurements over time, for graphs
+      description: |
+        The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+        of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: Measurements, the oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Measurements' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/usage:
+    get:
+      operationId: getUsage
+      tags: [status]
+      summary: Devices, apps and destinations with the most traffic
+      description: |
+        Connections are read twice a minute, so those that end between two readings are missing or
+        count too little. Traffic between two inside networks counts for both devices.
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: The ten largest of each
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usage' }
+        default: { $ref: '#/components/responses/Error' }
   /status/dynamic-dns:
     get:
       operationId: getDynamicDns
@@ -1355,6 +1428,53 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UpdateStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/drives:
+    get:
+      operationId: getDrives
+      tags: [status]
+      summary: The drives of the firewall, and whether they are mirrored
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DriveStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /drives/mirror:
+    post:
+      operationId: mirrorDrive
+      tags: [updates]
+      summary: Erase a drive and keep everything on it too
+      description: The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drive]
+              properties:
+                drive: { type: string, description: 'Name of the drive, such as sdb. Everything on it is erased' }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /drives/remove:
+    post:
+      operationId: removeDrive
+      tags: [updates]
+      summary: Take a drive out of the mirror and erase it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drive]
+              properties:
+                drive: { type: string, description: 'Name of the drive, or missing for those that are gone' }
+      responses:
+        '202': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
   /updates/file:
     put:
       operationId: uploadUpdate
@@ -1429,7 +1549,10 @@ paths:
       summary: Decisions of policies and alerts of intrusion prevention, newest first
       parameters:
         - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
-        - { name: search, in: query, description: 'Only events with this text in an address, policy or signature', schema: { type: string, maxLength: 200 } }
+        - { $ref: '#/components/parameters/EventSearch' }
+        - { $ref: '#/components/parameters/EventsSince' }
+        - { $ref: '#/components/parameters/EventsUntil' }
+        - { name: before, in: query, description: Only events with a lower id. Send the lowest id you have to get older ones, schema: { type: integer, format: int64 } }
         - { name: after, in: query, description: Only events with a higher id. Send the highest id you have to follow the log, schema: { type: integer, format: int64 } }
         - { name: limit, in: query, description: At most this many, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
       responses:
@@ -1440,6 +1563,23 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Event' }
+        default: { $ref: '#/components/responses/Error' }
+  /events/summary:
+    get:
+      operationId: getEventSummary
+      tags: [status]
+      summary: How many events there were over time, and what they have most in common
+      parameters:
+        - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
+        - { $ref: '#/components/parameters/EventSearch' }
+        - { $ref: '#/components/parameters/EventsSince' }
+        - { $ref: '#/components/parameters/EventsUntil' }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventSummary' }
         default: { $ref: '#/components/responses/Error' }
   /metrics:
     get:
@@ -1941,6 +2081,19 @@ paths:
             application/x-apple-aspen-config: { schema: { type: string, format: binary } }
         default: { $ref: '#/components/responses/Error' }
 components:
+  parameters:
+    EventSearch:
+      name: search
+      in: query
+      description: |
+        Only events that have all these words, in any place. `field:value` asks for one field, such as
+        `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+        front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+        action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+        severity, category, server, service, list, name and decryption.
+      schema: { type: string, maxLength: 1000 }
+    EventsSince: { name: since, in: query, description: Only events from this time on, schema: { type: string, format: date-time } }
+    EventsUntil: { name: until, in: query, description: Only events before this time, schema: { type: string, format: date-time } }
   securitySchemes:
     bearer: { type: http, scheme: bearer }
     cookie: { type: apiKey, in: cookie, name: __Host-ngfw }
@@ -2215,6 +2368,18 @@ components:
         changes:
           type: array
           items: { $ref: '#/components/schemas/Change' }
+        restore: { $ref: '#/components/schemas/RestorePreview' }
+    RestorePreview:
+      type: object
+      description: What going back to this version would change now. Absent for the running version
+      required: [changes, problems]
+      properties:
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/Change' }
+        problems:
+          type: array
+          items: { $ref: '#/components/schemas/Problem' }
     Status:
       type: object
       required: [hostname, softwareVersion, architecture, uptimeSeconds, cpuCount, load, memoryTotal, memoryUsed, connections, connectionsMax, version]
@@ -2630,6 +2795,106 @@ components:
           type: array
           description: Everything suspicious in the request, the worst first. The first is also the signature
           items: { $ref: '#/components/schemas/WebFinding' }
+    EventSummary:
+      type: object
+      required: [total, from, stepSeconds, bars, top]
+      properties:
+        total: { type: integer, description: Events that match }
+        from: { type: string, format: date-time, description: Beginning of the first bar. Older events are no longer in memory }
+        stepSeconds: { type: integer, description: Time of one bar }
+        bars:
+          type: array
+          items: { $ref: '#/components/schemas/EventBar' }
+        top:
+          type: array
+          items: { $ref: '#/components/schemas/EventTop' }
+    EventBar:
+      type: object
+      required: [allowed, blocked, other]
+      properties:
+        allowed: { type: integer }
+        blocked: { type: integer, description: 'Dropped, refused or stopped' }
+        other: { type: integer, description: Alerts and events of the firewall itself }
+    EventTop:
+      type: object
+      required: [field, values]
+      properties:
+        field: { type: string, description: 'Field of the search, such as source' }
+        values:
+          type: array
+          description: The most frequent first
+          items: { $ref: '#/components/schemas/EventCount' }
+    EventCount:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: string }
+        label: { type: string, description: What the value means, such as the text of a signature }
+        count: { type: integer }
+    HistoryRange:
+      type: string
+      enum: [hour, day, week, month]
+    Measurements:
+      type: object
+      required: [from, stepSeconds, interfaces, machine, log]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer, description: Time from one value to the next }
+        interfaces:
+          type: array
+          items: { $ref: '#/components/schemas/InterfaceMeasurements' }
+        machine: { $ref: '#/components/schemas/MachineMeasurements' }
+        log: { $ref: '#/components/schemas/LogMeasurements' }
+    Values:
+      type: array
+      description: One for each step. It is -1 where nothing was measured
+      items: { type: number, format: double }
+    InterfaceMeasurements:
+      type: object
+      required: [name, receive, send]
+      description: Bits per second
+      properties:
+        name: { type: string }
+        receive: { $ref: '#/components/schemas/Values' }
+        send: { $ref: '#/components/schemas/Values' }
+    MachineMeasurements:
+      type: object
+      required: [processor, memory, connections, temperature]
+      description: What is empty cannot be measured on this machine
+      properties:
+        processor: { $ref: '#/components/schemas/Values', description: Percent of all cores }
+        memory: { $ref: '#/components/schemas/Values', description: Percent in use }
+        connections: { $ref: '#/components/schemas/Values', description: Tracked connections }
+        temperature: { $ref: '#/components/schemas/Values', description: Degrees Celsius of the processor }
+    LogMeasurements:
+      type: object
+      required: [allowed, blocked, alerts]
+      description: Events in the log per minute
+      properties:
+        allowed: { $ref: '#/components/schemas/Values' }
+        blocked: { $ref: '#/components/schemas/Values', description: 'Dropped, refused or stopped' }
+        alerts: { $ref: '#/components/schemas/Values', description: 'Attack alerts, also of attacks that were stopped' }
+    Usage:
+      type: object
+      required: [devices, apps, destinations]
+      properties:
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/UsageEntry' }
+        apps:
+          type: array
+          items: { $ref: '#/components/schemas/UsageEntry' }
+        destinations:
+          type: array
+          items: { $ref: '#/components/schemas/UsageEntry' }
+    UsageEntry:
+      type: object
+      required: [key, receivedBytes, sentBytes]
+      properties:
+        key: { type: string, description: 'Address, or name of the app. An app that is not known has its protocol and port, such as tcp 443' }
+        name: { type: string, description: Name of the device }
+        receivedBytes: { type: integer, format: int64, description: Received by the inside }
+        sentBytes: { type: integer, format: int64, description: Sent by the inside }
     WebFinding:
       type: object
       required: [rule, message, severity]
@@ -2923,7 +3188,7 @@ components:
           items: { type: string }
         state:
           type: string
-          enum: [valid, requesting, waiting, failed]
+          enum: [valid, requesting, waiting, failed, expired]
           description: |
             waiting means that no request was made yet, failed that the last one did not work.
             Until the first certificate arrives, one made by the firewall itself is in use
@@ -2931,7 +3196,32 @@ components:
         selfSigned: { type: boolean, description: The certificate in use was made by the firewall itself }
         expires: { type: string, format: date-time }
         next: { type: string, format: date-time, description: When it is requested again }
+        uploaded: { type: boolean, description: 'You brought it yourself, so the firewall cannot renew it' }
         error: { type: string, description: Why the last request failed }
+    DnsProvider:
+      type: object
+      description: A DNS provider that can prove domains, and what it needs
+      required: [code, name, settings]
+      properties:
+        code: { type: string, description: For the provider of a DNS account }
+        name: { type: string }
+        url: { type: string }
+        popular: { type: boolean }
+        token: { $ref: '#/components/schemas/DnsProviderSetting' }
+        settings:
+          type: array
+          items: { $ref: '#/components/schemas/DnsProviderSetting' }
+    DnsProviderSetting:
+      type: object
+      required: [name, label]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        help: { type: string }
+        secret: { type: boolean }
+        required: { type: boolean }
+        more: { type: boolean, description: Rarely needed }
+        file: { type: boolean, description: The contents of a file }
     PublishedStatus:
       type: object
       required: [name, up, connections, totalConnections, bytesIn, bytesOut, servers]
@@ -3054,6 +3344,42 @@ components:
           type: string
           enum: [running, trial, ready, previous, failed]
           description: 'Running now, running on trial, installed but not used yet, the one from before, or one that did not work'
+    Drive:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string, description: 'Such as sda, or missing' }
+        size: { type: integer, format: int64, description: Bytes }
+        model: { type: string }
+        serial: { type: string }
+        state:
+          type: string
+          enum: [system, good, rebuilding, failed, missing, free, unusable]
+          description: system is the only drive in use, good has everything, and free can be used for a mirror
+        reason: { type: string, description: Why it cannot be used }
+        used: { type: boolean, description: There is something on this free drive }
+        percent: { type: integer, description: How much of a rebuilding drive is up to date }
+    DriveStatus:
+      type: object
+      required: [supported, state, drives]
+      properties:
+        supported: { type: boolean, description: This firewall can mirror its drives }
+        reason: { type: string, description: Why it cannot }
+        state:
+          type: string
+          enum: [single, preparing, mirrored, rebuilding, degraded]
+          description: In the state degraded, a drive failed or is missing
+        drives:
+          type: array
+          items: { $ref: '#/components/schemas/Drive' }
+        job:
+          type: object
+          required: [step, percent]
+          properties:
+            step: { type: string, enum: [copying, restarting, moving-data, adding, removing] }
+            percent: { type: integer }
+            error: { type: string, description: The work ended with this error }
+        undone: { type: string, description: Why the firewall returned to its first drive }
     UpdateStatus:
       type: object
       required: [supported, systems]
@@ -5890,6 +6216,8 @@ components:
         email: { type: string, description: Address for messages about your certificates }
         acceptTerms: { type: boolean, x-cli-name: accept-terms, description: 'You accept the terms of the authority, for Let''s Encrypt see https://letsencrypt.org/repository/' }
         directory: { type: string, description: ACME address of the authority. Empty means Let's Encrypt }
+        externalKeyId: { type: string, x-cli-name: external-key-id, description: 'Key ID that ZeroSSL, Google and some others give you for external account binding' }
+        externalKey: { type: string, format: password, x-cli-name: external-key, description: 'The HMAC key that goes with the key ID. Reads return ********' }
     DnsAccount:
       type: object
       required: [name, provider]
@@ -5898,13 +6226,24 @@ components:
         description: { type: string, description: Free text }
         provider:
           type: string
-          enum: [cloudflare, digitalocean, duckdns, gandi, hetzner, rfc2136]
+          x-ref: [builtinDnsProviders]
           default: cloudflare
-          description: DNS provider, or rfc2136 for a DNS server of your own that takes updates
+          description: |
+            DNS provider, such as cloudflare or route53, or rfc2136 for a DNS server of your own that
+            takes updates. GET /dns-providers lists them all with what each one needs
         token:
           type: string
           format: password
-          description: API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+          description: |
+            API token that may change DNS records, for providers that need only one, or the TSIG
+            secret for rfc2136. Reads return ********
+        settings:
+          type: array
+          x-cli-name: setting
+          x-cli-key: name
+          x-ref: [builtinDnsSettings]
+          description: What else the provider needs, such as aws-access-key-id for route53
+          items: { $ref: '#/components/schemas/DnsAccountSetting' }
         server: { type: string, x-ref: [addresses], x-object: host, description: 'Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53' }
         keyName: { type: string, x-cli-name: key-name, description: Rfc2136 - name of the TSIG key }
         keyAlgorithm:
@@ -5912,6 +6251,13 @@ components:
           x-cli-name: key-algorithm
           enum: [hmac-sha256, hmac-sha512]
           description: Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
+    DnsAccountSetting:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name of the setting }
+        value: { type: string, description: 'Its value, if it is not secret' }
+        secret: { type: string, format: password, description: 'Its value, if it is secret. Reads return ********' }
     Certificate:
       type: object
       required: [name, domains, challenge]
@@ -5921,17 +6267,20 @@ components:
         domains:
           type: array
           x-cli-name: domain
-          description: Names in the certificate, such as www.example.com or *.example.com
+          description: Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
           items: { type: string }
         challenge:
           type: string
-          enum: [http, dns]
+          enum: [http, tls-alpn, dns, upload]
           default: http
           description: |
             How you prove that the names are yours. For http, the authority connects to port 80 of this
-            firewall. For dns, the firewall adds a DNS record; a name with * needs this
-        zone: { type: string, x-ref: [zones], description: 'Http - zone where the authority comes in, usually the internet' }
+            firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+            needs this. upload means that you bring a certificate yourself, and renew it yourself
+        zone: { type: string, x-ref: [zones], description: 'Http and tls-alpn - zone where the authority comes in, usually the internet' }
         dnsAccount: { type: string, x-cli-name: dns-account, x-ref: [dnsAccounts], description: Dns - account to add the record with }
+        chain: { type: string, description: 'Upload - the certificate and those of its issuers, as PEM text' }
+        key: { type: string, format: password, description: 'Upload - the private key, as PEM text without a password. Reads return ********' }
     PublishedService:
       type: object
       required: [name, from, mode, port, servers]

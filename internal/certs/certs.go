@@ -40,12 +40,19 @@ const standInName = "NG Firewall"
 // configuration.
 var ErrNotFound = errors.New("there is no such certificate in the running configuration")
 
+// ErrUploaded is returned when asked to renew a certificate that someone brought.
+var ErrUploaded = errors.New("you uploaded this certificate, so only you can renew it. Upload the new one in its place")
+
 // waits are the pauses after failed requests. Authorities limit how often a
 // request may fail.
 var waits = []time.Duration{time.Minute, 10 * time.Minute, 30 * time.Minute, time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour}
 
 // settle gives a new configuration time to work before a request needs it.
 const settle = 3 * time.Second
+
+// longest is how long a request may take. Some DNS providers need twenty minutes
+// to show a new record.
+const longest = 40 * time.Minute
 
 // Issuer gets a certificate. It returns the chain and the key as PEM.
 type Issuer interface {
@@ -80,10 +87,15 @@ func (r Request) same(o Request) bool {
 		if a.KeyAlgorithm != nil {
 			alg = string(*a.KeyAlgorithm)
 		}
-		return strings.Join([]string{string(a.Provider), model.Str(a.Token), model.Str(a.Server), model.Str(a.KeyName), alg}, "\n")
+		out := []string{a.Provider, model.Str(a.Token), model.Str(a.Server), model.Str(a.KeyName), alg}
+		for _, s := range model.Items(a.Settings) {
+			out = append(out, s.Name, model.Str(s.Value), model.Str(s.Secret))
+		}
+		return strings.Join(out, "\x00")
 	}
 	return r.ID == o.ID && r.Cert.Challenge == o.Cert.Challenge && model.Str(r.Cert.Zone) == model.Str(o.Cert.Zone) &&
-		model.Str(r.Acme.Email) == model.Str(o.Acme.Email) && token(r) == token(o)
+		model.Str(r.Acme.Email) == model.Str(o.Acme.Email) &&
+		model.Str(r.Acme.ExternalKeyId) == model.Str(o.Acme.ExternalKeyId) && model.Str(r.Acme.ExternalKey) == model.Str(o.Acme.ExternalKey) && token(r) == token(o)
 }
 
 // attempts is kept on disk, so that a restart does not repeat requests that
@@ -92,7 +104,13 @@ type attempts struct {
 	Failures int       `json:"failures"`
 	Next     time.Time `json:"next"`
 	Error    string    `json:"error,omitempty"`
+	// Warned is the last of warnings that was given.
+	Warned int `json:"warned,omitempty"`
 }
+
+// warnings are the days before the end of an uploaded certificate on which to
+// remind the administrator.
+var warnings = []int{30, 7, 1}
 
 type item struct {
 	req     Request
@@ -106,8 +124,10 @@ type item struct {
 	again   bool // asked for while a request was on its way
 }
 
+func (i *item) uploaded() bool { return i.req.Cert.Challenge == "upload" }
+
 func (i *item) standIn() bool {
-	return i.leaf.Issuer.CommonName == standInName && i.leaf.Subject.CommonName == standInName
+	return !i.uploaded() && i.leaf.Issuer.CommonName == standInName && i.leaf.Subject.CommonName == standInName
 }
 
 // renewAt leaves a third of the lifetime for renewing.
@@ -172,10 +192,15 @@ func (m *Manager) load(r Request) (*item, error) {
 		err = i.parse(b)
 	}
 	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
+		if !errors.Is(err, fs.ErrNotExist) && !i.uploaded() {
 			slog.Warn("a certificate is unreadable and will be requested again", "certificate", r.Cert.Name, "error", err)
 		}
-		if b, err = SelfSigned(standInName, r.Cert.Domains); err != nil {
+		if i.uploaded() {
+			b, err = uploaded(r.Cert)
+		} else {
+			b, err = SelfSigned(standInName, r.Cert.Domains)
+		}
+		if err != nil {
 			return nil, err
 		}
 		if err := errors.Join(os.MkdirAll(m.dir, 0o700), store.Write(path, b, 0o600)); err != nil {
@@ -187,6 +212,14 @@ func (m *Manager) load(r Request) (*item, error) {
 	}
 	_ = store.ReadJSON(i.triesPath(), &i.tries)
 	return i, nil
+}
+
+func uploaded(x api.Certificate) ([]byte, error) {
+	c, err := model.Pair(model.Str(x.Chain), model.Str(x.Key))
+	if err != nil {
+		return nil, err
+	}
+	return model.PairPEM(c)
 }
 
 func (i *item) triesPath() string { return strings.TrimSuffix(i.path, ".pem") + ".json" }
@@ -298,6 +331,9 @@ func (m *Manager) Renew(name string) error {
 	if i == nil {
 		return ErrNotFound
 	}
+	if i.uploaded() {
+		return ErrUploaded
+	}
 	i.early, i.tries.Next = true, time.Time{}
 	i.again = i.working
 	m.poke()
@@ -319,6 +355,14 @@ func (m *Manager) Status(c model.Config) []api.CertificateStatus {
 			s.State, s.SelfSigned = "waiting", model.Ptr(true)
 		} else {
 			s.Issuer = model.Ptr(strings.TrimSpace(strings.Join(i.leaf.Issuer.Organization, " ") + " " + i.leaf.Issuer.CommonName))
+			if time.Now().After(i.leaf.NotAfter) {
+				s.State = "expired"
+			}
+		}
+		if i.uploaded() {
+			s.Uploaded, s.Domains = model.Ptr(true), append([]string{}, model.LeafNames(i.leaf)...)
+			out = append(out, s)
+			continue
 		}
 		if i.tries.Error != "" {
 			s.State, s.Error = "failed", model.Ptr(i.tries.Error)
@@ -353,6 +397,7 @@ func (m *Manager) Run(ctx context.Context) {
 			}
 		}
 		m.askAuthority(ctx)
+		m.warn()
 		t := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
@@ -374,6 +419,9 @@ func (m *Manager) nextDue() (*item, Request, time.Duration) {
 		return nil, Request{}, time.Minute
 	}
 	for _, i := range m.items {
+		if i.uploaded() {
+			continue
+		}
 		d := max(time.Until(i.due()), time.Until(m.start))
 		if d <= 0 {
 			i.working = true
@@ -390,7 +438,7 @@ func (m *Manager) nextDue() (*item, Request, time.Duration) {
 
 func (m *Manager) request(ctx context.Context, i *item, r Request) {
 	slog.Info("requesting a certificate", "certificate", r.Cert.Name, "domains", r.Cert.Domains)
-	limit, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	limit, cancel := context.WithTimeout(ctx, longest)
 	b, err := m.issuer.Obtain(limit, r)
 	cancel()
 	if ctx.Err() != nil {
@@ -432,6 +480,42 @@ func (m *Manager) request(ctx context.Context, i *item, r Request) {
 	}
 }
 
+// warn reminds of uploaded certificates that end soon, because nothing renews them.
+func (m *Manager) warn() {
+	if m.Active != nil && !m.Active() {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for name, i := range m.items {
+		if !i.uploaded() {
+			continue
+		}
+		left := time.Until(i.leaf.NotAfter)
+		n := 0 // how many warnings are due
+		for _, d := range warnings {
+			if left < time.Duration(d)*24*time.Hour {
+				n++
+			}
+		}
+		if left <= 0 {
+			n++
+		}
+		if n <= i.tries.Warned {
+			continue
+		}
+		i.tries.Warned = n
+		if err := store.WriteJSON(i.triesPath(), i.tries); err != nil {
+			slog.Error("cannot store the state of a certificate", "error", err)
+		}
+		says := "ends on " + i.leaf.NotAfter.Local().Format("2 January 2006")
+		if left <= 0 {
+			says = "has expired"
+		}
+		events.Publish("certificate-expires", name, fmt.Sprintf("The certificate %s %s. You uploaded it, so upload a new one in its place", name, says))
+	}
+}
+
 // askAuthority finds certificates that the authority wants replaced early,
 // such as after a mistake on its side.
 func (m *Manager) askAuthority(ctx context.Context) {
@@ -446,7 +530,7 @@ func (m *Manager) askAuthority(ctx context.Context) {
 	m.mu.Lock()
 	var ask []question
 	for _, i := range m.items {
-		if !i.standIn() && i.tries.Error == "" && time.Since(i.asked) > 6*time.Hour {
+		if !i.standIn() && !i.uploaded() && i.tries.Error == "" && time.Since(i.asked) > 6*time.Hour {
 			i.asked = time.Now()
 			ask = append(ask, question{i, i.req, i.leaf})
 		}

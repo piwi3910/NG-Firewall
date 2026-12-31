@@ -7,6 +7,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
@@ -49,6 +50,12 @@ var operational = []command{
 		}},
 		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
 		leaf("traffic", "Traffic of each inside device now"),
+		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
+			leaf("hour", "The last hour"),
+			leaf("day", "The last 24 hours"),
+			leaf("week", "The last seven days"),
+			leaf("month", "The last 31 days"),
+		}},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
@@ -59,7 +66,7 @@ var operational = []command{
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
@@ -67,6 +74,7 @@ var operational = []command{
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
 		leaf("modules", "Optional features and what they use"),
@@ -83,6 +91,9 @@ var operational = []command{
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
 		leaf("certificates", "Certificates, when they expire and what went wrong"),
+		{word: "dns-providers", help: "DNS providers that can prove a domain, or what one of them needs", args: func(c *CLI, _ []string) []Option {
+			return c.refOptions(&schema.Node{Refs: []string{"builtinDnsProviders"}})
+		}},
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		leaf("devices", "Devices on the connected networks and whose they are"),
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
@@ -124,6 +135,7 @@ var operational = []command{
 		return settingOptions(captureSettings)(c, ws[1:])
 	}},
 	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
+	{word: "drive", help: "Mirror everything on several drives", next: driveCommands},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
 	}}}},
@@ -182,6 +194,31 @@ var operational = []command{
 	leaf("exit", "Leave"),
 }
 
+var commitWords = []command{
+	leaf("check", "Look for problems without changing anything"),
+	{word: "confirmed", help: "Choose how long it waits for confirm", args: func(*CLI, []string) []Option {
+		return []Option{{"<minutes>", "1 to 60"}, {"comment", "Describe the change"}}
+	}},
+	{word: "permanent", help: "Keep it without asking, such as in a script"},
+	{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
+}
+
+func rollbackArgs(_ *CLI, ws []string) []Option {
+	switch len(ws) {
+	case 0:
+		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
+	case 1:
+		return []Option{{"commit", "Use it at once, and return after 5 minutes unless confirmed"}}
+	case 2:
+		var out []Option
+		for _, w := range commitWords {
+			out = append(out, Option{w.word, w.help})
+		}
+		return out
+	}
+	return nil
+}
+
 var configuration = []command{
 	{word: "set", help: "Add or change a setting", args: (*CLI).setOptions},
 	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
@@ -189,20 +226,11 @@ var configuration = []command{
 	{word: "rename", help: "Give an entry another name, also everywhere it is used", args: (*CLI).renameOptions},
 	{word: "references", help: "Show where an entry is used", args: (*CLI).renameOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
-	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: []command{
-		leaf("check", "Look for problems without changing anything"),
-		{word: "confirmed", help: "Choose how long it waits for confirm", args: func(*CLI, []string) []Option {
-			return []Option{{"<minutes>", "1 to 60"}, {"comment", "Describe the change"}}
-		}},
-		{word: "permanent", help: "Keep it without asking, such as in a script"},
-		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
-	}},
+	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: commitWords},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},
-	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
-		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
-	}},
+	{word: "rollback", help: "Go back to an earlier version, through the draft or at once", args: rollbackArgs},
 	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {
 		return []Option{{"<file>", "Such as a copy of /etc/ngfw/ngfw.conf"}}
 	}},
@@ -297,6 +325,29 @@ func appOptions() []Option {
 	return out
 }
 
+// dnsSettingOptions lists the settings that the provider of a DNS account knows.
+func dnsSettingOptions(account conf.Tree, n *schema.Node) []Option {
+	code, _ := account["provider"].(string)
+	if p, ok := dnsproviders.Find(code); ok {
+		var out []Option
+		for _, s := range p.Settings {
+			help := s.Label
+			if s.Secret {
+				help += " (secret)"
+			}
+			if s.Required {
+				help += " (needed)"
+			}
+			if s.Help != "" {
+				help += ". " + s.Help
+			}
+			out = append(out, Option{s.Name, help})
+		}
+		return out
+	}
+	return []Option{{"<name>", n.Description}}
+}
+
 // manyApps is in place of the apps while nothing of the name is typed, because
 // there are too many to read.
 var manyApps = Option{"<app>", "One of the known apps. Type the start of its name, or look with: show apps <text>"}
@@ -326,8 +377,14 @@ func serviceOptions(own []Option) []Option {
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
-		if r == "builtinApps" {
+		switch r {
+		case "builtinApps":
 			out = append(out, appOptions()...)
+			continue
+		case "builtinDnsProviders":
+			for _, p := range dnsproviders.All() {
+				out = append(out, Option{p.Code, p.Name})
+			}
 			continue
 		}
 		at := c.tree()
@@ -377,6 +434,9 @@ func (c *CLI) setOptions(ws []string) []Option {
 			at, _ = at[x.JSON].(conf.Tree)
 			n = x
 		case schema.Collection:
+			if last && slices.Contains(x.Refs, "builtinDnsSettings") {
+				return dnsSettingOptions(at, x)
+			}
 			if last {
 				return append(append(c.entryNames(x, at), c.refOptions(x)...), Option{"<" + x.Key + ">", x.Description})
 			}

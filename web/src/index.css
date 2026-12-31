@@ -37,7 +37,15 @@
   --color-good: var(--az-good-strong);
   --color-warn: var(--az-warn-strong);
   --color-bad: var(--az-bad-strong);
+
+  /* Graphs. These steps of the Azrty hues can be told apart by everybody, on both backgrounds. */
+  --color-receive: light-dark(oklch(0.55 0.115 168), oklch(0.7 0.12 170));
+  --color-send: light-dark(oklch(0.5 0.14 250), oklch(0.62 0.14 250));
+  --color-stopped: light-dark(oklch(0.55 0.16 25), oklch(0.7 0.13 22));
 }
+
+/* Height of the bar with the search. */
+:root { --bar: 48px; }
 
 @layer components {
   /* Browser text size settings keep working; Azrty sizes are in pixels. */
@@ -45,7 +53,14 @@
   button:not(:disabled), select:not(:disabled) { cursor: pointer; }
   dialog { color: inherit; }
   dialog::backdrop { background: var(--az-backdrop); backdrop-filter: blur(5px); }
-  .az-table td { white-space: normal; }
+  .az-table td { white-space: normal; padding: 7px 14px; }
+  .az-table th { padding: 8px 14px; position: sticky; top: 0; z-index: 5; }
+  .az-table tbody tr:hover > td { background: color-mix(in oklch, var(--az-hover) 45%, transparent); }
+  /* A long list scrolls in its frame, so its heading and the page stay in sight. --rest is what else is on the page. */
+  .az-list { max-height: max(340px, calc(100dvh - var(--bar) - var(--rest, 170px))); }
+  .dense .az-badge { padding: 2px 6px; }
+  .log-table td { padding: 4px 12px; white-space: nowrap; font-size: 12px; }
+  .az-sidebar__foot, .az-avatar { flex: none; }
 
   /* Fingers need more room than a mouse pointer. */
   @media (pointer: coarse) {
@@ -57,7 +72,7 @@
 /* Every text input and select. */
 @utility field {
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 12px;
   color: var(--az-text);
   background-color: var(--az-input-bg);
   border: 1px solid var(--az-border-strong);

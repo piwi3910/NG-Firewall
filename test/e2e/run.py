@@ -1911,7 +1911,11 @@ print(got.count(b"ok"))
         named(c["policies"], "stop")["apps"] = ["web"]
     commit(apps)
     p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
-    wait(lambda: get(seven, "/", 1), "the classifier")
+    # Until it listens, the app is unknown and "stop" does not apply. On a real
+    # firewall it starts before the rules.
+    queues = lambda: {l.split()[0] for l in sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()}
+    wait(lambda: {"300", "301"} <= queues(), "the classifier")
+    assert get(seven, "/")
     last = log()[0]["id"]
     assert get(eight, "/") and get(eight, "/attack")
     assert not get(seven, "/attack"), "with apps, the attack got through"
@@ -3151,7 +3155,7 @@ def t_tools():
     commit(undo)
     s = subprocess.Popen(["ip", "netns", "exec", "wan", "iperf3", "-s", "-1", "-p", "5201"], stdout=subprocess.DEVNULL); procs.append(s)
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
-    c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "40", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
+    c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "110", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
     try:
         d = {}
         def measured():
@@ -3159,6 +3163,17 @@ def t_tools():
             return 6e6 < d.get("192.168.1.10", {}).get("sendBitsPerSecond", 0) < 11e6
         wait(measured, "the traffic of a device", 25)
         assert "203.0.113.1" not in d, d
+        # The graphs remember it, by device, app and destination.
+        def remembered():
+            u = api("GET", "/status/usage?range=day")
+            sent = lambda part, key: sum(x["sentBytes"] for x in u[part] if x["key"] == key)
+            return min(sent("devices", "192.168.1.10"), sent("destinations", "203.0.113.1"), sum(x["sentBytes"] for x in u["apps"])) > 1e6
+        wait(remembered, "the traffic of a device in the history", 45)
+        # A point of the graph is the average of 10 seconds, so the first full one comes later.
+        def drawn():
+            past = next(x for x in api("GET", "/status/history")["interfaces"] if x["name"] == "wan0")
+            return max(past["send"][-6:]) > 5e6
+        wait(drawn, "the traffic of an interface in the history", 30)
         l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
         assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
         # On the fast path, packets are hidden on a VLAN but not in a recording.
@@ -3447,7 +3462,13 @@ def start_pebble():
                           "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": False}}, open(f"{tmp}/pebble.json", "w"))
     os.environ.update(SSL_CERT_FILE=f"{tmp}/pebble.pem", PEBBLE_VA_NOSLEEP="1", PEBBLE_AUTHZREUSE="0")
     os.makedirs("/etc/netns/wan", exist_ok=True)
-    open("/etc/netns/wan/hosts", "w").write("203.0.113.2 www.example.test app.example.test\n")
+    open("/etc/netns/wan/hosts", "w").write("203.0.113.2 www.example.test app.example.test tls.example.test\n")
+    # ngfwd looks for the records that it adds. dnszone.py answers during that test.
+    os.makedirs("/etc/netns/fw", exist_ok=True)
+    open("/etc/netns/fw/resolv.conf", "w").write("nameserver 203.0.113.1\n")
+    if os.path.exists(f"{bins}/ngfw-dnsproof"):
+        os.makedirs(f"{tmp}/root/usr/lib/ngfw", exist_ok=True)
+        shutil.copy(f"{bins}/ngfw-dnsproof", f"{tmp}/root/usr/lib/ngfw/")
 
 
 def start_proxy():
@@ -3460,7 +3481,11 @@ def start_proxy():
     open(f"{d}/haproxy.cfg", "w").write(cfg)
     ports = [w.split(":::")[1].split()[0] for w in cfg.splitlines() if "bind :::" in w]
     p = spawn(["haproxy", "-W", "-f", f"{d}/haproxy.cfg"], "fw", "haproxy")
-    wait(lambda: all(f":{n} " in sh("ss -ltn", "fw").stdout for n in ports), "the proxy")
+    missing = lambda: [n for n in ports if f":{n} " not in sh("ss -ltn", "fw").stdout]
+    try:
+        wait(lambda: not missing(), "the proxy", 30)
+    except RuntimeError as e:
+        raise RuntimeError(f"{e}: nothing on {missing()}, running {p.poll() is None}\n{sh('ss -ltn', 'fw').stdout}")
     return p, ports
 
 
@@ -3502,7 +3527,9 @@ def guest_password():
 def t_published():
     "certificates arrive and published services answer only whom they should"
     global fwd
-    spawn([args.pebble, "-config", f"{tmp}/pebble.json", "-strict"], "wan", "pebble")
+    zone = spawn([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dnszone.py"), "203.0.113.1", "203.0.113.2"], "wan", "dnszone")
+    wait(lambda: reaches("wan", "203.0.113.1", 5380), "the DNS server")
+    spawn([args.pebble, "-config", f"{tmp}/pebble.json", "-strict", "-dnsserver", "203.0.113.1:53"], "wan", "pebble")
     wait(lambda: reaches("wan", "203.0.113.1", 15000), "pebble")
     sh(f"{sys.executable} -c \"import ssl,urllib.request as u; open('{tmp}/roots.pem','wb').write(u.urlopen('https://203.0.113.1:15000/roots/0',context=ssl._create_unverified_context()).read())\"", "wan")
     one, two = web_server("lan", 8081, "one"), web_server("lan", 8082, "two")
@@ -3516,6 +3543,32 @@ def t_published():
     wait(lambda: state("www")["state"] == "valid" and "Pebble" in state("www").get("issuer", ""), "the first certificate", 30)
     guest_password()
 
+    # The other ways to prove a name: port 443, and a DNS record.
+    def others(c):
+        c["certificates"] += [{"name": "tls", "domains": ["tls.example.test"], "challenge": "tls-alpn", "zone": "outside"},
+                              {"name": "all", "domains": ["example.test", "*.example.test"], "challenge": "dns", "dnsAccount": "own"}]
+        c["dnsAccounts"] = [{"name": "own", "provider": "httpreq", "settings": [{"name": "httpreq-endpoint", "value": "http://203.0.113.1:5380"}, {"name": "httpreq-username", "value": "fw"}, {"name": "httpreq-password", "secret": "a secret"}]}]
+    commit(others)
+    assert api("GET", "/config/running")["dnsAccounts"][0]["settings"][2]["secret"] == "********"
+    for n in ("tls", "all"):
+        wait(lambda: state(n)["state"] == "valid" or state(n).get("error") and print("     ", state(n)), f"the certificate {n}", 60)
+    assert "[]" in sh("curl -s http://203.0.113.1:5380/", "wan").stdout.replace(" ", ""), "the record is still there"
+    assert not reaches("wan", "203.0.113.2", 443, timeout=1), "port 443 stays open"
+
+    # A certificate that someone brings, with the files in any order.
+    sh(f"""cd {tmp} && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 9 -subj /CN=own-authority -addext keyUsage=critical,keyCertSign -keyout ca.key -out ca.pem
+openssl req -newkey rsa:2048 -nodes -subj /CN=own -keyout own.key -out own.csr
+printf 'subjectAltName=DNS:own.example.test\\nauthorityKeyIdentifier=keyid\\n' >own.ext && openssl x509 -req -in own.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 9 -extfile own.ext -out own.pem
+cat ca.pem >>roots.pem""")
+    text = lambda n: open(f"{tmp}/{n}").read()
+    problems = edit(lambda c: c["certificates"].append({"name": "own", "domains": [], "challenge": "upload", "chain": text("ca.pem") + text("own.pem"), "key": text("ca.key").replace("\n", " ")}))["problems"]
+    assert not problems, problems  # the key of the authority fits its own certificate
+    def own(c):
+        c["certificates"][-1]["key"] = text("own.key")
+    commit(own)
+    assert (state("own")["state"], state("own")["uploaded"], state("own")["domains"]) == ("valid", True, ["own.example.test"]), state("own")
+    api("POST", "/certificates/own/renew", want=(409,))
+
     def publish(c):
         c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]
         c["certificates"].append({"name": "app", "domains": ["app.example.test"], "challenge": "http", "zone": "outside"})
@@ -3525,6 +3578,7 @@ def t_published():
             {**base, "name": "www", "from": ["outside", "inside"], "certificate": "www", "hostNames": ["www.example.test"], "redirectHttp": True, "healthSeconds": 1, "healthPath": "/health", "balance": "round-robin"},
             {**base, "name": "admin", "from": ["outside"], "certificate": "www", "hostNames": ["www.example.test"], "path": "/admin", "sources": ["guests"]},
             {**base, "name": "app", "from": ["outside"], "certificate": "app", "hostNames": ["app.example.test"], "sources": ["guests"]},
+            {**base, "name": "own", "from": ["outside"], "certificate": "own", "hostNames": ["own.example.test"]},
             {**base, "name": "private", "from": ["inside"], "mode": "http", "port": 8088, "servers": servers[:1]},
             {**base, "name": "raw", "from": ["outside"], "mode": "tcp", "port": 2525, "sources": ["guests"], "servers": [{"name": "pool", "address": "pool", "port": 80}]},
         ]
@@ -3536,6 +3590,10 @@ def t_published():
         # Now port 80 belongs to the proxy, which passes the authority on.
         api("POST", "/certificates/app/renew", want=(202,))
         wait(lambda: state("app")["state"] == "valid", "a certificate through the proxy", 30)
+        before = state("tls")["expires"]
+        time.sleep(1)
+        api("POST", "/certificates/tls/renew", want=(202,))
+        wait(lambda: state("tls")["state"] == "valid" and state("tls")["expires"] != before, "a certificate through the proxy on port 443", 30)
         proxy.terminate(); proxy.wait()
         api("POST", "/objects/pool/entries", {"add": ["192.168.1.10"]})
         proxy, ports = start_proxy()
@@ -3548,6 +3606,9 @@ def t_published():
         status, headers, _ = fetch("wan", "http://80/a?b", "www.example.test", "203.0.113.2")
         assert status == 301 and {k.lower(): v for k, v in headers.items()}["location"] == "https://www.example.test/a?b", (status, headers)
         assert fetch("wan", "https://443/", "other.example.test", "203.0.113.2")[0] == 0, "an unknown name was served"
+
+        got = fetch("wan", "https://443/", "own.example.test", "203.0.113.2")
+        assert got[0] == 200, ("the uploaded certificate is not used", got)
 
         # Inside, the same name works, and the web interface stays where it was.
         assert fetch("lan", "https://443/", "www.example.test", "203.0.113.2")[0] == 200
@@ -3579,7 +3640,8 @@ def t_published():
     finally:
         proxy.terminate(); proxy.wait(); one.terminate()
 
-    commit(lambda c: (c.pop("publishedServices"), c.pop("certificates")))
+    commit(lambda c: (c.pop("publishedServices"), c.pop("certificates"), c.pop("dnsAccounts")))
+    zone.terminate()
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
@@ -3784,6 +3846,8 @@ try:
         missing = [b for b in {t_mobile: ("fakemodem",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
+        elif t is t_published and not os.path.exists(f"{bins}/ngfw-dnsproof"):
+            missing = ["ngfw-dnsproof"]
         why = "there is no " + " and no ".join(missing) if missing else lacks and f"this kernel has no {lacks}"
         if why:
             skip(t.__doc__, why)
@@ -3817,12 +3881,13 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.rmtree("/etc/netns/wan", ignore_errors=True)
+    shutil.rmtree("/etc/netns/fw", ignore_errors=True)
 print(f"{len(passed)} passed, {len(failed)} failed, {len(skipped)} skipped")
 sys.exit(1 if failed else 0)
