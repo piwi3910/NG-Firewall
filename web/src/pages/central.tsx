@@ -1,6 +1,7 @@
 import { Copy, Eye, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type Config, client, samePath, take, useAction, useCentral, useEditWhole, useRights, useWholeDraft } from "../api";
+import { useGlobal } from "../central";
 import { Changes } from "../commit";
 import { Words } from "../collection";
 import { choices, Editor, type Field, Input, type Item } from "../form";
@@ -113,7 +114,7 @@ function Client() {
   const leave = useAction(() => take(client.POST("/central/leave")));
   const s = status.data?.server;
   if (!s) return <p className="text-soft">Connecting…</p>;
-  const managed = status.data?.managed ?? [];
+  const global = useGlobal();
   return (
     <div className="space-y-5">
       {leave.error && <Notice tone="bad">{leave.error.message}</Notice>}
@@ -132,10 +133,17 @@ function Client() {
         />
       </Panel>
       <Panel title="Only the server can change these">
-        <Table head={["Setting"]} empty="Nothing yet.">
-          {managed.map((p) => (
+        <Table head={["Setting", "This firewall itself had"]} empty="Nothing yet.">
+          {global.paths.map((p) => (
             <tr key={p.join(" ")}>
               <Cell className="font-mono">{p.join(" › ")}</Cell>
+              <Cell>
+                {global.own(p)?.map((c) => (
+                  <code key={c} className="block break-all">
+                    {c}
+                  </code>
+                )) ?? "—"}
+              </Cell>
             </tr>
           ))}
         </Table>

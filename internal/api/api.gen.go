@@ -2536,8 +2536,11 @@ type CentralStatus struct {
 	Firewalls []ManagedFirewallStatus `json:"firewalls"`
 
 	// Managed On a client, the parts of the configuration that only the server can change
-	Managed [][]string         `json:"managed"`
-	Role    *CentralStatusRole `json:"role,omitempty"`
+	Managed [][]string `json:"managed"`
+
+	// Overridden On a client, those of them where the server replaced something that this firewall had itself
+	Overridden *[]OverriddenSetting `json:"overridden,omitempty"`
+	Role       *CentralStatusRole   `json:"role,omitempty"`
 
 	// Server On a client, its server
 	Server *CentralLink `json:"server,omitempty"`
@@ -4674,6 +4677,13 @@ type OspfInterface struct {
 
 	// Priority Highest becomes the designated router. 0 never does
 	Priority *int `json:"priority,omitempty"`
+}
+
+// OverriddenSetting defines model for OverriddenSetting.
+type OverriddenSetting struct {
+	// Own The commands for what the firewall had itself. It comes back once the server no longer sets this
+	Own  []string `json:"own"`
+	Path []string `json:"path"`
 }
 
 // PasswordChange defines model for PasswordChange.

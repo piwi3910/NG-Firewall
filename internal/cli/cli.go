@@ -632,7 +632,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		if err != nil {
 			return err
 		}
-		return c.print(t, ws[1:])
+		return c.print(ctx, t, ws[1:])
 	}
 	return nil
 }
@@ -644,7 +644,7 @@ func (c *CLI) history(ctx context.Context) ([]api.Version, error) {
 }
 
 // print shows a configuration or a part. "| set" gives commands to paste.
-func (c *CLI) print(t conf.Tree, ws []string) error {
+func (c *CLI) print(ctx context.Context, t conf.Tree, ws []string) error {
 	if i := slices.Index(ws, "|"); i >= 0 {
 		if _, err := conf.Pick(arg(ws, i+1), []string{"set"}); err != nil {
 			return errors.New("after | use set")
@@ -656,7 +656,7 @@ func (c *CLI) print(t conf.Tree, ws []string) error {
 		fmt.Fprintln(c.Out, strings.Join(cmds, "\n"))
 		return nil
 	}
-	s, err := conf.Block(t, ws)
+	s, err := conf.BlockWith(t, ws, c.global(ctx, t))
 	if err != nil {
 		return err
 	}
@@ -728,7 +728,7 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 				return nil
 			}
 		}
-		return c.print(c.cached, rest)
+		return c.print(ctx, c.cached, rest)
 	case "commit":
 		return c.commit(ctx, rest)
 	case "vpn-client":

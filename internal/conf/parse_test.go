@@ -64,3 +64,32 @@ func TestMistakesNameTheLine(t *testing.T) {
 		}
 	}
 }
+
+func TestNotes(t *testing.T) {
+	tr := Tree{}
+	for _, c := range [][]string{{"address", "my office", "value", "10.0.0.1"}, {"dns", "domain", "a.example"}, {"dns", "forwarder", "9.9.9.9"}} {
+		if err := Set(tr, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	notes := map[string]string{PathWords([]string{"addresses", "my office"}): "one", PathWords([]string{"dns", "domain"}): "two"}
+	for _, x := range []struct {
+		path []string
+		want string
+	}{
+		{nil, "address \"my office\" { # one\n"},
+		{nil, "    forwarder 9.9.9.9;\n    domain a.example; # two\n"},
+		{[]string{"dns"}, "domain a.example; # two\n"},
+		{[]string{"dns", "domain"}, "domain a.example; # two\n"},
+	} {
+		got, err := BlockWith(tr, x.path, notes)
+		if err != nil || !strings.Contains(got, x.want) {
+			t.Errorf("%v: %q is missing in\n%s %v", x.path, x.want, got, err)
+		}
+		if x.path == nil {
+			if _, err := Parse(got); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+}
