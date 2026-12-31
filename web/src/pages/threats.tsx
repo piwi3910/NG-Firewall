@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
 import type { Field } from "../form";
-import { scope } from "../scope";
+import { scope, live as onFirewall } from "../scope";
 import { Cell, Check, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { Section } from "./system";
@@ -81,7 +81,7 @@ export function Threats() {
   const edit = useEdit();
   const { operate } = useRights();
   const feeds = useFeeds();
-  const live = useQuery({ queryKey: ["threats"], queryFn: () => take(client.GET("/status/threats")), refetchInterval: 10000 });
+  const live = useQuery({ queryKey: ["threats"], queryFn: () => take(client.GET("/status/threats")), refetchInterval: 10000, enabled: onFirewall });
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const t = config.threatBlocking;

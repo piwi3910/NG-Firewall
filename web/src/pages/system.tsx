@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
-import { type Field, Input, type Item } from "../form";
+import { type Field, flatten, Input, type Item, unflatten } from "../form";
 import { scope } from "../scope";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
@@ -69,7 +69,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   const edit = useEdit();
   const { operate } = useRights();
   const [item, setItem] = useState<Item | null>(null);
-  const now = item ?? ((config[part.key] ?? {}) as Item);
+  const now = item ?? flatten((config[part.key] ?? {}) as Item, part.fields);
   const shown = part.fields.filter((f) => f.show?.(now) ?? true);
   return (
     <Panel title={part.title}>
@@ -80,8 +80,8 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
           const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0) || (part.key === "ups" && !kept.connection) || (part.key === "nat64" && !kept.enabled && !kept.zone);
           // Other settings of this part may have changed in the meantime.
-          const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key === k)));
-          const mine = Object.fromEntries(Object.entries(kept).filter(([k]) => shown.some((f) => f.key === k)));
+          const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key.split(".")[0] === k)));
+          const mine = unflatten(Object.fromEntries(Object.entries(kept).filter(([k]) => shown.some((f) => f.key === k || f.key.startsWith(`${k}.`)))), part.fields);
           await edit.mutateAsync((c) => Object.assign(c, { [part.key]: unused ? undefined : { ...own(c), ...mine } })).then(() => setItem(null), () => {});
         }}
       >
@@ -94,7 +94,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
             item={now}
             config={config}
             onChange={(v) => setItem({ ...now, [f.key]: v })}
-            problems={data?.problems.filter((p) => samePath(p.path, [part.key, f.key])).map((p) => p.message)}
+            problems={data?.problems.filter((p) => samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
           />
         ))}
         <div className="flex justify-end gap-2">

@@ -2,14 +2,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { client, take, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { choices, type Item } from "../form";
-import { scope } from "../scope";
+import { scope, live as onFirewall } from "../scope";
 import { Button, Cell, Notice, Panel, Table, Tag, when } from "../ui";
 import { disabledField, nameColumn, nameField } from "./collections";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 
 export function Alerts() {
-  const recent = useQuery({ queryKey: ["alerts"], queryFn: () => take(client.GET("/status/alerts")), refetchInterval: 5000 });
+  const recent = useQuery({ queryKey: ["alerts"], queryFn: () => take(client.GET("/status/alerts")), refetchInterval: 5000, enabled: onFirewall });
   const { operate } = useRights();
   const test = useMutation({ mutationFn: (name: string) => take(client.POST("/tools/alert-test", { body: { name } })) });
   return (
@@ -25,7 +25,7 @@ export function Alerts() {
         { head: "Sends to", cell: (i) => (i.type === "email" ? <Words of={i.recipients} any="nobody" /> : "Webhook") },
         { head: "About", cell: (i) => <Words of={i.events} any="everything" /> },
         {
-          head: "Test",
+          head: "Test", live: true,
           cell: (i) => (
             <Button className="whitespace-nowrap" disabled={!operate || test.isPending || scope.kind === "shared"} onClick={() => test.mutate(String(i.name))}>
               Send a test

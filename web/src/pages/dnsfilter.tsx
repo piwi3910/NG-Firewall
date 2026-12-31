@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { client, take, useDraft, useStatus } from "../api";
-import type { Field } from "../form";
+import { choices, type Field } from "../form";
 import { scope } from "../scope";
 import { Notice, PageHead, Panel, Tag } from "../ui";
 import { Section } from "./system";
@@ -79,6 +79,54 @@ const rules: Field[] = [
   { key: "allow", label: "Never block", type: "list", placeholder: "example.com" },
 ];
 
+const safeSearch: Field[] = [
+  { key: "safeSearch.google", label: "Google without explicit results", type: "check" },
+  { key: "safeSearch.bing", label: "Bing without explicit results", type: "check" },
+  { key: "safeSearch.duckduckgo", label: "DuckDuckGo without explicit results", type: "check" },
+  {
+    key: "safeSearch.youtube",
+    label: "YouTube",
+    type: "choice",
+    none: "No restriction",
+    options: () => [
+      { value: "moderate", label: "Moderate restriction" },
+      { value: "strict", label: "Strict restriction" },
+    ],
+  },
+];
+
+const more: Field[] = [
+  ...safeSearch,
+  {
+    key: "groups",
+    label: "Groups of devices",
+    type: "items",
+    fresh: { name: "" },
+    help: "Only the categories and lists of the group count for its devices",
+    fields: [
+      { key: "name", label: "Name" },
+      { key: "networks", label: "Addresses and networks", type: "list" },
+      { key: "categories", label: "Block categories", type: "list", only: true, options: () => Object.entries(kinds).map(([value, label]) => ({ value, label })) },
+      { key: "lists", label: "Your own lists", type: "list" },
+      { key: "allow", label: "Never block", type: "list" },
+      ...safeSearch,
+    ],
+  },
+  {
+    key: "rewrites",
+    label: "Names that get another answer",
+    type: "items",
+    fresh: { type: "A", domain: "", value: "" },
+    fields: [
+      { key: "name", label: "Name of this entry" },
+      { key: "domain", label: "Name to answer" },
+      { key: "type", label: "Kind of answer", type: "choice", options: choices("A", "AAAA", "CNAME") },
+      { key: "value", label: "Address or other name" },
+      { key: "group", label: "Only for this group" },
+    ],
+  },
+];
+
 // The screens of Nexora that make sense here. The rest is set by the firewall.
 const screens = "dashboard,query-log,filtering,filter-categories,policies,rewrites";
 
@@ -112,7 +160,7 @@ export function DnsFilter() {
       <Section part={{ key: "dnsFilter", title: "Settings", fields: settings }} config={draft.data.config} />
       {scope.kind !== "own" && (
         <div className="mt-6">
-          <Section part={{ key: "dnsFilter", title: "Lists and categories", about: "Groups and rewrites are set on the firewall itself, or on the command line.", fields: rules }} config={draft.data.config} look="plain" />
+          <Section part={{ key: "dnsFilter", title: "Lists and categories", fields: [...rules, ...more] }} config={draft.data.config} look="plain" />
         </div>
       )}
       {scope.kind === "own" && s?.enabled && (

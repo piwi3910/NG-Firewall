@@ -6,6 +6,7 @@ import type { Field, Item } from "../form";
 import { bytes, IconButton, Notice, Tag, when } from "../ui";
 import { Section } from "./system";
 import { applications, exceptionFields } from "./webfirewall";
+import { live as onFirewall } from "../scope";
 
 const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
 const descriptionField: Field = { key: "description", label: "Description" };
@@ -33,7 +34,7 @@ const modes: Record<string, string> = {
 };
 
 export function PublishedServices() {
-  const live = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, retry: false });
+  const live = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
   return (
     <CollectionPage
       name="publishedServices"
@@ -79,7 +80,7 @@ export function PublishedServices() {
           },
         },
         {
-          head: "Traffic",
+          head: "Traffic", live: true,
           cell: (i) => {
             const now = live.data?.find((x) => x.name === i.name);
             if (!now) return <span className="text-soft">—</span>;
@@ -228,7 +229,7 @@ function Dns() {
 
 export function Certificates() {
   const draft = useDraft();
-  const live = useQuery({ queryKey: ["certificates"], queryFn: () => take(client.GET("/certificates")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["certificates"], queryFn: () => take(client.GET("/certificates")), refetchInterval: 5000, enabled: onFirewall });
   const { operate } = useRights();
   const renew = useAction((name: string) => take(client.POST("/certificates/{name}/renew", { params: { path: { name } } })));
   return (
@@ -246,7 +247,7 @@ export function Certificates() {
             nameColumn,
             { head: "Names", cell: (i) => <Words of={i.domains} /> },
             {
-              head: "State",
+              head: "State", live: true,
               cell: (i) => {
                 const s = live.data?.find((x) => x.name === i.name);
                 if (!s) return <span className="text-soft">not committed</span>;
@@ -260,7 +261,7 @@ export function Certificates() {
               },
             },
             {
-              head: "Valid until",
+              head: "Valid until", live: true,
               cell: (i) => {
                 const s = live.data?.find((x) => x.name === i.name);
                 if (!s?.expires || s.selfSigned) return <span className="text-soft">—</span>;
@@ -273,7 +274,7 @@ export function Certificates() {
               },
             },
             {
-              head: "Renew",
+              head: "Renew", live: true,
               cell: (i) =>
                 operate && live.data?.some((x) => x.name === i.name) ? (
                   <IconButton label={`Request ${i.name} again now`} disabled={renew.isPending} onClick={() => renew.mutate(String(i.name))}>

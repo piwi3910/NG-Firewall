@@ -19,6 +19,9 @@ function load(): Scope {
 
 export const scope: Readonly<Scope> = load();
 
+/** Whether the pages show a firewall, which has a state, and not a configuration for several. */
+export const live = scope.kind !== "shared";
+
 export function enter(next: Scope, page = "/") {
   sessionStorage.setItem(key, JSON.stringify(next));
   window.location.assign(page);

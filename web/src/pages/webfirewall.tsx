@@ -5,6 +5,7 @@ import { client, type Config, type Event, take, useDraft, useEdit, useRights } f
 import { Editor, type Field, type Item } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
+import { live as onFirewall } from "../scope";
 
 type Finding = NonNullable<Event["findings"]>[number];
 
@@ -54,8 +55,8 @@ export function WebFirewall() {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
-  const live = useQuery({ queryKey: ["web-firewall"], queryFn: () => take(client.GET("/status/web-firewall")), refetchInterval: 5000 });
-  const events = useQuery({ queryKey: ["events", "web"], queryFn: () => take(client.GET("/events", { params: { query: { kind: "web", limit: 100 } } })), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["web-firewall"], queryFn: () => take(client.GET("/status/web-firewall")), refetchInterval: 5000, enabled: onFirewall });
+  const events = useQuery({ queryKey: ["events", "web"], queryFn: () => take(client.GET("/events", { params: { query: { kind: "web", limit: 100 } } })), refetchInterval: 5000, enabled: onFirewall });
   const [open, setOpen] = useState<{ event: Event; item: Item } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
@@ -67,14 +68,14 @@ export function WebFirewall() {
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
         {events.error && <Notice tone="bad">{events.error.message}</Notice>}
-        {chosen.length === 0 && (
+        {onFirewall && chosen.length === 0 && (
           <Notice tone="warn">
             No service is protected yet. Edit one on the page <Link to="/published">Published services</Link> and choose to look for attacks.
           </Notice>
         )}
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        <Panel title="Protected services">
+        {onFirewall && <Panel title="Protected services">
           <Table head={["Service", "Attacks are", "Inspected", "Suspicious", "Stopped"]} empty={live.isPending ? "Loading…" : "Not running."}>
             {(live.data?.services ?? []).map((s) => (
               <tr key={s.name}>
@@ -91,7 +92,7 @@ export function WebFirewall() {
             ))}
           </Table>
           {live.data?.rules && <p className="px-5 py-3 text-xs text-soft">OWASP Core Rule Set {live.data.rules}. New rules come with updates of the firewall.</p>}
-        </Panel>
+        </Panel>}
         <Section
           config={config}
           part={{
@@ -109,7 +110,7 @@ export function WebFirewall() {
           }}
         />
       </div>
-      <div className="mt-6">
+      {onFirewall && <div className="mt-6">
         <Panel title="Suspicious requests">
           <Table head={["Time", "Result", "Request", "What was found"]} empty={events.isPending ? "Loading…" : "Nothing suspicious so far."}>
             {(events.data ?? []).map((e) => (
@@ -152,7 +153,7 @@ export function WebFirewall() {
           </Table>
         </Panel>
         <p className="mt-3 text-xs text-soft">Values are never kept, because they can be passwords. The same finding from the same address is written down once in ten seconds.</p>
-      </div>
+      </div>}
       {open && (
         <Editor
           title={`Allow this for ${open.event.service}`}

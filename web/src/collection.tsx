@@ -4,10 +4,11 @@ import { type Config, samePath, useDraft, useEdit, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
+import { live } from "./scope";
 
 type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config];
 
-export type Column = { head: string; cell: (item: Item, config: Config) => ReactNode };
+export type Column = { head: string; cell: (item: Item, config: Config) => ReactNode; /** Only for a firewall, as a shared configuration has no state. */ live?: boolean };
 
 export type CollectionProps = {
   name: Name;
@@ -28,11 +29,12 @@ export type CollectionProps = {
 };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns, fields, fresh, empty, part, children, minor }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, columns: all, fields, fresh, empty, part, children, minor }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
   const global = useGlobal();
+  const columns = all.filter((c) => live || !c.live);
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;

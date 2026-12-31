@@ -106,7 +106,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
           <div className={many ? "grid min-w-0 flex-1 grid-cols-2 items-end gap-2 sm:grid-cols-3" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
             {field.fields?.map((f) => (
               <div key={f.key} className={many ? "min-w-0" : "min-w-24 flex-1"}>
-                <Input field={f} item={entry} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? { ...e, [f.key]: v } : e)))} />
+                <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v }, field.fields ?? []) : e)))} />
               </div>
             ))}
           </div>
@@ -120,7 +120,15 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
   );
 }
 
-export function Input({ field, item, config, onChange, problems = [], disabled = false }: { field: Field; item: Item; config: Config; onChange: (v: unknown) => void; problems?: string[]; disabled?: boolean }) {
+/**
+ * Names that a shared configuration may not know, because they exist only on the
+ * firewalls: zones, interfaces, users and objects. They can be typed. Options
+ * that do not look at the configuration are a fixed set.
+ */
+const typed = (f: Field): Field => (scope.kind === "shared" && f.options?.length ? { ...f, only: false, type: f.type === "choice" ? undefined : f.type, placeholder: f.placeholder ?? f.none } : f);
+
+export function Input({ field: given, item, config, onChange, problems = [], disabled = false }: { field: Field; item: Item; config: Config; onChange: (v: unknown) => void; problems?: string[]; disabled?: boolean }) {
+  const field = typed(given);
   const id = useId();
   const entry = useContext(InEntry);
   const value = item[field.key];
@@ -168,7 +176,7 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
     case "choice":
       input = (
         <select {...common} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || (field.none ? undefined : ""))}>
-          {(field.none || !value) && <option value="">{field.none ?? "Choose…"}</option>}
+          {(field.none || !value) && <option value="">{field.none ? (scope.kind === "shared" && !entry ? `As each firewall has it. Without a choice there: ${field.none}` : field.none) : "Choose…"}</option>}
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label ?? o.value}
@@ -211,7 +219,7 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
           list={options.length ? `${id}-list` : undefined}
           value={(value as string | number) ?? ""}
           placeholder={field.placeholder}
-          onChange={(e) => onChange(number ? (e.target.value === "" ? undefined : Number(e.target.value)) : e.target.value)}
+          onChange={(e) => onChange(number ? (e.target.value === "" ? undefined : Number(e.target.value)) : e.target.value || (given.type === "choice" && given.none ? undefined : ""))}
         />
       );
     }
@@ -236,7 +244,7 @@ export function Input({ field, item, config, onChange, problems = [], disabled =
 
 const nested = (fields: Field[]) => fields.filter((f) => f.key.includes("."));
 
-function flatten(item: Item, fields: Field[]): Item {
+export function flatten(item: Item, fields: Field[]): Item {
   const out = { ...item };
   for (const f of nested(fields)) {
     const [outer, inner] = f.key.split(".") as [string, string];
@@ -246,7 +254,7 @@ function flatten(item: Item, fields: Field[]): Item {
   return out;
 }
 
-function unflatten(item: Item, fields: Field[]): Item {
+export function unflatten(item: Item, fields: Field[]): Item {
   const out = { ...item };
   for (const f of nested(fields)) {
     const [outer, inner] = f.key.split(".") as [string, string];
