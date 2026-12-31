@@ -139,6 +139,12 @@ jobs:
             build/*.deb
           compression-level: 0
           retention-days: 14
+      - name: Start it from a USB stick
+        if: matrix.arch == 'amd64'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso
+          sudo python3 -u test/iso/stick.py build/*.iso
       # Without hardware support for virtual machines the arm64 test takes over
       # an hour, so pull requests skip it.
       - name: Install it on a virtual machine and test it
@@ -147,9 +153,6 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils openssh-client sshpass
           sudo python3 test/iso/run.py build/*.iso --updates build --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
-      - name: Start it from a USB stick
-        if: matrix.arch == 'amd64'
-        run: sudo python3 -u test/iso/stick.py build/*.iso
       - name: Console of the virtual machine
         if: failure() || cancelled()
         run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true
