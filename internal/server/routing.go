@@ -13,6 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 )
 
 const maxRoutes = 1000
@@ -45,7 +46,7 @@ type ipVia struct {
 func (s *Server) GetRoutes(ctx context.Context, r api.GetRoutesRequestObject) (api.GetRoutesResponseObject, error) {
 	c, _ := s.engine.Running()
 	names := render.PathTables(c)
-	names[254] = "main"
+	names[254], names[sdwan.DefaultTable] = "main", "sdwan"
 	for _, v := range model.List(c.Vrfs) {
 		names[model.VrfTable(v.Name)] = v.Name
 	}

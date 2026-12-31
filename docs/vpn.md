@@ -1,0 +1,69 @@
+# VPN
+
+## Phones and laptops
+
+**Add phone** on the VPN page shows a QR code for the WireGuard app, and so does
+the command line. The device can connect at once, without a commit. A draft that
+somebody works on stays as it is.
+
+```
+fw> phone anna-phone user anna
+fw> phone visitor days 3 reach internet
+```
+
+- The first phone makes what is missing: the tunnel `phones` with a zone of the
+  same name, and a copy of each policy for your own devices, so a phone may do
+  the same as at home, with the same inspection. Policies for certain addresses
+  are not copied. The copies are ordinary policies: later changes of the
+  originals do not reach them. The web interface and SSH of the firewall stay
+  closed to phones until you give the zone access.
+- A guest gets an end, and with `reach internet` a tunnel of its own,
+  `vpn-guests`, that leads only to the internet. To let a guest stay longer,
+  change `expires` of the device.
+- Phones connect to the first dynamic DNS name, or else to the public address of
+  the firewall. If your provider shares one address between customers they cannot
+  reach it. Use Tailscale then.
+- The settings with the private key are shown only once and not kept. For a lost
+  phone, delete the device and commit.
+
+## Tunnels
+
+A tunnel is an interface. Put it in a zone, and policies decide what may pass.
+
+| | WireGuard | IPsec (IKEv2) |
+| --- | --- | --- |
+| Another firewall | a peer with its public key and networks | role `site`, with a shared secret |
+| People | a peer per device, with a file for the WireGuard app | role `users`, with the VPN client built into their system |
+
+```
+fw# set interface vpn0 type wireguard mode static address 10.8.0.1/24
+fw# set interface vpn0 wireguard listen-port 51820 public-address vpn.example.com
+fw# set zone vpn interface vpn0
+fw# set policy vpn-inside from vpn to inside action allow
+fw# vpn-client vpn0 anna-phone user anna
+fw# commit
+```
+
+- The firewall makes its own keys. `show vpn` lists the tunnels and its public
+  keys. What `vpn-client` prints for a device is shown only once.
+- A device can belong to a user. Policies can then name that user, and a
+  disabled user cannot connect. The VPN password of an IPsec device is its own,
+  not the one of the user.
+- A user, a WireGuard peer and an IPsec client can have an end, such as
+  `set user anna expires 2027-01-31T18:00:00Z`. Within seconds after it they are
+  refused everywhere, as if turned off. They stay in the configuration, so a
+  later end lets them in again.
+- IPsec devices must trust the certificate of the firewall:
+  `show vpn-certificate`, or the button on the VPN page. Windows only offers old
+  algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
+- `set interface ts0 type tailscale mode none` joins a Tailscale network, or one
+  with a coordination server of your own such as Headscale. Without an auth key,
+  `show vpn` and the VPN page show where to sign in. Its traffic passes the
+  policies of the firewall as well as the rules of that network. It is slower
+  than the other two, because it does not run in the kernel.
+- `set interface cf0 type cloudflared` with a token publishes services through a
+  Cloudflare Tunnel. The program is treated like a machine of its own: its zone
+  needs access to DNS, a policy to the internet, and one to each service.
+- Networks behind a peer or site get a route by themselves, except 0.0.0.0/0. For
+  a peer with that network, add static routes into the tunnel for what is there,
+  or set `any-source` on it. Other senders count as forged.

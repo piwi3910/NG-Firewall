@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -76,6 +77,10 @@ func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatu
 		return nil, err
 	}
 	out := api.GetInterfaceStatus200JSONResponse{}
+	problems := links.Problems(ctx, s.engine.Here(), links.Now())
+	if s.CarrierProblems != nil {
+		maps.Copy(problems, s.CarrierProblems())
+	}
 	for _, i := range ifs {
 		if i.Flags&net.FlagLoopback != 0 {
 			continue
@@ -93,16 +98,15 @@ func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatu
 				st.Addresses = append(st.Addresses, a.String())
 			}
 		}
+		if p := problems[i.Name]; p != "" {
+			st.Problem = &p
+			delete(problems, i.Name)
+		}
 		out = append(out, st)
 	}
-	// A connection that does not come up has no interface in Linux.
-	for name, p := range links.Problems(ctx, s.engine.Here(), links.Now()) {
-		n := slices.IndexFunc(out, func(i api.InterfaceStatus) bool { return i.Name == name })
-		if n < 0 {
-			n = len(out)
-			out = append(out, api.InterfaceStatus{Name: name, Addresses: []string{}})
-		}
-		out[n].Problem = &p
+	// Those that could not even be made.
+	for name, p := range problems {
+		out = append(out, api.InterfaceStatus{Name: name, Addresses: []string{}, Problem: &p})
 	}
 	slices.SortFunc(out, func(a, b api.InterfaceStatus) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil

@@ -2288,7 +2288,7 @@ export interface components {
             rxBytes: number;
             /** Format: int64 */
             txBytes: number;
-            /** @description Why it does not work, such as a password the provider refuses */
+            /** @description Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer */
             problem?: string;
         };
         ObjectStatus: {
@@ -3423,6 +3423,13 @@ export interface components {
             server?: components["schemas"]["CentralLink"];
             /** @description On a client, the parts of the configuration that only the server can change */
             managed: string[][];
+            /** @description On a client, those of them where the server replaced something that this firewall had itself */
+            overridden?: components["schemas"]["OverriddenSetting"][];
+        };
+        OverriddenSetting: {
+            path: string[];
+            /** @description The commands for what the firewall had itself. It comes back once the server no longer sets this */
+            own: string[];
         };
         /** @description On a client, its server */
         CentralLink: {

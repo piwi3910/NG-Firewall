@@ -152,7 +152,7 @@ export function Sdwan() {
     const { list, old } = open as Open;
     if (open?.acceleration)
       return change((s) => {
-        const a = Object.fromEntries(Object.entries(item).filter(([, v]) => v && !(Array.isArray(v) && !v.length)));
+        const a = Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)));
         s.acceleration = Object.keys(a).length ? a : undefined;
       });
     if (!list) return change((s) => shownSettings.forEach((f) => void (s[f.key] = item[f.key])));

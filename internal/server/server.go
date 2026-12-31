@@ -67,6 +67,8 @@ type Server struct {
 	Sdwan *sdwan.Manager
 	// Acceleration knows the proxy for connections to other sites.
 	Acceleration *accelerate.Manager
+	// CarrierProblems tells why interfaces such as DS-Lite do not work.
+	CarrierProblems func() map[string]string
 	// Central follows a central server, or is one.
 	Central *central.Manager
 	// Cluster works with a second firewall.
@@ -316,7 +318,7 @@ func (s *Server) ConfirmCommit(context.Context, api.ConfirmCommitRequestObject) 
 }
 
 func (s *Server) CancelCommit(ctx context.Context, _ api.CancelCommitRequestObject) (api.CancelCommitResponseObject, error) {
-	v, err := s.engine.Cancel(ctx)
+	v, err := s.engine.Cancel(ctx, watch(ctx))
 	return api.CancelCommit200JSONResponse(v), err
 }
 

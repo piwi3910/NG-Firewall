@@ -19,9 +19,9 @@ import (
 
 const (
 	protocol = "201" // marks our routes
-	// A table with only the default route over the best line comes just before
+	// DefaultTable is a table with only the default route over the best line comes just before
 	// the main one, of which the more specific routes are looked at first.
-	defaultTable = 19999
+	DefaultTable = 19999
 	ruleSpecific = 32700
 	ruleDefault  = 32701
 	lastMetric   = 4294967290
@@ -36,6 +36,9 @@ type kernelRoute struct {
 	Metric  int64  `json:"metric"`
 	Table   string `json:"table"`
 	Source  string `json:"prefsrc"`
+	// Onlink says that the gateway is outside the networks of the interface, as
+	// with providers that give a single address.
+	Onlink bool `json:"-"`
 }
 
 func (r kernelRoute) normal() kernelRoute {
@@ -68,6 +71,9 @@ func (r kernelRoute) args() string {
 	if r.Dev != "" {
 		s += " dev " + r.Dev
 	}
+	if r.Onlink {
+		s += " onlink"
+	}
 	s += fmt.Sprintf(" table %s metric %d", r.Table, r.Metric)
 	if r.Source != "" {
 		s += " src " + r.Source
@@ -97,14 +103,23 @@ func routesIn(ctx context.Context, family string, more ...string) ([]kernelRoute
 		}
 		return nil, err
 	}
-	var rs []kernelRoute
+	return parseRoutes(out)
+}
+
+func parseRoutes(out []byte) ([]kernelRoute, error) {
+	var in []struct {
+		kernelRoute
+		Flags []string `json:"flags"`
+	}
 	if len(bytes.TrimSpace(out)) > 0 {
-		if err := json.Unmarshal(out, &rs); err != nil {
+		if err := json.Unmarshal(out, &in); err != nil {
 			return nil, err
 		}
 	}
-	for i := range rs {
-		rs[i] = rs[i].normal()
+	var rs []kernelRoute
+	for _, r := range in {
+		r.Onlink = slices.Contains(r.Flags, "onlink")
+		rs = append(rs, r.normal())
 	}
 	return rs, nil
 }
@@ -138,7 +153,7 @@ func wantedRoutes(ctx context.Context, c model.Config, d decision, family string
 		}
 		for _, r := range rs {
 			if r.Dst == "default" || r.Dst == "0.0.0.0/0" {
-				out = append(out, kernelRoute{Type: "unicast", Dst: "default", Gateway: r.Gateway, Dev: r.Dev, Table: strconv.Itoa(defaultTable), Metric: 100})
+				out = append(out, kernelRoute{Type: "unicast", Dst: "default", Gateway: r.Gateway, Dev: r.Dev, Table: strconv.Itoa(DefaultTable), Metric: 100, Onlink: r.Onlink})
 				break
 			}
 		}
@@ -224,7 +239,7 @@ func syncRules(ctx context.Context, family string, want bool) (string, error) {
 	for _, r := range []struct {
 		priority int
 		args     string
-	}{{ruleSpecific, "lookup main suppress_prefixlength 0"}, {ruleDefault, fmt.Sprintf("lookup %d", defaultTable)}} {
+	}{{ruleSpecific, "lookup main suppress_prefixlength 0"}, {ruleDefault, fmt.Sprintf("lookup %d", DefaultTable)}} {
 		have := slices.ContainsFunc(rules, func(x struct{ Priority int }) bool { return x.Priority == r.priority })
 		if want && !have {
 			script += fmt.Sprintf("rule add priority %d %s\n", r.priority, r.args)

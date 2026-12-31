@@ -67,7 +67,7 @@ func (f *frrText) evpn(t model.RoutingIn, routed api.Interface) {
 		}
 		return
 	}
-	neighbors := model.EvpnNeighbors(f.c)
+	neighbors := bgpNeighbors(model.EvpnNeighbors(f.c))
 	if len(neighbors) == 0 {
 		return
 	}

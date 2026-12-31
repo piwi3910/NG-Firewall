@@ -2,3 +2,8 @@
 /web/node_modules/
 /web/dist/
 __pycache__/
+# Made by make docs.
+/docs/reference/commands.md
+/docs/reference/settings.md
+/docs/reference/openapi.yaml
+/docs/reference/redoc.standalone.min.js

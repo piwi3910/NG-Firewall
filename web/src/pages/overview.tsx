@@ -77,7 +77,9 @@ export function Overview() {
           <Table head={["Interface", "Zone", "Link", "Addresses", "Receiving", "Sending", "Received", "Sent"]} empty="No interfaces.">
             {interfaces.map((i) => (
               <tr key={i.name}>
-                <Cell className="font-mono font-medium">{i.name}</Cell>
+                <Cell>
+                  <span className="font-mono font-medium">{i.name}</span>
+                </Cell>
                 <Cell>{zoneOf(i.name)}</Cell>
                 <Cell>
                   <Tag tone={i.up ? "good" : "plain"}>{i.up ? (i.speedMbps ? `${i.speedMbps} Mbit/s` : "up") : "down"}</Tag>

@@ -31,12 +31,13 @@ type Manager struct {
 	mu    sync.Mutex
 	names []string
 	lines map[string]*line
-	sdwan map[string]bool // interfaces that SD-WAN gives the internet traffic
+	ended map[string]chan struct{} // closed once a removed line is gone
+	sdwan map[string]bool          // interfaces that SD-WAN gives the internet traffic
 }
 
 // New returns a manager that is idle until Follow gets a mobile interface.
 func New(down func(monitor string) bool) *Manager {
-	return &Manager{Down: down, Active: func(string) bool { return true }, publish: events.Publish, lines: map[string]*line{}}
+	return &Manager{Down: down, Active: func(string) bool { return true }, publish: events.Publish, lines: map[string]*line{}, ended: map[string]chan struct{}{}}
 }
 
 type line struct {
@@ -101,7 +102,8 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 		}
 		l := &line{m: m, i: i, done: make(chan struct{}), redial: make(chan struct{}, 1),
 			status: api.MobileStatus{Name: i.Name, State: "starting"}}
-		var before chan struct{}
+		before := m.ended[i.Name] // it takes away the address, also a new one
+		delete(m.ended, i.Name)
 		if old != nil {
 			old.cancel()
 			before = old.done
@@ -114,6 +116,7 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 	for n, l := range m.lines {
 		if !keep[n] {
 			l.cancel()
+			m.ended[n] = l.done
 			delete(m.lines, n)
 		}
 	}
