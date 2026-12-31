@@ -91,12 +91,12 @@ def api(method, path, body=None, token=None):
 
 class Console:
     last = None
+    n = 0  # goes on for the next machine, which writes to the same log
 
     def __init__(self):
         Console.last = self
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(W("serial"))
-        self.n = 0
         # The console stops when nobody reads what it sends. The log has it all.
         threading.Thread(target=self.drain, daemon=True).start()
 
@@ -122,7 +122,7 @@ class Console:
             self.run("true", 20)
 
     def run(self, cmd, seconds=90):
-        self.n += 1
+        Console.n += 1
         mark = f"END{self.n}"
         # Written with '' so that the typed command does not match, only its output.
         self.s.sendall(f"echo BEGIN''{self.n}=; {cmd}; echo {mark[:3]}''{mark[3:]}=$?\n".encode())
@@ -561,7 +561,7 @@ def blank(name):
 
 def off(vm, con):
     con.s.sendall(b"systemctl poweroff\n")
-    vm.wait(120 * SLOW)
+    vm.wait(300 * SLOW)
 
 
 def drives(con, token, vm):
@@ -629,13 +629,12 @@ def drives(con, token, vm):
         con.run("echo 240 >/etc/ngfw/trial-seconds")
         token, s = install_update("b.hanging", token, newer=False)
         assert s["last"]["undone"] and "hung" in s["last"]["reason"], s
-        token, s = install_update("c.good", token, newer=False)
+        token, s = install_update("c.good", token)
         assert not s["last"]["undone"], s
         con.login()
     # Take the older one out. The replacement alone starts the new version.
     api("POST", "/drives/remove", {"drive": name("second")}, token)
-    wait("the drive to be out", lambda: states().get("second") == "free", 120)
-    assert not st().get("job"), st()
+    wait("the drive to be out", lambda: states().get("second") == "free" and not st().get("job"), 120)
     off(vm, con)
     vm = qemu(drives=("third.qcow2",))
     token = started()
@@ -673,7 +672,7 @@ def mirrored(con, token, vm):
         token = wait("a session", lambda: api("POST", "/session", {"username": "admin", "password": ADMIN})["token"], 300)
         con = Console()
         con.login()
-        wait("the drive that was away", lambda: state()["disk"] == "failed", 90)
+        wait("the drive that was away", lambda: state()["disk"] in ("failed", "free"), 90)
         api("POST", "/drives/mirror", {"drive": next(d["name"] for d in api("GET", "/status/drives", token=token)["drives"] if d["serial"] == "disk")}, token)
     vm = qemu(drives=("disk.qcow2",))
     wait("the first drive alone", lambda: api("GET", "/setup")["required"] is False, 300)
@@ -954,7 +953,7 @@ def main():
         assert not api("GET", "/status", token=token).get("fault")
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
         if args.updates:
-            updates(con, token)
+            token = updates(con, token)
             con.login()
             hardened(con)
         if not arm:

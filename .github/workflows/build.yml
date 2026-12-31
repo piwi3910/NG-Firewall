@@ -147,8 +147,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils openssh-client sshpass
           sudo python3 test/iso/run.py build/*.iso --updates build --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
+      # Also when the test before fails, because each takes long.
       - name: Install it on two mirrored drives
-        if: matrix.arch == 'amd64'
+        if: matrix.arch == 'amd64' && !cancelled() && hashFiles('build/*.iso') != ''
         run: sudo python3 test/iso/run.py build/*.iso --mirror --install-minutes ${{ matrix.minutes }}
       - name: Start it from a USB stick
         if: matrix.arch == 'amd64'
