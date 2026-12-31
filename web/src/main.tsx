@@ -3,7 +3,7 @@ import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation } from "react-router";
-import { ApiError, home, take, useRights, useSession, useStatus } from "./api";
+import { ApiError, type Capability, home, take, useHardware, useRights, useSession, useStatus } from "./api";
 import { Global, ScopeBanner, ScopeChoice } from "./central";
 import { CommitBar } from "./commit";
 import { Find, type Place } from "./find";
@@ -69,7 +69,7 @@ import { WebFirewall } from "./pages/webfirewall";
 import { applyTheme } from "./theme";
 import { Button, PageHead } from "./ui";
 
-const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
+const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/", label: "Overview", icon: Activity, page: <Overview />, words: "dashboard home status health processor memory temperature graphs traffic bandwidth" },
   { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall", share: true, of: ["policies", "standards"], words: "nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
   { to: "/security-check", label: "Security check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
@@ -79,7 +79,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
-  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], words: "ids suricata signatures attacks threat prevention inspection" },
+  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
   { to: "/company-accounts", label: "Company accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "tenant restrictions google workspace microsoft 365 chatgpt claude slack personal private accounts" },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
@@ -116,10 +116,10 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
-  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", words: "docker containers install unifi home assistant" },
-  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], words: "docker kubernetes pods images" },
-  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
-  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, words: "k3s memory optional features" },
+  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", needs: "modules", words: "docker containers install unifi home assistant" },
+  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
+  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
+  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"], words: "accounts roles administrators passwords groups" },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
   { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
@@ -132,7 +132,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", words: "hostname time zone keyboard language restart shut down power backup" },
   { to: "/hardware", label: "Hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups />, words: "power battery nut" },
-  { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, words: "raid mirror disk ssd storage" },
+  { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
   { to: "/central", label: "Central management", icon: Building2, page: <Central />, words: "manage several firewalls" },
   { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
@@ -174,6 +174,9 @@ function Shell({ user }: { user: string }) {
   const status = useStatus();
   const { look, operate, manage } = useRights();
   const shown = menu.filter((m) => look && (manage || !m.manage) && (scope.kind !== "shared" || m.share));
+  const { can, missing } = useHardware();
+  // A page of the menu that is not offered still opens by its address. A commit then says what is missing.
+  const offered = shown.filter((m) => !m.needs || can(m.needs) || missing.some((p) => m.of?.includes(p.path[0]!)));
   const maker = (kind: Kind) => {
     if (!operate) return null;
     // Lines belong to one firewall.
@@ -192,7 +195,7 @@ function Shell({ user }: { user: string }) {
   let group = "";
   for (const m of menu) {
     group = m.group ?? group;
-    if (!shown.includes(m)) continue;
+    if (!offered.includes(m)) continue;
     // What people look at most has a place of its own.
     const title = alone.includes(m.to) ? m.label : group;
     const s = sections.find((x) => x.title === title);

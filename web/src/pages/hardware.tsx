@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { client, take } from "../api";
+import { client, take, useHardware } from "../api";
+import { Missing } from "../commit";
 import { colors, Legend, Spark, TimeChart } from "../charts";
 import type { components } from "../schema";
 import { bytes, Cell, Choice, Notice, PageHead, Table, Tag, duration, rate, when } from "../ui";
@@ -18,6 +19,7 @@ const parts = [
   { value: "sensors", label: "Temperatures and fans" },
   { value: "drives", label: "Drives" },
   { value: "ports", label: "Network cards" },
+  { value: "capabilities", label: "What it can do" },
 ] as const;
 type View = (typeof parts)[number]["value"];
 
@@ -465,7 +467,28 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
   );
 }
 
-const views: Record<View, (p: { h: Hardware; past: Past }) => ReactNode> = { summary: Summary, processor: ProcessorView, sensors: Sensors, drives: DrivesView, ports: Ports };
+/** What is not here is hidden elsewhere, so this says what and why. */
+function Capabilities() {
+  const { all } = useHardware();
+  return (
+    <Part title="What this machine can do">
+      <p className="px-4 py-3 text-sm text-soft">The firewall looks at the start and again all the time, so a part that you connect counts at once. Pages leave out settings for hardware that is not here.</p>
+      <Table head={["Capability", "Available", "Found"]} empty="Loading…">
+        {all.map((c) => (
+          <tr key={c.name}>
+            <Cell className="font-medium">{c.title}</Cell>
+            <Cell>
+              <Tag tone={c.available ? "good" : "plain"}>{c.available ? "yes" : "no"}</Tag>
+            </Cell>
+            <Cell className="text-sm">{c.available ? c.found.join(", ") || "—" : c.reason}</Cell>
+          </tr>
+        ))}
+      </Table>
+    </Part>
+  );
+}
+
+const views: Record<View, (p: { h: Hardware; past: Past }) => ReactNode> = { summary: Summary, processor: ProcessorView, sensors: Sensors, drives: DrivesView, ports: Ports, capabilities: Capabilities };
 
 export function HardwarePage() {
   const [params, setParams] = useSearchParams();
@@ -475,24 +498,28 @@ export function HardwarePage() {
   const view = parts.find((p) => p.value === params.get("part"))?.value ?? "summary";
   const Now = views[view];
   const h = live.data;
+  const { missing } = useHardware();
   const error = live.error ?? past.error;
   return (
     <>
       <PageHead title="Hardware" about="The machine itself: processor, memory, temperatures, fans, drives and network cards. Alerts of the kind hardware tell you when something needs attention." />
       <div className="mb-3 flex flex-wrap justify-between gap-3">
         <Choice label="Part of the machine" value={view} options={[...parts]} onChange={(v) => setParams(v === "summary" ? {} : { part: v }, { replace: true })} />
-        <Choice
-          label="How far back"
-          value={range}
-          options={ranges}
-          onChange={(v) => {
-            setRange(v);
-            storeRange(v);
-          }}
-        />
+        {view !== "capabilities" && (
+          <Choice
+            label="How far back"
+            value={range}
+            options={ranges}
+            onChange={(v) => {
+              setRange(v);
+              storeRange(v);
+            }}
+          />
+        )}
       </div>
       <div className="mb-3 space-y-2 empty:hidden">
         {error && <Notice tone="bad">{error.message}</Notice>}
+        <Missing list={missing} />
         {h?.problems.map((p) => (
           <Notice key={p.text} tone={p.severe ? "bad" : "warn"}>
             {p.text}

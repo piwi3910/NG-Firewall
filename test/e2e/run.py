@@ -3510,6 +3510,13 @@ def wifi_both(channels):
                                 {"name": "up0", "type": "wifi", "parent": "wifi0", "mode": "none", "password": "hotel-secret", "wifi": {"role": "client", "ssid": "Hotel"}}]
             c["zones"].append({"name": "home", "interfaces": ["wifi0", "up0"], "access": ["ping"]})
         commit(setup)
+        # What the card can't do is refused before a commit.
+        def much(c):
+            c["interfaces"][-2]["wifi"].update(channel=144)
+        d = edit(much)
+        assert any("no channel 144" in p["message"] for p in d["problems"]), d["problems"]
+        api("POST", "/config/commit", {"revision": d["revision"]}, want=(422, 409, 400))
+        api("DELETE", "/config/draft")
         sh("ip addr add 192.168.79.1/24 dev radio", "air1")
         def hotel(channel):
             open(f"{tmp}/other.conf", "w").write(f"interface=radio\ndriver=nl80211\nssid=Hotel\nhw_mode=g\nchannel={channel}\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=hotel-secret\n")

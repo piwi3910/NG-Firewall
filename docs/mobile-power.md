@@ -25,6 +25,8 @@
     fw# set interface eth1 lldp
     ```
 
+- Connect the modem and the UPS first. While they are not there, the firewall
+  [does not offer them](hardware.md#what-the-firewall-can-do).
 - **4G and 5G** modems that ModemManager supports connect as an interface of the
   type `mobile`. Put it in the zone of the internet. It takes over when no other
   connection has a link, or while a monitor is down, which must test something on

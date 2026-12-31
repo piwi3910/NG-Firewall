@@ -127,5 +127,5 @@ func (e *Engine) LoadFile(text, password string, guards ...Guard) (api.Draft, er
 	e.mu.Lock()
 	revision := e.draft.Revision
 	e.mu.Unlock()
-	return e.SetDraft(revision, c, guards...)
+	return e.setDraft(revision, c, true, guards...)
 }

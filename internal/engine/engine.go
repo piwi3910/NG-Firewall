@@ -94,6 +94,8 @@ type state struct {
 type draft struct {
 	Revision int          `json:"revision"`
 	Config   model.Config `json:"config"`
+	// Known has the settings without hardware that a loaded configuration brought.
+	Known []string `json:"known,omitempty"`
 }
 
 type version struct {
@@ -112,7 +114,11 @@ type Engine struct {
 	objects *objects.Manager
 	key     *seal.Key
 	// OnReturn runs after an unconfirmed commit was undone by itself.
-	OnReturn   func(version int)
+	OnReturn func(version int)
+	// Lacks lists what a configuration asks of hardware that this machine does
+	// not have, and says nothing when it cannot tell. It must not call the
+	// engine. Set it before Start.
+	Lacks      func(c model.Config) []api.Problem
 	identities *identity.Manager
 	follow     []Follower
 
@@ -219,8 +225,15 @@ func (e *Engine) RefreshSets() { e.objectsChanged() }
 
 func (e *Engine) saveState() error { return store.WriteJSON(e.path("state.json"), e.state) }
 
-func (e *Engine) saveDraft(c model.Config) error {
+func (e *Engine) saveDraft(c model.Config) error { return e.saveDraftWith(c, e.draft.Known) }
+
+// saveDraftWith saves c. Of known it keeps what is still in c.
+func (e *Engine) saveDraftWith(c model.Config, known []string) error {
 	next := draft{Revision: e.draft.Revision + 1, Config: model.Clone(c)}
+	if len(known) > 0 {
+		now := keysOf(e.lacks(c))
+		next.Known = slices.DeleteFunc(slices.Clone(known), func(k string) bool { return !slices.Contains(now, k) })
+	}
 	if err := store.WriteJSON(e.path("draft.json"), next); err != nil {
 		return err
 	}
@@ -535,11 +548,13 @@ func (e *Engine) info(v version) api.Version {
 }
 
 func (e *Engine) view() api.Draft {
+	refused, missing := e.judge(e.draft.Config, e.draft.Known)
 	return api.Draft{
 		Revision: e.draft.Revision,
 		Config:   model.MaskSecrets(e.draft.Config),
 		Changes:  model.Diff(e.running.Config, e.draft.Config),
-		Problems: model.Validate(e.draft.Config),
+		Problems: append(model.Validate(e.draft.Config), refused...),
+		Missing:  some(missing),
 
 		ServerZones: model.ServerZones(e.draft.Config),
 	}
@@ -561,6 +576,11 @@ func (e *Engine) DraftConfig() model.Config {
 
 // SetDraft replaces the draft if it still has the given revision.
 func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Draft, error) {
+	return e.setDraft(revision, c, false, guards...)
+}
+
+// setDraft is SetDraft. What a loaded configuration asks of missing hardware may stay.
+func (e *Engine) setDraft(revision int, c model.Config, loaded bool, guards ...Guard) (api.Draft, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if revision != e.draft.Revision {
@@ -583,7 +603,11 @@ func (e *Engine) SetDraft(revision int, c model.Config, guards ...Guard) (api.Dr
 	if err := ask(guards, e.draft.Config, c); err != nil {
 		return api.Draft{}, err
 	}
-	if err := e.saveDraft(c); err != nil {
+	known := e.draft.Known
+	if loaded {
+		known = keysOf(e.lacks(c))
+	}
+	if err := e.saveDraftWith(c, known); err != nil {
 		return api.Draft{}, err
 	}
 	return e.view(), nil
@@ -642,7 +666,7 @@ func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
 	if err := ask(guards, e.draft.Config, c); err != nil {
 		return api.Draft{}, err
 	}
-	if err := e.saveDraft(c); err != nil {
+	if err := e.saveDraftWith(c, keysOf(e.lacks(c))); err != nil {
 		return api.Draft{}, err
 	}
 	return e.view(), nil
@@ -695,7 +719,8 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 	if e.state.Pending != nil {
 		return none, ErrPending
 	}
-	if p := model.Validate(e.draft.Config); len(p) > 0 {
+	refused, _ := e.judge(e.draft.Config, e.draft.Known)
+	if p := append(model.Validate(e.draft.Config), refused...); len(p) > 0 {
 		return none, Problems(p)
 	}
 	if e.fault == "" && len(model.Diff(e.running.Config, e.draft.Config)) == 0 {
@@ -711,6 +736,10 @@ func (e *Engine) Commit(ctx context.Context, user string, revision int, comment 
 // other edits in the draft. The draft gets the same change. With confirm above
 // zero, both happen as in Commit, and the draft follows once it is confirmed.
 func (e *Engine) Change(ctx context.Context, user, comment string, confirm time.Duration, change func(c *model.Config) error) (api.Version, error) {
+	return e.change(ctx, user, comment, confirm, true, change)
+}
+
+func (e *Engine) change(ctx context.Context, user, comment string, confirm time.Duration, judged bool, change func(c *model.Config) error) (api.Version, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	none := api.Version{}
@@ -722,7 +751,12 @@ func (e *Engine) Change(ctx context.Context, user, comment string, confirm time.
 		return none, err
 	}
 	model.Modernize(&next)
-	if p := model.Validate(next); len(p) > 0 {
+	p := model.Validate(next)
+	if judged {
+		refused, _ := e.judge(next, nil)
+		p = append(p, refused...)
+	}
+	if len(p) > 0 {
 		return none, Problems(p)
 	}
 	if len(model.Diff(e.running.Config, next)) == 0 {
@@ -735,7 +769,7 @@ func (e *Engine) Change(ctx context.Context, user, comment string, confirm time.
 			return nil
 		}
 		model.Modernize(&d)
-		return &draft{Revision: e.draft.Revision + 1, Config: d}
+		return &draft{Revision: e.draft.Revision + 1, Config: d, Known: e.draft.Known}
 	}
 	if confirm > 0 {
 		v, err := e.commit(ctx, user, comment, next, confirm, nil)
@@ -958,7 +992,7 @@ func (e *Engine) Version(n int) (api.VersionDetail, error) {
 		if err != nil {
 			return api.VersionDetail{}, err
 		}
-		d.Restore = &api.RestorePreview{Changes: model.Diff(e.running.Config, c), Problems: model.Validate(c)}
+		d.Restore = &api.RestorePreview{Changes: model.Diff(e.running.Config, c), Problems: model.Validate(c), Missing: some(e.lacks(c))}
 	}
 	return d, nil
 }

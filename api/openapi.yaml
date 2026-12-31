@@ -1500,6 +1500,21 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Hardware' }
         default: { $ref: '#/components/responses/Error' }
+  /status/capabilities:
+    get:
+      operationId: getCapabilities
+      tags: [status]
+      summary: What the hardware of this machine can do
+      description: |
+        Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+        refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+      responses:
+        '200':
+          description: Capabilities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capabilities' }
+        default: { $ref: '#/components/responses/Error' }
   /status/hardware/history:
     get:
       operationId: getHardwareHistory
@@ -3152,6 +3167,12 @@ components:
           type: array
           description: What has to be fixed before this draft can be committed
           items: { $ref: '#/components/schemas/Problem' }
+        missing:
+          type: array
+          description: |
+            Settings that this machine lacks the hardware for, and that were there already or came with a loaded
+            configuration. They do not stop a commit. They have no effect until the hardware is there
+          items: { $ref: '#/components/schemas/Problem' }
         serverZones:
           type: object
           description: 'For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells'
@@ -3259,6 +3280,10 @@ components:
           items: { $ref: '#/components/schemas/Change' }
         problems:
           type: array
+          items: { $ref: '#/components/schemas/Problem' }
+        missing:
+          type: array
+          description: Settings of that version that this machine lacks the hardware for
           items: { $ref: '#/components/schemas/Problem' }
     Status:
       type: object
@@ -3990,6 +4015,26 @@ components:
           type: array
           description: Programs that use the most, those with the same name together
           items: { $ref: '#/components/schemas/HardwareProcess' }
+    Capabilities:
+      type: object
+      required: [capabilities, missing]
+      properties:
+        capabilities:
+          type: array
+          items: { $ref: '#/components/schemas/Capability' }
+        missing:
+          type: array
+          description: Settings of the running configuration that have no effect, because the hardware is not there
+          items: { $ref: '#/components/schemas/Problem' }
+    Capability:
+      type: object
+      required: [name, title, available, found]
+      properties:
+        name: { type: string, enum: [mobile, ups, gps, pulse, clock, mirror, early-drop, modules, wifi] }
+        title: { type: string, description: What it is, in words }
+        available: { type: boolean }
+        found: { type: array, items: { type: string }, description: 'The parts that do it, such as the interface of a modem' }
+        reason: { type: string, description: Why it is not available }
     HardwareProblem:
       type: object
       required: [part, name, text, severe]

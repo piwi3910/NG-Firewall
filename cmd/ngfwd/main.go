@@ -68,6 +68,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
+	"github.com/piwi3910/NG-Firewall/internal/wifi"
 )
 
 var version = "development"
@@ -270,6 +271,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
 	s.Hardware = hardware.New(sys.Services)
+	e.Lacks = func(c model.Config) []api.Problem {
+		// Without services, ports need not be real. The cards that are there still count.
+		return append(s.Hardware.Lacks(c), wifi.Lacks(c, sys.Services)...)
+	}
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
 	s.Usage = usage
