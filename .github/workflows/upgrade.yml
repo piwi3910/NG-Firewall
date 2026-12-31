@@ -1,0 +1,37 @@
+# Installs an earlier build and updates it with a newer one, as people do. Both
+# are runs of the workflow Build on main, whose updates have the same key.
+name: Upgrade
+on:
+  workflow_dispatch:
+    inputs:
+      from: { description: "Number of the run with the installed version", required: true }
+      to: { description: "Number of the run with the update", required: true }
+permissions: { actions: read, contents: read }
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get both versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          # Later builds have the ISO as an artifact of its own.
+          gh run download "$FROM" -D old -n ng-firewall-amd64
+          if ! ls old/*.iso; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FROM/artifacts" --jq '.artifacts[]|select(.name|endswith("amd64.iso"))|.id' |
+              xargs -I{} gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{}/zip" >old/ng-firewall.iso
+          fi
+          gh run download "$TO" -D new -n ng-firewall-amd64
+          ls -l old new
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 ovmf qemu-utils xorriso
+          sudo chmod 666 /dev/kvm
+          sudo python3 -u test/iso/run.py old/*.iso --upgrade new/ng-firewall-*.update --install-minutes 12 --quiet-minutes 3
+      - name: Console of the virtual machine
+        if: failure()
+        run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true

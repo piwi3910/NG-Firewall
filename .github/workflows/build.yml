@@ -10,7 +10,38 @@ permissions:
 env:
   VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('0.1.0~build{0}', github.run_number) }}
 
+# A small change gets the quick tests. What takes long, installing and updating
+# whole machines, runs when a change touches that, before anything reaches main,
+# and for releases. A major release (2.0.0) has ISOs, and so has one that changes
+# the installer. Others (2.1.0, 2.1.1) are update files only.
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      install: ${{ steps.plan.outputs.install }}
+      emulated: ${{ steps.plan.outputs.emulated }}
+      boards: ${{ steps.plan.outputs.boards }}
+      iso: ${{ steps.plan.outputs.iso }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: plan
+        env: { EVENT: "${{ github.event_name }}", BASE: "${{ github.base_ref }}", TAG: "${{ github.ref_type == 'tag' && github.ref_name || '' }}" }
+        run: |
+          install=true emulated=false boards=false iso=false
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(iso/changed.sh HEAD^1)
+            grep -q boards=true <<<"$changed" && boards=true
+            [ "$BASE" = main ] || grep -q install=true <<<"$changed" || install=false
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            emulated=true boards=true
+          elif [ -n "$TAG" ]; then
+            # Releases since the last one with ISOs have the same installer.
+            last=$(git tag --merged "HEAD^" --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+            if [[ "$TAG" == *.0.0 ]] || [ -z "$last" ] || iso/changed.sh "$last" | grep -q installer=true; then iso=true emulated=true boards=true; fi
+          fi
+          printf '%s\n' "install=$install" "emulated=$emulated" "boards=$boards" "iso=$iso" | tee -a "$GITHUB_OUTPUT"
+
   check:
     concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
@@ -34,7 +65,12 @@ jobs:
 
   # Real traffic on the kernel and tools of Debian 13, in a virtual machine.
   traffic:
-    concurrency: { group: "traffic-${{ github.ref }}", cancel-in-progress: true }
+    concurrency: { group: "traffic-${{ matrix.part }}-${{ github.ref }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix:
+        # Four machines share the tests. The last entry measures speed.
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '["1/4", "2/4", "3/4", "4/4"]' || '["1/4", "2/4", "3/4", "4/4", "speed"]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -51,9 +87,10 @@ jobs:
       - run: |
           sudo chmod 666 /dev/kvm
           docker build -q -t ngfw-test test/e2e
-      - run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --require-all
+      - if: matrix.part != 'speed'
+        run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --require-all --part ${{ matrix.part }}
       - name: Speed, as a comparison only because everything shares one machine
-        if: "!cancelled()"
+        if: matrix.part == 'speed'
         shell: bash
         run: |
           set -o pipefail
@@ -83,7 +120,8 @@ jobs:
         with: { name: ngfw-operator, path: build/ngfw-operator-*.tar.gz, compression-level: 0, retention-days: 14 }
 
   iso:
-    needs: check
+    needs: [plan, check]
+    if: needs.plan.outputs.install == 'true'
     # An installation test that started is finished, because it takes long.
     concurrency: { group: "iso-${{ matrix.arch }}-${{ github.ref }}" }
     strategy:
@@ -140,16 +178,10 @@ jobs:
             build/*.deb
           compression-level: 0
           retention-days: 14
-      - name: Start it from a USB stick
-        if: matrix.arch == 'amd64'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso
-          sudo python3 -u test/iso/stick.py build/*.iso
       # Without hardware support for virtual machines the arm64 test takes over
-      # an hour, so pull requests skip it.
+      # two hours, so only releases with an ISO and runs by hand have it.
       - name: Install it on a virtual machine and test it
-        if: matrix.arch == 'amd64' || github.event_name != 'pull_request'
+        if: matrix.arch == 'amd64' || needs.plan.outputs.emulated == 'true'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils openssh-client sshpass
@@ -161,9 +193,26 @@ jobs:
         if: always()
         with: { name: "console-${{ matrix.arch }}", path: build/iso-test/serial.log, if-no-files-found: ignore }
 
+  # As a person installs it: from a stick, with Secure Boot and with BIOS.
+  stick:
+    needs: iso
+    concurrency: { group: "stick-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'ng-firewall-*-amd64.iso', path: build, merge-multiple: true }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 ovmf qemu-utils xorriso
+          ls -l build
+          sudo python3 -u test/iso/stick.py build/*.iso
+
   # Disk images for small ARM boards, from the packages of the arm64 ISO.
   boards:
-    needs: iso
+    needs: [plan, iso]
+    if: needs.plan.outputs.boards == 'true'
     concurrency: { group: "boards-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
@@ -198,12 +247,14 @@ jobs:
 
   # Firewalls look for the file without a version in its name.
   release:
-    if: github.ref_type == 'tag'
-    needs: [check, traffic, operator, iso, boards]
+    # Without ISOs there are no images for boards either.
+    if: github.ref_type == 'tag' && !cancelled() && !failure()
+    needs: [plan, check, traffic, operator, iso, stick, boards]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     env:
       GH_TOKEN: ${{ github.token }}
+      ISO: ${{ needs.plan.outputs.iso }}
       SIGNED: ${{ secrets.UPDATE_KEY != '' }}
     steps:
       - run: '"$SIGNED" || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }'
@@ -211,4 +262,6 @@ jobs:
         with: { pattern: 'ng-firewall-*', merge-multiple: true, path: files }
       - run: |
           for arch in amd64 arm64; do cp files/ng-firewall-*-"$arch".update "files/ng-firewall-$arch.update"; done
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256 files/ng-firewall-amd64.update files/ng-firewall-arm64.update
+          media=()
+          if [ "$ISO" = true ]; then media=(files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update

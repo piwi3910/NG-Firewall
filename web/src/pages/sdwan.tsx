@@ -13,6 +13,7 @@ import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from ".
 import { descriptionField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { fixedObjects } from "../objects";
+import { serviceOptions } from "../services";
 
 type Status = components["schemas"]["SdwanStatus"];
 type Measure = components["schemas"]["SdwanMeasure"];
@@ -122,8 +123,8 @@ const settings: Field[] = [
 const acceleration: Field[] = [
   { key: "enabled", label: "Accelerate connections between sites", type: "check", help: "For TCP, on lines that are slow, long or lose packets. The firewall of the other site needs this too" },
   { key: "uncompressed", label: "Do not compress", type: "check", show: (i) => !!i.enabled, help: "Saves processor time on fast lines. Encrypted data is never compressed" },
-  { key: "services", label: "Only these services", type: "list", only: true, options: names("services"), show: (i) => !!i.enabled, help: "Empty means all TCP connections" },
-  { key: "exceptServices", label: "Services to leave alone", type: "list", only: true, options: names("services"), show: (i) => !!i.enabled },
+  { key: "services", label: "Only these services", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled, help: "Empty means all TCP connections" },
+  { key: "exceptServices", label: "Services to leave alone", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled },
   { key: "exceptAddresses", label: "Addresses to leave alone", type: "list", only: true, options: names("addresses"), show: (i) => !!i.enabled },
 ];
 

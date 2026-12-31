@@ -14,3 +14,25 @@ export const monitors = making((c) => (c.monitors ?? []).map((x) => ({ value: x.
 export const certificates = making((c) => (c.certificates ?? []).map((x) => ({ value: x.name })), "certificates");
 /** Objects that programs, policies and monitors fill. */
 export const dynamicObjects = making((c) => c.addresses.filter((a) => a.type === "dynamic").map((x) => ({ value: x.name })), { kind: "addresses", with: { type: "dynamic" } });
+
+export const ipv6Modes = {
+  auto: "Automatic, as the network offers",
+  slaac: "Automatic, router announcements (SLAAC)",
+  dhcpv6: "Automatic, DHCPv6",
+  static: "Fixed",
+  prefix: "Part of the provider's prefix",
+  "link-local": "Link-local only",
+  off: "Off",
+};
+
+/** How an interface gets its IPv6 address. Without a setting it follows from the others, as in the firewall. */
+export const ipv6Mode = (i: Record<string, unknown>): string => {
+  if (i.ipv6Mode) return String(i.ipv6Mode);
+  if (i.mode === "dhcp" || i.requestPrefix) return "auto";
+  if (i.prefixFrom) return "prefix";
+  if (((i.addresses as string[] | undefined) ?? []).some((a) => a.includes(":"))) return "static";
+  return i.mode === "none" && i.type !== "pppoe" && i.type !== "mobile" ? "off" : "link-local";
+};
+
+/** Whether a router or server on the network gives an interface its IPv6 address. */
+export const learnsIpv6 = (i: Record<string, unknown>) => ["auto", "slaac", "dhcpv6"].includes(ipv6Mode(i));

@@ -3,6 +3,7 @@ import { CollectionPage, Words } from "../collection";
 import type { Item } from "../form";
 import { Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names, priorities, tagOptions, text } from "./collections";
+import { serviceOptions } from "../services";
 
 /** The lowest number that no tag has. */
 function free(taken: number[]) {
@@ -39,7 +40,7 @@ export function TrafficTags() {
           { key: "from", label: "From zone", type: "choice", none: "Any zone", options: names("zones") },
           { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
           { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "As the sender sees them, before a port forward. Empty means any address" },
-          { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
+          { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service" },
           { key: "dscp", label: "Priority in the packets (DSCP)", type: "list", only: true, options: priorities, help: "Such as ef, which phones use for calls. Empty means any" },
           { key: "tag", label: "Set the tag", type: "choice", options: tagOptions },
           disabledField,
