@@ -1,12 +1,14 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Clock4, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Sun, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, X, Zap } from "lucide-react";
-import { type ReactNode, StrictMode, useState } from "react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Clock4, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type ReactNode, StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes as Pages } from "react-router";
 import { ApiError, home, take, useRights, useSession, useStatus } from "./api";
 import { Global, ScopeBanner, ScopeChoice } from "./central";
 import { CommitBar } from "./commit";
+import { Find, type Place } from "./find";
 import "./index.css";
+import { MainMenu, SearchButton, type Section } from "./menu";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Assistant, AssistantSettings } from "./pages/assistant";
@@ -29,7 +31,8 @@ import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { AddressPlan } from "./pages/plan";
-import { Certificates, PublishedServices } from "./pages/publish";
+import { Certificates } from "./pages/certificates";
+import { PublishedServices } from "./pages/publish";
 import { Services } from "./pages/services";
 import { useServices } from "./services";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
@@ -39,6 +42,7 @@ import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Threats } from "./pages/threats";
+import { Drives } from "./pages/drives";
 import { Time } from "./pages/time";
 import { Updates } from "./pages/updates";
 import { type Kind, Makers } from "./making";
@@ -47,64 +51,65 @@ import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
 import { WebFirewall } from "./pages/webfirewall";
-import { applyTheme, useTheme } from "./theme";
-import { Button, IconButton, PageHead } from "./ui";
+import { applyTheme } from "./theme";
+import { Button, PageHead } from "./ui";
 
-const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Parts of the configuration that this page edits. */ of?: string[] }[] = [
-  { to: "/", label: "Overview", icon: Activity, page: <Overview /> },
-  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall", share: true, of: ["policies"] },
-  { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat />, share: true, of: ["sourceNat", "destinationNat", "nat64"] },
-  { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"] },
-  { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"] },
-  { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"] },
-  { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"] },
-  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"] },
-  { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"] },
-  { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"] },
-  { to: "/log", label: "Log", icon: List, page: <Log /> },
-  { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing", share: true, of: ["publishedServices"] },
-  { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"] },
-  { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "dnsAccounts"] },
-  { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
-  { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
-  { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"] },
-  { to: "/policy-routes", label: "Policy routes", icon: Split, page: <PolicyRoutes />, share: true, of: ["policyRoutes"] },
-  { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"] },
-  { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"] },
-  { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
-  { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan /> },
-  { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"] },
-  { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"] },
-  { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "timeKeys"] },
-  { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },
-  { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "deviceLimits"] },
-  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"] },
-  { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"] },
-  { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Diagnosis" },
-  { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot /> },
-  { to: "/alerts", label: "Alerts", icon: Bell, page: <Alerts />, share: true, of: ["alerts"] },
-  { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"] },
-  { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true, of: ["actions"] },
-  { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"] },
-  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services" },
-  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"] },
-  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules /> },
-  { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"] },
-  { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices"] },
-  { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"] },
-  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"] },
-  { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"] },
-  { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"] },
-  { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
-  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true },
-  { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"] },
-  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself" },
-  { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups /> },
-  { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"] },
-  { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
-  { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster /> },
-  { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"] },
-  { to: "/history", label: "History", icon: Clock, page: <History /> },
+const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
+  { to: "/", label: "Overview", icon: Activity, page: <Overview />, words: "dashboard home status health processor memory temperature graphs traffic bandwidth" },
+  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall", share: true, of: ["policies"], words: "rules acl allow deny block access security policy zone inspection logging schedule" },
+  { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat />, share: true, of: ["sourceNat", "destinationNat", "nat64"], words: "port forward masquerade source destination translation nat64 dnat snat" },
+  { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists" },
+  { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
+  { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
+  { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
+  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], words: "ids suricata signatures attacks threat prevention inspection" },
+  { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls inspection https certificate authority" },
+  { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
+  { to: "/log", label: "Log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
+  { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing", share: true, of: ["publishedServices"], words: "reverse proxy load balancer website host port 443" },
+  { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf owasp sql injection" },
+  { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts" },
+  { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed" },
+  { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
+  { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route" },
+  { to: "/policy-routes", label: "Policy routes", icon: Split, page: <PolicyRoutes />, share: true, of: ["policyRoutes"], words: "pbr policy based routing" },
+  { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id" },
+  { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
+  { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
+  { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan />, words: "ipam subnets allocations" },
+  { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
+  { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns filtering pi-hole ads adblock blocklist parental safe search nexora resolver servers names encrypted dot doh" },
+  { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "timeKeys"], words: "ntp time server clock gps gnss pps ptp nts chrony stratum" },
+  { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
+  { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "deviceLimits"], words: "qos bandwidth limit speed bufferbloat priority" },
+  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns hostname" },
+  { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
+  { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Diagnosis", words: "connections sessions bandwidth who uses the line top talkers" },
+  { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
+  { to: "/alerts", label: "Alerts", icon: Bell, page: <Alerts />, share: true, of: ["alerts"], words: "email webhook notifications mail" },
+  { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
+  { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
+  { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
+  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", words: "docker containers install unifi home assistant" },
+  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], words: "docker kubernetes pods images" },
+  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, words: "k3s memory optional features" },
+  { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"], words: "accounts roles administrators passwords groups" },
+  { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices"], words: "clients mac addresses owners" },
+  { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
+  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google two-factor password policy session" },
+  { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
+  { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
+  { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
+  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true, words: "ai chat help llm" },
+  { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai model api key" },
+  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", words: "hostname time zone keyboard language restart shut down power backup" },
+  { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups />, words: "power battery nut" },
+  { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, words: "raid mirror disk ssd storage" },
+  { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
+  { to: "/central", label: "Central management", icon: Building2, page: <Central />, words: "manage several firewalls" },
+  { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
+  { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"], words: "syslog netflow ipfix opentelemetry prometheus snmp export" },
+  { to: "/history", label: "History", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
 ];
 
 /** The pages with the dialogs that menus open to add what is not there yet. */
@@ -112,6 +117,10 @@ const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
   devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
 };
+
+/** Pages next to the sections in the menu, and not in one. */
+const alone = ["/", "/log", "/live"];
+const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, Assistant: Sparkles, "Firewall itself": Settings };
 
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
@@ -129,64 +138,40 @@ function Shell({ user }: { user: string }) {
     await take(home.DELETE("/session")).catch(() => {});
     await cache.resetQueries();
   };
-  const { theme, toggle } = useTheme();
-  const [open, setOpen] = useState(false); // the menu, on a small screen
+  const [finding, setFinding] = useState(false);
+  const openFind = useCallback(() => setFinding(true), []);
   const name = scope.kind === "own" ? (status.data?.hostname ?? "NG Firewall") : scope.name;
+  const sections: Section[] = [];
+  const places: Place[] = [];
+  let group = "";
+  for (const m of menu) {
+    group = m.group ?? group;
+    if (!shown.includes(m)) continue;
+    // What people look at most has a place of its own.
+    const title = alone.includes(m.to) ? m.label : group;
+    const s = sections.find((x) => x.title === title);
+    if (s) s.pages.push(m);
+    else sections.push({ title, icon: groups[title] ?? m.icon, pages: [m] });
+    places.push({ ...m, group });
+  }
+  sections.sort((a, b) => Number(alone.includes(b.pages[0]!.to)) - Number(alone.includes(a.pages[0]!.to)));
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[var(--az-sidebar-w)_minmax(0,1fr)]">
-      <aside className="az-sidebar max-md:h-auto max-md:w-full max-md:border-r-0 max-md:border-b max-md:px-4 max-md:py-3 md:sticky md:top-0 md:h-dvh md:overflow-y-auto">
-        <div className="az-sidebar__brand flex items-center gap-3">
-          <img src="/icon.svg" alt="" className="size-8" />
-          <span className="min-w-0 flex-1 truncate text-base font-semibold" title={name}>
-            {name}
-          </span>
-          <IconButton label={open ? "Close the menu" : "Open the menu"} aria-expanded={open} aria-controls="menu" className="md:hidden" onClick={() => setOpen(!open)}>
-            {open ? <X size={18} /> : <Menu size={18} />}
-          </IconButton>
-        </div>
-        <div id="menu" className={`md:flex md:flex-1 md:flex-col ${open ? "" : "max-md:hidden"}`}>
-          <ScopeChoice />
-          <nav aria-label="Main" className="mt-7 max-md:mt-3">
-            <ul className="az-nav">
-              {shown.map((m) => (
-                <li key={m.to}>
-                  {m.group && <p className="az-eyebrow mt-5 mb-2 px-3.5">{m.group}</p>}
-                  <NavLink to={m.to} end={m.to === "/"} onClick={() => setOpen(false)} className={({ isActive }) => `az-nav__item hover:no-underline ${isActive ? "az-nav__item--active" : ""}`}>
-                    <m.icon size={17} aria-hidden /> {m.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="az-sidebar__foot pt-6">
-            <div className="az-profile">
-              <span className="az-avatar" aria-hidden>
-                {user.slice(0, 2).toUpperCase()}
-              </span>
-              <span className="az-profile__meta">
-                {scope.kind === "own" ? (
-                  <NavLink to="/account" onClick={() => setOpen(false)} title="Your account">
-                    <b>{user}</b>
-                  </NavLink>
-                ) : (
-                  <b>{user}</b>
-                )}
-              </span>
-              <IconButton label={theme === "dark" ? "Use light colours" : "Use dark colours"} onClick={toggle}>
-                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-              </IconButton>
-              <IconButton label="Sign out" onClick={leave}>
-                <LogOut size={15} />
-              </IconButton>
-            </div>
-          </div>
-        </div>
-      </aside>
+    <div className="min-h-dvh md:flex">
+      <MainMenu sections={sections} name={name} user={user} leave={() => void leave()} />
       <Makers value={maker}>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <ScopeBanner />
-        {look && <CommitBar />}
-        <main className="mx-auto max-w-[var(--az-content-max)] p-5 md:p-9">
+        {look && (
+          <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6">
+            <div className="hidden md:block empty:hidden md:w-48 md:empty:hidden">
+              <ScopeChoice />
+            </div>
+            <SearchButton onOpen={openFind} />
+            <CommitBar />
+          </div>
+        )}
+        {finding && <Find places={places} onClose={() => setFinding(false)} />}
+        <main className="mx-auto max-w-[1920px] p-4 md:px-6 md:py-4">
           <Pages>
             {shown.map((m) => (
               <Route

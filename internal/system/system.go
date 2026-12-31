@@ -194,13 +194,53 @@ func elements(b []byte) ([]string, error) {
 	return out, nil
 }
 
-// Apply puts r in force. Rules come first, so a new interface or service is
-// never reachable without them.
+// Apply puts r in force. Rules come before interfaces and services, so a new
+// one is never reachable without them.
 func (s *System) Apply(ctx context.Context, r render.Rendered) error {
+	if s.Services {
+		s.startFirst(ctx, r)
+	}
 	if err := s.Rules(ctx, r); err != nil {
 		return err
 	}
 	return s.ApplyFiles(ctx, r)
+}
+
+// startFirst starts or reloads the units that the rules need. It leaves errors
+// to ApplyFiles, which starts them again: at the start of the machine the rules
+// have to load in any case.
+func (s *System) startFirst(ctx context.Context, r render.Rendered) {
+	for _, u := range r.Units {
+		if !u.First {
+			continue
+		}
+		changed := false
+		for _, file := range u.Files {
+			f, full := r.Files[file], s.Root+file
+			if old, err := os.ReadFile(full); err == nil && string(old) == f.Content {
+				continue
+			}
+			if err := errors.Join(os.MkdirAll(filepath.Dir(full), 0o755), store.Write(full, []byte(f.Content), f.Mode)); err != nil {
+				slog.Warn("cannot write a file ahead of the rules", "file", file, "error", err)
+				continue
+			}
+			changed = true
+		}
+		if _, err := run(ctx, "", "systemctl", action(u, changed), u.Name); err != nil {
+			slog.Warn("cannot start a service ahead of the rules", "unit", u.Name, "error", err)
+		}
+	}
+}
+
+// action is what systemctl does with a unit whose files changed or not.
+func action(u render.Unit, changed bool) string {
+	switch {
+	case !changed:
+		return "start"
+	case u.Reload:
+		return "reload-or-restart"
+	}
+	return "restart"
 }
 
 // ApplyFiles writes the generated files and restarts what uses a changed one.
@@ -326,17 +366,11 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		_, _ = run(ctx, "", "systemctl", "reset-failed", a[len(a)-1])
 	}
 	for _, u := range r.Units {
-		action := "start"
-		if slices.ContainsFunc(u.Files, func(f string) bool { return slices.Contains(changed, f) }) {
-			action = "restart"
-			if u.Reload {
-				action = "reload-or-restart"
-			}
-		}
+		do := action(u, slices.ContainsFunc(u.Files, func(f string) bool { return slices.Contains(changed, f) }))
 		if u.Optional {
-			try("systemctl", "--no-block", action, u.Name)
+			try("systemctl", "--no-block", do, u.Name)
 		} else {
-			try("systemctl", action, u.Name)
+			try("systemctl", do, u.Name)
 		}
 	}
 	if h, err := os.Hostname(); err == nil && h != r.Hostname {

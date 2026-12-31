@@ -42,6 +42,9 @@ type Unit struct {
 	Check []string
 	// Reload lets the unit read a changed file without a restart.
 	Reload bool
+	// First units start before the rules that need them. Otherwise the rules
+	// would decide without them until everything else is in force.
+	First bool
 	// Interface is what the unit works for. In a cluster, only the member that
 	// serves this interface runs it.
 	Interface string
