@@ -117,6 +117,10 @@ if [ "$1" = configure ]; then
 		printf 'nameserver 127.0.0.2\nnameserver 127.0.0.1\n' >/etc/resolv.conf
 	fi
 fi
+# This version may keep something on the data partition that earlier ones did not have.
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+	/usr/lib/ngfw/ngfw-update volumes || true
+fi
 # A live update starts what changed again itself, once everything is there.
 if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$NGFW_LIVE" ]; then
 	systemctl daemon-reload

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -42,6 +43,24 @@ var own = []volume{
 	{"@platform-", "/var/lib/ngfw-platform", 0o700, "nodev"},
 	{"@dns-", "/var/lib/ngfw-dns", 0o755, "nosuid,nodev,noexec"},
 	{"@ai-", "/var/lib/ngfw-ai", 0o755, "nosuid,nodev,noexec"},
+}
+
+// volumesOf returns everything that a system mounts from the data partition.
+func volumesOf(system string) []volume {
+	return append(slices.Clone(shared), ownOf(system)...)
+}
+
+func ownOf(system string) []volume {
+	all := slices.Clone(own)
+	for i := range all {
+		all[i].subvolume += system
+	}
+	return all
+}
+
+// line is the one for fstab.
+func (v volume) line(l layout) string {
+	return fmt.Sprintf("UUID=%s %s btrfs subvol=%s,%s 0 0\n", l.Data.FS, v.dir, v.subvolume, v.options)
 }
 
 // The names of the systems, which are also those of their partitions.
@@ -278,11 +297,14 @@ func copyTree(from, to string) error {
 // copyOwn gives another system a snapshot of the directories in own.
 func (r root) copyOwn(disk, system string) error {
 	for _, v := range own {
-		to := filepath.Join(disk, v.subvolume+system)
+		from, to := filepath.Join(disk, v.subvolume+r.system), filepath.Join(disk, v.subvolume+system)
 		if err := deleteSubvolume(to); err != nil {
 			return err
 		}
-		if _, err := run("btrfs", "subvolume", "snapshot", filepath.Join(disk, v.subvolume+r.system), to); err != nil {
+		if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) {
+			continue // see AddVolumes. The directory came along with the system
+		}
+		if _, err := run("btrfs", "subvolume", "snapshot", from, to); err != nil {
 			return err
 		}
 	}

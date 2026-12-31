@@ -670,6 +670,14 @@ def trust(con, file):
     assert code == 0, out
 
 
+def volumes(con):
+    """Whether what each system has for itself is on the data partition, now and
+    after the next start."""
+    system = re.search(r"@platform-([ab])", con.run("findmnt -no SOURCE /var/lib/ngfw-platform | cat")[1])[1]
+    now, later = con.run("findmnt -rno SOURCE /var/lib/ngfw-ai | cat")[1], con.run("grep ngfw-ai /etc/fstab")[1]
+    return f"[/@ai-{system}]" in now and f"subvol=@ai-{system}," in later
+
+
 def patches(con, token, first):
     """Our own programs change without a restart, and a broken version goes away
     the same way."""
@@ -678,7 +686,12 @@ def patches(con, token, first):
     assert s["last"]["undone"] and "control service" in s["last"]["reason"] and state(s)["running"] == first and "previous" in state(s), s
     code, out = con.run("dpkg-query -W ngfw; ngfwd -version; systemctl --failed --no-legend --plain")
     assert "+a.broken" not in out and not re.search(r"ngfw\S*\.service", out), out
+    # A version before the AI gateway did not have its directory on the data partition.
+    assert volumes(con), "a directory is not on the data partition"
+    code, out = con.run("umount /var/lib/ngfw-ai && sed -i '/ngfw-ai /d' /etc/fstab")
+    assert code == 0 and not volumes(con), out
     s = live_update("b.live", token, con)
+    assert volumes(con), "the update did not add the new directory to the data partition"
     assert not s["last"]["undone"] and state(s)["running"] == first + "+b.live" and "previous" in state(s), s
     code, out = con.run("dpkg-query -W ngfw; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")
     assert "+b.live" in out and re.search(r"\bro\b", out) and "No such file" in out, out
@@ -715,6 +728,7 @@ def base_os(con, token):
     con.login()
     code, out = con.run("dpkg-query -W tzdata; dpkg --audit; systemctl --failed --no-legend --plain")
     assert "2020a" not in out and not re.search(r"\.(service|mount|timer)\s", out), out
+    assert volumes(con), "a directory is not on the data partition"
     # What the other partition had is still there, so it does not come up again.
     api("POST", "/updates/check", token=token)
     wait("another look at Debian", lambda: not api("GET", "/status/updates", token=token).get("checking"), 300)

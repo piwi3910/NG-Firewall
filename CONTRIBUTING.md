@@ -142,6 +142,8 @@ Most updates go into the running system and must not interrupt traffic, see `int
 - A maintainer script leaves services alone when `NGFW_LIVE` is set.
 - Files that count for the start of the machine are in `startFiles`. A change of one needs a restart.
   Add yours there.
+- A directory that each system has for itself goes in `own` in `internal/update/disk.go`. Firewalls that
+  are installed already get it with the update or at the next start.
 - A newer version of a package in `Depends` needs a restart as well, a new package does not.
 
 An update with a restart installs the package in a copy of the system that does not run, without
