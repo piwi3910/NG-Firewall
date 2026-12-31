@@ -101,6 +101,11 @@ fw# set destination-nat web from outside protocol tcp port 443 target nas
 fw# set route 10.20.0.0/16 gateway core-router
 ```
 
+`rename address nas to store` gives an entry another name, also everywhere it is used,
+and `references address nas` lists those places. Both work for zones, services, interfaces,
+users, tags and all other named entries, and the web interface does the same. What a dynamic object
+holds at the moment does not move to its new name.
+
 Where one address is needed, the object must have exactly one. A host name that is
 also the name of an object with several addresses stays a host name.
 

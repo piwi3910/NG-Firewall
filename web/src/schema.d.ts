@@ -333,6 +333,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/draft/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an entry of the draft another name, also everywhere it is used
+         * @description Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+         *     dynamic object holds while the firewall runs does not move to the new name.
+         */
+        post: operations["renameEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the draft uses an entry */
+        get: operations["getReferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config/draft/load": {
         parameters: {
             query?: never;
@@ -2176,6 +2214,19 @@ export interface components {
         DraftUpdate: {
             revision: number;
             config: components["schemas"]["Config"];
+        };
+        RenameRequest: {
+            revision: number;
+            /** @description Such as addresses or sdwan.sites */
+            collection: string;
+            from: string;
+            to: string;
+            /** @description Do it in this configuration for several firewalls */
+            shared?: string;
+        };
+        Reference: {
+            /** @description Property names and entry names, such as policies, guests, sources */
+            path: string[];
         };
         Change: {
             /** @enum {string} */
@@ -6397,6 +6448,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    renameEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getReferences: {
+        parameters: {
+            query: {
+                /** @description Such as addresses or sdwan.sites */
+                collection: string;
+                name: string;
+                /** @description Look in this configuration for several firewalls instead */
+                shared?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings that name it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reference"][];
                 };
             };
             default: components["responses"]["Error"];

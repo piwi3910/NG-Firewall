@@ -6276,6 +6276,24 @@ type RecoveryCodes struct {
 	Codes []string `json:"codes"`
 }
 
+// Reference defines model for Reference.
+type Reference struct {
+	// Path Property names and entry names, such as policies, guests, sources
+	Path []string `json:"path"`
+}
+
+// RenameRequest defines model for RenameRequest.
+type RenameRequest struct {
+	// Collection Such as addresses or sdwan.sites
+	Collection string `json:"collection"`
+	From       string `json:"from"`
+	Revision   int    `json:"revision"`
+
+	// Shared Do it in this configuration for several firewalls
+	Shared *string `json:"shared,omitempty"`
+	To     string  `json:"to"`
+}
+
 // Reservation defines model for Reservation.
 type Reservation struct {
 	// Address IPv4 address to give it
@@ -7855,6 +7873,16 @@ type GetAuditParams struct {
 	User *string `form:"user,omitempty" json:"user,omitempty"`
 }
 
+// GetReferencesParams defines parameters for GetReferences.
+type GetReferencesParams struct {
+	// Collection Such as addresses or sdwan.sites
+	Collection string `form:"collection" json:"collection"`
+	Name       string `form:"name" json:"name"`
+
+	// Shared Look in this configuration for several firewalls instead
+	Shared *string `form:"shared,omitempty" json:"shared,omitempty"`
+}
+
 // DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
 type DownloadDecryptionAuthorityParamsFormat string
 
@@ -7980,6 +8008,9 @@ type PutDraftJSONRequestBody = DraftUpdate
 
 // LoadVersionJSONRequestBody defines body for LoadVersion for application/json ContentType.
 type LoadVersionJSONRequestBody = LoadRequest
+
+// RenameEntryJSONRequestBody defines body for RenameEntry for application/json ContentType.
+type RenameEntryJSONRequestBody = RenameRequest
 
 // InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
 type InstallContainerAppJSONRequestBody = InstallRequest
@@ -8423,6 +8454,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /config/draft/load (the `LoadVersion` operationId).
 	LoadVersion(ctx context.Context, body LoadVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReferences Where the draft uses an entry
+	//
+	// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+	GetReferences(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameEntry Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHistory Committed versions, newest first
 	//
@@ -9884,6 +9940,61 @@ func (c *Client) LoadVersionWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /config/draft/load (the `LoadVersion` operationId).
 func (c *Client) LoadVersion(ctx context.Context, body LoadVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLoadVersionRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReferences Where the draft uses an entry
+//
+// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+func (c *Client) GetReferences(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReferencesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *Client) RenameEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameEntryRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameEntry Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *Client) RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameEntryRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12768,6 +12879,116 @@ func NewLoadVersionRequestWithBody(server string, contentType string, body io.Re
 	}
 
 	operationPath := "/config/draft/load"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetReferencesRequest constructs an http.Request for the GetReferences method
+func NewGetReferencesRequest(server string, params *GetReferencesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/references"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "collection", params.Collection, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Shared != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "shared", *params.Shared, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRenameEntryRequest calls the generic RenameEntry builder with application/json body
+func NewRenameEntryRequest(server string, body RenameEntryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameEntryRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRenameEntryRequestWithBody constructs an http.Request for the RenameEntry method, with any body, and a specified content type
+func NewRenameEntryRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/rename"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -16385,6 +16606,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /config/draft/load (the `LoadVersion` operationId).
 	LoadVersionWithResponse(ctx context.Context, body LoadVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*LoadVersionResponse, error)
 
+	// GetReferencesWithResponse Where the draft uses an entry
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+	GetReferencesWithResponse(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*GetReferencesResponse, error)
+
+	// RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error)
+
+	// RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntryWithResponse(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error)
+
 	// GetHistoryWithResponse Committed versions, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -18572,6 +18820,102 @@ func (r LoadVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r LoadVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetReferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Reference
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReferencesResponse) GetJSON200() *[]Reference {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetReferencesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RenameEntryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RenameEntryResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RenameEntryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RenameEntryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameEntryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameEntryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenameEntryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23495,6 +23839,51 @@ func (c *ClientWithResponses) LoadVersionWithResponse(ctx context.Context, body 
 	return ParseLoadVersionResponse(rsp)
 }
 
+// GetReferencesWithResponse Where the draft uses an entry
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+func (c *ClientWithResponses) GetReferencesWithResponse(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*GetReferencesResponse, error) {
+	rsp, err := c.GetReferences(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReferencesResponse(rsp)
+}
+
+// RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *ClientWithResponses) RenameEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error) {
+	rsp, err := c.RenameEntryWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameEntryResponse(rsp)
+}
+
+// RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *ClientWithResponses) RenameEntryWithResponse(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error) {
+	rsp, err := c.RenameEntry(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameEntryResponse(rsp)
+}
+
 // GetHistoryWithResponse Committed versions, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25939,6 +26328,72 @@ func ParseLoadVersionResponse(rsp *http.Response) (*LoadVersionResponse, error) 
 	}
 
 	response := &LoadVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetReferencesResponse parses an HTTP response from a GetReferencesWithResponse call
+func ParseGetReferencesResponse(rsp *http.Response) (*GetReferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Reference
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRenameEntryResponse parses an HTTP response from a RenameEntryWithResponse call
+func ParseRenameEntryResponse(rsp *http.Response) (*RenameEntryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameEntryResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -29044,6 +29499,12 @@ type ServerInterface interface {
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(w http.ResponseWriter, r *http.Request)
+	// GetReferences Where the draft uses an entry
+	// (GET /config/draft/references)
+	GetReferences(w http.ResponseWriter, r *http.Request, params GetReferencesParams)
+	// RenameEntry Give an entry of the draft another name, also everywhere it is used
+	// (POST /config/draft/rename)
+	RenameEntry(w http.ResponseWriter, r *http.Request)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(w http.ResponseWriter, r *http.Request)
@@ -29858,6 +30319,79 @@ func (siw *ServerInterfaceWrapper) LoadVersion(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LoadVersion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReferences operation middleware
+func (siw *ServerInterfaceWrapper) GetReferences(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReferencesParams
+
+	// ------------- Required query parameter "collection" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "collection", r.URL.Query(), &params.Collection, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "collection"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "collection", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "shared" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "shared", r.URL.Query(), &params.Shared, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "shared"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shared", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReferences(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameEntry operation middleware
+func (siw *ServerInterfaceWrapper) RenameEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameEntry(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31858,6 +32392,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/draft", wrapper.DiscardDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft", wrapper.GetDraft)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft", wrapper.PutDraft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/rename", wrapper.RenameEntry)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft/references", wrapper.GetReferences)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/load", wrapper.LoadVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/commit", wrapper.CommitDraft)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/confirm", wrapper.CancelCommit)
@@ -32988,6 +33524,84 @@ type LoadVersiondefaultJSONResponse struct {
 }
 
 func (response LoadVersiondefaultJSONResponse) VisitLoadVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReferencesRequestObject struct {
+	Params GetReferencesParams
+}
+
+type GetReferencesResponseObject interface {
+	VisitGetReferencesResponse(w http.ResponseWriter) error
+}
+
+type GetReferences200JSONResponse []Reference
+
+func (response GetReferences200JSONResponse) VisitGetReferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReferencesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetReferencesdefaultJSONResponse) VisitGetReferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameEntryRequestObject struct {
+	Body *RenameEntryJSONRequestBody
+}
+
+type RenameEntryResponseObject interface {
+	VisitRenameEntryResponse(w http.ResponseWriter) error
+}
+
+type RenameEntry200JSONResponse Draft
+
+func (response RenameEntry200JSONResponse) VisitRenameEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameEntrydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RenameEntrydefaultJSONResponse) VisitRenameEntryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -36686,6 +37300,12 @@ type StrictServerInterface interface {
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(ctx context.Context, request LoadVersionRequestObject) (LoadVersionResponseObject, error)
+	// GetReferences Where the draft uses an entry
+	// (GET /config/draft/references)
+	GetReferences(ctx context.Context, request GetReferencesRequestObject) (GetReferencesResponseObject, error)
+	// RenameEntry Give an entry of the draft another name, also everywhere it is used
+	// (POST /config/draft/rename)
+	RenameEntry(ctx context.Context, request RenameEntryRequestObject) (RenameEntryResponseObject, error)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(ctx context.Context, request GetHistoryRequestObject) (GetHistoryResponseObject, error)
@@ -37778,6 +38398,63 @@ func (sh *strictHandler) LoadVersion(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LoadVersionResponseObject); ok {
 		if err := validResponse.VisitLoadVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReferences operation middleware
+func (sh *strictHandler) GetReferences(w http.ResponseWriter, r *http.Request, params GetReferencesParams) {
+	var request GetReferencesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReferences(ctx, request.(GetReferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReferencesResponseObject); ok {
+		if err := validResponse.VisitGetReferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameEntry operation middleware
+func (sh *strictHandler) RenameEntry(w http.ResponseWriter, r *http.Request) {
+	var request RenameEntryRequestObject
+
+	var body RenameEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RenameEntry(ctx, request.(RenameEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenameEntryResponseObject); ok {
+		if err := validResponse.VisitRenameEntryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

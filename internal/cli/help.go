@@ -177,6 +177,8 @@ var configuration = []command{
 	{word: "set", help: "Add or change a setting", args: (*CLI).setOptions},
 	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
 	{word: "move", help: "Change the order of policies or NAT rules", args: (*CLI).moveOptions},
+	{word: "rename", help: "Give an entry another name, also everywhere it is used", args: (*CLI).renameOptions},
+	{word: "references", help: "Show where an entry is used", args: (*CLI).renameOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
 	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: []command{
 		leaf("check", "Look for problems without changing anything"),

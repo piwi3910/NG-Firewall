@@ -18,7 +18,8 @@ The command line and the configuration file follow from the schema:
 | `x-cli-name` | The word in the command line. Use the singular for lists |
 | `x-cli-key` | The property that identifies an entry of a list |
 | `x-cli-ordered` | The order of the entries matters |
-| `x-ref` | The lists whose names are allowed, for completion |
+| `x-ref` | The lists whose names are allowed, for completion, renaming and where something is used. Never leave it out |
+| `x-object` | `address`, `network` or `host`: the name of an address object can stand for the typed value. `model.Effective` puts the addresses in, so features only see those |
 | `x-cli-values` | Other words to offer besides those names |
 | `x-cli-omit` | Next to a `$ref`: properties to leave out here, such as `zones` or `routing.routerId` |
 | `format: password` | A secret. It is masked in the API, encrypted in the file and kept when a client sends the mask back. No other code is needed |
