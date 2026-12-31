@@ -95,6 +95,7 @@ func TestRules(t *testing.T) {
 				go m.Run(ctx)
 				c.do(m)
 				time.Sleep(3 * time.Hour)
+				synctest.Wait()
 				if s := strings.Join(got, "|"); s != c.want {
 					t.Errorf("sent %s", s)
 				}

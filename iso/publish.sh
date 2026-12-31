@@ -36,7 +36,8 @@ else
 	iso/versions.sh "$work/versions.json" "$base/$tag" "$last" "${files[@]}"
 fi
 gh release upload channels --repo "$GITHUB_REPOSITORY" --clobber "$work/versions.json"
-assets | grep '^nightly-' | while read -r a; do
+assets | while read -r a; do
+	[[ $a == nightly-* ]] || continue
 	jq -e --arg a "/$a" 'any(.versions[]; .url | endswith($a))' "$work/versions.json" >/dev/null ||
 		gh release delete-asset channels "$a" --repo "$GITHUB_REPOSITORY" --yes
 done
