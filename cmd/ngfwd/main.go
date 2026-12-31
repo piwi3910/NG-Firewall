@@ -32,6 +32,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/console"
+	"github.com/piwi3910/NG-Firewall/internal/decoy"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
@@ -169,10 +170,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
 	isolated := quarantine.New(o.state)
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
+	trap := decoy.New(isolated.Caught)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, fast, shell)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell)
 	if err != nil {
 		return err
 	}
@@ -322,6 +324,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go filter.Run(ctx)
 	go guest.Run(ctx)
 	go isolated.Run(ctx)
+	go trap.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)

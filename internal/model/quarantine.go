@@ -47,7 +47,7 @@ func (v *checker) quarantine() {
 	refs(v, known, "address object", List(q.Allow), p("allow"))
 	for _, r := range List(q.Reasons) {
 		if !r.Valid() {
-			v.add(p("reasons"), "Choose attack or threat")
+			v.add(p("reasons"), "Choose attack, threat or decoy")
 		}
 	}
 	if q.Severity != nil && *q.Severity != "" && !q.Severity.Valid() {
@@ -64,5 +64,8 @@ func (v *checker) quarantine() {
 	}
 	if _, on := Threats(v.c); slices.Contains(List(q.Reasons), api.QuarantineReasonsThreat) && !on {
 		v.add(p("reasons"), "Turn threat blocking on, or leave out threat")
+	}
+	if slices.Contains(List(q.Reasons), api.QuarantineReasonsDecoy) && len(Decoys(v.c)) == 0 {
+		v.add(p("reasons"), "Turn the decoy on, or leave out decoy")
 	}
 }

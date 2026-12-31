@@ -45,3 +45,18 @@ func TestQuarantine(t *testing.T) {
 		t.Error("there are rules while it is off")
 	}
 }
+
+func TestDecoyRules(t *testing.T) {
+	c := model.Config{
+		Interfaces: []api.Interface{{Name: "lan0", Type: "ethernet", Mode: "static", Addresses: &[]string{"192.0.2.1/24"}}},
+		Zones:      []api.Zone{{Name: "staff", Interfaces: []string{"lan0"}, Access: &[]api.ZoneAccess{"https"}}},
+		Decoy:      &api.Decoy{Enabled: model.Ptr(true), Addresses: &[]string{"192.0.2.250"}},
+	}
+	rules := Render(c, objects.Contents{}).Ruleset(nil)
+	if drop, access := strings.Index(rules, "ip daddr { 192.0.2.250 } drop"), strings.Index(rules, "jump access_staff"); drop < 0 || access < drop {
+		t.Errorf("services of the firewall show on the decoy\n%s", rules)
+	}
+	if !strings.Contains(rules, "redirect to :28013") {
+		t.Error("nobody answers")
+	}
+}

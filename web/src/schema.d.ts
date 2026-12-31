@@ -3398,6 +3398,7 @@ export interface components {
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
             quarantine?: components["schemas"]["Quarantine"];
+            decoy?: components["schemas"]["Decoy"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -5430,8 +5431,8 @@ export interface components {
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
              *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
              *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
-             *     prevention found in what a device inside sends or could not stop from outside, quarantine is a
-             *     device that is cut off or released,
+             *     prevention found in what a device inside sends or could not stop from outside, or a connection
+             *     to a decoy, quarantine is a device that is cut off or released,
              *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
              *     module is an optional feature that stops working, container is one of your containers that does,
              *     certificate is one that was received or could not be, signatures is a failed download for
@@ -5498,10 +5499,10 @@ export interface components {
             zones?: string[];
             /**
              * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
-             *     device sends, threat is an attempt to reach an address on a list of threat blocking. Empty
-             *     means attack
+             *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
+             *     connection to a decoy. Empty means attack
              */
-            reasons?: ("attack" | "threat")[];
+            reasons?: ("attack" | "threat" | "decoy")[];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
@@ -5513,6 +5514,16 @@ export interface components {
             exceptions?: string[];
             /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
             allow?: string[];
+        };
+        /**
+         * @description Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+         *     looks for something to attack, which raises an alert. Also called a honeypot
+         */
+        Decoy: {
+            /** @description Answer on these addresses */
+            enabled?: boolean;
+            /** @description Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250 */
+            addresses?: string[];
         };
         QuarantineStatus: {
             enabled: boolean;

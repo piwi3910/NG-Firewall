@@ -3251,6 +3251,7 @@ components:
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         quarantine: { $ref: '#/components/schemas/Quarantine' }
+        decoy: { $ref: '#/components/schemas/Decoy' }
         apps:
           type: array
           x-cli-name: app
@@ -5441,8 +5442,8 @@ components:
             fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
             power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
             threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
-            prevention found in what a device inside sends or could not stop from outside, quarantine is a
-            device that is cut off or released,
+            prevention found in what a device inside sends or could not stop from outside, or a connection
+            to a decoy, quarantine is a device that is cut off or released,
             update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
             module is an optional feature that stops working, container is one of your containers that does,
             certificate is one that was received or could not be, signatures is a failed download for
@@ -5522,9 +5523,9 @@ components:
           x-cli-name: reason
           description: |
             What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
-            device sends, threat is an attempt to reach an address on a list of threat blocking. Empty
-            means attack
-          items: { type: string, enum: [attack, threat] }
+            device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
+            connection to a decoy. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy] }
         severity:
           type: string
           enum: [critical, major, minor]
@@ -5540,6 +5541,18 @@ components:
           type: array
           x-ref: [addresses]
           description: Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too
+          items: { type: string }
+    Decoy:
+      type: object
+      description: |
+        Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+        looks for something to attack, which raises an alert. Also called a honeypot
+      properties:
+        enabled: { type: boolean, description: Answer on these addresses }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
           items: { type: string }
     QuarantineStatus:
       type: object

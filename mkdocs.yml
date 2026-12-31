@@ -63,6 +63,7 @@ nav:
       - Decryption: decryption.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
+      - Decoy: decoy.md
       - DNS filtering: dns-filtering.md
   - Network:
       - Address plan: address-plan.md

@@ -46,6 +46,7 @@ nobody looks. Quarantine is off until you turn it on:
   [threat blocking](threat-blocking.md). Name `reason attack` as well to keep
   both. A list can have an address that harmless sites share, so try it with
   alerts first.
+- With `reason decoy`, a connection to a [decoy](decoy.md).
 - You, with **Add device** on the page:
 
     ```
@@ -74,7 +75,8 @@ to look. By hand it can go back at any time.
 quarantine is off:
 
 - `attack`: intrusion prevention found a major or critical attack in what a device
-  inside sends, or one from outside that it did not stop. At most one an hour for
+  inside sends, or one from outside that it did not stop, or somebody connected to
+  a [decoy](decoy.md). At most one an hour for
   each sender, and 20 for all of them. The log has every attack.
 - `quarantine`: a device was cut off, or is back.
 

@@ -20,6 +20,7 @@ const settings: Field[] = [
     options: () => [
       { value: "attack", label: "attack: intrusion prevention finds one in what the device sends" },
       { value: "threat", label: "threat: it tries to reach an address on a list of threat blocking" },
+      { value: "decoy", label: "decoy: it connects to a decoy" },
     ],
     help: "Empty means attack. One address on a list can also be a false alarm",
   },

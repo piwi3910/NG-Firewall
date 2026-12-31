@@ -43,6 +43,7 @@ const (
 const (
 	Attack = "attack"
 	Threat = "threat"
+	Decoy  = "decoy"
 	Manual = "manual"
 )
 
@@ -391,6 +392,14 @@ func (m *Manager) Event(e api.Event) {
 	}
 	f.Text = fmt.Sprintf("Attack on %s: %s. %s", model.Str(e.Destination), cmp.Or(model.Str(e.Signature), "unknown"), how)
 	m.Report(f)
+}
+
+// Caught takes a connection to a decoy.
+func (m *Manager) Caught(from netip.Addr, text string) {
+	m.mu.Lock()
+	q, _ := model.Quarantine(m.c)
+	m.mu.Unlock()
+	m.Report(Finding{Addr: from, Reason: Decoy, Text: text, Act: slices.Contains(model.List(q.Reasons), api.QuarantineReasonsDecoy)})
 }
 
 func (m *Manager) judge(ctx context.Context, f Finding) {

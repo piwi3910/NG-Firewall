@@ -2461,6 +2461,7 @@ func (e PublishedServiceServerTls) Valid() bool {
 // Defines values for QuarantineReasons.
 const (
 	QuarantineReasonsAttack QuarantineReasons = "attack"
+	QuarantineReasonsDecoy  QuarantineReasons = "decoy"
 	QuarantineReasonsThreat QuarantineReasons = "threat"
 )
 
@@ -2468,6 +2469,8 @@ const (
 func (e QuarantineReasons) Valid() bool {
 	switch e {
 	case QuarantineReasonsAttack:
+		return true
+	case QuarantineReasonsDecoy:
 		return true
 	case QuarantineReasonsThreat:
 		return true
@@ -3434,8 +3437,8 @@ type AlertTarget struct {
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
 	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
 	// threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
-	// prevention found in what a device inside sends or could not stop from outside, quarantine is a
-	// device that is cut off or released,
+	// prevention found in what a device inside sends or could not stop from outside, or a connection
+	// to a decoy, quarantine is a device that is cut off or released,
 	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
 	// module is an optional feature that stops working, container is one of your containers that does,
 	// certificate is one that was received or could not be, signatures is a failed download for
@@ -4098,6 +4101,10 @@ type Config struct {
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
 	Containers *[]Container `json:"containers,omitempty"`
 
+	// Decoy Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+	// looks for something to attack, which raises an alert. Also called a honeypot
+	Decoy *Decoy `json:"decoy,omitempty"`
+
 	// Decryption Opens encrypted connections for inspection. Policies choose which traffic
 	Decryption *Decryption `json:"decryption,omitempty"`
 
@@ -4456,6 +4463,16 @@ type Credentials struct {
 	Code     *string `json:"code,omitempty"`
 	Password string  `json:"password"`
 	Username string  `json:"username"`
+}
+
+// Decoy Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+// looks for something to attack, which raises an alert. Also called a honeypot
+type Decoy struct {
+	// Addresses Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250
+	Addresses *[]string `json:"addresses,omitempty"`
+
+	// Enabled Answer on these addresses
+	Enabled *bool `json:"enabled,omitempty"`
 }
 
 // Decryption Opens encrypted connections for inspection. Policies choose which traffic
@@ -6562,8 +6579,8 @@ type Quarantine struct {
 	Minutes *int `json:"minutes,omitempty"`
 
 	// Reasons What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
-	// device sends, threat is an attempt to reach an address on a list of threat blocking. Empty
-	// means attack
+	// device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
+	// connection to a decoy. Empty means attack
 	Reasons *[]QuarantineReasons `json:"reasons,omitempty"`
 
 	// Severity Least severity of an attack that counts. Empty means major

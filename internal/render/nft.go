@@ -320,6 +320,7 @@ func (n *nft) input(zones map[string]api.Zone) {
 	n.quarantineGate("input")
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line(`    iifname "lo" accept`)
+	n.decoyInput()
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, mld-listener-query } ip6 hoplimit { 1, 255 } accept")
 	var clients, clients6 []string
 	for _, i := range n.c.Interfaces {
@@ -710,6 +711,7 @@ func (n *nft) seenAs(interfaces []string) []string {
 func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  chain dstnat {")
 	n.line("    type nat hook prerouting priority dstnat; policy accept;")
+	n.decoyRedirect()
 	for _, r := range n.c.DestinationNat {
 		z, ok := zones[r.From]
 		if model.Bool(r.Disabled) || !ok {

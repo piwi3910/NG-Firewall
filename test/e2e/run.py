@@ -1644,6 +1644,36 @@ def t_quarantine():
     assert reaches("lan", "203.0.113.1", 80), "all is as before"
 
 
+def t_decoy():
+    "whoever connects to a decoy raises an alert, and goes into quarantine if that is chosen"
+    before = api("GET", "/config/running")
+    trap = "192.168.1.250"
+    alerts = lambda: [e for e in api("GET", "/status/alerts") if e["event"] == "attack" and trap in e["message"]]
+    commit(lambda c: c.update(decoy={"enabled": True, "addresses": [trap]}))
+    sh(f"ip addr add {trap}/32 dev lan0", "fw", check=False)  # networkd does this
+    try:
+        assert pings("lan", trap)
+        time.sleep(1)
+        assert not alerts(), "a ping is no attack"
+        def knock(port):
+            return sh(f"timeout 3 bash -c 'exec 3<>/dev/tcp/{trap}/{port}; head -c 7 <&3'", "lan", check=False).stdout
+        wait(lambda: knock(22) == "SSH-2.0", "the decoy", 15)
+        wait(alerts, "the alert")
+        assert "192.168.1.10" in alerts()[0]["message"] and "port 22" in alerts()[0]["message"], alerts()
+        assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
+        assert reaches("lan", "192.168.1.1", 53) and reaches("lan", "203.0.113.1", 80)
+        assert reaches("guest", trap, 445), "from other zones too"
+        commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["attack", "decoy"]}))
+        knock(445)
+        wait(lambda: api("GET", "/status/quarantine")["devices"], "the quarantine")
+        assert not reaches("lan", "203.0.113.1", 80)
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+        sh(f"ip addr del {trap}/32 dev lan0", "fw", check=False)
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
+    wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
+
+
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()
