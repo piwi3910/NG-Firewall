@@ -141,10 +141,7 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 		if x.Addresses == nil {
 			x.Addresses = []string{}
 		}
-		for _, k := range c.Devices {
-			if !slices.Contains(model.MACs(k), d.MAC) && !slices.ContainsFunc(model.List(k.Addresses), func(a string) bool { return slices.Contains(d.Addresses, a) }) {
-				continue
-			}
+		if k, ok := named(c, d); ok {
 			x.Device, x.Name = &k.Name, &k.Name
 			kind, system = objects.As(k, objects.Found{Kind: d.Kind, System: d.System})
 			if kind != d.Kind && d.Kind != "" {
@@ -161,7 +158,6 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 					in = append(in, a.Name)
 				}
 			}
-			break
 		}
 		if kind != "" {
 			x.Kind = &kind
@@ -205,6 +201,22 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 		return strings.Compare(model.Str(a.Interface), model.Str(b.Interface))
 	})
 	return list
+}
+
+// named finds a device in the configuration. Its hardware address tells more
+// than an IP address: a device can be on several networks, and an address can
+// have belonged to another one before.
+func named(c model.Config, d discover.Device) (api.Device, bool) {
+	i := slices.IndexFunc(c.Devices, func(k api.Device) bool { return slices.Contains(model.MACs(k), d.MAC) })
+	if i < 0 {
+		i = slices.IndexFunc(c.Devices, func(k api.Device) bool {
+			return slices.ContainsFunc(model.List(k.Addresses), func(a string) bool { return slices.Contains(d.Addresses, a) })
+		})
+	}
+	if i < 0 {
+		return api.Device{}, false
+	}
+	return c.Devices[i], true
 }
 
 func (s *Server) GetDeviceFlows(ctx context.Context, r api.GetDeviceFlowsRequestObject) (api.GetDeviceFlowsResponseObject, error) {
