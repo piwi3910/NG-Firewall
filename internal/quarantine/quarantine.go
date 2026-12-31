@@ -74,6 +74,8 @@ type Finding struct {
 	stopped bool
 	block   bool // the sender may be blocked for it, if it is on the internet
 	quiet   bool // no alert, because there is one already
+	// kind of event for the alert. Empty means attack.
+	kind string
 }
 
 // Place is where an address is.
@@ -90,6 +92,13 @@ type Neighbour struct {
 	Addr      netip.Addr
 	Interface string
 	MAC       string
+}
+
+// alerts counts those of one kind in an hour, so that a minor kind cannot hold
+// back another.
+type alerts struct {
+	count int
+	hour  time.Time
 }
 
 // Manager keeps the list of devices in quarantine.
@@ -115,9 +124,8 @@ type Manager struct {
 	again time.Time               // send the list again until then
 
 	// Only Run uses these.
-	told  map[string]time.Time
-	count int
-	hour  time.Time
+	told   map[string]time.Time
+	alerts map[string]*alerts // by kind of event
 
 	// apply is held while the list goes to the kernel, so that an older one
 	// cannot come last.
@@ -131,7 +139,7 @@ func New(dir string) *Manager {
 	m := &Manager{
 		Leads: func() bool { return true },
 		file:  filepath.Join(dir, "quarantine.json"), wake: make(chan struct{}, 1), findings: make(chan Finding, 256),
-		state: State{}, seen: map[string][]netip.Addr{}, told: map[string]time.Time{}, held: map[string]Device{},
+		state: State{}, seen: map[string][]netip.Addr{}, told: map[string]time.Time{}, alerts: map[string]*alerts{}, held: map[string]Device{},
 	}
 	s := State{}
 	if err := store.ReadJSON(m.file, &s); err == nil && s != nil {
@@ -441,6 +449,18 @@ func (m *Manager) Asked(from netip.Addr, text string) {
 	m.Report(Finding{Addr: from, Reason: Dns, Text: text, Act: slices.Contains(model.List(q.Reasons), api.QuarantineReasonsDns)})
 }
 
+// Unusual takes unusual behaviour of a device. check is the reason that
+// quarantine may have for it. quiet means that people know already.
+func (m *Manager) Unusual(from netip.Addr, check, text string, quiet bool) {
+	m.mu.Lock()
+	q, on := model.Quarantine(m.c)
+	m.mu.Unlock()
+	f := Finding{Addr: from, Reason: check, Text: text, kind: "behaviour", quiet: quiet, Act: on && slices.Contains(model.List(q.Reasons), api.QuarantineReasons(check))}
+	if f.Act || !quiet {
+		m.Report(f)
+	}
+}
+
 func (m *Manager) judge(ctx context.Context, f Finding) {
 	p, err := m.Find(ctx, f.Addr)
 	if err != nil {
@@ -474,19 +494,29 @@ func (m *Manager) judge(ctx context.Context, f Finding) {
 func (m *Manager) tell(f Finding) {
 	now := time.Now()
 	maps.DeleteFunc(m.told, func(_ string, t time.Time) bool { return now.Sub(t) >= alertEvery })
-	if now.Sub(m.hour) >= alertEvery {
-		m.hour, m.count = now, 0
+	kind := cmp.Or(f.kind, "attack")
+	n := m.alerts[kind]
+	if n == nil {
+		n = &alerts{}
+		m.alerts[kind] = n
 	}
-	key := f.Reason + " " + f.Addr.String()
-	if _, ok := m.told[key]; ok || m.count > maxAlerts {
+	if now.Sub(n.hour) >= alertEvery {
+		n.hour, n.count = now, 0
+	}
+	key := kind + " " + f.Reason + " " + f.Addr.String()
+	if _, ok := m.told[key]; ok || n.count > maxAlerts {
 		return
 	}
 	m.told[key] = now
-	if m.count++; m.count > maxAlerts {
-		events.Publish("attack", "many", "Many more attacks are going on. The log has them all. The next alert about attacks comes in an hour at most")
+	if n.count++; n.count > maxAlerts {
+		text := "Many more attacks are going on. The log has them all. The next alert about attacks comes in an hour at most"
+		if kind == "behaviour" {
+			text = "Many more devices behave in an unusual way. The page Unusual behaviour has them all. The next alert about it comes in an hour at most"
+		}
+		events.Publish(kind, "many", text)
 		return
 	}
-	events.Publish("attack", f.Addr.String(), f.Addr.String()+": "+f.Text)
+	events.Publish(kind, f.Addr.String(), f.Addr.String()+": "+f.Text)
 }
 
 // put brings a device into quarantine, or makes its time there longer.
@@ -646,6 +676,16 @@ func hardware(s string) string {
 		return ""
 	}
 	return mac.String()
+}
+
+// Holds reports whether a device is in quarantine now, and why.
+func (m *Manager) Holds(device string) (reason string, ok bool) {
+	for _, d := range m.Status().Devices {
+		if d.Id == device {
+			return d.Reason, true
+		}
+	}
+	return "", false
 }
 
 // status needs m.mu.

@@ -193,6 +193,7 @@ const (
 	AlertKindAssistant           AlertKind = "assistant"
 	AlertKindAttack              AlertKind = "attack"
 	AlertKindBackup              AlertKind = "backup"
+	AlertKindBehaviour           AlertKind = "behaviour"
 	AlertKindCertificate         AlertKind = "certificate"
 	AlertKindCluster             AlertKind = "cluster"
 	AlertKindCommit              AlertKind = "commit"
@@ -231,6 +232,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindAttack:
 		return true
 	case AlertKindBackup:
+		return true
+	case AlertKindBehaviour:
 		return true
 	case AlertKindCertificate:
 		return true
@@ -424,6 +427,48 @@ func (e BackupPlaceType) Valid() bool {
 	case BackupPlaceTypeSftp:
 		return true
 	case BackupPlaceTypeWebdav:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BehaviourChecks.
+const (
+	BehaviourChecksCountry BehaviourChecks = "country"
+	BehaviourChecksScan    BehaviourChecks = "scan"
+	BehaviourChecksVolume  BehaviourChecks = "volume"
+)
+
+// Valid indicates whether the value is a known member of the BehaviourChecks enum.
+func (e BehaviourChecks) Valid() bool {
+	switch e {
+	case BehaviourChecksCountry:
+		return true
+	case BehaviourChecksScan:
+		return true
+	case BehaviourChecksVolume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BehaviourFindingCheck.
+const (
+	BehaviourFindingCheckCountry BehaviourFindingCheck = "country"
+	BehaviourFindingCheckScan    BehaviourFindingCheck = "scan"
+	BehaviourFindingCheckVolume  BehaviourFindingCheck = "volume"
+)
+
+// Valid indicates whether the value is a known member of the BehaviourFindingCheck enum.
+func (e BehaviourFindingCheck) Valid() bool {
+	switch e {
+	case BehaviourFindingCheckCountry:
+		return true
+	case BehaviourFindingCheckScan:
+		return true
+	case BehaviourFindingCheckVolume:
 		return true
 	default:
 		return false
@@ -3258,10 +3303,13 @@ func (e PublishedServiceServerTls) Valid() bool {
 
 // Defines values for QuarantineReasons.
 const (
-	QuarantineReasonsAttack QuarantineReasons = "attack"
-	QuarantineReasonsDecoy  QuarantineReasons = "decoy"
-	QuarantineReasonsDns    QuarantineReasons = "dns"
-	QuarantineReasonsThreat QuarantineReasons = "threat"
+	QuarantineReasonsAttack  QuarantineReasons = "attack"
+	QuarantineReasonsCountry QuarantineReasons = "country"
+	QuarantineReasonsDecoy   QuarantineReasons = "decoy"
+	QuarantineReasonsDns     QuarantineReasons = "dns"
+	QuarantineReasonsScan    QuarantineReasons = "scan"
+	QuarantineReasonsThreat  QuarantineReasons = "threat"
+	QuarantineReasonsVolume  QuarantineReasons = "volume"
 )
 
 // Valid indicates whether the value is a known member of the QuarantineReasons enum.
@@ -3269,11 +3317,17 @@ func (e QuarantineReasons) Valid() bool {
 	switch e {
 	case QuarantineReasonsAttack:
 		return true
+	case QuarantineReasonsCountry:
+		return true
 	case QuarantineReasonsDecoy:
 		return true
 	case QuarantineReasonsDns:
 		return true
+	case QuarantineReasonsScan:
+		return true
 	case QuarantineReasonsThreat:
+		return true
+	case QuarantineReasonsVolume:
 		return true
 	default:
 		return false
@@ -4731,7 +4785,7 @@ type AlertEventImportance string
 // power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
 // threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
 // prevention found in what a device inside sends or could not stop from outside, or a connection
-// to a decoy, quarantine is a device that is cut off or released,
+// to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
 // update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
 // module is an optional feature that stops working, container is one of your containers that does,
 // certificate is one that was received or could not be, signatures is a failed download for
@@ -5083,6 +5137,96 @@ type BastionStatus struct {
 	// Running The service answers
 	Running  bool         `json:"running"`
 	Sessions []SshSession `json:"sessions"`
+}
+
+// Behaviour Learns what each device inside usually does, and raises an alert when it does something else. It
+// stops nothing by itself. It rests while reporting is off
+type Behaviour struct {
+	// Checks What to look for. Country is a connection to a country where the device never was, volume is far
+	// more sent to the internet than usual, scan is contact with many devices or ports in a short
+	// time. Empty means all of them
+	Checks *[]BehaviourChecks `json:"checks,omitempty"`
+
+	// Enabled Watch for unusual behaviour
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Exceptions Address objects with devices that never raise this alert, such as one that searches the network for you
+	Exceptions *[]string `json:"exceptions,omitempty"`
+
+	// LearnDays On how many days a device must have been in use before it is known. Empty means 7
+	LearnDays *int `json:"learnDays,omitempty"`
+}
+
+// BehaviourChecks defines model for Behaviour.Checks.
+type BehaviourChecks string
+
+// BehaviourDevice defines model for BehaviourDevice.
+type BehaviourDevice struct {
+	// Address The address that it had last
+	Address string `json:"address"`
+
+	// Contacts The most devices that it contacted within ten minutes
+	Contacts int `json:"contacts"`
+
+	// Countries Where it has been, as two letters
+	Countries []string `json:"countries"`
+
+	// DayBytes The most that it sent to the internet in a day
+	DayBytes int64 `json:"dayBytes"`
+
+	// Days Days on which it was in use so far. It counts the last 30
+	Days int `json:"days"`
+
+	// Device Hardware address, or the IP address of a device behind another router
+	Device string `json:"device"`
+
+	// HourBytes The most that it sent to the internet in an hour
+	HourBytes int64 `json:"hourBytes"`
+
+	// Known Whether the firewall has learned enough. Before that, only a scan of very many devices raises an alert
+	Known bool      `json:"known"`
+	Last  time.Time `json:"last"`
+	Name  *string   `json:"name,omitempty"`
+	Since time.Time `json:"since"`
+}
+
+// BehaviourFinding defines model for BehaviourFinding.
+type BehaviourFinding struct {
+	// Address The address that the device had
+	Address string                `json:"address"`
+	Check   BehaviourFindingCheck `json:"check"`
+
+	// Device Hardware address, or the IP address of a device behind another router
+	Device string    `json:"device"`
+	First  time.Time `json:"first"`
+	Id     string    `json:"id"`
+	Last   time.Time `json:"last"`
+	Name   *string   `json:"name,omitempty"`
+
+	// Quarantined Whether the device is in quarantine now
+	Quarantined bool `json:"quarantined"`
+
+	// Text What happened
+	Text string `json:"text"`
+}
+
+// BehaviourFindingCheck defines model for BehaviourFinding.Check.
+type BehaviourFindingCheck string
+
+// BehaviourStatus defines model for BehaviourStatus.
+type BehaviourStatus struct {
+	// Devices What is usual for each device
+	Devices []BehaviourDevice `json:"devices"`
+
+	// Enabled Whether it learns and watches now
+	Enabled bool `json:"enabled"`
+
+	// Findings What was unusual in the last 30 days and nobody called normal, the latest first
+	Findings  []BehaviourFinding `json:"findings"`
+	LearnDays int                `json:"learnDays"`
+
+	// Waits It is on in the configuration, but rests because reporting is off
+	Waits bool `json:"waits"`
 }
 
 // Bfd Fast detection of dead neighbors, for those with bfd turned on
@@ -5568,6 +5712,10 @@ type Config struct {
 	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 	// password, second factor or key, and never see the password or key of a server
 	Bastion *Bastion `json:"bastion,omitempty"`
+
+	// Behaviour Learns what each device inside usually does, and raises an alert when it does something else. It
+	// stops nothing by itself. It rests while reporting is off
+	Behaviour *Behaviour `json:"behaviour,omitempty"`
 
 	// BlockAttackers Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
 	// in either direction, whatever policies say
@@ -9205,7 +9353,8 @@ type Quarantine struct {
 
 	// Reasons What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
 	// device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-	// connection to a decoy, dns is a tunnel or random names that the DNS filter finds. Empty means attack
+	// connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
+	// volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
 	Reasons *[]QuarantineReasons `json:"reasons,omitempty"`
 
 	// Severity Least severity of an attack that counts. Empty means major
@@ -12788,6 +12937,23 @@ type ClientInterface interface {
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBehaviour Devices that behave in another way than usual, and what is usual
+	//
+	// Corresponds with GET /status/behaviour (the `GetBehaviour` operationId).
+	GetBehaviour(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RelearnBehaviour Forget what is usual for a device and learn it anew
+	//
+	// Corresponds with DELETE /status/behaviour/devices/{device} (the `RelearnBehaviour` operationId).
+	RelearnBehaviour(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptBehaviour Say that something unusual is normal for this device
+	//
+	// From now on it counts as usual. A device that is in quarantine only for this is released.
+	//
+	// Corresponds with DELETE /status/behaviour/findings/{id} (the `AcceptBehaviour` operationId).
+	AcceptBehaviour(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UnblockSender Let a sender back
 	//
 	// What the firewall finds in the next hour does not block it again.
@@ -15419,6 +15585,53 @@ func (c *Client) GetSshRecording(ctx context.Context, id string, reqEditors ...R
 // Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 func (c *Client) EndSshSession(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEndSshSessionRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBehaviour Devices that behave in another way than usual, and what is usual
+//
+// Corresponds with GET /status/behaviour (the `GetBehaviour` operationId).
+func (c *Client) GetBehaviour(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBehaviourRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RelearnBehaviour Forget what is usual for a device and learn it anew
+//
+// Corresponds with DELETE /status/behaviour/devices/{device} (the `RelearnBehaviour` operationId).
+func (c *Client) RelearnBehaviour(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRelearnBehaviourRequest(c.Server, device)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptBehaviour Say that something unusual is normal for this device
+//
+// From now on it counts as usual. A device that is in quarantine only for this is released.
+//
+// Corresponds with DELETE /status/behaviour/findings/{id} (the `AcceptBehaviour` operationId).
+func (c *Client) AcceptBehaviour(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptBehaviourRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -20317,6 +20530,101 @@ func NewEndSshSessionRequest(server string, id string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetBehaviourRequest constructs an http.Request for the GetBehaviour method
+func NewGetBehaviourRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/behaviour"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRelearnBehaviourRequest constructs an http.Request for the RelearnBehaviour method
+func NewRelearnBehaviourRequest(server string, device string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/behaviour/devices/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptBehaviourRequest constructs an http.Request for the AcceptBehaviour method
+func NewAcceptBehaviourRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/behaviour/findings/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUnblockSenderRequest constructs an http.Request for the UnblockSender method
 func NewUnblockSenderRequest(server string, params *UnblockSenderParams) (*http.Request, error) {
 	var err error
@@ -24291,6 +24599,29 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/bastion/sessions/{id} (the `EndSshSession` operationId).
 	EndSshSessionWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*EndSshSessionResponse, error)
+
+	// GetBehaviourWithResponse Devices that behave in another way than usual, and what is usual
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/behaviour (the `GetBehaviour` operationId).
+	GetBehaviourWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBehaviourResponse, error)
+
+	// RelearnBehaviourWithResponse Forget what is usual for a device and learn it anew
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/behaviour/devices/{device} (the `RelearnBehaviour` operationId).
+	RelearnBehaviourWithResponse(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*RelearnBehaviourResponse, error)
+
+	// AcceptBehaviourWithResponse Say that something unusual is normal for this device
+	//
+	// From now on it counts as usual. A device that is in quarantine only for this is released.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/behaviour/findings/{id} (the `AcceptBehaviour` operationId).
+	AcceptBehaviourWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*AcceptBehaviourResponse, error)
 
 	// UnblockSenderWithResponse Let a sender back
 	//
@@ -28912,6 +29243,136 @@ func (r EndSshSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EndSshSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBehaviourResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BehaviourStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBehaviourResponse) GetJSON200() *BehaviourStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBehaviourResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBehaviourResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBehaviourResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBehaviourResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBehaviourResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RelearnBehaviourResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RelearnBehaviourResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RelearnBehaviourResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RelearnBehaviourResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RelearnBehaviourResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RelearnBehaviourResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptBehaviourResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AcceptBehaviourResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptBehaviourResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptBehaviourResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptBehaviourResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptBehaviourResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34477,6 +34938,47 @@ func (c *ClientWithResponses) EndSshSessionWithResponse(ctx context.Context, id 
 	return ParseEndSshSessionResponse(rsp)
 }
 
+// GetBehaviourWithResponse Devices that behave in another way than usual, and what is usual
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/behaviour (the `GetBehaviour` operationId).
+func (c *ClientWithResponses) GetBehaviourWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBehaviourResponse, error) {
+	rsp, err := c.GetBehaviour(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBehaviourResponse(rsp)
+}
+
+// RelearnBehaviourWithResponse Forget what is usual for a device and learn it anew
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/behaviour/devices/{device} (the `RelearnBehaviour` operationId).
+func (c *ClientWithResponses) RelearnBehaviourWithResponse(ctx context.Context, device string, reqEditors ...RequestEditorFn) (*RelearnBehaviourResponse, error) {
+	rsp, err := c.RelearnBehaviour(ctx, device, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRelearnBehaviourResponse(rsp)
+}
+
+// AcceptBehaviourWithResponse Say that something unusual is normal for this device
+//
+// From now on it counts as usual. A device that is in quarantine only for this is released.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/behaviour/findings/{id} (the `AcceptBehaviour` operationId).
+func (c *ClientWithResponses) AcceptBehaviourWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*AcceptBehaviourResponse, error) {
+	rsp, err := c.AcceptBehaviour(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptBehaviourResponse(rsp)
+}
+
 // UnblockSenderWithResponse Let a sender back
 //
 // What the firewall finds in the next hour does not block it again.
@@ -38571,6 +39073,97 @@ func ParseEndSshSessionResponse(rsp *http.Response) (*EndSshSessionResponse, err
 	return response, nil
 }
 
+// ParseGetBehaviourResponse parses an HTTP response from a GetBehaviourWithResponse call
+func ParseGetBehaviourResponse(rsp *http.Response) (*GetBehaviourResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBehaviourResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BehaviourStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRelearnBehaviourResponse parses an HTTP response from a RelearnBehaviourWithResponse call
+func ParseRelearnBehaviourResponse(rsp *http.Response) (*RelearnBehaviourResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RelearnBehaviourResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptBehaviourResponse parses an HTTP response from a AcceptBehaviourWithResponse call
+func ParseAcceptBehaviourResponse(rsp *http.Response) (*AcceptBehaviourResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptBehaviourResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUnblockSenderResponse parses an HTTP response from a UnblockSenderWithResponse call
 func ParseUnblockSenderResponse(rsp *http.Response) (*UnblockSenderResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -41563,6 +42156,15 @@ type ServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(w http.ResponseWriter, r *http.Request, id string)
+	// GetBehaviour Devices that behave in another way than usual, and what is usual
+	// (GET /status/behaviour)
+	GetBehaviour(w http.ResponseWriter, r *http.Request)
+	// RelearnBehaviour Forget what is usual for a device and learn it anew
+	// (DELETE /status/behaviour/devices/{device})
+	RelearnBehaviour(w http.ResponseWriter, r *http.Request, device string)
+	// AcceptBehaviour Say that something unusual is normal for this device
+	// (DELETE /status/behaviour/findings/{id})
+	AcceptBehaviour(w http.ResponseWriter, r *http.Request, id string)
 	// UnblockSender Let a sender back
 	// (DELETE /status/blocked)
 	UnblockSender(w http.ResponseWriter, r *http.Request, params UnblockSenderParams)
@@ -43636,6 +44238,72 @@ func (siw *ServerInterfaceWrapper) EndSshSession(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetBehaviour operation middleware
+func (siw *ServerInterfaceWrapper) GetBehaviour(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBehaviour(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RelearnBehaviour operation middleware
+func (siw *ServerInterfaceWrapper) RelearnBehaviour(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "device" -------------
+	var device string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "device", r.PathValue("device"), &device, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RelearnBehaviour(w, r, device)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptBehaviour operation middleware
+func (siw *ServerInterfaceWrapper) AcceptBehaviour(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptBehaviour(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UnblockSender operation middleware
 func (siw *ServerInterfaceWrapper) UnblockSender(w http.ResponseWriter, r *http.Request) {
 
@@ -45567,6 +46235,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/quarantine", wrapper.GetQuarantine)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/quarantine", wrapper.AddToQuarantine)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/quarantine/{device}", wrapper.ReleaseFromQuarantine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/behaviour", wrapper.GetBehaviour)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/behaviour/findings/{id}", wrapper.AcceptBehaviour)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/behaviour/devices/{device}", wrapper.RelearnBehaviour)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/blocked", wrapper.UnblockSender)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/blocked", wrapper.GetBlocked)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/blocked", wrapper.BlockSender)
@@ -48716,6 +49387,110 @@ type EndSshSessiondefaultJSONResponse struct {
 }
 
 func (response EndSshSessiondefaultJSONResponse) VisitEndSshSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBehaviourRequestObject struct {
+}
+
+type GetBehaviourResponseObject interface {
+	VisitGetBehaviourResponse(w http.ResponseWriter) error
+}
+
+type GetBehaviour200JSONResponse BehaviourStatus
+
+func (response GetBehaviour200JSONResponse) VisitGetBehaviourResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBehaviourdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBehaviourdefaultJSONResponse) VisitGetBehaviourResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RelearnBehaviourRequestObject struct {
+	Device string `json:"device"`
+}
+
+type RelearnBehaviourResponseObject interface {
+	VisitRelearnBehaviourResponse(w http.ResponseWriter) error
+}
+
+type RelearnBehaviour204Response struct {
+}
+
+func (response RelearnBehaviour204Response) VisitRelearnBehaviourResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RelearnBehaviourdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RelearnBehaviourdefaultJSONResponse) VisitRelearnBehaviourResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptBehaviourRequestObject struct {
+	Id string `json:"id"`
+}
+
+type AcceptBehaviourResponseObject interface {
+	VisitAcceptBehaviourResponse(w http.ResponseWriter) error
+}
+
+type AcceptBehaviour204Response struct {
+}
+
+func (response AcceptBehaviour204Response) VisitAcceptBehaviourResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AcceptBehaviourdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AcceptBehaviourdefaultJSONResponse) VisitAcceptBehaviourResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -52185,6 +52960,15 @@ type StrictServerInterface interface {
 	// EndSshSession End an SSH session
 	// (DELETE /status/bastion/sessions/{id})
 	EndSshSession(ctx context.Context, request EndSshSessionRequestObject) (EndSshSessionResponseObject, error)
+	// GetBehaviour Devices that behave in another way than usual, and what is usual
+	// (GET /status/behaviour)
+	GetBehaviour(ctx context.Context, request GetBehaviourRequestObject) (GetBehaviourResponseObject, error)
+	// RelearnBehaviour Forget what is usual for a device and learn it anew
+	// (DELETE /status/behaviour/devices/{device})
+	RelearnBehaviour(ctx context.Context, request RelearnBehaviourRequestObject) (RelearnBehaviourResponseObject, error)
+	// AcceptBehaviour Say that something unusual is normal for this device
+	// (DELETE /status/behaviour/findings/{id})
+	AcceptBehaviour(ctx context.Context, request AcceptBehaviourRequestObject) (AcceptBehaviourResponseObject, error)
 	// UnblockSender Let a sender back
 	// (DELETE /status/blocked)
 	UnblockSender(ctx context.Context, request UnblockSenderRequestObject) (UnblockSenderResponseObject, error)
@@ -54709,6 +55493,82 @@ func (sh *strictHandler) EndSshSession(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EndSshSessionResponseObject); ok {
 		if err := validResponse.VisitEndSshSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBehaviour operation middleware
+func (sh *strictHandler) GetBehaviour(w http.ResponseWriter, r *http.Request) {
+	var request GetBehaviourRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBehaviour(ctx, request.(GetBehaviourRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBehaviour")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBehaviourResponseObject); ok {
+		if err := validResponse.VisitGetBehaviourResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RelearnBehaviour operation middleware
+func (sh *strictHandler) RelearnBehaviour(w http.ResponseWriter, r *http.Request, device string) {
+	var request RelearnBehaviourRequestObject
+
+	request.Device = device
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RelearnBehaviour(ctx, request.(RelearnBehaviourRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RelearnBehaviour")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RelearnBehaviourResponseObject); ok {
+		if err := validResponse.VisitRelearnBehaviourResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptBehaviour operation middleware
+func (sh *strictHandler) AcceptBehaviour(w http.ResponseWriter, r *http.Request, id string) {
+	var request AcceptBehaviourRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AcceptBehaviour(ctx, request.(AcceptBehaviourRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptBehaviour")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptBehaviourResponseObject); ok {
+		if err := validResponse.VisitAcceptBehaviourResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

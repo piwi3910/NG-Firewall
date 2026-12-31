@@ -2596,6 +2596,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/behaviour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices that behave in another way than usual, and what is usual */
+        get: operations["getBehaviour"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/behaviour/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Say that something unusual is normal for this device
+         * @description From now on it counts as usual. A device that is in quarantine only for this is released.
+         */
+        delete: operations["acceptBehaviour"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/behaviour/devices/{device}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget what is usual for a device and learn it anew */
+        delete: operations["relearnBehaviour"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/blocked": {
         parameters: {
             query?: never;
@@ -5103,6 +5157,7 @@ export interface components {
             threatBlocking?: components["schemas"]["ThreatBlocking"];
             quarantine?: components["schemas"]["Quarantine"];
             decoy?: components["schemas"]["Decoy"];
+            behaviour?: components["schemas"]["Behaviour"];
             blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
@@ -7330,7 +7385,7 @@ export interface components {
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
          *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
-         *     to a decoy, quarantine is a device that is cut off or released,
+         *     to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
          *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
          *     module is an optional feature that stops working, container is one of your containers that does,
          *     certificate is one that was received or could not be, signatures is a failed download for
@@ -7342,7 +7397,7 @@ export interface components {
          *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
@@ -7665,9 +7720,10 @@ export interface components {
             /**
              * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
              *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-             *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds. Empty means attack
+             *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
+             *     volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
              */
-            reasons?: ("attack" | "threat" | "decoy" | "dns")[];
+            reasons?: ("attack" | "threat" | "decoy" | "dns" | "country" | "volume" | "scan")[];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
@@ -7694,6 +7750,82 @@ export interface components {
             enabled?: boolean;
             /** @description Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250 */
             addresses?: string[];
+        };
+        /**
+         * @description Learns what each device inside usually does, and raises an alert when it does something else. It
+         *     stops nothing by itself. It rests while reporting is off
+         */
+        Behaviour: {
+            /** @description Watch for unusual behaviour */
+            enabled?: boolean;
+            /**
+             * @description What to look for. Country is a connection to a country where the device never was, volume is far
+             *     more sent to the internet than usual, scan is contact with many devices or ports in a short
+             *     time. Empty means all of them
+             */
+            checks?: ("country" | "volume" | "scan")[];
+            /** @description On how many days a device must have been in use before it is known. Empty means 7 */
+            learnDays?: number;
+            /** @description Address objects with devices that never raise this alert, such as one that searches the network for you */
+            exceptions?: string[];
+        };
+        BehaviourStatus: {
+            /** @description Whether it learns and watches now */
+            enabled: boolean;
+            /** @description It is on in the configuration, but rests because reporting is off */
+            waits: boolean;
+            learnDays: number;
+            /** @description What was unusual in the last 30 days and nobody called normal, the latest first */
+            findings: components["schemas"]["BehaviourFinding"][];
+            /** @description What is usual for each device */
+            devices: components["schemas"]["BehaviourDevice"][];
+        };
+        BehaviourFinding: {
+            id: string;
+            /** @description Hardware address, or the IP address of a device behind another router */
+            device: string;
+            name?: string;
+            /** @description The address that the device had */
+            address: string;
+            /** @enum {string} */
+            check: "country" | "volume" | "scan";
+            /** @description What happened */
+            text: string;
+            /** Format: date-time */
+            first: string;
+            /** Format: date-time */
+            last: string;
+            /** @description Whether the device is in quarantine now */
+            quarantined: boolean;
+        };
+        BehaviourDevice: {
+            /** @description Hardware address, or the IP address of a device behind another router */
+            device: string;
+            name?: string;
+            /** @description The address that it had last */
+            address: string;
+            /** @description Whether the firewall has learned enough. Before that, only a scan of very many devices raises an alert */
+            known: boolean;
+            /** @description Days on which it was in use so far. It counts the last 30 */
+            days: number;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            last: string;
+            /** @description Where it has been, as two letters */
+            countries: string[];
+            /**
+             * Format: int64
+             * @description The most that it sent to the internet in an hour
+             */
+            hourBytes: number;
+            /**
+             * Format: int64
+             * @description The most that it sent to the internet in a day
+             */
+            dayBytes: number;
+            /** @description The most devices that it contacted within ten minutes */
+            contacts: number;
         };
         /**
          * @description Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
@@ -11928,6 +12060,71 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBehaviour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BehaviourStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptBehaviour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remembered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    relearnBehaviour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device in the list */
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
             204: {
                 headers: {
                     [name: string]: unknown;

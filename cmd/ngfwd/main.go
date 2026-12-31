@@ -26,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
@@ -254,6 +255,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer s.Past.Save()
 	s.Reports = server.NewReports(filepath.Join(o.log, "reports"), filepath.Join(o.state, "report-sent"))
 	defer s.Reports.Save()
+	habits := behaviour.New(o.state)
+	habits.Tell = isolated.Unusual
+	defer habits.Save()
+	s.Reports.Behaviour, clu.Behaviour = habits, habits
 	tele.Report, decisions.Describe, decisions.Refused = s.Reports.Flow, s.Reports.Describe, s.Reports.Event
 	if sys.Services || sys.Tunnels {
 		s.UseCut()
@@ -396,6 +401,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go guest.Run(ctx)
 	go isolated.Run(ctx)
 	go trap.Run(ctx)
+	go habits.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)

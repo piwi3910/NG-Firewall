@@ -170,6 +170,19 @@ export const status = {
     enabled: true,
     devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
+  "/status/behaviour": () => ({
+    enabled: true, waits: false, learnDays: 7,
+    findings: [
+      { id: "country-br-02:00:00:00:00:61", device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", check: "country", text: "Door camera connected to Brazil for the first time (203.0.113.77, tcp 443). So far it only used Netherlands", first: ago(95), last: ago(4), quarantined: false },
+      { id: "volume-02:00:00:00:00:10", device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", check: "volume", text: "nas sent 38.2 GB to the internet in an hour. The most in an hour so far was 2.1 GB", first: ago(3 * day), last: ago(3 * day - 50), quarantined: false },
+    ],
+    devices: [
+      { device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["NL"], hourBytes: 41e6, dayBytes: 620e6, contacts: 1 },
+      { device: "02:00:00:00:00:20", name: "laptop", address: "192.168.1.20", known: true, days: 26, since: ago(40 * day), last: ago(1), countries: ["BE", "DE", "FR", "GB", "IE", "NL", "US"], hourBytes: 1.9e9, dayBytes: 4.2e9, contacts: 6 },
+      { device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["DE", "NL"], hourBytes: 2.1e9, dayBytes: 9.8e9, contacts: 4 },
+      { device: "02:00:00:00:00:44", name: "Ann's phone", address: "192.168.1.44", known: false, days: 3, since: ago(2 * day), last: ago(2), countries: ["IE", "NL", "US"], hourBytes: 210e6, dayBytes: 340e6, contacts: 2 },
+    ],
+  }),
   "/status/blocked": () => ({
     enabled: true,
     senders: [
