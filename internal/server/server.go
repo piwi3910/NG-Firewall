@@ -168,6 +168,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
 	s.network.alerts = alert.New()
+	s.network.alerts.Keep(filepath.Join(filepath.Dir(usersPath), "alerts.json"))
 	s.network.devices = diag.NewDevices()
 	return s, nil
 }

@@ -155,7 +155,8 @@ def setup():
     sh("ip link add wan0 netns fw type veth peer name eth0 netns wan")
     sh("ip link add lan0 netns fw type veth peer name trunk netns lan")
     # A VLAN-aware view of the trunk: untagged is inside, VLAN 20 is guest.
-    sh("ip link add link trunk name v20 type vlan id 20", "lan")
+    # The guest is a device of its own, so it has its own hardware address.
+    sh("ip link add link trunk name v20 address 02:00:00:00:20:10 type vlan id 20", "lan")
     sh("ip link set v20 netns guest", "lan")
     for ns, dev, addrs in [
         ("fw", "wan0", ["203.0.113.2/24", "2001:db8:1::2/64"]),
@@ -1860,13 +1861,19 @@ def t_decoy():
 def t_behaviour():
     "a device that scans its network or sends far more than usual raises an alert, and goes into quarantine if that is chosen"
     before = api("GET", "/config/running")
-    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    # A device of its own, because quarantine remembers for an hour what other tests did with the usual one.
+    usual, mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip(), "02:00:00:00:be:01"
+    def become(address):
+        sh(f"ip link set trunk address {address}", "lan")
+        sh("ip neigh flush dev lan0", "fw")
+        wait(lambda: pings("lan", "192.168.1.1"), "the device with its new address")
     found = lambda check: [f for f in api("GET", "/status/behaviour")["findings"] if f["check"] == check and f["device"] == mac]
     alerts = lambda word: [e for e in api("GET", "/status/alerts") if e["event"] == "behaviour" and word in e["message"]]
     on = lambda c: c.update(reporting={"enabled": True}, behaviour={"enabled": True})
-    commit(lambda c: c.update(behaviour={"enabled": False}))
-    commit(on)
+    become(mac)
     try:
+        commit(lambda c: c.update(behaviour={"enabled": False}))
+        commit(on)
         wait(lambda: api("GET", "/status/behaviour")["enabled"], "the start", 40)
         def scan(count):
             sh("bash -c 'for i in $(seq 20 %d); do ping -c1 -W1 192.168.1.$i >/dev/null & done; wait; true'" % (19 + count), "lan")
@@ -1893,7 +1900,7 @@ def t_behaviour():
         wait(lambda: any(d["device"] == mac and d["known"] for d in api("GET", "/status/behaviour")["devices"]), "the known device", 40)
         spawn([sys.executable, "-c", "import socket\ns=socket.create_server(('0.0.0.0',5055))\nwhile 1:\n c=s.accept()[0]\n while c.recv(1<<20): pass\n c.close()"], "wan", "sink")
         wait(lambda: reaches("fw", "203.0.113.1", 5055), "the receiver")
-        send = lambda mb: sh(f"timeout 60 bash -c 'head -c {mb}M /dev/zero > /dev/tcp/203.0.113.1/5055'", "lan", check=False, timeout=70)
+        send = lambda mb: sh(f"timeout 60 bash -c 'head -c {mb}M /dev/zero > /dev/tcp/203.0.113.1/5055'", "lan", timeout=70)
         send(20)
         time.sleep(3)
         assert not found("volume"), "20 MB are not much"
@@ -1907,6 +1914,7 @@ def t_behaviour():
     finally:
         if api("GET", "/config/running") != before:
             commit(lambda c: (c.clear(), c.update(before)))
+        become(usual)
 
 
 def t_blocked():
@@ -2640,6 +2648,10 @@ for l in sys.stdin: print(say(b"more"))
     commit(clean)
     classifier.terminate()
     assert visit("play.games.example.com")[1] == "ok"
+    # It ends within 20 seconds of the commit, and what was kept goes too.
+    wait(lambda: api("GET", "/events?kind=connection") == [], "the end of the list of connections", 40)
+    assert visit("play.games.example.com")[1] == "ok"
+    time.sleep(1)
     assert api("GET", "/events?kind=connection") == [], "connections are kept while reporting is off"
 
 
@@ -3047,15 +3059,21 @@ def t_time():
         assert any(x["address"].endswith("192.168.1.10") for x in status()["clients"]), status()["clients"]
 
         # A wrong key is not believed. The receiver alone keeps the clock right.
+        # The clock of the host goes: it can be a second away from the one of this
+        # machine, which the receiver imitates, and of two nobody knows who is right.
         mine.terminate(); mine.wait(); remote.terminate(); remote.wait()
         def g(c):
             named(c["timeSources"], "office")["key"] = "6"
+            c["timeSources"] = [t for t in c["timeSources"] if t["name"] != "host"]
             c["ntp"].update(intercept=True, certificate="time")
         remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
         commit(g)
         assert os.stat(f"{tmp}/root/etc/chrony/ngfw.keys").st_mode & 0o007 == 0
         mine = chrony("fw", conf(), "time")
-        wait(lambda: status()["synchronized"] and status()["source"] in ("roof", "host"), "the receiver", 60)
+        try:
+            wait(lambda: status()["synchronized"] and status()["source"] == "roof", "the receiver", 60)
+        except RuntimeError:
+            raise RuntimeError(f"the receiver is not followed: {status()}")
         assert source("203.0.113.1")["answered"] == 0 and status()["stratum"] == 1, status()
         # A device that asks somebody else still gets an answer.
         assert asks("lan", "server 203.0.113.77 iburst") is not None
@@ -3913,8 +3931,8 @@ h.ThreadingHTTPServer(("", 8223), H).serve_forever()
     wait(lambda: line()["up"], "the end of the outage", 40)
     out = api("GET", "/status/internet-lines")["outages"]
     assert len(out) == 1 and out[0]["end"], out
-    kinds = [e["event"] for e in api("GET", "/status/alerts")]
-    assert "line-down" in kinds and "line-up" in kinds, kinds
+    # The alert follows the state.
+    wait(lambda: {"line-down", "line-up"} <= {e["event"] for e in api("GET", "/status/alerts")}, "the alerts of the outage", 10)
     p.kill(); p.wait()
     commit(lambda c: c.update(internetLines=[], shaping=[]))
 
