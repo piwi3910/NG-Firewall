@@ -1739,13 +1739,19 @@ def t_decoy():
 def t_behaviour():
     "a device that scans its network or sends far more than usual raises an alert, and goes into quarantine if that is chosen"
     before = api("GET", "/config/running")
-    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    # A device of its own, because quarantine remembers for an hour what other tests did with the usual one.
+    usual, mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip(), "02:00:00:00:be:01"
+    def become(address):
+        sh(f"ip link set trunk address {address}", "lan")
+        sh("ip neigh flush dev lan0", "fw")
+        wait(lambda: pings("lan", "192.168.1.1"), "the device with its new address")
     found = lambda check: [f for f in api("GET", "/status/behaviour")["findings"] if f["check"] == check and f["device"] == mac]
     alerts = lambda word: [e for e in api("GET", "/status/alerts") if e["event"] == "behaviour" and word in e["message"]]
     on = lambda c: c.update(reporting={"enabled": True}, behaviour={"enabled": True})
-    commit(lambda c: c.update(behaviour={"enabled": False}))
-    commit(on)
+    become(mac)
     try:
+        commit(lambda c: c.update(behaviour={"enabled": False}))
+        commit(on)
         wait(lambda: api("GET", "/status/behaviour")["enabled"], "the start", 40)
         def scan(count):
             sh("bash -c 'for i in $(seq 20 %d); do ping -c1 -W1 192.168.1.$i >/dev/null & done; wait; true'" % (19 + count), "lan")
@@ -1772,7 +1778,7 @@ def t_behaviour():
         wait(lambda: any(d["device"] == mac and d["known"] for d in api("GET", "/status/behaviour")["devices"]), "the known device", 40)
         spawn([sys.executable, "-c", "import socket\ns=socket.create_server(('0.0.0.0',5055))\nwhile 1:\n c=s.accept()[0]\n while c.recv(1<<20): pass\n c.close()"], "wan", "sink")
         wait(lambda: reaches("fw", "203.0.113.1", 5055), "the receiver")
-        send = lambda mb: sh(f"timeout 60 bash -c 'head -c {mb}M /dev/zero > /dev/tcp/203.0.113.1/5055'", "lan", check=False, timeout=70)
+        send = lambda mb: sh(f"timeout 60 bash -c 'head -c {mb}M /dev/zero > /dev/tcp/203.0.113.1/5055'", "lan", timeout=70)
         send(20)
         time.sleep(3)
         assert not found("volume"), "20 MB are not much"
@@ -1786,6 +1792,7 @@ def t_behaviour():
     finally:
         if api("GET", "/config/running") != before:
             commit(lambda c: (c.clear(), c.update(before)))
+        become(usual)
 
 
 def t_blocked():
