@@ -3556,7 +3556,7 @@ def t_published():
     commit(certificate)
     wait(lambda: state("www")["state"] == "valid" and "Pebble" in state("www").get("issuer", ""), "the first certificate", 30)
     guest_password()
-    before = api("GET", "/config/running")
+    untouched = api("GET", "/config/running")
 
     # The other ways to prove a name: port 443, and a DNS record.
     def others(c):
@@ -3659,7 +3659,7 @@ cat ca.pem >>roots.pem""")
     finally:
         proxy.terminate(); proxy.wait(); one.terminate()
 
-    commit(lambda c: (c.clear(), c.update(before), c.pop("certificates")))
+    commit(lambda c: (c.clear(), c.update(untouched), c.pop("certificates")))
     zone.terminate()
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
