@@ -1,7 +1,8 @@
 # Updates an earlier version and goes back, as people do. The earlier one is the
 # version of the last ISO that people installed. Its installed disk is kept, which
-# saves the installation. Started by the workflow Build, or by hand for two runs of
-# Build on main, whose updates have the same key.
+# saves the installation. Then it takes two patches, which need no restart. Started
+# by the workflow Build, or by hand for two runs of Build on main, whose updates
+# have the same key.
 name: Upgrade
 on:
   workflow_call:
@@ -36,6 +37,9 @@ jobs:
       - uses: actions/download-artifact@v8
         if: env.TO == ''
         with: { name: ng-firewall-amd64, path: new }
+      - uses: actions/download-artifact@v8
+        if: env.TO == ''
+        with: { name: test-patches, path: patches }
       - if: env.TO != ''
         run: gh run download "$TO" -D new -n ng-firewall-amd64
       - run: |
@@ -45,6 +49,7 @@ jobs:
           sudo chmod 666 /dev/kvm
           # Builds that main did not make have a key of their own.
           trust=(); if [ -f new/update.pub ]; then trust=(--trust new/update.pub); fi
+          if [ -d patches ]; then trust+=(--patches patches); fi
           sudo python3 -u test/iso/run.py old/*.iso --installed installed --upgrade new/ng-firewall-*.update "${trust[@]}" --install-minutes 12 --quiet-minutes 3
           sudo chown -R "$USER" installed
       - name: Console of the virtual machine

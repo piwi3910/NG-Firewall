@@ -8,7 +8,10 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -23,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/passwd"
+	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
 const (
@@ -85,7 +89,7 @@ type failures struct {
 	until time.Time
 }
 
-// Auth keeps sessions. They end when the service restarts.
+// Auth keeps sessions. They end when the machine restarts.
 type Auth struct {
 	engine *engine.Engine
 	// OnBlocked runs when an address has to wait after repeated failures.
@@ -101,6 +105,61 @@ type Auth struct {
 	signedIn  map[string]time.Time
 	flows     map[string]flow
 	outside   outside
+	file      string // where sessions are kept while the service starts again
+}
+
+// kept is a session in the file. Neither token nor password can be found from it.
+type kept struct {
+	Token    []byte     `json:"token,omitempty"` // hash
+	User     string     `json:"user"`
+	Provider string     `json:"provider,omitempty"`
+	Account  bool       `json:"account"`
+	Groups   []string   `json:"groups,omitempty"`
+	Password []byte     `json:"password"` // hash of the hash
+	Expires  time.Time  `json:"expires"`
+	Addr     netip.Addr `json:"addr"`
+}
+
+func (s session) keep(token []byte) kept {
+	return kept{token, s.user, s.provider, s.account, s.groups, s.password[:], s.expires, s.addr}
+}
+
+func (k kept) session() session {
+	return session{user: k.User, provider: k.Provider, account: k.Account, groups: k.Groups, password: [32]byte(k.Password), expires: k.Expires, addr: k.Addr}
+}
+
+// Keep stores sessions in a file, and begins with those in it, so that nobody has
+// to sign in again after an update. The file belongs in a directory that the
+// machine empties when it starts.
+func (a *Auth) Keep(file string) {
+	var l []kept
+	if err := store.ReadJSON(file, &l); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("the sessions of before are unreadable", "error", err)
+	}
+	a.mu.Lock()
+	a.file = file
+	for _, k := range l {
+		if len(k.Token) == 32 && len(k.Password) == 32 {
+			a.sessions[[32]byte(k.Token)] = k.session()
+		}
+	}
+	a.mu.Unlock()
+	a.Sweep()
+}
+
+// save writes the sessions to the file. The caller holds mu.
+func (a *Auth) save() {
+	if a.file == "" {
+		return
+	}
+	l := []kept{}
+	for t, s := range a.sessions {
+		l = append(l, s.keep(t[:]))
+	}
+	slices.SortFunc(l, func(x, y kept) int { return bytes.Compare(x.Token, y.Token) })
+	if err := store.WriteJSON(a.file, l); err != nil {
+		slog.Error("the sessions are not saved", "error", err)
+	}
 }
 
 // New returns the sign-in service for the users of e.
@@ -333,6 +392,7 @@ func (a *Auth) Open(addr string, l Login) (token string, expires time.Time) {
 	token = rand.Text() + rand.Text()
 	a.mu.Lock()
 	a.sessions[sha256.Sum256([]byte(token))] = s
+	a.save()
 	a.signedIn[s.user] = time.Now()
 	a.mu.Unlock()
 	a.Sweep()
@@ -358,6 +418,22 @@ func (p Proof) Caller(c model.Config) (Caller, bool) { return p.s.caller(c) }
 
 // Groups lists the groups that the outside service gave.
 func (p Proof) Groups() []string { return p.s.groups }
+
+// MarshalJSON lets the holder keep a proof while the service starts again.
+func (p Proof) MarshalJSON() ([]byte, error) { return json.Marshal(p.s.keep(nil)) }
+
+// UnmarshalJSON reads what MarshalJSON wrote.
+func (p *Proof) UnmarshalJSON(b []byte) error {
+	var k kept
+	if err := json.Unmarshal(b, &k); err != nil {
+		return err
+	}
+	if len(k.Password) != 32 {
+		return errors.New("this is not a proof of a sign-in")
+	}
+	p.s = k.session()
+	return nil
+}
 
 func begin(c model.Config, l Login) session {
 	s := session{user: l.User, provider: l.Provider, groups: l.Groups}
@@ -443,6 +519,7 @@ func (a *Auth) lookupToken(c model.Config, digest string) (Caller, bool) {
 func (a *Auth) Close(token string) {
 	a.mu.Lock()
 	delete(a.sessions, sha256.Sum256([]byte(token)))
+	a.save()
 	a.mu.Unlock()
 	a.Sweep()
 }
@@ -457,6 +534,7 @@ func (a *Auth) Renew(token string) {
 		u, _ := model.User(c, s.user)
 		s.password = sha256.Sum256([]byte(model.Str(u.Password)))
 		a.sessions[k] = s
+		a.save()
 	}
 }
 
@@ -466,6 +544,7 @@ func (a *Auth) Sweep() {
 	c := a.engine.View()
 	var known []identity.Entry
 	a.mu.Lock()
+	before := len(a.sessions)
 	for k, s := range a.sessions {
 		who, ok := s.caller(c)
 		if !ok {
@@ -475,6 +554,9 @@ func (a *Auth) Sweep() {
 		if model.Bool(c.SignIn.IdentifyDevices) && s.addr.IsValid() && !who.NeedsTwoFactor {
 			known = append(known, identity.Entry{Addr: s.addr, User: s.user, Groups: s.groups})
 		}
+	}
+	if len(a.sessions) != before {
+		a.save()
 	}
 	for k, f := range a.flows {
 		if time.Now().After(f.expires) {

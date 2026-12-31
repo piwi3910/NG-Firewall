@@ -5,9 +5,11 @@ package visitors
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -65,12 +67,22 @@ type Manager struct {
 	// apply is held while the list goes out, so that an older one cannot come last.
 	apply sync.Mutex
 	sent  string
+	told  bool   // sent is what the proxy has, not only the empty start
+	keep  string // file with the sessions while the service starts again
+	saved []byte
 }
 
 type session struct {
 	proof   auth.Proof
 	address string
 	since   time.Time
+}
+
+// kept is a session in the file. The token cannot be found from its hash.
+type kept struct {
+	Proof   auth.Proof `json:"proof"`
+	Address string     `json:"address"`
+	Since   time.Time  `json:"since"`
 }
 
 // code brings a token from the name where people sign in to that of a server.
@@ -89,6 +101,46 @@ func New(file, socket string) *Manager {
 		wake: make(chan struct{}, 1), checks: make(chan struct{}, 4),
 		sessions: map[string]*session{}, codes: map[string]code{},
 	}
+}
+
+// Keep stores sessions in a file, and begins with those in it, so that visitors
+// stay signed in over an update. Call it before Run.
+func (m *Manager) Keep(file string) {
+	var l map[string]kept
+	if err := store.ReadJSON(file, &l); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("the visitors of before are unreadable", "error", err)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.keep = file
+	if len(l) > 0 {
+		m.saved = []byte{} // so that signing out the last one is written
+	}
+	for hash, k := range l {
+		m.sessions[hash] = &session{proof: k.Proof, address: k.Address, since: k.Since}
+	}
+}
+
+// save writes the sessions to the file if they changed. It needs m.apply.
+func (m *Manager) save() error {
+	if m.keep == "" {
+		return nil
+	}
+	m.mu.Lock()
+	l := map[string]kept{}
+	for hash, s := range m.sessions {
+		l[hash] = kept{s.proof, s.address, s.since}
+	}
+	m.mu.Unlock()
+	b, err := json.Marshal(l)
+	if err != nil || bytes.Equal(b, m.saved) || len(l) == 0 && m.saved == nil {
+		return err
+	}
+	if err := store.Write(m.keep, b, 0o600); err != nil {
+		return err
+	}
+	m.saved = b
+	return nil
 }
 
 func digest(s string) string {
@@ -169,10 +221,18 @@ func (m *Manager) refresh(ctx context.Context) error {
 	text := m.list()
 	again := on && now.Before(m.again)
 	m.mu.Unlock()
-	if text == m.sent && !again {
+	if err := m.save(); err != nil {
+		slog.Error("the visitors are not saved", "error", err)
+	}
+	// What is there from before the service started can be out of date.
+	first := !m.told
+	if _, err := os.Stat(m.file); first && !on && errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if text != m.sent {
+	if text == m.sent && !again && !first {
+		return nil
+	}
+	if text != m.sent || first {
 		// First the file, because the proxy can load it at any moment.
 		if err := store.Write(m.file, []byte(text), 0o600); err != nil {
 			return err
@@ -183,7 +243,7 @@ func (m *Manager) refresh(ctx context.Context) error {
 			return err
 		}
 	}
-	m.sent = text
+	m.sent, m.told = text, true
 	return nil
 }
 

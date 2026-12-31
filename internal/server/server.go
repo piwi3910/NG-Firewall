@@ -26,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	clocks "github.com/piwi3910/NG-Firewall/internal/clock"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
+	"github.com/piwi3910/NG-Firewall/internal/controllers"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
@@ -95,6 +96,8 @@ type Server struct {
 	Refuse func(ctx context.Context, l []diag.Tracked) error
 	// Discovery finds the devices on the inside networks.
 	Discovery *discover.Manager
+	// Controllers works with switches and access points.
+	Controllers *controllers.Manager
 	// Past remembers measurements for graphs.
 	Past *Past
 	// Hardware watches the machine itself.
@@ -151,6 +154,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
 		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
+	s.UseControllers(controllers.New(filepath.Join(filepath.Dir(usersPath), "controllers.json")))
 	s.UseDiscovery(discover.New(filepath.Join(filepath.Dir(usersPath), "devices.json")))
 	e.OnReturn = func(v int) {
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})

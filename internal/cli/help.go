@@ -34,6 +34,7 @@ var operational = []command{
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
+		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
 		leaf("mobile", "4G and 5G connections"),
 		leaf("ups", "State of the battery backup"),
@@ -163,6 +164,7 @@ var operational = []command{
 		}},
 	}},
 	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},
+	{word: "controller", help: "Check and change switches and access points", next: controllerCommands},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {

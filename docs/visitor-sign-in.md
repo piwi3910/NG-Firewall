@@ -106,7 +106,8 @@ Visitors sign out at `/.ngfw/` on the name of the server.
 
 - Only for HTTPS, because without encryption others could read the password.
 - A connection that stays open, such as a WebSocket, can go on after its visitor signed out, until it ends.
-- Visitors sign in again after a restart of the firewall, and when the other member of a cluster takes over.
+- Visitors stay signed in over an update without a restart. They sign in again after a restart of the whole
+  firewall, and when the other member of a cluster takes over.
 - With **Users with a password here need a second factor**, visitors set theirs up in the web interface first.
 - Two policies for the same name and path can't have different users. Name all of them in one policy.
 - Paths that begin with `/.ngfw/` belong to the firewall and never reach the server.

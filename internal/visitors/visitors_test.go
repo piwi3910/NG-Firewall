@@ -349,6 +349,48 @@ func TestVisitorsSignInFirst(t *testing.T) {
 	})
 }
 
+func TestVisitorsStaySignedInOverAnUpdate(t *testing.T) {
+	f := open(t, "")
+	dir := t.TempDir()
+	c := model.Effective(f.e.View())
+	start := func() *Manager {
+		m := New(filepath.Join(dir, "visitors.map"), filepath.Join(dir, "none.sock"))
+		m.Keep(filepath.Join(dir, "visitors.json"))
+		m.Running(c)
+		return m
+	}
+	list := func() string {
+		b, err := os.ReadFile(filepath.Join(dir, "visitors.map"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	m := start()
+	if err := m.add("token", "198.51.100.7", f.m.Auth.Prove(auth.Login{User: "anna"})); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	before := list()
+	m = start()
+	if err := m.refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if who, _, ok := m.find("token"); !ok || who.Name != "anna" || !strings.Contains(before, "anna") || list() != before || m.Status()[0].Address != "198.51.100.7" {
+		t.Errorf("after the update: %+v %v\n%s\n%s", who, ok, before, list())
+	}
+
+	// Nobody stays in the list whom the service no longer knows.
+	if err := os.Remove(filepath.Join(dir, "visitors.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := start().refresh(t.Context()); err != nil || list() != "" {
+		t.Errorf("after a restart of the machine: %v %q", err, list())
+	}
+}
+
 func TestARequiredSecondFactorCounts(t *testing.T) {
 	f := open(t, "", func(c *model.Config) { c.SignIn.RequireTwoFactor = model.Ptr(true) })
 	b := f.browser()
