@@ -428,8 +428,8 @@ def t_address_plan():
         wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.7", "the name of the planned address")
         got = lease("guest", "v20")
         assert "bound to 192.168.20.15" in got, got[-300:]
-        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 95})["address"]  # only fits behind the range
-        assert free.startswith("192.168.20.160-"), free
+        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 95})["address"]
+        assert free == "192.168.20.11-192.168.20.105", free  # behind the guest at .10, which nobody planned
     finally:
         p.terminate()
         edit(lambda c: (c.clear(), c.update(before)))
@@ -723,8 +723,10 @@ def t_central():
             c["subnets"] = [{"name": "sites", "prefix": "192.168.0.0/16"}, {"name": "branch-lan", "prefix": "192.168.50.0/24", "firewalls": ["branch"]}]
         commit(plan)
         wait(lambda: branch_state()["inSync"] and len(api("GET", "/config/running", run="run2").get("subnets") or []) == 2, "the address plan", 30)
-        sites = api("GET", "/status/address-plan")["subnets"]
-        assert any(u.get("firewall") == "branch" and u["address"] == "192.168.50.0/24" for x in sites for u in x["uses"]), sites
+        sites = api("GET", "/status/address-plan")
+        uses = [(u.get("firewall"), u["address"]) for x in sites["subnets"] for u in x["uses"]]
+        assert ("branch", "192.168.1.0/24") in uses and ("branch", "192.168.50.10") in uses, uses
+        assert any("192.168.1.0/24" in w for w in sites["warnings"]), sites["warnings"]  # both use it
         new = api("POST", "/tools/free-address", {"subnet": "sites", "prefixLength": 24})["address"]
         assert new not in ("192.168.1.0/24", "192.168.20.0/24", "192.168.50.0/24"), new
         api("POST", "/tools/free-address", {"subnet": "sites", "prefixLength": 24}, want=(409,), run="run2")  # only the server gives these

@@ -82,8 +82,8 @@ fw# set subnet company prefix 10.0.0.0/8
 fw# set subnet lan prefix 10.1.1.0/24
 fw# set allocation lan-dhcp subnet lan address 10.1.1.100-10.1.1.199 use dhcp
 fw# set allocation nas subnet lan address 10.1.1.10 mac 00:11:22:33:44:55
-fw# set interface eth1 address lan
-fw# set dhcp eth1
+fw# set interface eth2 mode static address lan
+fw# set dhcp eth2
 fw# set policy guests-to-nas from guest to inside destination nas action allow
 fw# run free-address lan
 fw# run show address-plan
