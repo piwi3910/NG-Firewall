@@ -545,6 +545,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showServices(ctx, strings.Join(ws[1:], " "))
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
+	case "hardware":
+		return c.showHardware(ctx, arg(ws, 1))
 	case "drives":
 		return c.showDrives(ctx)
 	case "updates":

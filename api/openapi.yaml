@@ -1278,6 +1278,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Measurements' }
         default: { $ref: '#/components/responses/Error' }
+  /status/hardware:
+    get:
+      operationId: getHardware
+      tags: [status]
+      summary: The machine itself, with processor, memory, sensors, drives and network cards
+      description: |
+        Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
+        asks and 10 seconds otherwise. What the machine cannot measure is left out.
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hardware' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/hardware/history:
+    get:
+      operationId: getHardwareHistory
+      tags: [status]
+      summary: Measurements of the hardware over time, for graphs
+      description: In the same steps as the measurements of the overview.
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: Measurements, the oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HardwareHistory' }
+        default: { $ref: '#/components/responses/Error' }
   /status/usage:
     get:
       operationId: getUsage
@@ -2849,6 +2879,245 @@ components:
         allowed: { $ref: '#/components/schemas/Values' }
         blocked: { $ref: '#/components/schemas/Values', description: 'Dropped, refused or stopped' }
         alerts: { $ref: '#/components/schemas/Values', description: 'Attack alerts, also of attacks that were stopped' }
+    Hardware:
+      type: object
+      required: [time, problems, machine, processor, memory, temperatures, fans, readings, fileSystems, drives, ports, processes]
+      properties:
+        time: { type: string, format: date-time, description: When this was measured }
+        problems:
+          type: array
+          description: What needs attention, the worst first
+          items: { $ref: '#/components/schemas/HardwareProblem' }
+        machine: { $ref: '#/components/schemas/HardwareMachine' }
+        processor: { $ref: '#/components/schemas/HardwareProcessor' }
+        memory: { $ref: '#/components/schemas/HardwareMemory' }
+        temperatures:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareTemperature' }
+        fans:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareFan' }
+        readings:
+          type: array
+          description: Voltages and power
+          items: { $ref: '#/components/schemas/HardwareReading' }
+        fileSystems:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareFileSystem' }
+        drives:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareDrive' }
+        ports:
+          type: array
+          description: Ports of network cards
+          items: { $ref: '#/components/schemas/HardwarePort' }
+        processes:
+          type: array
+          description: Programs that use the most, those with the same name together
+          items: { $ref: '#/components/schemas/HardwareProcess' }
+    HardwareProblem:
+      type: object
+      required: [part, name, text, severe]
+      properties:
+        part: { type: string, enum: [processor, memory, temperature, fan, drive, port] }
+        name: { type: string, description: 'Which one, such as nvme0n1' }
+        text: { type: string, description: What is wrong and what to do }
+        severe: { type: boolean, description: It can stop the firewall or lose data }
+    HardwareMachine:
+      type: object
+      required: [kernel, virtual]
+      properties:
+        vendor: { type: string }
+        product: { type: string }
+        serial: { type: string }
+        board: { type: string, description: Mainboard }
+        firmware: { type: string, description: Version of the BIOS or UEFI }
+        firmwareDate: { type: string }
+        kernel: { type: string, description: Version of Linux }
+        secureBoot: { type: boolean, description: Left out on machines without UEFI }
+        virtual: { type: boolean, description: This is a virtual machine }
+    HardwareProcessor:
+      type: object
+      required: [threads, load, dropped]
+      properties:
+        model: { type: string }
+        sockets: { type: integer }
+        cores: { type: integer }
+        load:
+          type: array
+          description: Average number of programs that want to run, over 1, 5 and 15 minutes
+          items: { type: number, format: double }
+        percent: { type: number, format: double, description: How busy all threads together are }
+        programs: { type: number, format: double, description: Percent for programs }
+        system: { type: number, format: double, description: Percent for Linux without network }
+        network: { type: number, format: double, description: 'Percent for handling packets, and other interrupts' }
+        waiting: { type: number, format: double, description: 'Percent that waited for a drive. This time is free for others' }
+        megahertz: { type: integer, description: Average clock of all threads }
+        maxMegahertz: { type: integer }
+        throttled: { type: integer, format: int64, description: How often the processor slowed down because of heat since the start }
+        dropped: { type: integer, format: int64, description: Packets that were lost since the start because the processor was too busy }
+        threads:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareThread' }
+    HardwareThread:
+      type: object
+      required: [number]
+      properties:
+        number: { type: integer }
+        percent: { type: number, format: double }
+        network: { type: number, format: double, description: 'Part of percent that handles packets, and other interrupts' }
+        megahertz: { type: integer }
+    HardwareMemory:
+      type: object
+      required: [total, used, cache, free, swapTotal, swapUsed, modules]
+      description: In bytes
+      properties:
+        total: { type: integer, format: int64 }
+        used: { type: integer, format: int64, description: What programs and Linux need }
+        cache: { type: integer, format: int64, description: Copies of files. Programs get this memory when they need it }
+        free: { type: integer, format: int64 }
+        swapTotal: { type: integer, format: int64 }
+        swapUsed: { type: integer, format: int64 }
+        corrected: { type: integer, format: int64, description: Errors that ECC memory corrected since the start. Left out without ECC }
+        uncorrected: { type: integer, format: int64, description: Errors that ECC memory found but could not correct }
+        modules:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareMemoryModule' }
+    HardwareMemoryModule:
+      type: object
+      required: [slot, size]
+      properties:
+        slot: { type: string }
+        size: { type: integer, format: int64, description: Bytes }
+        type: { type: string, description: Such as DDR5 }
+        megatransfers: { type: integer, description: Speed in millions of transfers per second }
+        vendor: { type: string }
+        part: { type: string, description: Part number }
+    HardwareTemperature:
+      type: object
+      required: [name, of, celsius, hot]
+      properties:
+        name: { type: string }
+        of: { type: string, enum: [processor, memory, drive, port, board], description: Part of the machine }
+        celsius: { type: number, format: double }
+        limit: { type: number, format: double, description: From here on it is too hot }
+        hot: { type: boolean }
+    HardwareFan:
+      type: object
+      required: [name, rpm, stopped]
+      properties:
+        name: { type: string }
+        rpm: { type: integer, description: Turns per minute }
+        stopped: { type: boolean, description: It turned before and does not now }
+    HardwareReading:
+      type: object
+      required: [name, unit, value]
+      properties:
+        name: { type: string }
+        unit: { type: string, enum: [volt, watt] }
+        value: { type: number, format: double }
+    HardwareFileSystem:
+      type: object
+      required: [path, device, type, size, used]
+      properties:
+        path: { type: string }
+        device: { type: string }
+        type: { type: string, description: Such as ext4 }
+        size: { type: integer, format: int64, description: Bytes that can be used }
+        used: { type: integer, format: int64, description: Bytes }
+    HardwareDrive:
+      type: object
+      required: [name, kind, size, health, reasons]
+      properties:
+        name: { type: string, description: Such as nvme0n1 }
+        kind: { type: string, enum: [nvme, ssd, hdd, flash], description: Flash is an SD card or eMMC }
+        model: { type: string }
+        serial: { type: string }
+        firmware: { type: string }
+        size: { type: integer, format: int64, description: Bytes }
+        readBytesPerSecond: { type: number, format: double }
+        writeBytesPerSecond: { type: number, format: double }
+        busyPercent: { type: number, format: double, description: Part of the time in which it had work }
+        health: { type: string, enum: [good, warning, failing, unknown], description: What the drive reports about itself. Unknown when it reports nothing }
+        reasons: { type: array, items: { type: string }, description: Why the health is not good }
+        celsius: { type: number, format: double }
+        wearPercent: { type: integer, description: How much of its planned life is used. It can be more than 100 }
+        sparePercent: { type: integer, description: Spare space that is left }
+        hours: { type: integer, format: int64, description: How long it was on }
+        starts: { type: integer, format: int64, description: How often it was switched on }
+        writtenBytes: { type: integer, format: int64, description: Written in its whole life }
+        errors: { type: integer, format: int64, description: Places that could not be read or were replaced }
+        checked: { type: string, format: date-time, description: When the drive was asked }
+    HardwarePort:
+      type: object
+      required: [name, up, queues, received, sent, damaged, missed, dropped, linkLosses]
+      properties:
+        name: { type: string }
+        mac: { type: string }
+        up: { type: boolean }
+        megabits: { type: integer, description: Speed of the link in Mbit/s }
+        halfDuplex: { type: boolean, description: 'It cannot send and receive at the same time, which is nearly always a fault' }
+        vendor: { type: string }
+        model: { type: string }
+        driver: { type: string }
+        firmware: { type: string }
+        slot: { type: string, description: 'Connection to the mainboard now, such as 8.0 GT/s x4' }
+        slotMax: { type: string, description: The fastest one that the card can have }
+        queues: { type: integer, description: Receive queues. Several spread the packets over the processor }
+        receiveBitsPerSecond: { type: number, format: double }
+        sendBitsPerSecond: { type: number, format: double }
+        receivePacketsPerSecond: { type: number, format: double }
+        sendPacketsPerSecond: { type: number, format: double }
+        received: { type: integer, format: int64, description: Packets since the start }
+        sent: { type: integer, format: int64, description: Packets since the start }
+        damaged: { type: integer, format: int64, description: 'Packets with errors since the start, received or sent' }
+        missed: { type: integer, format: int64, description: Packets that the card lost because the firewall did not take them in time }
+        dropped: { type: integer, format: int64, description: 'Packets that Linux did not want, such as unknown protocols, or had no room for' }
+        linkLosses: { type: integer, format: int64, description: How often the link went down since the start }
+        module: { $ref: '#/components/schemas/HardwarePortModule' }
+    HardwarePortModule:
+      type: object
+      description: SFP or QSFP module in the port
+      properties:
+        vendor: { type: string }
+        part: { type: string }
+        serial: { type: string }
+        celsius: { type: number, format: double }
+        volts: { type: number, format: double }
+        receiveDbm: { type: number, format: double, description: Light that arrives. The weakest one if there are several }
+        sendDbm: { type: number, format: double, description: Light that is sent }
+        receiveLowDbm: { type: number, format: double, description: Below this the module warns }
+    HardwareProcess:
+      type: object
+      required: [name, count, memory]
+      properties:
+        name: { type: string }
+        count: { type: integer }
+        percent: { type: number, format: double, description: Part of all processor threads }
+        memory: { type: integer, format: int64, description: 'Bytes. Memory that programs share counts for each' }
+    HardwareHistory:
+      type: object
+      required: [from, stepSeconds, series]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer, description: Time from one value to the next }
+        series:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareSeries' }
+    HardwareSeries:
+      type: object
+      required: [kind, name, values]
+      properties:
+        kind:
+          type: string
+          enum: [processor, memory, temperature, fan, power, file-system, read, write, packets, lost]
+          description: |
+            Processor is percent, with the names all, network and waiting. Memory and file-system are percent
+            in use, temperature is degrees Celsius, fan is turns per minute, power is watts, read and write are
+            bytes per second of a drive, packets is packets per second of a port in both directions, and lost is
+            damaged and missed packets per second
+        name: { type: string }
+        values: { $ref: '#/components/schemas/Values' }
     Usage:
       type: object
       required: [devices, apps, destinations]
@@ -5723,7 +5992,8 @@ components:
             What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
             a configuration that could not be applied, service is a service that stopped, commit is a new
             configuration, sign-in is repeated failed sign-ins, storage is a disk that
-            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+            fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
+            that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
             power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
             threat is a device inside that tries to reach a dangerous address,
             update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
@@ -5733,7 +6003,7 @@ components:
             the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
             central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
             a server behind the SSH bastion with another key
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key] }
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, mobile, threat, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key] }
         url:
           type: string
           format: password

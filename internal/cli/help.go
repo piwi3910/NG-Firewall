@@ -73,6 +73,13 @@ var operational = []command{
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
+			leaf("processor", "Load, clock and temperature of the processor, and the busiest programs"),
+			leaf("memory", "Memory, its modules and errors"),
+			leaf("sensors", "Temperatures, fans, power and voltages"),
+			leaf("drives", "Health, wear and speed of the drives, and free space"),
+			leaf("ports", "Network cards, their packets and errors, and modules in them"),
+		}},
 		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),

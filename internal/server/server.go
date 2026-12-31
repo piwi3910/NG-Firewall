@@ -31,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
+	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -81,6 +82,8 @@ type Server struct {
 	Traffic *traffic.Log
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Hardware watches the machine itself.
+	Hardware *hw.Monitor
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.
@@ -119,7 +122,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {},
+		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
 	e.OnReturn = func(v int) {
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})

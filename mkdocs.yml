@@ -80,6 +80,7 @@ nav:
       - SSH bastion: ssh-bastion.md
   - Operation:
       - Monitoring and alerts: monitoring.md
+      - Hardware: hardware.md
       - Telemetry: telemetry.md
       - Updates: updates.md
       - Mirrored drives: drives.md
