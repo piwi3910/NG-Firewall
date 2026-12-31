@@ -164,7 +164,7 @@ function WhichPolicy() {
         }),
       ),
   });
-  const apps = appChoices(useApps().data, draft.data?.config).filter((a) => !a.category);
+  const apps = appChoices(useApps().data, draft.data?.config).filter((a) => a.group !== "Whole categories");
   const fields: Field[] = [
     { key: "source", label: "From address", placeholder: "192.168.1.10" },
     { key: "destination", label: "To address", placeholder: "203.0.113.80" },

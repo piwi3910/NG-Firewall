@@ -45,8 +45,10 @@ func (v *checker) apps() {
 		v.add(at("apps"), "Use at most %d apps", maxApps)
 	}
 	for _, a := range own {
-		if known[a.Name] {
-			v.add(at("apps", a.Name), "The firewall already has an app or category with this name")
+		// Other names of the firewall can be taken, because an update may bring
+		// an app that somebody already made. See apps.New.
+		if a.Name == "web" || a.Name == apps.Unknown {
+			v.add(at("apps", a.Name), "The firewall uses this name itself")
 		}
 		if len(a.Domains) == 0 {
 			v.add(at("apps", a.Name, "domains"), "Add at least one domain")
