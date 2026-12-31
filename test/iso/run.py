@@ -7,12 +7,14 @@ Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, threading, time
 
 ap = argparse.ArgumentParser()
-ap.add_argument("iso")
+ap.add_argument("iso", nargs="?")
 ap.add_argument("--work", default="build/iso-test")
 ap.add_argument("--install-minutes", type=int, default=30)
 ap.add_argument("--updates", help="directory with the files of updates.sh")
 ap.add_argument("--mirror", action="store_true", help="only install on two drives, and start from either")
 ap.add_argument("--upgrade", help="only install the ISO, of an earlier version, and update it with this file")
+ap.add_argument("--installed", help="directory that keeps the disk after the installation, or has it from before, which saves the installation")
+ap.add_argument("--trust", help="file with a public key that the firewall takes updates from, for builds without the real one")
 ap.add_argument("--drives", action="store_true", help="only install, and then move to two drives")
 ap.add_argument("--quiet-minutes", type=int, default=5)
 args = ap.parse_args()
@@ -516,7 +518,7 @@ def settled(last):
 
 def trust(con):
     """Makes this firewall take the updates of updates.sh, which no other takes."""
-    key = open(os.path.join(args.updates, "test.pub")).read().strip()
+    key = open(args.trust or os.path.join(args.updates, "test.pub")).read().strip()
     code, out = con.run(f"mount -o remount,rw,bind /usr && echo {key} >/usr/share/ngfw/update-keys/test.pub && chmod 644 /usr/share/ngfw/update-keys/test.pub; r=$?; mount -o remount,ro,bind /usr; (exit $r)")
     assert code == 0, out
 
@@ -724,6 +726,8 @@ def upgrade(con, token, vm):
         inside["addresses"].append("10.99.0.1/24")
     change(token, mine)
     before = config(token)
+    if args.trust:
+        trust(con)
 
     def kept(t):
         now = config(t)
@@ -788,6 +792,31 @@ def on_again(c):
     c["policies"][0]["ips"] = "block"
 
 
+def install(drives):
+    """Starts the installer. What it needs from a person is on the command line."""
+    d = "/install.a64" if arm else "/install.amd"
+    sh("xorriso", "-osirrox", "on", "-indev", args.iso, "-extract", d + "/vmlinuz", W("vmlinuz"), "-extract", d + "/initrd.gz", W("initrd.gz"))
+    # The answers a person gives, plus the ones from the ISO.
+    answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text", "keyboard-configuration/xkb-keymap=us",
+               f"passwd/root-password={PASSWORD}", f"passwd/root-password-again={PASSWORD}", "partman-auto/disk=/dev/vda",
+               "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
+               *(["ngfw.mirror=vdb"] if args.mirror else []), "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
+    return qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=drives)
+
+
+def finish(vm):
+    """Waits for the installer, which shows what it does. When it goes quiet, it
+    waits for an answer."""
+    start = time.time()
+    while vm.poll() is None:
+        time.sleep(5)
+        if "!! ERROR" in log():
+            raise RuntimeError("the installer reports an error")
+        if time.time() - os.path.getmtime(W("serial.log")) > args.quiet_minutes * 60 or time.time() - start > args.install_minutes * 60:
+            raise RuntimeError("the installer does not finish")
+    print(f"installed in {(time.time() - start) / 60:.1f} minutes", flush=True)
+
+
 def main():
     sh("ip", "link", "del", "ngfwlan", check=False)
     sh("ip", "tuntap", "add", "ngfwlan", "mode", "tap")
@@ -801,25 +830,23 @@ def main():
     blank("disk.qcow2")
     blank("second.qcow2")
     both = "disk.qcow2", "second.qcow2"
-    d = "/install.a64" if arm else "/install.amd"
-    sh("xorriso", "-osirrox", "on", "-indev", args.iso, "-extract", d + "/vmlinuz", W("vmlinuz"), "-extract", d + "/initrd.gz", W("initrd.gz"))
-    # The answers a person gives, plus the ones from the ISO.
-    answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text", "keyboard-configuration/xkb-keymap=us",
-               f"passwd/root-password={PASSWORD}", f"passwd/root-password-again={PASSWORD}", "partman-auto/disk=/dev/vda",
-               "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
-               *(["ngfw.mirror=vdb"] if args.mirror else []), "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
-    start = time.time()
-    vm = qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=both if args.mirror else both[:1])
+    keep = args.installed and os.path.join(args.installed, "disk.qcow2")
+    installed = bool(keep) and os.path.exists(keep)
+    if installed:
+        os.remove(W("disk.qcow2"))
+        sh("qemu-img", "create", "-q", "-f", "qcow2", "-b", os.path.abspath(keep), "-F", "qcow2", W("disk.qcow2"))
+        shutil.copy(os.path.join(args.installed, "vars.fd"), W("vars.fd"))
+        print("uses a disk that is installed already", flush=True)
+    else:
+        vm = install(both if args.mirror else both[:1])
     try:
-        # The installer shows what it does. When it goes quiet, it waits for an answer.
-        while vm.poll() is None:
-            time.sleep(5)
-            if "!! ERROR" in log():
-                raise RuntimeError("the installer reports an error")
-            if time.time() - os.path.getmtime(W("serial.log")) > args.quiet_minutes * 60 or time.time() - start > args.install_minutes * 60:
-                raise RuntimeError("the installer does not finish")
-        print(f"installed in {(time.time() - start) / 60:.1f} minutes", flush=True)
-        os.remove(W("serial.log"))
+        if not installed:
+            finish(vm)
+            os.remove(W("serial.log"))
+        if keep and not installed:
+            os.makedirs(args.installed, exist_ok=True)
+            sh("qemu-img", "convert", "-c", "-O", "qcow2", W("disk.qcow2"), keep)
+            shutil.copy(W("vars.fd"), args.installed)
         start = time.time()
         if args.mirror:
             # Both drives start with Secure Boot, also in a machine that does not know them.

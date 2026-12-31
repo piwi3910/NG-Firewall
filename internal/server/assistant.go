@@ -22,6 +22,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 	m.Sources = map[string]assistant.Source{
 		"firewall":     {About: "Uptime, load, memory, connections, running version and faults", Read: source(s.GetStatus, api.GetStatusRequestObject{})},
 		"interfaces":   {About: "Network ports with link, addresses and traffic", Read: source(s.GetInterfaceStatus, api.GetInterfaceStatusRequestObject{})},
+		"usage":        {About: "Devices, apps and destinations with the most traffic in the last 24 hours", Log: true, Read: source(s.GetUsage, api.GetUsageRequestObject{Params: api.GetUsageParams{Range: model.Ptr(api.HistoryRangeDay)}})},
 		"policies":     {About: "How many connections each policy decided since the last commit", Read: source(s.GetPolicyStatus, api.GetPolicyStatusRequestObject{})},
 		"monitors":     {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
 		"objects":      {About: "Current contents of the address objects", Read: source(s.GetObjects, api.GetObjectsRequestObject{})},

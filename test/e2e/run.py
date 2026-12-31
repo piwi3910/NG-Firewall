@@ -3123,7 +3123,7 @@ def t_tools():
     commit(undo)
     s = subprocess.Popen(["ip", "netns", "exec", "wan", "iperf3", "-s", "-1", "-p", "5201"], stdout=subprocess.DEVNULL); procs.append(s)
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
-    c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "40", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
+    c = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-t", "110", "-b", "8M"], stdout=subprocess.DEVNULL); procs.append(c)
     try:
         d = {}
         def measured():
@@ -3131,6 +3131,17 @@ def t_tools():
             return 6e6 < d.get("192.168.1.10", {}).get("sendBitsPerSecond", 0) < 11e6
         wait(measured, "the traffic of a device", 25)
         assert "203.0.113.1" not in d, d
+        # The graphs remember it, by device, app and destination.
+        def remembered():
+            u = api("GET", "/status/usage?range=day")
+            sent = lambda part, key: sum(x["sentBytes"] for x in u[part] if x["key"] == key)
+            return min(sent("devices", "192.168.1.10"), sent("destinations", "203.0.113.1"), sum(x["sentBytes"] for x in u["apps"])) > 1e6
+        wait(remembered, "the traffic of a device in the history", 45)
+        # A point of the graph is the average of 10 seconds, so the first full one comes later.
+        def drawn():
+            past = next(x for x in api("GET", "/status/history")["interfaces"] if x["name"] == "wan0")
+            return max(past["send"][-6:]) > 5e6
+        wait(drawn, "the traffic of an interface in the history", 30)
         l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
         assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
         # On the fast path, packets are hidden on a VLAN but not in a recording.
