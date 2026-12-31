@@ -48,6 +48,69 @@ export const status = {
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
     };
   },
+  "/status/controllers": () => {
+    const port = (id, up, vlan, uplink) => ({ id: String(id), up, vlan, uplink });
+    const networks = [{ name: "Default", vlan: 0 }, { name: "things", vlan: 20 }, { name: "cameras", vlan: 30 }];
+    return [
+      { name: "home", type: "unifi", state: "connected", product: "UniFi Network", version: "10.6.111", seen: ago(0), devices: 14, networks,
+        equipment: [
+          { mac: "02:00:00:00:01:01", name: "Cupboard", model: "USW-24-PoE", kind: "switch", address: "192.168.1.2", version: "7.2.123", up: true, ports: [port(1, true, 0, true), port(2, true, 0, true), port(3, true, 0), port(4, true, 30), port(5, false, 0), port(6, true, 20), port(7, false, 0), port(8, false, 0)] },
+          { mac: "02:00:00:00:01:02", name: "Living room", model: "U7-Pro", kind: "access-point", address: "192.168.1.3", version: "8.0.49", up: true, above: "02:00:00:00:01:01", abovePort: "2", ports: [] },
+        ],
+        wifi: [{ id: "a", name: "Home", vlan: 0, enabled: true }, { id: "b", name: "Things", vlan: 20, enabled: true }] },
+      { name: "garage", type: "mikrotik", state: "connected", product: "RouterOS", version: "7.22", seen: ago(0), devices: 3, networks, wifi: [],
+        equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
+    ];
+  },
+  "/status/hardware": () => ({
+    time: ago(0), problems: [],
+    machine: { vendor: "Example", product: "Firewall Box 4", serial: "EX-20417", board: "EB-4", firmware: "1.12", firmwareDate: "03/14/2026", kernel: "6.12.57+deb13-amd64", secureBoot: true, virtual: false },
+    processor: {
+      model: "Example Processor N4", sockets: 1, cores: 4, load: [0.32, 0.41, 0.38], percent: 17.4, programs: 7.1, system: 3.2, network: 7.1, waiting: 0.1, megahertz: 2430, maxMegahertz: 3600, throttled: 0, dropped: 0,
+      threads: [22, 14, 19, 15].map((percent, number) => ({ number, percent, network: percent * 0.4, megahertz: 2300 + 90 * number })),
+    },
+    memory: { total: 8.2e9, used: 1.9e9, cache: 3.1e9, free: 3.2e9, swapTotal: 0, swapUsed: 0, corrected: 0, uncorrected: 0, modules: [{ slot: "DIMM 0", size: 8 * 2 ** 30, type: "DDR5", megatransfers: 4800, vendor: "Example", part: "EM8G48" }] },
+    temperatures: [
+      { name: "Processor, Package id 0", of: "processor", celsius: 51, limit: 97, hot: false },
+      { name: "Drive nvme0n1", of: "drive", celsius: 43.9, limit: 81.8, hot: false },
+      { name: "Module in eth3", of: "port", celsius: 46.2, limit: 75, hot: false },
+      { name: "Mainboard, SYSTIN", of: "board", celsius: 38, hot: false },
+    ],
+    fans: [{ name: "Fan 1", rpm: 1240, stopped: false }, { name: "Fan 2", rpm: 980, stopped: false }],
+    readings: [{ name: "Processor", unit: "watt", value: 9.4 }],
+    fileSystems: [
+      { path: "/", device: "nvme0n1p2", type: "ext4", size: 6.1e9, used: 2.4e9 },
+      { path: "/var/lib/ngfw", device: "nvme0n1p4", type: "ext4", size: 1e9, used: 0.05e9 },
+      { path: "/var/log", device: "nvme0n1p5", type: "btrfs", size: 238e9, used: 21e9 },
+    ],
+    drives: [{ name: "nvme0n1", kind: "nvme", model: "Example SSD 256GB", serial: "EX256-0001", firmware: "2B1Q", size: 256060514304, readBytesPerSecond: 0, writeBytesPerSecond: 81920, busyPercent: 0.4, health: "good", reasons: [], celsius: 43.9, wearPercent: 3, sparePercent: 100, hours: 4210, starts: 18, writtenBytes: 6.4e12, errors: 0, checked: ago(12) }],
+    ports: [
+      { name: "eth0", mac: "02:00:00:00:00:01", up: true, megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
+      { name: "eth1", mac: "02:00:00:00:00:02", up: true, megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
+      { name: "eth2", mac: "02:00:00:00:00:03", up: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
+      { name: "eth3", mac: "02:00:00:00:00:04", up: true, megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
+    ],
+    processes: [
+      { name: "ngfwd", count: 1, percent: 2.1, memory: 188e6 },
+      { name: "Linux", count: 142, percent: 1.4, memory: 0 },
+      { name: "unbound", count: 1, percent: 0.3, memory: 61e6 },
+      { name: "chronyd", count: 2, percent: 0, memory: 6e6 },
+    ],
+  }),
+  "/status/hardware/history": () => {
+    const n = 360;
+    const s = (kind, name, ...w) => ({ kind, name, values: wave(n, ...w) });
+    return {
+      from: ago(60), stepSeconds: 10,
+      series: [
+        s("processor", "all", 6, 31, 2), s("processor", "network", 2, 12, 2), s("memory", "used", 22, 24, 4),
+        s("temperature", "Processor, Package id 0", 46, 55, 2), s("temperature", "Drive nvme0n1", 42, 45, 3), s("temperature", "Module in eth3", 45, 47, 5), s("temperature", "Mainboard, SYSTIN", 37, 39, 6),
+        s("fan", "Fan 1", 1150, 1320, 2), s("fan", "Fan 2", 940, 1010, 3), s("power", "Processor", 7, 13, 2),
+        s("read", "nvme0n1", 0, 40e3, 7), s("write", "nvme0n1", 20e3, 260e3, 8),
+        s("packets", "eth0", 4e3, 31e3, 1), s("packets", "eth1", 4e3, 31e3, 1), s("packets", "eth3", 200, 900, 4),
+      ],
+    };
+  },
   "/status/usage": {
     devices: used([["192.168.1.20", 18.4, "laptop"], ["192.168.1.31", 11.2, "television"], ["192.168.1.10", 6.9, "nas"], ["192.168.1.44", 2.8, "phone"], ["192.168.1.52", 0.9]]),
     apps: used([["youtube", 14.1], ["netflix", 9.6], ["tcp 443", 7.7], ["whatsapp", 1.9], ["udp 443", 1.2], ["dns", 0.1]]),
@@ -107,6 +170,19 @@ export const status = {
     enabled: true,
     devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
+  "/status/behaviour": () => ({
+    enabled: true, waits: false, learnDays: 7,
+    findings: [
+      { id: "country-br-02:00:00:00:00:61", device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", check: "country", text: "Door camera connected to Brazil for the first time (203.0.113.77, tcp 443). So far it only used Netherlands", first: ago(95), last: ago(4), quarantined: false },
+      { id: "volume-02:00:00:00:00:10", device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", check: "volume", text: "nas sent 38.2 GB to the internet in an hour. The most in an hour so far was 2.1 GB", first: ago(3 * day), last: ago(3 * day - 50), quarantined: false },
+    ],
+    devices: [
+      { device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["NL"], hourBytes: 41e6, dayBytes: 620e6, contacts: 1 },
+      { device: "02:00:00:00:00:20", name: "laptop", address: "192.168.1.20", known: true, days: 26, since: ago(40 * day), last: ago(1), countries: ["BE", "DE", "FR", "GB", "IE", "NL", "US"], hourBytes: 1.9e9, dayBytes: 4.2e9, contacts: 6 },
+      { device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["DE", "NL"], hourBytes: 2.1e9, dayBytes: 9.8e9, contacts: 4 },
+      { device: "02:00:00:00:00:44", name: "Ann's phone", address: "192.168.1.44", known: false, days: 3, since: ago(2 * day), last: ago(2), countries: ["IE", "NL", "US"], hourBytes: 210e6, dayBytes: 340e6, contacts: 2 },
+    ],
+  }),
   "/status/blocked": () => ({
     enabled: true,
     senders: [
@@ -122,7 +198,7 @@ export const status = {
     return [
       d("10", "192.168.1.10", "nas", "server", "Synology"),
       d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
-      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K" }),
+      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K", link: { controller: "home", equipment: "Cupboard", port: "3" } }),
       d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
       d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
       d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),
@@ -175,6 +251,7 @@ export const status = {
       { name: "b", version: "0.0.9", installed: ago(61 * day), state: "previous" },
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
+    waiting: { packages: ["linux-image-6.12.63+deb13-amd64", "linux-image-amd64"], since: ago(4 * day) },
     checked: ago(90),
     nextCheck: ago(-10 * 60),
     nextInstall: ago(-3 * day),

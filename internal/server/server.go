@@ -26,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	clocks "github.com/piwi3910/NG-Firewall/internal/clock"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
+	"github.com/piwi3910/NG-Firewall/internal/controllers"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
@@ -34,7 +35,9 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
+	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/linetest"
 	"github.com/piwi3910/NG-Firewall/internal/malware"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -93,10 +96,16 @@ type Server struct {
 	Refuse func(ctx context.Context, l []diag.Tracked) error
 	// Discovery finds the devices on the inside networks.
 	Discovery *discover.Manager
+	// Controllers works with switches and access points.
+	Controllers *controllers.Manager
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Hardware watches the machine itself.
+	Hardware *hw.Monitor
 	// Offsite stores copies of the configuration elsewhere.
 	Offsite *offsite.Manager
+	// Lines measures the internet connections.
+	Lines *linetest.Manager
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.
@@ -141,8 +150,9 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {},
+		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
+	s.UseControllers(controllers.New(filepath.Join(filepath.Dir(usersPath), "controllers.json")))
 	s.UseDiscovery(discover.New(filepath.Join(filepath.Dir(usersPath), "devices.json")))
 	e.OnReturn = func(v int) {
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
@@ -156,6 +166,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
 	s.network.alerts = alert.New()
+	s.network.alerts.Keep(filepath.Join(filepath.Dir(usersPath), "alerts.json"))
 	s.network.devices = diag.NewDevices()
 	return s, nil
 }

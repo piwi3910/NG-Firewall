@@ -76,6 +76,7 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 	m.gauge("ngfw_config_version", "Number of the running configuration", float64(v.Version))
 	m.gauge("ngfw_config_fault", "1 when the running configuration is not fully applied", truth(s.engine.Fault() != ""))
 	machine(m)
+	hardwareMetrics(m, s.Hardware.Last())
 	ports(m, c, "/sys/class/net")
 	if st, err := s.GetPolicyStatus(ctx, api.GetPolicyStatusRequestObject{}); err == nil {
 		if l, ok := st.(api.GetPolicyStatus200JSONResponse); ok {
@@ -147,6 +148,9 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 	}
 	if _, on := model.Quarantine(c); on && s.Quarantine != nil {
 		m.gauge("ngfw_quarantine_devices", "Devices in quarantine", float64(len(s.Quarantine.Status().Devices)))
+	}
+	if _, on := model.Behaviour(c); on && s.Reports != nil && s.Reports.Behaviour != nil {
+		m.gauge("ngfw_unusual_behaviour", "Unusual behaviour of devices that nobody called normal", float64(len(s.Reports.Behaviour.Status().Findings)))
 	}
 	if _, on := model.BlockAttackers(c); on && s.Quarantine != nil {
 		m.gauge("ngfw_blocked_senders", "Senders on the internet that are blocked for a while", float64(len(s.Quarantine.Blocked().Senders)))

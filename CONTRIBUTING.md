@@ -131,7 +131,20 @@ is a module of its own that follows it.
 New Debian packages go in `Depends` in `packaging/build-deb.sh`. The ISO picks
 them up from there. Installing must work without internet.
 
-An update installs the package in a copy of the system that does not run, without
+Most updates go into the running system and must not interrupt traffic, see `internal/update/live.go`:
+
+- Services whose program or unit file changed start again. A daemon that holds connections of
+  others is a program of its own, not a part of `ngfwd`, and does not contain the version, so that it
+  stays the same file while its code does.
+- When `ngfwd` starts, it writes all generated files again. A changed file restarts its service, and a
+  changed `.netdev` file makes the interface again. So do not change what is written for a
+  configuration without a reason.
+- A maintainer script leaves services alone when `NGFW_LIVE` is set.
+- Files that count for the start of the machine are in `startFiles`. A change of one needs a restart.
+  Add yours there.
+- A newer version of a package in `Depends` needs a restart as well, a new package does not.
+
+An update with a restart installs the package in a copy of the system that does not run, without
 network and disks. Maintainer scripts must work there: check for
 `/run/systemd/system` before talking to systemd. After an undone update an older
 version runs again, so everything outside `/var/lib/ngfw` goes back too. Data of the

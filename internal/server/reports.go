@@ -16,6 +16,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/feeds"
@@ -38,6 +39,8 @@ type Reports struct {
 	countries atomic.Pointer[feeds.Lookup]
 	mailed    string // file with the time of the last email
 	retry     time.Time
+	// Behaviour learns from the same connections what is usual.
+	Behaviour *behaviour.Manager
 }
 
 // NewReports continues with what is in dir.
@@ -181,7 +184,23 @@ func (r *Reports) Flow(f telemetry.Flow) {
 	k[report.Port] = portName(f.Tuple.Name(), int(f.Reply.SourcePort))
 	k[report.Decryption], k[report.Reason] = f.Decryption, f.Reason
 	r.store.Add(f.End, k, c)
+	if x, ok := d.habit(p, f.Tuple.Source.Unmap()); ok && r.Behaviour != nil {
+		x.At, x.New, x.Sent, x.Received = f.End, c.Count == 1, c.Sent, c.Received
+		x.Protocol, x.Port = f.Tuple.Name(), int(f.Reply.SourcePort)
+		r.Behaviour.Flow(x)
+	}
 	r.store.Called(p.device, p.name, f.End)
+}
+
+// habit begins what a device is known by for unusual behaviour. ok is false for
+// what no device inside began, and for one whose hardware address is not known
+// yet: it would count as another device.
+func (d *directory) habit(p parties, source netip.Addr) (f behaviour.Flow, ok bool) {
+	near := slices.ContainsFunc(d.inside, func(i diag.Inside) bool { return i.Network.Contains(source) })
+	if p.device == "" || p.backwards || near && p.device == source.String() {
+		return f, false
+	}
+	return behaviour.Flow{Device: p.device, Name: p.name, Addr: source, Peer: p.peer, Outward: p.direction == outward, Country: p.country}, true
 }
 
 func (p parties) key(kind string) report.Key {
@@ -273,6 +292,10 @@ func (r *Reports) Event(e api.Event) {
 		k[report.Action], c.Blocked = "blocked", 1
 	}
 	r.store.Add(e.Time, k, c)
+	if x, ok := d.habit(p, source.Unmap()); ok && r.Behaviour != nil && kind == report.Connections && c.Blocked > 0 {
+		x.At, x.Protocol, x.Port = e.Time, model.Str(e.Protocol), model.Int(e.DestinationPort)
+		r.Behaviour.Refused(x)
+	}
 	r.store.Called(p.device, p.name, e.Time)
 }
 
@@ -318,6 +341,7 @@ func (s *Server) RunReports(ctx context.Context, appsSocket, proxySocket string)
 		c := s.engine.Effective()
 		on := model.Reports(c)
 		s.Traffic.FollowAll(on)
+		s.followBehaviour(c)
 		if on {
 			days := report.DefaultDays
 			if c.Reporting.KeepDays != nil {

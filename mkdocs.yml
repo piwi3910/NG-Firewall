@@ -65,10 +65,12 @@ nav:
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md
+      - Unusual behaviour: unusual-behaviour.md
       - Automatic blocks: automatic-blocks.md
       - DNS filtering: dns-filtering.md
   - Network:
       - Address plan: address-plan.md
+      - Switches and Wi-Fi: switches.md
       - IPv6 and IPv4 together: ipv6.md
       - Mobile backup, power and devices: mobile-power.md
       - Routing: routing.md
@@ -87,6 +89,8 @@ nav:
   - Operation:
       - Reports: reports.md
       - Monitoring: monitoring.md
+      - Internet lines: internet-lines.md
+      - Hardware: hardware.md
       - Notifications: notifications.md
       - Telemetry: telemetry.md
       - SIEM products: siem.md

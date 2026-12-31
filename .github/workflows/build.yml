@@ -222,6 +222,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: needs.plan.outputs.install == 'true'
         with: { name: "test-updates-${{ matrix.arch }}", path: "build/test.pub\nbuild/test-*.update", compression-level: 0, retention-days: 1 }
+      # Those that need no restart, for the workflow Upgrade.
+      - uses: actions/upload-artifact@v7
+        if: matrix.arch == 'amd64'
+        with: { name: test-patches, path: "build/test.pub\nbuild/test-a.broken.update\nbuild/test-b.live.update", compression-level: 0, retention-days: 1 }
 
   # An earlier version takes the update, goes back, and comes again.
   upgrade:
@@ -380,6 +384,8 @@ jobs:
           media=()
           if [ "$ISO" = true ]; then media=(files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256); fi
           # A fix for an earlier line, such as 2.1.4 after 2.2.0, is not the latest release.
-          latest=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          # Tags whose release is still being built do not count.
+          latest=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft or .prerelease | not) | .tag_name'; echo "$GITHUB_REF_NAME"; } |
+            { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
           gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --generate-notes "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
       - run: iso/publish.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME" "$GITHUB_SHA" files

@@ -26,7 +26,11 @@ In a system:
   disk SECOND DATA       format and use these partitions for the other system
                          and for data. SECOND is - if there is none
   entry                  tell the boot loader about the kernel of this system
-  install [-start]       install the update that was uploaded or downloaded
+  install [-start] [-all]
+                         install the update that was uploaded or downloaded, in
+                         the running system if that is possible. With -all also
+                         newer parts of Debian, and always in the other system.
+                         With -start, restart into that
   start SYSTEM           restart into another system, on trial
   mirror [-installing] DRIVE
                          keep everything on this drive too, which is erased
@@ -77,8 +81,9 @@ func run(ctx context.Context, command string, args []string) error {
 		return update.Judge(ctx)
 	case "install":
 		start := fs.Bool("start", false, "restart into the new system")
+		all := fs.Bool("all", false, "everything, in the other system")
 		_ = fs.Parse(args)
-		return update.Job{}.Run(func() error { return update.InstallAndStart(*start) })
+		return update.Job{}.Run(func() error { return update.InstallAndStart(ctx, *start, *all) })
 	case "start":
 		if len(args) != 1 {
 			return errors.New(usage)
