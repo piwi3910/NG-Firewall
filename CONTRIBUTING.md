@@ -53,7 +53,8 @@ Write a function that only looks at its input, and add it to `features` in
 - `Units`: systemd units with the files they read. They are started, restarted
   when a file changes and stopped when no longer listed. Give a `Check` command when the program can
   test a configuration file, so a bad one is refused before a commit, and set
-  `Reload` when it can read a changed file without dropping connections. Do not enable them in
+  `Reload` when it can read a changed file without dropping connections. `First` starts it before the
+  new rules load, for rules that would decide differently without it. Do not enable them in
   the package. `Optional` is for modules that report their own state: a commit does
   not wait for it, and goes on when it does not start. Put unit files in `packaging/units` and
   restrict what they may do.
