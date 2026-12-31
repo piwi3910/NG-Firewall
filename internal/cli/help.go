@@ -34,6 +34,7 @@ var operational = []command{
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
+		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
 		leaf("mobile", "4G and 5G connections"),
 		leaf("ups", "State of the battery backup"),
@@ -77,6 +78,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
@@ -122,6 +124,7 @@ var operational = []command{
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
+		leaf("visitors", "Who signed in to reach published servers"),
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
@@ -163,6 +166,7 @@ var operational = []command{
 		}},
 	}},
 	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},
+	{word: "controller", help: "Check and change switches and access points", next: controllerCommands},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {

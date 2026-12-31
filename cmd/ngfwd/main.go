@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/aigateway"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
@@ -63,6 +64,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/ups"
+	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -188,9 +190,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return exec.CommandContext(ctx, "systemctl", "kill", "--signal=HUP", "--kill-whom=main", "ngfw-dnsmasq.service").Run()
 	}
 	mods.Ready["dns-filter"] = filter.Ready
+	ai := aigateway.New(sys.Root+render.AiGatewayDir, sys.Root+render.AiGatewaySocket)
+	ai.Placed = mods.Again
+	mods.Ready["ai-gateway"] = ai.Ready
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
+	visit := visitors.New(filepath.Join(o.state, filepath.Base(render.VisitorFile)), render.ProxySocket)
 	isolated := quarantine.New(o.state)
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
 	filter.Report = isolated.Asked
@@ -200,10 +206,15 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	shell := console.New(sys.Root, o.run, sys.Services)
 	words := server.NewKeywords()
 	var err error
-	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell, words)
+	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
 	if err != nil {
 		return err
 	}
+	ai.People = aigateway.Look(e.Identities().All, e.Objects().Resolve)
+	if err := os.MkdirAll(o.run, 0o755); err != nil {
+		return err
+	}
+	e.Identities().Keep(filepath.Join(o.run, "identities.json"))
 	cen.Attach(e)
 	clu.Attach(e)
 	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine = cen, certificates, mon, guest, isolated
@@ -237,6 +248,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
+	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu
 	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
 	ssh.Use(e.Effective, s.Auth(), s.Audit())
@@ -286,7 +299,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
+	s.AiGateway = ai
 	s.UseGuests(guest)
+	s.UseVisitors(visit)
 	s.UseQuarantine(isolated)
 	isolated.Leads = clu.Leads
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
@@ -296,7 +311,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
+	updates.Unconfirmed = func() bool {
+		_, now := e.Running()
+		return now.ConfirmBy != nil
+	}
 	updates.MayRestart = func(v string) bool {
 		_, now := e.Running()
 		return now.ConfirmBy == nil && clu.MayRestart(v) // a restart undoes a commit that nobody confirmed
@@ -324,9 +344,6 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		clu.Restart = func(ctx context.Context) error {
 			return exec.CommandContext(ctx, "systemctl", "try-restart", "ngfw-dnsmasq.service").Run()
 		}
-	}
-	if err := os.MkdirAll(o.run, 0o755); err != nil {
-		return err
 	}
 	path := filepath.Join(o.run, "api.sock")
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -378,15 +395,31 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	discovered := make(chan struct{})
 	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()
 	defer func() { stop(); <-discovered }() // it saves what it found
+	s.Controllers.Active = clu.Leads
+	s.Controllers.Quarantined = func() (out []string) {
+		c, _ := s.Controllers.Running()
+		if q, _ := model.Quarantine(c); !model.Bool(q.AtSwitch) {
+			return nil
+		}
+		for _, d := range isolated.Status().Devices {
+			if a := model.Str(d.Mac); a != "" {
+				out = append(out, a)
+			}
+		}
+		return out
+	}
+	go s.Controllers.Run(ctx)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go decryption.ServeTrust(ctx)
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	go filter.Run(ctx)
+	go ai.Run(ctx)
 	go s.Offsite.Run(ctx)
 	go s.Lines.Run(ctx)
 	go guest.Run(ctx)
+	go visit.Run(ctx)
 	go isolated.Run(ctx)
 	go trap.Run(ctx)
 	go habits.Run(ctx)

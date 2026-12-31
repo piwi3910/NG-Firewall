@@ -13,6 +13,9 @@ import { type Part, Section } from "./system";
 import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
 import { live as onFirewall } from "../scope";
 
+/** Controllers of which the firewall only reads. */
+const readOnlyMakers = ["snmp", "aruba", "ruckus"];
+
 export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
   making((c, item) => (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name })), key);
 
@@ -53,6 +56,7 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 
 export function Interfaces() {
   const live = useInterfaces();
+  const switches = (useDraft().data?.config.controllers ?? []).filter((x) => !x.disabled && !readOnlyMakers.includes(x.type)).map((x) => x.name);
   const { data: mobile } = useQuery({ queryKey: ["mobile"], queryFn: () => take(client.GET("/status/mobile")), refetchInterval: 5000 });
   const { data: neighbors } = useQuery({ queryKey: ["lldp"], queryFn: () => take(client.GET("/status/lldp")), refetchInterval: 10000 });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
@@ -142,13 +146,14 @@ export function Interfaces() {
           label: "Type",
           type: "choice",
           // Most providers with PPPoE and IPv6 announce it.
-          then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : {}),
+          then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : v === "vlan" && switches.length ? { controllers: switches } : {}),
           options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
+        { key: "controllers", label: "Also create it on these switches", type: "list", only: true, options: (c) => (c.controllers ?? []).filter((x) => !readOnlyMakers.includes(x.type)).map((x) => ({ value: x.name })), show: (i) => is("vlan")(i) && (switches.length > 0 || Boolean((i.controllers as string[] | undefined)?.length)), help: "After the commit is confirmed. Deleting the VLAN here leaves it on the switches" },
         { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need no address: None for IPv4 and Off for IPv6" },
         {
           key: "bondMode",

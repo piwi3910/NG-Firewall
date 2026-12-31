@@ -98,7 +98,7 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: |
-          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall
+          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway
           gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
           packaging/build-mlkem.sh build/ngfw-mlkem.so
           CGO_ENABLED=0 go build -C dnsproof -o ../build/ngfw-dnsproof .
@@ -184,9 +184,15 @@ jobs:
             cat build/notes
           fi
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
-      # Compiling the DNS filter takes long, and changes rarely.
+      # Pull requests build what was tried last by hand.
+      - if: github.event_name != 'pull_request'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: packaging/newest.py
+      # Compiling the DNS filter and the AI gateway takes long, and changes rarely.
       - uses: actions/cache@v5
         with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
+      - uses: actions/cache@v5
+        with: { path: "build/fastllm-${{ matrix.arch }}", key: "fastllm-${{ matrix.arch }}-${{ hashFiles('packaging/modules/aigateway/Dockerfile') }}" }
       - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
       - name: Build the ISO
         if: needs.plan.outputs.install == 'true'
@@ -222,6 +228,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: needs.plan.outputs.install == 'true'
         with: { name: "test-updates-${{ matrix.arch }}", path: "build/test.pub\nbuild/test-*.update", compression-level: 0, retention-days: 1 }
+      # Those that need no restart, for the workflow Upgrade.
+      - uses: actions/upload-artifact@v7
+        if: matrix.arch == 'amd64'
+        with: { name: test-patches, path: "build/test.pub\nbuild/test-a.broken.update\nbuild/test-b.live.update\nbuild/test-m.ips.update", compression-level: 0, retention-days: 1 }
 
   # An earlier version takes the update, goes back, and comes again.
   upgrade:
@@ -380,6 +390,8 @@ jobs:
           media=()
           if [ "$ISO" = true ]; then media=(files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256); fi
           # A fix for an earlier line, such as 2.1.4 after 2.2.0, is not the latest release.
-          latest=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          # Tags whose release is still being built do not count.
+          latest=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft or .prerelease | not) | .tag_name'; echo "$GITHUB_REF_NAME"; } |
+            { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
           gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --generate-notes "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
       - run: iso/publish.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME" "$GITHUB_SHA" files

@@ -22,13 +22,14 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	pages "github.com/piwi3910/NG-Firewall/internal/page"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 //go:embed page.html
 var pageText string
 
-var pageTemplate = template.Must(template.New("page").Parse(pageText))
+var pageTemplate = template.Must(pages.New("page").Parse(pageText))
 
 const (
 	maxForm        = 8 << 10

@@ -1,6 +1,7 @@
 package update
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -137,6 +138,12 @@ func Boot() error {
 		// Not knowing the names of the others must not keep this one down.
 		slog.Error("the list of systems is unreadable", "error", err)
 	}
+	if s.Live != nil && s.Live.System == r.system {
+		// The power went while this system was changed.
+		if err := r.undoLive(&s, "It was interrupted", false); err != nil {
+			slog.Error("the interrupted update is not undone", "error", err)
+		}
+	}
 	_, trial := cmdlineTrial()
 	switch {
 	case env[envTrial] == r.system && trial:
@@ -193,6 +200,7 @@ func undo(r root, s State, env grubEnv) error {
 		x.Failed = true
 	}
 	last.Mirror = failed == mirrorEntry
+	last.Debian = !last.Mirror && last.Version == last.From
 	if last.Mirror {
 		r.Next = ""
 		if err := r.save(); err != nil {
@@ -380,12 +388,23 @@ func Judge(ctx context.Context) error {
 		return giveUp("Nobody asked for this trial")
 	}
 	// Leave time to restart in an orderly way before the watchdog does it.
-	limit = limit * 2 / 3
+	problem, err := prove(ctx, s.Trial.Before, limit*2/3)
+	if err != nil {
+		return nil //nolint:nilerr // the machine is being switched off
+	}
+	if problem != "" {
+		return giveUp(problem)
+	}
+	return keep(r)
+}
+
+// prove waits until everything that worked before has worked again for a while.
+// If that is not so when the machine has run for limit, it says what is wrong.
+func prove(ctx context.Context, before Before, limit time.Duration) (problem string, err error) {
 	var good time.Duration
-	problem := ""
 	for {
 		now := uptime()
-		if p := health(ctx, s.Trial.Before); p != "" {
+		if p := health(ctx, before); p != "" {
 			if p != problem {
 				slog.Info("not good yet", "problem", p)
 			}
@@ -394,17 +413,14 @@ func Judge(ctx context.Context) error {
 			slog.Info("everything works")
 			good = now
 		} else if now-good >= steady {
-			return keep(r)
+			return "", nil
 		}
 		if now > limit {
-			if problem == "" {
-				problem = "It took too long to start"
-			}
-			return giveUp(problem)
+			return cmp.Or(problem, "It took too long to start"), nil
 		}
 		select {
 		case <-ctx.Done():
-			return nil // the machine is being switched off
+			return "", ctx.Err()
 		case <-time.After(3 * time.Second):
 		}
 	}
@@ -418,6 +434,7 @@ func keep(r root) error {
 	}
 	last := Last{Version: s.version(r.system), From: s.version(s.Trial.From), Time: time.Now()}
 	last.Mirror = s.Trial.Mirror
+	last.Debian = !last.Mirror && last.Version == last.From
 	if err := (grubEnv{envGood: r.system}).save(); err != nil {
 		return giveUp("The boot loader could not be told: " + err.Error())
 	}

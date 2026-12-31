@@ -193,8 +193,9 @@ type pod struct {
 }
 
 type containerState struct {
-	Ready    bool `json:"ready"`
-	Restarts int  `json:"restartCount"`
+	Ready    bool   `json:"ready"`
+	ImageID  string `json:"imageID"`
+	Restarts int    `json:"restartCount"`
 	State    struct {
 		Waiting *struct {
 			Reason  string `json:"reason"`

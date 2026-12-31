@@ -22,7 +22,7 @@ type proxyRequest struct {
 
 // A visitor chooses the host, so it can hold anything but a line break. What
 // comes after it is found from the end.
-var webLine = regexp.MustCompile(`^ngfw service=(\S+) source=(\S+) method=\S* host=(.*) path=\S* status=(-?\d+) server=\S* ms=\S* sent=(\d+)$`)
+var webLine = regexp.MustCompile(`^ngfw service=(\S+) source=(\S+) method=\S* host=(.*) path=\S* status=(-?\d+) server=\S* ms=\S* sent=(\d+)(?: user=.*)?$`)
 var streamLine = regexp.MustCompile(`^ngfw service=(\S+) source=(\S+) server=\S* ms=\S* received=(\d+) sent=(\d+) end=\S*$`)
 
 func parseProxy(line string) (proxyRequest, bool) {

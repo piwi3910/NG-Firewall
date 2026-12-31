@@ -865,6 +865,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/controllers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Linked controllers and switches, and what they manage */
+        get: operations["getControllers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare the settings of a controller or switch with what this firewall needs
+         * @description Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+         *     not hold the certificate of the controller, the answer only tells its fingerprint, and no
+         *     password or key is sent
+         */
+        post: operations["scanController"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the chosen changes on a controller or switch
+         * @description The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+         */
+        post: operations["changeController"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/port": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a switch port into a VLAN */
+        post: operations["setSwitchPort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/wifi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the devices of a Wi-Fi network into a VLAN */
+        post: operations["setWifiNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/devices/search": {
         parameters: {
             query?: never;
@@ -2006,7 +2099,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Look for a newer version now */
+        /**
+         * Look for newer versions now
+         * @description Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+         */
         post: operations["checkUpdates"];
         delete?: never;
         options?: never;
@@ -2024,8 +2120,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Install an update next to the running version
-         * @description Traffic goes on meanwhile. The new version is only used after a restart
+         * Install an update
+         * @description An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+         *     programs that changed start again. Other updates are installed on the other partition and used after a restart
          */
         post: operations["installUpdate"];
         delete?: never;
@@ -2292,6 +2389,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/containers/{name}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a container in the draft the newer image that was found
+         * @description The image is named with its digest, so an earlier configuration brings the earlier image back
+         */
+        post: operations["updateContainer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/installed-apps/{name}/update": {
         parameters: {
             query?: never;
@@ -2369,6 +2486,63 @@ export interface paths {
         };
         /** What DNS filtering does now */
         get: operations["getDnsFilterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/visitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visitors of published servers who are signed in
+         * @description Those who may not manage users only see themselves.
+         */
+        get: operations["getVisitors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/visitors/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign a visitor out everywhere
+         * @description The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+         */
+        delete: operations["endVisitor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ai-gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the AI gateway does now */
+        get: operations["getAiGatewayStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2913,6 +3087,19 @@ export interface components {
             lastSignIn?: string;
             tokens: components["schemas"]["TokenStatus"][];
         };
+        Visitor: {
+            user: string;
+            /** @description Outside sign-in service. Missing for a password on this firewall */
+            source?: string;
+            /** @description Where the visitor signed in from */
+            address: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+            /** @description Policies whose servers the visitor can reach */
+            servers: string[];
+        };
         AuditEntry: {
             /** Format: date-time */
             time: string;
@@ -2952,6 +3139,7 @@ export interface components {
             maker?: string;
             /** @description What the device says it is */
             model?: string;
+            link?: components["schemas"]["DeviceLink"];
             /** @description The hardware address is made up, as phones do for each network. It can change */
             privateAddress?: boolean;
             /** Format: date-time */
@@ -2996,6 +3184,166 @@ export interface components {
              * @description From the device
              */
             sendBitsPerSecond: number;
+        };
+        Controller: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+             * @default unifi
+             * @enum {string}
+             */
+            type: "unifi" | "omada" | "mikrotik" | "openwrt" | "sonic" | "meraki" | "nebula" | "aruba" | "ruckus" | "snmp";
+            /**
+             * @description Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud
+             * @default
+             */
+            address: string;
+            /** @description Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID */
+            site?: string;
+            /** @description Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password of that account. Reads return ******** and sending that back keeps the stored password
+             */
+            password?: string;
+            /** @description Client ID for Aruba and RUCKUS, or of an Omada application in client mode. Empty with an API key */
+            clientId?: string;
+            /**
+             * Format: password
+             * @description API key of UniFi, Omada, Meraki or Nebula, the client secret for Omada, Aruba or RUCKUS, or the community of SNMP version 2c, which anybody on the way can read
+             */
+            key?: string;
+            /** @description Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address */
+            certificate?: string;
+            /** @description Differences that you want to keep. A scan still lists them, but does not choose them */
+            skip?: string[];
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        ControllerStatus: {
+            name: string;
+            type: string;
+            /** @enum {string} */
+            state: "starting" | "connected" | "fault" | "off";
+            /** @description This firewall only reads from it and changes nothing there */
+            readOnly: boolean;
+            /** @description Why it does not work */
+            error?: string;
+            product?: string;
+            version?: string;
+            /**
+             * Format: date-time
+             * @description Last answer
+             */
+            seen?: string;
+            /** @description Connected devices it knows */
+            devices: number;
+            equipment: components["schemas"]["ControllerEquipment"][];
+            networks: components["schemas"]["ControllerNetwork"][];
+            wifi: components["schemas"]["ControllerWifi"][];
+        };
+        ControllerEquipment: {
+            mac: string;
+            name: string;
+            model?: string;
+            /** @enum {string} */
+            kind: "switch" | "access-point" | "gateway" | "other";
+            address?: string;
+            version?: string;
+            up: boolean;
+            /** @description Hardware address of the equipment it is connected to */
+            above?: string;
+            /** @description Port there */
+            abovePort?: string;
+            ports: components["schemas"]["ControllerPort"][];
+        };
+        ControllerPort: {
+            id: string;
+            name?: string;
+            up: boolean;
+            /** @description Network of devices that do not use VLAN numbers. Zero is the network without a number */
+            vlan?: number;
+            /** @description Leads to other equipment or this firewall, so it cannot be changed here */
+            uplink?: boolean;
+        };
+        ControllerNetwork: {
+            name: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+        };
+        ControllerWifi: {
+            id: string;
+            name: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+            enabled: boolean;
+        };
+        ControllerScan: {
+            /** @description The certificate is the expected one. If not, nothing else is known yet */
+            trusted: boolean;
+            /** @description Fingerprint of the certificate that the controller shows */
+            certificate?: string;
+            product?: string;
+            version?: string;
+            devices?: number;
+            equipment?: number;
+            findings: components["schemas"]["ControllerFinding"][];
+        };
+        ControllerFinding: {
+            id: string;
+            /**
+             * @description Where the setting is. A change on the firewall goes into the draft
+             * @enum {string}
+             */
+            side: "controller" | "firewall";
+            title: string;
+            /** @description The setting now */
+            now: string;
+            /** @description The setting that fits this firewall */
+            wanted: string;
+            why: string;
+            /** @description What to watch out for */
+            risk?: string;
+            /** @description The firewall can change it. If not */
+            change: boolean;
+            /** @description Safe to change, and not one you skipped */
+            advised: boolean;
+        };
+        ControllerChanges: {
+            /** @description Findings of the scan to change */
+            changes: string[];
+        };
+        ControllerResult: {
+            id: string;
+            title: string;
+            done: boolean;
+            error?: string;
+        };
+        SwitchPortChange: {
+            /** @description Hardware address of the switch */
+            equipment: string;
+            port: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+        };
+        WifiChange: {
+            /** @description ID of the Wi-Fi network */
+            wifi: string;
+            /** @description Zero is the network without a number */
+            vlan: number;
+        };
+        /** @description Where a device is connected, as a linked controller or switch tells */
+        DeviceLink: {
+            controller: string;
+            /** @description Name of the switch or access point */
+            equipment?: string;
+            equipmentMac?: string;
+            port?: string;
+            /** @description Name of the Wi-Fi network */
+            wifi?: string;
         };
         NetworkMap: {
             /** @description Ways to the internet */
@@ -4549,6 +4897,18 @@ export interface components {
             /** @description What is wrong */
             error?: string;
         };
+        AiGatewayStatus: {
+            /** @description Whether the running configuration has the gateway */
+            enabled: boolean;
+            /** @description Whether programs get answers through it now */
+            working: boolean;
+            /** @description Whether the usage screens answer */
+            screens: boolean;
+            /** @description Whether the gateway uses the settings of the running configuration */
+            settled?: boolean;
+            /** @description What is wrong */
+            error?: string;
+        };
         CertificateStatus: {
             name: string;
             domains: string[];
@@ -4721,6 +5081,55 @@ export interface components {
             newer: boolean;
             /** @description It fixes security problems that the running version has */
             security?: boolean;
+            /** @description Why its makers want a restart into it */
+            restart?: string;
+            /** @description It is only for this module, such as ips */
+            module?: string;
+        };
+        UpdatePackage: {
+            name: string;
+            /** @description The version now. Missing for a package that others need from now on */
+            from?: string;
+            to: string;
+            /** @description Debian published it as a security fix */
+            security?: boolean;
+        };
+        /** @description Something with updates of its own */
+        UpdatePart: {
+            /**
+             * @description The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+             * @enum {string}
+             */
+            kind: "firewall" | "base-os" | "module" | "container";
+            /** @description Such as dns-filter, or the name of a container */
+            name: string;
+            title: string;
+            /** @description What runs now */
+            version: string;
+            /** @description What can be installed, such as a version. Missing if there is nothing newer */
+            newer?: string;
+            /** @description What is installed on the other partition and waits for a restart */
+            ready?: string;
+            /** @description It has security fixes */
+            security?: boolean;
+            /** @description Why it needs a restart. Missing if traffic goes on */
+            restart?: string;
+            /**
+             * Format: int64
+             * @description Bytes to download
+             */
+            size?: number;
+            /** @description What is new */
+            notes?: string;
+            /** @description The newer packages of Debian */
+            packages?: components["schemas"]["UpdatePackage"][];
+            /**
+             * Format: date-time
+             * @description When the firewall last looked
+             */
+            checked?: string;
+            /** @description Why looking for something newer did not work */
+            error?: string;
         };
         InstalledSystem: {
             /** @description The partition it is on */
@@ -4733,6 +5142,8 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "trial" | "ready" | "previous" | "failed";
+            /** @description Why this version could not go into the running system and needs a restart */
+            reason?: string;
         };
         Drive: {
             /** @description Such as sda, or missing */
@@ -4780,6 +5191,10 @@ export interface components {
         UpdateStatus: {
             /** @description This firewall can update itself */
             supported: boolean;
+            /** @description Everything that has updates of its own */
+            parts: components["schemas"]["UpdatePart"][];
+            /** @description The firewall is looking for newer versions now */
+            checking?: boolean;
             systems: components["schemas"]["InstalledSystem"][];
             uploaded?: components["schemas"]["UpdateFile"];
             /** @description The latest version of the channel */
@@ -4805,10 +5220,16 @@ export interface components {
             checkError?: string;
             job?: {
                 /** @enum {string} */
-                step: "downloading" | "installing" | "restarting";
+                step: "downloading" | "backing-up" | "installing" | "checking" | "restarting";
                 percent: number;
                 /** @description The work ended with this error */
                 error?: string;
+            };
+            /** @description Newer parts of Debian in the update that was installed, which the running version does not have. Missing once the firewall has asked Debian itself */
+            waiting?: {
+                packages: string[];
+                /** Format: date-time */
+                since: string;
             };
             /** @description How the last change of the version ended */
             last?: {
@@ -4818,6 +5239,12 @@ export interface components {
                 from: string;
                 /** @description It did not work and the version before is back */
                 undone: boolean;
+                /** @description The firewall did not restart */
+                live?: boolean;
+                /** @description Only parts of Debian changed */
+                baseOs?: boolean;
+                /** @description Only this module changed */
+                module?: string;
                 reason?: string;
                 /** Format: date-time */
                 time: string;
@@ -4827,7 +5254,7 @@ export interface components {
             /** @description Do not look for newer versions */
             disabled?: boolean;
             /**
-             * @description Which versions to offer. Releases is every release, major only the first of each major version, such
+             * @description Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
              *     as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
              *     and nightly also what was built last night. Empty means releases
              * @enum {string}
@@ -4838,9 +5265,11 @@ export interface components {
             /** @description Days to look on at that time. Empty means every day */
             checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /**
-             * @description What happens by itself at the time for installing. Install prepares a newer version next to the
-             *     running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
-             *     a few minutes. Empty means that you are only told
+             * @description What happens by itself at the time for installing. Install installs a newer version, without a restart
+             *     if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
+             *     that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+             *     Debian once they have waited for 30 days, or 7 days with security fixes.
+             *     Empty means that you are only told
              * @enum {string}
              */
             automatic?: "install" | "restart";
@@ -4920,6 +5349,8 @@ export interface components {
             ups?: components["schemas"]["Ups"];
             /** @description Names on the internet that follow the address of this firewall */
             dynamicDns?: components["schemas"]["DynamicDns"][];
+            /** @description Controllers of switches and access points, and switches, that this firewall works with */
+            controllers?: components["schemas"]["Controller"][];
             nat64?: components["schemas"]["Nat64"];
             mdns?: components["schemas"]["Mdns"];
             igmpProxy?: components["schemas"]["IgmpProxy"];
@@ -4933,6 +5364,8 @@ export interface components {
             internetLines?: components["schemas"]["InternetLine"][];
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
+            aiGateway?: components["schemas"]["AiGateway"];
+            companyAccounts?: components["schemas"]["CompanyAccounts"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
@@ -5261,6 +5694,114 @@ export interface components {
             recordingDays?: number;
         };
         /**
+         * @description One address on this firewall for programs that use AI services, such as Claude Code or your
+         *     own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+         */
+        AiGateway: {
+            /** @description Run the gateway */
+            enabled?: boolean;
+            /** @description Zones that may use the gateway. No policy is needed */
+            from?: string[];
+            /** @description Port of the gateway. Empty means 4000 */
+            port?: number;
+            /** @description Services that answer, with your key for each */
+            providers?: components["schemas"]["AiProvider"][];
+            /** @description Models that programs can ask for */
+            models?: components["schemas"]["AiModel"][];
+            /** @description Who may use which models, and how much. The first match decides; no match is refused */
+            profiles?: components["schemas"]["AiProfile"][];
+            /**
+             * @description What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+        };
+        /**
+         * @description Accounts that count as those of your company. Policies with company-accounts only let people
+         *     sign in with these. A service without an entry here stays as it is
+         */
+        CompanyAccounts: {
+            /** @description Domains of your Google Workspace, such as example.com */
+            google?: string[];
+            /** @description Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too */
+            microsoft?: string[];
+            /** @description Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there */
+            microsoftDirectory?: string;
+            /** @description IDs of your ChatGPT Enterprise workspaces */
+            chatgpt?: string[];
+            /** @description IDs of your organizations for the OpenAI API, such as org-abc123 */
+            openai?: string[];
+            /** @description IDs of your Claude organizations, for the website, the apps and the API */
+            claude?: string[];
+            /** @description IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks */
+            slack?: string[];
+        };
+        AiProvider: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+             * @default anthropic
+             * @enum {string}
+             */
+            type: "anthropic" | "openai" | "gemini" | "openrouter" | "mistral" | "groq" | "deepseek" | "xai" | "other";
+            /** @description Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other */
+            address?: string;
+            /**
+             * Format: password
+             * @description API key of your account there. It never leaves the firewall except to this service
+             */
+            key?: string;
+        };
+        AiModel: {
+            /** @description Name that programs ask for, such as claude-sonnet-5-6 or fast */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails */
+            targets?: string[];
+        };
+        AiProfile: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this profile */
+            disabled?: boolean;
+            /** @description Users and groups. Empty means anybody */
+            users?: string[];
+            /** @description Address objects. Empty means any device */
+            sources?: string[];
+            /** @description Models they may use. Empty means all */
+            models?: string[];
+            /** @description Most requests in a minute, for all of them together */
+            requestsPerMinute?: number;
+            /** @description Most tokens in a minute, for all of them together */
+            tokensPerMinute?: number;
+            budget?: components["schemas"]["AiBudget"];
+            /** @description Personal data to replace in requests before a service gets them. Keys are API keys and private keys */
+            mask?: ("emails" | "cards" | "accounts" | "keys")[];
+            /** @description Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key */
+            replaceKey?: boolean;
+        };
+        /** @description Most that everybody in this profile may use together. Requests are refused after that until the next period */
+        AiBudget: {
+            /**
+             * @description How often it starts again. Empty means each month
+             * @default month
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Format: int64
+             * @description Most tokens, of questions and answers together
+             */
+            tokens?: number;
+            /** @description Most US dollars. Only models with a known price count */
+            dollars?: number;
+        };
+        /**
          * @description A server that access points and switches ask who may join the network. People join with
          *     their own name and password instead of one that everybody knows, and get their own VLAN
          */
@@ -5396,6 +5937,8 @@ export interface components {
             sessionHours?: number;
             /** @description Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there */
             url?: string;
+            /** @description Name where visitors of published servers sign in, such as login.example.com. One sign-in there counts for all of them. The name needs a certificate of a policy with sign-in on port 443, and must lead to the same address. Empty means that visitors sign in at each name separately */
+            visitorHost?: string;
             /** @description Outside sign-in services */
             providers?: components["schemas"]["Provider"][];
         };
@@ -5599,6 +6142,8 @@ export interface components {
             mobile?: components["schemas"]["MobileSettings"];
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
             lldp?: boolean;
+            /** @description Controllers and switches on which to create this VLAN, once a commit is confirmed. Taking one out, or deleting the VLAN here, does not delete it there */
+            controllers?: string[];
             tunnel?: components["schemas"]["Tunnel"];
             providerRule?: components["schemas"]["ProviderRule"];
             /** @description Largest packet size */
@@ -5978,6 +6523,7 @@ export interface components {
             ruleSet?: string;
             sendTo?: components["schemas"]["SendTo"];
             webFirewall?: components["schemas"]["PolicyWebFirewall"];
+            signIn?: components["schemas"]["VisitorSignIn"];
             wayOut?: components["schemas"]["PolicyWayOut"];
             sender?: components["schemas"]["PolicySender"];
             /** @description Dynamic address object that remembers the source of matching traffic, a few seconds later */
@@ -5992,6 +6538,13 @@ export interface components {
             /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
             bandwidth?: string;
             tls?: components["schemas"]["PolicyTls"];
+            /**
+             * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+             * @enum {string}
+             */
+            ai?: "gateway" | "gateway-only";
+            /** @description Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall */
+            companyAccounts?: boolean;
             /** @description Earlier way to write tls open. Use tls instead */
             decrypt?: boolean;
         };
@@ -6025,6 +6578,13 @@ export interface components {
             mode?: components["schemas"]["WebFirewallMode"];
             /** @description How to look. Empty means the first level without exceptions */
             profile?: string;
+        };
+        /** @description Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here */
+        VisitorSignIn: {
+            /** @description Ask visitors to sign in */
+            enabled?: boolean;
+            /** @description Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page */
+            openPaths?: string[];
         };
         /** @description Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable */
         PolicyWayOut: {
@@ -7743,6 +8303,11 @@ export interface components {
             exceptions?: string[];
             /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
             allow?: string[];
+            /**
+             * @description Block the device at your switches and access points too, so that it reaches nobody on its own
+             *     network either. It then can't reach what allow names or the web interface of the firewall
+             */
+            atSwitch?: boolean;
         };
         /**
          * @description Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
@@ -8393,6 +8958,9 @@ export interface components {
             /** @description Write a log entry for each request or connection */
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
+            signIn?: components["schemas"]["VisitorSignIn"];
+            /** @description Set by policies */
+            users?: string[];
         };
         /** @description Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions */
         WebFirewall: {
@@ -9859,6 +10427,127 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getControllers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Controllers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllerStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    scanController: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllerScan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeController: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerChanges"];
+            };
+        };
+        responses: {
+            /** @description How each change went */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllerResult"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSwitchPort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchPortChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setWifiNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WifiChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     searchDevices: {
         parameters: {
             query?: never;
@@ -11295,12 +11984,16 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
+                     * @description The uploaded file, the newer version found online, the one with security fixes that the channel leaves out, newer parts of Debian, or the update of a module
                      * @enum {string}
                      */
-                    source: "uploaded" | "online" | "held";
-                    /** @description Restart into the new version when it is installed */
+                    source: "uploaded" | "online" | "held" | "base-os" | "module";
+                    /** @description The module to update, such as ips */
+                    name?: string;
+                    /** @description If it needs a restart, restart into it when it is installed */
                     restart?: boolean;
+                    /** @description Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too */
+                    complete?: boolean;
                 };
             };
         };
@@ -11659,6 +12352,30 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    updateContainer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the container */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft with the newer image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     updateInstalledApp: {
         parameters: {
             query?: never;
@@ -11762,6 +12479,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVisitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visitors, the newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visitor"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endVisitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiGatewayStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiGatewayStatus"];
                 };
             };
             default: components["responses"]["Error"];

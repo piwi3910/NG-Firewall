@@ -1,14 +1,23 @@
 # Updates
 
-An update is one signed file with our packages, the kernel and everything else of
-Debian that a firewall has. Upload it on the page Updates, or let the firewall find
-the latest version. It looks once a day, and installs nothing by itself unless you
+A firewall has four kinds of software, and each has updates of its own. **Look for updates** asks for all of
+them at once:
+
+| Part | Where updates come from | What happens |
+|---|---|---|
+| NG Firewall | Our releases | Most run without a restart |
+| Base OS: Debian and the kernel | The servers of Debian, which sign them | Installed on the other partition, and used after a restart |
+| Modules, such as Nexora for the DNS filter, Suricata and K3s | Our updates of each module | Only the module pauses for a moment |
+| Your containers | The registry of each image, such as Docker Hub | The newer image goes into the draft |
+
+The firewall looks once a day, and installs nothing by itself unless you
 [set a time for that](#set-times-and-automatic-updates):
 
 === "Web interface"
 
-    1. **Firewall itself › Updates**: look for a new version, or choose a file from your computer.
-    2. **Install**, and then **Restart** into it.
+    1. **Firewall itself › Updates**: **Look for updates**.
+    2. **Update** or **Install** next to the part. **Show the packages** lists what is newer in Debian.
+    3. If a part needs a restart, choose **Switch to B**, or A, when it suits you.
 
     ![The page Updates](images/gui/updates/updates.png)
 
@@ -16,18 +25,58 @@ the latest version. It looks once a day, and installs nothing by itself unless y
 
     ```
     fw> update check
-    fw> update install                    # what was found online
     fw> show updates
-    fw> update start 0.2.0                # restart into it, or name its partition: update start b
+    fw> update install                      # NG Firewall
+    fw> update install base-os
+    fw> update install module dns-filter
+    fw> update install container web         # then commit
+    fw> update start b                      # if it needs a restart
     ```
 
-`update install <file>` takes a file, which needs no internet. It works in the shell of root, after
-typing `ngfw`, because other users have no files on the firewall. The page Updates takes a file from
-your computer.
+If the firewall does not work with an update, what was there before returns by itself. Only for a container you go
+back to the earlier configuration yourself.
+
+### Without internet
+
+A release is one signed file with our packages, the modules, the kernel and everything else of Debian that a
+firewall has, as they were when it was made. Upload it on the page Updates, or use `update install <file>` in the
+shell of root, after typing `ngfw`, because other users have no files on the firewall. The update of a module is
+such a file too.
+
+## Base OS
+
+Debian publishes fixes when they are ready, also between our releases. The firewall asks the servers of Debian
+itself (`deb.debian.org` and `security.debian.org`), checks their signatures, and shows which packages are newer
+and which of those fix security problems. An alert tells you about new security fixes.
+
+Installing them does not touch the running system: they go into a copy on the other partition, and traffic goes
+on. After the restart, they are [on trial](#how-an-update-with-a-restart-works) like a new version of the firewall.
+A version of NG Firewall that waits on the other partition stays there, and gets the newer parts of Debian as
+well. If you update NG Firewall or a module meanwhile, the other partition follows.
+
+## Modules
+
+An update of a module is made for the latest release of NG Firewall. If yours is older, update that first, which
+brings the newest modules too. The module is replaced in the running system, and the version before returns if
+it does not work.
+
+Each night, the modules are built with the newest programs and libraries, tried on a firewall in a virtual
+machine, and published if they changed.
+
+## Containers
+
+The firewall asks the registry of each image whether the same version was built again, for example with security
+fixes, and whether there is a later version with the same first number: 1.30 for 1.29, but not 2.0. **Add to draft**
+names the exact image, so nothing changes until the commit, and going back to an earlier configuration brings the
+earlier image back. The data of the container does not go back, so make a backup first.
+
+- Containers are never updated by themselves.
+- We have not tried these versions, not even those of the [app catalogue](containers.md#app-catalogue).
+- An image that is named only by its digest, or that needs a password, cannot be checked.
 
 ## Channels
 
-The channel decides which versions your firewall gets:
+The channel decides which versions of NG Firewall your firewall gets. The base OS and modules do not depend on it:
 
 | Channel | Gets | For example, 2.1.3 is offered |
 |---|---|---|
@@ -75,27 +124,65 @@ installs and restarts in the night to Sunday:
     fw# set updates install-day sunday
     ```
 
-- `automatic install` prepares the new version next to the running one, and you restart when it suits
-  you. `automatic restart` also restarts into it, which stops all traffic for one or two minutes.
+- Updates of modules are installed at that time too, one after the other.
+- Newer parts of Debian are installed at that time once they have waited for 30 days, or for 7 days if they fix
+  security problems, because each time needs a restart.
+- `automatic install` installs the new version. If it needs a restart, you do that when it suits you.
+  `automatic restart` does that too, which stops all traffic for one or two minutes.
 - Times are in the time zone of the firewall, `set system time-zone`. Work begins within three hours
   after the set time, or waits for the next one. So a slow download does not end in a restart during
   the day.
 - The firewall looks once more right before it installs, so it takes the latest version.
 - A version that does not work is undone as always, and not tried again. An alert tells you how each
   update ended.
-- A restart waits while a commit is not confirmed.
+- Nothing is installed while a commit is not confirmed.
 - In a [cluster](cluster.md), the two members never restart together. The one that does not lead goes
   first. The other one follows when that version has proven itself, and stays as it is if it did not,
   or if its partner is away.
 
 `show updates` and the page Updates tell the next times.
 
-## How an update works
+## Updates without a restart
 
-The disk has two partitions for the system, A and B. When A runs, an update goes to B, and the next one to A
-again. The page Updates and `show updates` tell which one runs and which version is on each. One runs, and the new version
-is installed in a copy on the other, so the running one is not touched and traffic
-goes on. After the restart, the new version is on trial. It
+An update goes into the running system when it changes nothing but our own programs. The kernel goes on
+with the rules, the connections, the routes and the tunnels, so traffic through the firewall does not
+stop. The control service starts again, and with it the web interface, which is away for some seconds.
+Everybody stays signed in.
+Other services start again only if their own program changed:
+
+| Service | What people notice when it changed |
+|---|---|
+| Recognition of apps, web application firewall | Nothing, or a request that takes a moment longer |
+| SSL inspection, acceleration between sites | Connections that pass through it at that moment end, and are made again |
+| SSH bastion, Tailscale, Cloudflare Tunnel | Sessions through it end. Tailscale and the tunnel connect again by themselves |
+| Intrusion prevention, DNS filter | A short pause, only when the program itself is new |
+| Clusters | The other member takes over for a moment |
+
+Then the firewall checks that everything that worked before works again, as after a restart. If it does
+not, the version before is installed again, also without a restart, and an alert tells you why. The same
+happens at the next start if the power goes in the middle.
+
+The other partition is the backup. It has an earlier version that worked, for the case that the running
+system is damaged. When it is five updates or a week behind, the next update first copies the running
+version there.
+
+### Updates that need a restart
+
+Some updates still need one, and the page Updates and `show updates` say why:
+
+- They change how the firewall starts, or need a newer part of Debian.
+- Their makers ask for it, for example because a hole in the kernel is closed.
+
+They are installed on the other partition, and nothing changes until you restart into it.
+
+An update without a restart leaves Debian and the kernel as they are. Update the [base OS](#base-os) when a
+restart suits you.
+
+## How an update with a restart works
+
+The disk has two partitions for the system, A and B. The page Updates and `show updates` tell which one runs and
+which version is on each. The new version is installed in a copy on the partition that does not run, so the
+running one is not touched and traffic goes on. After the restart, the new version is on trial. It
 stays once everything that worked before works again: the control service, the web
 interface, the configuration, interfaces with their addresses, services and
 modules. Otherwise the firewall restarts again after at most 10 minutes, and the
@@ -127,8 +214,13 @@ A release that changes the installer has ISOs and images too.
 
 Make the tag with a message, `git tag -a 2.1.4`, which says what is new and is shown on the firewall. A
 line that starts with `Security:`, such as `Security: a guest could sign in`, makes it a release with
-security fixes. For firewalls that stay on an earlier version, such as 2.1 when 2.2 is out, tag a fix
+security fixes. A line such as `Restart: a hole in the kernel is closed` makes firewalls install all of the
+release, with Debian, and restart. Use it when that cannot wait. For firewalls that stay on an earlier version, such as 2.1 when 2.2 is out, tag a fix
 made on top of the last 2.1 release.
+
+The workflow `Modules` builds the updates of modules for the latest release each night. Builds of `main`, releases
+and updates of modules take the newest patch of K3s, the newest Debian and the newest commit of Nexora whose
+checks passed (`packaging/newest.py`).
 
 Each night, what changed on `main` is tested and published as a nightly build. The release
 [channels](https://github.com/piwi3910/NG-Firewall/releases/tag/channels) has the last three, and the list

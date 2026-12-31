@@ -197,6 +197,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.test(ctx, ws[1:])
 	case "find":
 		return c.findDevices(ctx, ws[1:])
+	case "controller":
+		return c.controller(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, ws[1:])
 	case "capture":
@@ -362,6 +364,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		})
 	case "acceleration":
 		return c.showAcceleration(ctx)
+	case "controllers":
+		return c.showControllers(ctx)
 	case "lldp":
 		var s []api.LinkNeighbor
 		r, err := c.Client.GetLinkNeighbors(ctx)
@@ -576,6 +580,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showThreatFeeds(ctx)
 	case "ips":
 		return c.showIps(ctx)
+	case "ai-gateway":
+		return c.showAiGateway(ctx)
 	case "dns-finds":
 		return c.showDnsFinds(ctx)
 	case "dns-filter":
@@ -658,6 +664,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showRadius(ctx)
 	case "recordings":
 		return c.showRecordings(ctx)
+	case "visitors":
+		return c.showVisitors(ctx)
 	case "guests":
 		return c.showGuests(ctx)
 	case "vouchers":
@@ -809,6 +817,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.commit(ctx, rest)
 	case "find":
 		return c.findDevices(ctx, ws[1:])
+	case "controller":
+		return c.controller(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, rest)
 	case "vpn-client":

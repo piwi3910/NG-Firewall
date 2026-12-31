@@ -48,6 +48,20 @@ export const status = {
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
     };
   },
+  "/status/controllers": () => {
+    const port = (id, up, vlan, uplink) => ({ id: String(id), up, vlan, uplink });
+    const networks = [{ name: "Default", vlan: 0 }, { name: "things", vlan: 20 }, { name: "cameras", vlan: 30 }];
+    return [
+      { name: "home", type: "unifi", state: "connected", product: "UniFi Network", version: "10.6.111", seen: ago(0), devices: 14, networks,
+        equipment: [
+          { mac: "02:00:00:00:01:01", name: "Cupboard", model: "USW-24-PoE", kind: "switch", address: "192.168.1.2", version: "7.2.123", up: true, ports: [port(1, true, 0, true), port(2, true, 0, true), port(3, true, 0), port(4, true, 30), port(5, false, 0), port(6, true, 20), port(7, false, 0), port(8, false, 0)] },
+          { mac: "02:00:00:00:01:02", name: "Living room", model: "U7-Pro", kind: "access-point", address: "192.168.1.3", version: "8.0.49", up: true, above: "02:00:00:00:01:01", abovePort: "2", ports: [] },
+        ],
+        wifi: [{ id: "a", name: "Home", vlan: 0, enabled: true }, { id: "b", name: "Things", vlan: 20, enabled: true }] },
+      { name: "garage", type: "mikrotik", state: "connected", product: "RouterOS", version: "7.22", seen: ago(0), devices: 3, networks, wifi: [],
+        equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
+    ];
+  },
   "/status/hardware": () => ({
     time: ago(0), problems: [],
     machine: { vendor: "Example", product: "Firewall Box 4", serial: "EX-20417", board: "EB-4", firmware: "1.12", firmwareDate: "03/14/2026", kernel: "6.12.57+deb13-amd64", secureBoot: true, virtual: false },
@@ -185,7 +199,7 @@ export const status = {
     return [
       d("10", "192.168.1.10", "nas", "server", "Synology"),
       d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
-      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K" }),
+      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K", link: { controller: "home", equipment: "Cupboard", port: "3" } }),
       d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
       d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
       d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),
@@ -238,6 +252,22 @@ export const status = {
       { name: "b", version: "0.0.9", installed: ago(61 * day), state: "previous" },
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
+    parts: [
+      { kind: "firewall", name: "firewall", title: "NG Firewall", version: "0.1.0", newer: "0.2.0", size: 912e6, checked: ago(90) },
+      {
+        kind: "base-os", name: "base-os", title: "Base OS (Debian and the kernel)", version: "Debian 13.2, Linux 6.12.57", newer: "3 packages", size: 104e6, security: true,
+        restart: "Parts of Debian are used after a restart", checked: ago(90),
+        packages: [
+          { name: "libssl3t64", from: "3.5.4-1~deb13u1", to: "3.5.4-1~deb13u2", security: true },
+          { name: "linux-image-6.12.63+deb13-amd64", to: "6.12.63-1" },
+          { name: "linux-image-amd64", from: "6.12.57-1", to: "6.12.63-1" },
+        ],
+      },
+      { kind: "module", name: "dns-filter", title: "DNS filter (Nexora)", version: "e1e2b3e217a5", newer: "4f0c91d2ab37", size: 118e6, checked: ago(90) },
+      { kind: "module", name: "ips", title: "Intrusion prevention (Suricata)", version: "8.0.9", checked: ago(90) },
+      { kind: "module", name: "platform", title: "Kubernetes for modules (K3s)", version: "1.36.8+k3s1", checked: ago(90) },
+      { kind: "container", name: "web", title: "Container web", version: "docker.io/library/nginx:1.29", newer: "docker.io/library/nginx:1.30", checked: ago(90) },
+    ],
     checked: ago(90),
     nextCheck: ago(-10 * 60),
     nextInstall: ago(-3 * day),
@@ -260,6 +290,10 @@ export const status = {
     },
   ],
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
+  "/status/visitors": () => [
+    { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
+    { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },
+  ],
   "/status/sdwan": () => ({
     lines: [
       { name: "fiber", interface: "pppoe0", measure: { state: "up", since: ago(3 * day), latencyMs: 6.2, jitterMs: 0.4, lossPercent: 0 } },
@@ -290,6 +324,7 @@ export const status = {
     { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
+    { name: "ai-gateway", description: "One address for AI services, with limits for each person and device", state: "running", version: "0.1.0" },
   ],
   "/status/time/devices": [
     { path: "/dev/ttyACM0", kind: "gps", label: "u-blox GNSS receiver" },

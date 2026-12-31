@@ -10,6 +10,8 @@ import { Section } from "./system";
 
 type System = components["schemas"]["InstalledSystem"];
 type File = components["schemas"]["UpdateFile"];
+type Part = components["schemas"]["UpdatePart"];
+type Source = "uploaded" | "online" | "held" | "base-os" | "module";
 
 const states: Record<System["state"], { label: string; tone: "good" | "warn" | "bad" | "plain" }> = {
   running: { label: "running", tone: "good" },
@@ -26,8 +28,8 @@ const channels = [
 ];
 
 const automatic = [
-  { value: "install", label: "Install it, and I restart" },
-  { value: "restart", label: "Install it and restart" },
+  { value: "install", label: "Install it. If it needs a restart, I do that" },
+  { value: "restart", label: "Install it, and restart if it needs that" },
 ];
 
 const days = choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday");
@@ -36,7 +38,13 @@ const other = (partition: string) => (partition === "a" ? "b" : "a");
 
 const looks = (i: Item) => i.disabled !== true;
 
-const steps = { downloading: "Downloading", installing: "Installing next to the running version", restarting: "Restarting" };
+const steps = {
+  downloading: "Downloading",
+  "backing-up": "Copying the running version to the other partition, to have a way back",
+  installing: "Installing",
+  checking: "The new version runs. Checking that everything still works",
+  restarting: "Restarting",
+};
 
 /** Sends a large file and tells how far it is, which fetch cannot do. */
 function send(file: Blob, progress: (percent: number) => void) {
@@ -68,9 +76,71 @@ function Offer({ file, from, busy, children }: { file: File; from: string; busy:
           {from}, made {when(file.built)}, {bytes(file.size)}
         </p>
         {file.security && <Tag tone="warn">Has security fixes</Tag>}
+        {file.restart && <p className="text-sm text-soft">Needs a restart: {file.restart}</p>}
         {file.notes && <p className="text-sm whitespace-pre-line">{file.notes}</p>}
         {!busy && <div className="flex flex-wrap gap-2">{children}</div>}
       </div>
+    </Panel>
+  );
+}
+
+/** What an image is called without its digest, which nobody reads. */
+const short = (part: Part, text: string) => (part.kind === "container" ? text.split("@")[0] : text);
+
+/** The firewall, the base OS, modules and containers, each with its own update. */
+function Parts({ parts, busy, may, onInstall }: { parts: Part[]; busy: boolean; may: (part: Part) => boolean; onInstall: (part: Part) => void }) {
+  return (
+    <Panel title="What is installed">
+      <Table head={["Part", "Installed", "Newer", ""]} empty="Loading…">
+        {parts.map((p) => (
+          <tr key={`${p.kind}/${p.name}`}>
+            <Cell className="min-w-52">
+              <span className="font-medium">{p.title}</span>
+              {p.error ? <p className="mt-1 text-xs text-bad">Looking for something newer did not work: {p.error}</p> : p.checked && <p className="mt-1 text-xs text-soft">Last looked {when(p.checked)}</p>}
+            </Cell>
+            <Cell className="font-mono text-xs break-all">{short(p, p.version)}</Cell>
+            <Cell className="min-w-56">
+              {p.newer ? (
+                <div className="space-y-1.5">
+                  <p className="font-mono text-xs break-all">
+                    {p.kind === "container" && short(p, p.newer) === short(p, p.version) ? "Same version, newer image" : short(p, p.newer)}
+                    {p.size ? `, ${bytes(p.size)}` : ""}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {p.security && <Tag tone="warn">Security fixes</Tag>}
+                    <Tag>{p.restart ? "needs a restart" : { firewall: "usually no restart", "base-os": "needs a restart", module: "no restart", container: "restarts this container" }[p.kind]}</Tag>
+                  </div>
+                  {p.notes && <p className="text-xs whitespace-pre-line text-soft">{p.notes}</p>}
+                  {p.packages && (
+                    <details className="text-xs text-soft">
+                      <summary className="cursor-pointer">Show the packages</summary>
+                      <ul className="mt-1 max-h-60 space-y-0.5 overflow-auto font-mono">
+                        {p.packages.map((x) => (
+                          <li key={x.name}>
+                            {x.name} {x.from ? `${x.from} → ` : ""}
+                            {x.to}
+                            {x.security && " (security)"}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              ) : p.ready ? null : (
+                <span className="text-soft">{p.checked && !p.error ? "Up to date" : "—"}</span>
+              )}
+              {p.ready && <p className="mt-1.5 text-xs">{p.ready} installed on the other partition, waiting for a restart</p>}
+            </Cell>
+            <Cell className="text-right">
+              {p.newer && (
+                <Button look={p.kind === "container" ? "plain" : "main"} disabled={busy || !may(p)} aria-label={`Update ${p.title}`} onClick={() => onInstall(p)}>
+                  {p.kind === "container" ? "Add to draft" : p.restart ? "Install" : "Update"}
+                </Button>
+              )}
+            </Cell>
+          </tr>
+        ))}
+      </Table>
     </Panel>
   );
 }
@@ -80,7 +150,9 @@ export function Updates() {
   const draft = useDraft();
   const live = useQuery({ queryKey: ["updates"], queryFn: () => take(client.GET("/status/updates")), refetchInterval: 2000, enabled: scope.kind !== "shared" });
   const check = useAction(() => take(client.POST("/updates/check")));
-  const install = useAction((source: "uploaded" | "online" | "held") => take(client.POST("/updates/install", { body: { source } })));
+  const install = useAction(({ source, name }: { source: Source; name?: string }) => take(client.POST("/updates/install", { body: { source, name } })));
+  const container = useAction((name: string) => take(client.POST("/containers/{name}/update", { params: { path: { name } } })));
+  const rest = useAction(() => take(client.POST("/updates/install", { body: { source: "uploaded", complete: true } })));
   const start = useAction((system: string) => take(client.POST("/updates/start", { body: { system } })));
   const [percent, setPercent] = useState(0);
   const upload = useAction((f: Blob) => send(f, setPercent));
@@ -94,11 +166,11 @@ export function Updates() {
         key: "updates",
         title: "Channel and times",
         fields: [
-          { key: "channel", label: "Channel", type: "choice", none: "Every release", options: () => channels, help: "Which versions this firewall gets" },
+          { key: "channel", label: "Channel", type: "choice", none: "Every release", options: () => channels, help: "Which versions of NG Firewall this firewall gets. The base OS and modules do not depend on it" },
           { key: "checkTime", label: "Look at", placeholder: "02:00", show: looks, help: "Local time of the firewall. Empty means once a day at no fixed time" },
           { key: "checkDays", label: "Look on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) },
           { key: "automatic", label: "When there is a new version", type: "choice", none: "Only tell me", options: () => automatic, show: looks, help: "A version that does not work is undone by itself, and not tried again" },
-          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic), help: "Local time of the firewall. A restart takes one or two minutes without any connection" },
+          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic), help: "Local time of the firewall. Most versions need no restart. One takes one or two minutes without any connection" },
           { key: "installDays", label: "Install on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) },
           { key: "url", label: "Web address of the versions", placeholder: "Releases of NG Firewall", help: "Only for a server of your own" },
           { key: "disabled", label: "Never look for new versions", type: "check" },
@@ -110,24 +182,24 @@ export function Updates() {
   if (scope.kind === "shared") {
     return (
       <>
-        <PageHead title="Updates" about="Where firewalls look for new versions of their software." />
+        <PageHead title="Updates" about="Where firewalls look for new versions of NG Firewall." />
         {settings}
       </>
     );
   }
   const s = live.data;
   const job = s?.job;
-  const busy = (job && !job.error) || upload.isPending || install.isPending || start.isPending;
+  const busy = (job && !job.error) || upload.isPending || install.isPending || rest.isPending || start.isPending;
   const running = s?.systems.find((x) => x.state === "running" || x.state === "trial");
-  const failed = check.error ?? install.error ?? start.error ?? upload.error;
+  const failed = check.error ?? container.error ?? install.error ?? rest.error ?? start.error ?? upload.error;
   const online = s?.online?.newer ? s.online : undefined;
   const held = s?.held?.newer ? s.held : undefined;
   const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
   return (
     <>
-      <PageHead title="Updates" about="A new version is installed next to the running one. If it does not work after the restart, the old one returns by itself.">
-        <Button disabled={!s?.supported || !operate || check.isPending} onClick={() => check.mutate()}>
-          <RefreshCw size={16} /> Look for updates
+      <PageHead title="Updates" about="The firewall, its base OS, its modules and your containers each have updates of their own. If the firewall does not work with an update, what was there before returns by itself.">
+        <Button disabled={!s?.supported || !operate || check.isPending || s.checking} onClick={() => check.mutate()}>
+          <RefreshCw size={16} /> {check.isPending || s?.checking ? "Looking…" : "Look for updates"}
         </Button>
         {/* A central server only passes on small requests. */}
         {scope.kind === "own" && (
@@ -150,14 +222,15 @@ export function Updates() {
         />
       </PageHead>
       <div className="space-y-5">
-        {live.error && job?.step !== "restarting" && <Notice tone="bad">{live.error.message}</Notice>}
+        {live.error && !(job && !job.error) && <Notice tone="bad">{live.error.message}</Notice>}
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         {s && !s.supported && <Notice tone="warn">This firewall was not installed from the NG Firewall image, so it cannot update itself. Update its Debian packages instead.</Notice>}
         {upload.isPending && <Notice tone="warn">{percent < 100 ? `Uploading, ${percent} %` : "Checking the update"}</Notice>}
         {job && !job.error && (
           <Notice tone="warn">
             {steps[job.step]}
-            {job.step !== "restarting" && `, ${job.percent} %. Traffic goes on meanwhile.`}
+            {(job.step === "downloading" || job.step === "installing") && `, ${job.percent} %`}
+            {job.step !== "restarting" && ". Traffic goes on meanwhile."}
             {job.step === "restarting" && ". This page works again in a few minutes."}
           </Notice>
         )}
@@ -169,41 +242,67 @@ export function Updates() {
         {running?.state === "trial" && <Notice tone="warn">Version {running.version} is on trial. It stays once everything that worked before works again.</Notice>}
         {s?.last?.undone && (
           <Notice tone="bad">
-            Version {s.last.version} did not work on {when(s.last.time)}, so version {s.last.from} is back. {s.last.reason}
+            {s.last.baseOs ? "The newer parts of Debian" : s.last.module ? `The update of ${s.parts.find((p) => p.name === s.last?.module)?.title ?? s.last.module}` : `Version ${s.last.version}`} did not work on {when(s.last.time)}, so{" "}
+            {s.last.baseOs ? "those from before are" : s.last.module ? "the version from before is" : `version ${s.last.from} is`} back. {s.last.reason}
           </Notice>
         )}
-        {s?.checkError && <Notice tone="warn">Looking for a new version did not work: {s.checkError}.</Notice>}
-        {s?.supported && s.checked && !s.checkError && !online && !uploaded && <Notice tone="good">There is no newer version{held && " in your channel"}. Last looked {when(s.checked)}.</Notice>}
-        {online && (
-          <Offer file={online} from="Found online" busy={!!busy}>
-            <Button look="main" disabled={!manage} onClick={() => install.mutate("online")}>
-              Download and install
-            </Button>
-          </Offer>
+        {container.isSuccess && <Notice tone="good">The newer image is in the draft. The container starts from it when you commit. An earlier configuration brings the earlier image back.</Notice>}
+        {s?.supported && s.parts.length > 0 && s.parts.every((p) => p.checked && !p.error && !p.newer && !p.ready) && !uploaded && <Notice tone="good">Everything is up to date{held && " in your channel"}.</Notice>}
+        {s?.last?.module && !s.last.undone && !busy && (
+          <Notice tone="good">
+            {s.parts.find((p) => p.name === s.last?.module)?.title ?? s.last.module} was updated on {when(s.last.time)}, without a restart.
+          </Notice>
+        )}
+        {s?.last && !s.last.undone && s.last.live && !s.last.module && !busy && <Notice tone="good">Version {s.last.version} replaced version {s.last.from} on {when(s.last.time)}, without a restart.</Notice>}
+        {s?.supported && (
+          <Parts
+            parts={s.parts}
+            busy={!!busy || container.isPending}
+            may={(p) => (p.kind === "container" ? operate : manage)}
+            onInstall={(p) => {
+              if (p.kind === "container") container.mutate(p.name);
+              else install.mutate({ source: p.kind === "firewall" ? "online" : p.kind, name: p.kind === "module" ? p.name : undefined });
+            }}
+          />
         )}
         {held && (
           <Offer file={held} from="Found online, but your channel leaves it out" busy={!!busy}>
-            <Button disabled={!manage} onClick={() => install.mutate("held")}>
+            <Button disabled={!manage} onClick={() => install.mutate({ source: "held" })}>
               Install it anyway
             </Button>
           </Offer>
         )}
         {uploaded && (
           <Offer file={uploaded} from="Uploaded" busy={!!busy}>
-            <Button look={online ? "plain" : "main"} disabled={!manage} onClick={() => install.mutate("uploaded")}>
+            <Button look={online ? "plain" : "main"} disabled={!manage} onClick={() => install.mutate({ source: "uploaded" })}>
               Install
             </Button>
           </Offer>
         )}
         {(s?.nextCheck || s?.nextInstall) && (
           <p className="text-sm text-soft">
-            {[s.nextCheck && `Looks for a new version ${when(s.nextCheck)}.`, s.nextInstall && `Installs one by itself ${when(s.nextInstall)}.`].filter(Boolean).join(" ")}
+            {[s.nextCheck && `Looks for updates ${when(s.nextCheck)}.`, s.nextInstall && `Installs them by itself ${when(s.nextInstall)}.`].filter(Boolean).join(" ")}
           </p>
+        )}
+        {s?.waiting && (
+          <Panel title="Waiting for a restart">
+            <div className="space-y-4 p-5">
+              <p className="text-sm text-soft">
+                Newer parts of Debian{s.waiting.packages.some((p) => p.startsWith("linux-image")) && ", with a new kernel,"} have been there since {when(s.waiting.since)}. They need a restart of one or two minutes, at a time you choose. Install them first, which does not interrupt anything.
+              </p>
+              <p className="font-mono text-xs break-words">{s.waiting.packages.join(", ")}</p>
+              {!busy && !s.systems.some((x) => x.state === "ready") && (
+                <Button disabled={!manage} onClick={() => rest.mutate()}>
+                  Install them
+                </Button>
+              )}
+            </div>
+          </Panel>
         )}
         {s?.supported && (
           <Panel title="Versions on this firewall">
             <p className="px-5 py-4 text-sm text-soft">
-              The firewall has two partitions and runs from one of them{running && `, now ${running.name.toUpperCase()}`}. An update always goes to the other one, {running && `now ${other(running.name).toUpperCase()}, `}so there is a version to go back to.
+              The firewall has two partitions and runs from one of them{running && `, now ${running.name.toUpperCase()}`}. An update that needs no restart changes that one. The other{running && `, now ${other(running.name).toUpperCase()},`} is the backup with an earlier version. It gets the updates that need a restart, and otherwise a copy of the running version after five updates or a week.
             </p>
             <Table head={["Partition", "Version", "State", "Installed", ""]} empty="Loading…">
               {["a", "b"].map((name) => ({ name, x: s.systems.find((x) => x.name === name) })).map(({ name, x }) => !x ? (
@@ -222,6 +321,7 @@ export function Updates() {
                   <Cell className="font-mono text-xs">{x.version}</Cell>
                   <Cell>
                     <Tag tone={states[x.state].tone}>{states[x.state].label}</Tag>
+                    {x.reason && x.state === "ready" && <p className="mt-1 text-xs text-soft">Needs a restart: {x.reason}</p>}
                   </Cell>
                   <Cell>{when(x.installed)}</Cell>
                   <Cell className="text-right">

@@ -35,7 +35,7 @@ func Made(name string) bool { return strings.ContainsAny(name, "/.") }
 
 // HasParts reports whether p does more than to decide.
 func HasParts(p api.Policy) bool {
-	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || Str(p.Bandwidth) != "" || p.Action == api.PolicyActionContinue
+	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || Str(p.Bandwidth) != "" || p.Action == api.PolicyActionContinue
 }
 
 func unified(c Config) bool {
@@ -44,7 +44,7 @@ func unified(c Config) bool {
 			return s.Sender != nil || s.WayOut != nil || s.Ips != nil || s.Bandwidth != nil
 		}) ||
 		slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
-			return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.Ips != nil && *p.Ips == api.IpsModeOff || p.Action == api.PolicyActionContinue && !onList(p)
+			return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || p.Ips != nil && *p.Ips == api.IpsModeOff || p.Action == api.PolicyActionContinue && !onList(p)
 		})
 }
 
@@ -114,7 +114,7 @@ type lowering struct {
 
 func (l *lowering) policy(i int, p api.Policy) {
 	plain := p
-	plain.SendTo, plain.Sender, plain.WayOut, plain.WebFirewall = nil, nil, nil, nil
+	plain.SendTo, plain.Sender, plain.WayOut, plain.WebFirewall, plain.SignIn = nil, nil, nil, nil, nil
 	std := l.standardIps(p)
 	if p.Ips != nil && *p.Ips == api.IpsModeOff {
 		plain.Ips = nil
@@ -450,6 +450,9 @@ func (l *lowering) publish(i int, p api.Policy) {
 		if pool.Balance != nil {
 			x.Balance = ptr(api.PublishedServiceBalance(*pool.Balance))
 		}
+	}
+	if i := p.SignIn; i != nil && Bool(i.Enabled) {
+		x.SignIn, x.Users = i, p.Users
 	}
 	if w := p.WebFirewall; w != nil {
 		x.Protection = &api.WebFirewallProtection{Mode: w.Mode}

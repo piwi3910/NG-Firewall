@@ -47,10 +47,15 @@ line in the style of Cisco and Juniper both use one API.
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
     [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [guests](guest-wifi.md)
 
+- **AI services under control**
+
+    One address for Claude, OpenAI, Gemini or your own server, with models and budgets per person. The keys
+    stay on the firewall. [AI gateway](ai-gateway.md)
+
 - **Publishing services**
 
     Reverse proxy, load balancer, automatic certificates and a web application firewall.
-    [Published services](published-services.md), [web firewall](web-firewall.md)
+    [Published services](published-services.md), [web firewall](web-firewall.md), [sign-in before servers](visitor-sign-in.md)
 
 - **More than one firewall**
 

@@ -166,6 +166,108 @@ func (e AddressUseKind) Valid() bool {
 	}
 }
 
+// Defines values for AiBudgetPeriod.
+const (
+	AiBudgetPeriodDay   AiBudgetPeriod = "day"
+	AiBudgetPeriodMonth AiBudgetPeriod = "month"
+	AiBudgetPeriodWeek  AiBudgetPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the AiBudgetPeriod enum.
+func (e AiBudgetPeriod) Valid() bool {
+	switch e {
+	case AiBudgetPeriodDay:
+		return true
+	case AiBudgetPeriodMonth:
+		return true
+	case AiBudgetPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiGatewayOnFailure.
+const (
+	AiGatewayOnFailureAllow AiGatewayOnFailure = "allow"
+	AiGatewayOnFailureDeny  AiGatewayOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AiGatewayOnFailure enum.
+func (e AiGatewayOnFailure) Valid() bool {
+	switch e {
+	case AiGatewayOnFailureAllow:
+		return true
+	case AiGatewayOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiProfileMask.
+const (
+	AiProfileMaskAccounts AiProfileMask = "accounts"
+	AiProfileMaskCards    AiProfileMask = "cards"
+	AiProfileMaskEmails   AiProfileMask = "emails"
+	AiProfileMaskKeys     AiProfileMask = "keys"
+)
+
+// Valid indicates whether the value is a known member of the AiProfileMask enum.
+func (e AiProfileMask) Valid() bool {
+	switch e {
+	case AiProfileMaskAccounts:
+		return true
+	case AiProfileMaskCards:
+		return true
+	case AiProfileMaskEmails:
+		return true
+	case AiProfileMaskKeys:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiProviderType.
+const (
+	AiProviderTypeAnthropic  AiProviderType = "anthropic"
+	AiProviderTypeDeepseek   AiProviderType = "deepseek"
+	AiProviderTypeGemini     AiProviderType = "gemini"
+	AiProviderTypeGroq       AiProviderType = "groq"
+	AiProviderTypeMistral    AiProviderType = "mistral"
+	AiProviderTypeOpenai     AiProviderType = "openai"
+	AiProviderTypeOpenrouter AiProviderType = "openrouter"
+	AiProviderTypeOther      AiProviderType = "other"
+	AiProviderTypeXai        AiProviderType = "xai"
+)
+
+// Valid indicates whether the value is a known member of the AiProviderType enum.
+func (e AiProviderType) Valid() bool {
+	switch e {
+	case AiProviderTypeAnthropic:
+		return true
+	case AiProviderTypeDeepseek:
+		return true
+	case AiProviderTypeGemini:
+		return true
+	case AiProviderTypeGroq:
+		return true
+	case AiProviderTypeMistral:
+		return true
+	case AiProviderTypeOpenai:
+		return true
+	case AiProviderTypeOpenrouter:
+		return true
+	case AiProviderTypeOther:
+		return true
+	case AiProviderTypeXai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertEventImportance.
 const (
 	AlertEventImportanceHigh   AlertEventImportance = "high"
@@ -688,6 +790,114 @@ func (e ChangeKind) Valid() bool {
 	case ChangeKindMoved:
 		return true
 	case ChangeKindRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControllerType.
+const (
+	ControllerTypeAruba    ControllerType = "aruba"
+	ControllerTypeMeraki   ControllerType = "meraki"
+	ControllerTypeMikrotik ControllerType = "mikrotik"
+	ControllerTypeNebula   ControllerType = "nebula"
+	ControllerTypeOmada    ControllerType = "omada"
+	ControllerTypeOpenwrt  ControllerType = "openwrt"
+	ControllerTypeRuckus   ControllerType = "ruckus"
+	ControllerTypeSnmp     ControllerType = "snmp"
+	ControllerTypeSonic    ControllerType = "sonic"
+	ControllerTypeUnifi    ControllerType = "unifi"
+)
+
+// Valid indicates whether the value is a known member of the ControllerType enum.
+func (e ControllerType) Valid() bool {
+	switch e {
+	case ControllerTypeAruba:
+		return true
+	case ControllerTypeMeraki:
+		return true
+	case ControllerTypeMikrotik:
+		return true
+	case ControllerTypeNebula:
+		return true
+	case ControllerTypeOmada:
+		return true
+	case ControllerTypeOpenwrt:
+		return true
+	case ControllerTypeRuckus:
+		return true
+	case ControllerTypeSnmp:
+		return true
+	case ControllerTypeSonic:
+		return true
+	case ControllerTypeUnifi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControllerEquipmentKind.
+const (
+	ControllerEquipmentKindAccessPoint ControllerEquipmentKind = "access-point"
+	ControllerEquipmentKindGateway     ControllerEquipmentKind = "gateway"
+	ControllerEquipmentKindOther       ControllerEquipmentKind = "other"
+	ControllerEquipmentKindSwitch      ControllerEquipmentKind = "switch"
+)
+
+// Valid indicates whether the value is a known member of the ControllerEquipmentKind enum.
+func (e ControllerEquipmentKind) Valid() bool {
+	switch e {
+	case ControllerEquipmentKindAccessPoint:
+		return true
+	case ControllerEquipmentKindGateway:
+		return true
+	case ControllerEquipmentKindOther:
+		return true
+	case ControllerEquipmentKindSwitch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControllerFindingSide.
+const (
+	ControllerFindingSideController ControllerFindingSide = "controller"
+	ControllerFindingSideFirewall   ControllerFindingSide = "firewall"
+)
+
+// Valid indicates whether the value is a known member of the ControllerFindingSide enum.
+func (e ControllerFindingSide) Valid() bool {
+	switch e {
+	case ControllerFindingSideController:
+		return true
+	case ControllerFindingSideFirewall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ControllerStatusState.
+const (
+	ControllerStatusStateConnected ControllerStatusState = "connected"
+	ControllerStatusStateFault     ControllerStatusState = "fault"
+	ControllerStatusStateOff       ControllerStatusState = "off"
+	ControllerStatusStateStarting  ControllerStatusState = "starting"
+)
+
+// Valid indicates whether the value is a known member of the ControllerStatusState enum.
+func (e ControllerStatusState) Valid() bool {
+	switch e {
+	case ControllerStatusStateConnected:
+		return true
+	case ControllerStatusStateFault:
+		return true
+	case ControllerStatusStateOff:
+		return true
+	case ControllerStatusStateStarting:
 		return true
 	default:
 		return false
@@ -3043,6 +3253,24 @@ func (e PolicyAction) Valid() bool {
 	}
 }
 
+// Defines values for PolicyAi.
+const (
+	PolicyAiGateway     PolicyAi = "gateway"
+	PolicyAiGatewayOnly PolicyAi = "gateway-only"
+)
+
+// Valid indicates whether the value is a known member of the PolicyAi enum.
+func (e PolicyAi) Valid() bool {
+	switch e {
+	case PolicyAiGateway:
+		return true
+	case PolicyAiGatewayOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyRoutePrefer.
 const (
 	PolicyRoutePreferJitter  PolicyRoutePrefer = "jitter"
@@ -4264,8 +4492,34 @@ func (e TrafficRuleAction) Valid() bool {
 	}
 }
 
+// Defines values for UpdatePartKind.
+const (
+	UpdatePartKindBaseOs    UpdatePartKind = "base-os"
+	UpdatePartKindContainer UpdatePartKind = "container"
+	UpdatePartKindFirewall  UpdatePartKind = "firewall"
+	UpdatePartKindModule    UpdatePartKind = "module"
+)
+
+// Valid indicates whether the value is a known member of the UpdatePartKind enum.
+func (e UpdatePartKind) Valid() bool {
+	switch e {
+	case UpdatePartKindBaseOs:
+		return true
+	case UpdatePartKindContainer:
+		return true
+	case UpdatePartKindFirewall:
+		return true
+	case UpdatePartKindModule:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpdateStatusJobStep.
 const (
+	UpdateStatusJobStepBackingUp   UpdateStatusJobStep = "backing-up"
+	UpdateStatusJobStepChecking    UpdateStatusJobStep = "checking"
 	UpdateStatusJobStepDownloading UpdateStatusJobStep = "downloading"
 	UpdateStatusJobStepInstalling  UpdateStatusJobStep = "installing"
 	UpdateStatusJobStepRestarting  UpdateStatusJobStep = "restarting"
@@ -4274,6 +4528,10 @@ const (
 // Valid indicates whether the value is a known member of the UpdateStatusJobStep enum.
 func (e UpdateStatusJobStep) Valid() bool {
 	switch e {
+	case UpdateStatusJobStepBackingUp:
+		return true
+	case UpdateStatusJobStepChecking:
+		return true
 	case UpdateStatusJobStepDownloading:
 		return true
 	case UpdateStatusJobStepInstalling:
@@ -4629,7 +4887,9 @@ func (e CapturePacketsParamsProtocol) Valid() bool {
 
 // Defines values for InstallUpdateJSONBodySource.
 const (
+	InstallUpdateJSONBodySourceBaseOs   InstallUpdateJSONBodySource = "base-os"
 	InstallUpdateJSONBodySourceHeld     InstallUpdateJSONBodySource = "held"
+	InstallUpdateJSONBodySourceModule   InstallUpdateJSONBodySource = "module"
 	InstallUpdateJSONBodySourceOnline   InstallUpdateJSONBodySource = "online"
 	InstallUpdateJSONBodySourceUploaded InstallUpdateJSONBodySource = "uploaded"
 )
@@ -4637,7 +4897,11 @@ const (
 // Valid indicates whether the value is a known member of the InstallUpdateJSONBodySource enum.
 func (e InstallUpdateJSONBodySource) Valid() bool {
 	switch e {
+	case InstallUpdateJSONBodySourceBaseOs:
+		return true
 	case InstallUpdateJSONBodySourceHeld:
+		return true
+	case InstallUpdateJSONBodySourceModule:
 		return true
 	case InstallUpdateJSONBodySourceOnline:
 		return true
@@ -4847,6 +5111,139 @@ type AddressUse struct {
 
 // AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
 type AddressUseKind string
+
+// AiBudget Most that everybody in this profile may use together. Requests are refused after that until the next period
+type AiBudget struct {
+	// Dollars Most US dollars. Only models with a known price count
+	Dollars *int `json:"dollars,omitempty"`
+
+	// Period How often it starts again. Empty means each month
+	Period *AiBudgetPeriod `json:"period,omitempty"`
+
+	// Tokens Most tokens, of questions and answers together
+	Tokens *int64 `json:"tokens,omitempty"`
+}
+
+// AiBudgetPeriod How often it starts again. Empty means each month
+type AiBudgetPeriod string
+
+// AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
+// own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+type AiGateway struct {
+	// Enabled Run the gateway
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones that may use the gateway. No policy is needed
+	From *[]string `json:"from,omitempty"`
+
+	// Models Models that programs can ask for
+	Models *[]AiModel `json:"models,omitempty"`
+
+	// OnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+	OnFailure *AiGatewayOnFailure `json:"onFailure,omitempty"`
+
+	// Port Port of the gateway. Empty means 4000
+	Port *int `json:"port,omitempty"`
+
+	// Profiles Who may use which models, and how much. The first match decides; no match is refused
+	Profiles *[]AiProfile `json:"profiles,omitempty"`
+
+	// Providers Services that answer, with your key for each
+	Providers *[]AiProvider `json:"providers,omitempty"`
+}
+
+// AiGatewayOnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+type AiGatewayOnFailure string
+
+// AiGatewayStatus defines model for AiGatewayStatus.
+type AiGatewayStatus struct {
+	// Enabled Whether the running configuration has the gateway
+	Enabled bool `json:"enabled"`
+
+	// Error What is wrong
+	Error *string `json:"error,omitempty"`
+
+	// Screens Whether the usage screens answer
+	Screens bool `json:"screens"`
+
+	// Settled Whether the gateway uses the settings of the running configuration
+	Settled *bool `json:"settled,omitempty"`
+
+	// Working Whether programs get answers through it now
+	Working bool `json:"working"`
+}
+
+// AiModel defines model for AiModel.
+type AiModel struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Name that programs ask for, such as claude-sonnet-5-6 or fast
+	Name string `json:"name"`
+
+	// Targets Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails
+	Targets *[]string `json:"targets,omitempty"`
+}
+
+// AiProfile defines model for AiProfile.
+type AiProfile struct {
+	// Budget Most that everybody in this profile may use together. Requests are refused after that until the next period
+	Budget *AiBudget `json:"budget,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this profile
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Mask Personal data to replace in requests before a service gets them. Keys are API keys and private keys
+	Mask *[]AiProfileMask `json:"mask,omitempty"`
+
+	// Models Models they may use. Empty means all
+	Models *[]string `json:"models,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// ReplaceKey Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key
+	ReplaceKey *bool `json:"replaceKey,omitempty"`
+
+	// RequestsPerMinute Most requests in a minute, for all of them together
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
+
+	// Sources Address objects. Empty means any device
+	Sources *[]string `json:"sources,omitempty"`
+
+	// TokensPerMinute Most tokens in a minute, for all of them together
+	TokensPerMinute *int `json:"tokensPerMinute,omitempty"`
+
+	// Users Users and groups. Empty means anybody
+	Users *[]string `json:"users,omitempty"`
+}
+
+// AiProfileMask defines model for AiProfile.Mask.
+type AiProfileMask string
+
+// AiProvider defines model for AiProvider.
+type AiProvider struct {
+	// Address Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other
+	Address *string `json:"address,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Key API key of your account there. It never leaves the firewall except to this service
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Type The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+	Type AiProviderType `json:"type"`
+}
+
+// AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+type AiProviderType string
 
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
@@ -5817,6 +6214,31 @@ type CommitRequest struct {
 	Revision int `json:"revision"`
 }
 
+// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+// sign in with these. A service without an entry here stays as it is
+type CompanyAccounts struct {
+	// Chatgpt IDs of your ChatGPT Enterprise workspaces
+	Chatgpt *[]string `json:"chatgpt,omitempty"`
+
+	// Claude IDs of your Claude organizations, for the website, the apps and the API
+	Claude *[]string `json:"claude,omitempty"`
+
+	// Google Domains of your Google Workspace, such as example.com
+	Google *[]string `json:"google,omitempty"`
+
+	// Microsoft Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too
+	Microsoft *[]string `json:"microsoft,omitempty"`
+
+	// MicrosoftDirectory Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there
+	MicrosoftDirectory *string `json:"microsoftDirectory,omitempty"`
+
+	// Openai IDs of your organizations for the OpenAI API, such as org-abc123
+	Openai *[]string `json:"openai,omitempty"`
+
+	// Slack IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks
+	Slack *[]string `json:"slack,omitempty"`
+}
+
 // Config defines model for Config.
 type Config struct {
 	// Acme Account at the authority that issues certificates
@@ -5827,6 +6249,10 @@ type Config struct {
 
 	// Addresses Named hosts and networks
 	Addresses []Address `json:"addresses"`
+
+	// AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
+	// own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+	AiGateway *AiGateway `json:"aiGateway,omitempty"`
 
 	// Alerts Where to send a message when something needs attention
 	Alerts *[]AlertTarget `json:"alerts,omitempty"`
@@ -5870,8 +6296,15 @@ type Config struct {
 	// interfaces is on one of them at a time
 	Cluster *Cluster `json:"cluster,omitempty"`
 
+	// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+	// sign in with these. A service without an entry here stays as it is
+	CompanyAccounts *CompanyAccounts `json:"companyAccounts,omitempty"`
+
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
 	Containers *[]Container `json:"containers,omitempty"`
+
+	// Controllers Controllers of switches and access points, and switches, that this firewall works with
+	Controllers *[]Controller `json:"controllers,omitempty"`
 
 	// Decoy Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
 	// looks for something to attack, which raises an alert. Also called a honeypot
@@ -6223,6 +6656,180 @@ type ContainerStatus struct {
 	Web *string `json:"web,omitempty"`
 }
 
+// Controller defines model for Controller.
+type Controller struct {
+	// Address Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud
+	Address string `json:"address"`
+
+	// Certificate Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address
+	Certificate *string `json:"certificate,omitempty"`
+
+	// ClientId Client ID for Aruba and RUCKUS, or of an Omada application in client mode. Empty with an API key
+	ClientId *string `json:"clientId,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Key API key of UniFi, Omada, Meraki or Nebula, the client secret for Omada, Aruba or RUCKUS, or the community of SNMP version 2c, which anybody on the way can read
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Password Password of that account. Reads return ******** and sending that back keeps the stored password
+	Password *string `json:"password,omitempty"`
+
+	// Site Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID
+	Site *string `json:"site,omitempty"`
+
+	// Skip Differences that you want to keep. A scan still lists them, but does not choose them
+	Skip *[]string `json:"skip,omitempty"`
+
+	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+	Type ControllerType `json:"type"`
+
+	// Username Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES
+	Username *string `json:"username,omitempty"`
+}
+
+// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+type ControllerType string
+
+// ControllerChanges defines model for ControllerChanges.
+type ControllerChanges struct {
+	// Changes Findings of the scan to change
+	Changes []string `json:"changes"`
+}
+
+// ControllerEquipment defines model for ControllerEquipment.
+type ControllerEquipment struct {
+	// Above Hardware address of the equipment it is connected to
+	Above *string `json:"above,omitempty"`
+
+	// AbovePort Port there
+	AbovePort *string                 `json:"abovePort,omitempty"`
+	Address   *string                 `json:"address,omitempty"`
+	Kind      ControllerEquipmentKind `json:"kind"`
+	Mac       string                  `json:"mac"`
+	Model     *string                 `json:"model,omitempty"`
+	Name      string                  `json:"name"`
+	Ports     []ControllerPort        `json:"ports"`
+	Up        bool                    `json:"up"`
+	Version   *string                 `json:"version,omitempty"`
+}
+
+// ControllerEquipmentKind defines model for ControllerEquipment.Kind.
+type ControllerEquipmentKind string
+
+// ControllerFinding defines model for ControllerFinding.
+type ControllerFinding struct {
+	// Advised Safe to change, and not one you skipped
+	Advised bool `json:"advised"`
+
+	// Change The firewall can change it. If not
+	Change bool   `json:"change"`
+	Id     string `json:"id"`
+
+	// Now The setting now
+	Now string `json:"now"`
+
+	// Risk What to watch out for
+	Risk *string `json:"risk,omitempty"`
+
+	// Side Where the setting is. A change on the firewall goes into the draft
+	Side  ControllerFindingSide `json:"side"`
+	Title string                `json:"title"`
+
+	// Wanted The setting that fits this firewall
+	Wanted string `json:"wanted"`
+	Why    string `json:"why"`
+}
+
+// ControllerFindingSide Where the setting is. A change on the firewall goes into the draft
+type ControllerFindingSide string
+
+// ControllerNetwork defines model for ControllerNetwork.
+type ControllerNetwork struct {
+	Name string `json:"name"`
+
+	// Vlan Zero is the network without a number
+	Vlan int `json:"vlan"`
+}
+
+// ControllerPort defines model for ControllerPort.
+type ControllerPort struct {
+	Id   string  `json:"id"`
+	Name *string `json:"name,omitempty"`
+	Up   bool    `json:"up"`
+
+	// Uplink Leads to other equipment or this firewall, so it cannot be changed here
+	Uplink *bool `json:"uplink,omitempty"`
+
+	// Vlan Network of devices that do not use VLAN numbers. Zero is the network without a number
+	Vlan *int `json:"vlan,omitempty"`
+}
+
+// ControllerResult defines model for ControllerResult.
+type ControllerResult struct {
+	Done  bool    `json:"done"`
+	Error *string `json:"error,omitempty"`
+	Id    string  `json:"id"`
+	Title string  `json:"title"`
+}
+
+// ControllerScan defines model for ControllerScan.
+type ControllerScan struct {
+	// Certificate Fingerprint of the certificate that the controller shows
+	Certificate *string             `json:"certificate,omitempty"`
+	Devices     *int                `json:"devices,omitempty"`
+	Equipment   *int                `json:"equipment,omitempty"`
+	Findings    []ControllerFinding `json:"findings"`
+	Product     *string             `json:"product,omitempty"`
+
+	// Trusted The certificate is the expected one. If not, nothing else is known yet
+	Trusted bool    `json:"trusted"`
+	Version *string `json:"version,omitempty"`
+}
+
+// ControllerStatus defines model for ControllerStatus.
+type ControllerStatus struct {
+	// Devices Connected devices it knows
+	Devices   int                   `json:"devices"`
+	Equipment []ControllerEquipment `json:"equipment"`
+
+	// Error Why it does not work
+	Error    *string             `json:"error,omitempty"`
+	Name     string              `json:"name"`
+	Networks []ControllerNetwork `json:"networks"`
+	Product  *string             `json:"product,omitempty"`
+
+	// ReadOnly This firewall only reads from it and changes nothing there
+	ReadOnly bool `json:"readOnly"`
+
+	// Seen Last answer
+	Seen    *time.Time            `json:"seen,omitempty"`
+	State   ControllerStatusState `json:"state"`
+	Type    string                `json:"type"`
+	Version *string               `json:"version,omitempty"`
+	Wifi    []ControllerWifi      `json:"wifi"`
+}
+
+// ControllerStatusState defines model for ControllerStatus.State.
+type ControllerStatusState string
+
+// ControllerWifi defines model for ControllerWifi.
+type ControllerWifi struct {
+	Enabled bool   `json:"enabled"`
+	Id      string `json:"id"`
+	Name    string `json:"name"`
+
+	// Vlan Zero is the network without a number
+	Vlan int `json:"vlan"`
+}
+
 // Conversation defines model for Conversation.
 type Conversation struct {
 	Entries []ConversationEntry `json:"entries"`
@@ -6518,6 +7125,19 @@ type DeviceLimit struct {
 	Zones *[]string `json:"zones,omitempty"`
 }
 
+// DeviceLink Where a device is connected, as a linked controller or switch tells
+type DeviceLink struct {
+	Controller string `json:"controller"`
+
+	// Equipment Name of the switch or access point
+	Equipment    *string `json:"equipment,omitempty"`
+	EquipmentMac *string `json:"equipmentMac,omitempty"`
+	Port         *string `json:"port,omitempty"`
+
+	// Wifi Name of the Wi-Fi network
+	Wifi *string `json:"wifi,omitempty"`
+}
+
 // DeviceStatus defines model for DeviceStatus.
 type DeviceStatus struct {
 	Addresses []string `json:"addresses"`
@@ -6542,7 +7162,10 @@ type DeviceStatus struct {
 	// Kind What sort of device it is
 	Kind     *DeviceKind `json:"kind,omitempty"`
 	LastSeen *time.Time  `json:"lastSeen,omitempty"`
-	Mac      *string     `json:"mac,omitempty"`
+
+	// Link Where a device is connected, as a linked controller or switch tells
+	Link *DeviceLink `json:"link,omitempty"`
+	Mac  *string     `json:"mac,omitempty"`
 
 	// Maker Who made it or its network card
 	Maker *string `json:"maker,omitempty"`
@@ -7833,6 +8456,9 @@ type InstalledSystem struct {
 	// Name The partition it is on
 	Name string `json:"name"`
 
+	// Reason Why this version could not go into the running system and needs a restart
+	Reason *string `json:"reason,omitempty"`
+
 	// State Running now, running on trial, installed but not used yet, the one from before, or one that did not work
 	State   InstalledSystemState `json:"state"`
 	Version string               `json:"version"`
@@ -7854,6 +8480,9 @@ type Interface struct {
 
 	// Cloudflared Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
 	Cloudflared *CloudflaredSettings `json:"cloudflared,omitempty"`
+
+	// Controllers Controllers and switches on which to create this VLAN, once a commit is confirmed. Taking one out, or deleting the VLAN here, does not delete it there
+	Controllers *[]string `json:"controllers,omitempty"`
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
@@ -8904,11 +9533,17 @@ type Policy struct {
 	// AddSourceTo Dynamic address object that remembers the source of matching traffic, a few seconds later
 	AddSourceTo *string `json:"addSourceTo,omitempty"`
 
+	// Ai What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+	Ai *PolicyAi `json:"ai,omitempty"`
+
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
 
 	// Bandwidth Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them
 	Bandwidth *string `json:"bandwidth,omitempty"`
+
+	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
+	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
 	// Decrypt Earlier way to write tls open. Use tls instead
 	Decrypt *bool `json:"decrypt,omitempty"`
@@ -8958,6 +9593,9 @@ type Policy struct {
 	// SetTag Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that
 	SetTag *string `json:"setTag,omitempty"`
 
+	// SignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+	SignIn *VisitorSignIn `json:"signIn,omitempty"`
+
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
@@ -8986,6 +9624,9 @@ type Policy struct {
 
 // PolicyAction Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log
 type PolicyAction string
+
+// PolicyAi What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+type PolicyAi string
 
 // PolicyRoute defines model for PolicyRoute.
 type PolicyRoute struct {
@@ -9396,11 +10037,17 @@ type PublishedService struct {
 	// Servers Inside servers that share the work
 	Servers []PublishedServer `json:"servers"`
 
+	// SignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+	SignIn *VisitorSignIn `json:"signIn,omitempty"`
+
 	// Sources Address objects that may use it. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
 	// Sticky Keep a visitor on one server with a cookie, for https and http
 	Sticky *bool `json:"sticky,omitempty"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // PublishedServiceBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
@@ -9436,6 +10083,10 @@ type PublishedStatus struct {
 type Quarantine struct {
 	// Allow Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too
 	Allow *[]string `json:"allow,omitempty"`
+
+	// AtSwitch Block the device at your switches and access points too, so that it reaches nobody on its own
+	// network either. It then can't reach what allow names or the web interface of the firewall
+	AtSwitch *bool `json:"atSwitch,omitempty"`
 
 	// Enabled Put devices in quarantine
 	Enabled *bool `json:"enabled,omitempty"`
@@ -10333,6 +10984,9 @@ type SignIn struct {
 
 	// Url Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there
 	Url *string `json:"url,omitempty"`
+
+	// VisitorHost Name where visitors of published servers sign in, such as login.example.com. One sign-in there counts for all of them. The name needs a certificate of a policy with sign-in on port 443, and must lead to the same address. Empty means that visitors sign in at each name separately
+	VisitorHost *string `json:"visitorHost,omitempty"`
 }
 
 // SignInOption defines model for SignInOption.
@@ -10678,6 +11332,16 @@ type SubnetStatus struct {
 	// Uses What is known about its addresses, in their order. At most 1000
 	Uses []AddressUse `json:"uses"`
 	Vrf  *string      `json:"vrf,omitempty"`
+}
+
+// SwitchPortChange defines model for SwitchPortChange.
+type SwitchPortChange struct {
+	// Equipment Hardware address of the switch
+	Equipment string `json:"equipment"`
+	Port      string `json:"port"`
+
+	// Vlan Zero is the network without a number
+	Vlan int `json:"vlan"`
 }
 
 // System Settings of the firewall itself
@@ -11311,11 +11975,17 @@ type TwoFactorSetup struct {
 type UpdateFile struct {
 	Built time.Time `json:"built"`
 
+	// Module It is only for this module, such as ips
+	Module *string `json:"module,omitempty"`
+
 	// Newer It is newer than every version on this firewall
 	Newer bool `json:"newer"`
 
 	// Notes What is new
 	Notes *string `json:"notes,omitempty"`
+
+	// Restart Why its makers want a restart into it
+	Restart *string `json:"restart,omitempty"`
 
 	// Security It fixes security problems that the running version has
 	Security *bool `json:"security,omitempty"`
@@ -11325,6 +11995,60 @@ type UpdateFile struct {
 	Version string `json:"version"`
 }
 
+// UpdatePackage defines model for UpdatePackage.
+type UpdatePackage struct {
+	// From The version now. Missing for a package that others need from now on
+	From *string `json:"from,omitempty"`
+	Name string  `json:"name"`
+
+	// Security Debian published it as a security fix
+	Security *bool  `json:"security,omitempty"`
+	To       string `json:"to"`
+}
+
+// UpdatePart Something with updates of its own
+type UpdatePart struct {
+	// Checked When the firewall last looked
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// Error Why looking for something newer did not work
+	Error *string `json:"error,omitempty"`
+
+	// Kind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+	Kind UpdatePartKind `json:"kind"`
+
+	// Name Such as dns-filter, or the name of a container
+	Name string `json:"name"`
+
+	// Newer What can be installed, such as a version. Missing if there is nothing newer
+	Newer *string `json:"newer,omitempty"`
+
+	// Notes What is new
+	Notes *string `json:"notes,omitempty"`
+
+	// Packages The newer packages of Debian
+	Packages *[]UpdatePackage `json:"packages,omitempty"`
+
+	// Ready What is installed on the other partition and waits for a restart
+	Ready *string `json:"ready,omitempty"`
+
+	// Restart Why it needs a restart. Missing if traffic goes on
+	Restart *string `json:"restart,omitempty"`
+
+	// Security It has security fixes
+	Security *bool `json:"security,omitempty"`
+
+	// Size Bytes to download
+	Size  *int64 `json:"size,omitempty"`
+	Title string `json:"title"`
+
+	// Version What runs now
+	Version string `json:"version"`
+}
+
+// UpdatePartKind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+type UpdatePartKind string
+
 // UpdateStatus defines model for UpdateStatus.
 type UpdateStatus struct {
 	// CheckError Why that did not work
@@ -11332,6 +12056,9 @@ type UpdateStatus struct {
 
 	// Checked When the firewall last looked for a newer version
 	Checked *time.Time `json:"checked,omitempty"`
+
+	// Checking The firewall is looking for newer versions now
+	Checking *bool `json:"checking,omitempty"`
 
 	// Held A later version with security fixes that the channel leaves out
 	Held *UpdateFile `json:"held,omitempty"`
@@ -11344,8 +12071,17 @@ type UpdateStatus struct {
 
 	// Last How the last change of the version ended
 	Last *struct {
+		// BaseOs Only parts of Debian changed
+		BaseOs *bool `json:"baseOs,omitempty"`
+
 		// From The version before
-		From   string    `json:"from"`
+		From string `json:"from"`
+
+		// Live The firewall did not restart
+		Live *bool `json:"live,omitempty"`
+
+		// Module Only this module changed
+		Module *string   `json:"module,omitempty"`
 		Reason *string   `json:"reason,omitempty"`
 		Time   time.Time `json:"time"`
 
@@ -11365,10 +12101,19 @@ type UpdateStatus struct {
 	// Online The latest version of the channel
 	Online *UpdateFile `json:"online,omitempty"`
 
+	// Parts Everything that has updates of its own
+	Parts []UpdatePart `json:"parts"`
+
 	// Supported This firewall can update itself
 	Supported bool              `json:"supported"`
 	Systems   []InstalledSystem `json:"systems"`
 	Uploaded  *UpdateFile       `json:"uploaded,omitempty"`
+
+	// Waiting Newer parts of Debian in the update that was installed, which the running version does not have. Missing once the firewall has asked Debian itself
+	Waiting *struct {
+		Packages []string  `json:"packages"`
+		Since    time.Time `json:"since"`
+	} `json:"waiting,omitempty"`
 }
 
 // UpdateStatusJobStep defines model for UpdateStatus.Job.Step.
@@ -11376,12 +12121,14 @@ type UpdateStatusJobStep string
 
 // Updates defines model for Updates.
 type Updates struct {
-	// Automatic What happens by itself at the time for installing. Install prepares a newer version next to the
-	// running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
-	// a few minutes. Empty means that you are only told
+	// Automatic What happens by itself at the time for installing. Install installs a newer version, without a restart
+	// if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
+	// that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+	// Debian once they have waited for 30 days, or 7 days with security fixes.
+	// Empty means that you are only told
 	Automatic *UpdatesAutomatic `json:"automatic,omitempty"`
 
-	// Channel Which versions to offer. Releases is every release, major only the first of each major version, such
+	// Channel Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
 	// as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
 	// and nightly also what was built last night. Empty means releases
 	Channel *UpdatesChannel `json:"channel,omitempty"`
@@ -11405,12 +12152,14 @@ type Updates struct {
 	Url *string `json:"url,omitempty"`
 }
 
-// UpdatesAutomatic What happens by itself at the time for installing. Install prepares a newer version next to the
-// running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
-// a few minutes. Empty means that you are only told
+// UpdatesAutomatic What happens by itself at the time for installing. Install installs a newer version, without a restart
+// if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
+// that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+// Debian once they have waited for 30 days, or 7 days with security fixes.
+// Empty means that you are only told
 type UpdatesAutomatic string
 
-// UpdatesChannel Which versions to offer. Releases is every release, major only the first of each major version, such
+// UpdatesChannel Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
 // as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
 // and nightly also what was built last night. Empty means releases
 type UpdatesChannel string
@@ -11598,6 +12347,30 @@ type VersionDetail struct {
 
 	// Restore What going back to this version would change now. Absent for the running version
 	Restore *RestorePreview `json:"restore,omitempty"`
+}
+
+// Visitor defines model for Visitor.
+type Visitor struct {
+	// Address Where the visitor signed in from
+	Address string `json:"address"`
+
+	// Servers Policies whose servers the visitor can reach
+	Servers []string  `json:"servers"`
+	Since   time.Time `json:"since"`
+
+	// Source Outside sign-in service. Missing for a password on this firewall
+	Source *string   `json:"source,omitempty"`
+	Until  time.Time `json:"until"`
+	User   string    `json:"user"`
+}
+
+// VisitorSignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+type VisitorSignIn struct {
+	// Enabled Ask visitors to sign in
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// OpenPaths Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page
+	OpenPaths *[]string `json:"openPaths,omitempty"`
 }
 
 // Voucher defines model for Voucher.
@@ -11840,6 +12613,15 @@ type WebFirewallStatus struct {
 	// Running False while no published service in the running configuration uses it
 	Running  bool                       `json:"running"`
 	Services []WebFirewallServiceStatus `json:"services"`
+}
+
+// WifiChange defines model for WifiChange.
+type WifiChange struct {
+	// Vlan Zero is the network without a number
+	Vlan int `json:"vlan"`
+
+	// Wifi ID of the Wi-Fi network
+	Wifi string `json:"wifi"`
 }
 
 // WireguardPeer defines model for WireguardPeer.
@@ -12145,10 +12927,16 @@ type FindTelegramChatsJSONBody struct {
 
 // InstallUpdateJSONBody defines body for InstallUpdate for application/json ContentType.
 type InstallUpdateJSONBody struct {
-	// Restart Restart into the new version when it is installed
+	// Complete Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too
+	Complete *bool `json:"complete,omitempty"`
+
+	// Name The module to update, such as ips
+	Name *string `json:"name,omitempty"`
+
+	// Restart If it needs a restart, restart into it when it is installed
 	Restart *bool `json:"restart,omitempty"`
 
-	// Source The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
+	// Source The uploaded file, the newer version found online, the one with security fixes that the channel leaves out, newer parts of Debian, or the update of a module
 	Source InstallUpdateJSONBodySource `json:"source"`
 }
 
@@ -12211,6 +12999,15 @@ type RestoreVersionJSONRequestBody = CommitRequest
 
 // InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
 type InstallContainerAppJSONRequestBody = InstallRequest
+
+// ChangeControllerJSONRequestBody defines body for ChangeController for application/json ContentType.
+type ChangeControllerJSONRequestBody = ControllerChanges
+
+// SetSwitchPortJSONRequestBody defines body for SetSwitchPort for application/json ContentType.
+type SetSwitchPortJSONRequestBody = SwitchPortChange
+
+// SetWifiNetworkJSONRequestBody defines body for SetWifiNetwork for application/json ContentType.
+type SetWifiNetworkJSONRequestBody = WifiChange
 
 // MirrorDriveJSONRequestBody defines body for MirrorDrive for application/json ContentType.
 type MirrorDriveJSONRequestBody MirrorDriveJSONBody
@@ -12802,6 +13599,68 @@ type ClientInterface interface {
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContainer Give a container in the draft the newer image that was found
+	//
+	// The image is named with its digest, so an earlier configuration brings the earlier image back
+	//
+	// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+	UpdateContainer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeControllerWithBody Make the chosen changes on a controller or switch
+	//
+	// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+	ChangeControllerWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeController Make the chosen changes on a controller or switch
+	//
+	// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+	ChangeController(ctx context.Context, name string, body ChangeControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetSwitchPortWithBody Put a switch port into a VLAN
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+	SetSwitchPortWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetSwitchPort Put a switch port into a VLAN
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+	SetSwitchPort(ctx context.Context, name string, body SetSwitchPortJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ScanController Compare the settings of a controller or switch with what this firewall needs
+	//
+	// Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+	// not hold the certificate of the controller, the answer only tells its fingerprint, and no
+	// password or key is sent
+	//
+	// Corresponds with POST /controllers/{name}/scan (the `ScanController` operationId).
+	ScanController(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetWifiNetworkWithBody Put the devices of a Wi-Fi network into a VLAN
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+	SetWifiNetworkWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetWifiNetwork Put the devices of a Wi-Fi network into a VLAN
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+	SetWifiNetwork(ctx context.Context, name string, body SetWifiNetworkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDecryptionAuthority The certificate that devices have to trust
 	//
 	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -13082,6 +13941,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAiGatewayStatus What the AI gateway does now
+	//
+	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+	GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -13219,6 +14083,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/containers (the `GetContainers` operationId).
 	GetContainers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetControllers Linked controllers and switches, and what they manage
+	//
+	// Corresponds with GET /status/controllers (the `GetControllers` operationId).
+	GetControllers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDecryptionStatus What is decrypted, and what refused it
 	//
@@ -13506,6 +14375,20 @@ type ClientInterface interface {
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetVisitors Visitors of published servers who are signed in
+	//
+	// Those who may not manage users only see themselves.
+	//
+	// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+	GetVisitors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndVisitor Sign a visitor out everywhere
+	//
+	// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+	//
+	// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+	EndVisitor(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVpnStatus VPN tunnels and who is connected
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
@@ -13703,7 +14586,9 @@ type ClientInterface interface {
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
+	//
+	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13717,18 +14602,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
 	UploadUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// InstallUpdateWithBody Install an update next to the running version
+	// InstallUpdateWithBody Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
 	InstallUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// InstallUpdate Install an update next to the running version
+	// InstallUpdate Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14855,6 +15742,148 @@ func (c *Client) InstallContainerApp(ctx context.Context, app string, body Insta
 	return c.Client.Do(req)
 }
 
+// UpdateContainer Give a container in the draft the newer image that was found
+//
+// # The image is named with its digest, so an earlier configuration brings the earlier image back
+//
+// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+func (c *Client) UpdateContainer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateContainerRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeControllerWithBody Make the chosen changes on a controller or switch
+//
+// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+func (c *Client) ChangeControllerWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeControllerRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeController Make the chosen changes on a controller or switch
+//
+// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+func (c *Client) ChangeController(ctx context.Context, name string, body ChangeControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeControllerRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetSwitchPortWithBody Put a switch port into a VLAN
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+func (c *Client) SetSwitchPortWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetSwitchPortRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetSwitchPort Put a switch port into a VLAN
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+func (c *Client) SetSwitchPort(ctx context.Context, name string, body SetSwitchPortJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetSwitchPortRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ScanController Compare the settings of a controller or switch with what this firewall needs
+//
+// Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+// not hold the certificate of the controller, the answer only tells its fingerprint, and no
+// password or key is sent
+//
+// Corresponds with POST /controllers/{name}/scan (the `ScanController` operationId).
+func (c *Client) ScanController(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewScanControllerRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetWifiNetworkWithBody Put the devices of a Wi-Fi network into a VLAN
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+func (c *Client) SetWifiNetworkWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetWifiNetworkRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetWifiNetwork Put the devices of a Wi-Fi network into a VLAN
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+func (c *Client) SetWifiNetwork(ctx context.Context, name string, body SetWifiNetworkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetWifiNetworkRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDecryptionAuthority The certificate that devices have to trust
 //
 // Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -15545,6 +16574,21 @@ func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditor
 	return c.Client.Do(req)
 }
 
+// GetAiGatewayStatus What the AI gateway does now
+//
+// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+func (c *Client) GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiGatewayStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAlerts Recent events, newest first
 //
 // Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -15893,6 +16937,21 @@ func (c *Client) DeleteContainerData(ctx context.Context, name string, reqEditor
 // Corresponds with GET /status/containers (the `GetContainers` operationId).
 func (c *Client) GetContainers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetContainersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetControllers Linked controllers and switches, and what they manage
+//
+// Corresponds with GET /status/controllers (the `GetControllers` operationId).
+func (c *Client) GetControllers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetControllersRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -16669,6 +17728,40 @@ func (c *Client) GetUsage(ctx context.Context, params *GetUsageParams, reqEditor
 	return c.Client.Do(req)
 }
 
+// GetVisitors Visitors of published servers who are signed in
+//
+// Those who may not manage users only see themselves.
+//
+// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+func (c *Client) GetVisitors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVisitorsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndVisitor Sign a visitor out everywhere
+//
+// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+//
+// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+func (c *Client) EndVisitor(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndVisitorRequest(c.Server, user)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetVpnStatus VPN tunnels and who is connected
 //
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
@@ -17116,7 +18209,9 @@ func (c *Client) EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRe
 	return c.Client.Do(req)
 }
 
-// CheckUpdates Look for a newer version now
+// CheckUpdates Look for newer versions now
+//
+// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 //
 // Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17150,9 +18245,10 @@ func (c *Client) UploadUpdateWithBody(ctx context.Context, contentType string, b
 	return c.Client.Do(req)
 }
 
-// InstallUpdateWithBody Install an update next to the running version
+// InstallUpdateWithBody Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes any type of body and a specified content type.
 //
@@ -17169,9 +18265,10 @@ func (c *Client) InstallUpdateWithBody(ctx context.Context, contentType string, 
 	return c.Client.Do(req)
 }
 
-// InstallUpdate Install an update next to the running version
+// InstallUpdate Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18887,6 +19984,215 @@ func NewInstallContainerAppRequestWithBody(server string, app string, contentTyp
 	return req, nil
 }
 
+// NewUpdateContainerRequest constructs an http.Request for the UpdateContainer method
+func NewUpdateContainerRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/containers/" + pathParam0 + "/update"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeControllerRequest calls the generic ChangeController builder with application/json body
+func NewChangeControllerRequest(server string, name string, body ChangeControllerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeControllerRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewChangeControllerRequestWithBody constructs an http.Request for the ChangeController method, with any body, and a specified content type
+func NewChangeControllerRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/controllers/" + pathParam0 + "/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetSwitchPortRequest calls the generic SetSwitchPort builder with application/json body
+func NewSetSwitchPortRequest(server string, name string, body SetSwitchPortJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetSwitchPortRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewSetSwitchPortRequestWithBody constructs an http.Request for the SetSwitchPort method, with any body, and a specified content type
+func NewSetSwitchPortRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/controllers/" + pathParam0 + "/port"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewScanControllerRequest constructs an http.Request for the ScanController method
+func NewScanControllerRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/controllers/" + pathParam0 + "/scan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetWifiNetworkRequest calls the generic SetWifiNetwork builder with application/json body
+func NewSetWifiNetworkRequest(server string, name string, body SetWifiNetworkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetWifiNetworkRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewSetWifiNetworkRequestWithBody constructs an http.Request for the SetWifiNetwork method, with any body, and a specified content type
+func NewSetWifiNetworkRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/controllers/" + pathParam0 + "/wifi"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetDecryptionAuthorityRequest constructs an http.Request for the GetDecryptionAuthority method
 func NewGetDecryptionAuthorityRequest(server string) (*http.Request, error) {
 	var err error
@@ -20209,6 +21515,33 @@ func NewGetAddressPlanRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAiGatewayStatusRequest constructs an http.Request for the GetAiGatewayStatus method
+func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -20912,6 +22245,33 @@ func NewGetContainersRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/containers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetControllersRequest constructs an http.Request for the GetControllers method
+func NewGetControllersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/controllers"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -22389,6 +23749,67 @@ func NewGetUsageRequest(server string, params *GetUsageParams) (*http.Request, e
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetVisitorsRequest constructs an http.Request for the GetVisitors method
+func NewGetVisitorsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/visitors"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEndVisitorRequest constructs an http.Request for the EndVisitor method
+func NewEndVisitorRequest(server string, user string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/visitors/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -24044,6 +25465,72 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
 
+	// UpdateContainerWithResponse Give a container in the draft the newer image that was found
+	//
+	// The image is named with its digest, so an earlier configuration brings the earlier image back
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+	UpdateContainerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateContainerResponse, error)
+
+	// ChangeControllerWithBodyWithResponse Make the chosen changes on a controller or switch
+	//
+	// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+	ChangeControllerWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeControllerResponse, error)
+
+	// ChangeControllerWithResponse Make the chosen changes on a controller or switch
+	//
+	// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+	ChangeControllerWithResponse(ctx context.Context, name string, body ChangeControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeControllerResponse, error)
+
+	// SetSwitchPortWithBodyWithResponse Put a switch port into a VLAN
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+	SetSwitchPortWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetSwitchPortResponse, error)
+
+	// SetSwitchPortWithResponse Put a switch port into a VLAN
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+	SetSwitchPortWithResponse(ctx context.Context, name string, body SetSwitchPortJSONRequestBody, reqEditors ...RequestEditorFn) (*SetSwitchPortResponse, error)
+
+	// ScanControllerWithResponse Compare the settings of a controller or switch with what this firewall needs
+	//
+	// Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+	// not hold the certificate of the controller, the answer only tells its fingerprint, and no
+	// password or key is sent
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/scan (the `ScanController` operationId).
+	ScanControllerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ScanControllerResponse, error)
+
+	// SetWifiNetworkWithBodyWithResponse Put the devices of a Wi-Fi network into a VLAN
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+	SetWifiNetworkWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetWifiNetworkResponse, error)
+
+	// SetWifiNetworkWithResponse Put the devices of a Wi-Fi network into a VLAN
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+	SetWifiNetworkWithResponse(ctx context.Context, name string, body SetWifiNetworkJSONRequestBody, reqEditors ...RequestEditorFn) (*SetWifiNetworkResponse, error)
+
 	// GetDecryptionAuthorityWithResponse The certificate that devices have to trust
 	//
 	// Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -24374,6 +25861,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error)
 
+	// GetAiGatewayStatusWithResponse What the AI gateway does now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+	GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error)
+
 	// GetAlertsWithResponse Recent events, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -24551,6 +26045,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/containers (the `GetContainers` operationId).
 	GetContainersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainersResponse, error)
+
+	// GetControllersWithResponse Linked controllers and switches, and what they manage
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/controllers (the `GetControllers` operationId).
+	GetControllersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetControllersResponse, error)
 
 	// GetDecryptionStatusWithResponse What is decrypted, and what refused it
 	//
@@ -24926,6 +26427,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error)
 
+	// GetVisitorsWithResponse Visitors of published servers who are signed in
+	//
+	// Those who may not manage users only see themselves.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+	GetVisitorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVisitorsResponse, error)
+
+	// EndVisitorWithResponse Sign a visitor out everywhere
+	//
+	// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+	EndVisitorWithResponse(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*EndVisitorResponse, error)
+
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -25137,7 +26656,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactorWithResponse(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableTwoFactorResponse, error)
 
-	// CheckUpdatesWithResponse Look for a newer version now
+	// CheckUpdatesWithResponse Look for newer versions now
+	//
+	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -25153,18 +26674,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
 	UploadUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadUpdateResponse, error)
 
-	// InstallUpdateWithBodyWithResponse Install an update next to the running version
+	// InstallUpdateWithBodyWithResponse Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
 	InstallUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
 
-	// InstallUpdateWithResponse Install an update next to the running version
+	// InstallUpdateWithResponse Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27081,6 +28604,232 @@ func (r InstallContainerAppResponse) ContentType() string {
 	return ""
 }
 
+type UpdateContainerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateContainerResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateContainerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateContainerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateContainerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateContainerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateContainerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeControllerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ControllerResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeControllerResponse) GetJSON200() *[]ControllerResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangeControllerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeControllerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeControllerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeControllerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeControllerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetSwitchPortResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetSwitchPortResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetSwitchPortResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetSwitchPortResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetSwitchPortResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetSwitchPortResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ScanControllerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ControllerScan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ScanControllerResponse) GetJSON200() *ControllerScan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ScanControllerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ScanControllerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ScanControllerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ScanControllerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ScanControllerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetWifiNetworkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetWifiNetworkResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetWifiNetworkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetWifiNetworkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetWifiNetworkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetWifiNetworkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDecryptionAuthorityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28588,6 +30337,54 @@ func (r GetAddressPlanResponse) ContentType() string {
 	return ""
 }
 
+type GetAiGatewayStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AiGatewayStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiGatewayStatusResponse) GetJSON200() *AiGatewayStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiGatewayStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiGatewayStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiGatewayStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiGatewayStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiGatewayStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAlertsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29534,6 +31331,54 @@ func (r GetContainersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetContainersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetControllersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ControllerStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetControllersResponse) GetJSON200() *[]ControllerStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetControllersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetControllersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetControllersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetControllersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetControllersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31706,6 +33551,95 @@ func (r GetUsageResponse) ContentType() string {
 	return ""
 }
 
+type GetVisitorsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Visitor
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVisitorsResponse) GetJSON200() *[]Visitor {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetVisitorsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVisitorsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVisitorsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVisitorsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVisitorsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndVisitorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EndVisitorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EndVisitorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndVisitorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndVisitorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndVisitorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVpnStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33817,6 +35751,120 @@ func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Contex
 	return ParseInstallContainerAppResponse(rsp)
 }
 
+// UpdateContainerWithResponse Give a container in the draft the newer image that was found
+//
+// # The image is named with its digest, so an earlier configuration brings the earlier image back
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+func (c *ClientWithResponses) UpdateContainerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateContainerResponse, error) {
+	rsp, err := c.UpdateContainer(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateContainerResponse(rsp)
+}
+
+// ChangeControllerWithBodyWithResponse Make the chosen changes on a controller or switch
+//
+// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+func (c *ClientWithResponses) ChangeControllerWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeControllerResponse, error) {
+	rsp, err := c.ChangeControllerWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeControllerResponse(rsp)
+}
+
+// ChangeControllerWithResponse Make the chosen changes on a controller or switch
+//
+// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/changes (the `ChangeController` operationId).
+func (c *ClientWithResponses) ChangeControllerWithResponse(ctx context.Context, name string, body ChangeControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeControllerResponse, error) {
+	rsp, err := c.ChangeController(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeControllerResponse(rsp)
+}
+
+// SetSwitchPortWithBodyWithResponse Put a switch port into a VLAN
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+func (c *ClientWithResponses) SetSwitchPortWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetSwitchPortResponse, error) {
+	rsp, err := c.SetSwitchPortWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetSwitchPortResponse(rsp)
+}
+
+// SetSwitchPortWithResponse Put a switch port into a VLAN
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/port (the `SetSwitchPort` operationId).
+func (c *ClientWithResponses) SetSwitchPortWithResponse(ctx context.Context, name string, body SetSwitchPortJSONRequestBody, reqEditors ...RequestEditorFn) (*SetSwitchPortResponse, error) {
+	rsp, err := c.SetSwitchPort(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetSwitchPortResponse(rsp)
+}
+
+// ScanControllerWithResponse Compare the settings of a controller or switch with what this firewall needs
+//
+// Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+// not hold the certificate of the controller, the answer only tells its fingerprint, and no
+// password or key is sent
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/scan (the `ScanController` operationId).
+func (c *ClientWithResponses) ScanControllerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ScanControllerResponse, error) {
+	rsp, err := c.ScanController(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseScanControllerResponse(rsp)
+}
+
+// SetWifiNetworkWithBodyWithResponse Put the devices of a Wi-Fi network into a VLAN
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+func (c *ClientWithResponses) SetWifiNetworkWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetWifiNetworkResponse, error) {
+	rsp, err := c.SetWifiNetworkWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetWifiNetworkResponse(rsp)
+}
+
+// SetWifiNetworkWithResponse Put the devices of a Wi-Fi network into a VLAN
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controllers/{name}/wifi (the `SetWifiNetwork` operationId).
+func (c *ClientWithResponses) SetWifiNetworkWithResponse(ctx context.Context, name string, body SetWifiNetworkJSONRequestBody, reqEditors ...RequestEditorFn) (*SetWifiNetworkResponse, error) {
+	rsp, err := c.SetWifiNetwork(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetWifiNetworkResponse(rsp)
+}
+
 // GetDecryptionAuthorityWithResponse The certificate that devices have to trust
 //
 // Needs no sign-in, because everyone who uses the network needs it. It is not a secret.
@@ -34393,6 +36441,19 @@ func (c *ClientWithResponses) GetAddressPlanWithResponse(ctx context.Context, re
 	return ParseGetAddressPlanResponse(rsp)
 }
 
+// GetAiGatewayStatusWithResponse What the AI gateway does now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+func (c *ClientWithResponses) GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error) {
+	rsp, err := c.GetAiGatewayStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiGatewayStatusResponse(rsp)
+}
+
 // GetAlertsWithResponse Recent events, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -34701,6 +36762,19 @@ func (c *ClientWithResponses) GetContainersWithResponse(ctx context.Context, req
 		return nil, err
 	}
 	return ParseGetContainersResponse(rsp)
+}
+
+// GetControllersWithResponse Linked controllers and switches, and what they manage
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/controllers (the `GetControllers` operationId).
+func (c *ClientWithResponses) GetControllersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetControllersResponse, error) {
+	rsp, err := c.GetControllers(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetControllersResponse(rsp)
 }
 
 // GetDecryptionStatusWithResponse What is decrypted, and what refused it
@@ -35365,6 +37439,36 @@ func (c *ClientWithResponses) GetUsageWithResponse(ctx context.Context, params *
 	return ParseGetUsageResponse(rsp)
 }
 
+// GetVisitorsWithResponse Visitors of published servers who are signed in
+//
+// Those who may not manage users only see themselves.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+func (c *ClientWithResponses) GetVisitorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVisitorsResponse, error) {
+	rsp, err := c.GetVisitors(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVisitorsResponse(rsp)
+}
+
+// EndVisitorWithResponse Sign a visitor out everywhere
+//
+// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+func (c *ClientWithResponses) EndVisitorWithResponse(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*EndVisitorResponse, error) {
+	rsp, err := c.EndVisitor(ctx, user, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndVisitorResponse(rsp)
+}
+
 // GetVpnStatusWithResponse VPN tunnels and who is connected
 //
 // Returns a wrapper object for the known response body format(s).
@@ -35726,7 +37830,9 @@ func (c *ClientWithResponses) EnableTwoFactorWithResponse(ctx context.Context, b
 	return ParseEnableTwoFactorResponse(rsp)
 }
 
-// CheckUpdatesWithResponse Look for a newer version now
+// CheckUpdatesWithResponse Look for newer versions now
+//
+// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35754,9 +37860,10 @@ func (c *ClientWithResponses) UploadUpdateWithBodyWithResponse(ctx context.Conte
 	return ParseUploadUpdateResponse(rsp)
 }
 
-// InstallUpdateWithBodyWithResponse Install an update next to the running version
+// InstallUpdateWithBodyWithResponse Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35769,9 +37876,10 @@ func (c *ClientWithResponses) InstallUpdateWithBodyWithResponse(ctx context.Cont
 	return ParseInstallUpdateResponse(rsp)
 }
 
-// InstallUpdateWithResponse Install an update next to the running version
+// InstallUpdateWithResponse Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37237,6 +39345,163 @@ func ParseInstallContainerAppResponse(rsp *http.Response) (*InstallContainerAppR
 	return response, nil
 }
 
+// ParseUpdateContainerResponse parses an HTTP response from a UpdateContainerWithResponse call
+func ParseUpdateContainerResponse(rsp *http.Response) (*UpdateContainerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateContainerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeControllerResponse parses an HTTP response from a ChangeControllerWithResponse call
+func ParseChangeControllerResponse(rsp *http.Response) (*ChangeControllerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeControllerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ControllerResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetSwitchPortResponse parses an HTTP response from a SetSwitchPortWithResponse call
+func ParseSetSwitchPortResponse(rsp *http.Response) (*SetSwitchPortResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetSwitchPortResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseScanControllerResponse parses an HTTP response from a ScanControllerWithResponse call
+func ParseScanControllerResponse(rsp *http.Response) (*ScanControllerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ScanControllerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ControllerScan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetWifiNetworkResponse parses an HTTP response from a SetWifiNetworkWithResponse call
+func ParseSetWifiNetworkResponse(rsp *http.Response) (*SetWifiNetworkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetWifiNetworkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDecryptionAuthorityResponse parses an HTTP response from a GetDecryptionAuthorityWithResponse call
 func ParseGetDecryptionAuthorityResponse(rsp *http.Response) (*GetDecryptionAuthorityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -38288,6 +40553,39 @@ func ParseGetAddressPlanResponse(rsp *http.Response) (*GetAddressPlanResponse, e
 	return response, nil
 }
 
+// ParseGetAiGatewayStatusResponse parses an HTTP response from a GetAiGatewayStatusWithResponse call
+func ParseGetAiGatewayStatusResponse(rsp *http.Response) (*GetAiGatewayStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiGatewayStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AiGatewayStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
 func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -38929,6 +41227,39 @@ func ParseGetContainersResponse(rsp *http.Response) (*GetContainersResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []ContainerStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetControllersResponse parses an HTTP response from a GetControllersWithResponse call
+func ParseGetControllersResponse(rsp *http.Response) (*GetControllersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetControllersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ControllerStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -40440,6 +42771,68 @@ func ParseGetUsageResponse(rsp *http.Response) (*GetUsageResponse, error) {
 	return response, nil
 }
 
+// ParseGetVisitorsResponse parses an HTTP response from a GetVisitorsWithResponse call
+func ParseGetVisitorsResponse(rsp *http.Response) (*GetVisitorsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVisitorsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Visitor
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndVisitorResponse parses an HTTP response from a EndVisitorWithResponse call
+func ParseEndVisitorResponse(rsp *http.Response) (*EndVisitorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndVisitorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetVpnStatusResponse parses an HTTP response from a GetVpnStatusWithResponse call
 func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -41455,6 +43848,21 @@ type ServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
+	// UpdateContainer Give a container in the draft the newer image that was found
+	// (POST /containers/{name}/update)
+	UpdateContainer(w http.ResponseWriter, r *http.Request, name string)
+	// ChangeController Make the chosen changes on a controller or switch
+	// (POST /controllers/{name}/changes)
+	ChangeController(w http.ResponseWriter, r *http.Request, name string)
+	// SetSwitchPort Put a switch port into a VLAN
+	// (POST /controllers/{name}/port)
+	SetSwitchPort(w http.ResponseWriter, r *http.Request, name string)
+	// ScanController Compare the settings of a controller or switch with what this firewall needs
+	// (POST /controllers/{name}/scan)
+	ScanController(w http.ResponseWriter, r *http.Request, name string)
+	// SetWifiNetwork Put the devices of a Wi-Fi network into a VLAN
+	// (POST /controllers/{name}/wifi)
+	SetWifiNetwork(w http.ResponseWriter, r *http.Request, name string)
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(w http.ResponseWriter, r *http.Request)
@@ -41554,6 +43962,9 @@ type ServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(w http.ResponseWriter, r *http.Request)
+	// GetAiGatewayStatus What the AI gateway does now
+	// (GET /status/ai-gateway)
+	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -41617,6 +44028,9 @@ type ServerInterface interface {
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(w http.ResponseWriter, r *http.Request)
+	// GetControllers Linked controllers and switches, and what they manage
+	// (GET /status/controllers)
+	GetControllers(w http.ResponseWriter, r *http.Request)
 	// GetDecryptionStatus What is decrypted, and what refused it
 	// (GET /status/decryption)
 	GetDecryptionStatus(w http.ResponseWriter, r *http.Request)
@@ -41755,6 +44169,12 @@ type ServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
+	// GetVisitors Visitors of published servers who are signed in
+	// (GET /status/visitors)
+	GetVisitors(w http.ResponseWriter, r *http.Request)
+	// EndVisitor Sign a visitor out everywhere
+	// (DELETE /status/visitors/{user})
+	EndVisitor(w http.ResponseWriter, r *http.Request, user string)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -41803,13 +44223,13 @@ type ServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(w http.ResponseWriter, r *http.Request)
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
 	// (POST /updates/check)
 	CheckUpdates(w http.ResponseWriter, r *http.Request)
 	// UploadUpdate Upload an update
 	// (PUT /updates/file)
 	UploadUpdate(w http.ResponseWriter, r *http.Request)
-	// InstallUpdate Install an update next to the running version
+	// InstallUpdate Install an update
 	// (POST /updates/install)
 	InstallUpdate(w http.ResponseWriter, r *http.Request)
 	// StartSystem Restart the firewall into another installed version
@@ -42595,6 +45015,136 @@ func (siw *ServerInterfaceWrapper) InstallContainerApp(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InstallContainerApp(w, r, app)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateContainer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateContainer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateContainer(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeController operation middleware
+func (siw *ServerInterfaceWrapper) ChangeController(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeController(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSwitchPort operation middleware
+func (siw *ServerInterfaceWrapper) SetSwitchPort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSwitchPort(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScanController operation middleware
+func (siw *ServerInterfaceWrapper) ScanController(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanController(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWifiNetwork operation middleware
+func (siw *ServerInterfaceWrapper) SetWifiNetwork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWifiNetwork(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -43419,6 +45969,20 @@ func (siw *ServerInterfaceWrapper) GetAddressPlan(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetAiGatewayStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiGatewayStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAlerts operation middleware
 func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
 
@@ -43866,6 +46430,20 @@ func (siw *ServerInterfaceWrapper) GetContainers(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetContainers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetControllers operation middleware
+func (siw *ServerInterfaceWrapper) GetControllers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetControllers(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44695,6 +47273,46 @@ func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetVisitors operation middleware
+func (siw *ServerInterfaceWrapper) GetVisitors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVisitors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndVisitor operation middleware
+func (siw *ServerInterfaceWrapper) EndVisitor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user" -------------
+	var user string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndVisitor(w, r, user)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVpnStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -45454,6 +48072,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/controllers", wrapper.GetControllers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/scan", wrapper.ScanController)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/changes", wrapper.ChangeController)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/port", wrapper.SetSwitchPort)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/wifi", wrapper.SetWifiNetwork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/devices/search", wrapper.SearchDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices/traffic", wrapper.GetDeviceFlows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/network-map", wrapper.GetNetworkMap)
@@ -45531,11 +48154,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{name}/update", wrapper.UpdateContainer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/dns-finds", wrapper.DeleteDnsFind)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-finds", wrapper.GetDnsFinds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests", wrapper.GetGuests)
@@ -46998,6 +49625,192 @@ func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppR
 	return err
 }
 
+type UpdateContainerRequestObject struct {
+	Name string `json:"name"`
+}
+
+type UpdateContainerResponseObject interface {
+	VisitUpdateContainerResponse(w http.ResponseWriter) error
+}
+
+type UpdateContainer200JSONResponse Draft
+
+func (response UpdateContainer200JSONResponse) VisitUpdateContainerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContainerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateContainerdefaultJSONResponse) VisitUpdateContainerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeControllerRequestObject struct {
+	Name string `json:"name"`
+	Body *ChangeControllerJSONRequestBody
+}
+
+type ChangeControllerResponseObject interface {
+	VisitChangeControllerResponse(w http.ResponseWriter) error
+}
+
+type ChangeController200JSONResponse []ControllerResult
+
+func (response ChangeController200JSONResponse) VisitChangeControllerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeControllerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeControllerdefaultJSONResponse) VisitChangeControllerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSwitchPortRequestObject struct {
+	Name string `json:"name"`
+	Body *SetSwitchPortJSONRequestBody
+}
+
+type SetSwitchPortResponseObject interface {
+	VisitSetSwitchPortResponse(w http.ResponseWriter) error
+}
+
+type SetSwitchPort204Response struct {
+}
+
+func (response SetSwitchPort204Response) VisitSetSwitchPortResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetSwitchPortdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetSwitchPortdefaultJSONResponse) VisitSetSwitchPortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanControllerRequestObject struct {
+	Name string `json:"name"`
+}
+
+type ScanControllerResponseObject interface {
+	VisitScanControllerResponse(w http.ResponseWriter) error
+}
+
+type ScanController200JSONResponse ControllerScan
+
+func (response ScanController200JSONResponse) VisitScanControllerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanControllerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ScanControllerdefaultJSONResponse) VisitScanControllerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWifiNetworkRequestObject struct {
+	Name string `json:"name"`
+	Body *SetWifiNetworkJSONRequestBody
+}
+
+type SetWifiNetworkResponseObject interface {
+	VisitSetWifiNetworkResponse(w http.ResponseWriter) error
+}
+
+type SetWifiNetwork204Response struct {
+}
+
+func (response SetWifiNetwork204Response) VisitSetWifiNetworkResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetWifiNetworkdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetWifiNetworkdefaultJSONResponse) VisitSetWifiNetworkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDecryptionAuthorityRequestObject struct {
 }
 
@@ -48299,6 +51112,44 @@ func (response GetAddressPlandefaultJSONResponse) VisitGetAddressPlanResponse(w 
 	return err
 }
 
+type GetAiGatewayStatusRequestObject struct {
+}
+
+type GetAiGatewayStatusResponseObject interface {
+	VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAiGatewayStatus200JSONResponse AiGatewayStatus
+
+func (response GetAiGatewayStatus200JSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiGatewayStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiGatewayStatusdefaultJSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAlertsRequestObject struct {
 }
 
@@ -49059,6 +51910,44 @@ type GetContainersdefaultJSONResponse struct {
 }
 
 func (response GetContainersdefaultJSONResponse) VisitGetContainersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetControllersRequestObject struct {
+}
+
+type GetControllersResponseObject interface {
+	VisitGetControllersResponse(w http.ResponseWriter) error
+}
+
+type GetControllers200JSONResponse []ControllerStatus
+
+func (response GetControllers200JSONResponse) VisitGetControllersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetControllersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetControllersdefaultJSONResponse) VisitGetControllersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -50793,6 +53682,77 @@ func (response GetUsagedefaultJSONResponse) VisitGetUsageResponse(w http.Respons
 	return err
 }
 
+type GetVisitorsRequestObject struct {
+}
+
+type GetVisitorsResponseObject interface {
+	VisitGetVisitorsResponse(w http.ResponseWriter) error
+}
+
+type GetVisitors200JSONResponse []Visitor
+
+func (response GetVisitors200JSONResponse) VisitGetVisitorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVisitorsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVisitorsdefaultJSONResponse) VisitGetVisitorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndVisitorRequestObject struct {
+	User string `json:"user"`
+}
+
+type EndVisitorResponseObject interface {
+	VisitEndVisitorResponse(w http.ResponseWriter) error
+}
+
+type EndVisitor204Response struct {
+}
+
+func (response EndVisitor204Response) VisitEndVisitorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndVisitordefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response EndVisitordefaultJSONResponse) VisitEndVisitorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVpnStatusRequestObject struct {
 }
 
@@ -51992,6 +54952,21 @@ type StrictServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(ctx context.Context, request InstallContainerAppRequestObject) (InstallContainerAppResponseObject, error)
+	// UpdateContainer Give a container in the draft the newer image that was found
+	// (POST /containers/{name}/update)
+	UpdateContainer(ctx context.Context, request UpdateContainerRequestObject) (UpdateContainerResponseObject, error)
+	// ChangeController Make the chosen changes on a controller or switch
+	// (POST /controllers/{name}/changes)
+	ChangeController(ctx context.Context, request ChangeControllerRequestObject) (ChangeControllerResponseObject, error)
+	// SetSwitchPort Put a switch port into a VLAN
+	// (POST /controllers/{name}/port)
+	SetSwitchPort(ctx context.Context, request SetSwitchPortRequestObject) (SetSwitchPortResponseObject, error)
+	// ScanController Compare the settings of a controller or switch with what this firewall needs
+	// (POST /controllers/{name}/scan)
+	ScanController(ctx context.Context, request ScanControllerRequestObject) (ScanControllerResponseObject, error)
+	// SetWifiNetwork Put the devices of a Wi-Fi network into a VLAN
+	// (POST /controllers/{name}/wifi)
+	SetWifiNetwork(ctx context.Context, request SetWifiNetworkRequestObject) (SetWifiNetworkResponseObject, error)
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(ctx context.Context, request GetDecryptionAuthorityRequestObject) (GetDecryptionAuthorityResponseObject, error)
@@ -52091,6 +55066,9 @@ type StrictServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
+	// GetAiGatewayStatus What the AI gateway does now
+	// (GET /status/ai-gateway)
+	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -52154,6 +55132,9 @@ type StrictServerInterface interface {
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(ctx context.Context, request GetContainersRequestObject) (GetContainersResponseObject, error)
+	// GetControllers Linked controllers and switches, and what they manage
+	// (GET /status/controllers)
+	GetControllers(ctx context.Context, request GetControllersRequestObject) (GetControllersResponseObject, error)
 	// GetDecryptionStatus What is decrypted, and what refused it
 	// (GET /status/decryption)
 	GetDecryptionStatus(ctx context.Context, request GetDecryptionStatusRequestObject) (GetDecryptionStatusResponseObject, error)
@@ -52292,6 +55273,12 @@ type StrictServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
+	// GetVisitors Visitors of published servers who are signed in
+	// (GET /status/visitors)
+	GetVisitors(ctx context.Context, request GetVisitorsRequestObject) (GetVisitorsResponseObject, error)
+	// EndVisitor Sign a visitor out everywhere
+	// (DELETE /status/visitors/{user})
+	EndVisitor(ctx context.Context, request EndVisitorRequestObject) (EndVisitorResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -52340,13 +55327,13 @@ type StrictServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(ctx context.Context, request EnableTwoFactorRequestObject) (EnableTwoFactorResponseObject, error)
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
 	// (POST /updates/check)
 	CheckUpdates(ctx context.Context, request CheckUpdatesRequestObject) (CheckUpdatesResponseObject, error)
 	// UploadUpdate Upload an update
 	// (PUT /updates/file)
 	UploadUpdate(ctx context.Context, request UploadUpdateRequestObject) (UploadUpdateResponseObject, error)
-	// InstallUpdate Install an update next to the running version
+	// InstallUpdate Install an update
 	// (POST /updates/install)
 	InstallUpdate(ctx context.Context, request InstallUpdateRequestObject) (InstallUpdateResponseObject, error)
 	// StartSystem Restart the firewall into another installed version
@@ -53479,6 +56466,157 @@ func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// UpdateContainer operation middleware
+func (sh *strictHandler) UpdateContainer(w http.ResponseWriter, r *http.Request, name string) {
+	var request UpdateContainerRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateContainer(ctx, request.(UpdateContainerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateContainer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateContainerResponseObject); ok {
+		if err := validResponse.VisitUpdateContainerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeController operation middleware
+func (sh *strictHandler) ChangeController(w http.ResponseWriter, r *http.Request, name string) {
+	var request ChangeControllerRequestObject
+
+	request.Name = name
+
+	var body ChangeControllerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeController(ctx, request.(ChangeControllerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeController")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeControllerResponseObject); ok {
+		if err := validResponse.VisitChangeControllerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSwitchPort operation middleware
+func (sh *strictHandler) SetSwitchPort(w http.ResponseWriter, r *http.Request, name string) {
+	var request SetSwitchPortRequestObject
+
+	request.Name = name
+
+	var body SetSwitchPortJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSwitchPort(ctx, request.(SetSwitchPortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSwitchPort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSwitchPortResponseObject); ok {
+		if err := validResponse.VisitSetSwitchPortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScanController operation middleware
+func (sh *strictHandler) ScanController(w http.ResponseWriter, r *http.Request, name string) {
+	var request ScanControllerRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ScanController(ctx, request.(ScanControllerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScanController")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScanControllerResponseObject); ok {
+		if err := validResponse.VisitScanControllerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetWifiNetwork operation middleware
+func (sh *strictHandler) SetWifiNetwork(w http.ResponseWriter, r *http.Request, name string) {
+	var request SetWifiNetworkRequestObject
+
+	request.Name = name
+
+	var body SetWifiNetworkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetWifiNetwork(ctx, request.(SetWifiNetworkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetWifiNetwork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetWifiNetworkResponseObject); ok {
+		if err := validResponse.VisitSetWifiNetworkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDecryptionAuthority operation middleware
 func (sh *strictHandler) GetDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
 	var request GetDecryptionAuthorityRequestObject
@@ -54353,6 +57491,30 @@ func (sh *strictHandler) GetAddressPlan(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// GetAiGatewayStatus operation middleware
+func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAiGatewayStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiGatewayStatus(ctx, request.(GetAiGatewayStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiGatewayStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiGatewayStatusResponseObject); ok {
+		if err := validResponse.VisitGetAiGatewayStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAlerts operation middleware
 func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 	var request GetAlertsRequestObject
@@ -54873,6 +58035,30 @@ func (sh *strictHandler) GetContainers(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetContainersResponseObject); ok {
 		if err := validResponse.VisitGetContainersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetControllers operation middleware
+func (sh *strictHandler) GetControllers(w http.ResponseWriter, r *http.Request) {
+	var request GetControllersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetControllers(ctx, request.(GetControllersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetControllers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetControllersResponseObject); ok {
+		if err := validResponse.VisitGetControllersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -56009,6 +59195,56 @@ func (sh *strictHandler) GetUsage(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUsageResponseObject); ok {
 		if err := validResponse.VisitGetUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVisitors operation middleware
+func (sh *strictHandler) GetVisitors(w http.ResponseWriter, r *http.Request) {
+	var request GetVisitorsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVisitors(ctx, request.(GetVisitorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVisitors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVisitorsResponseObject); ok {
+		if err := validResponse.VisitGetVisitorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndVisitor operation middleware
+func (sh *strictHandler) EndVisitor(w http.ResponseWriter, r *http.Request, user string) {
+	var request EndVisitorRequestObject
+
+	request.User = user
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndVisitor(ctx, request.(EndVisitorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndVisitor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndVisitorResponseObject); ok {
+		if err := validResponse.VisitEndVisitorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

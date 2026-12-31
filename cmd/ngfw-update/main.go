@@ -26,7 +26,16 @@ In a system:
   disk SECOND DATA       format and use these partitions for the other system
                          and for data. SECOND is - if there is none
   entry                  tell the boot loader about the kernel of this system
-  install [-start]       install the update that was uploaded or downloaded
+  install [-start] [-all]
+                         install the update that was uploaded or downloaded, in
+                         the running system if that is possible. With -all also
+                         newer parts of Debian, and always in the other system.
+                         With -start, restart into that
+  install-debian [-start]
+                         install the newest parts of Debian in the other system.
+                         With -start, restart into that
+  install-module         install the update of a module in the running system
+  check-debian           look for newer parts of Debian
   start SYSTEM           restart into another system, on trial
   mirror [-installing] DRIVE
                          keep everything on this drive too, which is erased
@@ -40,6 +49,7 @@ To make updates:
   key FILE               make a key
   public FILE            show the public half of a key
   pack -key FILE -version V -arch A -install P,... [-notes FILE] DIR FILE
+                         with -module NAME -for V -program V for one module
 `
 
 func main() {
@@ -77,8 +87,17 @@ func run(ctx context.Context, command string, args []string) error {
 		return update.Judge(ctx)
 	case "install":
 		start := fs.Bool("start", false, "restart into the new system")
+		all := fs.Bool("all", false, "everything, in the other system")
 		_ = fs.Parse(args)
-		return update.Job{}.Run(func() error { return update.InstallAndStart(*start) })
+		return update.Job{}.Run(func() error { return update.InstallAndStart(ctx, *start, *all) })
+	case "install-debian":
+		start := fs.Bool("start", false, "restart into the new system")
+		_ = fs.Parse(args)
+		return update.Job{}.Run(func() error { return update.InstallDebian(ctx, *start) })
+	case "install-module":
+		return update.Job{}.Run(func() error { return update.InstallModule(ctx) })
+	case "check-debian":
+		return update.CheckDebian()
 	case "start":
 		if len(args) != 1 {
 			return errors.New(usage)
@@ -140,6 +159,9 @@ func pack(fs *flag.FlagSet, args []string) error {
 	key := fs.String("key", "", "file with the key")
 	fs.StringVar(&m.Version, "version", "", "version of the package ngfw")
 	fs.StringVar(&m.Architecture, "arch", "", "architecture")
+	fs.StringVar(&m.Module, "module", "", "for an update of this module alone, such as ips")
+	fs.StringVar(&m.For, "for", "", "version of the firewall that the module is for")
+	fs.StringVar(&m.Program, "program", "", "version of the program in the module")
 	install := fs.String("install", "ngfw", "packages that must be installed, separated by commas")
 	notes := fs.String("notes", "", "file with what is new")
 	_ = fs.Parse(args)

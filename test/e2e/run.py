@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, hashlib, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -155,7 +155,8 @@ def setup():
     sh("ip link add wan0 netns fw type veth peer name eth0 netns wan")
     sh("ip link add lan0 netns fw type veth peer name trunk netns lan")
     # A VLAN-aware view of the trunk: untagged is inside, VLAN 20 is guest.
-    sh("ip link add link trunk name v20 type vlan id 20", "lan")
+    # The guest is a device of its own, so it has its own hardware address.
+    sh("ip link add link trunk name v20 address 02:00:00:00:20:10 type vlan id 20", "lan")
     sh("ip link set v20 netns guest", "lan")
     for ns, dev, addrs in [
         ("fw", "wan0", ["203.0.113.2/24", "2001:db8:1::2/64"]),
@@ -719,10 +720,87 @@ def t_users():
     commit(gone)
 
 
+def guest_address(a=None):
+    """gives the device in guest20 its own hardware address, or the one back that it was made with.
+
+    That one is also the address of the computer in lan0, so both are one device on two networks."""
+    a = a or sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    sh(f"ip link set v20 address {a}", "guest")
+    sh("ip neigh flush dev guest20", "fw", check=False)
+    return a
+
+
+def t_switches():
+    "a switch is checked and changed, gets new VLANs after the confirmation, and tells where devices are"
+    before = api("GET", "/config/running")
+    mac = lambda i, ns: sh(f"cat /sys/class/net/{i}/address", ns).stdout.strip()
+    guest_address("02:aa:20:00:00:10")
+    d = f"{tmp}/switch"
+    sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=switch -keyout {d}.key -out {d}.pem")
+    p = spawn([sys.executable, f"{os.path.dirname(os.path.abspath(__file__))}/fakeswitch.py", "8729", f"{d}.pem", f"{d}.key", mac("lan0", "fw") + "=ether1", mac("v20", "guest") + "=ether3"], "lan", "switch")
+    there = lambda: json.loads(sh("curl -sk --noproxy 192.168.1.10 https://192.168.1.10:8729/all", "lan", check=False).stdout or "{}")
+    vlans = lambda: [v["vlan-ids"] for v in there()["interface/bridge/vlan"]]
+    entry = {"name": "office", "type": "mikrotik", "address": "192.168.1.10:8729", "username": "firewall", "password": "switch-password"}
+    try:
+        try:
+            wait(there, "the switch", 20)
+        except RuntimeError:
+            raise RuntimeError("the switch does not answer: " + open(f"{tmp}/switch.log").read()[-300:] + sh("curl -skv --noproxy 192.168.1.10 https://192.168.1.10:8729/all 2>&1 | tail -3", "lan", check=False).stdout)
+        # It is checked before the commit, and gets no password before its certificate is accepted.
+        edit(lambda c: c.update(controllers=[entry]))
+        s = api("POST", "/controllers/office/scan")
+        assert not s["trusted"] and not s["findings"], s
+        edit(lambda c: c["controllers"][0].update(certificate=s["certificate"]))
+        found = {f["id"]: f for f in api("POST", "/controllers/office/scan")["findings"]}
+        assert {"lldp", "vlan-20", "firewall-lldp-lan0"} <= {i for i, f in found.items() if f["advised"]}, found
+        assert vlans() == [], "the check changed something"
+        done = api("POST", "/controllers/office/changes", {"changes": ["lldp", "vlan-20", "firewall-lldp-lan0"]})
+        assert len(done) == 3 and all(r["done"] for r in done), done
+        assert vlans() == ["20"] and "lldp" in there()["ip/neighbor/discovery-settings"]["protocol"]
+        assert there()["ip/dns"]["servers"] == "8.8.8.8", "a setting that was not chosen changed"
+        assert next(i for i in api("GET", "/config/draft")["config"]["interfaces"] if i["name"] == "lan0")["lldp"]
+        # A new VLAN waits for the confirmation.
+        def f(c):
+            c["interfaces"].append({"name": "cameras", "type": "vlan", "parent": "lan0", "vlanId": 30, "mode": "static", "addresses": ["192.168.30.1/24"], "controllers": ["office"]})
+        commit(f, confirmMinutes=2)
+        state = lambda: api("GET", "/status/controllers")[0]
+        wait(lambda: state()["state"] == "connected", "the connection to the switch", 20)
+        time.sleep(1)
+        assert vlans() == ["20"], "the VLAN is there before the confirmation"
+        api("POST", "/config/confirm")
+        wait(lambda: vlans() == ["20", "30"], "the VLAN on the switch", 45)
+        guest = mac("v20", "guest")
+        link = wait(lambda: next((x.get("link") for x in api("GET", "/status/devices") if x.get("mac") == guest), None), "the place of the device", 20)
+        assert (link["equipment"], link["port"]) == ("office-switch", "ether3"), link
+        box = state()["equipment"][0]
+        assert box["ports"][0].get("uplink"), "the port to the firewall can be changed"
+        api("POST", "/controllers/office/port", {"equipment": box["mac"], "port": "ether3", "vlan": 20})
+        assert there()["interface/bridge/port"][2]["pvid"] == "20"
+        # The switch cuts off a device in quarantine, until its release.
+        cut = lambda: {x["src-mac-address"].split("/")[0].lower() for x in there()["interface/bridge/filter"]}
+        commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["guest"]}))
+        # The firewall also finds the hardware address of one that was quiet for long.
+        sh("ip neigh flush dev guest20", "fw", check=False)
+        assert api("POST", "/status/quarantine", {"address": "192.168.20.10", "text": "Looks odd"})["mac"] == guest
+        time.sleep(6)
+        assert not cut(), "blocked at the switch without being asked to"
+        commit(lambda c: c["quarantine"].update(atSwitch=True))
+        try:
+            wait(lambda: cut() == {guest}, "the block at the switch", 30)
+        except RuntimeError:
+            raise RuntimeError(f"not blocked: {cut()}, {state()}, {api('GET', '/status/quarantine')}")
+        api("DELETE", f"/status/quarantine/{guest}")
+        wait(lambda: not cut(), "the release at the switch", 30)
+    finally:
+        p.kill()
+        guest_address()
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_devices():
     "devices are found and recognised, and a policy holds for all of a kind"
     before = api("GET", "/config/running")
-    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    mac = guest_address("02:aa:20:00:00:10")
     here = lambda: next((d for d in api("GET", "/status/devices") if d.get("mac") == mac), {})
     def f(c):
         c["addresses"].append({"name": "android-phones", "type": "device", "kinds": ["phone"], "systems": ["android"]})
@@ -769,6 +847,7 @@ s=socket.socket(socket.AF_PACKET,socket.SOCK_RAW); s.bind(('v20',0)); s.send(b'\
         p.terminate()
     def undo(c): c.clear(); c.update(before)
     commit(undo)
+    guest_address()
 
 
 def t_telemetry():
@@ -1782,13 +1861,19 @@ def t_decoy():
 def t_behaviour():
     "a device that scans its network or sends far more than usual raises an alert, and goes into quarantine if that is chosen"
     before = api("GET", "/config/running")
-    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    # A device of its own, because quarantine remembers for an hour what other tests did with the usual one.
+    usual, mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip(), "02:00:00:00:be:01"
+    def become(address):
+        sh(f"ip link set trunk address {address}", "lan")
+        sh("ip neigh flush dev lan0", "fw")
+        wait(lambda: pings("lan", "192.168.1.1"), "the device with its new address")
     found = lambda check: [f for f in api("GET", "/status/behaviour")["findings"] if f["check"] == check and f["device"] == mac]
     alerts = lambda word: [e for e in api("GET", "/status/alerts") if e["event"] == "behaviour" and word in e["message"]]
     on = lambda c: c.update(reporting={"enabled": True}, behaviour={"enabled": True})
-    commit(lambda c: c.update(behaviour={"enabled": False}))
-    commit(on)
+    become(mac)
     try:
+        commit(lambda c: c.update(behaviour={"enabled": False}))
+        commit(on)
         wait(lambda: api("GET", "/status/behaviour")["enabled"], "the start", 40)
         def scan(count):
             sh("bash -c 'for i in $(seq 20 %d); do ping -c1 -W1 192.168.1.$i >/dev/null & done; wait; true'" % (19 + count), "lan")
@@ -1815,7 +1900,7 @@ def t_behaviour():
         wait(lambda: any(d["device"] == mac and d["known"] for d in api("GET", "/status/behaviour")["devices"]), "the known device", 40)
         spawn([sys.executable, "-c", "import socket\ns=socket.create_server(('0.0.0.0',5055))\nwhile 1:\n c=s.accept()[0]\n while c.recv(1<<20): pass\n c.close()"], "wan", "sink")
         wait(lambda: reaches("fw", "203.0.113.1", 5055), "the receiver")
-        send = lambda mb: sh(f"timeout 60 bash -c 'head -c {mb}M /dev/zero > /dev/tcp/203.0.113.1/5055'", "lan", check=False, timeout=70)
+        send = lambda mb: sh(f"timeout 60 bash -c 'head -c {mb}M /dev/zero > /dev/tcp/203.0.113.1/5055'", "lan", timeout=70)
         send(20)
         time.sleep(3)
         assert not found("volume"), "20 MB are not much"
@@ -1829,6 +1914,7 @@ def t_behaviour():
     finally:
         if api("GET", "/config/running") != before:
             commit(lambda c: (c.clear(), c.update(before)))
+        become(usual)
 
 
 def t_blocked():
@@ -2562,6 +2648,10 @@ for l in sys.stdin: print(say(b"more"))
     commit(clean)
     classifier.terminate()
     assert visit("play.games.example.com")[1] == "ok"
+    # It ends within 20 seconds of the commit, and what was kept goes too.
+    wait(lambda: api("GET", "/events?kind=connection") == [], "the end of the list of connections", 40)
+    assert visit("play.games.example.com")[1] == "ok"
+    time.sleep(1)
     assert api("GET", "/events?kind=connection") == [], "connections are kept while reporting is off"
 
 
@@ -3072,15 +3162,21 @@ def t_time():
         assert any(x["address"].endswith("192.168.1.10") for x in status()["clients"]), status()["clients"]
 
         # A wrong key is not believed. The receiver alone keeps the clock right.
+        # The clock of the host goes: it can be a second away from the one of this
+        # machine, which the receiver imitates, and of two nobody knows who is right.
         mine.terminate(); mine.wait(); remote.terminate(); remote.wait()
         def g(c):
             named(c["timeSources"], "office")["key"] = "6"
+            c["timeSources"] = [t for t in c["timeSources"] if t["name"] != "host"]
             c["ntp"].update(intercept=True, certificate="time")
         remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
         commit(g)
         assert os.stat(f"{tmp}/root/etc/chrony/ngfw.keys").st_mode & 0o007 == 0
         mine = chrony("fw", conf(), "time")
-        wait(lambda: status()["synchronized"] and status()["source"] in ("roof", "host"), "the receiver", 60)
+        try:
+            wait(lambda: status()["synchronized"] and status()["source"] == "roof", "the receiver", 60)
+        except RuntimeError:
+            raise RuntimeError(f"the receiver is not followed: {status()}")
         assert source("203.0.113.1")["answered"] == 0 and status()["stratum"] == 1, status()
         # A device that asks somebody else still gets an answer.
         assert asks("lan", "server 203.0.113.77 iburst") is not None
@@ -3833,6 +3929,215 @@ def t_dns_filter():
     assert "dns_filter" not in sh("nft list ruleset", "fw").stdout
 
 
+def start_ai(state, service="", trust=""):
+    """Starts the AI gateway: Fast LLM Proxy if it is next to ngfwd, or else a
+    stand-in. service is the address of api.anthropic.com, and trust the file
+    with the authority of its certificate."""
+    if not os.path.exists(f"{bins}/fastllm-proxy"):
+        return [spawn([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/llm.py", f"{state}/secrets.json", service, trust], "fw", "llm")]
+    for d in (tmp, f"{tmp}/root", f"{tmp}/root/var", f"{tmp}/root/var/lib"):
+        os.chmod(d, 0o755)  # the database does not run as root
+    pg = "/usr/lib/postgresql/" + sorted(os.listdir("/usr/lib/postgresql"))[-1] + "/bin"
+    open(f"{tmp}/passwd", "w").write(open("/etc/passwd").read() + "fastllm:x:65532:65532::/:/bin/false\n")
+    own = ["unshare", "-m", "sh", "-c", f'mount --bind {tmp}/passwd /etc/passwd && exec setpriv --reuid=65532 --regid=65532 --clear-groups "$@"', "sh"]
+    run, db = f"{state}/state/run", f"{state}/state/database"
+    if not os.path.exists(db):
+        subprocess.run(own + [f"{pg}/initdb", "-D", db, "-U", "fastllm", "-A", "trust", "--locale=C.UTF-8", "-E", "UTF8"], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(own + [f"{pg}/postgres", "--single", "-D", db, "postgres"], input=b"create database fastllm\n", check=True, capture_output=True)
+        subprocess.run(own + ["mkdir", "-p", run], check=True)
+    out = [spawn(own + [f"{pg}/postgres", "-D", db, "-c", "listen_addresses=", "-c", f"unix_socket_directories={run}"], "fw", "postgres-ai")]
+    wait(lambda: os.path.exists(f"{run}/.s.PGSQL.5432"), "the database", 60)
+    secrets = json.load(open(f"{state}/secrets.json"))
+    env = {"DATABASE_URL": f"postgres://fastllm@localhost/fastllm?host={run}", "TRUSTED_CALLER_SECRET": secrets["caller"], "ENCRYPTION_KEY": secrets["key"],
+           "PROXY_TOKEN": secrets["token"], "SSRF_ACCEPT": "203.0.113.1"}
+    if trust:
+        env["CA_BUNDLE"] = trust
+    return out + [spawn(["env"] + [f"FASTLLM_{k}={v}" for k, v in env.items()] + own + [f"{bins}/fastllm-proxy", "--role", "all", "--host", "127.0.0.1", "--port", "5304", "--admin-port", "5305"], "fw", "fastllm")]
+
+
+def t_ai_gateway():
+    "programs reach AI services through the gateway, each person with their own models and limits, and nobody sees the key"
+    code = """
+import http.server, json
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self): self.reply({"object": "list", "data": [{"id": "small-1"}]})
+    def do_POST(self):
+        ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        text = json.dumps({"key": self.headers.get("Authorization"), "others": [k for k in self.headers if k.lower().startswith("x-fastllm") or k.lower() in ("cookie", "x-api-key")], "model": ask["model"], "asked": ask["messages"][0]["content"]})
+        self.reply({"id": "1", "object": "chat.completion", "created": 1, "model": ask["model"], "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}], "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7}})
+    def reply(self, x):
+        b = json.dumps(x).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
+"""
+    running = [spawn([sys.executable, "-c", code], "wan", "ai-service")]
+    state = f"{tmp}/root/var/lib/ngfw-ai"
+    status = lambda: api("GET", "/status/ai-gateway")
+    def ask(model, ns="lan", at="192.168.1.1", headers="", text="hi"):
+        r = sh(f"""curl -s --max-time 20 -w '\n%{{http_code}}' http://{at}:4000/v1/chat/completions -H 'Content-Type: application/json' -H 'Authorization: Bearer mine' -H 'X-Api-Key: mine' {headers} -d '{{"model":"{model}","messages":[{{"role":"user","content":"{text}"}}]}}'""", ns, check=False)
+        text, _, number = r.stdout.rpartition("\n")
+        return int(number or 0), json.loads(text) if text.startswith("{") else text
+    def screen(path, method="GET"):
+        c = Unix("ngfw")
+        c.request(method, "/ai-gateway" + path, headers={"Cookie": "__Host-ngfw=secret", "X-Fastllm-Admin": "forged"})
+        r = c.getresponse()
+        return r.status, r.headers, r.read().decode()
+    def f(c):
+        c["users"] = (c.get("users") or []) + [{"name": "ann"}]
+        c["devices"] = (c.get("devices") or []) + [{"name": "laptop", "user": "ann", "addresses": ["192.168.1.10"]}]
+        c["addresses"] = (c.get("addresses") or []) + [{"name": "guest-net", "type": "static", "values": ["192.168.20.0/24"]}]
+        c["aiGateway"] = {"enabled": True, "from": ["inside", "guest"],
+                          "providers": [{"name": "dead", "type": "other", "address": "http://203.0.113.1:8067/v1"}, {"name": "far", "type": "other", "address": "http://203.0.113.1:8066/v1", "key": "real-key"}],
+                          "models": [{"name": "small", "targets": ["far/small-1"]}, {"name": "big", "targets": ["dead/big-1", "far/big-1"]}],
+                          "profiles": [{"name": "ann", "users": ["ann"]}, {"name": "guests", "sources": ["guest-net"], "models": ["small"], "requestsPerMinute": 3}]}
+    try:
+        commit(f)
+        rules = sh("nft list ruleset", "fw").stdout
+        assert "tcp dport 4000 accept" in rules
+        os.makedirs(f"{tmp}/root/run/ngfw-ai-gateway", exist_ok=True)
+        front = lambda: spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")
+        running.append(front())
+        wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
+        parts = start_ai(state)
+        running += parts
+        wait(lambda: status()["working"] and status()["settled"], "the gateway", 90)
+        wait(lambda: ask("small")[0] == 200, "the first answer", 40)
+        got = ask("small")[1]["choices"][0]["message"]["content"]
+        assert json.loads(got) == {"key": "Bearer real-key", "others": [], "model": "small-1", "asked": "hi"}, got
+        got = ask("big")
+        assert got[0] == 200 and json.loads(got[1]["choices"][0]["message"]["content"])["model"] == "big-1", got
+        # Each profile has its own models and limits.
+        assert ask("big", "guest", "192.168.20.1")[0] == 403, "a guest uses a model of others"
+        codes = [ask("small", "guest", "192.168.20.1")[0] for _ in range(5)]
+        assert codes[0] == 200 and codes[-1] == 429, codes
+        assert ask("small")[0] == 200, "the limit of others counts"
+        # Nobody can say that they are somebody else, and web pages get nothing.
+        assert ask("small", headers="-H 'Origin: https://example.com'")[0] == 403
+        assert ask("big", "guest", "192.168.20.1", "-H 'X-Fastllm-Caller: v1.7b7d.00'")[0] == 403
+        assert not reaches("wan", "203.0.113.2", 4000, timeout=1), "open to a zone that is not named"
+        assert not reaches("lan", "192.168.1.1", 5304, timeout=1) and not reaches("lan", "192.168.1.1", 5305, timeout=1), "the gateway answers without its front"
+        # The screens only show things, to the person who is signed in to the firewall.
+        code, head, page = screen("/?embed=usage")
+        assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
+        code, _, page = screen("/admin/config")
+        assert code == 200 and json.loads(page)["you"] == "root", page[:200]
+        assert screen("/admin/settings", "PUT")[0] == 403
+        # A profile can keep personal data from the service.
+        commit(lambda c: c["aiGateway"]["profiles"][0].update(mask=["emails", "cards"]))
+        said = lambda: json.loads(ask("small", text="mail ann@example.com or 4111 1111 1111 1111, not 4111 1111 1111 1112")[1]["choices"][0]["message"]["content"])["asked"]
+        wait(lambda: said() == "mail [email 1] or [card 1], not 4111 1111 1111 1112", "the service to get no personal data", 10)
+        # A device that no longer belongs to somebody loses access.
+        commit(lambda c: c["devices"][-1].update(user=None))
+        wait(lambda: ask("small")[0] == 403, "the device to lose access", 10)
+        commit(lambda c: c["devices"][-1].update(user="ann"))
+        wait(lambda: ask("small")[0] == 200, "the device to get access again", 10)
+        # Both parts come back by themselves, also from nothing.
+        for p in running[1:]: p.kill(); p.wait()
+        wait(lambda: not status()["working"], "the gateway to be missed", 15)
+        shutil.rmtree(f"{state}/state/database", ignore_errors=True)
+        shutil.rmtree(f"{state}/state/run", ignore_errors=True)
+        running += [front()] + start_ai(state)
+        wait(lambda: ask("small")[0] == 200, "the gateway to return", 60)
+    finally:
+        def undo(c):
+            c["aiGateway"] = None
+            c["users"] = [u for u in c["users"] if u["name"] != "ann"]
+            c["devices"] = [d for d in c["devices"] if d["name"] != "laptop"]
+            c["addresses"] = [a for a in c["addresses"] if a["name"] != "guest-net"]
+        try:
+            commit(undo)
+        finally:
+            for p in running: p.kill(); p.wait()
+    assert status() == {"enabled": False, "working": False, "screens": False, "settled": False}, status()
+    assert "dport 4000" not in sh("nft list ruleset", "fw").stdout
+
+
+def t_ai_on_the_way():
+    "requests to AI services go through the gateway without any setting in the program, and only company accounts get in"
+    d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/ngfw-ai"
+    os.chmod(tmp, 0o755); os.chmod(d, 0o755)
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -addext keyUsage=critical,keyCertSign,cRLSign -keyout {d}/ca.key -out {d}/real.pem")
+    sh(f"openssl req {ec} -subj /CN=site -keyout {d}/site.key -out {d}/site.csr")
+    open(d + "/ext", "w").write("subjectAltName=DNS:api.anthropic.com,DNS:claude.ai,DNS:www.google.com,DNS:site.test\nauthorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash")
+    sh(f"openssl x509 -req -in {d}/site.csr -CA {d}/real.pem -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
+    code = f"""
+import http.server, json, ssl
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *a): pass
+    def do_GET(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        own = lambda k: k.lower() in ("x-api-key", "x-googapps-allowed-domains") or k.lower().startswith(("x-ngfw", "x-fastllm"))
+        b = json.dumps({{"id": "m", "type": "message", "role": "assistant", "content": [], "usage": {{"input_tokens": 3, "output_tokens": 4}}, "from": self.client_address[0], "path": self.path, "headers": {{k.lower(): v for k, v in self.headers.items() if own(k)}}}}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    do_POST = do_GET
+s = http.server.ThreadingHTTPServer(("", 443), H)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain("{d}/site.pem", "{d}/site.key")
+s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+s.serve_forever()
+"""
+    running, gateway = [spawn([sys.executable, "-c", code], "wan", "services")], []
+    wait(lambda: reaches("fw", seven, 443), "the services", 30)
+    def ask(host="api.anthropic.com", model="", trust="ours", ns="lan"):
+        data = f"""-H 'X-Api-Key: mine' -H 'X-GoogApps-Allowed-Domains: evil.com' {f"-H 'Content-Type: application/json' -d '" + json.dumps({"model": model, "messages": []}) + "'" if model else ""}"""
+        r = sh(f"curl -s -m 10 -w '\n%{{http_code}}' --cacert {d}/{trust}.pem --resolve {host}:443:{seven} {data} https://{host}/v1/messages", ns, check=False)
+        text, _, number = r.stdout.rpartition("\n")
+        return int(number or 0), json.loads(text) if text.startswith("{") else text
+    status = lambda: api("GET", "/status/ai-gateway")
+    def f(c):
+        c["decryption"] = {"enabled": True}
+        c["companyAccounts"] = {"google": ["example.com"]}
+        c["aiGateway"] = {"enabled": True, "from": ["inside"], "providers": [{"name": "far", "type": "other", "address": "http://203.0.113.1:8066/v1"}],
+                          "models": [{"name": "small", "targets": ["far/small-1"]}], "profiles": [{"name": "all", "models": ["small"]}]}
+        c["policies"].insert(0, {"name": "ai", "from": "inside", "to": "outside", "action": "allow", "ai": "gateway-only", "companyAccounts": True, "log": True})
+    try:
+        commit(f)
+        for x in ("ngfw-ai-gateway", "ngfw-decrypt"):
+            os.makedirs(f"{tmp}/root/run/{x}", exist_ok=True)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/ours.pem http://ngfw/api/v1/decryption/authority/pem")
+        settings = f"{tmp}/root/etc/ngfw/generated/decrypt.json"
+        own = json.load(open(settings))
+        assert own["aiGateway"] == "/run/ngfw-ai-gateway/taken.sock", own
+        json.dump({**own, "aiGateway": f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"}, open(f"{d}/decrypt.json", "w"))
+        running.append(spawn(["env", f"SSL_CERT_FILE={d}/real.pem", f"{bins}/ngfw-decrypt", "-config", f"{d}/decrypt.json",
+                              "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        # Without the gateway, requests go straight on, and say nothing of us.
+        code, got = ask(model="big")
+        assert code == 200 and got["headers"] == {"x-api-key": "mine", "x-googapps-allowed-domains": "evil.com"}, got
+        # A service for everybody learns which accounts are ours.
+        code, got = ask("www.google.com")
+        assert code == 200 and got["headers"]["x-googapps-allowed-domains"] == "example.com", got
+        # Other sites stay closed, and other AI services are refused.
+        assert ask("site.test")[0] == 0 and ask("site.test", trust="real")[0] == 200, "a site was opened that nobody asked for"
+        assert ask("claude.ai")[0] == 0 and ask("claude.ai", trust="real")[0] == 0, "another AI service gets through"
+        seen = wait(lambda: [e for e in api("GET", "/events?kind=policy&search=claude.ai") if e.get("decryption") == "stopped"], "the log entry")[0]
+        assert seen["policy"] == "ai" and "AI" in json.dumps(seen), seen
+
+        gateway += [spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")]
+        wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
+        os.makedirs("/etc/netns/fw", exist_ok=True)
+        open("/etc/netns/fw/hosts", "w").write(f"127.0.0.1 localhost\n{seven} api.anthropic.com\n")
+        gateway += start_ai(state, seven, f"{d}/real.pem")
+        wait(lambda: status()["working"] and status()["settled"], "the gateway", 90)
+        # Now the profile decides about the model, and the program pays with its own key.
+        wait(lambda: ask(model="big")[0] == 403, "the gateway to refuse a model", 20)
+        code, got = ask(model="small-1")
+        assert code == 200 and got["path"] == "/v1/messages" and got["headers"] == {"x-api-key": "mine", "x-googapps-allowed-domains": "evil.com"}, got
+        assert ask("www.google.com")[0] == 200
+    finally:
+        shutil.rmtree("/etc/netns/fw", ignore_errors=True)
+        def undo(c):
+            c["aiGateway"] = c["companyAccounts"] = c["decryption"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] != "ai"]
+        try:
+            commit(undo)
+        finally:
+            for p in running + gateway: p.kill(); p.wait()
+
+
 def t_alerts():
     "an alert reaches a webhook, also when that was away for a while"
     commit(lambda c: c.update(alerts=[{"name": "phone", "type": "webhook", "url": "http://203.0.113.1:8222/hook", "events": ["commit"]}]))
@@ -3938,8 +4243,8 @@ h.ThreadingHTTPServer(("", 8223), H).serve_forever()
     wait(lambda: line()["up"], "the end of the outage", 40)
     out = api("GET", "/status/internet-lines")["outages"]
     assert len(out) == 1 and out[0]["end"], out
-    kinds = [e["event"] for e in api("GET", "/status/alerts")]
-    assert "line-down" in kinds and "line-up" in kinds, kinds
+    # The alert follows the state.
+    wait(lambda: {"line-down", "line-up"} <= {e["event"] for e in api("GET", "/status/alerts")}, "the alerts of the outage", 10)
     p.kill(); p.wait()
     commit(lambda c: c.update(internetLines=[], shaping=[]))
 
@@ -4291,7 +4596,7 @@ def start_proxy():
     shutil.rmtree(d, ignore_errors=True)
     shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
     os.makedirs("/run/ngfw-proxy", exist_ok=True)
-    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates")
+    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates").replace("/var/lib/ngfw/visitors.map", f"{tmp}/state/visitors.map")
     open(f"{d}/haproxy.cfg", "w").write(cfg)
     ports = [w.split(":::")[1].split()[0] for w in cfg.splitlines() if "bind :::" in w]
     p = spawn(["haproxy", "-W", "-f", f"{d}/haproxy.cfg"], "fw", "haproxy")
@@ -4465,6 +4770,83 @@ cat ca.pem >>roots.pem""")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
 
+def t_visitors():
+    "visitors sign in at the firewall before they reach a published server, and only those who may enter get there"
+    web = web_server("lan", 8081, "one")
+    password = "correct horse battery"
+    def publish(c):
+        c["users"] += [{"name": "ann", "password": password}, {"name": "bob", "password": password}]
+        c["groups"] = (c.get("groups") or []) + [{"name": "readers", "members": ["ann"]}]
+        c["certificates"] = [{"name": "sites", "domains": ["wiki.example.test", "photos.example.test", "login.example.test"], "challenge": "http", "zone": "outside"}]
+        c["acme"] = {"directory": "https://203.0.113.1:14000/dir", "acceptTerms": True}
+        c["serverPools"] = [{"name": "site", "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}]
+        c["services"] = (c.get("services") or []) + [{"name": "sites", "protocol": "tcp", "ports": ["443"]}]
+        c["signIn"] = {**(c.get("signIn") or {}), "visitorHost": "login.example.test"}
+        for n, more in (("wiki", {"users": ["readers"]}), ("photos", {})):
+            c["policies"].append({"name": n, "from": "outside", "services": ["sites"], "action": "allow", **more,
+                                  "sendTo": {"pool": "site", "certificate": "sites", "hostNames": [n + ".example.test"]},
+                                  "signIn": {"enabled": True, "openPaths": ["/hook"]}})
+    before = api("GET", "/config/running")
+    commit(publish)
+    proxy, _ = start_proxy()
+
+    def curl(who, url, *more):
+        """Returns the status, the address at the end and the body, as a browser with cookies of its own."""
+        r = subprocess.run(["ip", "netns", "exec", "wan", "curl", "-sSk", "-m", "10", "-L", *([] if "Accept: application/json" in more else ["-H", "Accept: text/html"]), "-b", f"{tmp}/{who}.jar", "-c", f"{tmp}/{who}.jar",
+                            "--connect-to", "::203.0.113.2:443", "-w", "\n%{http_code} %{url_effective}", *more, url], capture_output=True, text=True)
+        body, _, last = r.stdout.rpartition("\n")
+        status, _, at = last.partition(" ")
+        return int(status or 0), at, body + r.stderr
+    def sign_in(who, url, word=password):
+        status, at, body = curl(who, url)
+        assert status == 200 and at.startswith("https://login.example.test/.ngfw/sign-in"), (status, at, body[-300:])
+        hidden = {k: html.unescape(v) for k, v in re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', body)}
+        fields = [x for k, v in {**hidden, "user": who, "password": word}.items() for x in ("--data-urlencode", f"{k}={v}")]
+        return curl(who, "https://login.example.test/.ngfw/sign-in", *fields)
+    seen = lambda body: {k.lower(): v for k, v in json.loads(body)["headers"].items()}
+    try:
+        # Without signing in nothing but the open path gets to the server.
+        for more in (("-H", "Accept: application/json"), ("-d", "x=1")):
+            got = curl("nobody", "https://wiki.example.test/", *more)
+            assert got[0] == 401, (more, got)
+        status, _, body = curl("nobody", "https://wiki.example.test/hook/1", "-H", "X-Forwarded-User: ann")
+        assert status == 200 and "x-forwarded-user" not in seen(body), body
+        assert "not correct" in sign_in("ann", "https://wiki.example.test/", "wrong password")[2]
+
+        # The visitor gets back to the page they asked for, and the server
+        # learns who it is but never sees the cookie.
+        status, at, body = sign_in("ann", "https://wiki.example.test/page?x=1&y=2")
+        assert status == 200 and at == "https://wiki.example.test/page?x=1&y=2", (status, at, body[-300:])
+        assert json.loads(body)["path"] == "/page?x=1&y=2" and seen(body)["x-forwarded-user"] == "ann" and "ngfw" not in body, body
+        assert seen(curl("ann", "https://wiki.example.test/", "-H", "X-Forwarded-User: admin")[2])["x-forwarded-user"] == "ann"
+        # One sign-in opens the other server too.
+        status, at, body = curl("ann", "https://photos.example.test/")
+        assert status == 200 and at == "https://photos.example.test/" and seen(body)["x-forwarded-user"] == "ann", (status, at, body[-300:])
+        # Someone else signs in, but may only see the photos.
+        status, _, body = sign_in("bob", "https://photos.example.test/")
+        assert status == 200 and seen(body)["x-forwarded-user"] == "bob", body
+        status, at, body = curl("bob", "https://wiki.example.test/")
+        assert status == 403 and "may not open" in body, (status, at, body)
+        assert {v["user"] for v in api("GET", "/status/visitors")} == {"ann", "bob"}
+        assert not reaches("wan", "203.0.113.2", 28015, timeout=1), "the page is open without the proxy"
+
+        # Who signed in stays so over a restart of the proxy.
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert seen(curl("ann", "https://wiki.example.test/")[2])["x-forwarded-user"] == "ann"
+        # Leaving the group, or being signed out, counts at once.
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "readers").update(members=["bob"]))
+        wait(lambda: curl("ann", "https://wiki.example.test/")[0] == 403, "the change of the group")
+        assert curl("ann", "https://photos.example.test/")[0] == 200
+        wait(lambda: curl("bob", "https://wiki.example.test/")[0] == 200, "the new member")
+        api("DELETE", "/status/visitors/bob")
+        wait(lambda: "/.ngfw/sign-in" in curl("bob", "https://photos.example.test/")[1], "the sign-out")
+        assert {v["user"] for v in api("GET", "/status/visitors")} == {"ann"}
+    finally:
+        proxy.terminate(); proxy.wait(); web.terminate()
+        d = api("GET", "/config/draft")
+        api("POST", "/config/commit", {"revision": api("PUT", "/config/draft", {"revision": d["revision"], "config": before})["revision"]})
+
+
 def t_webfirewall():
     "attacks on a published service are stopped, normal requests arrive, and the service survives without the inspection"
     web = web_server("lan", 8081, "one")
@@ -4604,7 +4986,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "time": 70, "behaviour": 60}
+        "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.

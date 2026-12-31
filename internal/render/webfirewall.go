@@ -67,8 +67,9 @@ func names(services []api.PublishedService) string {
 	return strings.Join(out, " ")
 }
 
-// inspect sends the requests of a listener for protected services there.
-func (h *proxyConf) inspect(services []api.PublishedService) {
+// inspect prepares the requests of a listener for protected services, and returns
+// the condition for sending them there.
+func (h *proxyConf) inspect(services []api.PublishedService) (cond string) {
 	var on []api.PublishedService
 	for _, s := range services {
 		if model.Protects(s) {
@@ -76,10 +77,10 @@ func (h *proxyConf) inspect(services []api.PublishedService) {
 		}
 	}
 	if len(on) == 0 {
-		return
+		return ""
 	}
-	cond := fmt.Sprintf("if { var(txn.svc) -m str %s }", names(on))
+	cond = fmt.Sprintf("if { var(txn.svc) -m str %s }", names(on))
 	h.line("    http-request set-header %s %%[var(txn.svc)] %s", webfirewall.HeaderService, cond)
 	h.line("    http-request set-header %s %%[src] %s", webfirewall.HeaderSource, cond)
-	h.line("    use_backend %s %s", inspectBackend, cond)
+	return cond
 }

@@ -5,6 +5,7 @@ package update
 
 import (
 	"archive/tar"
+	"cmp"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -29,6 +30,7 @@ const (
 	signatureName = "manifest.sig"
 	packageDir    = "packages/"
 	product       = "ng-firewall"
+	moduleProduct = "ng-firewall-module" // earlier versions refuse it
 	format        = 1
 	maxManifest   = 4 << 20
 	// The signature is only valid for this purpose.
@@ -46,6 +48,11 @@ type Manifest struct {
 	Architecture string    `json:"architecture"`
 	Built        time.Time `json:"built"`
 	Notes        string    `json:"notes,omitempty"`
+	// Module is set for an update of one module, such as ips. It is for one
+	// version of the firewall. Program is the version of what runs in it.
+	Module  string `json:"module,omitempty"`
+	For     string `json:"for,omitempty"`
+	Program string `json:"program,omitempty"`
 	// Install lists the packages that must be there afterwards. The others
 	// are only used to renew what is installed, or because these need them.
 	Install []string        `json:"install"`
@@ -64,6 +71,15 @@ func (m Manifest) Security() bool {
 	return securityRE.MatchString(m.Notes)
 }
 
+// Restart is why the makers want a restart into this update, or empty. Its notes
+// have a line for that, such as "Restart: a hole in the kernel is closed".
+func (m Manifest) Restart() string {
+	if x := restartRE.FindStringSubmatch(m.Notes); x != nil {
+		return cmp.Or(x[1], "its makers ask for it")
+	}
+	return ""
+}
+
 // Size is the size of all packages.
 func (m Manifest) Size() int64 {
 	var n int64
@@ -77,16 +93,19 @@ var (
 	versionRE  = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~-]{0,100}$`)
 	fileRE     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+~%:_-]{0,250}$`)
 	securityRE = regexp.MustCompile(`(?im)^\s*security:`)
+	restartRE  = regexp.MustCompile(`(?im)^\s*restart:\s*(.*?)\s*$`)
 	nameRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]{0,100}$`)
 )
 
 func (m Manifest) check() error {
 	switch {
-	case m.Product != product:
+	case m.Product != product && m.Product != moduleProduct:
 		return errors.New("this file is not an update of NG Firewall")
 	case m.Format != format:
 		return errors.New("this update needs a newer version first")
-	case !versionRE.MatchString(m.Version) || len(m.Install) == 0:
+	case !versionRE.MatchString(m.Version) || len(m.Install) == 0 || (m.Product == moduleProduct) != (m.Module != ""):
+		return errors.New("the update is damaged")
+	case m.Module != "" && (!nameRE.MatchString(m.Module) || !versionRE.MatchString(m.For) || !slices.Equal(m.Install, []string{modulePackage(m.Module)})):
 		return errors.New("the update is damaged")
 	}
 	for _, p := range m.Install {
@@ -230,6 +249,9 @@ func unpackFile(r io.Reader, f File, dir, name string) error {
 // the list of files.
 func Pack(w io.Writer, m Manifest, dir string, key ed25519.PrivateKey) error {
 	m.Format, m.Product, m.Files = format, product, map[string]File{}
+	if m.Module != "" {
+		m.Product = moduleProduct
+	}
 	es, err := os.ReadDir(dir)
 	if err != nil {
 		return err

@@ -89,6 +89,11 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           web firewall: {p.webFirewall.mode}
         </Chip>
       )}
+      {p.signIn?.enabled && (
+        <Chip to="/sign-in" state={state} tone="good">
+          sign in first
+        </Chip>
+      )}
       {looks && (
         <Chip to="/ips" state={state} tone={on ? "good" : "warn"} title={on ? undefined : "Intrusion prevention is turned off, so nothing is inspected"}>
           {on ? `intrusions: ${p.ips}` : "intrusions: turned off"}
@@ -154,7 +159,7 @@ const kinds = {
   servers: (p: Policy) => !!p.sendTo,
   addresses: (p: Policy) => !!p.sender || !!p.sendTo,
   way: (p: Policy) => !!p.wayOut,
-  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.tls),
+  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.signIn?.enabled || p.tls),
 };
 
 export const standardFields: Field[] = [

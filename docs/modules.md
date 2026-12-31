@@ -1,7 +1,7 @@
 # Modules
 
-Features that need much memory are modules: intrusion prevention, DNS filtering and your own
-containers. A module that the configuration does not use is off, and takes no memory or processor.
+Features that need much memory are modules: intrusion prevention, DNS filtering, the
+[AI gateway](ai-gateway.md) and your own containers. A module that the configuration does not use is off, and takes no memory or processor.
 `show modules` and the page **Services › Modules** tell what runs and what it uses.
 
 ![The page Modules](images/gui/modules/modules.png)
@@ -17,4 +17,4 @@ needs the room. Intrusion prevention adds 450 to 700 MB. On a board with 2 GB of
 memory or less, leave modules and containers off: nothing of this runs then.
 
 Each module is a Debian package with its image inside, so it can be updated or
-taken back on its own. The packages come from `packaging/build-modules.sh`.
+taken back on its own, see [Updates](updates.md#modules). The packages come from `packaging/build-modules.sh`.

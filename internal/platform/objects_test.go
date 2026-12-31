@@ -2,6 +2,8 @@ package platform
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -63,5 +65,26 @@ func TestDnsFilterHasNoRights(t *testing.T) {
 	}
 	if strings.Contains(s, "privileged") || strings.Contains(s, `"add"`) {
 		t.Error("the filter has rights:", s)
+	}
+}
+
+func TestAiGateway(t *testing.T) {
+	c := model.Config{AiGateway: &api.AiGateway{Enabled: model.Ptr(true), Providers: &[]api.AiProvider{{Name: "home", Type: "other", Address: model.Ptr("http://192.0.2.20/v1")}}}}
+	file := filepath.Join(t.TempDir(), "secrets.json")
+	if o := aiGateway(c, "x", file); len(o) != 0 {
+		t.Error("it starts without its secrets")
+	}
+	if err := os.WriteFile(file, []byte(`{"caller":"a","key":"b","token":"c"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(aiGateway(c, "x", file))
+	s := string(b)
+	for _, want := range []string{`"--host","127.0.0.1"`, `"runAsNonRoot":true`, `"drop":["ALL"]`, `{"name":"FASTLLM_SSRF_ACCEPT","value":"192.0.2.20"}`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %s in %s", want, s)
+		}
+	}
+	if strings.Contains(s, "privileged") || strings.Contains(s, `"add"`) {
+		t.Error("the gateway has rights:", s)
 	}
 }

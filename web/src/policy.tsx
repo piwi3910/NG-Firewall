@@ -78,6 +78,7 @@ const refuses = (i: Item) => i.action === "deny" || i.action === "reject";
 const poolMode = (i: Item) => (i["sendTo.mode"] ? String(i["sendTo.mode"]) : i["sendTo.certificate"] ? "https" : "tcp");
 const pooled = (i: Item) => !!i["sendTo.pool"];
 const asked = (i: Item, ...modes: string[]) => pooled(i) && modes.includes(poolMode(i));
+const signsIn = (i: Item) => asked(i, "https") && !!i["signIn.enabled"];
 const serves = (i: Item) => pooled(i) && i.action === "allow";
 
 type Part = {
@@ -146,6 +147,18 @@ const parts: Part[] = [
       { key: "webFirewall.profile", label: "Profile", type: "choice", none: "Usual, without exceptions", options: profiles },
     ],
     links: (i) => [i["webFirewall.profile"] ? { label: `Open ${String(i["webFirewall.profile"])}`, to: openAt("/web-firewall", "webFirewall.profiles", i["webFirewall.profile"]) } : { label: "Open web firewall", to: "/web-firewall" }],
+  },
+  {
+    key: "signIn",
+    title: "Sign in first",
+    about: "Visitors see a sign-in page of the firewall before they reach the servers. Users and groups, above, say who may enter.",
+    fits: (i) => i.action === "allow" && asked(i, "https"),
+    start: { "signIn.enabled": true },
+    fields: [
+      { key: "signIn.enabled", label: "Ask visitors to sign in", type: "check" },
+      { key: "signIn.openPaths", label: "Open without signing in", type: "list", placeholder: "/api/webhook", help: "Paths for apps and services that cannot show a page, with everything below them" },
+    ],
+    links: () => [{ label: "Ways to sign in", to: "/sign-in" }],
   },
   {
     key: "ips",
@@ -247,8 +260,8 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo", "webFirewall", "ips", "tls", "bandwidth", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "ips", "tls", "setTag", "addSourceTo"] : [];
-  const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")));
+  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "tls", "bandwidth", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "tls", "setTag", "addSourceTo"] : [];
+  const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }
 
@@ -365,7 +378,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             <div className="min-w-0 space-y-3">
               {input({ key: "from", label: "From zone", type: "choice", options: zones, none: anyZone ? none : undefined })}
               {!apply && input({ key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), any: "Any address" })}
-              {!apply && (!serves(item) || has(item, "users")) && input({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: "Anyone" })}
+              {!apply && (!serves(item) || signsIn(item) || has(item, "users")) && input({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: signsIn(item) ? "Everyone who can sign in" : "Anyone" })}
             </div>
             <div className="min-w-0 space-y-3">
               {input({

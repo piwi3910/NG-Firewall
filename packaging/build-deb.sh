@@ -15,12 +15,17 @@ for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login; do
 	*) dir=usr/lib/ngfw ;;
 	esac
 	mkdir -p "$root/$dir"
+	# Only these say their version. The others stay the same file while their code
+	# does, so an update does not have to start them again.
+	flags="-s -w"
+	case $cmd in ngfwd | ngfw) flags="$flags -X main.version=$version" ;; esac
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
-		-ldflags "-s -w -X main.version=$version" -o "$root/$dir/$cmd" "./cmd/$cmd"
+		-ldflags "$flags" -o "$root/$dir/$cmd" "./cmd/$cmd"
 done
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-decrypt" ./cmd/ngfw-decrypt
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-accelerate" ./cmd/ngfw-accelerate
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-webfirewall" ./cmd/ngfw-webfirewall
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-ai-gateway" ./cmd/ngfw-ai-gateway
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza/v3)/LICENSE" "$root/usr/share/doc/ngfw/coraza.txt"
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza-coreruleset/crs/v4)/LICENSE" "$root/usr/share/doc/ngfw/owasp-crs.txt"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C dnsproof build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-dnsproof" .
@@ -34,7 +39,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C tailscale build -trimpath -buildvcs=
 	-ldflags "-s -w" -o "$root/usr/lib/ngfw/tailscaled" tailscale.com/cmd/tailscaled
 install -Dm644 "$(go -C tailscale list -m -f '{{.Dir}}' tailscale.com)/LICENSE" "$root/usr/share/doc/ngfw/tailscale.txt"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C cloudflared build -trimpath -buildvcs=false \
-	-ldflags "-s -w -X main.Version=ngfw-$version" -o "$root/usr/lib/ngfw/cloudflared" github.com/cloudflare/cloudflared/cmd/cloudflared
+	-ldflags "-s -w -X main.Version=ngfw" -o "$root/usr/lib/ngfw/cloudflared" github.com/cloudflare/cloudflared/cmd/cloudflared
 install -Dm644 "$(go -C cloudflared list -m -f '{{.Dir}}' github.com/cloudflare/cloudflared)/LICENSE" "$root/usr/share/doc/ngfw/cloudflared.txt"
 # Not built with Go, so another architecture needs a compiler for it.
 [ "$arch" = "$(dpkg --print-architecture)" ] || : "${CC:?set CC to a C compiler for $arch that finds OpenSSL}"
@@ -111,7 +116,8 @@ if [ "$1" = configure ]; then
 		printf 'nameserver 127.0.0.2\nnameserver 127.0.0.1\n' >/etc/resolv.conf
 	fi
 fi
-if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+# A live update starts what changed again itself, once everything is there.
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$NGFW_LIVE" ]; then
 	systemctl daemon-reload
 	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then

@@ -28,12 +28,14 @@ const (
 )
 
 func packagesDir() string           { return filepath.Join(Dir, "packages") }
+func previousDir() string           { return filepath.Join(Dir, "previous") }
 func savedDir(system string) string { return filepath.Join(Dir, "saved", system) }
 
 // File names in Dir.
 const (
 	stateFile  = "state.json"
 	UpdateFile = "update.file"
+	moduleFile = "module.file"
 )
 
 // System is a complete installation, on the partition with its name.
@@ -44,6 +46,14 @@ type System struct {
 	// Started is false until the system was found good once.
 	Started bool `json:"started,omitempty"`
 	Failed  bool `json:"failed,omitempty"`
+	// Reason is why an update could not go into the running system.
+	Reason string `json:"reason,omitempty"`
+	// Debian lists the newer parts of Debian that it was made for.
+	Debian []Package `json:"debian,omitempty"`
+	// Waiting are packages of Debian that a live update left as they were, since
+	// a time. They need a restart.
+	Waiting []string  `json:"waiting,omitempty"`
+	Since   time.Time `json:"since,omitzero"`
 }
 
 // Trial is a start that has to prove itself.
@@ -68,6 +78,19 @@ type Last struct {
 	Reason  string    `json:"reason,omitempty"`
 	Time    time.Time `json:"time"`
 	Mirror  bool      `json:"mirror,omitempty"` // the version is the same, but on mirrored drives
+	Live    bool      `json:"live,omitempty"`   // without a restart
+	Debian  bool      `json:"debian,omitempty"` // the version is the same, but parts of Debian are newer
+	Module  string    `json:"module,omitempty"` // the versions are those of this module
+}
+
+// Live is an update of the running system that has to prove itself.
+type Live struct {
+	System string    `json:"system"`
+	From   string    `json:"from"`
+	To     string    `json:"to"`
+	Time   time.Time `json:"time"`
+	Before Before    `json:"before"`
+	Module string    `json:"module,omitempty"` // From and To are versions of this module
 }
 
 // State is what is known about the systems on the disk.
@@ -75,6 +98,9 @@ type State struct {
 	Systems []System `json:"systems"`
 	Trial   *Trial   `json:"trial,omitempty"`
 	Last    *Last    `json:"last,omitempty"`
+	Live    *Live    `json:"live,omitempty"`
+	// Patches counts live updates since the other system was made.
+	Patches int `json:"patches,omitempty"`
 }
 
 func (s *State) find(name string) *System {
@@ -109,6 +135,8 @@ const (
 	StepDownload = "downloading"
 	StepInstall  = "installing"
 	StepRestart  = "restarting"
+	StepBackup   = "backing-up"
+	StepCheck    = "checking"
 	StepCopy     = "copying"
 	StepData     = "moving-data"
 	StepAdd      = "adding"

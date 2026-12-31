@@ -33,9 +33,32 @@ nobody looks. Quarantine is off until you turn it on:
 - `allow` names address objects that it still reaches, such as an update server.
   A policy must allow that too.
 - Devices on the same network reach each other through the switch, which the
-  firewall does not see. Put devices you trust less in a zone of their own.
+  firewall does not see. Put devices you trust less in a zone of their own, or
+  [block it at the switch](#block-it-at-the-switch-too).
 - A device is known by its hardware address, so another IP address does not
   help it. Behind another router only the IP address is known.
+
+## Block it at the switch too
+
+With [connected switches and access points](switches.md), the device can lose its
+own network as well, so it can't infect its neighbours:
+
+=== "Web interface"
+
+    **Firewall › Quarantine**: under **Settings**, turn on **Also block at switches and access points**.
+
+=== "Command line"
+
+    ```
+    fw# set quarantine at-switch
+    fw# commit
+    ```
+
+It then reaches nothing at all: not what `allow` names, and not the web interface
+of the firewall. So release it from another device, or wait until its time is over.
+The block starts within seconds of the quarantine, and up to a few minutes later if
+the controller does not answer. It works with UniFi (with a local account), Omada,
+MikroTik, Meraki, Nebula, and for Wi-Fi OpenWrt. With the others, only the firewall cuts it off.
 
 ## What puts a device there
 

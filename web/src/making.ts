@@ -28,6 +28,8 @@ export const nouns = {
   "webFirewall.profiles": "profile",
   "sdwan.lines": "line",
   "sdwan.qualities": "quality",
+  "aiGateway.providers": "provider",
+  "aiGateway.models": "model",
 };
 export type Kind = keyof typeof nouns;
 
