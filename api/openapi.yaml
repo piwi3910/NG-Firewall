@@ -3909,7 +3909,7 @@ components:
         alerts: { $ref: '#/components/schemas/Values', description: 'Attack alerts, also of attacks that were stopped' }
     Hardware:
       type: object
-      required: [time, problems, machine, processor, memory, temperatures, fans, readings, fileSystems, drives, ports, processes]
+      required: [time, problems, machine, processor, memory, temperatures, fans, sensorChips, sensorDrivers, readings, fileSystems, drives, ports, processes]
       properties:
         time: { type: string, format: date-time, description: When this was measured }
         problems:
@@ -3925,6 +3925,15 @@ components:
         fans:
           type: array
           items: { $ref: '#/components/schemas/HardwareFan' }
+        noFans: { type: string, description: 'Why there are no fans, if there are none' }
+        sensorChips:
+          type: array
+          description: Names that Linux gives the chips with sensors it found
+          items: { type: string }
+        sensorDrivers:
+          type: array
+          description: Drivers for chips of the mainboard that were tried at the start
+          items: { $ref: '#/components/schemas/HardwareSensorDriver' }
         readings:
           type: array
           description: Voltages and power
@@ -4037,6 +4046,13 @@ components:
         name: { type: string }
         rpm: { type: integer, description: Turns per minute }
         stopped: { type: boolean, description: It turned before and does not now }
+    HardwareSensorDriver:
+      type: object
+      required: [name, loaded]
+      properties:
+        name: { type: string }
+        loaded: { type: boolean, description: It found its chip }
+        error: { type: string, description: Why it did not load }
     HardwareReading:
       type: object
       required: [name, unit, value]
