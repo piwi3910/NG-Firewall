@@ -13,6 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 )
 
@@ -60,6 +61,8 @@ func newServer(t *testing.T) (*Server, client, client) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Reports = NewReports(filepath.Join(dir, "reports"), filepath.Join(dir, "sent"))
+	s.Traffic, _ = traffic.Open(dir)
 	return s, client{t, s.Handler(false)}, client{t, s.Handler(true)}
 }
 

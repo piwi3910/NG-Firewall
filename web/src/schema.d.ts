@@ -1372,6 +1372,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What passed the firewall or was stopped, counted by website, app, device and more
+         * @description Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+         *     hour, and whole days for as long as the configuration says.
+         */
+        get: operations["getTrafficReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What stands out in the traffic and in how policies are used, with rules to consider */
+        get: operations["getReportAdvice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/report-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the report by email now */
+        post: operations["sendReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/policies/from-traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a policy from traffic that was seen
+         * @description Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+         *     waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+         *     Without apply, the rule goes into the draft to be changed first.
+         */
+        post: operations["ruleFromTraffic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/dynamic-dns": {
         parameters: {
             query?: never;
@@ -2801,10 +2878,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+         * @description Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "threat" | "web" | "system";
+        EventKind: "policy" | "ips" | "threat" | "web" | "system" | "connection";
         Event: {
             /** Format: int64 */
             id: number;
@@ -2838,6 +2915,23 @@ export interface components {
             category?: string;
             /** @description Name of the server the client asked for */
             serverName?: string;
+            /** @description Website that the server belongs to, such as example.com */
+            site?: string;
+            /** @description Inside device, by its hardware address or IP address. These fields need reporting to be on */
+            device?: string;
+            deviceName?: string;
+            user?: string;
+            /** @description Two letters of the country of the outside address */
+            country?: string;
+            /** @description Zone where the traffic came in */
+            from?: string;
+            /** @description Zone where it leaves */
+            to?: string;
+            /**
+             * @description How the device is involved. With in, others connect to it
+             * @enum {string}
+             */
+            direction?: "out" | "in" | "between" | "firewall";
             decryption?: components["schemas"]["DecryptionResult"];
             /** @description Why the connection was not decrypted */
             decryptionReason?: string;
@@ -2848,6 +2942,8 @@ export interface components {
              * @enum {string}
              */
             listed?: "source" | "destination";
+            /** @description Keyword of the policy that wrote this entry */
+            keyword?: string;
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
@@ -2895,6 +2991,157 @@ export interface components {
         };
         /** @enum {string} */
         HistoryRange: "hour" | "day" | "week" | "month";
+        /** @enum {string} */
+        ReportRange: "hour" | "day" | "week" | "month" | "quarter" | "year";
+        /**
+         * @description Connections, alerts of intrusion prevention, traffic stopped by threat blocking, or requests to published services
+         * @enum {string}
+         */
+        ReportKind: "connection" | "attack" | "threat" | "request";
+        /**
+         * @description Site is the website, such as example.com, and host the full name of the server. Detail is the
+         *     signature of an attack, or the list of a threat. Status is the answer to a request. Host is only kept
+         *     for a week
+         * @enum {string}
+         */
+        ReportField: "device" | "user" | "from" | "to" | "policy" | "app" | "category" | "site" | "host" | "port" | "country" | "direction" | "action" | "decryption" | "reason" | "service" | "status" | "detail" | "severity";
+        TrafficReport: {
+            /** @description Whether reporting is on in the running configuration */
+            enabled: boolean;
+            /**
+             * Format: date-time
+             * @description The oldest record there is. Missing when there is none
+             */
+            since?: string;
+            /**
+             * Format: date-time
+             * @description Beginning of the first bar
+             */
+            from: string;
+            /** Format: date-time */
+            until: string;
+            /** @description Time of one bar */
+            stepSeconds: number;
+            total: components["schemas"]["ReportCount"];
+            bars: components["schemas"]["ReportCount"][];
+            lists: components["schemas"]["ReportList"][];
+        };
+        ReportCount: {
+            /**
+             * Format: int64
+             * @description Connections
+             */
+            count: number;
+            /** Format: int64 */
+            blocked: number;
+            /**
+             * Format: int64
+             * @description Seen from the device
+             */
+            sentBytes: number;
+            /** Format: int64 */
+            receivedBytes: number;
+        };
+        ReportList: {
+            by: components["schemas"]["ReportField"];
+            /** @description How many different ones there are */
+            total: number;
+            rows: components["schemas"]["ReportRow"][];
+        };
+        ReportRow: {
+            /** @description Value to search for. Empty means not known, and * stands for many small ones together */
+            key: string;
+            /** @description Name for people */
+            label?: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            blocked: number;
+            /** Format: int64 */
+            sentBytes: number;
+            /** Format: int64 */
+            receivedBytes: number;
+            /** @description How many devices this is about */
+            devices: number;
+            /**
+             * Format: date-time
+             * @description First seen in this time, as exact as the steps
+             */
+            first: string;
+            /** Format: date-time */
+            last: string;
+        };
+        ReportAdvice: {
+            /** @enum {string} */
+            kind: "unused-policy" | "wide-policy" | "no-policy" | "outside-dns" | "not-encrypted" | "risky-app" | "unknown-traffic" | "not-inspected" | "new-device";
+            /** @enum {string} */
+            importance: "high" | "medium" | "low";
+            title: string;
+            text: string;
+            /** @description Policy this is about */
+            policy?: string;
+            /** @description Search that shows the traffic in the report */
+            search?: string;
+            rule?: components["schemas"]["TrafficRule"];
+        };
+        TrafficRule: {
+            /**
+             * @description What to do with such traffic
+             * @enum {string}
+             */
+            action: "allow" | "block";
+            /** @description Zone where the traffic comes in */
+            from: string;
+            /** @description Zone where it leaves */
+            to: string;
+            /** @description Only this device, by its hardware address or IP address */
+            device?: string;
+            /** @description Only devices of this user */
+            user?: string;
+            /** @description Only this website and everything below it, such as example.com */
+            site?: string;
+            /** @description Only this app or category of apps */
+            app?: string;
+            /** @description Only this protocol and port, such as tcp 443 */
+            port?: string;
+            /** @description Only this address on the other side */
+            address?: string;
+            /** @description Others connect to the device. Otherwise the device connects to others */
+            incoming?: boolean;
+            /** @description Commit it now. Otherwise it goes into the draft */
+            apply?: boolean;
+        };
+        TrafficRuleResult: {
+            /** @description Name of the policy */
+            policy: string;
+            /** @description False when an earlier policy got one more entry */
+            made: boolean;
+            /** @description Version that was committed */
+            version?: number;
+            /** @description Open connections that were ended */
+            ended?: number;
+            /** @description What to know about it */
+            note?: string;
+        };
+        /**
+         * @description Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
+         *     makes the firewall look at the first data of every connection. It stays on this firewall
+         */
+        Reporting: {
+            /** @description Keep records of all connections for reports */
+            enabled?: boolean;
+            /** @description How many days to keep. Empty means 90 */
+            keepDays?: number;
+            /** @description Do not remember which websites and servers were used. Apps still show */
+            noSites?: boolean;
+            /** @description Alert of the type email, whose mail server and recipients get the report. Empty sends none */
+            email?: string;
+            /**
+             * @description How often to send the report. Empty means every week
+             * @enum {string}
+             */
+            every?: "day" | "week" | "month";
+        };
         Measurements: {
             /**
              * Format: date-time
@@ -3528,6 +3775,7 @@ export interface components {
             signIn: components["schemas"]["SignIn"];
             assistant?: components["schemas"]["Assistant"];
             telemetry?: components["schemas"]["Telemetry"];
+            reporting?: components["schemas"]["Reporting"];
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
@@ -6210,7 +6458,7 @@ export interface components {
          *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
          *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
          *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-         *     severity, category, server, service, list, name and decryption.
+         *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
          */
         EventSearch: string;
         /** @description Only events from this time on */
@@ -8091,6 +8339,110 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getTrafficReport: {
+        parameters: {
+            query?: {
+                /** @description How far back, a day unless you say otherwise */
+                range?: components["schemas"]["ReportRange"];
+                /** @description What to count, connections unless you say otherwise */
+                kind?: components["schemas"]["ReportKind"];
+                /** @description What to count by. Each gives a list, so ask for all you need at once */
+                by?: components["schemas"]["ReportField"][];
+                /**
+                 * @description Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+                 *     the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
+                 *     for what is not known.
+                 */
+                search?: string;
+                /** @description Length of each list */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficReport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getReportAdvice: {
+        parameters: {
+            query?: {
+                /** @description How far back, a week unless you say otherwise */
+                range?: components["schemas"]["ReportRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The most important first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportAdvice"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    ruleFromTraffic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrafficRule"];
+            };
+        };
+        responses: {
+            /** @description The policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficRuleResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getDynamicDns: {
         parameters: {
             query?: never;
@@ -8397,7 +8749,7 @@ export interface operations {
                  *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
                  *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-                 *     severity, category, server, service, list, name and decryption.
+                 *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
                 search?: components["parameters"]["EventSearch"];
                 /** @description Only events from this time on */
@@ -8439,7 +8791,7 @@ export interface operations {
                  *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
                  *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-                 *     severity, category, server, service, list, name and decryption.
+                 *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
                 search?: components["parameters"]["EventSearch"];
                 /** @description Only events from this time on */

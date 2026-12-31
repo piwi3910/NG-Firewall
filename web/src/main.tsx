@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, ChartPie, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes as Pages } from "react-router";
@@ -30,6 +30,7 @@ import { Containers, Modules } from "./pages/modules";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
+import { Reports } from "./pages/reports";
 import { AddressPlan } from "./pages/plan";
 import { Certificates, PublishedServices } from "./pages/publish";
 import { Services } from "./pages/services";
@@ -64,6 +65,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls inspection https certificate authority" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
   { to: "/log", label: "Log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
+  { to: "/reports", label: "Reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing", share: true, of: ["publishedServices"], words: "reverse proxy load balancer website host port 443" },
   { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf owasp sql injection" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts" },
@@ -114,7 +116,7 @@ const makers: Record<Kind, string> = {
 };
 
 /** Pages next to the sections in the menu, and not in one. */
-const alone = ["/", "/log", "/live"];
+const alone = ["/", "/reports", "/log", "/live"];
 const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, Assistant: Sparkles, "Firewall itself": Settings };
 
 function Shell({ user }: { user: string }) {

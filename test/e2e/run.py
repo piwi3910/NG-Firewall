@@ -2058,6 +2058,80 @@ def t_decrypt():
     assert "5310" not in sh("ip rule", "fw").stdout, "the proxy left its routes"
 
 
+def t_reports():
+    "reports count what passes and what does not, and a rule from the log works at once, also for open connections"
+    commit(lambda c: c.update(reporting={"enabled": True}))
+    os.makedirs(f"{tmp}/root/run/ngfw-apps", exist_ok=True)
+    sock = f"{tmp}/root/run/ngfw-apps/control.sock"
+    classifier = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json", "-socket", sock], "fw", "ngfw-apps")
+    wait(lambda: os.path.exists(sock), "the classifier")
+    time.sleep(3)  # until the firewall listens to it
+    spawn([sys.executable, "-uc", """
+import socketserver
+class T(socketserver.BaseRequestHandler):
+    def handle(self):
+        while self.request.recv(65536): self.request.sendall(b"ok" * 500)
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+socketserver.ThreadingTCPServer(("0.0.0.0", 7443), T).serve_forever()
+"""], "wan", "sites")
+    wait(lambda: reaches("fw", "203.0.113.1", 7443), "the websites")
+
+    def visit(name):
+        """Opens a website and keeps the connection."""
+        code = f"""
+import socket, sys
+s = socket.create_connection(("198.51.100.7", 7443), 3); s.settimeout(3)
+def say(b):
+    try: s.sendall(b); return "ok" if s.recv(4000) else "end"
+    except TimeoutError: return "silence"
+    except OSError: return "reset"
+print(say({client_hello(name)!r}))
+for l in sys.stdin: print(say(b"more"))
+"""
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        procs.append(p)
+        return p, p.stdout.readline().strip()
+
+    def more(p):
+        p.stdin.write("x\n"); p.stdin.flush()
+        return p.stdout.readline().strip()
+    games, first = visit("play.games.example.com")
+    school, other = visit("www.school.example.org")
+    assert (first, other) == ("ok", "ok"), (first, other)
+    seen = lambda: {e.get("site"): e for e in api("GET", "/events?kind=connection&limit=500")}
+    wait(lambda: {"example.com", "example.org"} <= seen().keys(), "the websites in the log")
+    e = seen()["example.com"]
+    assert (e["from"], e["to"], e["direction"], e["action"], e["serverName"]) == ("inside", "outside", "out", "allow", "play.games.example.com"), e
+
+    # Something else in the draft has to wait.
+    edit(lambda c: c["devices"].append({"name": "waiting", "macs": ["02:00:00:00:00:99"]}))
+    r = api("POST", "/policies/from-traffic", {"action": "block", "from": "inside", "to": "outside", "device": e["device"], "site": "example.com", "apply": True})
+    assert r["made"] and r["ended"] == 1, r
+    assert more(games) == "reset", "an open connection goes on"
+    assert more(school) == "ok", "a connection to something else ended"
+    assert visit("play.games.example.com")[1] == "reset"
+    assert visit("www.school.example.org")[1] == "ok"
+    running = api("GET", "/config/running")
+    assert not any(d["name"] == "waiting" for d in running["devices"]), "the rest of the draft was committed"
+    assert any(d["name"] == "waiting" for d in api("GET", "/config/draft")["config"]["devices"])
+
+    def counted():
+        lists = {l["by"]: {r["key"]: r for r in l["rows"]} for l in api("GET", "/reports/traffic?range=hour&by=site&by=device&by=policy")["lists"]}
+        return lists if lists["site"].get("example.org", {}).get("count", 0) >= 2 and lists["site"].get("example.com", {}).get("blocked") else None
+    found = wait(counted, "the report", 90)
+    assert found["site"]["example.com"]["blocked"] == 1 and found["site"]["example.org"]["blocked"] == 0, found
+    assert found["site"]["example.org"]["receivedBytes"] > 1000 and r["policy"] in found["policy"], found
+
+    def clean(c):
+        c["policies"] = [p for p in c["policies"] if p["name"] != r["policy"]]
+        c["addresses"] = [a for a in c["addresses"] if a["type"] != "device"]
+        c["devices"], c["apps"], c["reporting"] = [], None, {"enabled": False}
+    commit(clean)
+    classifier.terminate()
+    assert visit("play.games.example.com")[1] == "ok"
+    assert api("GET", "/events?kind=connection") == [], "connections are kept while reporting is off"
+
+
 def client_hello(name):
     """What a browser sends first to a server with this name."""
     c = ssl.create_default_context()

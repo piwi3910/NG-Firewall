@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | `show status` | Overview | Health, load, memory, problems |
 | `show interfaces` | Overview | Links, addresses and traffic |
+| `show report apps week` | Reports | [Websites, apps, devices and more](reports.md) on record |
 | `show usage day` | Overview | Devices, apps and destinations with the most traffic |
 | `show traffic` | Live traffic | Who uses the line now |
 | `show connections` | Live traffic | What is open, the largest first |
@@ -34,7 +35,8 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
     **Log** follows what happens now. Choose a kind and a time, type words, or click a value on the
     left. Click a bar for its time, and an entry for its details: from there you get to
-    its policy, and each value can become a filter.
+    its policy, and each value can become a filter. **All connections** also has what no policy logs,
+    and from there you can [block it at once](reports.md#block-something-you-see).
 
     ![The log](images/gui/monitoring/log.png)
 
@@ -52,6 +54,7 @@ An entry must have all words, in any place. A word can ask for one field:
 | `policy:guest-web`, `policy:none` | Decisions of a policy, or where none matched |
 | `action:blocked` | Everything stopped. Also `allow`, `deny`, `reject`, `block` and `alert` |
 | `source:192.168.1.0/24`, `destination:…`, `address:…` | An address or a network, `address` on either side |
+| `device:tablet`, `user:ann`, `site:example.com`, `country:NL`, `from:guest`, `to:outside` | Who, and to where. Needs [reporting](reports.md) |
 | `port:443`, `protocol:udp`, `app:youtube` | What the traffic was |
 | `in:eth1`, `out:eth0`, `interface:eth0` | Where it came in or left |
 | `signature:…`, `severity:critical`, `category:…`, `list:…` | Attacks and threats |

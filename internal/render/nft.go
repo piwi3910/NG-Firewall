@@ -220,6 +220,7 @@ func FastPathOn(ports []string) string {
 }
 
 func (n *nft) sets() {
+	n.stoppedSets()
 	for _, a := range n.c.Addresses {
 		if !n.used[a.Name] {
 			continue
@@ -406,6 +407,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.hubLoop()
 	// First, so that no translation is a way around it.
 	n.guestGate()
+	n.endStopped()
 	n.translated(zones)
 	n.mapT()
 	limited := len(model.ActiveLimits(n.c)) > 0

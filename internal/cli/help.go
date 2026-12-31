@@ -55,17 +55,19 @@ var operational = []command{
 			leaf("week", "The last seven days"),
 			leaf("month", "The last 31 days"),
 		}},
+		{word: "report", help: "Websites, apps, devices and more on record, or suggestions for policies", next: reportCommands()},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
+			leaf("connection", "Every connection of the last while, also those that no policy logs. Needs reporting"),
 			leaf("ips", "Only alerts of intrusion prevention"),
 			leaf("policy", "Only decisions of policies"),
 			leaf("threat", "Only what threat blocking stopped"),
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53 or action:blocked"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),

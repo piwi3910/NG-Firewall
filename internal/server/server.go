@@ -79,6 +79,12 @@ type Server struct {
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
 	Traffic *traffic.Log
+	// Reports counts all traffic for reports.
+	Reports *Reports
+	// Cut ends open connections and returns them, and Refuse keeps them from
+	// going on. Without a kernel to ask they do nothing.
+	Cut    func(ctx context.Context, match func(diag.Tracked) bool) ([]diag.Tracked, error)
+	Refuse func(ctx context.Context, l []diag.Tracked) error
 	// Past remembers measurements for graphs.
 	Past *Past
 	// Platform runs the modules and containers.

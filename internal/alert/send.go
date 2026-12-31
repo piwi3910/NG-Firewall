@@ -74,6 +74,13 @@ func (l login) Next(from []byte, more bool) ([]byte, error) {
 	return []byte(l.password), nil
 }
 
+// Mail sends text to the recipients of a.
+func Mail(ctx context.Context, a api.AlertTarget, subject, text string) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	return mailTo(ctx, a, subject, text)
+}
+
 func mailTo(ctx context.Context, a api.AlertTarget, subject, text string) error {
 	security := api.AlertTargetSecurityStarttls
 	if a.Security != nil {

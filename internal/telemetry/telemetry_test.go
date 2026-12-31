@@ -250,7 +250,7 @@ func conn(id uint32, sent, received uint64) entry {
 func TestTracker(t *testing.T) {
 	var got []Flow
 	tr := &tracker{conns: map[key]*known{}, emit: func(f Flow) { got = append(got, f) },
-		owner: func(Tuple) Owner { return Owner{"web", "lan0", "wan0", "youtube"} }}
+		owner: func(Tuple) Owner { return Owner{Policy: "web", In: "lan0", Out: "wan0", App: "youtube"} }}
 	at := func(s int64) time.Time { return time.Unix(1700000000+s, 0) }
 	round := func(s int64, es ...entry) {
 		tr.round++

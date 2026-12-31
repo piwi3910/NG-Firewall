@@ -1612,6 +1612,30 @@ func (e EventAction) Valid() bool {
 	}
 }
 
+// Defines values for EventDirection.
+const (
+	EventDirectionBetween  EventDirection = "between"
+	EventDirectionFirewall EventDirection = "firewall"
+	EventDirectionIn       EventDirection = "in"
+	EventDirectionOut      EventDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the EventDirection enum.
+func (e EventDirection) Valid() bool {
+	switch e {
+	case EventDirectionBetween:
+		return true
+	case EventDirectionFirewall:
+		return true
+	case EventDirectionIn:
+		return true
+	case EventDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventListed.
 const (
 	EventListedDestination EventListed = "destination"
@@ -1632,16 +1656,19 @@ func (e EventListed) Valid() bool {
 
 // Defines values for EventKind.
 const (
-	EventKindIps    EventKind = "ips"
-	EventKindPolicy EventKind = "policy"
-	EventKindSystem EventKind = "system"
-	EventKindThreat EventKind = "threat"
-	EventKindWeb    EventKind = "web"
+	EventKindConnection EventKind = "connection"
+	EventKindIps        EventKind = "ips"
+	EventKindPolicy     EventKind = "policy"
+	EventKindSystem     EventKind = "system"
+	EventKindThreat     EventKind = "threat"
+	EventKindWeb        EventKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
 func (e EventKind) Valid() bool {
 	switch e {
+	case EventKindConnection:
+		return true
 	case EventKindIps:
 		return true
 	case EventKindPolicy:
@@ -2476,6 +2503,210 @@ func (e PublishedServiceServerTls) Valid() bool {
 	}
 }
 
+// Defines values for ReportAdviceImportance.
+const (
+	ReportAdviceImportanceHigh   ReportAdviceImportance = "high"
+	ReportAdviceImportanceLow    ReportAdviceImportance = "low"
+	ReportAdviceImportanceMedium ReportAdviceImportance = "medium"
+)
+
+// Valid indicates whether the value is a known member of the ReportAdviceImportance enum.
+func (e ReportAdviceImportance) Valid() bool {
+	switch e {
+	case ReportAdviceImportanceHigh:
+		return true
+	case ReportAdviceImportanceLow:
+		return true
+	case ReportAdviceImportanceMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportAdviceKind.
+const (
+	ReportAdviceKindNewDevice      ReportAdviceKind = "new-device"
+	ReportAdviceKindNoPolicy       ReportAdviceKind = "no-policy"
+	ReportAdviceKindNotEncrypted   ReportAdviceKind = "not-encrypted"
+	ReportAdviceKindNotInspected   ReportAdviceKind = "not-inspected"
+	ReportAdviceKindOutsideDns     ReportAdviceKind = "outside-dns"
+	ReportAdviceKindRiskyApp       ReportAdviceKind = "risky-app"
+	ReportAdviceKindUnknownTraffic ReportAdviceKind = "unknown-traffic"
+	ReportAdviceKindUnusedPolicy   ReportAdviceKind = "unused-policy"
+	ReportAdviceKindWidePolicy     ReportAdviceKind = "wide-policy"
+)
+
+// Valid indicates whether the value is a known member of the ReportAdviceKind enum.
+func (e ReportAdviceKind) Valid() bool {
+	switch e {
+	case ReportAdviceKindNewDevice:
+		return true
+	case ReportAdviceKindNoPolicy:
+		return true
+	case ReportAdviceKindNotEncrypted:
+		return true
+	case ReportAdviceKindNotInspected:
+		return true
+	case ReportAdviceKindOutsideDns:
+		return true
+	case ReportAdviceKindRiskyApp:
+		return true
+	case ReportAdviceKindUnknownTraffic:
+		return true
+	case ReportAdviceKindUnusedPolicy:
+		return true
+	case ReportAdviceKindWidePolicy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportField.
+const (
+	ReportFieldAction     ReportField = "action"
+	ReportFieldApp        ReportField = "app"
+	ReportFieldCategory   ReportField = "category"
+	ReportFieldCountry    ReportField = "country"
+	ReportFieldDecryption ReportField = "decryption"
+	ReportFieldDetail     ReportField = "detail"
+	ReportFieldDevice     ReportField = "device"
+	ReportFieldDirection  ReportField = "direction"
+	ReportFieldFrom       ReportField = "from"
+	ReportFieldHost       ReportField = "host"
+	ReportFieldPolicy     ReportField = "policy"
+	ReportFieldPort       ReportField = "port"
+	ReportFieldReason     ReportField = "reason"
+	ReportFieldService    ReportField = "service"
+	ReportFieldSeverity   ReportField = "severity"
+	ReportFieldSite       ReportField = "site"
+	ReportFieldStatus     ReportField = "status"
+	ReportFieldTo         ReportField = "to"
+	ReportFieldUser       ReportField = "user"
+)
+
+// Valid indicates whether the value is a known member of the ReportField enum.
+func (e ReportField) Valid() bool {
+	switch e {
+	case ReportFieldAction:
+		return true
+	case ReportFieldApp:
+		return true
+	case ReportFieldCategory:
+		return true
+	case ReportFieldCountry:
+		return true
+	case ReportFieldDecryption:
+		return true
+	case ReportFieldDetail:
+		return true
+	case ReportFieldDevice:
+		return true
+	case ReportFieldDirection:
+		return true
+	case ReportFieldFrom:
+		return true
+	case ReportFieldHost:
+		return true
+	case ReportFieldPolicy:
+		return true
+	case ReportFieldPort:
+		return true
+	case ReportFieldReason:
+		return true
+	case ReportFieldService:
+		return true
+	case ReportFieldSeverity:
+		return true
+	case ReportFieldSite:
+		return true
+	case ReportFieldStatus:
+		return true
+	case ReportFieldTo:
+		return true
+	case ReportFieldUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportKind.
+const (
+	ReportKindAttack     ReportKind = "attack"
+	ReportKindConnection ReportKind = "connection"
+	ReportKindRequest    ReportKind = "request"
+	ReportKindThreat     ReportKind = "threat"
+)
+
+// Valid indicates whether the value is a known member of the ReportKind enum.
+func (e ReportKind) Valid() bool {
+	switch e {
+	case ReportKindAttack:
+		return true
+	case ReportKindConnection:
+		return true
+	case ReportKindRequest:
+		return true
+	case ReportKindThreat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportRange.
+const (
+	ReportRangeDay     ReportRange = "day"
+	ReportRangeHour    ReportRange = "hour"
+	ReportRangeMonth   ReportRange = "month"
+	ReportRangeQuarter ReportRange = "quarter"
+	ReportRangeWeek    ReportRange = "week"
+	ReportRangeYear    ReportRange = "year"
+)
+
+// Valid indicates whether the value is a known member of the ReportRange enum.
+func (e ReportRange) Valid() bool {
+	switch e {
+	case ReportRangeDay:
+		return true
+	case ReportRangeHour:
+		return true
+	case ReportRangeMonth:
+		return true
+	case ReportRangeQuarter:
+		return true
+	case ReportRangeWeek:
+		return true
+	case ReportRangeYear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportingEvery.
+const (
+	ReportingEveryDay   ReportingEvery = "day"
+	ReportingEveryMonth ReportingEvery = "month"
+	ReportingEveryWeek  ReportingEvery = "week"
+)
+
+// Valid indicates whether the value is a known member of the ReportingEvery enum.
+func (e ReportingEvery) Valid() bool {
+	switch e {
+	case ReportingEveryDay:
+		return true
+	case ReportingEveryMonth:
+		return true
+	case ReportingEveryWeek:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RipRedistribute.
 const (
 	RipRedistributeBgp       RipRedistribute = "bgp"
@@ -2923,6 +3154,24 @@ func (e ThreatBlockingEarlyDrop) Valid() bool {
 	case ThreatBlockingEarlyDropAuto:
 		return true
 	case ThreatBlockingEarlyDropOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrafficRuleAction.
+const (
+	TrafficRuleActionAllow TrafficRuleAction = "allow"
+	TrafficRuleActionBlock TrafficRuleAction = "block"
+)
+
+// Valid indicates whether the value is a known member of the TrafficRuleAction enum.
+func (e TrafficRuleAction) Valid() bool {
+	switch e {
+	case TrafficRuleActionAllow:
+		return true
+	case TrafficRuleActionBlock:
 		return true
 	default:
 		return false
@@ -4150,6 +4399,10 @@ type Config struct {
 	// RadiusClients Access points and switches that ask the RADIUS server who may join
 	RadiusClients *[]RadiusClient `json:"radiusClients,omitempty"`
 
+	// Reporting Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
+	// makes the firewall look at the first data of every connection. It stays on this firewall
+	Reporting *Reporting `json:"reporting,omitempty"`
+
 	// Routes Static routes
 	Routes []Route `json:"routes"`
 
@@ -4978,6 +5231,9 @@ type Event struct {
 	Application *string `json:"application,omitempty"`
 	Category    *string `json:"category,omitempty"`
 
+	// Country Two letters of the country of the outside address
+	Country *string `json:"country,omitempty"`
+
 	// Decryption What happened to a connection of a policy that decrypts. Passed went on without being decrypted
 	Decryption *DecryptionResult `json:"decryption,omitempty"`
 
@@ -4986,14 +5242,27 @@ type Event struct {
 	Destination      *string `json:"destination,omitempty"`
 	DestinationPort  *int    `json:"destinationPort,omitempty"`
 
+	// Device Inside device, by its hardware address or IP address. These fields need reporting to be on
+	Device     *string `json:"device,omitempty"`
+	DeviceName *string `json:"deviceName,omitempty"`
+
+	// Direction How the device is involved. With in, others connect to it
+	Direction *EventDirection `json:"direction,omitempty"`
+
 	// Findings Everything suspicious in the request, the worst first. The first is also the signature
 	Findings *[]WebFinding `json:"findings,omitempty"`
-	Id       int64         `json:"id"`
+
+	// From Zone where the traffic came in
+	From *string `json:"from,omitempty"`
+	Id   int64   `json:"id"`
 
 	// In Interface where the traffic came in
 	In *string `json:"in,omitempty"`
 
-	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+	// Keyword Keyword of the policy that wrote this entry
+	Keyword *string `json:"keyword,omitempty"`
+
+	// Kind Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
 
 	// List Address object of threat blocking that has the address
@@ -5028,16 +5297,26 @@ type Event struct {
 	// Signature What the signature found
 	Signature   *string `json:"signature,omitempty"`
 	SignatureId *string `json:"signatureId,omitempty"`
-	Source      *string `json:"source,omitempty"`
-	SourcePort  *int    `json:"sourcePort,omitempty"`
+
+	// Site Website that the server belongs to, such as example.com
+	Site       *string `json:"site,omitempty"`
+	Source     *string `json:"source,omitempty"`
+	SourcePort *int    `json:"sourcePort,omitempty"`
 
 	// Text What happened
 	Text *string   `json:"text,omitempty"`
 	Time time.Time `json:"time"`
+
+	// To Zone where it leaves
+	To   *string `json:"to,omitempty"`
+	User *string `json:"user,omitempty"`
 }
 
 // EventAction What happened to the traffic. An alert lets it pass
 type EventAction string
+
+// EventDirection How the device is involved. With in, others connect to it
+type EventDirection string
 
 // EventListed Which of the two addresses is on the list
 type EventListed string
@@ -5062,7 +5341,7 @@ type EventCount struct {
 	Value string  `json:"value"`
 }
 
-// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+// EventKind Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 type EventKind string
 
 // EventSummary defines model for EventSummary.
@@ -6718,6 +6997,105 @@ type RenameRequest struct {
 	To     string  `json:"to"`
 }
 
+// ReportAdvice defines model for ReportAdvice.
+type ReportAdvice struct {
+	Importance ReportAdviceImportance `json:"importance"`
+	Kind       ReportAdviceKind       `json:"kind"`
+
+	// Policy Policy this is about
+	Policy *string      `json:"policy,omitempty"`
+	Rule   *TrafficRule `json:"rule,omitempty"`
+
+	// Search Search that shows the traffic in the report
+	Search *string `json:"search,omitempty"`
+	Text   string  `json:"text"`
+	Title  string  `json:"title"`
+}
+
+// ReportAdviceImportance defines model for ReportAdvice.Importance.
+type ReportAdviceImportance string
+
+// ReportAdviceKind defines model for ReportAdvice.Kind.
+type ReportAdviceKind string
+
+// ReportCount defines model for ReportCount.
+type ReportCount struct {
+	Blocked int64 `json:"blocked"`
+
+	// Count Connections
+	Count         int64 `json:"count"`
+	ReceivedBytes int64 `json:"receivedBytes"`
+
+	// SentBytes Seen from the device
+	SentBytes int64 `json:"sentBytes"`
+}
+
+// ReportField Site is the website, such as example.com, and host the full name of the server. Detail is the
+// signature of an attack, or the list of a threat. Status is the answer to a request. Host is only kept
+// for a week
+type ReportField string
+
+// ReportKind Connections, alerts of intrusion prevention, traffic stopped by threat blocking, or requests to published services
+type ReportKind string
+
+// ReportList defines model for ReportList.
+type ReportList struct {
+	// By Site is the website, such as example.com, and host the full name of the server. Detail is the
+	// signature of an attack, or the list of a threat. Status is the answer to a request. Host is only kept
+	// for a week
+	By   ReportField `json:"by"`
+	Rows []ReportRow `json:"rows"`
+
+	// Total How many different ones there are
+	Total int `json:"total"`
+}
+
+// ReportRange defines model for ReportRange.
+type ReportRange string
+
+// ReportRow defines model for ReportRow.
+type ReportRow struct {
+	Blocked int64 `json:"blocked"`
+	Count   int64 `json:"count"`
+
+	// Devices How many devices this is about
+	Devices int `json:"devices"`
+
+	// First First seen in this time, as exact as the steps
+	First time.Time `json:"first"`
+
+	// Key Value to search for. Empty means not known, and * stands for many small ones together
+	Key string `json:"key"`
+
+	// Label Name for people
+	Label         *string   `json:"label,omitempty"`
+	Last          time.Time `json:"last"`
+	ReceivedBytes int64     `json:"receivedBytes"`
+	SentBytes     int64     `json:"sentBytes"`
+}
+
+// Reporting Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
+// makes the firewall look at the first data of every connection. It stays on this firewall
+type Reporting struct {
+	// Email Alert of the type email, whose mail server and recipients get the report. Empty sends none
+	Email *string `json:"email,omitempty"`
+
+	// Enabled Keep records of all connections for reports
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Every How often to send the report. Empty means every week
+	Every *ReportingEvery `json:"every,omitempty"`
+
+	// KeepDays How many days to keep. Empty means 90
+	KeepDays *int `json:"keepDays,omitempty"`
+
+	// NoSites Do not remember which websites and servers were used. Apps still show
+	NoSites *bool `json:"noSites,omitempty"`
+}
+
+// ReportingEvery How often to send the report. Empty means every week
+type ReportingEvery string
+
 // Reservation defines model for Reservation.
 type Reservation struct {
 	// Address IPv4 address to give it
@@ -7778,6 +8156,83 @@ type TokenStatus struct {
 	Role *Role `json:"role,omitempty"`
 }
 
+// TrafficReport defines model for TrafficReport.
+type TrafficReport struct {
+	Bars []ReportCount `json:"bars"`
+
+	// Enabled Whether reporting is on in the running configuration
+	Enabled bool `json:"enabled"`
+
+	// From Beginning of the first bar
+	From  time.Time    `json:"from"`
+	Lists []ReportList `json:"lists"`
+
+	// Since The oldest record there is. Missing when there is none
+	Since *time.Time `json:"since,omitempty"`
+
+	// StepSeconds Time of one bar
+	StepSeconds int         `json:"stepSeconds"`
+	Total       ReportCount `json:"total"`
+	Until       time.Time   `json:"until"`
+}
+
+// TrafficRule defines model for TrafficRule.
+type TrafficRule struct {
+	// Action What to do with such traffic
+	Action TrafficRuleAction `json:"action"`
+
+	// Address Only this address on the other side
+	Address *string `json:"address,omitempty"`
+
+	// App Only this app or category of apps
+	App *string `json:"app,omitempty"`
+
+	// Apply Commit it now. Otherwise it goes into the draft
+	Apply *bool `json:"apply,omitempty"`
+
+	// Device Only this device, by its hardware address or IP address
+	Device *string `json:"device,omitempty"`
+
+	// From Zone where the traffic comes in
+	From string `json:"from"`
+
+	// Incoming Others connect to the device. Otherwise the device connects to others
+	Incoming *bool `json:"incoming,omitempty"`
+
+	// Port Only this protocol and port, such as tcp 443
+	Port *string `json:"port,omitempty"`
+
+	// Site Only this website and everything below it, such as example.com
+	Site *string `json:"site,omitempty"`
+
+	// To Zone where it leaves
+	To string `json:"to"`
+
+	// User Only devices of this user
+	User *string `json:"user,omitempty"`
+}
+
+// TrafficRuleAction What to do with such traffic
+type TrafficRuleAction string
+
+// TrafficRuleResult defines model for TrafficRuleResult.
+type TrafficRuleResult struct {
+	// Ended Open connections that were ended
+	Ended *int `json:"ended,omitempty"`
+
+	// Made False when an earlier policy got one more entry
+	Made bool `json:"made"`
+
+	// Note What to know about it
+	Note *string `json:"note,omitempty"`
+
+	// Policy Name of the policy
+	Policy string `json:"policy"`
+
+	// Version Version that was committed
+	Version *int `json:"version,omitempty"`
+}
+
 // Tunnel Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
 type Tunnel struct {
 	// Evpn For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn
@@ -8393,7 +8848,7 @@ type GetEventsParams struct {
 	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
 	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
 	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-	// severity, category, server, service, list, name and decryption.
+	// severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
 	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
 
 	// Since Only events from this time on
@@ -8421,7 +8876,7 @@ type GetEventSummaryParams struct {
 	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
 	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
 	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-	// severity, category, server, service, list, name and decryption.
+	// severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
 	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
 
 	// Since Only events from this time on
@@ -8429,6 +8884,32 @@ type GetEventSummaryParams struct {
 
 	// Until Only events before this time
 	Until *EventsUntil `form:"until,omitempty" json:"until,omitempty"`
+}
+
+// GetReportAdviceParams defines parameters for GetReportAdvice.
+type GetReportAdviceParams struct {
+	// Range How far back, a week unless you say otherwise
+	Range *ReportRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
+// GetTrafficReportParams defines parameters for GetTrafficReport.
+type GetTrafficReportParams struct {
+	// Range How far back, a day unless you say otherwise
+	Range *ReportRange `form:"range,omitempty" json:"range,omitempty"`
+
+	// Kind What to count, connections unless you say otherwise
+	Kind *ReportKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// By What to count by. Each gives a list, so ask for all you need at once
+	By *[]ReportField `form:"by,omitempty" json:"by,omitempty"`
+
+	// Search Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+	// the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
+	// for what is not known.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Limit Length of each list
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetConnectionsParams defines parameters for GetConnections.
@@ -8571,6 +9052,9 @@ type ReplaceObjectJSONRequestBody = ObjectContents
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChange
+
+// RuleFromTrafficJSONRequestBody defines body for RuleFromTraffic for application/json ContentType.
+type RuleFromTrafficJSONRequestBody = TrafficRule
 
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = Credentials
@@ -9215,6 +9699,41 @@ type ClientInterface interface {
 	// Corresponds with POST /password (the `ChangePassword` operationId).
 	ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RuleFromTrafficWithBody Make a policy from traffic that was seen
+	//
+	// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+	// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+	// Without apply, the rule goes into the draft to be changed first.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+	RuleFromTrafficWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RuleFromTraffic Make a policy from traffic that was seen
+	//
+	// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+	// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+	// Without apply, the rule goes into the draft to be changed first.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+	RuleFromTraffic(ctx context.Context, body RuleFromTrafficJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReportAdvice What stands out in the traffic and in how policies are used, with rules to consider
+	//
+	// Corresponds with GET /reports/advice (the `GetReportAdvice` operationId).
+	GetReportAdvice(ctx context.Context, params *GetReportAdviceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTrafficReport What passed the firewall or was stopped, counted by website, app, device and more
+	//
+	// Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+	// hour, and whole days for as long as the configuration says.
+	//
+	// Corresponds with GET /reports/traffic (the `GetTrafficReport` operationId).
+	GetTrafficReport(ctx context.Context, params *GetTrafficReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetServices Services that every firewall knows, and their categories
 	//
 	// Corresponds with GET /services (the `GetServices` operationId).
@@ -9668,6 +10187,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
 	TestPolicy(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendReport Send the report by email now
+	//
+	// Corresponds with POST /tools/report-test (the `SendReport` operationId).
+	SendReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisableTwoFactorWithBody Turn off your second factor
 	//
@@ -11072,6 +11596,81 @@ func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequ
 	return c.Client.Do(req)
 }
 
+// RuleFromTrafficWithBody Make a policy from traffic that was seen
+//
+// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+// Without apply, the rule goes into the draft to be changed first.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+func (c *Client) RuleFromTrafficWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRuleFromTrafficRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RuleFromTraffic Make a policy from traffic that was seen
+//
+// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+// Without apply, the rule goes into the draft to be changed first.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+func (c *Client) RuleFromTraffic(ctx context.Context, body RuleFromTrafficJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRuleFromTrafficRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReportAdvice What stands out in the traffic and in how policies are used, with rules to consider
+//
+// Corresponds with GET /reports/advice (the `GetReportAdvice` operationId).
+func (c *Client) GetReportAdvice(ctx context.Context, params *GetReportAdviceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReportAdviceRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTrafficReport What passed the firewall or was stopped, counted by website, app, device and more
+//
+// Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+// hour, and whole days for as long as the configuration says.
+//
+// Corresponds with GET /reports/traffic (the `GetTrafficReport` operationId).
+func (c *Client) GetTrafficReport(ctx context.Context, params *GetTrafficReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTrafficReportRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetServices Services that every firewall knows, and their categories
 //
 // Corresponds with GET /services (the `GetServices` operationId).
@@ -12246,6 +12845,21 @@ func (c *Client) TestPolicyWithBody(ctx context.Context, contentType string, bod
 // Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
 func (c *Client) TestPolicy(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTestPolicyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendReport Send the report by email now
+//
+// Corresponds with POST /tools/report-test (the `SendReport` operationId).
+func (c *Client) SendReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendReportRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14625,6 +15239,202 @@ func NewChangePasswordRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewRuleFromTrafficRequest calls the generic RuleFromTraffic builder with application/json body
+func NewRuleFromTrafficRequest(server string, body RuleFromTrafficJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRuleFromTrafficRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRuleFromTrafficRequestWithBody constructs an http.Request for the RuleFromTraffic method, with any body, and a specified content type
+func NewRuleFromTrafficRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/policies/from-traffic"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetReportAdviceRequest constructs an http.Request for the GetReportAdvice method
+func NewGetReportAdviceRequest(server string, params *GetReportAdviceParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/reports/advice"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTrafficReportRequest constructs an http.Request for the GetTrafficReport method
+func NewGetTrafficReportRequest(server string, params *GetTrafficReportParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/reports/traffic"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.By != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "by", *params.By, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetServicesRequest constructs an http.Request for the GetServices method
 func NewGetServicesRequest(server string) (*http.Request, error) {
 	var err error
@@ -16831,6 +17641,33 @@ func NewTestPolicyRequestWithBody(server string, contentType string, body io.Rea
 	return req, nil
 }
 
+// NewSendReportRequest constructs an http.Request for the SendReport method
+func NewSendReportRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/report-test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDisableTwoFactorRequest calls the generic DisableTwoFactor builder with application/json body
 func NewDisableTwoFactorRequest(server string, body DisableTwoFactorJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -18039,6 +18876,45 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /password (the `ChangePassword` operationId).
 	ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
 
+	// RuleFromTrafficWithBodyWithResponse Make a policy from traffic that was seen
+	//
+	// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+	// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+	// Without apply, the rule goes into the draft to be changed first.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+	RuleFromTrafficWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RuleFromTrafficResponse, error)
+
+	// RuleFromTrafficWithResponse Make a policy from traffic that was seen
+	//
+	// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+	// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+	// Without apply, the rule goes into the draft to be changed first.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+	RuleFromTrafficWithResponse(ctx context.Context, body RuleFromTrafficJSONRequestBody, reqEditors ...RequestEditorFn) (*RuleFromTrafficResponse, error)
+
+	// GetReportAdviceWithResponse What stands out in the traffic and in how policies are used, with rules to consider
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /reports/advice (the `GetReportAdvice` operationId).
+	GetReportAdviceWithResponse(ctx context.Context, params *GetReportAdviceParams, reqEditors ...RequestEditorFn) (*GetReportAdviceResponse, error)
+
+	// GetTrafficReportWithResponse What passed the firewall or was stopped, counted by website, app, device and more
+	//
+	// Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+	// hour, and whole days for as long as the configuration says.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /reports/traffic (the `GetTrafficReport` operationId).
+	GetTrafficReportWithResponse(ctx context.Context, params *GetTrafficReportParams, reqEditors ...RequestEditorFn) (*GetTrafficReportResponse, error)
+
 	// GetServicesWithResponse Services that every firewall knows, and their categories
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -18610,6 +19486,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
 	TestPolicyWithResponse(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPolicyResponse, error)
+
+	// SendReportWithResponse Send the report by email now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/report-test (the `SendReport` operationId).
+	SendReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SendReportResponse, error)
 
 	// DisableTwoFactorWithBodyWithResponse Turn off your second factor
 	//
@@ -21093,6 +21976,150 @@ func (r ChangePasswordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangePasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RuleFromTrafficResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrafficRuleResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RuleFromTrafficResponse) GetJSON200() *TrafficRuleResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RuleFromTrafficResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RuleFromTrafficResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RuleFromTrafficResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RuleFromTrafficResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RuleFromTrafficResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetReportAdviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ReportAdvice
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReportAdviceResponse) GetJSON200() *[]ReportAdvice {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetReportAdviceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReportAdviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReportAdviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReportAdviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReportAdviceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTrafficReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrafficReport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTrafficReportResponse) GetJSON200() *TrafficReport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTrafficReportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTrafficReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTrafficReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTrafficReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTrafficReportResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24148,6 +25175,47 @@ func (r TestPolicyResponse) ContentType() string {
 	return ""
 }
 
+type SendReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SendReportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SendReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DisableTwoFactorResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25859,6 +26927,69 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 	return ParseChangePasswordResponse(rsp)
 }
 
+// RuleFromTrafficWithBodyWithResponse Make a policy from traffic that was seen
+//
+// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+// Without apply, the rule goes into the draft to be changed first.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+func (c *ClientWithResponses) RuleFromTrafficWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RuleFromTrafficResponse, error) {
+	rsp, err := c.RuleFromTrafficWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRuleFromTrafficResponse(rsp)
+}
+
+// RuleFromTrafficWithResponse Make a policy from traffic that was seen
+//
+// Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+// waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+// Without apply, the rule goes into the draft to be changed first.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /policies/from-traffic (the `RuleFromTraffic` operationId).
+func (c *ClientWithResponses) RuleFromTrafficWithResponse(ctx context.Context, body RuleFromTrafficJSONRequestBody, reqEditors ...RequestEditorFn) (*RuleFromTrafficResponse, error) {
+	rsp, err := c.RuleFromTraffic(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRuleFromTrafficResponse(rsp)
+}
+
+// GetReportAdviceWithResponse What stands out in the traffic and in how policies are used, with rules to consider
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /reports/advice (the `GetReportAdvice` operationId).
+func (c *ClientWithResponses) GetReportAdviceWithResponse(ctx context.Context, params *GetReportAdviceParams, reqEditors ...RequestEditorFn) (*GetReportAdviceResponse, error) {
+	rsp, err := c.GetReportAdvice(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReportAdviceResponse(rsp)
+}
+
+// GetTrafficReportWithResponse What passed the firewall or was stopped, counted by website, app, device and more
+//
+// Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+// hour, and whole days for as long as the configuration says.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /reports/traffic (the `GetTrafficReport` operationId).
+func (c *ClientWithResponses) GetTrafficReportWithResponse(ctx context.Context, params *GetTrafficReportParams, reqEditors ...RequestEditorFn) (*GetTrafficReportResponse, error) {
+	rsp, err := c.GetTrafficReport(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTrafficReportResponse(rsp)
+}
+
 // GetServicesWithResponse Services that every firewall knows, and their categories
 //
 // Returns a wrapper object for the known response body format(s).
@@ -26867,6 +27998,19 @@ func (c *ClientWithResponses) TestPolicyWithResponse(ctx context.Context, body T
 		return nil, err
 	}
 	return ParseTestPolicyResponse(rsp)
+}
+
+// SendReportWithResponse Send the report by email now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/report-test (the `SendReport` operationId).
+func (c *ClientWithResponses) SendReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SendReportResponse, error) {
+	rsp, err := c.SendReport(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendReportResponse(rsp)
 }
 
 // DisableTwoFactorWithBodyWithResponse Turn off your second factor
@@ -28788,6 +29932,105 @@ func ParseChangePasswordResponse(rsp *http.Response) (*ChangePasswordResponse, e
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRuleFromTrafficResponse parses an HTTP response from a RuleFromTrafficWithResponse call
+func ParseRuleFromTrafficResponse(rsp *http.Response) (*RuleFromTrafficResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RuleFromTrafficResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrafficRuleResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetReportAdviceResponse parses an HTTP response from a GetReportAdviceWithResponse call
+func ParseGetReportAdviceResponse(rsp *http.Response) (*GetReportAdviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReportAdviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ReportAdvice
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTrafficReportResponse parses an HTTP response from a GetTrafficReportWithResponse call
+func ParseGetTrafficReportResponse(rsp *http.Response) (*GetTrafficReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTrafficReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrafficReport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -30908,6 +32151,35 @@ func ParseTestPolicyResponse(rsp *http.Response) (*TestPolicyResponse, error) {
 	return response, nil
 }
 
+// ParseSendReportResponse parses an HTTP response from a SendReportWithResponse call
+func ParseSendReportResponse(rsp *http.Response) (*SendReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDisableTwoFactorResponse parses an HTTP response from a DisableTwoFactorWithResponse call
 func ParseDisableTwoFactorResponse(rsp *http.Response) (*DisableTwoFactorResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31554,6 +32826,15 @@ type ServerInterface interface {
 	// ChangePassword Change your password
 	// (POST /password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
+	// RuleFromTraffic Make a policy from traffic that was seen
+	// (POST /policies/from-traffic)
+	RuleFromTraffic(w http.ResponseWriter, r *http.Request)
+	// GetReportAdvice What stands out in the traffic and in how policies are used, with rules to consider
+	// (GET /reports/advice)
+	GetReportAdvice(w http.ResponseWriter, r *http.Request, params GetReportAdviceParams)
+	// GetTrafficReport What passed the firewall or was stopped, counted by website, app, device and more
+	// (GET /reports/traffic)
+	GetTrafficReport(w http.ResponseWriter, r *http.Request, params GetTrafficReportParams)
 	// GetServices Services that every firewall knows, and their categories
 	// (GET /services)
 	GetServices(w http.ResponseWriter, r *http.Request)
@@ -31752,6 +33033,9 @@ type ServerInterface interface {
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(w http.ResponseWriter, r *http.Request)
+	// SendReport Send the report by email now
+	// (POST /tools/report-test)
+	SendReport(w http.ResponseWriter, r *http.Request)
 	// DisableTwoFactor Turn off your second factor
 	// (DELETE /two-factor)
 	DisableTwoFactor(w http.ResponseWriter, r *http.Request)
@@ -32910,6 +34194,138 @@ func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangePassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RuleFromTraffic operation middleware
+func (siw *ServerInterfaceWrapper) RuleFromTraffic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RuleFromTraffic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReportAdvice operation middleware
+func (siw *ServerInterfaceWrapper) GetReportAdvice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReportAdviceParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReportAdvice(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrafficReport operation middleware
+func (siw *ServerInterfaceWrapper) GetTrafficReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTrafficReportParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrafficReport(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34201,6 +35617,20 @@ func (siw *ServerInterfaceWrapper) TestPolicy(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// SendReport operation middleware
+func (siw *ServerInterfaceWrapper) SendReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DisableTwoFactor operation middleware
 func (siw *ServerInterfaceWrapper) DisableTwoFactor(w http.ResponseWriter, r *http.Request) {
 
@@ -34697,6 +36127,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/traffic", wrapper.GetTrafficReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/advice", wrapper.GetReportAdvice)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/report-test", wrapper.SendReport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/policies/from-traffic", wrapper.RuleFromTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
@@ -36657,6 +38091,123 @@ type ChangePassworddefaultJSONResponse struct {
 }
 
 func (response ChangePassworddefaultJSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RuleFromTrafficRequestObject struct {
+	Body *RuleFromTrafficJSONRequestBody
+}
+
+type RuleFromTrafficResponseObject interface {
+	VisitRuleFromTrafficResponse(w http.ResponseWriter) error
+}
+
+type RuleFromTraffic200JSONResponse TrafficRuleResult
+
+func (response RuleFromTraffic200JSONResponse) VisitRuleFromTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RuleFromTrafficdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RuleFromTrafficdefaultJSONResponse) VisitRuleFromTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportAdviceRequestObject struct {
+	Params GetReportAdviceParams
+}
+
+type GetReportAdviceResponseObject interface {
+	VisitGetReportAdviceResponse(w http.ResponseWriter) error
+}
+
+type GetReportAdvice200JSONResponse []ReportAdvice
+
+func (response GetReportAdvice200JSONResponse) VisitGetReportAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportAdvicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetReportAdvicedefaultJSONResponse) VisitGetReportAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrafficReportRequestObject struct {
+	Params GetTrafficReportParams
+}
+
+type GetTrafficReportResponseObject interface {
+	VisitGetTrafficReportResponse(w http.ResponseWriter) error
+}
+
+type GetTrafficReport200JSONResponse TrafficReport
+
+func (response GetTrafficReport200JSONResponse) VisitGetTrafficReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrafficReportdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTrafficReportdefaultJSONResponse) VisitGetTrafficReportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39140,6 +40691,38 @@ func (response TestPolicydefaultJSONResponse) VisitTestPolicyResponse(w http.Res
 	return err
 }
 
+type SendReportRequestObject struct {
+}
+
+type SendReportResponseObject interface {
+	VisitSendReportResponse(w http.ResponseWriter) error
+}
+
+type SendReport204Response struct {
+}
+
+func (response SendReport204Response) VisitSendReportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SendReportdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SendReportdefaultJSONResponse) VisitSendReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DisableTwoFactorRequestObject struct {
 	Body *DisableTwoFactorJSONRequestBody
 }
@@ -39882,6 +41465,15 @@ type StrictServerInterface interface {
 	// ChangePassword Change your password
 	// (POST /password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
+	// RuleFromTraffic Make a policy from traffic that was seen
+	// (POST /policies/from-traffic)
+	RuleFromTraffic(ctx context.Context, request RuleFromTrafficRequestObject) (RuleFromTrafficResponseObject, error)
+	// GetReportAdvice What stands out in the traffic and in how policies are used, with rules to consider
+	// (GET /reports/advice)
+	GetReportAdvice(ctx context.Context, request GetReportAdviceRequestObject) (GetReportAdviceResponseObject, error)
+	// GetTrafficReport What passed the firewall or was stopped, counted by website, app, device and more
+	// (GET /reports/traffic)
+	GetTrafficReport(ctx context.Context, request GetTrafficReportRequestObject) (GetTrafficReportResponseObject, error)
 	// GetServices Services that every firewall knows, and their categories
 	// (GET /services)
 	GetServices(ctx context.Context, request GetServicesRequestObject) (GetServicesResponseObject, error)
@@ -40080,6 +41672,9 @@ type StrictServerInterface interface {
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(ctx context.Context, request TestPolicyRequestObject) (TestPolicyResponseObject, error)
+	// SendReport Send the report by email now
+	// (POST /tools/report-test)
+	SendReport(ctx context.Context, request SendReportRequestObject) (SendReportResponseObject, error)
 	// DisableTwoFactor Turn off your second factor
 	// (DELETE /two-factor)
 	DisableTwoFactor(ctx context.Context, request DisableTwoFactorRequestObject) (DisableTwoFactorResponseObject, error)
@@ -41511,6 +43106,89 @@ func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangePasswordResponseObject); ok {
 		if err := validResponse.VisitChangePasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RuleFromTraffic operation middleware
+func (sh *strictHandler) RuleFromTraffic(w http.ResponseWriter, r *http.Request) {
+	var request RuleFromTrafficRequestObject
+
+	var body RuleFromTrafficJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RuleFromTraffic(ctx, request.(RuleFromTrafficRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RuleFromTraffic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RuleFromTrafficResponseObject); ok {
+		if err := validResponse.VisitRuleFromTrafficResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReportAdvice operation middleware
+func (sh *strictHandler) GetReportAdvice(w http.ResponseWriter, r *http.Request, params GetReportAdviceParams) {
+	var request GetReportAdviceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReportAdvice(ctx, request.(GetReportAdviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReportAdvice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReportAdviceResponseObject); ok {
+		if err := validResponse.VisitGetReportAdviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTrafficReport operation middleware
+func (sh *strictHandler) GetTrafficReport(w http.ResponseWriter, r *http.Request, params GetTrafficReportParams) {
+	var request GetTrafficReportRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTrafficReport(ctx, request.(GetTrafficReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTrafficReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTrafficReportResponseObject); ok {
+		if err := validResponse.VisitGetTrafficReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -43174,6 +44852,30 @@ func (sh *strictHandler) TestPolicy(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TestPolicyResponseObject); ok {
 		if err := validResponse.VisitTestPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendReport operation middleware
+func (sh *strictHandler) SendReport(w http.ResponseWriter, r *http.Request) {
+	var request SendReportRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendReport(ctx, request.(SendReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendReportResponseObject); ok {
+		if err := validResponse.VisitSendReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

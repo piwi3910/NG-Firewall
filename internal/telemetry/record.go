@@ -110,6 +110,10 @@ func (m *Manager) Event(e api.Event) {
 	r.add("reference", model.Str(e.Reference))
 	r.add("list", model.Str(e.List))
 	r.add("listed", text(e.Listed))
+	r.add("keyword", model.Str(e.Keyword))
+	r.add("device", model.Str(e.DeviceName))
+	r.add("user", model.Str(e.User))
+	r.add("country", model.Str(e.Country))
 	r.add("name", model.Str(e.Name))
 	r.add("text", model.Str(e.Text))
 	m.log(r)
@@ -135,6 +139,7 @@ func connectionRecord(f Flow) Record {
 	t := f.Tuple
 	r.add("policy", f.Policy)
 	r.add("app", f.App)
+	r.add("host", f.Host)
 	r.add("in", f.In)
 	r.add("out", f.Out)
 	r.add("protocol", t.Name())

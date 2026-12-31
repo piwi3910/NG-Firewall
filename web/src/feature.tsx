@@ -84,7 +84,7 @@ export function Feature<T extends string>({ title, part, value, modes, modules =
 }
 
 /** Turns a part of the configuration on or off and keeps its settings. */
-export const turn = (c: Config, part: "ips" | "dnsFilter" | "threatBlocking" | "bastion" | "radius" | "guestAccess" | "assistant" | "decryption", on: boolean) => void Object.assign(c, { [part]: { ...c[part], enabled: on } });
+export const turn = (c: Config, part: "ips" | "dnsFilter" | "threatBlocking" | "bastion" | "radius" | "guestAccess" | "assistant" | "decryption" | "reporting", on: boolean) => void Object.assign(c, { [part]: { ...c[part], enabled: on } });
 
 type Policy = Config["policies"][number];
 
