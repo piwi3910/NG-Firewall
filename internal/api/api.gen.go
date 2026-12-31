@@ -5379,7 +5379,7 @@ type InstalledApp struct {
 type InstalledSystem struct {
 	Installed time.Time `json:"installed"`
 
-	// Name Name on the disk
+	// Name The partition it is on
 	Name string `json:"name"`
 
 	// State Running now, running on trial, installed but not used yet, the one from before, or one that did not work
@@ -8480,7 +8480,7 @@ type InstallUpdateJSONBodySource string
 
 // StartSystemJSONBody defines body for StartSystem for application/json ContentType.
 type StartSystemJSONBody struct {
-	// System Name of the system
+	// System The partition to start, a or b
 	System string `json:"system"`
 }
 

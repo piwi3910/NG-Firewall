@@ -3245,7 +3245,7 @@ export interface components {
             security?: boolean;
         };
         InstalledSystem: {
-            /** @description Name on the disk */
+            /** @description The partition it is on */
             name: string;
             version: string;
             /** Format: date-time */
@@ -8200,7 +8200,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Name of the system */
+                    /** @description The partition to start, a or b */
                     system: string;
                 };
             };

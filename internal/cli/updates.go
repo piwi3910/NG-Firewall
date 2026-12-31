@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
-const updateUsage = "use: update check, update install [<file> | held] [restart], update start <version> or update signatures"
+const updateUsage = "use: update check, update install [<file> | held] [restart], update start <version | a | b> or update signatures"
 
 func (c *CLI) updates(ctx context.Context) (api.UpdateStatus, error) {
 	var s api.UpdateStatus
@@ -34,9 +36,15 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 		return
 	}
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "VERSION\tINSTALLED\tSTATE")
-		for _, x := range s.Systems {
-			fmt.Fprintf(w, "%s\t%s\t%s\n", x.Version, stamp(x.Installed), x.State)
+		fmt.Fprintln(w, "PARTITION\tVERSION\tSTATE\tINSTALLED")
+		for _, name := range []string{"a", "b"} {
+			i := slices.IndexFunc(s.Systems, func(x api.InstalledSystem) bool { return x.Name == name })
+			if i < 0 {
+				fmt.Fprintf(w, "%s\t-\tempty\t-\n", strings.ToUpper(name))
+				continue
+			}
+			x := s.Systems[i]
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", strings.ToUpper(name), x.Version, x.State, stamp(x.Installed))
 		}
 	})
 	if j := s.Job; j != nil {
@@ -163,17 +171,17 @@ func (c *CLI) startSystem(ctx context.Context, version string) error {
 		return err
 	}
 	for _, x := range s.Systems {
-		if x.Version != version && x.Name != version {
+		if x.Version != version && !strings.EqualFold(x.Name, version) {
 			continue
 		}
 		r, err := c.Client.StartSystem(ctx, api.StartSystemJSONRequestBody{System: x.Name})
 		if err := read(r, err, nil); err != nil {
 			return err
 		}
-		fmt.Fprintf(c.Out, "The firewall restarts into version %s. If that does not work, this version returns by itself\n", x.Version)
+		fmt.Fprintf(c.Out, "The firewall restarts into version %s on partition %s. If that does not work, this version returns by itself\n", x.Version, strings.ToUpper(x.Name))
 		return nil
 	}
-	return errors.New("name an installed version from show updates")
+	return errors.New("name an installed version or its partition from show updates")
 }
 
 // otherVersions offers what update start accepts.
@@ -185,7 +193,7 @@ func (c *CLI) otherVersions(ws []string) []Option {
 	out := []Option{}
 	for _, x := range s.Systems {
 		if x.State != api.InstalledSystemStateRunning && x.State != api.InstalledSystemStateTrial {
-			out = append(out, Option{x.Version, string(x.State)})
+			out = append(out, Option{x.Version, string(x.State) + ", on partition " + strings.ToUpper(x.Name)}, Option{x.Name, "Version " + x.Version})
 		}
 	}
 	return out

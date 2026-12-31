@@ -32,6 +32,8 @@ const automatic = [
 
 const days = choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday");
 
+const other = (partition: string) => (partition === "a" ? "b" : "a");
+
 const looks = (i: Item) => i.disabled !== true;
 
 const steps = { downloading: "Downloading", installing: "Installing next to the running version", restarting: "Restarting" };
@@ -200,9 +202,23 @@ export function Updates() {
         )}
         {s?.supported && (
           <Panel title="Versions on this firewall">
-            <Table head={["Version", "State", "Installed", ""]} empty="Loading…">
-              {s.systems.map((x) => (
-                <tr key={x.name}>
+            <p className="px-5 pt-4 text-sm text-soft">
+              The firewall has two partitions and runs from one of them{running && `, now ${running.name.toUpperCase()}`}. An update always goes to the other one, {running && `now ${other(running.name).toUpperCase()}, `}so there is a version to go back to.
+            </p>
+            <Table head={["Partition", "Version", "State", "Installed", ""]} empty="Loading…">
+              {["a", "b"].map((name) => ({ name, x: s.systems.find((x) => x.name === name) })).map(({ name, x }) => !x ? (
+                <tr key={name}>
+                  <Cell>{name.toUpperCase()}</Cell>
+                  <Cell>—</Cell>
+                  <Cell>
+                    <Tag>empty until the next update</Tag>
+                  </Cell>
+                  <Cell>—</Cell>
+                  <Cell />
+                </tr>
+              ) : (
+                <tr key={name}>
+                  <Cell>{name.toUpperCase()}</Cell>
                   <Cell className="font-mono text-xs">{x.version}</Cell>
                   <Cell>
                     <Tag tone={states[x.state].tone}>{states[x.state].label}</Tag>
@@ -211,7 +227,7 @@ export function Updates() {
                   <Cell className="text-right">
                     {x !== running && (
                       <Button look={x.state === "ready" && !online && !uploaded ? "main" : "plain"} disabled={!manage || !!busy || running?.state === "trial"} onClick={() => setChosen(x)}>
-                        {x.state === "ready" ? "Restart into it" : x.state === "previous" ? "Go back to it" : "Try it again"}
+                        {x.state === "failed" ? `Try ${name.toUpperCase()} again` : `Switch to ${name.toUpperCase()}`}
                       </Button>
                     )}
                   </Cell>
@@ -223,10 +239,10 @@ export function Updates() {
         {settings}
       </div>
       {chosen && (
-        <Dialog title={`Restart into version ${chosen.version}?`} onClose={() => setChosen(null)}>
+        <Dialog title={`Switch to partition ${chosen.name.toUpperCase()} with version ${chosen.version}?`} onClose={() => setChosen(null)}>
           <div className="space-y-4 text-sm">
             <p>Nobody has a connection while the firewall restarts. That usually takes one or two minutes.</p>
-            <p>If something that works now does not work afterwards, the firewall restarts once more and version {running?.version} is back, with its configuration.</p>
+            <p>If something that works now does not work afterwards, the firewall restarts once more and version {running?.version} on partition {running?.name.toUpperCase()} is back, with its configuration.</p>
             {chosen.state !== "ready" && <p>If version {chosen.version} cannot read the configuration of today, it uses the one it had last.</p>}
             <div className="flex justify-end gap-2">
               <Button onClick={() => setChosen(null)}>Cancel</Button>

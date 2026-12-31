@@ -18,7 +18,7 @@ the latest version. It looks once a day, and installs nothing by itself unless y
     fw> update check
     fw> update install                    # what was found online
     fw> show updates
-    fw> update start 0.2.0                # restart into it
+    fw> update start 0.2.0                # restart into it, or name its partition: update start b
     ```
 
 `update install <file>` takes a file, which needs no internet. It works in the shell of root, after
@@ -92,7 +92,8 @@ installs and restarts in the night to Sunday:
 
 ## How an update works
 
-The disk has two partitions for the system, A and B. One runs, and the new version
+The disk has two partitions for the system, A and B. When A runs, an update goes to B, and the next one to A
+again. The page Updates and `show updates` tell which one runs and which version is on each. One runs, and the new version
 is installed in a copy on the other, so the running one is not touched and traffic
 goes on. After the restart, the new version is on trial. It
 stays once everything that worked before works again: the control service, the web
@@ -102,7 +103,7 @@ old version is back with its configuration. A new version that hangs is restarte
 by a watchdog after 15 minutes. If it hangs before Linux itself runs, switch the
 machine off and on, and the old version starts.
 
-The version before stays on the disk. Go back to it with `update start`, or choose
+The version before stays on its partition. Go back to it with **Switch to A** or **Switch to B** on the page Updates, or with `update start`, or choose
 it in the boot menu. It uses the configuration of today, or the one it had last if
 it cannot read that. Logs, recordings and the data of containers are shared by all
 versions. The root password and other changes made by hand in `/etc` belong to one

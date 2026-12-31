@@ -1418,7 +1418,7 @@ paths:
               type: object
               required: [system]
               properties:
-                system: { type: string, description: Name of the system }
+                system: { type: string, description: 'The partition to start, a or b' }
       responses:
         '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
@@ -3004,7 +3004,7 @@ components:
       type: object
       required: [name, version, installed, state]
       properties:
-        name: { type: string, description: Name on the disk }
+        name: { type: string, description: The partition it is on, a or b }
         version: { type: string }
         installed: { type: string, format: date-time }
         state:
