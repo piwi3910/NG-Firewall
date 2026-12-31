@@ -331,6 +331,9 @@ func (m *Manager) Status(c model.Config) []api.ControllerStatus {
 	}
 	for _, x := range model.List(c.Controllers) {
 		s := api.ControllerStatus{Name: x.Name, Type: string(x.Type), State: api.ControllerStatusStateOff, Equipment: []api.ControllerEquipment{}, Networks: []api.ControllerNetwork{}, Wifi: []api.ControllerWifi{}}
+		if !model.Bool(x.Disabled) && (m.Active == nil || m.Active()) {
+			s.State = api.ControllerStatusStateStarting
+		}
 		if e := m.entries[x.Name]; e != nil && !model.Bool(x.Disabled) {
 			s.State = api.ControllerStatusStateStarting
 			if !e.seen.IsZero() {

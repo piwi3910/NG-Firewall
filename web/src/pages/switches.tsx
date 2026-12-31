@@ -1,0 +1,371 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ScanSearch } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import type { components } from "../schema";
+import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
+import { CollectionPage } from "../collection";
+import { Editor, type Field, type Item } from "../form";
+import { live } from "../scope";
+import { Button, Cell, Dialog, Notice, Panel, Table, Tag } from "../ui";
+import { descriptionField, disabledField, nameField } from "./collections";
+
+type Status = components["schemas"]["ControllerStatus"];
+type Equipment = components["schemas"]["ControllerEquipment"];
+type Scan = components["schemas"]["ControllerScan"];
+type Finding = components["schemas"]["ControllerFinding"];
+type Result = components["schemas"]["ControllerResult"];
+
+const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik" };
+const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { connected: ["good", "connected"], fault: ["bad", "fault"], starting: ["plain", "connecting"], off: ["plain", "off"] };
+const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
+
+const fields: Field[] = [
+  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, add each switch by itself" },
+  nameField,
+  { key: "address", label: "Address", placeholder: "192.168.1.5", help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
+  { key: "username", label: "User name", show: is("unifi", "mikrotik"), help: "A local account that may change settings, without a second factor" },
+  { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik") },
+  { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Instead of an account. With a key alone, UniFi can't block devices or change ports" },
+  { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
+  { key: "clientId", label: "Client ID", show: is("omada"), help: "Only with a client secret. Empty with an API key" },
+  { key: "site", label: "Site", placeholder: "The first", show: is("unifi", "omada"), more: true },
+  { key: "certificate", label: "Fingerprint of its certificate", placeholder: "Only a valid certificate", more: true, help: "The check fills it in when you accept the certificate" },
+  { key: "skip", label: "Differences to keep", type: "list", more: true, help: "Those you left out in the check" },
+  { ...descriptionField, more: true },
+  disabledField,
+];
+
+export const useControllers = () => useQuery({ queryKey: ["controllers"], queryFn: () => take(client.GET("/status/controllers")), refetchInterval: 10000, enabled: live });
+
+const entryOf = (c: Config, name: string) => c.controllers?.find((x) => x.name === name);
+
+/** Compares the settings of a controller with what this firewall needs, and changes those that are chosen. */
+function Check({ name, onClose }: { name: string; onClose: () => void }) {
+  const edit = useEdit();
+  const cache = useQueryClient();
+  const draft = useDraft();
+  const [scan, setScan] = useState<Scan>();
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [results, setResults] = useState<Result[]>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("Looking at its settings…");
+  const work = async (what: string, run: () => Promise<unknown>) => {
+    setBusy(what);
+    setError("");
+    try {
+      await run();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy("");
+  };
+  const look = async () => {
+    const s = await take(client.POST("/controllers/{name}/scan", { params: { path: { name } } }));
+    setScan(s);
+    setChosen(s.findings.filter((f) => f.advised).map((f) => f.id));
+  };
+  useEffect(() => void work("Looking at its settings…", look), [name]);
+  const accept = () =>
+    work("Looking at its settings…", async () => {
+      await edit.mutateAsync((c) => void (entryOf(c, name)!.certificate = scan!.certificate));
+      await look();
+    });
+  // Those just changed are looked at again.
+  const findings = (results && busy ? undefined : scan?.findings) ?? [];
+  const change = () =>
+    work("Changing the settings…", async () => {
+      const possible = findings.filter((f) => f.change);
+      const left = possible.filter((f) => !chosen.includes(f.id)).map((f) => f.id);
+      const done = await take(client.POST("/controllers/{name}/changes", { params: { path: { name } }, body: { changes: chosen } }));
+      setResults(done);
+      // The draft may have changed too. What was left out stays left out next time.
+      await cache.refetchQueries({ queryKey: ["draft"] });
+      const before = (draft.data && entryOf(draft.data.config, name)?.skip) ?? [];
+      const skip = [...new Set([...before.filter((id) => !chosen.includes(id)), ...left])].sort();
+      if (skip.join() !== [...before].sort().join())
+        await edit.mutateAsync((c) => {
+          const x = entryOf(c, name)!;
+          if (skip.length) x.skip = skip;
+          else delete x.skip;
+        });
+      await look();
+      await cache.invalidateQueries({ queryKey: ["controllers"] });
+    });
+  const row = (f: Finding) => (
+    <li key={f.id} className="flex gap-3 border-b border-line py-2.5 last:border-0">
+      {f.change ? (
+        <input type="checkbox" id={`change-${f.id}`} className="mt-1 size-4 shrink-0" checked={chosen.includes(f.id)} disabled={Boolean(busy)} onChange={(e) => setChosen(e.target.checked ? [...chosen, f.id] : chosen.filter((c) => c !== f.id))} />
+      ) : (
+        <span className="w-4 shrink-0" />
+      )}
+      <div className="min-w-0 flex-1">
+        <label htmlFor={`change-${f.id}`} className="font-medium">
+          {f.title}
+        </label>{" "}
+        {!f.change && <Tag>by hand</Tag>}
+        <p className="text-sm">
+          <span className="text-soft">Now:</span> {f.now} <span className="ml-3 text-soft">{f.change ? "Then:" : "To do:"}</span> {f.wanted}
+        </p>
+        <p className="text-xs text-soft">{f.why}</p>
+        {f.risk && <p className="text-xs text-warn">{f.risk}</p>}
+      </div>
+    </li>
+  );
+  const sides = [
+    { side: "controller", title: `On ${name}`, about: "These work at once." },
+    { side: "firewall", title: "On this firewall", about: "These go into the draft. Commit them afterwards." },
+  ];
+  const failed = results?.filter((r) => !r.done) ?? [];
+  return (
+    <Dialog title={`Check ${name}`} onClose={onClose} wide>
+      <div className="space-y-4">
+        {error && <Notice tone="bad">{error}</Notice>}
+        {busy && <p className="text-soft">{busy}</p>}
+        {scan && !scan.trusted && !busy && (
+          <>
+            <Notice tone="warn">
+              It shows a certificate that this firewall does not know. That is normal for a controller in your own network. Accept it only if you are sure that this is your controller. The password has not been sent yet.
+            </Notice>
+            <p className="text-sm">
+              Fingerprint (SHA-256): <span className="font-mono text-xs break-all">{scan.certificate}</span>
+            </p>
+          </>
+        )}
+        {results && (
+          <Notice tone={failed.length ? "warn" : "good"}>
+            {results.length - failed.length} of {results.length} settings changed.
+            {failed.map((r) => (
+              <span key={r.id} className="block">
+                {r.title}: {r.error}
+              </span>
+            ))}
+          </Notice>
+        )}
+        {scan?.trusted && (
+          <p className="text-sm text-soft">
+            {[scan.product, scan.version].filter(Boolean).join(" ")} · {scan.equipment === 1 ? "one switch or access point" : `${scan.equipment} switches and access points`} · {scan.devices === 1 ? "one connected device" : `${scan.devices} connected devices`}
+          </p>
+        )}
+        {scan?.trusted && findings.length === 0 && !busy && <Notice tone="good">Everything fits this firewall.</Notice>}
+        {findings.length > 0 && !results && <p className="text-sm">These settings differ from what this firewall needs to work well with it. Untick what you want to keep.</p>}
+        {sides.map(({ side, title, about }) => {
+          const list = findings.filter((f) => f.side === side);
+          return (
+            list.length > 0 && (
+              <section key={side} aria-label={title}>
+                <h3 className="font-semibold">{title}</h3>
+                {list.some((f) => f.change) && <p className="text-xs text-soft">{about}</p>}
+                <ul>{list.map(row)}</ul>
+              </section>
+            )
+          );
+        })}
+      </div>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>{results || !findings.some((f) => f.change) ? "Close" : "Change nothing"}</Button>
+        {scan && !scan.trusted && (
+          <Button look="main" disabled={Boolean(busy)} onClick={() => void accept()}>
+            Accept this certificate
+          </Button>
+        )}
+        {findings.some((f) => f.change) && (
+          <Button look="main" disabled={Boolean(busy) || !chosen.length} onClick={() => void change()}>
+            Change {chosen.length === 1 ? "one setting" : `${chosen.length} settings`}
+          </Button>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Adding one goes straight on to the check. */
+function Add({ config, onClose, onDone }: { config: Config; onClose: () => void; onDone: (name: string) => void }) {
+  const edit = useEdit();
+  const [added, setAdded] = useState("");
+  if (added) return <Check name={added} onClose={() => onDone(added)} />;
+  return (
+    <Editor
+      title="Add controller"
+      fields={fields}
+      initial={{ name: "", type: "unifi", address: "" }}
+      config={config}
+      keyField="name"
+      taken={(config.controllers ?? []).map((c) => c.name)}
+      onClose={onClose}
+      onSave={async (i) => {
+        await edit.mutateAsync((c) => void (c.controllers ??= []).push(i as NonNullable<Config["controllers"]>[number]));
+        if (!live) return;
+        setAdded(String(i.name));
+        return new Promise(() => {});
+      }}
+    />
+  );
+}
+
+/** Chooses a VLAN that the controller has. It works at once. */
+function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: string; save: (vlan: number) => Promise<unknown> }) {
+  const cache = useQueryClient();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const networks = [{ name: "No number", vlan: 0 }, ...of.networks.filter((n) => n.vlan > 0).sort((a, b) => a.vlan - b.vlan)];
+  if (!networks.some((n) => n.vlan === vlan)) networks.push({ name: "", vlan });
+  return (
+    <>
+      <select
+        aria-label={label}
+        className="field w-auto"
+        value={vlan}
+        disabled={busy}
+        onChange={async (e) => {
+          setBusy(true);
+          setError("");
+          try {
+            await save(Number(e.target.value));
+            await cache.refetchQueries({ queryKey: ["controllers"] });
+          } catch (x) {
+            setError((x as Error).message);
+          }
+          setBusy(false);
+        }}
+      >
+        {networks.map((n) => (
+          <option key={n.vlan} value={n.vlan}>
+            {n.vlan ? `${n.vlan} ${n.name}` : n.name}
+          </option>
+        ))}
+      </select>
+      {error && <p className="mt-1 max-w-md text-xs text-bad">{error}</p>}
+    </>
+  );
+}
+
+const nameOfVlan = (s: Status, vlan?: number) => (vlan ? `${vlan} ${s.networks.find((n) => n.vlan === vlan)?.name ?? ""}` : "No number");
+
+function Ports({ status, equipment, onClose }: { status: Status; equipment: Equipment; onClose: () => void }) {
+  const { operate } = useRights();
+  return (
+    <Dialog title={`Ports of ${equipment.name}`} onClose={onClose} wide>
+      <p className="mb-3 text-sm text-soft">The VLAN of devices that do not use VLAN numbers themselves, such as computers and printers. A change works at once.</p>
+      <Table head={["Port", "State", "VLAN"]} empty="It does not tell its ports.">
+        {equipment.ports.map((p) => (
+          <tr key={p.id}>
+            <Cell>{p.name && p.name !== p.id ? `${p.id} · ${p.name}` : p.id}</Cell>
+            <Cell>{p.up ? <Tag tone="good">connected</Tag> : <Tag>nothing connected</Tag>}</Cell>
+            <Cell>
+              {p.uplink ? (
+                <span className="text-soft">to other equipment or this firewall</span>
+              ) : p.vlan === undefined || !operate ? (
+                p.vlan === undefined ? "—" : nameOfVlan(status, p.vlan)
+              ) : (
+                <Vlan of={status} vlan={p.vlan} label={`VLAN of port ${p.id}`} save={(vlan) => take(client.POST("/controllers/{name}/port", { params: { path: { name: status.name } }, body: { equipment: equipment.mac, port: p.id, vlan } }))} />
+              )}
+            </Cell>
+          </tr>
+        ))}
+      </Table>
+    </Dialog>
+  );
+}
+
+const equipmentKinds: Record<Equipment["kind"], string> = { switch: "Switch", "access-point": "Access point", gateway: "Gateway", other: "Other" };
+
+/** Switches and access points, through the controllers that manage them. */
+export function Switches() {
+  const status = useControllers();
+  const { operate } = useRights();
+  const [checking, setChecking] = useState("");
+  const [ports, setPorts] = useState<{ controller: string; mac: string }>();
+  const all = status.data ?? [];
+  const of = (i: Item) => all.find((s) => s.name === i.name);
+  const opened = all.find((s) => s.name === ports?.controller);
+  const device = opened?.equipment.find((e) => e.mac === ports?.mac);
+  const wifi = all.filter((s) => s.wifi.length);
+  return (
+    <>
+      <CollectionPage
+        name="controllers"
+        noun="controller"
+        title="Switches and Wi-Fi"
+        about="Connects the controllers of your switches and access points, so that the firewall knows where devices are and creates VLANs there."
+        empty="No controller yet. Add UniFi Network, TP-Link Omada or a MikroTik switch."
+        fresh={() => ({ name: "", type: "unifi", address: "" })}
+        adder={(x) => <Add {...x} />}
+        columns={[
+          { head: "Name", cell: (i) => <span className="font-medium">{String(i.name)}</span> },
+          { head: "Maker", cell: (i) => makers[String(i.type)] },
+          { head: "Address", cell: (i) => <span className="font-mono text-xs">{String(i.address)}</span> },
+          {
+            head: "State", live: true,
+            cell: (i) => {
+              const s = of(i);
+              if (!s) return <span className="text-soft">after the commit</span>;
+              return (
+                <>
+                  <Tag tone={states[s.state][0]}>{states[s.state][1]}</Tag>
+                  {s.error && <p className="mt-1 max-w-md text-xs break-words text-bad">{s.error}</p>}
+                </>
+              );
+            },
+          },
+          { head: "Devices", live: true, cell: (i) => of(i)?.devices ?? "—" },
+          {
+            head: "", live: true,
+            cell: (i) =>
+              operate && (
+                <Button onClick={() => setChecking(String(i.name))}>
+                  <ScanSearch size={16} /> Check settings
+                </Button>
+              ),
+          },
+        ]}
+        fields={fields}
+      >
+        {all.some((s) => s.equipment.length) && (
+          <Panel title="Equipment" className="mt-6">
+            <Table head={["Name", "Kind", "Connected to", "Address", "Version", ""]} empty="">
+              {all.flatMap((s) =>
+                s.equipment.map((e) => {
+                  const above = s.equipment.find((x) => x.mac === e.above);
+                  return (
+                    <tr key={`${s.name} ${e.mac}`}>
+                      <Cell>
+                        <span className="font-medium">{e.name}</span> {!e.up && <Tag tone="bad">not connected</Tag>}
+                        <span className="block text-xs text-soft">{s.name}</span>
+                      </Cell>
+                      <Cell>{[equipmentKinds[e.kind], e.model].filter(Boolean).join(" · ")}</Cell>
+                      <Cell>{above ? `${above.name}${e.abovePort ? `, port ${e.abovePort}` : ""}` : "—"}</Cell>
+                      <Cell className="font-mono text-xs">{e.address ?? "—"}</Cell>
+                      <Cell>{e.version ?? "—"}</Cell>
+                      <Cell>{e.ports.length > 0 && <Button aria-label={`Ports of ${e.name}`} onClick={() => setPorts({ controller: s.name, mac: e.mac })}>Ports</Button>}</Cell>
+                    </tr>
+                  );
+                }),
+              )}
+            </Table>
+          </Panel>
+        )}
+        {wifi.length > 0 && (
+          <Panel title="Wi-Fi networks" className="mt-6">
+            <Table head={["Name", "Controller", "VLAN of its devices"]} empty="">
+              {wifi.map((s) => (
+                <Fragment key={s.name}>
+                  {s.wifi.map((w) => (
+                    <tr key={w.id}>
+                      <Cell>
+                        <span className="font-medium">{w.name}</span> {!w.enabled && <Tag>off</Tag>}
+                      </Cell>
+                      <Cell>{s.name}</Cell>
+                      <Cell>{operate ? <Vlan of={s} vlan={w.vlan} label={`VLAN of ${w.name}`} save={(vlan) => take(client.POST("/controllers/{name}/wifi", { params: { path: { name: s.name } }, body: { wifi: w.id, vlan } }))} /> : nameOfVlan(s, w.vlan)}</Cell>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </Table>
+          </Panel>
+        )}
+      </CollectionPage>
+      {checking && <Check name={checking} onClose={() => setChecking("")} />}
+      {opened && device && <Ports status={opened} equipment={device} onClose={() => setPorts(undefined)} />}
+    </>
+  );
+}

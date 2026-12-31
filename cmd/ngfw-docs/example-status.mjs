@@ -20,6 +20,20 @@ export const status = {
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
     };
   },
+  "/status/controllers": () => {
+    const port = (id, up, vlan, uplink) => ({ id: String(id), up, vlan, uplink });
+    const networks = [{ name: "Default", vlan: 0 }, { name: "things", vlan: 20 }, { name: "cameras", vlan: 30 }];
+    return [
+      { name: "home", type: "unifi", state: "connected", product: "UniFi Network", version: "10.6.111", seen: ago(0), devices: 14, networks,
+        equipment: [
+          { mac: "02:00:00:00:01:01", name: "Cupboard", model: "USW-24-PoE", kind: "switch", address: "192.168.1.2", version: "7.2.123", up: true, ports: [port(1, true, 0, true), port(2, true, 0, true), port(3, true, 0), port(4, true, 30), port(5, false, 0), port(6, true, 20), port(7, false, 0), port(8, false, 0)] },
+          { mac: "02:00:00:00:01:02", name: "Living room", model: "U7-Pro", kind: "access-point", address: "192.168.1.3", version: "8.0.49", up: true, above: "02:00:00:00:01:01", abovePort: "2", ports: [] },
+        ],
+        wifi: [{ id: "a", name: "Home", vlan: 0, enabled: true }, { id: "b", name: "Things", vlan: 20, enabled: true }] },
+      { name: "garage", type: "mikrotik", state: "connected", product: "RouterOS", version: "7.22", seen: ago(0), devices: 3, networks, wifi: [],
+        equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
+    ];
+  },
   "/status/usage": {
     devices: used([["192.168.1.20", 18.4, "laptop"], ["192.168.1.31", 11.2, "television"], ["192.168.1.10", 6.9, "nas"], ["192.168.1.44", 2.8, "phone"], ["192.168.1.52", 0.9]]),
     apps: used([["youtube", 14.1], ["netflix", 9.6], ["tcp 443", 7.7], ["whatsapp", 1.9], ["udp 443", 1.2], ["dns", 0.1]]),
@@ -83,7 +97,7 @@ export const status = {
     return [
       d("10", "192.168.1.10", "nas", "server", "Synology"),
       d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
-      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K" }),
+      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K", link: { controller: "home", equipment: "Cupboard", port: "3" } }),
       d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
       d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
       d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),

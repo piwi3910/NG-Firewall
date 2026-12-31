@@ -198,6 +198,27 @@ const special = {
     await page.getByRole("button", { name: "Add Kitchen speaker to an object" }).click();
     await shoot(dialog(), file);
   },
+  /** What does not fit yet in the settings of a controller. */
+  async _check(file) {
+    const f = (id, title, now, wanted, why, more = {}) => ({ id, side: "controller", title, now, wanted, why, change: true, advised: true, ...more });
+    await page.route("**/controllers/home/scan", (route) =>
+      route.fulfill({
+        json: {
+          trusted: true, product: "UniFi Network", version: "10.6.111", devices: 14, equipment: 2,
+          findings: [
+            f("vlan-30", "VLAN 30 (cameras)", "Not there", "Created", "The switches then carry this network to its devices"),
+            f("time", "Time server", "Automatic", "192.168.1.1", "Logs of the switches and of the firewall then have the same time"),
+            f("dhcp-guard-0", "Protection against strange DHCP servers in Default", "Any device can act as a DHCP server", "Only 192.168.1.1, this firewall", "Another router at a port can then not hand out addresses", { advised: false }),
+            f("firewall-lldp-eth1", "LLDP on port eth1 of this firewall", "Off", "On", "The firewall and the switch then tell each other who they are and at which port, which the map shows", { side: "firewall" }),
+          ],
+        },
+      }),
+    );
+    await open("switches");
+    await page.getByRole("button", { name: "Check settings" }).first().click();
+    await dialog().getByRole("button", { name: /^Change \d/ }).waitFor();
+    await shoot(dialog(), file);
+  },
   /** The dialog that shows what an earlier version changes. */
   async "_go-back"(file) {
     await open("history");
