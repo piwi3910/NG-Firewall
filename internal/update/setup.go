@@ -1,12 +1,15 @@
 package update
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -225,20 +228,51 @@ printf 'grub-pc grub-pc/install_devices multiselect\ngrub-pc grub-pc/install_dev
 	if !install {
 		return nil
 	}
-	args := []string{"--boot-directory=" + filepath.Dir(grubDir)}
 	if _, err := os.Stat("/sys/firmware/efi"); err == nil {
-		// The entry in the firmware is from the installer. The other file name
-		// starts without such an entry.
-		args = append(args, "--efi-directory=/boot/efi", "--bootloader-id=debian", "--force-extra-removable", "--no-nvram")
-	} else {
-		disk, err := run("lsblk", "-nro", "PKNAME", device)
-		if err != nil {
-			return err
-		}
-		args = append(args, "--target=i386-pc", "/dev/"+strings.Fields(disk)[0])
+		return installEFI(filepath.Dir(grubDir))
 	}
-	_, err := run("grub-install", args...)
+	disk, err := run("lsblk", "-nro", "PKNAME", device)
+	if err != nil {
+		return err
+	}
+	_, err = run("grub-install", "--boot-directory="+filepath.Dir(grubDir), "--target=i386-pc", "/dev/"+strings.Fields(disk)[0])
 	return err
+}
+
+// installEFI puts the boot loader on the partition of the firmware: the one that
+// Microsoft and Debian signed, if the packages have it, so that Secure Boot
+// accepts it. The second file name starts without an entry in the firmware.
+func installEFI(bootDir string) error {
+	args := []string{"--boot-directory=" + bootDir, "--efi-directory=/boot/efi", "--bootloader-id=debian", "--force-extra-removable"}
+	_, err := run("grub-install", args...)
+	if err != nil {
+		// Some firmware refuses new entries, and then has the second name.
+		slog.Warn("no entry for the boot loader in the firmware", "error", err)
+		_, err = run("grub-install", append(args, "--no-nvram")...)
+	}
+	return err
+}
+
+// signedLoader makes the boot loader one that Secure Boot accepts, for firewalls
+// that were installed without it.
+func signedLoader() error {
+	if runtime.GOARCH != "amd64" {
+		return nil
+	}
+	want, err := os.ReadFile("/usr/lib/shim/shimx64.efi.signed")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	now, err := os.ReadFile("/boot/efi/EFI/BOOT/BOOTX64.EFI")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil // starts with BIOS
+	} else if err != nil || bytes.Equal(now, want) {
+		return err
+	}
+	slog.Info("making the boot loader fit for Secure Boot")
+	return installEFI(filepath.Dir(grubDir))
 }
 
 var grubLineRE = regexp.MustCompile(`(?m)^(GRUB_CMDLINE_LINUX|GRUB_CMDLINE_LINUX_DEFAULT)=["']?([^"'\n]*)`)

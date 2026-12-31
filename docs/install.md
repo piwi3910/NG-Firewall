@@ -66,6 +66,12 @@ A Mac then says that it can't read the disk. Choose **Eject**.
 
 The network is not used during the installation, so the cables can wait.
 
+Secure Boot can stay on.
+
+If you leave the stick in, or start from it again later, its menu finds the installed firewall and
+starts it after 10 seconds. To install again, choose **Install NG Firewall** before that. On a
+machine that starts with BIOS instead of UEFI, the menu always offers the installation.
+
 ## 4. Connect
 
 The ports are sorted by the name Linux gives them, such as `enp1s0`, `enp2s0`:

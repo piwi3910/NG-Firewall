@@ -420,6 +420,9 @@ func keep(r root) error {
 	}
 	err = errors.Join(s.save(), writeMenu(r, s.Systems))
 	slog.Info("the new system is good and stays", "system", r.system)
+	if e := signedLoader(); e != nil {
+		slog.Error("the boot loader stays as it was, which Secure Boot may refuse", "error", e)
+	}
 	if _, e := os.Stat(ConfirmedDir); e == nil {
 		_, e = run("run-parts", ConfirmedDir)
 		err = errors.Join(err, e)
