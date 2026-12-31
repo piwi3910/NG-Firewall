@@ -49,6 +49,15 @@ func TestOpenConnectionsFollowTheBandwidth(t *testing.T) {
 	if to := change(video); to != model.BandwidthMark(c, "video") || to == video {
 		t.Errorf("the app has %#x", to)
 	}
+	// Only a new connection can have an app when none counted before.
+	c.Policies = []api.Policy{{Name: "a", Action: "continue", Bandwidth: model.Ptr("video")}}
+	step(true, "for everything")
+	c.Policies = []api.Policy{{Name: "b", Action: "continue", Apps: &[]string{"youtube"}, Bandwidth: model.Ptr("video")}}
+	step(true, "for an app")
+	video = model.BandwidthMark(c, "video")
+	if change(video|0x00300000) != video || change(video) != model.BandwidthAgain {
+		t.Error("connections from before and after the commit are mixed up")
+	}
 	c.Policies = nil
 	step(true, "no bandwidth is left")
 	if change(video) != 0 {

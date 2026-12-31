@@ -37,3 +37,18 @@ func TestAsksForConnection(t *testing.T) {
 		}
 	}
 }
+
+func TestChangesMark(t *testing.T) {
+	p := netip.MustParseAddrPort("192.0.2.1:1")
+	b := Change{Protocol: unix.IPPROTO_TCP, From: p, To: p, Mark: 0x2000, Mask: 0x487000}.message()
+	if int(binary.NativeEndian.Uint32(b)) != len(b) || len(b)%4 != 0 {
+		t.Errorf("%d bytes: %x", len(b), b)
+	}
+	// It must never create a connection.
+	if f := binary.NativeEndian.Uint16(b[6:]); f&unix.NLM_F_CREATE != 0 {
+		t.Errorf("flags %#x", f)
+	}
+	if m, err := readMarks(b); err != nil || m.Mark != 0x2000 {
+		t.Errorf("got %+v, %v", m, err)
+	}
+}

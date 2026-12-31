@@ -24,6 +24,7 @@ type Bandwidths struct {
 	state string            // what decided last time
 	names map[uint32]string // the bandwidth behind each mark, then
 	apps  map[string]bool   // those that policies about apps gave, then
+	knew  bool              // whether apps counted, then
 }
 
 // Bandwidths returns a new follower.
@@ -64,9 +65,9 @@ func (b *Bandwidths) Follow(ctx context.Context, c model.Config) {
 	if state == b.state {
 		return
 	}
-	was, byApp := b.names, b.apps
+	was, byApp, knew := b.names, b.apps, b.knew
 	if b.state == "" {
-		was, byApp = names, apps // the service just started, or nothing had a bandwidth
+		was, byApp, knew = names, apps, true // the service just started, or nothing had a bandwidth
 	}
 	err := b.mark(ctx, c, func(mark uint32) uint32 {
 		if len(used) == 0 {
@@ -76,12 +77,16 @@ func (b *Bandwidths) Follow(ctx context.Context, c model.Config) {
 		if n := was[mark&model.BandwidthMask]; n != "" && byApp[n] && apps[n] {
 			return model.BandwidthMark(c, n)
 		}
+		// It started after the change, before this looked.
+		if !knew && render.AppDecided(mark) && apps[names[mark&model.BandwidthMask]] {
+			return mark & model.BandwidthMask
+		}
 		return model.BandwidthAgain
 	})
 	if err != nil && ctx.Err() == nil {
 		slog.Error("open connections keep the bandwidth they had", "error", err)
 	}
-	b.state, b.names, b.apps = state, names, apps
+	b.state, b.names, b.apps, b.knew = state, names, apps, model.IdentifiesApps(c)
 }
 
 func (s *Server) GetBandwidthStatus(ctx context.Context, _ api.GetBandwidthStatusRequestObject) (api.GetBandwidthStatusResponseObject, error) {

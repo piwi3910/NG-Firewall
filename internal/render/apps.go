@@ -33,6 +33,10 @@ const (
 	appMaybe = 0x00001000
 )
 
+// AppDecided says whether the policies decided about the connection with this
+// mark while they could know its app.
+func AppDecided(mark uint32) bool { return mark&appMask == appAllowed }
+
 // AppsFile has the apps of the configuration for the classifier.
 const AppsFile = GeneratedDir + "/apps.json"
 
