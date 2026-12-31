@@ -7,7 +7,7 @@ them at once:
 |---|---|---|
 | NG Firewall | Our releases | Most run without a restart |
 | Base OS: Debian and the kernel | The servers of Debian, which sign them | Installed on the other partition, and used after a restart |
-| Modules, such as Nexora for the DNS filter, Suricata and K3s | Our updates of each module | Only the module pauses for a moment |
+| Modules, such as Nexora for the DNS filter, Fast LLM Proxy for the AI gateway, Suricata and K3s | Our updates of each module | Only the module pauses for a moment |
 | Your containers | The registry of each image, such as Docker Hub | The newer image goes into the draft |
 
 The firewall looks once a day, and installs nothing by itself unless you
@@ -219,8 +219,8 @@ release, with Debian, and restart. Use it when that cannot wait. For firewalls t
 made on top of the last 2.1 release.
 
 The workflow `Modules` builds the updates of modules for the latest release each night. Builds of `main`, releases
-and updates of modules take the newest patch of K3s, the newest Debian and the newest commit of Nexora whose
-checks passed (`packaging/newest.py`).
+and updates of modules take the newest patch of K3s, the newest Debian and the newest commits of
+Nexora and Fast LLM Proxy whose checks passed (`packaging/newest.py`).
 
 Each night, what changed on `main` is tested and published as a nightly build. The release
 [channels](https://github.com/piwi3910/NG-Firewall/releases/tag/channels) has the last three, and the list
