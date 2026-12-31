@@ -409,6 +409,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m.Name, m.State, used, network, signal, model.Str(m.Address), model.Str(m.Error))
 			}
 		})
+	case "wifi":
+		return c.showWifi(ctx, ws[1:])
 	case "ups":
 		var s api.UpsStatus
 		r, err := c.Client.GetUpsStatus(ctx)

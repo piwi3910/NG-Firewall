@@ -73,7 +73,7 @@ func noZone(c model.Config, live map[string]Live, out map[string]string) {
 	}
 	for _, i := range c.Interfaces {
 		switch i.Type {
-		case api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypePppoe:
+		case api.InterfaceTypeEthernet, api.InterfaceTypeWifi, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypePppoe:
 		default:
 			continue
 		}

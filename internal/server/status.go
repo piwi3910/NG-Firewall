@@ -81,6 +81,7 @@ func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatu
 	if s.CarrierProblems != nil {
 		maps.Copy(problems, s.CarrierProblems())
 	}
+	maps.Copy(problems, wifiProblems(s.engine.Here()))
 	for _, i := range ifs {
 		if i.Flags&net.FlagLoopback != 0 || model.KernelDevice(i.Name) {
 			continue

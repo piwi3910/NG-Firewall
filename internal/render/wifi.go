@@ -1,0 +1,66 @@
+package render
+
+import (
+	"encoding/json"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/wifi"
+)
+
+// ownWifiSecret is between our access point and our RADIUS server. The server
+// takes it only from this machine itself, where nobody else can listen.
+const ownWifiSecret = "ngfw-own-access-point"
+
+func init() { features = append(features, wifiCards) }
+
+// WifiFile is the plan for a card. What the card can do is known only when its
+// service starts, and that writes the settings for hostapd or wpa_supplicant.
+func WifiFile(card string) string { return GeneratedDir + "/wifi-" + card + ".json" }
+
+func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
+	bridge := map[string]string{}
+	for _, i := range c.Interfaces {
+		if i.Type == api.InterfaceTypeBridge {
+			for _, m := range model.List(i.Members) {
+				bridge[m] = i.Name
+			}
+		}
+	}
+	network := func(i api.Interface) wifi.Network {
+		w := model.Wifi(i)
+		n := wifi.Network{Interface: i.Name, SSID: model.Str(w.Ssid), Security: string(model.WifiSecurity(i)), Password: model.Str(i.Password),
+			Bridge: bridge[i.Name], Hidden: model.Bool(w.Hidden), Isolate: model.Bool(w.Isolate)}
+		if n.Security == wifi.Accounts {
+			n.Secret = ownWifiSecret
+		}
+		return n
+	}
+	for _, i := range c.Interfaces {
+		w := model.Wifi(i)
+		if i.Type != api.InterfaceTypeWifi || w.Role == nil || model.WifiCard(i) != i.Name {
+			continue
+		}
+		p := wifi.Plan{Interface: i.Name, AccessPoint: model.WifiAccessPoint(i), FourAddress: model.Bool(w.FourAddress), Networks: []wifi.Network{network(i)}}
+		if w.Country != nil {
+			p.Country = string(*w.Country)
+		}
+		service := "ngfw-wifi-client@"
+		if p.AccessPoint {
+			service = "ngfw-wifi-ap@"
+			band, channel, width := model.WifiChannel(w)
+			p.Band, p.Channel, p.Width = string(band), channel, width
+			for _, o := range c.Interfaces {
+				if model.WifiAccessPoint(o) && o.Name != i.Name && model.WifiCard(o) == i.Name {
+					p.Networks = append(p.Networks, network(o))
+				}
+			}
+		}
+		b, _ := json.MarshalIndent(p, "", "  ")
+		file := WifiFile(i.Name)
+		r.Files[file] = File{Content: string(b) + "\n", Mode: 0o600}
+		// Without the card, or on a channel that it cannot use, everything else works.
+		r.Units = append(r.Units, Unit{Name: service + i.Name + ".service", Files: []string{file}, Interface: i.Name, Optional: true})
+	}
+}

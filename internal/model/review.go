@@ -59,7 +59,7 @@ func InternetZones(c Config) []string {
 		switch i.Type {
 		case api.InterfaceTypePppoe, api.InterfaceTypeMobile, api.InterfaceTypeDslite, api.InterfaceTypeMapE, api.InterfaceTypeMapT, api.InterfaceTypeN6rd:
 			ports[i.Name] = true
-		case api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBond, api.InterfaceTypeBridge:
+		case api.InterfaceTypeEthernet, api.InterfaceTypeWifi, api.InterfaceTypeVlan, api.InterfaceTypeBond, api.InterfaceTypeBridge:
 			// A firewall with one network can get its own address from another router.
 			if i.Mode == api.InterfaceModeDhcp && inUse > 1 {
 				ports[i.Name] = true

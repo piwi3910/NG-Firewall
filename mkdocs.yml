@@ -75,6 +75,7 @@ nav:
       - Address plan: address-plan.md
       - Switches and Wi-Fi: switches.md
       - IPv6 and IPv4 together: ipv6.md
+      - Wi-Fi card: wifi.md
       - Mobile backup, power and devices: mobile-power.md
       - Routing: routing.md
       - Time: time.md

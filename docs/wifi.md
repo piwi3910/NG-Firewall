@@ -1,0 +1,117 @@
+# Wi-Fi card
+
+A Wi-Fi card in the firewall can be one of these:
+
+- An **access point**: it makes a Wi-Fi network that phones and laptops join.
+  Alone, or in a bridge with a cable, so both are one network.
+- A **client**: it joins a Wi-Fi network of somebody else, for example as a way to
+  the internet, or as a backup of the main line.
+
+The card is off until you choose. For Wi-Fi at home, a separate access point in the
+middle of the house usually reaches further than a card in a cupboard.
+
+## Make a Wi-Fi network
+
+=== "Web interface"
+
+    1. **Network › Interfaces**: edit the Wi-Fi card. If it is listed as a port, choose the type **Wi-Fi**.
+    2. Under **What the card does**, choose **Access point**. Enter a name and a password, and choose your country.
+    3. Give it a fixed IPv4 address. **Save to draft**.
+    4. **Network › Zones**: add a zone with this interface. **Network › DHCP**: give its devices addresses.
+    5. **Firewall › Policies**: allow the zone to the internet. Then commit.
+
+    ![The Wi-Fi card as an access point](images/gui/wifi/interfaces=wlan0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface wlan0 type wifi mode static address 192.168.30.1/24 password "blue horse 17"
+    fw# set interface wlan0 wifi role access-point ssid Home country BE
+    fw# set zone wireless interface wlan0
+    fw# set zone wireless access dns
+    fw# set zone wireless access ping
+    fw# set dhcp wlan0 start 192.168.30.100 end 192.168.30.199
+    fw# set policy wireless-to-internet from wireless to outside action allow
+    fw# commit
+    fw> show wifi
+    ```
+
+The page Interfaces shows below the list what the card can do, who is connected, and
+which networks are around.
+
+![The Wi-Fi cards of the firewall](images/gui/wifi/interfaces~wi-fi-cards.png)
+
+- **Security** takes WPA2 and WPA3 unless you choose otherwise. **An account for
+  everybody** uses the names and passwords of the page [Wi-Fi accounts](wifi-accounts.md),
+  which must be on. The VLAN of an account has no effect here, only on other access points.
+- **Band**: 5 GHz unless you choose otherwise. 2.4 GHz reaches further and is slower.
+  6 GHz needs WPA3 and a card that can be an access point there.
+- **Channel** and its width are chosen for you: 6, 36 or 37. When the neighbors use the same,
+  choose another one. A channel that this card or your country does not allow is
+  shown with the reason, and with the ones that work.
+- **Another network on the same card**, such as for guests, is one more interface of the
+  type Wi-Fi, with the card under **Card**. Many cards can send only one, and
+  **Networks at a time** says how many yours can.
+- For a login page for guests, see [Guest Wi-Fi](guest-wifi.md).
+
+## Put it in one network with a cable
+
+An access point can be a member of a bridge. Devices on Wi-Fi and on the cable then share
+addresses and see each other.
+
+=== "Web interface"
+
+    1. **Network › Interfaces**: edit the Wi-Fi card, choose **None** for IPv4 and **Off** for IPv6. Do the same with the port.
+    2. Add an interface of the type **Bridge** with both as members, and with the address that the port had.
+    3. Put the bridge in the zone and in DHCP, in place of the port. Then commit.
+
+    ![A bridge of a port and the Wi-Fi card](images/gui/wifi/interfaces+home.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface wlan0 type wifi mode none ipv6-mode off password "blue horse 17"
+    fw# set interface wlan0 wifi role access-point ssid Home country BE
+    fw# set interface eth3 type ethernet mode none ipv6-mode off
+    fw# set interface home type bridge member eth3 member wlan0 mode static address 192.168.40.1/24
+    fw# set zone home interface home
+    fw# commit
+    ```
+
+## Join a Wi-Fi network
+
+=== "Web interface"
+
+    1. **Network › Interfaces**: **Look around** below the list shows the networks in reach.
+    2. Edit the Wi-Fi card. Under **What the card does**, choose **Client**. Choose the network and enter its password.
+    3. **Network › Zones**: put the card in the zone **outside** when the network leads to the internet. Then commit.
+
+    ![The Wi-Fi card as a client](images/gui/wifi/interfaces=wlan0--client.png)
+
+=== "Command line"
+
+    ```
+    fw> show wifi networks wlan0
+    fw# set interface wlan0 type wifi mode dhcp password "their password"
+    fw# set interface wlan0 wifi role client ssid Neighbors
+    fw# set zone outside interface wlan0
+    fw# commit
+    fw> show wifi
+    ```
+
+A client in a **bridge** works only when the other access point has 4-address mode, often
+called WDS. Turn on **Can be in a bridge** then. Most access points do not have it, because
+ordinary Wi-Fi knows only one device behind each client. Without it, give the card an
+address and a zone of its own.
+
+## What it cannot do
+
+- One card is an access point or a client, not both at once.
+- An access point does not use channels where it must listen for radar (52 to 144 on 5 GHz)
+  when the card cannot listen for it, which is common.
+- As a client, the firewall cannot join a network that asks for a user name, or one with a
+  page where you must sign in.
+- Some cards can be an access point only on 2.4 GHz, or not at all. Cards for laptops,
+  such as those from Intel, often refuse 5 GHz. The list **Wi-Fi cards** shows it for yours.
+- A card that is built in after the installation may miss its firmware, which updates do
+  not bring. The page then says so.

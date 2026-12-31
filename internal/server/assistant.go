@@ -55,6 +55,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"dns-filter":   {About: "DNS filter: whether it works and has its settings", Read: source(s.GetDnsFilterStatus, api.GetDnsFilterStatusRequestObject{})},
 		"cluster":      {About: "Cluster: which member does what, and what failed", Read: source(s.GetClusterStatus, api.GetClusterStatusRequestObject{})},
 		"mobile":       {About: "4G and 5G connections: state, signal and provider", Read: source(s.GetMobileStatus, api.GetMobileStatusRequestObject{})},
+		"wifi":         {About: "Wi-Fi cards: what they can do, whether they work and which devices are connected", Read: source(s.GetWifiStatus, api.GetWifiStatusRequestObject{})},
 		"ups":          {About: "Battery backup: whether the power is out, and what is left", Read: source(s.GetUpsStatus, api.GetUpsStatusRequestObject{})},
 		"time":         {About: "The clock: whether it is right, the time servers and receivers it follows, and who asks this firewall for the time", Read: source(s.GetTimeStatus, api.GetTimeStatusRequestObject{})},
 		"bastion":      {About: "SSH bastion: open sessions and known servers", Read: source(s.GetBastionStatus, api.GetBastionStatusRequestObject{})},

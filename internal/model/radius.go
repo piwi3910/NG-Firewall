@@ -52,7 +52,7 @@ func (v *checker) radius() {
 	c := v.c
 	if r := c.Radius; r != nil {
 		refs(v, byName(c.Zones, func(z api.Zone) string { return z.Name }), "zone", List(r.From), at("radius", "from"))
-		if Bool(r.Enabled) && len(List(r.From)) == 0 {
+		if Bool(r.Enabled) && len(List(r.From)) == 0 && !WifiAccounts(c) {
 			v.add(at("radius", "from"), "Choose the zones with the access points and switches")
 		}
 	}

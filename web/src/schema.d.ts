@@ -1012,6 +1012,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/wifi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wi-Fi cards, what they can do and who is connected */
+        get: operations["getWifiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/wifi-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for Wi-Fi networks in the neighborhood
+         * @description Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+         */
+        post: operations["scanWifi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/mobile": {
         parameters: {
             query?: never;
@@ -6226,12 +6263,12 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
+             * @description A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
-            /** @description Interface that carries this VLAN or PPPoE connection */
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wifi" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            /** @description Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself */
             parent?: string;
             /** @description VLAN number */
             vlanId?: number;
@@ -6241,7 +6278,7 @@ export interface components {
             username?: string;
             /**
              * Format: password
-             * @description Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
+             * @description Password for PPPoE, mobile or the Wi-Fi network. Reads return ******** and sending that back keeps the stored password
              */
             password?: string;
             /**
@@ -6258,6 +6295,7 @@ export interface components {
             /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
+            wifi?: components["schemas"]["WifiSettings"];
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
             lldp?: boolean;
             /** @description Controllers and switches on which to create this VLAN, once a commit is confirmed. Taking one out, or deleting the VLAN here, does not delete it there */
@@ -7946,6 +7984,114 @@ export interface components {
             onlyWarn?: boolean;
             /** @description Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too */
             keepOutlets?: boolean;
+        };
+        /** @description What a Wi-Fi card does. Without a role it is off. The password of the network is the password of the interface */
+        WifiSettings: {
+            /**
+             * @description Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join
+             * @enum {string}
+             */
+            role?: "client" | "access-point";
+            /** @description Name of the Wi-Fi network */
+            ssid?: string;
+            /**
+             * @description How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+             * @enum {string}
+             */
+            security?: "wpa2-wpa3" | "wpa3" | "wpa2" | "accounts" | "open";
+            country?: components["schemas"]["Country"];
+            /**
+             * @description Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band
+             * @enum {string}
+             */
+            band?: "2.4" | "5" | "6";
+            /** @description Channel of an access point. Empty means 6, 36 or 37, depending on the band */
+            channel?: number;
+            /**
+             * @description Width of the channel in MHz. Wider is faster and disturbs more neighbors. Empty means 20 on 2.4 GHz and else 80. The card can make it less
+             * @enum {integer}
+             */
+            width?: 20 | 40 | 80 | 160;
+            /** @description Do not announce the name of the network. This does not protect it */
+            hidden?: boolean;
+            /** @description Devices on this network cannot reach each other, for example for guests */
+            isolate?: boolean;
+            /** @description Lets a client be a member of a bridge. The other access point must have the same (4-address mode or WDS), which most do not */
+            fourAddress?: boolean;
+        };
+        /** @description A Wi-Fi card, what it can do and what it does now */
+        WifiCard: {
+            /** @description Interface, or the place of a card that has none */
+            name: string;
+            driver?: string;
+            /** @description Numbers of the maker and the model, such as 14c3:0616 */
+            device?: string;
+            /** @description Connected as a client or in use as an access point */
+            active: boolean;
+            /** @description What it does, in words */
+            state: string;
+            /** @description Why it does not work */
+            problem?: string;
+            /** @description Country whose radio rules are in force. 00 stands for the rules that hold everywhere */
+            country?: string;
+            /** @description What the card can be */
+            roles: ("client" | "access-point")[];
+            /** @description Networks that it can send at the same time as an access point */
+            maxNetworks?: number;
+            bands: components["schemas"]["WifiBand"][];
+            /** @description The network it is connected to as a client */
+            ssid?: string;
+            /** @description Hardware address of the access point it is connected to */
+            accessPoint?: string;
+            signalDbm?: number;
+            receiveMbps?: number;
+            sendMbps?: number;
+            channel?: number;
+            /** @description Width of the channel in use in MHz */
+            width?: number;
+            band?: string;
+            /** @description Networks it sends as an access point */
+            networks?: components["schemas"]["WifiNetwork"][];
+        };
+        WifiBand: {
+            /** @enum {string} */
+            band: "2.4" | "5" | "6";
+            /** @description Widest channel in MHz */
+            width: number;
+            channels: components["schemas"]["WifiChannel"][];
+        };
+        WifiChannel: {
+            number: number;
+            /** @description Whether an access point may use it here with this card */
+            accessPoint: boolean;
+            /** @description Why not */
+            reason?: string;
+        };
+        WifiNetwork: {
+            interface: string;
+            ssid: string;
+            devices: components["schemas"]["WifiDevice"][];
+        };
+        WifiDevice: {
+            mac: string;
+            signalDbm?: number;
+            /** @description Speed from the device */
+            receiveMbps?: number;
+            /** @description Speed to the device */
+            sendMbps?: number;
+            connectedSeconds?: number;
+        };
+        /** @description A Wi-Fi network in the neighborhood */
+        WifiFound: {
+            /** @description Empty when it is hidden */
+            ssid: string;
+            /** @description Hardware address */
+            accessPoint: string;
+            band: string;
+            channel: number;
+            signalDbm?: number;
+            /** @description Such as wpa2, wpa2-wpa3, accounts or open */
+            security: string;
         };
         /** @description Settings of a mobile connection (4G or 5G) */
         MobileSettings: {
@@ -10750,6 +10896,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NetworkMap"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWifiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Wi-Fi cards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WifiCard"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    scanWifi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The Wi-Fi card */
+                    interface: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Networks, the strongest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WifiFound"][];
                 };
             };
             default: components["responses"]["Error"];

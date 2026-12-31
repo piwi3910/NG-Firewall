@@ -15,7 +15,7 @@ import (
 // CarriesEthernet reports whether interfaces of type t carry Ethernet frames.
 // All others are point-to-point and carry only IP packets.
 func CarriesEthernet(t api.InterfaceType) bool {
-	return slices.Contains([]api.InterfaceType{api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp}, t)
+	return slices.Contains([]api.InterfaceType{api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypeWifi, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp}, t)
 }
 
 // IsTunnel reports whether interfaces of type t have tunnel settings.

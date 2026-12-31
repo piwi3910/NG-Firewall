@@ -38,6 +38,9 @@ var operational = []command{
 		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
 		leaf("mobile", "4G and 5G connections"),
+		{word: "wifi", help: "Wi-Fi cards, what they can do and who is connected", next: []command{
+			{word: "networks", help: "Look for networks in the neighborhood with a card", args: wifiArg},
+		}},
 		leaf("ups", "State of the battery backup"),
 		{word: "time", help: "The clock, the sources it follows and who asks for the time", next: []command{
 			leaf("devices", "Serial ports, pulses and clocks that a time source can use"),

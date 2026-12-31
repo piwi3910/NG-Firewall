@@ -143,6 +143,7 @@ var features = []func(v *checker){
 	(*checker).ups,
 	(*checker).time,
 	(*checker).mobile,
+	(*checker).wifi,
 	(*checker).dhcpExtras,
 	(*checker).dnsExtras,
 	(*checker).dynamicDns,
@@ -359,8 +360,10 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 			if x, ok := ifaces[Str(i.Parent)]; ok && !CarriesEthernet(x.Type) {
 				v.add(p("parent"), "%s carries only IP, not other interfaces", x.Name)
 			}
+		} else if i.Type == api.InterfaceTypeWifi && Str(i.Parent) != "" {
+			ref(v, ifaces, "Wi-Fi card", *i.Parent, p("parent"))
 		} else if Str(i.Parent) != "" {
-			v.add(p("parent"), "Only VLAN and PPPoE interfaces have a parent")
+			v.add(p("parent"), "Only VLAN, PPPoE and Wi-Fi interfaces have a parent")
 		}
 		if i.Type != api.InterfaceTypeVlan && i.VlanId != nil {
 			v.add(p("vlanId"), "Only VLAN interfaces have a VLAN number")
@@ -368,8 +371,8 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		if i.Type != api.InterfaceTypeBridge && i.Type != api.InterfaceTypeBond && len(List(i.Members)) > 0 {
 			v.add(p("members"), "Only bridges and bonds have members")
 		}
-		if !DialsUp(i.Type) && (Str(i.Username) != "" || Str(i.Password) != "") {
-			v.add(p("username"), "Only PPPoE and mobile interfaces have a user name and password")
+		if !DialsUp(i.Type) && i.Type != api.InterfaceTypeWifi && (Str(i.Username) != "" || Str(i.Password) != "") {
+			v.add(p("username"), "Only PPPoE and mobile interfaces have a user name and password, and Wi-Fi a password")
 		}
 		v.tunnel(i)
 		switch i.Type {
@@ -408,7 +411,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 			if i.Mode == api.InterfaceModeDhcp {
 				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}
-		case api.InterfaceTypeMobile: // see mobile.go
+		case api.InterfaceTypeMobile, api.InterfaceTypeWifi: // see mobile.go and wifi.go
 		case api.InterfaceTypePppoe:
 			if i.Mode != api.InterfaceModeNone {
 				v.add(p("mode"), "Set the mode to none. The provider assigns the address")

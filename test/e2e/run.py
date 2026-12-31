@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, contextlib, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time, types
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -3071,27 +3071,30 @@ def nut(ns, state):
     return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
 
 
+def serve_radius(server):
+    """Runs the server as its unit does, with the files of now."""
+    while server:
+        p = server.pop()
+        p.terminate(); p.wait()  # it has the ports
+    d = f"{tmp}/radius"
+    shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
+    unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
+    for l in unit.splitlines():
+        if l.startswith("LoadCredential="):
+            name, path = l.split("=", 1)[1].split(":")
+            shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
+    command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
+    server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
+    wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
+
+
 def t_radius():
     "people and devices join through the RADIUS server, get their VLAN, and policies know them"
     secret, made = "test-secret-of-the-access-point", "visitor-password"
     keep = json.loads(json.dumps(api("GET", "/config/running")))
     mac = json.loads(sh("ip -j link show v20", "guest").stdout)[0]["address"]
     server = []
-    def serve():
-        """Runs the server as its unit does, with the files of now."""
-        while server:
-            p = server.pop()
-            p.terminate(); p.wait()  # it has the ports
-        d = f"{tmp}/radius"
-        shutil.rmtree(d, ignore_errors=True); os.makedirs(d, 0o700); os.makedirs(f"{tmp}/root/run/ngfw-radius", exist_ok=True)
-        unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-radius.service")).read()
-        for l in unit.splitlines():
-            if l.startswith("LoadCredential="):
-                name, path = l.split("=", 1)[1].split(":")
-                shutil.copy(f"{tmp}/root{path}", f"{d}/{name}")
-        command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1].replace("${CREDENTIALS_DIRECTORY}", d)
-        server.append(spawn(["env", f"CREDENTIALS_DIRECTORY={d}", f"RUNTIME_DIRECTORY={tmp}/root/run/ngfw-radius"] + command.split(), "fw", "radius"))
-        wait(lambda: api("GET", "/status/radius")["running"], "the RADIUS server", 20)
+    serve = lambda: serve_radius(server)
     open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
     def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
         conf = f"{tmp}/eapol.conf"
@@ -3317,6 +3320,184 @@ def t_time():
         shutil.rmtree("/etc/netns/lan", ignore_errors=True)
         commit(lambda c: (c.clear(), c.update(plain)))
     assert not os.path.exists(f"{tmp}/root/etc/chrony/ngfw.keys")
+
+
+@contextlib.contextmanager
+def wifi_cards():
+    "three cards that hear each other: wifi0 of the firewall, and radio in air1 and air2"
+    before = api("GET", "/config/running")
+    sh("modprobe mac80211_hwsim radios=3")
+    phys = sorted((p for p in os.listdir("/sys/class/ieee80211")), key=lambda p: int(p[3:]))[-3:]
+    running, spaces = [], ("air1", "air2")
+    for n in spaces:
+        sh(f"ip netns add {n}")
+    for p, (ns, name) in zip(phys, (("fw", "wifi0"), ("air1", "radio"), ("air2", "radio"))):
+        dev = os.listdir(f"/sys/class/ieee80211/{p}/device/net")[0]
+        sh(f"ip link set {dev} down; ip link set {dev} name wt{p}")
+        sh(f"iw phy {p} set netns name {ns}")
+        sh(f"ip link set wt{p} name {name}", ns)
+        sh(f"ip link set {name} up", ns, check=False)
+    card = lambda: next(x for x in api("GET", "/status/wifi") if x["name"] == "wifi0")
+    def stop():
+        for p in running:
+            p.terminate()
+        for p in running:
+            p.wait()
+        running.clear()
+    def drive(role, ok=True):
+        "does what the units do"
+        stop()
+        r = sh(f"{bins}/ngfw-wifi prepare {tmp}/root/etc/ngfw/generated/wifi-wifi0.json", "fw", check=False)
+        assert (r.returncode == 0) == ok, r.stderr
+        if ok:
+            running.append(spawn(["hostapd", "/run/ngfw-wifi/wifi0.conf"] if role == "ap" else ["wpa_supplicant", "-D", "nl80211", "-i", "wifi0", "-c", "/run/ngfw-wifi/wifi0.conf"], "fw", "wifi-fw"))
+        return r.stderr
+    def join(ns, network, address=None):
+        open(f"{tmp}/{ns}.conf", "w").write(f"ctrl_interface={tmp}/{ns}\nsae_pwe=2\nnetwork={{\n{network}\n}}\n")
+        running.append(spawn(["wpa_supplicant", "-D", "nl80211", "-i", "radio", "-c", f"{tmp}/{ns}.conf"], ns, f"wifi-{ns}"))
+        wait(lambda: "Connected to" in sh("iw dev radio link", ns, check=False).stdout and "authorized:\tyes" in sh("iw dev radio station dump", ns).stdout, f"{ns} to join", 60)  # slow without KVM
+        if address:
+            sh(f"ip addr replace {address} dev radio", ns)
+    def sending():
+        wait(lambda: card()["state"] == "sending", "the access point", 25)
+    wifi = lambda c: next(i for i in c["interfaces"] if i["name"] == "wifi0")
+    try:
+        yield types.SimpleNamespace(card=card, stop=stop, drive=drive, join=join, sending=sending, wifi=wifi)
+    finally:
+        stop()
+        commit(lambda c: (c.clear(), c.update(before)))
+        for x in ("cable", "homebr"):
+            sh(f"ip link del {x}", "fw", check=False)
+        for n in spaces:
+            sh(f"ip netns del {n}", check=False)
+        sh("rmmod mac80211_hwsim", check=False)
+
+
+def t_wifi():
+    "a Wi-Fi card is an access point with two networks, on all bands, and in a bridge with accounts"
+    with wifi_cards() as w:
+        card, stop, drive, join, sending, wifi = w.card, w.stop, w.drive, w.join, w.sending, w.wifi
+        ssid, password = "Zuhause ü", 'horse "battery" 17 \\'
+        def setup_ap(c):
+            c["interfaces"] += [{"name": "wifi0", "type": "wifi", "mode": "static", "addresses": ["192.168.77.1/24"], "password": password,
+                                 "wifi": {"role": "access-point", "ssid": ssid, "country": "BE"}},
+                                {"name": "wifi0-guest", "type": "wifi", "parent": "wifi0", "mode": "static", "addresses": ["192.168.78.1/24"],
+                                 "wifi": {"role": "access-point", "ssid": "Visitors", "security": "open", "isolate": True}}]
+            c["zones"] += [{"name": "home", "interfaces": ["wifi0"], "access": ["ping"]}, {"name": "visitors", "interfaces": ["wifi0-guest"]}]
+            c["policies"].append({"name": "home-out", "from": "home", "to": "outside", "action": "allow"})
+        assert set(card()["roles"]) == {"client", "access-point"} and card()["state"] == "off", card()
+        commit(setup_ap)
+        assert password not in json.dumps(api("GET", "/config/running")), "the password shows"
+        drive("ap")
+        sending()
+        now = card()
+        assert (now["channel"], now["width"], now["band"], now["country"]) == (36, 80, "5", "BE"), now
+        sh("ip addr replace 192.168.77.1/24 dev wifi0; ip netns exec fw ip addr replace 192.168.78.1/24 dev wifi0-guest", "fw")
+        # As numbers, because a phone sends these bytes too.
+        join("air1", f"ssid={ssid.encode().hex()}\nkey_mgmt=SAE\nieee80211w=2\npsk=\"{password}\"", "192.168.77.2/24")
+        sh("ip route replace default via 192.168.77.1", "air1")
+        join("air2", 'ssid="Visitors"\nkey_mgmt=NONE', "192.168.78.2/24")
+        sh("ip route replace default via 192.168.78.1", "air2")
+        assert pings("air1", "192.168.77.1") and seen_as("air1", "203.0.113.1", 80) == "203.0.113.2"
+        assert not pings("air2", "192.168.78.1") and not reaches("air2", "203.0.113.1", 80), "nothing allows the visitors"
+        nets = {n["interface"]: n for n in card()["networks"]}
+        mac = sh("cat /sys/class/net/radio/address", "air1").stdout.strip()
+        assert [d["mac"] for d in nets["wifi0"]["devices"]] == [mac] and len(nets["wifi0-guest"]["devices"]) == 1 and nets["wifi0"]["ssid"] == ssid, nets
+
+        # WPA2 on the same network, other bands and widths, and a channel that is not allowed.
+        stop()
+        drive("ap"); sending()
+        join("air1", f"ssid={ssid.encode().hex()}\nkey_mgmt=WPA-PSK\npsk=\"{password}\"", "192.168.77.2/24")
+        assert pings("air1", "192.168.77.1"), "WPA2"
+        for band, channel, width, security, want in (("2.4", 11, 40, "wpa3", 40), ("5", 44, 40, "wpa3", 40), ("6", None, None, "wpa3", 80), ("5", 149, 160, "wpa3", 20)):
+            def change(c):
+                w = wifi(c)["wifi"]
+                for k, v in (("band", band), ("channel", channel), ("width", width), ("security", security)):
+                    w.pop(k, None)
+                    if v: w[k] = v
+                if channel == 149: w["country"] = "JP"
+                next(i for i in c["interfaces"] if i["name"] == "wifi0-guest")["wifi"]["security"] = "open"
+            commit(change)
+            if channel == 149:  # not in Japan
+                said = drive("ap", ok=False)
+                assert "149" in said and "not allowed in this country" in said and "36, 40" in said, said
+                assert card()["problem"].lower().startswith("channel 149"), card()
+                assert any(i["name"] == "wifi0" and "149" in i.get("problem", "") for i in api("GET", "/status/interfaces"))
+                continue
+            drive("ap"); sending()
+            now = card()
+            assert (now["band"], now["width"]) == (band, want), now
+            if band == "6":
+                join("air1", f"ssid={ssid.encode().hex()}\nkey_mgmt=SAE\nieee80211w=2\npsk=\"{password}\"", "192.168.77.2/24")
+                assert pings("air1", "192.168.77.1"), "6 GHz"
+
+        # Everybody with an account of their own, on the same network as a cable.
+        stop()
+        def accounts(c):
+            c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "wifi0-guest"]
+            c["zones"] = [z for z in c["zones"] if z["name"] != "visitors"]
+            i = wifi(c); i.pop("password"); i.pop("addresses"); i.update(mode="none", ipv6Mode="off")
+            i["wifi"] = {"role": "access-point", "ssid": ssid, "country": "BE", "security": "accounts"}
+            c["interfaces"].append({"name": "homebr", "type": "bridge", "members": ["wifi0"], "mode": "static", "addresses": ["192.168.77.1/24"]})
+            next(z for z in c["zones"] if z["name"] == "home")["interfaces"] = ["homebr"]
+            c["radius"] = {"enabled": True}
+            c["networkAccounts"] = [{"name": "carla", "password": "a password of Carla"}]
+        commit(accounts)
+        server = []
+        serve_radius(server)
+        sh("ip link add homebr type bridge; ip netns exec fw ip addr flush dev wifi0; ip netns exec fw ip addr add 192.168.77.1/24 dev homebr; ip netns exec fw ip link set homebr up", "fw")
+        drive("ap"); sending()
+        open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
+        join("air1", f'ssid={ssid.encode().hex()}\nkey_mgmt=WPA-EAP\neap=PEAP\nidentity="carla"\npassword="a password of Carla"\nphase2="auth=MSCHAPV2"\nca_cert="{tmp}/ca.pem"\ndomain_match="radius.ngfw.internal"', "192.168.77.2/24")
+        assert pings("air1", "192.168.77.1") and seen_as("air1", "203.0.113.1", 80) == "203.0.113.2", "through the bridge"
+        for p in server:
+            p.terminate(); p.wait()
+        stop()
+
+
+def t_wificlient():
+    "a Wi-Fi card joins a network of somebody else, also in a bridge"
+    with wifi_cards() as w:
+        card, stop, drive, join, sending, wifi = w.card, w.stop, w.drive, w.join, w.sending, w.wifi
+        # Now the firewall joins a network of somebody else.
+        sh("ip link add airbr type bridge; ip netns exec air1 ip addr add 192.168.79.1/24 dev airbr; ip netns exec air1 ip link set airbr up", "air1")
+        open(f"{tmp}/other.conf", "w").write("interface=radio\nbridge=airbr\ndriver=nl80211\nssid=Hotel\nhw_mode=g\nchannel=1\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=hotel-secret\nwds_sta=1\nwds_bridge=airbr\n")
+        other = spawn(["hostapd", f"{tmp}/other.conf"], "air1", "wifi-other")
+        def client(secret, bridge=False):
+            def f(c):
+                c["interfaces"] = [i for i in c["interfaces"] if i["name"] != "wifi0"]
+                i = {"name": "wifi0", "type": "wifi", "mode": "none", "password": secret, "wifi": {"role": "client", "ssid": "Hotel"}}
+                c["interfaces"].append(i)
+                if bridge:
+                    i["ipv6Mode"] = "off"; i["wifi"]["fourAddress"] = True
+                    c["interfaces"].append({"name": "homebr", "type": "bridge", "members": ["wifi0"], "mode": "none", "ipv6Mode": "off"})
+                c["zones"] = [z for z in c["zones"] if z["name"] != "home"] + [{"name": "home", "interfaces": ["homebr" if bridge else "wifi0"], "access": ["ping"]}]
+            commit(f)
+        client("wrong-secret")
+        seen = wait(lambda: [n for n in api("POST", "/tools/wifi-scan", {"interface": "wifi0"}) if n["ssid"] == "Hotel"], "the other network", 20)[0]
+        assert seen["security"] == "wpa2" and seen["channel"] == 1 and seen["band"] == "2.4", seen
+        drive("client")
+        wait(lambda: "password" in card().get("problem", ""), "the refusal", 40)
+        client("hotel-secret")
+        drive("client")
+        wait(lambda: card()["state"] == "connected", "the connection", 25)
+        now = card()
+        assert now["ssid"] == "Hotel" and now["signalDbm"] < 0 and now["band"] == "2.4", now
+        sh("ip addr add 192.168.79.2/24 dev wifi0", "fw")
+        wait(lambda: pings("fw", "192.168.79.1"), "traffic as a client")
+
+        # In a bridge, a device behind it gets through with its own address.
+        client("hotel-secret", bridge=True)
+        drive("client")
+        sh("ip addr flush dev wifi0; ip netns exec fw ip link add homebr type bridge; ip netns exec fw ip link set homebr up; ip netns exec fw ip link set wifi0 master homebr", "fw")
+        sh("ip link add cable netns fw type veth peer name eth9 netns air2")
+        sh("ip link set cable master homebr up", "fw"); sh("ip addr add 192.168.79.3/24 dev eth9; ip netns exec air2 ip link set eth9 up", "air2")
+        wait(lambda: card()["state"] == "connected", "the connection of the bridge", 25)
+        sh("nft add table bridge t", "fw", check=False)
+        wait(lambda: pings("air2", "192.168.79.1"), "a device behind the bridge", 15)
+        there = sh("ip neigh show 192.168.79.3", "air1").stdout
+        assert sh("cat /sys/class/net/eth9/address", "air2").stdout.strip() in there, there
+        other.terminate(); other.wait()
 
 
 def t_mobile():
@@ -5115,7 +5296,7 @@ def speed():
 
 
 # Seconds that the long tests take, to give each part about the same.
-LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
+LONG = {"wifi": 140, "wificlient": 107, "cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
         "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
@@ -5175,7 +5356,7 @@ try:
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
-        missing = [b for b in {t_mobile: ("fakemodem",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_mobile: ("fakemodem",), t_wifi: ("ngfw-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         elif t is t_published and not os.path.exists(f"{bins}/ngfw-dnsproof"):
