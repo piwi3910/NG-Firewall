@@ -127,11 +127,13 @@ jobs:
             iso/build-update.sh $VERSION &&
             test/iso/updates.sh $VERSION"
           sudo rm -f build/update.key
+      # On its own and not in a zip, because programs that write sticks can't use one with several files.
+      - uses: actions/upload-artifact@v7
+        with: { path: build/*.iso, archive: false, retention-days: 14 }
       - uses: actions/upload-artifact@v7
         with:
           name: ng-firewall-${{ matrix.arch }}
           path: |
-            build/*.iso
             build/*.iso.sha256
             build/ng-firewall-*.update
             build/*.deb
@@ -145,6 +147,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils openssh-client sshpass
           sudo python3 test/iso/run.py build/*.iso --updates build --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
+      - name: Start it from a USB stick
+        if: matrix.arch == 'amd64'
+        run: sudo python3 -u test/iso/stick.py build/*.iso
       - name: Console of the virtual machine
         if: failure() || cancelled()
         run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true

@@ -24,11 +24,11 @@ A Raspberry Pi and similar boards use a [disk image](boards.md) instead.
 1. Sign in to GitHub and open the
    [builds of main](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain).
 2. Open the newest one in which the job `iso (amd64, …)` has a green mark.
-3. Download `ng-firewall-amd64` at the bottom, under Artifacts, and unpack it. It has the ISO
-   and its checksum, next to an update file and packages that you do not need now. GitHub
-   deletes builds after 14 days.
+3. Download the file that ends in `-amd64.iso` at the bottom, under Artifacts. If your browser
+   gives you a zip, unpack it first. GitHub deletes builds after 14 days.
 
-Check the download with `sha256sum -c *.iso.sha256`.
+The page shows the SHA-256 of the file under Digest. Compare it with `sha256sum FILE`, or
+`shasum -a 256 FILE` on a Mac.
 
 !!! note "Updates only work with builds that share a key"
     A firewall accepts updates signed with the key that its ISO was built with. Releases always
@@ -44,7 +44,15 @@ Use balenaEtcher, Raspberry Pi Imager or Rufus (in Rufus choose "DD image"), or 
 sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
-`/dev/sdX` is the stick, which `lsblk` shows. `dd` overwrites whatever you name there.
+`/dev/sdX` is the stick, which `lsblk` shows. `dd` overwrites whatever you name there. On a Mac
+`diskutil list external` shows the stick, such as `disk4`. With its number instead of `N`:
+
+```
+diskutil unmountDisk /dev/diskN
+sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/rdiskN bs=4m
+```
+
+A Mac then says that it can't read the disk. Choose **Eject**.
 
 ## 3. Install
 
