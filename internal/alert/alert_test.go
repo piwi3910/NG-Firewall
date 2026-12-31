@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -51,6 +52,26 @@ func TestFailedMessagesAreSentLater(t *testing.T) {
 		stop()
 		synctest.Wait()
 	})
+}
+
+func TestEventsStayWhenTheServiceStartsAgain(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "alerts.json")
+	synctest.Test(t, func(t *testing.T) {
+		m := New()
+		m.Keep(file)
+		ctx, stop := context.WithCancel(t.Context())
+		go m.Run(ctx)
+		m.Receive(events.Event{Time: time.Now(), Kind: "attack", Text: "first"})
+		time.Sleep(time.Minute)
+		m.Receive(events.Event{Time: time.Now(), Kind: "commit", Text: "second"})
+		stop()
+		synctest.Wait()
+	})
+	m := New()
+	m.Keep(file)
+	if l := m.Recent(); len(l) != 2 || l[0].Message != "second" || l[1].Event != "attack" {
+		t.Errorf("after the start: %+v", l)
+	}
 }
 
 func TestWatcherReportsLastingChanges(t *testing.T) {
@@ -331,6 +352,7 @@ func TestARefusedMessageWaitsLonger(t *testing.T) {
 		go m.Run(ctx)
 		m.Receive(events.Event{Time: time.Now(), Kind: "commit"})
 		time.Sleep(150 * time.Minute)
+		synctest.Wait()
 		if n != 3 {
 			t.Errorf("%d tries", n)
 		}

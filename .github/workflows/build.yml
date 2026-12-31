@@ -386,6 +386,8 @@ jobs:
           media=()
           if [ "$ISO" = true ]; then media=(files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256); fi
           # A fix for an earlier line, such as 2.1.4 after 2.2.0, is not the latest release.
-          latest=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          # Tags whose release is still being built do not count.
+          latest=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft or .prerelease | not) | .tag_name'; echo "$GITHUB_REF_NAME"; } |
+            { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
           gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --generate-notes "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
       - run: iso/publish.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME" "$GITHUB_SHA" files
