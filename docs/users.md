@@ -5,7 +5,9 @@ somebody may do on the firewall: `admin`, `operator`, `viewer` or `updater`
 (dynamic objects only). A policy can name users and groups. It then applies to
 their devices, and with `sign-in identify-devices` to where they are signed in.
 A device is recognised by its address, which can be faked, so this is not proof
-of who uses it. An unknown device never matches such a policy.
+of who uses it. An unknown device never matches such a policy. When a user is
+turned off, expires or signs out, the connections that such a policy allowed end
+within seconds.
 
 ```
 fw# set user ann role viewer password "a long password"

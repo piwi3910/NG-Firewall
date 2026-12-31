@@ -81,7 +81,7 @@ export function Users() {
               key: "sshKeys",
               label: "SSH keys",
               type: "items",
-              help: "Public keys for the SSH bastion. A user with a second factor is asked for the code too",
+              help: "Public keys for the command line over SSH and for the SSH bastion. A user with a second factor is asked for the code too",
               fields: [
                 { key: "name", label: "Name", placeholder: "laptop" },
                 { key: "key", label: "Public key", placeholder: "ssh-ed25519 AAAA…" },

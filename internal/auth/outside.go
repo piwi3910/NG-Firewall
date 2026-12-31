@@ -438,8 +438,8 @@ func (a *Auth) accept(p api.Provider, addr string, who person) (user, token stri
 	i := slices.IndexFunc(c.Users, func(u api.User) bool { return strings.EqualFold(model.Str(u.Email), who.email) })
 	if i >= 0 {
 		s.user = c.Users[i].Name
-		if model.Bool(c.Users[i].Disabled) {
-			return s.user, "", expires, refuse("not-allowed", "%s is turned off", s.user)
+		if model.Off(c.Users[i]) {
+			return s.user, "", expires, refuse("not-allowed", "%s is turned off or its time is over", s.user)
 		}
 	} else if len(s.groups) == 0 {
 		return who.email, "", expires, refuse("not-allowed", "%s is not a user of this firewall", who.email)
