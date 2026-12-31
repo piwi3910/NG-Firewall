@@ -275,6 +275,9 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 		c = model.Effective(s.engine.DraftConfig())
 	}
 	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
+	for _, h := range diag.Holding(ctx, c) {
+		q.Held = append(q.Held, h)
+	}
 	if s.Quarantine != nil {
 		q.Blocked = s.Quarantine.IsBlocked(c, q.Source)
 		q.Isolated = s.Quarantine.Which(c, q.Hardware, q.Source, q.Destination)

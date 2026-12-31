@@ -35,7 +35,7 @@ func Made(name string) bool { return strings.ContainsAny(name, "/.") }
 
 // HasParts reports whether p does more than to decide.
 func HasParts(p api.Policy) bool {
-	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || Str(p.Bandwidth) != "" || p.Action == api.PolicyActionContinue
+	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.SignIn != nil || p.Guard != nil || Str(p.Bandwidth) != "" || p.Action == api.PolicyActionContinue
 }
 
 func unified(c Config) bool {
@@ -167,8 +167,8 @@ func (l *lowering) policy(i int, p api.Policy) {
 }
 
 // onList reports whether a policy that goes on stays in the list, because it
-// writes to the log or sets the bandwidth.
-func onList(p api.Policy) bool { return Bool(p.Log) || Str(p.Bandwidth) != "" }
+// writes to the log, limits senders or sets the bandwidth.
+func onList(p api.Policy) bool { return Bool(p.Log) || p.Guard != nil || Str(p.Bandwidth) != "" }
 
 // active leaves out the policies that are off.
 func active(ps []api.Policy) []api.Policy {
@@ -434,7 +434,7 @@ func PublishMode(s api.SendTo) api.PublishedServiceMode {
 // in the zone where the traffic comes in share one entry.
 func (l *lowering) publish(i int, p api.Policy) {
 	s := p.SendTo
-	x := api.PublishedService{Name: p.Name, Description: p.Description, Disabled: p.Disabled, Log: p.Log, LogKeyword: p.LogKeyword, Sources: p.Sources,
+	x := api.PublishedService{Name: p.Name, Description: p.Description, Disabled: p.Disabled, Log: p.Log, LogKeyword: p.LogKeyword, Sources: p.Sources, Guard: p.Guard,
 		Mode: PublishMode(*s), Certificate: s.Certificate, HostNames: s.HostNames, Path: s.Path, RedirectHttp: s.RedirectHttp, Servers: []api.PublishedServer{}}
 	if p.From != "" {
 		x.From = []string{p.From}

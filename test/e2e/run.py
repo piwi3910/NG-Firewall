@@ -1944,6 +1944,75 @@ def t_blocked():
         commit(lambda c: (c.clear(), c.update(before)))
 
 
+def t_guard():
+    "limits of a policy stop floods and scans of one sender, and not the others"
+    before = api("GET", "/config/running")
+    echo()
+    code = """
+import socket, sys, time
+source, target, ports = sys.argv[1], sys.argv[2], [int(p) for p in sys.argv[3].split(',')]
+open_ = []
+for p in ports:
+    s = socket.socket(socket.AF_INET6 if ':' in target else socket.AF_INET)
+    s.settimeout(0.4)
+    s.bind((source, 0))
+    try:
+        s.connect((target, p)); print('open', end=' ')
+        if 'close' in sys.argv: s.close(); time.sleep(0.2)
+        else: open_.append(s)
+    except ConnectionRefusedError: print('refused', end=' ')
+    except OSError: print('silent', end=' ')
+"""
+    def connect(ns, source, target, *ports, how=""):
+        return sh(f"{sys.executable} -c {shlex.quote(code)} {source} {target} {','.join(map(str, ports))} {how}", ns).stdout.split()
+    limited = lambda name: {e["limit"] for e in api("GET", "/events?kind=policy&limit=500") if e.get("limit") and e.get("policy") == name}
+    held = lambda: [x["address"] for x in api("GET", "/status/blocked")["senders"]]
+    hits = lambda source: sh(f"ping -c1 -W1 -I {source} 203.0.113.2", "wan", check=False).returncode == 0
+    def f(c):
+        c["services"] = (c.get("services") or []) + [{"name": "pings", "protocol": "icmp"}, {"name": "pool-port", "protocol": "tcp", "ports": ["9443"]}]
+        c["serverPools"] = (c.get("serverPools") or []) + [{"name": "guarded", "servers": [{"name": "one", "address": "192.168.1.10", "port": 80}]}]
+        c["policies"][:0] = [
+            {"name": "no-scans", "from": "outside", "to": "", "action": "continue", "guard": {"scans": 5, "then": "block", "minutes": 5}},
+            {"name": "ping-us", "from": "outside", "to": "firewall", "services": ["pings"], "action": "allow"},
+            {"name": "site", "from": "outside", "to": "inside", "services": ["pool-port"], "action": "allow", "sendTo": {"pool": "guarded", "mode": "tcp"}, "guard": {"newPerMinute": 3}},
+            {"name": "calm", "from": "inside", "to": "outside", "action": "allow", "guard": {"newPerMinute": 12, "open": 3}}]
+    commit(f)
+    try:
+        # A scan from outside, of ports that no policy allows.
+        assert hits("198.51.100.7") and hits("198.51.100.8")
+        connect("wan", "198.51.100.8", "203.0.113.2", 1001, 1002, 1003, 1001, 1002, 1003, 1001, 1002, 1003)
+        assert held() == [], "somebody who tries the same again is no scanner"
+        connect("wan", "198.51.100.7", "203.0.113.2", *range(1001, 1009))
+        assert held() == ["198.51.100.7"], held()
+        assert not hits("198.51.100.7") and hits("198.51.100.8"), "the wrong sender is blocked"
+        assert reaches("lan", "198.51.100.7", 80), "connections to it are cut too"
+        wait(lambda: limited("no-scans") == {"scan"}, "the log")
+        why = api("POST", "/tools/policy-test", {"source": "198.51.100.7", "destination": "203.0.113.2", "protocol": "tcp", "port": 443})
+        assert why["action"] == "deny" and "no-scans" in why["reason"], why
+        api("DELETE", "/status/blocked?address=198.51.100.7")
+        assert held() == [] and hits("198.51.100.7"), "it is not let back"
+        # With IPv6 the whole network of a sender on the internet counts.
+        connect("wan", "2001:db8:1::1", "2001:db8:1::2", *range(1001, 1009))
+        assert held() == ["2001:db8:1::"], held()
+        api("DELETE", "/status/blocked?address=2001:db8:1::")
+        # The proxy answers for a pool, if it runs. The limit is before that.
+        got = connect("wan", "198.51.100.8", "203.0.113.2", *[9443] * 5)
+        assert "silent" not in got[:3] and got[3:] == ["silent"] * 2, got
+        # Open connections, and then new ones.
+        got = connect("lan", "192.168.1.10", "203.0.113.1", *[5001] * 5)
+        assert got == ["open"] * 3 + ["silent"] * 2, got
+        wait(lambda: "open" in limited("calm"), "the log")
+        # One program for all, as a slow machine would give the limit time to refill between them.
+        got = connect("lan", "192.168.1.10", "203.0.113.1", *[80] * 20, how="close")
+        assert "open" in got and "silent" in got, got
+        wait(lambda: limited("calm") == {"open", "new"}, "the log")
+        assert "192.168.1.10" not in held(), "a policy that only limits blocks"
+        assert not [e for e in api("GET", "/status/alerts") if "no-scans" in e["message"]], "an alert about the internet"
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
+
+
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()

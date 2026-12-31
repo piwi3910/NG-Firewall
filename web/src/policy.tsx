@@ -240,6 +240,28 @@ const parts: Part[] = [
     fields: senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: undefined } : f)),
   },
   {
+    key: "guard",
+    title: "Limit each sender",
+    about: "Against floods and scans. With the action Log only, the limits also hold for traffic that no policy allows.",
+    fits: (i) => (i.action === "allow" || i.action === "continue") && !has(i, "apps"),
+    start: { "guard.scans": 30 },
+    fields: [
+      { key: "guard.newPerMinute", label: "New connections a minute", type: "number", placeholder: "No limit" },
+      { key: "guard.open", label: "Open connections", type: "number", placeholder: "No limit" },
+      { key: "guard.scans", label: "Different targets a minute", type: "number", placeholder: "No limit", help: "Each address and port counts once. Whoever tries many is scanning. A web page can open dozens" },
+      {
+        key: "guard.then",
+        label: "Above a limit",
+        type: "choice",
+        none: "Drop what is too much",
+        options: () => [{ value: "block", label: "Block the sender for a while" }],
+        help: "Block drops all its new connections from this zone",
+      },
+      { key: "guard.minutes", label: "For how many minutes", type: "number", placeholder: "10", show: (i) => i["guard.then"] === "block" },
+    ],
+    links: (i) => (i["guard.then"] === "block" ? [{ label: "Blocked now", to: "/blocked" }] : []),
+  },
+  {
     key: "during",
     title: "Only at certain times",
     about: "Outside these times the policy is skipped. When the time of a policy that allows traffic ends, or that of one that refuses it begins, the open connections it is about end too. What another policy allows starts again by itself.",
@@ -288,7 +310,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }

@@ -33,6 +33,8 @@ type nft struct {
 	// via has the VLAN to the other member of a cluster, for each interface.
 	via   map[string]string
 	steer Steering
+	// internet has the zones that lead there. Only guards uses it.
+	internet []string
 }
 
 func (n *nft) line(format string, args ...any) {
@@ -204,6 +206,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.threats()
 	n.guestChains(guests)
 	n.quarantineChains(isolated)
+	n.guards()
 	n.antiSpoof()
 	n.vrfConnections()
 	n.tagging(zones)
@@ -609,9 +612,7 @@ func (n *nft) policies(pairs []pair) {
 			// A separate chain, so a full set does not stop the verdict.
 			n.line("  chain matched_%s {", p.Name)
 			n.matched(p)
-			if verdict != "" {
-				n.line("    %s", verdict)
-			}
+			n.line("    %s", verdict)
 			n.line("  }")
 			verdict = "goto matched_" + p.Name
 		}
@@ -622,6 +623,8 @@ func (n *nft) policies(pairs []pair) {
 		if n.appGate(p, unsure[p.Name], verdict) {
 			verdict = "goto app_" + p.Name
 		}
+		// Before the app is known, because later packets are not counted.
+		verdict = n.guarded(p, "", verdict)
 		n.line("  chain %s {", n.userGate(p))
 		n.line("%s", "    "+strings.Join(marked(p.Dscp, n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict)), "\n    "))
 		n.line("  }")
@@ -637,10 +640,10 @@ var verdicts = map[api.PolicyAction]string{
 // verdict writes what happens to a connection that p matches. All ways to match
 // a policy end here.
 func (n *nft) verdict(p api.Policy) string {
+	if p.Action == api.PolicyActionContinue && !model.Bool(p.Log) {
+		return "return"
+	}
 	if p.Action == api.PolicyActionContinue {
-		if !model.Bool(p.Log) {
-			return ""
-		}
 		return fmt.Sprintf(`log prefix "%s %s %s" group %d snaplen 128`, NotePrefix, p.Name, p.Action, LogGroup)
 	}
 	v, end := setTag(n.c, p.SetTag), verdicts[p.Action]

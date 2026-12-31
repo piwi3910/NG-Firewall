@@ -182,8 +182,16 @@ func (s *Server) ReleaseFromQuarantine(ctx context.Context, r api.ReleaseFromQua
 	return api.ReleaseFromQuarantine204Response{}, quarantineError(s.Quarantine.Release(ctx, r.Device))
 }
 
-func (s *Server) GetBlocked(context.Context, api.GetBlockedRequestObject) (api.GetBlockedResponseObject, error) {
-	return api.GetBlocked200JSONResponse(s.Quarantine.Blocked()), nil
+// GetBlocked also lists the senders that went over the limits of a policy.
+func (s *Server) GetBlocked(ctx context.Context, _ api.GetBlockedRequestObject) (api.GetBlockedResponseObject, error) {
+	out := s.Quarantine.Blocked()
+	for _, h := range diag.Holding(ctx, s.engine.Effective()) {
+		name := h.Policy.Name
+		out.Senders = append(out.Senders, api.BlockedSender{Address: h.Address.String(), Reason: "limit", Policy: &name, Text: "Went over a limit of the policy " + name,
+			Since: h.Until.Add(-h.Policy.Time()), Until: h.Until})
+	}
+	slices.SortStableFunc(out.Senders, func(a, b api.BlockedSender) int { return b.Since.Compare(a.Since) })
+	return api.GetBlocked200JSONResponse(out), nil
 }
 
 func (s *Server) BlockSender(ctx context.Context, r api.BlockSenderRequestObject) (api.BlockSenderResponseObject, error) {
@@ -199,5 +207,18 @@ func (s *Server) BlockSender(ctx context.Context, r api.BlockSenderRequestObject
 
 func (s *Server) UnblockSender(ctx context.Context, r api.UnblockSenderRequestObject) (api.UnblockSenderResponseObject, error) {
 	from(ctx).detail = r.Params.Address
-	return api.UnblockSender204Response{}, quarantineError(s.Quarantine.Unblock(ctx, r.Params.Address))
+	freed := false
+	for _, h := range diag.Holding(ctx, s.engine.Effective()) {
+		if h.Address.String() == r.Params.Address {
+			if err := diag.Free(ctx, h); err != nil {
+				return nil, err
+			}
+			freed = true
+		}
+	}
+	err := s.Quarantine.Unblock(ctx, r.Params.Address)
+	if freed && errors.Is(err, quarantine.ErrNotBlocked) {
+		err = nil
+	}
+	return api.UnblockSender204Response{}, quarantineError(err)
 }

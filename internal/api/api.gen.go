@@ -2260,6 +2260,27 @@ func (e EventDirection) Valid() bool {
 	}
 }
 
+// Defines values for EventLimit.
+const (
+	EventLimitNew  EventLimit = "new"
+	EventLimitOpen EventLimit = "open"
+	EventLimitScan EventLimit = "scan"
+)
+
+// Valid indicates whether the value is a known member of the EventLimit enum.
+func (e EventLimit) Valid() bool {
+	switch e {
+	case EventLimitNew:
+		return true
+	case EventLimitOpen:
+		return true
+	case EventLimitScan:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventListed.
 const (
 	EventListedDestination EventListed = "destination"
@@ -3271,6 +3292,24 @@ func (e PolicyAi) Valid() bool {
 	}
 }
 
+// Defines values for PolicyGuardThen.
+const (
+	PolicyGuardThenBlock PolicyGuardThen = "block"
+	PolicyGuardThenLimit PolicyGuardThen = "limit"
+)
+
+// Valid indicates whether the value is a known member of the PolicyGuardThen enum.
+func (e PolicyGuardThen) Valid() bool {
+	switch e {
+	case PolicyGuardThenBlock:
+		return true
+	case PolicyGuardThenLimit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyRoutePrefer.
 const (
 	PolicyRoutePreferJitter  PolicyRoutePrefer = "jitter"
@@ -3529,6 +3568,7 @@ const (
 	QuarantineReasonsCountry QuarantineReasons = "country"
 	QuarantineReasonsDecoy   QuarantineReasons = "decoy"
 	QuarantineReasonsDns     QuarantineReasons = "dns"
+	QuarantineReasonsFlood   QuarantineReasons = "flood"
 	QuarantineReasonsScan    QuarantineReasons = "scan"
 	QuarantineReasonsThreat  QuarantineReasons = "threat"
 	QuarantineReasonsVolume  QuarantineReasons = "volume"
@@ -3544,6 +3584,8 @@ func (e QuarantineReasons) Valid() bool {
 	case QuarantineReasonsDecoy:
 		return true
 	case QuarantineReasonsDns:
+		return true
+	case QuarantineReasonsFlood:
 		return true
 	case QuarantineReasonsScan:
 		return true
@@ -5884,6 +5926,9 @@ type BlockedSender struct {
 	// By Who blocked it by hand
 	By *string `json:"by,omitempty"`
 
+	// Policy Policy whose limits it went over. Only that zone is closed to it, for new connections
+	Policy *string `json:"policy,omitempty"`
+
 	// Reason Sign-in, attack, manual for a person, or another part of the firewall
 	Reason string    `json:"reason"`
 	Since  time.Time `json:"since"`
@@ -5895,6 +5940,7 @@ type BlockedSender struct {
 
 // BlockedStatus defines model for BlockedStatus.
 type BlockedStatus struct {
+	// Enabled Automatic blocks are on. Policies can block senders without that
 	Enabled bool `json:"enabled"`
 
 	// Senders Blocked senders, the latest first
@@ -7742,6 +7788,9 @@ type Event struct {
 	// Kind Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
 
+	// Limit Limit of the policy that the sender went over, so the connection was dropped
+	Limit *EventLimit `json:"limit,omitempty"`
+
 	// List Address object of threat blocking that has the address
 	List *string `json:"list,omitempty"`
 
@@ -7794,6 +7843,9 @@ type EventAction string
 
 // EventDirection How the device is involved. With in, others connect to it
 type EventDirection string
+
+// EventLimit Limit of the policy that the sender went over, so the connection was dropped
+type EventLimit string
 
 // EventListed Which of the two addresses is on the list
 type EventListed string
@@ -9566,6 +9618,10 @@ type Policy struct {
 	// From Zone where the traffic comes in. Only with the action continue it can be empty
 	From string `json:"from"`
 
+	// Guard Limits for each sender, against floods and scans. With the action continue they also hold where no
+	// policy allows the traffic. Senders on the internet count by their /64 network with IPv6
+	Guard *PolicyGuard `json:"guard,omitempty"`
+
 	// Ips Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
 	Ips *IpsMode `json:"ips,omitempty"`
 
@@ -9627,6 +9683,28 @@ type PolicyAction string
 
 // PolicyAi What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
 type PolicyAi string
+
+// PolicyGuard Limits for each sender, against floods and scans. With the action continue they also hold where no
+// policy allows the traffic. Senders on the internet count by their /64 network with IPv6
+type PolicyGuard struct {
+	// Minutes How long block lasts. Empty means 10
+	Minutes *int `json:"minutes,omitempty"`
+
+	// NewPerMinute New connections in a minute
+	NewPerMinute *int `json:"newPerMinute,omitempty"`
+
+	// Open Connections that are open at the same time
+	Open *int `json:"open,omitempty"`
+
+	// Scans Different targets in a minute, each an address with a port. Whoever tries more is looking for a way in
+	Scans *int `json:"scans,omitempty"`
+
+	// Then What happens above a limit. Limit drops the new connections that are too many. Block drops all new connections of the sender from this zone for a while, whatever they are for. Empty means limit
+	Then *PolicyGuardThen `json:"then,omitempty"`
+}
+
+// PolicyGuardThen What happens above a limit. Limit drops the new connections that are too many. Block drops all new connections of the sender from this zone for a while, whatever they are for. Empty means limit
+type PolicyGuardThen string
 
 // PolicyRoute defines model for PolicyRoute.
 type PolicyRoute struct {
@@ -9996,6 +10074,10 @@ type PublishedService struct {
 	// From Zones that may use this service. No policy is needed
 	From []string `json:"from"`
 
+	// Guard Limits for each sender, against floods and scans. With the action continue they also hold where no
+	// policy allows the traffic. Senders on the internet count by their /64 network with IPv6
+	Guard *PolicyGuard `json:"guard,omitempty"`
+
 	// HealthPath Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections
 	HealthPath *string `json:"healthPath,omitempty"`
 
@@ -10100,7 +10182,8 @@ type Quarantine struct {
 	// Reasons What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
 	// device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
 	// connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
-	// volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
+	// volume are unusual behaviour, scan is contact with many devices or ports, and flood is going over
+	// the limits of a policy. Empty means attack
 	Reasons *[]QuarantineReasons `json:"reasons,omitempty"`
 
 	// Severity Least severity of an attack that counts. Empty means major

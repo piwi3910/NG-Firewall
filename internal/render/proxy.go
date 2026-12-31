@@ -103,6 +103,11 @@ func (n *nft) proxyRedirects() []string {
 		out = append(out, n.refusedBefore(l, m)...)
 		to := fmt.Sprintf("tcp dport %d %sredirect to :%d", l.Port, counted(l), l.Local)
 		sources := l.Sources()
+		// Which of the policies behind a port the visitor wants shows only later,
+		// so the limits of all of them count.
+		for _, p := range guardsOf(l) {
+			out = append(out, fmt.Sprintf("%stcp dport %d jump guard_%s", m, l.Port, p))
+		}
 		if len(sources) == 0 {
 			out = append(out, m+to)
 		}
@@ -143,6 +148,17 @@ func offeredBy(l model.Listener) string {
 		name = p
 	}
 	return name
+}
+
+// guardsOf names the policies behind a listener that have limits.
+func guardsOf(l model.Listener) []string {
+	var out []string
+	for _, s := range l.All() {
+		if p := model.PolicyOf(s.Name); s.Guard != nil && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // counted counts and logs what goes to the only policy behind a listener.

@@ -3593,6 +3593,7 @@ components:
           description: What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
         policy: { type: string, description: Policy that decided about the connection. Missing when no policy matched }
         keyword: { type: string, description: Keyword of the policy that wrote this entry }
+        limit: { type: string, enum: [new, open, scan], description: 'Limit of the policy that the sender went over, so the connection was dropped' }
         in: { type: string, description: Interface where the traffic came in }
         out: { type: string, description: Interface where the traffic leaves }
         protocol: { type: string }
@@ -6249,6 +6250,7 @@ components:
         signIn: { $ref: '#/components/schemas/VisitorSignIn' }
         wayOut: { $ref: '#/components/schemas/PolicyWayOut' }
         sender: { $ref: '#/components/schemas/PolicySender' }
+        guard: { $ref: '#/components/schemas/PolicyGuard' }
         addSourceTo:
           type: string
           x-cli-name: add-source-to
@@ -6295,6 +6297,20 @@ components:
           items: { type: string }
         path: { type: string, description: 'Only requests below this path, such as /shop, for https and http' }
         redirectHttp: { type: boolean, x-cli-name: redirect-http, description: Also listen on port 80 and send visitors to https }
+    PolicyGuard:
+      type: object
+      description: |
+        Limits for each sender, against floods and scans. With the action continue they also hold where no
+        policy allows the traffic. Senders on the internet count by their /64 network with IPv6
+      properties:
+        newPerMinute: { type: integer, x-cli-name: new-per-minute, minimum: 1, maximum: 1000000, description: New connections in a minute }
+        open: { type: integer, minimum: 1, maximum: 1000000, description: Connections that are open at the same time }
+        scans: { type: integer, minimum: 1, maximum: 1000000, description: 'Different targets in a minute, each an address with a port. Whoever tries more is looking for a way in' }
+        then:
+          type: string
+          enum: [limit, block]
+          description: 'What happens above a limit. Limit drops the new connections that are too many. Block drops all new connections of the sender from this zone for a while, whatever they are for. Empty means limit'
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: How long block lasts. Empty means 10 }
     PolicyWebFirewall:
       type: object
       x-cli-name: web-firewall
@@ -7892,8 +7908,9 @@ components:
             What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
             device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
             connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
-            volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
-          items: { type: string, enum: [attack, threat, decoy, dns, country, volume, scan] }
+            volume are unusual behaviour, scan is contact with many devices or ports, and flood is going over
+            the limits of a policy. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy, dns, country, volume, scan, flood] }
         severity:
           type: string
           enum: [critical, major, minor]
@@ -8026,7 +8043,7 @@ components:
       type: object
       required: [enabled, senders]
       properties:
-        enabled: { type: boolean }
+        enabled: { type: boolean, description: 'Automatic blocks are on. Policies can block senders without that' }
         senders:
           type: array
           description: Blocked senders, the latest first
@@ -8039,6 +8056,7 @@ components:
         reason: { type: string, description: 'Sign-in, attack, manual for a person, or another part of the firewall' }
         text: { type: string, description: What happened }
         by: { type: string, description: Who blocked it by hand }
+        policy: { type: string, description: 'Policy whose limits it went over. Only that zone is closed to it, for new connections' }
         since: { type: string, format: date-time }
         until: { type: string, format: date-time }
     QuarantineStatus:
@@ -8581,6 +8599,7 @@ components:
         log: { type: boolean, description: Write a log entry for each request or connection }
         protection: { $ref: '#/components/schemas/WebFirewallProtection' }
         signIn: { $ref: '#/components/schemas/VisitorSignIn' }
+        guard: { $ref: '#/components/schemas/PolicyGuard' }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
     WebFirewall:
       type: object

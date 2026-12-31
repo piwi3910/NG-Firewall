@@ -203,6 +203,7 @@ What else a policy can do:
 | `company-accounts` | Lets only accounts of your company in | [Company accounts](company-accounts.md) |
 | `way-out` | Chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
 | `sender` | Changes the address that the other side sees | [Below](#the-sender-that-others-see) |
+| `guard` | Limits each sender, against floods and scans | [Floods and port scans](limits.md) |
 | `during` | Holds only at some times | [Below](#policies-with-hours) |
 | `user` | Only for some users | [Users and sign-in](users.md) |
 | `app` | Only for some apps, on any port | [Apps](apps.md) |
@@ -225,7 +226,7 @@ To see what would happen to a connection, ask. Nothing is sent:
 
 ## Only log, to find something
 
-A policy with the action `continue` decides nothing. It writes to the log and leaves the decision to the
+A policy with the action `continue` decides nothing, but its [limits](limits.md) hold. It writes to the log and leaves the decision to the
 policies below, so it can stand anywhere while you look for something. With a keyword you find just its
 entries:
 

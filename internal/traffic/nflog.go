@@ -204,6 +204,12 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 		}
 		return
 	}
+	if w[0] == render.GuardPrefix {
+		e := event(api.EventKindPolicy, api.EventActionDeny, time.Now(), c)
+		e.Policy, e.In, e.Out, e.Limit = optional(w[1]), optional(in), optional(out), model.Ptr(api.EventLimit(w[2]))
+		l.Add(e)
+		return
+	}
 	policy := w[1]
 	if policy == "-" {
 		policy = ""
