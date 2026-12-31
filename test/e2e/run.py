@@ -1322,6 +1322,14 @@ def t_cluster():
         assert reaches("pc2", "198.51.100.7") and talk.check() < 1.5
         api("POST", "/cluster/leave", run="run-m1")
         assert status("m1")["members"] == []
+    except Exception:
+        # What each member knows about the connections, before all of it is gone.
+        for m, cmds in {"m1": ("conntrack -L -p tcp -o extended,id", "ip -4 route", "ip neigh", "ip -br addr", "nft list chain inet ngfw forward"),
+                        "m2": ("conntrack -L -p tcp -o extended,id", "ip -4 route", "ip neigh", "ip -br addr", "nft list chain inet ngfw forward"),
+                        "pc2": ("ip neigh", "ss -tnoi"), "net": ("ip neigh", "ss -tnoi")}.items():
+            for c in cmds:
+                print(f"--- {m}: {c}\n{sh(c, m, check=False).stdout[-3500:]}", flush=True)
+        raise
     finally:
         for p in reversed(ps):
             p.terminate()

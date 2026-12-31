@@ -276,9 +276,12 @@ func look(ctx context.Context) (Before, error) {
 }
 
 // watched says whether a unit matters for the health of the firewall. Modules
-// report their own state.
+// report their own state. The Cloudflare Tunnel ends and starts again for as long
+// as Cloudflare does not answer or refuses the token, which says nothing about
+// the system.
 func watched(unit string) bool {
-	if unit == "ngfw-platform.service" || unit == "ngfw-containers.service" || unit == "ngfw-trial.service" {
+	switch unit {
+	case "ngfw-platform.service", "ngfw-containers.service", "ngfw-trial.service", "ngfw-cloudflared.service":
 		return false
 	}
 	return strings.HasPrefix(unit, "ngfw") || slices.Contains([]string{"systemd-networkd.service", "chrony.service", "frr.service", "ssh.service"}, unit)
