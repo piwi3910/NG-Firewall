@@ -183,6 +183,32 @@ def catalogue(con, token):
     assert "ntfy" not in {d["name"] for d in api("GET", "/status/container-data", token=token)}
 
 
+AI_GATEWAY = {"enabled": True, "from": ["inside"], "providers": [{"name": "test", "type": "other", "address": "http://192.168.1.2:8098/v1", "key": "real-key"}],
+              "models": [{"name": "fast", "targets": ["test/small"]}], "profiles": [{"name": "everybody", "mask": ["emails"]}]}
+
+
+def ai_service():
+    """A service for the AI gateway. It answers with what it got."""
+    return subprocess.Popen([sys.executable, "-c", """
+import http.server, json
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self): self.reply({"object": "list", "data": [{"id": "small"}]})
+    def do_POST(self):
+        ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        text = " ".join([ask["model"], self.headers["Authorization"], ask["messages"][0]["content"]])
+        self.reply({"id": "1", "object": "chat.completion", "created": 1, "model": "small", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}], "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7}})
+    def reply(self, x):
+        b = json.dumps(x).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+http.server.ThreadingHTTPServer(("192.168.1.2", 8098), H).serve_forever()
+"""])
+
+
+def ask_ai():
+    return subprocess.run(["curl", "-s", "-m", "10", "http://192.168.1.1:4000/v1/chat/completions", "-H", "Content-Type: application/json", "-d", '{"model":"fast","messages":[{"role":"user","content":"ann@example.com"}]}'], capture_output=True, text=True).stdout
+
+
 def modules(con, token):
     """Intrusion prevention, the DNS filter, the AI gateway and a container of the user start on
     demand, leave the network of the firewall alone, and go away completely."""
@@ -198,8 +224,7 @@ def modules(con, token):
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
-        c["aiGateway"] = {"enabled": True, "from": ["inside"], "providers": [{"name": "test", "type": "other", "address": "http://192.168.1.2:8098/v1", "key": "real-key"}],
-                          "models": [{"name": "fast", "targets": ["test/small"]}], "profiles": [{"name": "everybody", "mask": ["emails"]}]}
+        c["aiGateway"] = AI_GATEWAY
         c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:2", "interface": "ctr0", "address": "192.168.50.10", "hostPart": "::10", "volumes": ["/data"]}]
@@ -207,22 +232,7 @@ def modules(con, token):
     with open(W("list/list.txt"), "w") as f:
         f.write("ads.example\n")
     lists = subprocess.Popen([sys.executable, "-m", "http.server", "8099", "-b", "192.168.1.2", "-d", W("list")], stderr=subprocess.DEVNULL)
-    # A service for the AI gateway. It answers with what it got.
-    answers = subprocess.Popen([sys.executable, "-c", """
-import http.server, json
-class H(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *a): pass
-    def do_GET(self): self.reply({"object": "list", "data": [{"id": "small"}]})
-    def do_POST(self):
-        ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        text = " ".join([ask["model"], self.headers["Authorization"], ask["messages"][0]["content"]])
-        self.reply({"id": "1", "object": "chat.completion", "created": 1, "model": "small", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}], "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7}})
-    def reply(self, x):
-        b = json.dumps(x).encode()
-        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
-http.server.ThreadingHTTPServer(("192.168.1.2", 8098), H).serve_forever()
-"""])
-    ask = lambda: subprocess.run(["curl", "-s", "-m", "10", "http://192.168.1.1:4000/v1/chat/completions", "-H", "Content-Type: application/json", "-d", '{"model":"fast","messages":[{"role":"user","content":"ann@example.com"}]}'], capture_output=True, text=True).stdout
+    answers = ai_service()
     name = lambda n: subprocess.run(["dig", "+short", "+time=2", "+tries=1", "@192.168.1.1", n], capture_output=True, text=True).stdout.strip()
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
@@ -240,14 +250,14 @@ http.server.ThreadingHTTPServer(("192.168.1.2", 8098), H).serve_forever()
         assert api("GET", "/status/dns-filter", token=token)["filtering"]
         page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
-        wait("an answer of the AI gateway", lambda: "small Bearer real-key [email 1]" in ask(), 120)
+        wait("an answer of the AI gateway", lambda: "small Bearer real-key [email 1]" in ask_ai(), 120)
         page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/ai-gateway/?embed=usage"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
         # So the next start does not prepare them again.
         wait("the signatures on the disk", lambda: con.run("ls /var/lib/ngfw-platform/signatures/*/*.hs >/dev/null && du -sh /var/lib/ngfw-platform/signatures")[0] == 0, 120)
     except RuntimeError:
-        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token), api("GET", "/status/ai-gateway", token=token), ask()[:300])
+        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token), api("GET", "/status/ai-gateway", token=token), ask_ai()[:300])
         con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
         con.run("journalctl -u ngfw-platform -u ngfwd -n 40 --no-pager -o cat | cut -c1-300")
         raise
@@ -719,10 +729,14 @@ def real_modules(con, token):
         c["policies"][0]["ips"] = "block"
         c["ips"] = {"enabled": True}
         c["dnsFilter"] = {"enabled": True}
+        c["aiGateway"] = AI_GATEWAY
+    service = ai_service()
     change(token, on)
     states = lambda: {m["name"]: m["state"] for m in api("GET", "/status/modules", token=token)}
-    running = lambda: all(states().get(n) == "running" for n in ("platform", "ips", "dns-filter"))
+    running = lambda: all(states().get(n) == "running" for n in ("platform", "ips", "dns-filter", "ai-gateway"))
+    answer = lambda: "small Bearer real-key [email 1]" in ask_ai()
     wait("the modules", running, 900)
+    wait("an answer of the AI gateway", answer, 120)
     for f in sorted(os.listdir(args.modules)):
         if not f.endswith(".update"):
             continue
@@ -731,6 +745,8 @@ def real_modules(con, token):
         s = live_update(os.path.join(args.modules, f), token, con, "module", x["module"])
         assert not s["last"]["undone"], s
         assert running() and part(token, x["module"])["version"] == x["program"], (states(), part(token, x["module"]))
+        wait("an answer of the AI gateway", answer, 120)
+    service.kill()
 
 
 def updates(con, token):
