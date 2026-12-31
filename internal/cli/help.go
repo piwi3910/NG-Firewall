@@ -34,6 +34,7 @@ var operational = []command{
 		leaf("policies", "Matches per policy since the last commit"),
 		leaf("monitors", "Results of the monitors"),
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
+		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
 		leaf("mobile", "4G and 5G connections"),
 		leaf("ups", "State of the battery backup"),
@@ -76,10 +77,14 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
 		leaf("quarantine", "Devices that are cut off, and why"),
+		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
+			leaf("devices", "What is usual for each device"),
+		}},
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
 		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
@@ -158,6 +163,7 @@ var operational = []command{
 		}},
 	}},
 	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},
+	{word: "controller", help: "Check and change switches and access points", next: controllerCommands},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {
@@ -194,6 +200,10 @@ var operational = []command{
 	{word: "voucher", help: "Codes that let guests in", next: []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
+	}},
+	{word: "behaviour", help: "Say what is normal for a device", next: []command{
+		{word: "normal", help: "Something unusual counts as usual from now on", args: unusual},
+		{word: "relearn", help: "Forget what is usual for a device, and learn it anew", args: habitual},
 	}},
 	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
 		{word: "add", help: "Cut a device off now", args: quarantineArgs},

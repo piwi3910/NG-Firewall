@@ -846,6 +846,90 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/controllers:
+    get:
+      operationId: getControllers
+      tags: [status]
+      summary: Linked controllers and switches, and what they manage
+      responses:
+        '200':
+          description: Controllers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ControllerStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/scan:
+    post:
+      operationId: scanController
+      tags: [network]
+      summary: Compare the settings of a controller or switch with what this firewall needs
+      description: |
+        Uses the draft, so it works before the first commit. It only reads. As long as the draft does
+        not hold the certificate of the controller, the answer only tells its fingerprint, and no
+        password or key is sent
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: What was found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControllerScan' }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/changes:
+    post:
+      operationId: changeController
+      tags: [network]
+      summary: Make the chosen changes on a controller or switch
+      description: The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ControllerChanges' }
+      responses:
+        '200':
+          description: How each change went
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ControllerResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/port:
+    post:
+      operationId: setSwitchPort
+      tags: [network]
+      summary: Put a switch port into a VLAN
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SwitchPortChange' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/wifi:
+    post:
+      operationId: setWifiNetwork
+      tags: [network]
+      summary: Put the devices of a Wi-Fi network into a VLAN
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WifiChange' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
   /status/devices/search:
     post:
       operationId: searchDevices
@@ -2108,6 +2192,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/dns-finds:
+    get:
+      operationId: getDnsFinds
+      tags: [status]
+      summary: Devices that asked for names in a suspicious way in the last month
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DnsFind' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDnsFind
+      tags: [status]
+      summary: Forget something suspicious
+      description: A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+      parameters:
+        - { name: device, in: query, required: true, schema: { type: string }, description: Address of the device }
+        - { name: domain, in: query, schema: { type: string }, description: 'The domain, if it is about one' }
+      responses:
+        '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
   /status/guests:
     get:
       operationId: getGuests
@@ -2215,6 +2324,39 @@ paths:
         - { name: device, in: path, required: true, description: 'The id in the list, or an address of the device', schema: { type: string } }
       responses:
         '204': { description: Released }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour:
+    get:
+      operationId: getBehaviour
+      tags: [status]
+      summary: Devices that behave in another way than usual, and what is usual
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BehaviourStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour/findings/{id}:
+    delete:
+      operationId: acceptBehaviour
+      tags: [status]
+      summary: Say that something unusual is normal for this device
+      description: From now on it counts as usual. A device that is in quarantine only for this is released.
+      parameters:
+        - { name: id, in: path, required: true, description: The id in the list, schema: { type: string } }
+      responses:
+        '204': { description: Remembered }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour/devices/{device}:
+    delete:
+      operationId: relearnBehaviour
+      tags: [status]
+      summary: Forget what is usual for a device and learn it anew
+      parameters:
+        - { name: device, in: path, required: true, description: The device in the list, schema: { type: string } }
+      responses:
+        '204': { description: Forgotten }
         default: { $ref: '#/components/responses/Error' }
   /status/blocked:
     get:
@@ -2644,6 +2786,7 @@ components:
         detectedSystem: { $ref: '#/components/schemas/DeviceSystem', description: 'What the firewall found out by itself, where the configuration says another system' }
         maker: { type: string, description: Who made it or its network card }
         model: { type: string, description: What the device says it is }
+        link: { $ref: '#/components/schemas/DeviceLink' }
         privateAddress: { type: boolean, description: 'The hardware address is made up, as phones do for each network. It can change' }
         firstSeen: { type: string, format: date-time }
         lastSeen: { type: string, format: date-time }
@@ -2674,6 +2817,156 @@ components:
         connections: { type: integer }
         receiveBitsPerSecond: { type: integer, format: int64, description: Towards the device }
         sendBitsPerSecond: { type: integer, format: int64, description: From the device }
+    Controller:
+      type: object
+      required: [name, type, address]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [unifi, omada, mikrotik, openwrt, sonic, meraki, nebula, aruba, ruckus, snmp]
+          default: unifi
+          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+        address: { type: string, default: '', description: 'Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud' }
+        site: { type: string, description: 'Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID' }
+        username: { type: string, description: 'Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES' }
+        password: { type: string, format: password, description: Password of that account. Reads return ******** and sending that back keeps the stored password }
+        clientId: { type: string, x-cli-name: client-id, description: 'Client ID for Aruba and RUCKUS, or of an Omada application in client mode. Empty with an API key' }
+        key: { type: string, format: password, description: 'API key of UniFi, Omada, Meraki or Nebula, the client secret for Omada, Aruba or RUCKUS, or the community of SNMP version 2c, which anybody on the way can read' }
+        certificate: { type: string, description: 'Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address' }
+        skip:
+          type: array
+          x-cli-name: skip
+          description: Differences that you want to keep. A scan still lists them, but does not choose them
+          items: { type: string }
+        disabled: { type: boolean, description: Turn off without deleting }
+    ControllerStatus:
+      type: object
+      required: [name, type, state, readOnly, devices, equipment, networks, wifi]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        state: { type: string, enum: [starting, connected, fault, off] }
+        readOnly: { type: boolean, description: This firewall only reads from it and changes nothing there }
+        error: { type: string, description: Why it does not work }
+        product: { type: string }
+        version: { type: string }
+        seen: { type: string, format: date-time, description: Last answer }
+        devices: { type: integer, description: Connected devices it knows }
+        equipment:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerEquipment' }
+        networks:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerNetwork' }
+        wifi:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerWifi' }
+    ControllerEquipment:
+      type: object
+      required: [mac, name, kind, up, ports]
+      properties:
+        mac: { type: string }
+        name: { type: string }
+        model: { type: string }
+        kind: { type: string, enum: [switch, access-point, gateway, other] }
+        address: { type: string }
+        version: { type: string }
+        up: { type: boolean }
+        above: { type: string, description: Hardware address of the equipment it is connected to }
+        abovePort: { type: string, description: Port there }
+        ports:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerPort' }
+    ControllerPort:
+      type: object
+      required: [id, up]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        up: { type: boolean }
+        vlan: { type: integer, description: Network of devices that do not use VLAN numbers. Zero is the network without a number }
+        uplink: { type: boolean, description: 'Leads to other equipment or this firewall, so it cannot be changed here' }
+    ControllerNetwork:
+      type: object
+      required: [name, vlan]
+      properties:
+        name: { type: string }
+        vlan: { type: integer, description: Zero is the network without a number }
+    ControllerWifi:
+      type: object
+      required: [id, name, vlan, enabled]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        vlan: { type: integer, description: Zero is the network without a number }
+        enabled: { type: boolean }
+    ControllerScan:
+      type: object
+      required: [trusted, findings]
+      properties:
+        trusted: { type: boolean, description: 'The certificate is the expected one. If not, nothing else is known yet' }
+        certificate: { type: string, description: Fingerprint of the certificate that the controller shows }
+        product: { type: string }
+        version: { type: string }
+        devices: { type: integer }
+        equipment: { type: integer }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/ControllerFinding' }
+    ControllerFinding:
+      type: object
+      required: [id, side, title, now, wanted, why, change, advised]
+      properties:
+        id: { type: string }
+        side: { type: string, enum: [controller, firewall], description: Where the setting is. A change on the firewall goes into the draft }
+        title: { type: string }
+        now: { type: string, description: The setting now }
+        wanted: { type: string, description: The setting that fits this firewall }
+        why: { type: string }
+        risk: { type: string, description: What to watch out for }
+        change: { type: boolean, description: The firewall can change it. If not, wanted tells what to do by hand }
+        advised: { type: boolean, description: 'Safe to change, and not one you skipped' }
+    ControllerChanges:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          description: Findings of the scan to change
+          items: { type: string }
+    ControllerResult:
+      type: object
+      required: [id, title, done]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        done: { type: boolean }
+        error: { type: string }
+    SwitchPortChange:
+      type: object
+      required: [equipment, port, vlan]
+      properties:
+        equipment: { type: string, description: Hardware address of the switch }
+        port: { type: string }
+        vlan: { type: integer, minimum: 0, maximum: 4094, description: Zero is the network without a number }
+    WifiChange:
+      type: object
+      required: [wifi, vlan]
+      properties:
+        wifi: { type: string, description: ID of the Wi-Fi network }
+        vlan: { type: integer, minimum: 0, maximum: 4094, description: Zero is the network without a number }
+    DeviceLink:
+      type: object
+      description: Where a device is connected, as a linked controller or switch tells
+      required: [controller]
+      properties:
+        controller: { type: string }
+        equipment: { type: string, description: Name of the switch or access point }
+        equipmentMac: { type: string }
+        port: { type: string }
+        wifi: { type: string, description: Name of the Wi-Fi network }
     NetworkMap:
       type: object
       required: [lines, networks]
@@ -3967,6 +4260,25 @@ components:
         signatures: { type: integer }
         updated: { type: string, format: date-time }
         error: { type: string, description: Why the last download failed. The previous signatures stay in use }
+    DnsFind:
+      type: object
+      required: [kind, device, first, last, names, samples]
+      properties:
+        kind:
+          type: string
+          enum: [tunnel, random-names]
+          description: |
+            tunnel is a device that asks for many different names below one domain, as programs do that hide data in
+            DNS. random-names is one that asks for many random domains that do not exist, as malware does
+        device: { type: string, description: Address of the device }
+        domain: { type: string, description: The domain of a tunnel }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        names: { type: integer, description: Most different names within ten minutes }
+        samples:
+          type: array
+          items: { type: string }
+        stoppedUntil: { type: string, format: date-time, description: Nobody gets an answer about the domain until then }
     DnsFilterStatus:
       type: object
       required: [enabled, filtering, screens]
@@ -4456,6 +4768,12 @@ components:
           x-cli-key: hostname
           description: Names on the internet that follow the address of this firewall
           items: { $ref: '#/components/schemas/DynamicDns' }
+        controllers:
+          type: array
+          x-cli-name: controller
+          x-cli-key: name
+          description: Controllers of switches and access points, and switches, that this firewall works with
+          items: { $ref: '#/components/schemas/Controller' }
         nat64: { $ref: '#/components/schemas/Nat64' }
         mdns: { $ref: '#/components/schemas/Mdns' }
         igmpProxy: { $ref: '#/components/schemas/IgmpProxy' }
@@ -4491,6 +4809,7 @@ components:
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         quarantine: { $ref: '#/components/schemas/Quarantine' }
         decoy: { $ref: '#/components/schemas/Decoy' }
+        behaviour: { $ref: '#/components/schemas/Behaviour' }
         blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array
@@ -4732,7 +5051,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64]
+          x-cli-omit: [controllers, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -5216,6 +5535,12 @@ components:
           items: { type: string }
         mobile: { $ref: '#/components/schemas/MobileSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
+        controllers:
+          type: array
+          x-cli-name: controller
+          x-ref: [controllers]
+          description: Controllers and switches on which to create this VLAN, once a commit is confirmed. Taking one out, or deleting the VLAN here, does not delete it there
+          items: { type: string }
         tunnel: { $ref: '#/components/schemas/Tunnel' }
         providerRule: { $ref: '#/components/schemas/ProviderRule' }
         mtu: { type: integer, minimum: 1280, maximum: 9216, description: Largest packet size }
@@ -6792,7 +7117,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, time, mobile, threat, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -6802,7 +7127,7 @@ components:
         power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
         threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
         prevention found in what a device inside sends or could not stop from outside, or a connection
-        to a decoy, quarantine is a device that is cut off or released,
+        to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
         update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
         module is an optional feature that stops working, container is one of your containers that does,
         certificate is one that was received or could not be, signatures is a failed download for
@@ -7091,8 +7416,9 @@ components:
           description: |
             What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
             device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-            connection to a decoy. Empty means attack
-          items: { type: string, enum: [attack, threat, decoy] }
+            connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
+            volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy, dns, country, volume, scan] }
         severity:
           type: string
           enum: [critical, major, minor]
@@ -7109,6 +7435,12 @@ components:
           x-ref: [addresses]
           description: Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too
           items: { type: string }
+        atSwitch:
+          type: boolean
+          x-cli-name: at-switch
+          description: |
+            Block the device at your switches and access points too, so that it reaches nobody on its own
+            network either. It then can't reach what allow names or the web interface of the firewall
     Decoy:
       type: object
       description: |
@@ -7121,6 +7453,71 @@ components:
           x-cli-name: address
           description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
           items: { type: string }
+    Behaviour:
+      type: object
+      description: |
+        Learns what each device inside usually does, and raises an alert when it does something else. It
+        stops nothing by itself. It rests while reporting is off
+      properties:
+        enabled: { type: boolean, description: Watch for unusual behaviour }
+        checks:
+          type: array
+          x-cli-name: check
+          description: |
+            What to look for. Country is a connection to a country where the device never was, volume is far
+            more sent to the internet than usual, scan is contact with many devices or ports in a short
+            time. Empty means all of them
+          items: { type: string, enum: [country, volume, scan] }
+        learnDays: { type: integer, x-cli-name: learn-days, minimum: 1, maximum: 30, description: On how many days a device must have been in use before it is known. Empty means 7 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: 'Address objects with devices that never raise this alert, such as one that searches the network for you'
+          items: { type: string }
+    BehaviourStatus:
+      type: object
+      required: [enabled, waits, learnDays, findings, devices]
+      properties:
+        enabled: { type: boolean, description: Whether it learns and watches now }
+        waits: { type: boolean, description: 'It is on in the configuration, but rests because reporting is off' }
+        learnDays: { type: integer }
+        findings:
+          type: array
+          description: What was unusual in the last 30 days and nobody called normal, the latest first
+          items: { $ref: '#/components/schemas/BehaviourFinding' }
+        devices:
+          type: array
+          description: What is usual for each device
+          items: { $ref: '#/components/schemas/BehaviourDevice' }
+    BehaviourFinding:
+      type: object
+      required: [id, device, address, check, text, first, last, quarantined]
+      properties:
+        id: { type: string }
+        device: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        name: { type: string }
+        address: { type: string, description: The address that the device had }
+        check: { type: string, enum: [country, volume, scan] }
+        text: { type: string, description: What happened }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        quarantined: { type: boolean, description: Whether the device is in quarantine now }
+    BehaviourDevice:
+      type: object
+      required: [device, address, known, days, since, last, countries, hourBytes, dayBytes, contacts]
+      properties:
+        device: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        name: { type: string }
+        address: { type: string, description: The address that it had last }
+        known: { type: boolean, description: 'Whether the firewall has learned enough. Before that, only a scan of very many devices raises an alert' }
+        days: { type: integer, description: Days on which it was in use so far. It counts the last 30 }
+        since: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        countries: { type: array, description: 'Where it has been, as two letters', items: { type: string } }
+        hourBytes: { type: integer, format: int64, description: The most that it sent to the internet in an hour }
+        dayBytes: { type: integer, format: int64, description: The most that it sent to the internet in a day }
+        contacts: { type: integer, description: The most devices that it contacted within ten minutes }
     BlockAttackers:
       type: object
       x-cli-name: block-attackers
@@ -7438,10 +7835,27 @@ components:
           x-cli-key: name
           description: Names that get another answer
           items: { $ref: '#/components/schemas/DnsRewrite' }
+        suspicious: { $ref: '#/components/schemas/DnsSuspicious' }
         acceptTerms:
           type: boolean
           x-cli-name: accept-terms
           description: Accept the terms of lists that are only free for non-commercial use. Some categories need it
+    DnsSuspicious:
+      type: object
+      description: Devices that hide data in DNS or try many random names, which no list knows
+      properties:
+        action:
+          type: string
+          enum: [alert, block, 'off']
+          default: alert
+          description: |
+            What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
+            everybody. Empty means alert
+        hours: { type: integer, default: 24, description: Hours that a domain stays stopped after the last such question }
+        ignore:
+          type: array
+          description: Domains whose questions are never suspicious
+          items: { type: string }
     SafeSearch:
       type: object
       x-cli-name: safe-search

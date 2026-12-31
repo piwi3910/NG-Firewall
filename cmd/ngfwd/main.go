@@ -26,6 +26,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
@@ -180,12 +181,19 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
+	filter.Reread = func(ctx context.Context) error {
+		if !sys.Services {
+			return nil
+		}
+		return exec.CommandContext(ctx, "systemctl", "kill", "--signal=HUP", "--kill-whom=main", "ngfw-dnsmasq.service").Run()
+	}
 	mods.Ready["dns-filter"] = filter.Ready
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
 	isolated := quarantine.New(o.state)
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
+	filter.Report = isolated.Asked
 	trap := decoy.New(isolated.Caught)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
@@ -252,6 +260,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer s.Past.Save()
 	s.Reports = server.NewReports(filepath.Join(o.log, "reports"), filepath.Join(o.state, "report-sent"))
 	defer s.Reports.Save()
+	habits := behaviour.New(o.state)
+	habits.Tell = isolated.Unusual
+	defer habits.Save()
+	s.Reports.Behaviour, clu.Behaviour = habits, habits
 	tele.Report, decisions.Describe, decisions.Refused = s.Reports.Flow, s.Reports.Describe, s.Reports.Event
 	if sys.Services || sys.Tunnels {
 		s.UseCut()
@@ -371,6 +383,20 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	discovered := make(chan struct{})
 	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()
 	defer func() { stop(); <-discovered }() // it saves what it found
+	s.Controllers.Active = clu.Leads
+	s.Controllers.Quarantined = func() (out []string) {
+		c, _ := s.Controllers.Running()
+		if q, _ := model.Quarantine(c); !model.Bool(q.AtSwitch) {
+			return nil
+		}
+		for _, d := range isolated.Status().Devices {
+			if a := model.Str(d.Mac); a != "" {
+				out = append(out, a)
+			}
+		}
+		return out
+	}
+	go s.Controllers.Run(ctx)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go decryption.ServeTrust(ctx)
@@ -382,6 +408,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go guest.Run(ctx)
 	go isolated.Run(ctx)
 	go trap.Run(ctx)
+	go habits.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)

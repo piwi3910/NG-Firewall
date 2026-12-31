@@ -197,6 +197,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.test(ctx, ws[1:])
 	case "find":
 		return c.findDevices(ctx, ws[1:])
+	case "controller":
+		return c.controller(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, ws[1:])
 	case "capture":
@@ -237,6 +239,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "behaviour":
+		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
 	case "block":
@@ -360,6 +364,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		})
 	case "acceleration":
 		return c.showAcceleration(ctx)
+	case "controllers":
+		return c.showControllers(ctx)
 	case "lldp":
 		var s []api.LinkNeighbor
 		r, err := c.Client.GetLinkNeighbors(ctx)
@@ -562,6 +568,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showEvpn(ctx)
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "behaviour":
+		return c.showBehaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.showQuarantine(ctx)
 	case "blocked":
@@ -572,6 +580,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showThreatFeeds(ctx)
 	case "ips":
 		return c.showIps(ctx)
+	case "dns-finds":
+		return c.showDnsFinds(ctx)
 	case "dns-filter":
 		return c.showDnsFilter(ctx)
 	case "decryption":
@@ -801,6 +811,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.commit(ctx, rest)
 	case "find":
 		return c.findDevices(ctx, ws[1:])
+	case "controller":
+		return c.controller(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, rest)
 	case "vpn-client":

@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { Link } from "react-router";
-import { client, type Config, take, useDraft, useStatus } from "../api";
+import { client, type Config, take, useAction, useDraft, useEdit, useRights, useStatus } from "../api";
 import { Feature, turn } from "../feature";
 import { choices, type Field } from "../form";
 import { fixedObjects } from "../objects";
 import { scope } from "../scope";
-import { Notice, PageHead, Panel, Tag } from "../ui";
+import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
 
 const settings: Field[] = [
@@ -39,6 +39,107 @@ const kinds: Record<string, string> = {
   dating: "Dating",
   games: "Games",
 };
+
+const suspicious: Field[] = [
+  {
+    key: "suspicious.action",
+    label: "When a device does this",
+    type: "choice",
+    none: "Send an alert",
+    options: () => [
+      { value: "block", label: "Send an alert and stop the domain" },
+      { value: "off", label: "Do not look for it" },
+    ],
+    help: "Stopping a domain works for everybody, and only for tunnels. Random names lead nowhere already. Firewall › Quarantine can also cut the device off",
+  },
+  { key: "suspicious.hours", label: "Hours that a domain stays stopped", type: "number", placeholder: "24", help: "After the last such question", show: (i) => i["suspicious.action"] === "block" },
+  { key: "suspicious.ignore", label: "Never suspicious", type: "list", placeholder: "example.com", help: "Domains of programs that need many names, such as a virus scanner", show: (i) => i["suspicious.action"] !== "off" },
+];
+
+const fresh = { name: "Domains registered in the last 7 days", kind: "block" as const, url: "https://cdn.jsdelivr.net/gh/hagezi/nrd@latest/domains/nrd7.txt" };
+
+type Filter = NonNullable<Config["dnsFilter"]>;
+type Suspicious = NonNullable<Filter["suspicious"]>;
+
+const filterOf = (c: Config) => (c.dnsFilter ??= {} as Filter);
+
+/** Devices that no list would find. */
+function Finds() {
+  const found = useQuery({ queryKey: ["dns-finds"], queryFn: () => take(client.GET("/status/dns-finds")), refetchInterval: 10000 });
+  const forget = useAction((f: { device: string; domain?: string }) => take(client.DELETE("/status/dns-finds", { params: { query: f } })));
+  const edit = useEdit();
+  const { operate } = useRights();
+  const error = found.error ?? forget.error ?? edit.error;
+  return (
+    <Panel title="Suspicious devices in the last month">
+      {error && <Notice tone="bad">{error.message}</Notice>}
+      <Table head={["Device", "What it did", "Last", ""]} empty="No device did anything suspicious.">
+        {(found.data ?? []).map((f) => (
+          <tr key={`${f.device} ${f.domain}`}>
+            <Cell className="font-mono">{f.device}</Cell>
+            <Cell>
+              <p>{f.domain ? `Asked for ${f.names} different names below ${f.domain} in ten minutes. It may hide data in them` : `Tried ${f.names} random domains that do not exist in ten minutes, as malware does`}</p>
+              <p className="font-mono text-xs break-all text-soft">{f.samples[0]}</p>
+              {f.stoppedUntil && <Tag tone="warn">{`Stopped until ${when(f.stoppedUntil)}`}</Tag>}
+            </Cell>
+            <Cell>{when(f.last)}</Cell>
+            <Cell>
+              {operate && (
+                <div className="flex justify-end gap-2">
+                  {f.domain && (
+                    <Button
+                      disabled={edit.isPending}
+                      onClick={() =>
+                        edit.mutate((c) => {
+                          const s = (filterOf(c).suspicious ??= {} as Suspicious);
+                          s.ignore = [...new Set([...(s.ignore ?? []), f.domain as string])];
+                        })
+                      }
+                    >
+                      <Check size={16} /> Never suspicious
+                    </Button>
+                  )}
+                  <IconButton label={f.stoppedUntil ? `Forget this and answer ${f.domain} again` : "Forget this"} onClick={() => forget.mutate({ device: f.device, domain: f.domain })}>
+                    <Trash2 size={16} />
+                  </IconButton>
+                </div>
+              )}
+            </Cell>
+          </tr>
+        ))}
+      </Table>
+    </Panel>
+  );
+}
+
+/** One of the lists in Nexora, offered here because attacks often use new domains. */
+function NewDomains({ config }: { config: Config }) {
+  const edit = useEdit();
+  const { operate } = useRights();
+  const on = Boolean(config.dnsFilter?.lists?.some((l) => l.url === fresh.url && !l.disabled));
+  return (
+    <Panel title="New domains">
+      <div className="space-y-4 p-5">
+        <p className="max-w-3xl text-sm text-soft">
+          Many attacks use a domain that was registered days ago. This list has all of them from the last seven days, over two million, so it also stops new websites that are harmless. It takes about 200 MB of memory, so it may not suit a small board. Groups of devices only use it if you add it to them.
+        </p>
+        {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+        <Button
+          disabled={!operate || edit.isPending}
+          onClick={() =>
+            edit.mutate((c) => {
+              const d = filterOf(c);
+              const others = (d.lists ?? []).filter((l) => l.url !== fresh.url);
+              d.lists = on ? others : [...others, fresh];
+            })
+          }
+        >
+          {on ? "Stop blocking new domains" : "Block new domains"}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
 
 // For other firewalls, whose screens cannot be shown here.
 const rules: Field[] = [
@@ -316,6 +417,12 @@ export function Dns() {
       {(on || scope.kind !== "own") && (
         <Group title="Nexora" about="What it blocks, for whom, and the questions of each device.">
           <Section part={{ key: "dnsFilter", title: "Options of Nexora", fields: settings }} config={config} />
+          <Section
+            part={{ key: "dnsFilter", title: "Suspicious questions", about: "Finds devices that hide data in DNS, and malware that tries many random names. No list knows these.", fields: suspicious }}
+            config={config}
+          />
+          {scope.kind === "own" && s?.enabled && <Finds />}
+          <NewDomains config={config} />
           {scope.kind !== "own" && <Section part={{ key: "dnsFilter", title: "Lists and categories", fields: [...rules, ...more] }} config={config} look="plain" />}
           {Boolean(config.dnsFilter?.rewrites?.length) && (
             <Section part={{ key: "dnsFilter", title: "Answers set in Nexora", about: "These only work while Nexora runs. Names that are the same for all devices belong under Names on your network.", fields: rewrites }} config={config} look="plain" />

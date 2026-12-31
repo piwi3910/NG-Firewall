@@ -48,6 +48,20 @@ export const status = {
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
     };
   },
+  "/status/controllers": () => {
+    const port = (id, up, vlan, uplink) => ({ id: String(id), up, vlan, uplink });
+    const networks = [{ name: "Default", vlan: 0 }, { name: "things", vlan: 20 }, { name: "cameras", vlan: 30 }];
+    return [
+      { name: "home", type: "unifi", state: "connected", product: "UniFi Network", version: "10.6.111", seen: ago(0), devices: 14, networks,
+        equipment: [
+          { mac: "02:00:00:00:01:01", name: "Cupboard", model: "USW-24-PoE", kind: "switch", address: "192.168.1.2", version: "7.2.123", up: true, ports: [port(1, true, 0, true), port(2, true, 0, true), port(3, true, 0), port(4, true, 30), port(5, false, 0), port(6, true, 20), port(7, false, 0), port(8, false, 0)] },
+          { mac: "02:00:00:00:01:02", name: "Living room", model: "U7-Pro", kind: "access-point", address: "192.168.1.3", version: "8.0.49", up: true, above: "02:00:00:00:01:01", abovePort: "2", ports: [] },
+        ],
+        wifi: [{ id: "a", name: "Home", vlan: 0, enabled: true }, { id: "b", name: "Things", vlan: 20, enabled: true }] },
+      { name: "garage", type: "mikrotik", state: "connected", product: "RouterOS", version: "7.22", seen: ago(0), devices: 3, networks, wifi: [],
+        equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
+    ];
+  },
   "/status/hardware": () => ({
     time: ago(0), problems: [],
     machine: { vendor: "Example", product: "Firewall Box 4", serial: "EX-20417", board: "EB-4", firmware: "1.12", firmwareDate: "03/14/2026", kernel: "6.12.57+deb13-amd64", secureBoot: true, virtual: false },
@@ -156,6 +170,19 @@ export const status = {
     enabled: true,
     devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
+  "/status/behaviour": () => ({
+    enabled: true, waits: false, learnDays: 7,
+    findings: [
+      { id: "country-br-02:00:00:00:00:61", device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", check: "country", text: "Door camera connected to Brazil for the first time (203.0.113.77, tcp 443). So far it only used Netherlands", first: ago(95), last: ago(4), quarantined: false },
+      { id: "volume-02:00:00:00:00:10", device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", check: "volume", text: "nas sent 38.2 GB to the internet in an hour. The most in an hour so far was 2.1 GB", first: ago(3 * day), last: ago(3 * day - 50), quarantined: false },
+    ],
+    devices: [
+      { device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["NL"], hourBytes: 41e6, dayBytes: 620e6, contacts: 1 },
+      { device: "02:00:00:00:00:20", name: "laptop", address: "192.168.1.20", known: true, days: 26, since: ago(40 * day), last: ago(1), countries: ["BE", "DE", "FR", "GB", "IE", "NL", "US"], hourBytes: 1.9e9, dayBytes: 4.2e9, contacts: 6 },
+      { device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["DE", "NL"], hourBytes: 2.1e9, dayBytes: 9.8e9, contacts: 4 },
+      { device: "02:00:00:00:00:44", name: "Ann's phone", address: "192.168.1.44", known: false, days: 3, since: ago(2 * day), last: ago(2), countries: ["IE", "NL", "US"], hourBytes: 210e6, dayBytes: 340e6, contacts: 2 },
+    ],
+  }),
   "/status/blocked": () => ({
     enabled: true,
     senders: [
@@ -171,7 +198,7 @@ export const status = {
     return [
       d("10", "192.168.1.10", "nas", "server", "Synology"),
       d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
-      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K" }),
+      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K", link: { controller: "home", equipment: "Cupboard", port: "3" } }),
       d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
       d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
       d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),
