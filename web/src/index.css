@@ -41,6 +41,12 @@
   /* Graphs. These steps of the Azrty hues can be told apart by everybody, on both backgrounds. */
   --color-receive: light-dark(oklch(0.55 0.115 168), oklch(0.7 0.12 170));
   --color-send: light-dark(oklch(0.5 0.14 250), oklch(0.62 0.14 250));
+  /* Kinds of devices, for their icons. */
+  --color-kind-personal: light-dark(oklch(0.5 0.14 250), oklch(0.75 0.11 250));
+  --color-kind-work: light-dark(oklch(0.5 0.1 175), oklch(0.78 0.11 170));
+  --color-kind-media: light-dark(oklch(0.5 0.16 305), oklch(0.77 0.12 305));
+  --color-kind-home: light-dark(oklch(0.52 0.12 60), oklch(0.8 0.12 75));
+  --color-kind-network: light-dark(oklch(0.52 0.15 20), oklch(0.76 0.12 20));
   --color-stopped: light-dark(oklch(0.55 0.16 25), oklch(0.7 0.13 22));
 }
 
@@ -103,3 +109,8 @@
 tr[data-dragged] { opacity: 0.45; background: var(--az-hover); }
 tr[data-drop="before"] > td { box-shadow: inset 0 2px 0 var(--az-pillar); }
 tr[data-drop="after"] > td { box-shadow: inset 0 -2px 0 var(--az-pillar); }
+
+/* Traffic on the network map runs along the wires. */
+.flow { stroke-dasharray: 1 13; animation: flow 1.5s linear infinite; }
+@keyframes flow { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }

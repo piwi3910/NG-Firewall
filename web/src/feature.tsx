@@ -43,10 +43,12 @@ export type Mode<T extends string> = { value: T; label: string; about: string; /
  * what it does. Below it stands whether the choice waits for a commit, and how
  * far the modules are that it needs. children is what to do next.
  */
-export function Feature<T extends string>({ title, part, value, modes, modules = [], onChange, children }: {
+export function Feature<T extends string>({ title, part, choice = part, value, modes, modules = [], onChange, children }: {
   title: string;
   /** The part of the configuration, or of a policy, that holds the choice. */
   part: string;
+  /** The property of a policy with the choice, when it has another name. */
+  choice?: string;
   value: T | "off";
   modes: Mode<T | "off">[];
   modules?: string[];
@@ -57,7 +59,7 @@ export function Feature<T extends string>({ title, part, value, modes, modules =
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
-  const waits = draft.data?.changes.some((c) => c.path[0] === part || (c.path[0] === "policies" && c.path[2] === part));
+  const waits = draft.data?.changes.some((c) => c.path[0] === part || (c.path[0] === "policies" && c.path[2] === choice));
   return (
     <Panel title={title} className="mb-6">
       <div className="space-y-4 p-5">
@@ -84,7 +86,7 @@ export function Feature<T extends string>({ title, part, value, modes, modules =
 }
 
 /** Turns a part of the configuration on or off and keeps its settings. */
-export const turn = (c: Config, part: "ips" | "dnsFilter" | "threatBlocking" | "bastion" | "radius" | "guestAccess" | "assistant" | "decryption", on: boolean) => void Object.assign(c, { [part]: { ...c[part], enabled: on } });
+export const turn = (c: Config, part: "ips" | "dnsFilter" | "threatBlocking" | "quarantine" | "decoy" | "blockAttackers" | "bastion" | "radius" | "guestAccess" | "assistant" | "decryption" | "reporting", on: boolean) => void Object.assign(c, { [part]: { ...c[part], enabled: on } });
 
 type Policy = Config["policies"][number];
 

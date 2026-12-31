@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -84,7 +85,8 @@ func checkRules(t *testing.T, name, rules string) {
 		return
 	}
 	cmd := exec.Command("unshare", "-n", "nft", "-c", "-f", "-")
-	cmd.Stdin = strings.NewReader(rules)
+	// Not every kernel has queues.
+	cmd.Stdin = strings.NewReader(regexp.MustCompile(`queue flags bypass to [0-9]+`).ReplaceAllString(rules, "accept"))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Errorf("%s: %s", name, out)
 	}

@@ -835,8 +835,65 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Devices seen on the connected networks and whose they are */
+        /**
+         * Devices found on the inside networks, what they are and whose
+         * @description Those that are away now are in the list too, until the firewall forgets them
+         */
         get: operations["getDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/devices/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for devices in the inside networks now
+         * @description The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+         */
+        post: operations["searchDevices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/devices/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the traffic of one device goes now */
+        get: operations["getDeviceFlows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/network-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The internet lines and the networks with devices around this firewall */
+        get: operations["getNetworkMap"];
         put?: never;
         post?: never;
         delete?: never;
@@ -871,6 +928,43 @@ export interface paths {
         };
         /** State of the UPS */
         get: operations["getUpsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The clock, the sources it follows and the devices that ask for the time */
+        get: operations["getTimeStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/time/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices of this machine that a time source can use
+         * @description A serial port is listed whether or not a receiver is connected to it, because nothing tells before it is tried.
+         */
+        get: operations["getTimeDevices"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1410,6 +1504,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What passed the firewall or was stopped, counted by website, app, device and more
+         * @description Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+         *     hour, and whole days for as long as the configuration says.
+         */
+        get: operations["getTrafficReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What stands out in the traffic and in how policies are used, with rules to consider */
+        get: operations["getReportAdvice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/report-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the report by email now */
+        post: operations["sendReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/policies/from-traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a policy from traffic that was seen
+         * @description Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+         *     waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+         *     Without apply, the rule goes into the draft to be changed first.
+         */
+        post: operations["ruleFromTraffic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/dynamic-dns": {
         parameters: {
             query?: never;
@@ -1459,6 +1630,83 @@ export interface paths {
          */
         post: operations["testAlert"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/telegram-chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chats that wrote to a Telegram bot lately
+         * @description Send your bot a message first. Uses the token in the draft if none is given.
+         */
+        post: operations["findTelegramChats"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Copies of the configuration outside the firewall */
+        get: operations["getBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/backup-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store a copy of the running configuration now
+         * @description Uses the settings in the draft, so they can be tried before a commit.
+         */
+        post: operations["copyBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/backup-key/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget the remembered key of an sftp server
+         * @description The next connection remembers the key that the server shows then.
+         */
+        delete: operations["forgetBackupKey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2098,6 +2346,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices in quarantine */
+        get: operations["getQuarantine"];
+        put?: never;
+        /**
+         * Put a device in quarantine now
+         * @description Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+         */
+        post: operations["addToQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/quarantine/{device}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Release a device from quarantine
+         * @description What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+         */
+        delete: operations["releaseFromQuarantine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Senders on the internet that are blocked for a while */
+        get: operations["getBlocked"];
+        put?: never;
+        /**
+         * Block a sender now
+         * @description Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+         */
+        post: operations["blockSender"];
+        /**
+         * Let a sender back
+         * @description What the firewall finds in the next hour does not block it again.
+         */
+        delete: operations["unblockSender"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ips/update": {
         parameters: {
             query?: never;
@@ -2274,7 +2588,12 @@ export interface paths {
          */
         get: operations["getDecryptionAuthority"];
         put?: never;
-        post?: never;
+        /**
+         * Make the certificate that devices have to trust
+         * @description Makes it before a policy needs it, so devices can trust it first. When there is one already,
+         *     it stays and is returned.
+         */
+        post: operations["makeDecryptionAuthority"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2431,6 +2750,84 @@ export interface components {
             user?: string;
             /** @description How the user is known, such as device, sign-in or vpn */
             source?: string;
+            /** @description Answered within the last minutes */
+            connected?: boolean;
+            zone?: string;
+            /** @description The best name there is: from the configuration, from DHCP, or what the device calls itself */
+            name?: string;
+            kind?: components["schemas"]["DeviceKind"];
+            system?: components["schemas"]["DeviceSystem"];
+            /** @description What the firewall found out by itself, where the configuration says another kind */
+            detectedKind?: components["schemas"]["DeviceKind"];
+            /** @description What the firewall found out by itself, where the configuration says another system */
+            detectedSystem?: components["schemas"]["DeviceSystem"];
+            /** @description Who made it or its network card */
+            maker?: string;
+            /** @description What the device says it is */
+            model?: string;
+            /** @description The hardware address is made up, as phones do for each network. It can change */
+            privateAddress?: boolean;
+            /** Format: date-time */
+            firstSeen?: string;
+            /** Format: date-time */
+            lastSeen?: string;
+            /** @description Address objects that hold this device by its name, or by its kind and system */
+            objects?: string[];
+        };
+        /**
+         * @description What sort of device it is
+         * @enum {string}
+         */
+        DeviceKind: "phone" | "tablet" | "computer" | "server" | "printer" | "tv" | "speaker" | "camera" | "console" | "smart-home" | "network";
+        /**
+         * @description Operating system of a device. ios is an iPhone or iPad
+         * @enum {string}
+         */
+        DeviceSystem: "android" | "ios" | "macos" | "windows" | "linux" | "chromeos";
+        DeviceFlow: {
+            /** @description Address on the other side */
+            peer: string;
+            /** @description Name of the other side, if it is a known device */
+            peerName?: string;
+            /** @description Hardware address of the other side, if it is a device on an inside network */
+            peerMac?: string;
+            protocol: string;
+            port?: number;
+            app?: string;
+            /** @description Policy that allowed it, if it is known */
+            policy?: string;
+            /** @description Interface on the other side, if it is known */
+            interface?: string;
+            connections: number;
+            /**
+             * Format: int64
+             * @description Towards the device
+             */
+            receiveBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description From the device
+             */
+            sendBitsPerSecond: number;
+        };
+        NetworkMap: {
+            /** @description Ways to the internet */
+            lines: components["schemas"]["MapInterface"][];
+            /** @description Networks with devices */
+            networks: components["schemas"]["MapInterface"][];
+        };
+        MapInterface: {
+            interface: string;
+            /** @description Such as vlan or pppoe */
+            type?: string;
+            description?: string;
+            zone?: string;
+            vlanId?: number;
+            up: boolean;
+            /** @description Addresses of the firewall there */
+            networks: string[];
+            /** @description Switches and access points at the port, if it speaks LLDP */
+            equipment?: string[];
         };
         Draft: {
             revision: number;
@@ -2559,6 +2956,12 @@ export interface components {
         ObjectStatus: {
             name: string;
             type: string;
+            /** @description The contents come from somewhere else and change while the firewall runs. Nobody edits them by hand */
+            live: boolean;
+            /** @description Where the contents come from, in words */
+            origin: string;
+            /** @description Hardware addresses that belong to the object */
+            hardware?: string[];
             /** @description Number of address ranges */
             count: number;
             /** @description The first 1000 ranges */
@@ -2862,10 +3265,23 @@ export interface components {
             time: string;
             event: string;
             message: string;
+            /** @description What it is about */
+            name?: string;
             /** @description The event reports that a problem is over */
             resolved?: boolean;
+            /** @description Notification rule that sent it */
+            rule?: string;
+            /** @enum {string} */
+            importance?: "low" | "normal" | "high";
+            /** @description Alerts that got the message */
+            sentTo?: string[];
             /** @description Why the message could not be sent yet */
             error?: string;
+        };
+        TelegramChat: {
+            id: string;
+            /** @description Name of the person or group */
+            title: string;
         };
         PolicyTest: {
             /** @description Address of the sender */
@@ -2901,10 +3317,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+         * @description Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "threat" | "web" | "system";
+        EventKind: "policy" | "ips" | "threat" | "web" | "system" | "connection";
         Event: {
             /** Format: int64 */
             id: number;
@@ -2938,6 +3354,23 @@ export interface components {
             category?: string;
             /** @description Name of the server the client asked for */
             serverName?: string;
+            /** @description Website that the server belongs to, such as example.com */
+            site?: string;
+            /** @description Inside device, by its hardware address or IP address. These fields need reporting to be on */
+            device?: string;
+            deviceName?: string;
+            user?: string;
+            /** @description Two letters of the country of the outside address */
+            country?: string;
+            /** @description Zone where the traffic came in */
+            from?: string;
+            /** @description Zone where it leaves */
+            to?: string;
+            /**
+             * @description How the device is involved. With in, others connect to it
+             * @enum {string}
+             */
+            direction?: "out" | "in" | "between" | "firewall";
             decryption?: components["schemas"]["DecryptionResult"];
             /** @description Why the connection was not decrypted */
             decryptionReason?: string;
@@ -2948,6 +3381,10 @@ export interface components {
              * @enum {string}
              */
             listed?: "source" | "destination";
+            /** @description Kind of a system event, such as firewall-offline */
+            event?: string;
+            /** @description Keyword of the policy that wrote this entry */
+            keyword?: string;
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
@@ -2995,6 +3432,157 @@ export interface components {
         };
         /** @enum {string} */
         HistoryRange: "hour" | "day" | "week" | "month";
+        /** @enum {string} */
+        ReportRange: "hour" | "day" | "week" | "month" | "quarter" | "year";
+        /**
+         * @description Connections, alerts of intrusion prevention, traffic stopped by threat blocking, or requests to published services
+         * @enum {string}
+         */
+        ReportKind: "connection" | "attack" | "threat" | "request";
+        /**
+         * @description Site is the website, such as example.com, and host the full name of the server. Detail is the
+         *     signature of an attack, or the list of a threat. Status is the answer to a request. Host is only kept
+         *     for a week
+         * @enum {string}
+         */
+        ReportField: "device" | "user" | "from" | "to" | "policy" | "app" | "category" | "site" | "host" | "port" | "country" | "direction" | "action" | "decryption" | "reason" | "service" | "status" | "detail" | "severity";
+        TrafficReport: {
+            /** @description Whether reporting is on in the running configuration */
+            enabled: boolean;
+            /**
+             * Format: date-time
+             * @description The oldest record there is. Missing when there is none
+             */
+            since?: string;
+            /**
+             * Format: date-time
+             * @description Beginning of the first bar
+             */
+            from: string;
+            /** Format: date-time */
+            until: string;
+            /** @description Time of one bar */
+            stepSeconds: number;
+            total: components["schemas"]["ReportCount"];
+            bars: components["schemas"]["ReportCount"][];
+            lists: components["schemas"]["ReportList"][];
+        };
+        ReportCount: {
+            /**
+             * Format: int64
+             * @description Connections
+             */
+            count: number;
+            /** Format: int64 */
+            blocked: number;
+            /**
+             * Format: int64
+             * @description Seen from the device
+             */
+            sentBytes: number;
+            /** Format: int64 */
+            receivedBytes: number;
+        };
+        ReportList: {
+            by: components["schemas"]["ReportField"];
+            /** @description How many different ones there are */
+            total: number;
+            rows: components["schemas"]["ReportRow"][];
+        };
+        ReportRow: {
+            /** @description Value to search for. Empty means not known, and * stands for many small ones together */
+            key: string;
+            /** @description Name for people */
+            label?: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            blocked: number;
+            /** Format: int64 */
+            sentBytes: number;
+            /** Format: int64 */
+            receivedBytes: number;
+            /** @description How many devices this is about */
+            devices: number;
+            /**
+             * Format: date-time
+             * @description First seen in this time, as exact as the steps
+             */
+            first: string;
+            /** Format: date-time */
+            last: string;
+        };
+        ReportAdvice: {
+            /** @enum {string} */
+            kind: "unused-policy" | "wide-policy" | "no-policy" | "outside-dns" | "not-encrypted" | "risky-app" | "unknown-traffic" | "not-inspected" | "new-device";
+            /** @enum {string} */
+            importance: "high" | "medium" | "low";
+            title: string;
+            text: string;
+            /** @description Policy this is about */
+            policy?: string;
+            /** @description Search that shows the traffic in the report */
+            search?: string;
+            rule?: components["schemas"]["TrafficRule"];
+        };
+        TrafficRule: {
+            /**
+             * @description What to do with such traffic
+             * @enum {string}
+             */
+            action: "allow" | "block";
+            /** @description Zone where the traffic comes in */
+            from: string;
+            /** @description Zone where it leaves */
+            to: string;
+            /** @description Only this device, by its hardware address or IP address */
+            device?: string;
+            /** @description Only devices of this user */
+            user?: string;
+            /** @description Only this website and everything below it, such as example.com */
+            site?: string;
+            /** @description Only this app or category of apps */
+            app?: string;
+            /** @description Only this protocol and port, such as tcp 443 */
+            port?: string;
+            /** @description Only this address on the other side */
+            address?: string;
+            /** @description Others connect to the device. Otherwise the device connects to others */
+            incoming?: boolean;
+            /** @description Commit it now. Otherwise it goes into the draft */
+            apply?: boolean;
+        };
+        TrafficRuleResult: {
+            /** @description Name of the policy */
+            policy: string;
+            /** @description False when an earlier policy got one more entry */
+            made: boolean;
+            /** @description Version that was committed */
+            version?: number;
+            /** @description Open connections that were ended */
+            ended?: number;
+            /** @description What to know about it */
+            note?: string;
+        };
+        /**
+         * @description Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
+         *     makes the firewall look at the first data of every connection. It stays on this firewall
+         */
+        Reporting: {
+            /** @description Keep records of all connections for reports */
+            enabled?: boolean;
+            /** @description How many days to keep. Empty means 90 */
+            keepDays?: number;
+            /** @description Do not remember which websites and servers were used. Apps still show */
+            noSites?: boolean;
+            /** @description Channel for email whose recipients get the report, from the notifications. Empty sends none */
+            email?: string;
+            /**
+             * @description How often to send the report. Empty means every week
+             * @enum {string}
+             */
+            every?: "day" | "week" | "month";
+        };
         Measurements: {
             /**
              * Format: date-time
@@ -3097,12 +3685,21 @@ export interface components {
             blocked: number;
         };
         /**
-         * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+         * @description What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
+         *     only looks at the certificate of the server and stops the connection when it is not in order,
+         *     without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+         *     of this firewall. own-servers does that for connections to your own servers with the
+         *     certificates on this firewall, so visitors need nothing. Empty leaves them closed
          * @enum {string}
          */
-        DecryptionResult: "decrypted" | "passed" | "stopped";
+        PolicyTls: "check" | "open" | "own-servers";
+        /**
+         * @description What happened to an encrypted connection. Checked had its certificate looked at and stayed closed. Passed went on without either
+         * @enum {string}
+         */
+        DecryptionResult: "decrypted" | "checked" | "passed" | "stopped";
         DecryptionStatus: {
-            /** @description False while no policy in the running configuration decrypts */
+            /** @description False while no policy in the running configuration needs it */
             running: boolean;
             /** @description Open connections */
             connections: number;
@@ -3113,12 +3710,17 @@ export interface components {
             decrypted: number;
             /**
              * Format: int64
-             * @description Connections passed on without being decrypted
+             * @description Connections whose certificate was in order and that stayed closed
+             */
+            checked: number;
+            /**
+             * Format: int64
+             * @description Connections passed on without being decrypted or checked
              */
             passed: number;
             /**
              * Format: int64
-             * @description Connections stopped because they could not be decrypted
+             * @description Connections stopped because of their certificate or because they could not be decrypted
              */
             stopped: number;
             /** @description What refused to be decrypted, and is left alone for a day */
@@ -3452,6 +4054,8 @@ export interface components {
              * @description Last handshake of WireGuard
              */
             since?: string;
+            /** @description The keys of this IPsec connection are safe from quantum computers. Only given while it is connected */
+            postQuantum?: boolean;
             /** Format: int64 */
             rxBytes: number;
             /** Format: int64 */
@@ -3515,9 +4119,11 @@ export interface components {
             notes?: string;
             /** @description It is newer than every version on this firewall */
             newer: boolean;
+            /** @description It fixes security problems that the running version has */
+            security?: boolean;
         };
         InstalledSystem: {
-            /** @description Name on the disk */
+            /** @description The partition it is on */
             name: string;
             version: string;
             /** Format: date-time */
@@ -3576,7 +4182,20 @@ export interface components {
             supported: boolean;
             systems: components["schemas"]["InstalledSystem"][];
             uploaded?: components["schemas"]["UpdateFile"];
+            /** @description The latest version of the channel */
             online?: components["schemas"]["UpdateFile"];
+            /** @description A later version with security fixes that the channel leaves out */
+            held?: components["schemas"]["UpdateFile"];
+            /**
+             * Format: date-time
+             * @description When the firewall looks next at a set time
+             */
+            nextCheck?: string;
+            /**
+             * Format: date-time
+             * @description When it next installs a newer version by itself
+             */
+            nextInstall?: string;
             /**
              * Format: date-time
              * @description When the firewall last looked for a newer version
@@ -3605,9 +4224,31 @@ export interface components {
             };
         };
         Updates: {
-            /** @description Do not look for a newer version once a day */
+            /** @description Do not look for newer versions */
             disabled?: boolean;
-            /** @description Web address of the latest update file. Empty means the releases of NG Firewall */
+            /**
+             * @description Which versions to offer. Releases is every release, major only the first of each major version, such
+             *     as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
+             *     and nightly also what was built last night. Empty means releases
+             * @enum {string}
+             */
+            channel?: "releases" | "major" | "security" | "nightly";
+            /** @description When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time */
+            checkTime?: string;
+            /** @description Days to look on at that time. Empty means every day */
+            checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /**
+             * @description What happens by itself at the time for installing. Install prepares a newer version next to the
+             *     running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
+             *     a few minutes. Empty means that you are only told
+             * @enum {string}
+             */
+            automatic?: "install" | "restart";
+            /** @description When to install by itself, in the local time of the firewall, such as 03:30 */
+            installTime?: string;
+            /** @description Days to install on. Empty means every day */
+            installDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Web address of a list of versions */
             url?: string;
         };
         Config: {
@@ -3654,6 +4295,10 @@ export interface components {
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
             ntp: components["schemas"]["Ntp"];
+            /** @description Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers */
+            timeSources?: components["schemas"]["TimeSource"][];
+            /** @description Keys that this firewall shares with other time servers and with devices that ask it for the time */
+            timeKeys?: components["schemas"]["TimeKey"][];
             /** @description Pass DHCP requests of an interface on to a server elsewhere */
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
             /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
@@ -3668,11 +4313,18 @@ export interface components {
             igmpProxy?: components["schemas"]["IgmpProxy"];
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
+            /** @description If this happens, then tell these alerts */
+            notificationRules?: components["schemas"]["NotificationRule"][];
+            /** @description Places outside the firewall that get a copy of the configuration after each change */
+            backups?: components["schemas"]["BackupPlace"][];
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
+            quarantine?: components["schemas"]["Quarantine"];
+            decoy?: components["schemas"]["Decoy"];
+            blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -3691,9 +4343,11 @@ export interface components {
             groups: components["schemas"]["Group"][];
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
+            deviceDetection?: components["schemas"]["DeviceDetection"];
             signIn: components["schemas"]["SignIn"];
             assistant?: components["schemas"]["Assistant"];
             telemetry?: components["schemas"]["Telemetry"];
+            reporting?: components["schemas"]["Reporting"];
             bastion?: components["schemas"]["Bastion"];
             /** @description Servers that users reach through the SSH bastion */
             sshServers?: components["schemas"]["SshServer"][];
@@ -3808,7 +4462,7 @@ export interface components {
             /** @description Client - fingerprint that the server proves to have */
             serverKey?: string;
             /**
-             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
+             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either
              * @enum {string}
              */
             serverRole?: "admin" | "operator" | "viewer";
@@ -4097,10 +4751,25 @@ export interface components {
             macs?: string[];
             /** @description IP addresses, for devices behind another router */
             addresses?: string[];
+            /** @description What sort of device it is. Empty means what the firewall finds out, and a value here wins over that */
+            kind?: components["schemas"]["DeviceKind"];
+            /** @description Its operating system. Empty means what the firewall finds out, and a value here wins over that */
+            system?: components["schemas"]["DeviceSystem"];
             /** @description Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked */
             admit?: boolean;
             /** @description VLAN for this device when it joins that way. Empty means what the access point or switch uses */
             vlan?: number;
+        };
+        /** @description How the firewall finds the devices on its inside networks. It does so without any setting */
+        DeviceDetection: {
+            /** @description Do not look for devices and forget those that were found */
+            disabled?: boolean;
+            /** @description Only notice devices that use the firewall. Send nothing to look for others, and do not ask them for their name */
+            listenOnly?: boolean;
+            /** @description Report every device that was never seen before, in the log and to alerts about the event device */
+            report?: boolean;
+            /** @description Forget devices that were away this long. Empty means 30 */
+            forgetDays?: number;
         };
         /** @description How users sign in */
         SignIn: {
@@ -4122,12 +4791,12 @@ export interface components {
             /** @description Do not offer this service */
             disabled?: boolean;
             /**
-             * @description OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+             * @description OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
              * @default oidc
              * @enum {string}
              */
             type: "oidc" | "saml" | "ldap" | "radius";
-            /** @description OpenID Connect - address of the service, such as https://accounts.google.com */
+            /** @description OpenID Connect - address of the service, such as https://accounts.google.com, or https://login.microsoftonline.com/TENANT-ID/v2.0 for Microsoft 365 */
             issuer?: string;
             /** @description OpenID Connect - identifier the service gave this firewall */
             clientId?: string;
@@ -4457,6 +5126,11 @@ export interface components {
              * @enum {string}
              */
             encryption?: "modern" | "compatible";
+            /**
+             * @description A second key exchange (ML-KEM) next to the usual one, so that traffic recorded today cannot be read with a quantum computer later. Preferred uses it when the other side can and is the default. Required refuses others
+             * @enum {string}
+             */
+            postQuantum?: "preferred" | "required" | "off";
             /** @description Name or address of the other firewall. Empty means it connects to this one */
             remoteAddress?: string;
             /** @description Name this firewall gives itself. Empty means its address */
@@ -4537,6 +5211,10 @@ export interface components {
             zones?: string[];
             /** @description Devices for a device object */
             devices?: string[];
+            /** @description For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both */
+            kinds?: components["schemas"]["DeviceKind"][];
+            /** @description For a device object: also every device with one of these operating systems, such as android */
+            systems?: components["schemas"]["DeviceSystem"][];
             /** @description Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections */
             users?: string[];
             /** @description Tags for a tag object. It holds the networks of all routes with one of them */
@@ -4684,7 +5362,8 @@ export interface components {
             /** @description Write a log entry for each new connection */
             log?: boolean;
             ips?: components["schemas"]["IpsMode"];
-            /** @description Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall */
+            tls?: components["schemas"]["PolicyTls"];
+            /** @description Earlier way to write tls open. Use tls instead */
             decrypt?: boolean;
         };
         SourceNat: {
@@ -5480,8 +6159,179 @@ export interface components {
         };
         /** @description Time service. Zones with ntp access can use this firewall as their time server */
         Ntp: {
-            /** @description Time servers this firewall follows */
+            /** @description Time servers this firewall follows. Those that need a key, encryption or other settings are time sources */
             servers: string[];
+            /** @description Also give devices the time when the firewall has not found it from any source since it started. Then they at least agree with each other. Without this they get no answer they accept */
+            keepServing?: boolean;
+            /** @description Also answer devices in zones with ntp access that ask another time server. Encrypted requests to other servers then fail */
+            intercept?: boolean;
+            /** @description Certificate for devices that ask with encryption (NTS). They need a name from it and TCP port 4460, which zones with ntp access reach. Empty turns it off */
+            certificate?: string;
+        };
+        TimeSource: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
+             *     port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
+             *     another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
+             *     clock of the host for a virtual machine
+             * @default server
+             * @enum {string}
+             */
+            type: "server" | "pool" | "gps" | "pulse" | "clock";
+            /** @description Server and pool - name or address */
+            address?: string;
+            /** @description Server and pool - encrypt and check the answers (NTS). The server must offer it, and be named as in its certificate */
+            nts?: boolean;
+            /** @description Server and pool - the number of the key that signs the answers */
+            key?: string;
+            /** @description Gps, pulse and clock - the device, such as /dev/ttyUSB0, /dev/ttyACM0, /dev/pps0 or /dev/ptp0. The command show time devices lists them */
+            device?: string;
+            /** @description Gps - where the pulse of the receiver comes in if not on the same cable, such as /dev/pps0. A pulse on the cable is found by itself */
+            pulseDevice?: string;
+            /** @description Gps and clock - milliseconds to add to the time of the device. For a receiver, how long after the second its message starts. A clock that counts without leap seconds (TAI) needs -37000 */
+            offsetMs?: number;
+            /** @description Use this source rather than others that are right too */
+            prefer?: boolean;
+            /** @description Do not use it */
+            disabled?: boolean;
+        };
+        TimeKey: {
+            /** @description Number of the key, from 1 to 65535. Both sides use the same */
+            id: string;
+            /**
+             * @description How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
+             * @default sha256
+             * @enum {string}
+             */
+            type: "sha256" | "sha1" | "md5";
+            /**
+             * Format: password
+             * @description The secret both sides know. Start it with HEX: for bytes in hexadecimal
+             */
+            secret?: string;
+        };
+        TimeStatus: {
+            /** @description The time service runs */
+            answers: boolean;
+            /** @description The clock follows a source */
+            synchronized: boolean;
+            /** @description The source it follows */
+            source?: string;
+            /** @description Steps from a reference clock. 1 when this firewall has one itself */
+            stratum?: number;
+            /**
+             * Format: double
+             * @description How far the clock is ahead of the right time
+             */
+            offsetSeconds?: number;
+            /**
+             * Format: double
+             * @description The most that the clock can be wrong
+             */
+            accuracySeconds?: number;
+            /** @description Devices may ask this firewall */
+            serving: boolean;
+            /** @description Devices can ask with encryption */
+            encrypted?: boolean;
+            /**
+             * Format: int64
+             * @description Requests of devices since the time service started
+             */
+            requests?: number;
+            /**
+             * Format: int64
+             * @description Requests that got no answer because the device asked too often
+             */
+            dropped?: number;
+            /** @description Why the time service does not answer */
+            error?: string;
+            sources: components["schemas"]["TimeSourceStatus"][];
+            receivers: components["schemas"]["TimeReceiver"][];
+            /** @description Devices that asked, the latest first. At most 200 */
+            clients: components["schemas"]["TimeClient"][];
+        };
+        TimeSourceStatus: {
+            /** @description The server as configured */
+            name: string;
+            /** @description Address of the server */
+            address?: string;
+            /** @description This is the pulse of the receiver */
+            pulse?: boolean;
+            /**
+             * @description Followed is the main source, combined counts too, spare is right but not needed, wrong disagrees with the others, unsteady varies too much, unusable has not given enough good answers
+             * @enum {string}
+             */
+            state: "followed" | "combined" | "spare" | "wrong" | "unsteady" | "unusable";
+            stratum?: number;
+            /** @description How many of the last 8 requests got an answer */
+            answered: number;
+            /**
+             * Format: double
+             * @description How far the clock of the firewall is ahead of this source
+             */
+            offsetSeconds?: number;
+            /**
+             * Format: double
+             * @description How far the measurement can be off
+             */
+            errorSeconds?: number;
+            /**
+             * Format: int64
+             * @description Seconds since the last answer
+             */
+            lastSeconds?: number;
+            /**
+             * @description How the answers are checked
+             * @enum {string}
+             */
+            authenticated?: "nts" | "key";
+        };
+        TimeReceiver: {
+            /** @description The time source */
+            name: string;
+            device: string;
+            /** @description The device is there */
+            connected: boolean;
+            /** @description It gives the time */
+            working: boolean;
+            /** @description Satellites in use */
+            satellites?: number;
+            /** @description Satellites in view */
+            inView?: number;
+            /** @description It marks the start of each second */
+            pulse?: boolean;
+            /**
+             * Format: date-time
+             * @description The time it gave last
+             */
+            time?: string;
+            /** @description Why it does not work */
+            error?: string;
+        };
+        TimeClient: {
+            address: string;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            dropped: number;
+            /**
+             * Format: int64
+             * @description Seconds since the last request
+             */
+            lastSeconds?: number;
+        };
+        TimeDevice: {
+            path: string;
+            /**
+             * @description The type of time source it can be
+             * @enum {string}
+             */
+            kind: "gps" | "pulse" | "clock";
+            /** @description What it is */
+            label: string;
         };
         Shaping: {
             /** @description Interface of the internet connection */
@@ -5690,38 +6540,67 @@ export interface components {
             /** @description Also pass on IPv6 multicast (MLD) */
             ipv6?: boolean;
         };
+        /**
+         * @description Link is an interface that goes down or comes back, fault is
+         *     a configuration that could not be applied, service is a service that stopped, commit is a new
+         *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
+         *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+         *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
+         *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+         *     prevention found in what a device inside sends or could not stop from outside, or a connection
+         *     to a decoy, quarantine is a device that is cut off or released,
+         *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+         *     module is an optional feature that stops working, container is one of your containers that does,
+         *     certificate is one that was received or could not be, signatures is a failed download for
+         *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+         *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+         *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+         *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
+         *     could not be stored elsewhere, device is one that was never seen before, if device
+         *     detection reports them
+         * @enum {string}
+         */
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
-             * @description How to send the message
+             * @description How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
+             *     without one. Ntfy, telegram, pushover and gotify are apps for a phone. Whatsapp needs a business
+             *     account at Meta, sms an account at Twilio. Slack, teams, google-chat, discord and matrix are chats,
+             *     and pagerduty calls who is on duty
              * @default email
              * @enum {string}
              */
-            type: "email" | "webhook";
-            /**
-             * @description What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
-             *     a configuration that could not be applied, service is a service that stopped, commit is a new
-             *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
-             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-             *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-             *     threat is a device inside that tries to reach a dangerous address,
-             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
-             *     module is an optional feature that stops working, container is one of your containers that does,
-             *     certificate is one that was received or could not be, signatures is a failed download for
-             *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
-             *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
-             *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-             *     a server behind the SSH bastion with another key
-             */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
+            type: "email" | "microsoft365" | "google" | "ntfy" | "telegram" | "pushover" | "whatsapp" | "sms" | "slack" | "teams" | "google-chat" | "discord" | "matrix" | "gotify" | "pagerduty" | "webhook";
+            /** @description What to tell about. Empty means everything */
+            events?: components["schemas"]["AlertKind"][];
+            /** @description Only send what notification rules send here */
+            rulesOnly?: boolean;
             /**
              * Format: password
-             * @description Address of the webhook. It is stored as a secret because it often holds a key
+             * @description Address of the webhook, also for slack, teams, google-chat and discord. For ntfy the address of the
+             *     topic, such as https://ntfy.sh/fw-k3v9x2mq7t, for matrix and gotify the one of the server. It is
+             *     stored as a secret, because whoever knows it can often use it
              */
             url?: string;
-            /** @description E-mail addresses to send to */
+            /**
+             * Format: password
+             * @description Secret the service gave you. Token of the telegram bot, the pushover or gotify application, the
+             *     matrix user, whatsapp or sms, client secret for microsoft365, key file of the service account for
+             *     google, integration key for pagerduty. For ntfy, only if the server wants one
+             */
+            token?: string;
+            /** @description Client ID of the application for microsoft365, ID of the phone number for whatsapp, or account SID for sms */
+            account?: string;
+            /** @description Directory (tenant) ID of microsoft365 */
+            tenant?: string;
+            /** @description Name of the message template for whatsapp that Meta approved. Its text has one variable, which gets the message */
+            template?: string;
+            /** @description Language of that template. Empty means en */
+            language?: string;
+            /** @description Who gets it. E-mail addresses, numbers of telegram chats, user keys of pushover, rooms of matrix, or phone numbers such as +971501234567 */
             recipients?: string[];
-            /** @description E-mail address to send from */
+            /** @description E-mail address to send from, or phone number for sms */
             sender?: string;
             /** @description Mail server with optional port, such as smtp.gmail.com:587 */
             server?: string;
@@ -5741,6 +6620,115 @@ export interface components {
             /** @description Turn off without deleting */
             disabled?: boolean;
         };
+        /** @description If this happens, then tell these. It looks at events of the firewall or at entries of the log */
+        NotificationRule: {
+            name: components["schemas"]["Name"];
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+            /** @description Events of the firewall that count */
+            events?: components["schemas"]["AlertKind"][];
+            /**
+             * @description Entries of the log that count, written like a search on the log page, such as
+             *     "action:blocked policy:guest port:22". Instead of events
+             */
+            log?: string;
+            /** @description Only after so many of them. Empty means 1 */
+            count?: number;
+            /** @description They must happen within this many minutes. Empty means 10 */
+            minutes?: number;
+            /**
+             * @description After a message, wait this many minutes before the next one, which then tells how many there were.
+             *     Empty means 10 for the log, and no wait for events
+             */
+            quietMinutes?: number;
+            /** @description Alerts that get the message */
+            to?: string[];
+            /**
+             * @description How much a phone draws attention. Low makes no sound. Empty means what fits the event
+             * @enum {string}
+             */
+            importance?: "low" | "normal" | "high";
+            /** @description What the message says before the details. Empty means the name of the rule */
+            text?: string;
+        };
+        BackupPlace: {
+            name: components["schemas"]["Name"];
+            /**
+             * @description How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+             * @default sftp
+             * @enum {string}
+             */
+            type: "sftp" | "webdav" | "s3";
+            /** @description Name or address of the sftp server, with an optional port, such as nas.example.com:22 */
+            server?: string;
+            /** @description Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com */
+            url?: string;
+            /** @description Bucket of the s3 service */
+            bucket?: string;
+            /** @description Region of the s3 service. Empty means us-east-1 */
+            region?: string;
+            /** @description Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one */
+            folder?: string;
+            /** @description User name */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password, or the secret key of s3. Without one, sftp signs in with the key of the firewall, which show backups prints
+             */
+            password?: string;
+            /** @description Public key of the sftp server. Empty means the one it shows first, which is then remembered */
+            hostKey?: string;
+            /** @description SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it */
+            certificate?: string;
+            /**
+             * Format: password
+             * @description Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
+             */
+            filePassword?: string;
+            /**
+             * @description With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
+             * @default secrets
+             * @enum {string}
+             */
+            encrypt: "secrets" | "everything";
+            /**
+             * @description How many copies stay. Older ones of this firewall are removed
+             * @default 30
+             */
+            keep: number;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        BackupPlaceStatus: {
+            name: string;
+            /** @description The running configuration is there */
+            current: boolean;
+            /** @description Version of the newest copy */
+            version?: number;
+            /**
+             * Format: date-time
+             * @description When the newest copy was stored
+             */
+            time?: string;
+            /** @description Name of the newest copy */
+            file?: string;
+            /**
+             * Format: date-time
+             * @description When the firewall last saw it there
+             */
+            checked?: string;
+            /** @description Copies of this firewall that are there */
+            copies?: number;
+            /** @description Key that the sftp server showed */
+            hostKey?: string;
+            /** @description Why it does not work. It is tried again */
+            error?: string;
+        };
+        BackupsStatus: {
+            places: components["schemas"]["BackupPlaceStatus"][];
+            /** @description Key with which the firewall signs in to sftp servers without a password */
+            publicKey: string;
+        };
         /**
          * @description Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
          *     never blocked here
@@ -5759,6 +6747,114 @@ export interface components {
              * @enum {string}
              */
             earlyDrop?: "auto" | "off";
+        };
+        /**
+         * @description Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
+         *     nothing through the firewall, and nobody reaches it
+         */
+        Quarantine: {
+            /** @description Put devices in quarantine */
+            enabled?: boolean;
+            /** @description Zones whose devices can go into quarantine, such as the network of the staff */
+            zones?: string[];
+            /**
+             * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
+             *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
+             *     connection to a decoy. Empty means attack
+             */
+            reasons?: ("attack" | "threat" | "decoy")[];
+            /**
+             * @description Least severity of an attack that counts. Empty means major
+             * @enum {string}
+             */
+            severity?: "critical" | "major" | "minor";
+            /** @description How long it lasts after the last attack. Empty means 60 */
+            minutes?: number;
+            /** @description Address objects with devices that never go into quarantine, such as servers you cannot miss */
+            exceptions?: string[];
+            /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
+            allow?: string[];
+        };
+        /**
+         * @description Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+         *     looks for something to attack, which raises an alert. Also called a honeypot
+         */
+        Decoy: {
+            /** @description Answer on these addresses */
+            enabled?: boolean;
+            /** @description Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250 */
+            addresses?: string[];
+        };
+        /**
+         * @description Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+         *     in either direction, whatever policies say
+         */
+        BlockAttackers: {
+            /** @description Block senders that try to get in */
+            enabled?: boolean;
+            /** @description Zones where the internet comes in. Senders in other zones are never blocked here */
+            zones?: string[];
+            /**
+             * @description What blocks a sender. Sign-in is repeated failed sign-ins to the firewall, in the web
+             *     interface, with SSH and on the SSH bastion. Attack is one that intrusion prevention finds,
+             *     major or critical. Empty means sign-in
+             */
+            reasons?: ("sign-in" | "attack")[];
+            /** @description How long it lasts after the last time. Empty means 60 */
+            minutes?: number;
+            /** @description Address objects that are never blocked here, such as your office */
+            exceptions?: string[];
+        };
+        BlockedStatus: {
+            enabled: boolean;
+            /** @description Blocked senders, the latest first */
+            senders: components["schemas"]["BlockedSender"][];
+        };
+        BlockedSender: {
+            /** @description Its address, or its network with IPv6 */
+            address: string;
+            /** @description Sign-in, attack, manual for a person, or another part of the firewall */
+            reason: string;
+            /** @description What happened */
+            text: string;
+            /** @description Who blocked it by hand */
+            by?: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        QuarantineStatus: {
+            enabled: boolean;
+            /** @description Devices in quarantine, the latest first */
+            devices: components["schemas"]["QuarantinedDevice"][];
+        };
+        QuarantinedDevice: {
+            /** @description Hardware address, or the IP address of a device behind another router */
+            id: string;
+            /** @description Hardware address */
+            mac?: string;
+            addresses: string[];
+            interface?: string;
+            hostname?: string;
+            /** @description What put it there: attack, threat, manual for a person, or another part of the firewall */
+            reason: string;
+            /** @description What happened */
+            text: string;
+            /** @description Who put it there by hand */
+            by?: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        QuarantineRequest: {
+            /** @description IP address or hardware address of the device */
+            address: string;
+            /** @description Empty means the time in the settings */
+            minutes?: number;
+            /** @description Why */
+            text?: string;
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
@@ -5797,13 +6893,13 @@ export interface components {
             /** @description Signatures to treat differently */
             exceptions?: components["schemas"]["IpsException"][];
         };
-        /** @description Opens encrypted connections for inspection. Policies choose which traffic */
+        /** @description Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which */
         Decryption: {
-            /** @description Decrypt the traffic of policies that ask for it. When off, it is inspected as it is */
+            /** @description Do what the tls setting of the policies says. When off, encrypted connections stay closed */
             enabled?: boolean;
-            /** @description Sites that are never decrypted. example.com includes every name below it */
+            /** @description Sites that are never decrypted or checked. example.com includes every name below it */
             exceptHosts?: string[];
-            /** @description Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall */
+            /** @description Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall */
             exceptAddresses?: string[];
             /** @description Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have */
             decryptAll?: boolean;
@@ -6321,6 +7417,21 @@ export interface components {
             port?: number;
             /** @description Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
             certificate?: string;
+            /**
+             * @description How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web
+             * @enum {string}
+             */
+            format?: "text" | "cef" | "leef" | "splunk" | "ecs" | "ocsf";
+            /**
+             * @description What stands before each entry: the header of syslog, the older one of BSD syslog, or nothing. Empty means rfc3164 for cef and leef, none for ecs and ocsf, so each entry is only JSON, and rfc5424 for the others
+             * @enum {string}
+             */
+            header?: "rfc5424" | "rfc3164" | "none";
+            /**
+             * @description Tls and tcp - how entries are kept apart: the length before each, as RFC 5425 asks, or a new line after each. Empty means length for text and line for the others
+             * @enum {string}
+             */
+            framing?: "length" | "line";
             /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
             kinds?: components["schemas"]["LogKind"][];
         };
@@ -6409,7 +7520,7 @@ export interface components {
          *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
          *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
          *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-         *     severity, category, server, service, list, name and decryption.
+         *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
          */
         EventSearch: string;
         /** @description Only events from this time on */
@@ -7647,6 +8758,70 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    searchDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The search started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDeviceFlows: {
+        parameters: {
+            query: {
+                /** @description Hardware address or IP address of the device */
+                device: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it talks to, the most traffic first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceFlow"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getNetworkMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The map */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkMap"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getMobileStatus: {
         parameters: {
             query?: never;
@@ -7684,6 +8859,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTimeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTimeDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Devices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeDevice"][];
                 };
             };
             default: components["responses"]["Error"];
@@ -8338,6 +9555,110 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getTrafficReport: {
+        parameters: {
+            query?: {
+                /** @description How far back, a day unless you say otherwise */
+                range?: components["schemas"]["ReportRange"];
+                /** @description What to count, connections unless you say otherwise */
+                kind?: components["schemas"]["ReportKind"];
+                /** @description What to count by. Each gives a list, so ask for all you need at once */
+                by?: components["schemas"]["ReportField"][];
+                /**
+                 * @description Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+                 *     the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
+                 *     for what is not known.
+                 */
+                search?: string;
+                /** @description Length of each list */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficReport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getReportAdvice: {
+        parameters: {
+            query?: {
+                /** @description How far back, a week unless you say otherwise */
+                range?: components["schemas"]["ReportRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The most important first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportAdvice"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    ruleFromTraffic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrafficRule"];
+            };
+        };
+        responses: {
+            /** @description The policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrafficRuleResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getDynamicDns: {
         parameters: {
             query?: never;
@@ -8397,6 +9718,106 @@ export interface operations {
         };
         responses: {
             /** @description Sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    findTelegramChats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of an alert in the draft that has the token */
+                    name?: string;
+                    /** Format: password */
+                    token?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Chats */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramChat"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    copyBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the place */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPlaceStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetBackupKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -8661,10 +10082,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description The uploaded file or the newer version found online
+                     * @description The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
                      * @enum {string}
                      */
-                    source: "uploaded" | "online";
+                    source: "uploaded" | "online" | "held";
                     /** @description Restart into the new version when it is installed */
                     restart?: boolean;
                 };
@@ -8691,7 +10112,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Name of the system */
+                    /** @description The partition to start, a or b */
                     system: string;
                 };
             };
@@ -8717,7 +10138,7 @@ export interface operations {
                  *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
                  *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-                 *     severity, category, server, service, list, name and decryption.
+                 *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
                 search?: components["parameters"]["EventSearch"];
                 /** @description Only events from this time on */
@@ -8759,7 +10180,7 @@ export interface operations {
                  *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
                  *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-                 *     severity, category, server, service, list, name and decryption.
+                 *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
                 search?: components["parameters"]["EventSearch"];
                 /** @description Only events from this time on */
@@ -9242,6 +10663,142 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantineStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addToQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineRequest"];
+            };
+        };
+        responses: {
+            /** @description The device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinedDevice"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    releaseFromQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list, or an address of the device */
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    blockSender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineRequest"];
+            };
+        };
+        responses: {
+            /** @description The sender */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedSender"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unblockSender: {
+        parameters: {
+            query: {
+                /** @description Its address, or the network in the list */
+                address: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unblocked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     updateSignatures: {
         parameters: {
             query?: never;
@@ -9489,6 +11046,27 @@ export interface operations {
         };
     };
     getDecryptionAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecryptionAuthority"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    makeDecryptionAuthority: {
         parameters: {
             query?: never;
             header?: never;

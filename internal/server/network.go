@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -52,15 +53,47 @@ func (s *Server) TestAlert(ctx context.Context, r api.TestAlertRequestObject) (a
 	if i < 0 {
 		return nil, fail(http.StatusNotFound, "There is no alert named %q", r.Body.Name)
 	}
-	for _, p := range model.Validate(d) {
-		if len(p.Path) > 1 && p.Path[0] == "alerts" && p.Path[1] == r.Body.Name {
-			return nil, fail(http.StatusUnprocessableEntity, "%s", p.Message)
-		}
+	if err := faultless(d, "alerts", r.Body.Name); err != nil {
+		return nil, err
 	}
-	if err := alert.Send(ctx, l[i], api.AlertEvent{Time: time.Now(), Event: "test", Message: "This is a test message"}); err != nil {
+	if err := alert.Send(ctx, l[i], []api.AlertEvent{{Time: time.Now(), Event: "test", Message: "This is a test message"}}, model.Location(d)); err != nil {
 		return nil, fail(http.StatusBadGateway, "Not sent: %v", err)
 	}
 	return api.TestAlert204Response{}, nil
+}
+
+// faultless refuses an entry of a draft that could not be committed.
+func faultless(d model.Config, list, name string) error {
+	for _, p := range model.Validate(d) {
+		if len(p.Path) > 1 && p.Path[0] == list && p.Path[1] == name {
+			return fail(http.StatusUnprocessableEntity, "%s", p.Message)
+		}
+	}
+	return nil
+}
+
+// FindTelegramChats helps to find the number of a chat, which Telegram does not show.
+func (s *Server) FindTelegramChats(ctx context.Context, r api.FindTelegramChatsRequestObject) (api.FindTelegramChatsResponseObject, error) {
+	token := model.Str(r.Body.Token)
+	if name := model.Str(r.Body.Name); name != "" && (token == "" || token == model.SecretMask) {
+		token = ""
+		for _, a := range model.List(s.engine.DraftConfig().Alerts) {
+			if a.Name == name && a.Type == api.AlertTargetTypeTelegram {
+				token = model.Str(a.Token)
+			}
+		}
+	}
+	l, err := alert.Chats(ctx, token)
+	if err != nil {
+		return nil, fail(http.StatusBadGateway, "%v", err)
+	}
+	return api.FindTelegramChats200JSONResponse(l), nil
+}
+
+// DeviceName gives the name of the device with an address, or nothing.
+func (s *Server) DeviceName(ctx context.Context, address string) string {
+	name, _ := s.deviceNames(ctx, s.engine.Effective())(address)
+	return name
 }
 
 // readNetwork reads an address or a network.
@@ -106,7 +139,7 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 // GetTraffic measures the devices in the inside networks.
 func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
 	c := s.engine.Effective()
-	name := deviceNames(ctx, c)
+	name := s.deviceNames(ctx, c)
 	out := s.network.devices.Read(inside(c))
 	for n := range out {
 		d := &out[n]
@@ -123,8 +156,16 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 
 // deviceNames returns a function that finds the name and the hardware address
 // of the device with an address. What is not known is empty.
-func deviceNames(ctx context.Context, c model.Config) func(address string) (name, mac string) {
+func (s *Server) deviceNames(ctx context.Context, c model.Config) func(address string) (name, mac string) {
 	names := map[string]string{} // by hardware address and by address
+	for _, d := range s.Discovery.List() {
+		if n := cmp.Or(d.Hostname, d.Name); n != "" && d.Connected {
+			names[d.MAC] = n
+			for _, a := range d.Addresses {
+				names[a] = n
+			}
+		}
+	}
 	for _, d := range c.Dhcp {
 		for _, r := range model.List(d.Reservations) {
 			names[r.Address], names[strings.ToLower(r.Mac)] = r.Name, r.Name
@@ -168,6 +209,11 @@ func inside(c model.Config) []diag.Inside {
 	for _, r := range c.Routes {
 		if gw, err := netip.ParseAddr(r.Gateway); err == nil && strings.HasSuffix(r.Destination, "/0") {
 			outward[model.GatewayInterface(c, gw)] = true
+		}
+	}
+	if c.Sdwan != nil {
+		for _, l := range model.List(c.Sdwan.Lines) {
+			outward[l.Interface] = true
 		}
 	}
 	var out []diag.Inside
@@ -228,6 +274,10 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 		c = model.Effective(s.engine.DraftConfig())
 	}
 	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
+	if s.Quarantine != nil {
+		q.Blocked = s.Quarantine.IsBlocked(c, q.Source)
+		q.Isolated = s.Quarantine.Which(c, q.Hardware, q.Source, q.Destination)
+	}
 	res, err := diag.Policy(c, s.engine.Contents(c), diag.System{
 		Route:    func(a netip.Addr, vrf string) (diag.Hop, error) { return diag.Route(ctx, a, vrf) },
 		Up:       diag.Up,

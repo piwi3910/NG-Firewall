@@ -64,7 +64,7 @@ func TestLine(t *testing.T) {
 	r.add("name", "")
 	r.add("text", "a \"quote\" x=1\nand a line")
 	want := `<133>1 2023-11-14T22:13:20.123456Z fw ngfw - system - text="a \"quote\" x=1\nand a line"`
-	if got := line(r, "fw"); got != want {
+	if got := (style{origin: origin{host: "fw"}, format: api.LogServerFormatText}).entry(r); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
@@ -250,7 +250,7 @@ func conn(id uint32, sent, received uint64) entry {
 func TestTracker(t *testing.T) {
 	var got []Flow
 	tr := &tracker{conns: map[key]*known{}, emit: func(f Flow) { got = append(got, f) },
-		owner: func(Tuple) Owner { return Owner{"web", "lan0", "wan0", "youtube"} }}
+		owner: func(Tuple) Owner { return Owner{Policy: "web", In: "lan0", Out: "wan0", App: "youtube"} }}
 	at := func(s int64) time.Time { return time.Unix(1700000000+s, 0) }
 	round := func(s int64, es ...entry) {
 		tr.round++

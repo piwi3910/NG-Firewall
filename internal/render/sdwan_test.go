@@ -3,6 +3,7 @@ package render_test
 import (
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -43,6 +44,9 @@ route-policy through-hq from inside source partners site hq
 route-policy both from inside destination partners line fiber line cable prefer share strict
 `
 
+// queue is what not every kernel has.
+var queue = regexp.MustCompile(`queue flags bypass to (symhash mod [0-9]+ offset )?[0-9]+`)
+
 // loads checks that the kernel takes the rules, where that is possible.
 func loads(t *testing.T, scripts ...string) {
 	t.Helper()
@@ -51,7 +55,7 @@ func loads(t *testing.T, scripts ...string) {
 		return
 	}
 	cmd := exec.Command("unshare", "-n", "nft", "-f", "-")
-	cmd.Stdin = strings.NewReader(strings.Join(scripts, "\n"))
+	cmd.Stdin = strings.NewReader(queue.ReplaceAllString(strings.Join(scripts, "\n"), "accept"))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Errorf("nft: %v\n%.3000s", err, out)
 	}

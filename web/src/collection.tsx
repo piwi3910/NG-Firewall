@@ -34,6 +34,9 @@ export type CollectionProps = {
   /** The collection is a section of another page. */
   part?: boolean;
   children?: ReactNode;
+  /** Opens the dialog for a new entry with these values, once. */
+  prefill?: Item;
+  onPrefilled?: () => void;
   /** The page already has another main button. */
   minor?: boolean;
   /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
@@ -45,7 +48,7 @@ export type CollectionProps = {
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, adder, convert = asIs }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -69,6 +72,11 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     else setSearch(wanted.slice(name.length + 1));
     setQuery((q) => (q.delete("open"), q), { replace: true });
   }, [wanted, !list]);
+  useEffect(() => {
+    if (making || !prefill || !draft.data) return;
+    if (operate) setOpen({ item: { ...fresh(), ...prefill }, at: -1 });
+    onPrefilled?.();
+  }, [Boolean(prefill), !draft.data]);
   if (making && making.kind !== name) return children;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;

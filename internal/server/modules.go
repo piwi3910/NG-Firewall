@@ -23,7 +23,26 @@ func (s *Server) GetEvents(_ context.Context, r api.GetEventsRequestObject) (api
 	if r.Params.Limit != nil {
 		q.Limit = min(max(*r.Params.Limit, 1), 1000)
 	}
-	return api.GetEvents200JSONResponse(s.Traffic.Find(q)), nil
+	return api.GetEvents200JSONResponse(s.events(q.Kind).Find(q)), nil
+}
+
+func kindOf(k *api.EventKind) api.EventKind {
+	if k == nil {
+		return ""
+	}
+	return *k
+}
+
+// events chooses the log. The one with every connection is apart, so that it
+// does not push out what somebody wanted to have logged.
+func (s *Server) events(kind api.EventKind) *traffic.Log {
+	if kind != api.EventKindConnection {
+		return s.Traffic
+	}
+	if all := s.Traffic.All.Load(); all != nil {
+		return all
+	}
+	return &traffic.Log{}
 }
 
 func query(kind *api.EventKind, search *string, since, until *time.Time) traffic.Query {
@@ -41,7 +60,7 @@ func query(kind *api.EventKind, search *string, since, until *time.Time) traffic
 }
 
 func (s *Server) GetEventSummary(_ context.Context, r api.GetEventSummaryRequestObject) (api.GetEventSummaryResponseObject, error) {
-	return api.GetEventSummary200JSONResponse(s.Traffic.Summary(query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until), time.Now())), nil
+	return api.GetEventSummary200JSONResponse(s.events(kindOf(r.Params.Kind)).Summary(query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until), time.Now())), nil
 }
 
 func (s *Server) GetModules(context.Context, api.GetModulesRequestObject) (api.GetModulesResponseObject, error) {
