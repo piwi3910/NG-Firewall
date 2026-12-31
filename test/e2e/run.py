@@ -2641,6 +2641,10 @@ for l in sys.stdin: print(say(b"more"))
     commit(clean)
     classifier.terminate()
     assert visit("play.games.example.com")[1] == "ok"
+    # It ends within 20 seconds of the commit, and what was kept goes too.
+    wait(lambda: api("GET", "/events?kind=connection") == [], "the end of the list of connections", 40)
+    assert visit("play.games.example.com")[1] == "ok"
+    time.sleep(1)
     assert api("GET", "/events?kind=connection") == [], "connections are kept while reporting is off"
 
 
