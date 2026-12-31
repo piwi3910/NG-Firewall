@@ -107,11 +107,11 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
 }
 
 /** A few choices next to each other, of which one is on. */
-export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void }) {
+export function Choice<T extends string>({ label, value, options, disabled, onChange }: { label: string; disabled?: boolean; value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void }) {
   return (
     <div role="group" aria-label={label} className="az-seg max-w-full overflow-x-auto">
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} className={`az-seg__item ${o.value === value ? "az-seg__item--active" : ""}`} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" aria-pressed={o.value === value} disabled={disabled} className={`az-seg__item ${o.value === value ? "az-seg__item--active" : ""}`} onClick={() => onChange(o.value)}>
           {o.label}
           {o.count !== undefined && <span className="text-xs text-soft tabular-nums">{o.count}</span>}
         </button>

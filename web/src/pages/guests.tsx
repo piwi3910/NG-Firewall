@@ -1,21 +1,23 @@
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Printer, Trash2 } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { client, type Config, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
+import { client, type Config, take, useAction, useDraft, useRights } from "../api";
+import { Feature, turn } from "../feature";
 import { type Field, Input, type Item } from "../form";
 import type { components } from "../schema";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { certificates, devices, people } from "../objects";
 import { names } from "./collections";
 import { live as onFirewall } from "../scope";
+import { Section } from "./system";
 
 type Voucher = components["schemas"]["Voucher"];
 
 const has = (i: Item, method: string) => ((i.methods as string[]) ?? []).includes(method);
 
 const settings: Field[] = [
-  { key: "enabled", label: "Guests sign in before they get further", type: "check" },
   { key: "zones", label: "Zones with guests", type: "list", only: true, options: names("zones"), help: "Every device there sees the page first. Policies still decide where guests may go after that" },
   {
     key: "methods",
@@ -46,46 +48,6 @@ const settings: Field[] = [
   { key: "allow", label: "Reachable without signing in", type: "list", only: true, options: names("addresses"), help: "Address objects, such as your own website. A policy must allow it too" },
   { key: "devices", label: "Devices that never sign in", type: "list", only: true, options: devices, help: "Such as a printer or a television" },
 ];
-
-function Settings() {
-  const { data } = useDraft();
-  const edit = useEdit();
-  const { operate } = useRights();
-  const [item, setItem] = useState<Item | null>(null);
-  if (!data) return null;
-  const now = item ?? ((data.config.guestAccess ?? {}) as Item);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    const kept: Item = Object.fromEntries(Object.entries(now).filter(([, v]) => v !== "" && v !== undefined));
-    if (kept.terms) kept.terms = (kept.terms as string[]).map((t) => t.trim()).filter(Boolean);
-    void edit.mutateAsync((c) => void (c.guestAccess = kept)).then(() => setItem(null), () => {});
-  };
-  return (
-    <Panel title="Settings">
-      <form className="max-w-2xl space-y-5 p-5" onSubmit={save}>
-        {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        {settings
-          .filter((f) => f.show?.(now) ?? true)
-          .map((f) => (
-            <Input
-              key={f.key}
-              field={f}
-              item={now}
-              config={data.config}
-              onChange={(v) => setItem({ ...now, [f.key]: v })}
-              problems={data.problems.filter((p) => samePath(p.path, ["guestAccess", f.key])).map((p) => p.message)}
-            />
-          ))}
-        <div className="flex justify-end gap-2">
-          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-          <Button look="main" type="submit" disabled={!item || !operate || edit.isPending}>
-            Save to draft
-          </Button>
-        </div>
-      </form>
-    </Panel>
-  );
-}
 
 function Live() {
   const s = useQuery({ queryKey: ["guests"], queryFn: () => take(client.GET("/status/guests")), refetchInterval: 5000, enabled: onFirewall });
@@ -270,13 +232,30 @@ function Vouchers() {
 
 export function Guests() {
   const { operate } = useRights();
+  const draft = useDraft();
+  if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
+  const { config } = draft.data;
   return (
     <>
-      <PageHead title="Guest Wi-Fi" about="Guests see a page of this firewall first. They accept your terms, enter a voucher or sign in, and only then get further." />
+      <PageHead title="Guest Wi-Fi" about="A captive portal: guests see a page of this firewall first. They accept your terms, enter a voucher or sign in, and only then get further." />
       <div className="space-y-5">
+        <Feature
+          title="Sign-in page for guests"
+          part="guestAccess"
+          value={config.guestAccess?.enabled ? "on" : "off"}
+          modes={[
+            { value: "off", label: "Off", about: "Devices get on the network without a page." },
+            { value: "on", label: "On", about: "Every device in the zones you choose sees the page first." },
+          ]}
+          onChange={(c, v) => turn(c, "guestAccess", v === "on")}
+        >
+          <p className="text-sm text-soft">
+            Then choose the zones and how guests get in. A <Link to="/policies">policy</Link> from that zone must also allow the internet.
+          </p>
+        </Feature>
         {onFirewall && <Live />}
         {onFirewall && operate && <Vouchers />}
-        <Settings />
+        <Section config={config} part={{ key: "guestAccess", title: "Settings", fields: settings }} />
       </div>
     </>
   );

@@ -1,12 +1,12 @@
 # Threat blocking
 
 Drops traffic from and to addresses on lists of attackers and criminals, before
-any policy looks at it. It is off until you choose lists:
+any policy looks at it. It is off until you turn it on:
 
 === "Web interface"
 
-    1. **Firewall › Threat blocking**: tick the lists to block under **Ready-made lists**. Each becomes an address object.
-    2. Under **Settings**, turn on **Block dangerous addresses** and choose the zone where the internet comes in. **Save to draft**.
+    1. **Firewall › Threat blocking**: choose **On**. This picks the recommended lists and the zones where the firewall hides inside addresses.
+    2. Change the lists under **Ready-made lists**, and the zones where the internet comes in under **Settings**. Each list becomes an address object.
 
     ![The page Threat blocking](images/gui/threat-blocking/threats.png)
 

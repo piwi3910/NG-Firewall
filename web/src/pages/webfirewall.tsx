@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { client, type Config, type Event, take, useDraft, useEdit, useRights } from "../api";
 import { Editor, type Field, type Item } from "../form";
-import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
 import { live as onFirewall } from "../scope";
 
@@ -60,22 +60,59 @@ export function WebFirewall() {
   const [open, setOpen] = useState<{ event: Event; item: Item } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
-  const chosen = (config.publishedServices ?? []).filter((s) => s.protection?.mode && !s.disabled);
+  const services = (config.publishedServices ?? []).filter((s) => s.mode === "https" || s.mode === "http");
   const names = (service?: string) => (protectionOf(config, service)?.exceptions ?? []).map((x) => x.name);
   return (
     <>
-      <PageHead title="Web firewall" about="Looks for attacks in requests to your published services, such as SQL injection. Each service chooses if they are stopped or only written down." />
+      <PageHead title="Web firewall" about="A WAF, a web application firewall: looks for attacks in requests to your published services, such as SQL injection." />
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
         {events.error && <Notice tone="bad">{events.error.message}</Notice>}
-        {onFirewall && chosen.length === 0 && (
-          <Notice tone="warn">
-            No service is protected yet. Edit one on the page <Link to="/published">Published services</Link> and choose to look for attacks.
-          </Notice>
-        )}
+        {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       </div>
+      <Panel title="Look for attacks" className="mb-6">
+        <p className="border-b border-line px-5 py-3 text-sm text-soft">
+          Start with Detect only: it writes attacks to the log and stops nothing. If no normal requests show up below after some days, change to Detect and block. It works after the commit and needs no module.
+        </p>
+        {services.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-soft">
+            It protects <Link to="/published">published services</Link> of the types HTTPS and HTTP. Add one first.
+          </p>
+        ) : (
+          <Table head={["Service", "Names", ""]} empty="">
+            {services.map((s) => (
+              <tr key={s.name} className={s.disabled ? "opacity-55" : ""}>
+                <Cell className="font-medium">{s.name}</Cell>
+                <Cell>{s.hostNames?.join(", ") || "any"}</Cell>
+                <Cell className="w-0">
+                  <Choice
+                    label={`Look for attacks in ${s.name}`}
+                    value={s.protection?.mode ?? "off"}
+                    options={[
+                      { value: "off", label: "Off" },
+                      { value: "detect", label: "Detect only" },
+                      { value: "block", label: "Detect and block" },
+                    ]}
+                    disabled={!operate || edit.isPending}
+                    onChange={(v) =>
+                      edit.mutate((c) => {
+                        const found = c.publishedServices?.find((x) => x.name === s.name);
+                        if (!found) return;
+                        const { mode: _, ...rest } = found.protection ?? {};
+                        if (v !== "off") found.protection = { ...rest, mode: v };
+                        else if (Object.keys(rest).length) found.protection = rest;
+                        else delete found.protection;
+                      })
+                    }
+                  />
+                </Cell>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Panel>
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        {onFirewall && <Panel title="Protected services">
+        {onFirewall && <Panel title="Protected now">
           <Table head={["Service", "Attacks are", "Inspected", "Suspicious", "Stopped"]} empty={live.isPending ? "Loading…" : "Not running."}>
             {(live.data?.services ?? []).map((s) => (
               <tr key={s.name}>

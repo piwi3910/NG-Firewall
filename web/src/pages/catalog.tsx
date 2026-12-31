@@ -7,7 +7,7 @@ import { making } from "../making";
 import type { components } from "../schema";
 import { bytes, Button, Cell, Check, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { names } from "./collections";
-import { State } from "./modules";
+import { State } from "../feature";
 
 type App = components["schemas"]["ContainerApp"];
 type Installed = components["schemas"]["InstalledApp"];

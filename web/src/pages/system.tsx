@@ -5,7 +5,14 @@ import { scope } from "../scope";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates, fixedObjects } from "../objects";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64" | "bastion" | "radius" | "guestAccess"; title: string; about?: string; fields: Field[] };
+
+// The one of this browser comes first.
+const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const zones = [
+  ...(here === "UTC" ? [] : [{ value: here, label: here.replaceAll("_", " "), group: "Of this browser" }]),
+  ...Intl.supportedValuesOf("timeZone").filter((z) => z !== here).map((z) => ({ value: z, label: z.replaceAll("_", " "), group: z.split("/")[0] })),
+];
 
 const keyboards: Record<NonNullable<Config["system"]["keyboard"]>, string> = {
   us: "English (US)",
@@ -67,9 +74,10 @@ const sections: Part[] = [
       {
         key: "timezone",
         label: "Time zone",
-        placeholder: "UTC",
-        options: () => Intl.supportedValuesOf("timeZone").map((value) => ({ value })),
-        help: `Schedules follow it. This browser uses ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+        type: "choice",
+        none: "UTC",
+        options: () => zones,
+        help: "Schedules and the times in the log follow it",
       },
       {
         key: "keyboard",
@@ -141,10 +149,11 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   return (
     <Panel title={part.title}>
       <form
-        className="space-y-5 p-5"
+        className="@container space-y-5 p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
+          for (const f of shown) if (f.type === "paragraphs" && kept[f.key]) kept[f.key] = (kept[f.key] as string[]).map((t) => t.trim()).filter(Boolean);
           const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0) || (part.key === "ups" && !kept.connection) || (part.key === "nat64" && !kept.enabled && !kept.zone);
           // Other settings of this part may have changed in the meantime.
           const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key.split(".")[0] === k)));
@@ -154,16 +163,19 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
       >
         {part.about && <p className="text-sm text-soft">{part.about}</p>}
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        {shown.map((f) => (
-          <Input
-            key={f.key}
-            field={f}
-            item={now}
-            config={config}
-            onChange={(v) => setItem({ ...now, [f.key]: v })}
-            problems={data?.problems.filter((p) => samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
-          />
-        ))}
+        <div className="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
+          {shown.map((f) => (
+            <div key={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+              <Input
+                field={f}
+                item={now}
+                config={config}
+                onChange={(v) => setItem({ ...now, [f.key]: v })}
+                problems={data?.problems.filter((p) => samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
+              />
+            </div>
+          ))}
+        </div>
         <div className="flex justify-end gap-2">
           {item && <Button onClick={() => setItem(null)}>Undo</Button>}
           <Button look={look} type="submit" disabled={!item || !operate || edit.isPending}>
