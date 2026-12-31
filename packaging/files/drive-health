@@ -1,0 +1,22 @@
+#!/bin/sh
+# Asks each drive about its health, for the page Hardware. A disk that sleeps is
+# not woken up, and keeps its last answer.
+cd /run/ngfw-drive-health || exit 1
+for dir in /sys/block/*; do
+	d=${dir##*/}
+	case $d in
+	sd* | nvme*) ;;
+	*) continue ;;
+	esac
+	# The exit code tells about the drive, not whether there is an answer.
+	timeout 30 smartctl --json=c -n standby -iHA "/dev/$d" >"$d.new" 2>/dev/null
+	if grep -Eq '"(smart_status|nvme_smart_health_information_log|ata_smart_attributes)"' "$d.new"; then
+		mv "$d.new" "$d.json"
+	else
+		rm -f "$d.new"
+	fi
+done
+for f in *.json; do
+	[ -e "/sys/block/${f%.json}" ] || rm -f "$f"
+done
+exit 0

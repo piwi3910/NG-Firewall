@@ -364,11 +364,15 @@ def t_traffic_tags():
         c["policies"].insert(0, {"name": "calls-only", "from": "inside", "to": "second", "tags": ["bulk"], "action": "reject"})
         c["policies"][:0] = [{"name": "calls", "from": "inside", "tags": ["voice"], "action": "continue", "wayOut": {"gateway": "198.18.0.1"}},
                              {"name": "bulk", "to": "outside", "tags": ["bulk"], "action": "continue", "sender": {"use": "address", "address": "203.0.113.77"}}]
-    sh("ip addr add 203.0.113.77/32 dev wan0", "fw")
+        # In the configuration, because networkd takes away what somebody else added.
+        next(i for i in c["interfaces"] if i["name"] == "wan0")["addresses"].append("203.0.113.77/32")
     apply(f)
     line = lambda more="", to="198.51.100.7": sh(f"nc {more} -w 2 {to} 80", "lan", check=False).stdout.replace("::ffff:", "").strip()
     try:
-        wait(lambda: line() == "203.0.113.77", "the address of the tag that the policy sets", 20)
+        try:
+            wait(lambda: line() == "203.0.113.77", "the address of the tag that the policy sets", 20)
+        except RuntimeError:
+            raise RuntimeError(f"the policy sets no tag: {line()!r} from line 1, " + sh("nft list ruleset | grep -E 'bulk|calls|snat|mark set|masquerade'; ip -br addr; ip rule", "fw", check=False).stdout)
         dump = spawn(["timeout", "8", "tcpdump", "-vlnni", "eth0", "tcp dst port 80"], "line2", "priority")
         time.sleep(1)
         wait(lambda: line("-T 0xb8") == "198.18.0.2", "the way out of the tag that the rule sets", 20)
@@ -384,9 +388,8 @@ def t_traffic_tags():
         r = api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "10.77.0.10", "protocol": "tcp", "port": 80, "interface": "red0"})
         assert (r["action"], r["to"]) == ("allow", "redb"), r
     finally:
-        sh("ip addr del 203.0.113.77/32 dev wan0", "fw")
-    def back(c): c.clear(); c.update(before)
-    apply(back)
+        def back(c): c.clear(); c.update(before)
+        apply(back)
 
 
 def t_tunnels():

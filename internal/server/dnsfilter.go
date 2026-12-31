@@ -69,6 +69,17 @@ func (s *Server) filterScreens(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) GetDnsFinds(context.Context, api.GetDnsFindsRequestObject) (api.GetDnsFindsResponseObject, error) {
+	return api.GetDnsFinds200JSONResponse(s.DnsFilter.Finds()), nil
+}
+
+func (s *Server) DeleteDnsFind(ctx context.Context, r api.DeleteDnsFindRequestObject) (api.DeleteDnsFindResponseObject, error) {
+	if !s.DnsFilter.Forget(ctx, r.Params.Device, model.Str(r.Params.Domain)) {
+		return nil, fail(http.StatusNotFound, "Nothing suspicious is known about this device and domain")
+	}
+	return api.DeleteDnsFind204Response{}, nil
+}
+
 func (s *Server) GetDnsFilterStatus(context.Context, api.GetDnsFilterStatusRequestObject) (api.GetDnsFilterStatusResponseObject, error) {
 	return api.GetDnsFilterStatus200JSONResponse(s.DnsFilter.Status()), nil
 }

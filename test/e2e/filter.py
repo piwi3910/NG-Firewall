@@ -3,12 +3,12 @@
 that blocks the names of block lists. Usage: filter.py DIRECTORY-OF-THE-FILTER
 
 The installation test uses the real one."""
-import base64, hashlib, http.server, ipaddress, json, os, socket, struct, sys, threading, time, urllib.request
+import base64, hashlib, http.server, ipaddress, json, os, socket, struct, sys, threading, time, urllib.parse, urllib.request
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 root = sys.argv[1]
 config = {"resolver": {}, "allowlist": [], "upstreams": [], "filter_lists": [], "filter_categories": [], "policy_groups": [], "rewrites": []}
-names, revision, engines = {}, 1, []
+names, revision, engines, log = {}, 1, [], []
 lock = threading.Lock()
 
 
@@ -64,6 +64,9 @@ class Api(http.server.BaseHTTPRequestHandler):
                 config = {**config, **body["config"]}
                 fetch()
                 return self.answer(200, {"digest": digest(), "version": 1, "applied": True, "changes": []})
+            if self.command == "GET" and path.startswith("/query-log?"):
+                since = urllib.parse.parse_qs(path.partition("?")[2])["from"][0][:19]
+                return self.answer(200, {"records": [r for r in reversed(log[-1000:]) if r["time"][:19] >= since], "next_cursor": None})
             if (self.command, path) == ("GET", "/engines"):
                 return self.answer(200, engines)
             if (self.command, path) == ("POST", "/join-tokens"):
@@ -85,20 +88,28 @@ def ask(q, who, reply):
         return reply(q[:2] + bytes([q[2] | 0x80, 4]) + bytes(8))  # not a question
     name, i = [], 12
     while q[i]:
-        name.append(q[i + 1:i + 1 + q[i]].decode().lower())
+        name.append(q[i + 1:i + 1 + q[i]].decode("latin-1").lower())
         i += q[i] + 1
     parents = {".".join(name[n:]) for n in range(len(name))}
     print(who, ".".join(name), flush=True)
+    kind = struct.unpack(">H", q[i + 1:i + 3])[0]
+    def note(filtered, code):
+        t = time.time()
+        log.append({"time": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int(t % 1 * 1e6):06}Z", "client": who, "name": ".".join(name),
+                    "qtype": {1: "A", 28: "AAAA", 10: "NULL", 16: "TXT"}.get(kind, str(kind)), "rcode": {0: "NOERROR", 3: "NXDOMAIN"}.get(code, "SERVFAIL"), "filter": filtered})
     group = [g["filter_lists"] for g in config["policy_groups"] if any(ipaddress.ip_address(who) in ipaddress.ip_network(n) for n in g["cidrs"])]
     lists = [names.get(l["url"], set()) for l in config["filter_lists"] if l["enabled"] and (not group or l["name"] in group[0])]
     if any(parents & l for l in lists) and not parents & set(config["allowlist"]):
+        note("blocked", 0)
         return reply(q[:2] + b"\x81\x80" + q[4:6] + struct.pack(">3H", 1, 0, 0) + q[12:i + 5] + b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 60, 4) + bytes(4))
     if config["upstreams"]:
         host, port = config["upstreams"][0]["address"].split(":")
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.settimeout(2)
         s.sendto(q, (host, int(port)))
-        reply(s.recv(4096))
+        got = s.recv(4096)
+        note("allowed", got[3] & 15)
+        reply(got)
 
 
 threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 5302), Api).serve_forever, daemon=True).start()

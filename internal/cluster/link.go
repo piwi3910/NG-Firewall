@@ -22,6 +22,7 @@ import (
 	"golang.org/x/net/http2"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -61,6 +62,8 @@ type hello struct {
 	Guests string `json:"guests,omitempty"`
 	// Quarantine is the same for the devices in quarantine.
 	Quarantine string `json:"quarantine,omitempty"`
+	// Behaviour is the same for what devices usually do.
+	Behaviour string `json:"behaviour,omitempty"`
 	// Down has the results of the monitors that run on this member.
 	Down map[string]bool `json:"down,omitempty"`
 }
@@ -159,6 +162,12 @@ func (m *Manager) handler() http.Handler {
 		}
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /behaviour", func(_ context.Context, in behaviour.State) (struct{}, error) {
+		if m.Behaviour != nil {
+			m.Behaviour.Import(in)
+		}
+		return struct{}{}, nil
+	})
 	handle(mux, "GET /leases", func(context.Context, struct{}) ([]byte, error) {
 		b, err := os.ReadFile(m.leases)
 		if errors.Is(err, os.ErrNotExist) {
@@ -240,6 +249,9 @@ func (m *Manager) hello(s stamp) hello {
 	}
 	if m.Quarantine != nil {
 		h.Quarantine = m.Quarantine.Digest()
+	}
+	if m.Behaviour != nil {
+		h.Behaviour = m.Behaviour.Digest()
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -457,6 +469,13 @@ func (m *Manager) talk(ctx context.Context) {
 	if m.Quarantine != nil && h.Quarantine != "" && h.Quarantine != m.Quarantine.Digest() {
 		if err := m.ask(ctx, other, "PUT", "/quarantine", m.Quarantine.Export(), nil); err != nil {
 			slog.Warn("the other member did not take the devices in quarantine", "error", err)
+		}
+	}
+	if m.Behaviour != nil && h.Behaviour != "" {
+		if mine := m.Behaviour.Digest(); mine != "" && h.Behaviour != mine {
+			if err := m.ask(ctx, other, "PUT", "/behaviour", m.Behaviour.Export(), nil); err != nil {
+				slog.Warn("the other member did not take what devices usually do", "error", err)
+			}
 		}
 	}
 	if len(m.engine.View().Dhcp) > 0 {
