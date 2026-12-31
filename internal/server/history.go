@@ -147,6 +147,7 @@ func (s *Server) measure(now time.Time, g *gauge) map[string]float64 {
 	if v, ok := warmth("/sys/class/hwmon"); ok {
 		out[pastTemperature] = v
 	}
+	maps.Copy(out, s.Hardware.Values())
 	return out
 }
 

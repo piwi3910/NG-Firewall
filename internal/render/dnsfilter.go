@@ -20,6 +20,9 @@ const (
 	// DnsFilterDir has the state of the filter. It can be deleted: everything
 	// in it is made from the configuration again.
 	DnsFilterDir = "/var/lib/ngfw-dns"
+	// DnsStoppedName is a file there with domains that dnsmasq asks nobody
+	// about, because a device used them in a suspicious way.
+	DnsStoppedName = "stopped.conf"
 	// PostgresBin has the programs of the database, in the image of the filter.
 	PostgresBin = "/usr/lib/postgresql/17/bin"
 	// DnsEngineFile is the configuration of the engine.

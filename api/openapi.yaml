@@ -1347,6 +1347,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Measurements' }
         default: { $ref: '#/components/responses/Error' }
+  /status/hardware:
+    get:
+      operationId: getHardware
+      tags: [status]
+      summary: The machine itself, with processor, memory, sensors, drives and network cards
+      description: |
+        Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
+        asks and 10 seconds otherwise. What the machine cannot measure is left out.
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hardware' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/hardware/history:
+    get:
+      operationId: getHardwareHistory
+      tags: [status]
+      summary: Measurements of the hardware over time, for graphs
+      description: In the same steps as the measurements of the overview.
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: Measurements, the oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HardwareHistory' }
+        default: { $ref: '#/components/responses/Error' }
   /status/usage:
     get:
       operationId: getUsage
@@ -1553,6 +1583,48 @@ paths:
         - { name: name, in: path, required: true, schema: { type: string } }
       responses:
         '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
+  /status/internet-lines:
+    get:
+      operationId: getInternetLines
+      tags: [status]
+      summary: Speed, delay and outages of the internet lines
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinesStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/speed-test:
+    get:
+      operationId: getSpeedTest
+      tags: [status]
+      summary: Whether a speed test runs now, and how far it is
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpeedTestProgress' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/speed-test:
+    post:
+      operationId: startSpeedTest
+      tags: [status]
+      summary: Test the speed of an internet line
+      description: It fills the line for about 20 seconds. The result appears in the list of tests.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interface]
+              properties:
+                interface: { type: string }
+      responses:
+        '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
   /status/address-plan:
     get:
@@ -2016,6 +2088,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/dns-finds:
+    get:
+      operationId: getDnsFinds
+      tags: [status]
+      summary: Devices that asked for names in a suspicious way in the last month
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DnsFind' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDnsFind
+      tags: [status]
+      summary: Forget something suspicious
+      description: A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+      parameters:
+        - { name: device, in: query, required: true, schema: { type: string }, description: Address of the device }
+        - { name: domain, in: query, schema: { type: string }, description: 'The domain, if it is about one' }
+      responses:
+        '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
   /status/guests:
     get:
       operationId: getGuests
@@ -2123,6 +2220,39 @@ paths:
         - { name: device, in: path, required: true, description: 'The id in the list, or an address of the device', schema: { type: string } }
       responses:
         '204': { description: Released }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour:
+    get:
+      operationId: getBehaviour
+      tags: [status]
+      summary: Devices that behave in another way than usual, and what is usual
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BehaviourStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour/findings/{id}:
+    delete:
+      operationId: acceptBehaviour
+      tags: [status]
+      summary: Say that something unusual is normal for this device
+      description: From now on it counts as usual. A device that is in quarantine only for this is released.
+      parameters:
+        - { name: id, in: path, required: true, description: The id in the list, schema: { type: string } }
+      responses:
+        '204': { description: Remembered }
+        default: { $ref: '#/components/responses/Error' }
+  /status/behaviour/devices/{device}:
+    delete:
+      operationId: relearnBehaviour
+      tags: [status]
+      summary: Forget what is usual for a device and learn it anew
+      parameters:
+        - { name: device, in: path, required: true, description: The device in the list, schema: { type: string } }
+      responses:
+        '204': { description: Forgotten }
         default: { $ref: '#/components/responses/Error' }
   /status/blocked:
     get:
@@ -3350,6 +3480,245 @@ components:
         allowed: { $ref: '#/components/schemas/Values' }
         blocked: { $ref: '#/components/schemas/Values', description: 'Dropped, refused or stopped' }
         alerts: { $ref: '#/components/schemas/Values', description: 'Attack alerts, also of attacks that were stopped' }
+    Hardware:
+      type: object
+      required: [time, problems, machine, processor, memory, temperatures, fans, readings, fileSystems, drives, ports, processes]
+      properties:
+        time: { type: string, format: date-time, description: When this was measured }
+        problems:
+          type: array
+          description: What needs attention, the worst first
+          items: { $ref: '#/components/schemas/HardwareProblem' }
+        machine: { $ref: '#/components/schemas/HardwareMachine' }
+        processor: { $ref: '#/components/schemas/HardwareProcessor' }
+        memory: { $ref: '#/components/schemas/HardwareMemory' }
+        temperatures:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareTemperature' }
+        fans:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareFan' }
+        readings:
+          type: array
+          description: Voltages and power
+          items: { $ref: '#/components/schemas/HardwareReading' }
+        fileSystems:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareFileSystem' }
+        drives:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareDrive' }
+        ports:
+          type: array
+          description: Ports of network cards
+          items: { $ref: '#/components/schemas/HardwarePort' }
+        processes:
+          type: array
+          description: Programs that use the most, those with the same name together
+          items: { $ref: '#/components/schemas/HardwareProcess' }
+    HardwareProblem:
+      type: object
+      required: [part, name, text, severe]
+      properties:
+        part: { type: string, enum: [processor, memory, temperature, fan, drive, port] }
+        name: { type: string, description: 'Which one, such as nvme0n1' }
+        text: { type: string, description: What is wrong and what to do }
+        severe: { type: boolean, description: It can stop the firewall or lose data }
+    HardwareMachine:
+      type: object
+      required: [kernel, virtual]
+      properties:
+        vendor: { type: string }
+        product: { type: string }
+        serial: { type: string }
+        board: { type: string, description: Mainboard }
+        firmware: { type: string, description: Version of the BIOS or UEFI }
+        firmwareDate: { type: string }
+        kernel: { type: string, description: Version of Linux }
+        secureBoot: { type: boolean, description: Left out on machines without UEFI }
+        virtual: { type: boolean, description: This is a virtual machine }
+    HardwareProcessor:
+      type: object
+      required: [threads, load, dropped]
+      properties:
+        model: { type: string }
+        sockets: { type: integer }
+        cores: { type: integer }
+        load:
+          type: array
+          description: Average number of programs that want to run, over 1, 5 and 15 minutes
+          items: { type: number, format: double }
+        percent: { type: number, format: double, description: How busy all threads together are }
+        programs: { type: number, format: double, description: Percent for programs }
+        system: { type: number, format: double, description: Percent for Linux without network }
+        network: { type: number, format: double, description: 'Percent for handling packets, and other interrupts' }
+        waiting: { type: number, format: double, description: 'Percent that waited for a drive. This time is free for others' }
+        megahertz: { type: integer, description: Average clock of all threads }
+        maxMegahertz: { type: integer }
+        throttled: { type: integer, format: int64, description: How often the processor slowed down because of heat since the start }
+        dropped: { type: integer, format: int64, description: Packets that were lost since the start because the processor was too busy }
+        threads:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareThread' }
+    HardwareThread:
+      type: object
+      required: [number]
+      properties:
+        number: { type: integer }
+        percent: { type: number, format: double }
+        network: { type: number, format: double, description: 'Part of percent that handles packets, and other interrupts' }
+        megahertz: { type: integer }
+    HardwareMemory:
+      type: object
+      required: [total, used, cache, free, swapTotal, swapUsed, modules]
+      description: In bytes
+      properties:
+        total: { type: integer, format: int64 }
+        used: { type: integer, format: int64, description: What programs and Linux need }
+        cache: { type: integer, format: int64, description: Copies of files. Programs get this memory when they need it }
+        free: { type: integer, format: int64 }
+        swapTotal: { type: integer, format: int64 }
+        swapUsed: { type: integer, format: int64 }
+        corrected: { type: integer, format: int64, description: Errors that ECC memory corrected since the start. Left out without ECC }
+        uncorrected: { type: integer, format: int64, description: Errors that ECC memory found but could not correct }
+        modules:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareMemoryModule' }
+    HardwareMemoryModule:
+      type: object
+      required: [slot, size]
+      properties:
+        slot: { type: string }
+        size: { type: integer, format: int64, description: Bytes }
+        type: { type: string, description: Such as DDR5 }
+        megatransfers: { type: integer, description: Speed in millions of transfers per second }
+        vendor: { type: string }
+        part: { type: string, description: Part number }
+    HardwareTemperature:
+      type: object
+      required: [name, of, celsius, hot]
+      properties:
+        name: { type: string }
+        of: { type: string, enum: [processor, memory, drive, port, board], description: Part of the machine }
+        celsius: { type: number, format: double }
+        limit: { type: number, format: double, description: From here on it is too hot }
+        hot: { type: boolean }
+    HardwareFan:
+      type: object
+      required: [name, rpm, stopped]
+      properties:
+        name: { type: string }
+        rpm: { type: integer, description: Turns per minute }
+        stopped: { type: boolean, description: It turned before and does not now }
+    HardwareReading:
+      type: object
+      required: [name, unit, value]
+      properties:
+        name: { type: string }
+        unit: { type: string, enum: [volt, watt] }
+        value: { type: number, format: double }
+    HardwareFileSystem:
+      type: object
+      required: [path, device, type, size, used]
+      properties:
+        path: { type: string }
+        device: { type: string }
+        type: { type: string, description: Such as ext4 }
+        size: { type: integer, format: int64, description: Bytes that can be used }
+        used: { type: integer, format: int64, description: Bytes }
+    HardwareDrive:
+      type: object
+      required: [name, kind, size, health, reasons]
+      properties:
+        name: { type: string, description: Such as nvme0n1 }
+        kind: { type: string, enum: [nvme, ssd, hdd, flash], description: Flash is an SD card or eMMC }
+        model: { type: string }
+        serial: { type: string }
+        firmware: { type: string }
+        size: { type: integer, format: int64, description: Bytes }
+        readBytesPerSecond: { type: number, format: double }
+        writeBytesPerSecond: { type: number, format: double }
+        busyPercent: { type: number, format: double, description: Part of the time in which it had work }
+        health: { type: string, enum: [good, warning, failing, unknown], description: What the drive reports about itself. Unknown when it reports nothing }
+        reasons: { type: array, items: { type: string }, description: Why the health is not good }
+        celsius: { type: number, format: double }
+        wearPercent: { type: integer, description: How much of its planned life is used. It can be more than 100 }
+        sparePercent: { type: integer, description: Spare space that is left }
+        hours: { type: integer, format: int64, description: How long it was on }
+        starts: { type: integer, format: int64, description: How often it was switched on }
+        writtenBytes: { type: integer, format: int64, description: Written in its whole life }
+        errors: { type: integer, format: int64, description: Places that could not be read or were replaced }
+        checked: { type: string, format: date-time, description: When the drive was asked }
+    HardwarePort:
+      type: object
+      required: [name, up, queues, received, sent, damaged, missed, dropped, linkLosses]
+      properties:
+        name: { type: string }
+        mac: { type: string }
+        up: { type: boolean }
+        megabits: { type: integer, description: Speed of the link in Mbit/s }
+        halfDuplex: { type: boolean, description: 'It cannot send and receive at the same time, which is nearly always a fault' }
+        vendor: { type: string }
+        model: { type: string }
+        driver: { type: string }
+        firmware: { type: string }
+        slot: { type: string, description: 'Connection to the mainboard now, such as 8.0 GT/s x4' }
+        slotMax: { type: string, description: The fastest one that the card can have }
+        queues: { type: integer, description: Receive queues. Several spread the packets over the processor }
+        receiveBitsPerSecond: { type: number, format: double }
+        sendBitsPerSecond: { type: number, format: double }
+        receivePacketsPerSecond: { type: number, format: double }
+        sendPacketsPerSecond: { type: number, format: double }
+        received: { type: integer, format: int64, description: Packets since the start }
+        sent: { type: integer, format: int64, description: Packets since the start }
+        damaged: { type: integer, format: int64, description: 'Packets with errors since the start, received or sent' }
+        missed: { type: integer, format: int64, description: Packets that the card lost because the firewall did not take them in time }
+        dropped: { type: integer, format: int64, description: 'Packets that Linux did not want, such as unknown protocols, or had no room for' }
+        linkLosses: { type: integer, format: int64, description: How often the link went down since the start }
+        module: { $ref: '#/components/schemas/HardwarePortModule' }
+    HardwarePortModule:
+      type: object
+      description: SFP or QSFP module in the port
+      properties:
+        vendor: { type: string }
+        part: { type: string }
+        serial: { type: string }
+        celsius: { type: number, format: double }
+        volts: { type: number, format: double }
+        receiveDbm: { type: number, format: double, description: Light that arrives. The weakest one if there are several }
+        sendDbm: { type: number, format: double, description: Light that is sent }
+        receiveLowDbm: { type: number, format: double, description: Below this the module warns }
+    HardwareProcess:
+      type: object
+      required: [name, count, memory]
+      properties:
+        name: { type: string }
+        count: { type: integer }
+        percent: { type: number, format: double, description: Part of all processor threads }
+        memory: { type: integer, format: int64, description: 'Bytes. Memory that programs share counts for each' }
+    HardwareHistory:
+      type: object
+      required: [from, stepSeconds, series]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer, description: Time from one value to the next }
+        series:
+          type: array
+          items: { $ref: '#/components/schemas/HardwareSeries' }
+    HardwareSeries:
+      type: object
+      required: [kind, name, values]
+      properties:
+        kind:
+          type: string
+          enum: [processor, memory, temperature, fan, power, file-system, read, write, packets, lost]
+          description: |
+            Processor is percent, with the names all, network and waiting. Memory and file-system are percent
+            in use, temperature is degrees Celsius, fan is turns per minute, power is watts, read and write are
+            bytes per second of a drive, packets is packets per second of a port in both directions, and lost is
+            damaged and missed packets per second
+        name: { type: string }
+        values: { $ref: '#/components/schemas/Values' }
     Usage:
       type: object
       required: [devices, apps, destinations]
@@ -3636,6 +4005,25 @@ components:
         signatures: { type: integer }
         updated: { type: string, format: date-time }
         error: { type: string, description: Why the last download failed. The previous signatures stay in use }
+    DnsFind:
+      type: object
+      required: [kind, device, first, last, names, samples]
+      properties:
+        kind:
+          type: string
+          enum: [tunnel, random-names]
+          description: |
+            tunnel is a device that asks for many different names below one domain, as programs do that hide data in
+            DNS. random-names is one that asks for many random domains that do not exist, as malware does
+        device: { type: string, description: Address of the device }
+        domain: { type: string, description: The domain of a tunnel }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        names: { type: integer, description: Most different names within ten minutes }
+        samples:
+          type: array
+          items: { type: string }
+        stoppedUntil: { type: string, format: date-time, description: Nobody gets an answer about the domain until then }
     DnsFilterStatus:
       type: object
       required: [enabled, filtering, screens]
@@ -4097,6 +4485,13 @@ components:
           x-cli-key: name
           description: Places outside the firewall that get a copy of the configuration after each change
           items: { $ref: '#/components/schemas/BackupPlace' }
+        internetLines:
+          type: array
+          x-cli-name: internet-line
+          x-cli-key: interface
+          x-ref: [interfaces]
+          description: Internet connections whose speed, delay and outages are measured and remembered
+          items: { $ref: '#/components/schemas/InternetLine' }
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         decryption: { $ref: '#/components/schemas/Decryption' }
@@ -4104,6 +4499,7 @@ components:
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
         quarantine: { $ref: '#/components/schemas/Quarantine' }
         decoy: { $ref: '#/components/schemas/Decoy' }
+        behaviour: { $ref: '#/components/schemas/Behaviour' }
         blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array
@@ -6405,16 +6801,17 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, time, mobile, threat, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
         configuration, sign-in is repeated failed sign-ins, storage is a disk that
-        fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+        fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
+        that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
         power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
         threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
         prevention found in what a device inside sends or could not stop from outside, or a connection
-        to a decoy, quarantine is a device that is cut off or released,
+        to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
         update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
         module is an optional feature that stops working, container is one of your containers that does,
         certificate is one that was received or could not be, signatures is a failed download for
@@ -6423,7 +6820,7 @@ components:
         central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
         a server behind the SSH bastion with another key, backup is a copy of the configuration that
         could not be stored elsewhere, device is one that was never seen before, if device
-        detection reports them
+        detection reports them, line is an internet line that does not work or is slower than promised
     AlertTarget:
       type: object
       required: [name, type]
@@ -6576,6 +6973,83 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BackupPlaceStatus' }
         publicKey: { type: string, description: Key with which the firewall signs in to sftp servers without a password }
+    InternetLine:
+      type: object
+      required: [interface]
+      properties:
+        interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
+        downloadMbit: { type: integer, x-cli-name: download, minimum: 1, maximum: 400000, description: Speed for receiving that the provider promises in Mbit/s }
+        uploadMbit: { type: integer, x-cli-name: upload, minimum: 1, maximum: 400000, description: Speed for sending that the provider promises in Mbit/s }
+        alertBelowPercent: { type: integer, x-cli-name: alert-below, minimum: 1, maximum: 100, description: Tell when two tests in a row are slower than this part of the promised speed. Empty means 70 }
+        test:
+          type: string
+          enum: [never, daily, six-hourly, hourly]
+          default: daily
+          description: How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
+        time: { type: string, description: 'Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls' }
+        server: { type: string, description: 'Address of your own LibreSpeed server to test with. Empty means Cloudflare' }
+        ping: { type: string, x-object: host, x-ref: [addresses], description: 'Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer' }
+        disabled: { type: boolean, description: Measure nothing on this line }
+    SpeedTest:
+      type: object
+      required: [interface, time, downloadMbit, uploadMbit, milliseconds, server, scheduled, shaped, busy]
+      properties:
+        interface: { type: string }
+        time: { type: string, format: date-time }
+        downloadMbit: { type: number, format: double, description: 0 if it was not measured }
+        uploadMbit: { type: number, format: double, description: 0 if it was not measured }
+        milliseconds: { type: number, format: double, description: Delay to the server while the test did nothing yet }
+        jitter: { type: number, format: double, description: How much the delay changes from one packet to the next in ms }
+        downloadMilliseconds: { type: number, format: double, description: Delay while receiving at full speed }
+        uploadMilliseconds: { type: number, format: double, description: Delay while sending at full speed }
+        megabytes: { type: integer, description: Traffic that the test caused }
+        server: { type: string }
+        scheduled: { type: boolean, description: Nobody asked for it }
+        shaped: { type: boolean, description: 'Traffic shaping was on, so the result is not higher than its limits' }
+        busy: { type: boolean, description: Others used much of the line at the same time }
+        error: { type: string, description: Why it was not completed }
+    SpeedTestProgress:
+      type: object
+      required: [running]
+      properties:
+        running: { type: boolean }
+        interface: { type: string }
+        step: { type: string, enum: [delay, download, upload] }
+        mbit: { type: number, format: double, description: Speed at the moment }
+    LineOutage:
+      type: object
+      required: [interface, start]
+      properties:
+        interface: { type: string }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time, description: Missing while it lasts }
+    LineStatus:
+      type: object
+      required: [interface, up, measured, outages]
+      properties:
+        interface: { type: string }
+        measured: { type: boolean, description: False until the first answer or outage }
+        up: { type: boolean }
+        milliseconds: { type: number, format: double, description: Delay in the last hour }
+        lossPercent: { type: number, format: double, description: Packets without an answer in the last hour }
+        availablePercent: { type: number, format: double, description: 'Part of the last 30 days, or since measuring began, that the line worked. Time when the firewall was off does not count' }
+        outages: { type: integer, description: Outages in the last 30 days }
+        nextTest: { type: string, format: date-time }
+    LinesStatus:
+      type: object
+      required: [lines, outages, tests]
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/LineStatus' }
+        outages:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/LineOutage' }
+        tests:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/SpeedTest' }
     ThreatBlocking:
       type: object
       x-cli-name: threat-blocking
@@ -6626,8 +7100,9 @@ components:
           description: |
             What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
             device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-            connection to a decoy. Empty means attack
-          items: { type: string, enum: [attack, threat, decoy] }
+            connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
+            volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy, dns, country, volume, scan] }
         severity:
           type: string
           enum: [critical, major, minor]
@@ -6656,6 +7131,71 @@ components:
           x-cli-name: address
           description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
           items: { type: string }
+    Behaviour:
+      type: object
+      description: |
+        Learns what each device inside usually does, and raises an alert when it does something else. It
+        stops nothing by itself. It rests while reporting is off
+      properties:
+        enabled: { type: boolean, description: Watch for unusual behaviour }
+        checks:
+          type: array
+          x-cli-name: check
+          description: |
+            What to look for. Country is a connection to a country where the device never was, volume is far
+            more sent to the internet than usual, scan is contact with many devices or ports in a short
+            time. Empty means all of them
+          items: { type: string, enum: [country, volume, scan] }
+        learnDays: { type: integer, x-cli-name: learn-days, minimum: 1, maximum: 30, description: On how many days a device must have been in use before it is known. Empty means 7 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: 'Address objects with devices that never raise this alert, such as one that searches the network for you'
+          items: { type: string }
+    BehaviourStatus:
+      type: object
+      required: [enabled, waits, learnDays, findings, devices]
+      properties:
+        enabled: { type: boolean, description: Whether it learns and watches now }
+        waits: { type: boolean, description: 'It is on in the configuration, but rests because reporting is off' }
+        learnDays: { type: integer }
+        findings:
+          type: array
+          description: What was unusual in the last 30 days and nobody called normal, the latest first
+          items: { $ref: '#/components/schemas/BehaviourFinding' }
+        devices:
+          type: array
+          description: What is usual for each device
+          items: { $ref: '#/components/schemas/BehaviourDevice' }
+    BehaviourFinding:
+      type: object
+      required: [id, device, address, check, text, first, last, quarantined]
+      properties:
+        id: { type: string }
+        device: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        name: { type: string }
+        address: { type: string, description: The address that the device had }
+        check: { type: string, enum: [country, volume, scan] }
+        text: { type: string, description: What happened }
+        first: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        quarantined: { type: boolean, description: Whether the device is in quarantine now }
+    BehaviourDevice:
+      type: object
+      required: [device, address, known, days, since, last, countries, hourBytes, dayBytes, contacts]
+      properties:
+        device: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        name: { type: string }
+        address: { type: string, description: The address that it had last }
+        known: { type: boolean, description: 'Whether the firewall has learned enough. Before that, only a scan of very many devices raises an alert' }
+        days: { type: integer, description: Days on which it was in use so far. It counts the last 30 }
+        since: { type: string, format: date-time }
+        last: { type: string, format: date-time }
+        countries: { type: array, description: 'Where it has been, as two letters', items: { type: string } }
+        hourBytes: { type: integer, format: int64, description: The most that it sent to the internet in an hour }
+        dayBytes: { type: integer, format: int64, description: The most that it sent to the internet in a day }
+        contacts: { type: integer, description: The most devices that it contacted within ten minutes }
     BlockAttackers:
       type: object
       x-cli-name: block-attackers
@@ -6973,10 +7513,27 @@ components:
           x-cli-key: name
           description: Names that get another answer
           items: { $ref: '#/components/schemas/DnsRewrite' }
+        suspicious: { $ref: '#/components/schemas/DnsSuspicious' }
         acceptTerms:
           type: boolean
           x-cli-name: accept-terms
           description: Accept the terms of lists that are only free for non-commercial use. Some categories need it
+    DnsSuspicious:
+      type: object
+      description: Devices that hide data in DNS or try many random names, which no list knows
+      properties:
+        action:
+          type: string
+          enum: [alert, block, 'off']
+          default: alert
+          description: |
+            What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
+            everybody. Empty means alert
+        hours: { type: integer, default: 24, description: Hours that a domain stays stopped after the last such question }
+        ignore:
+          type: array
+          description: Domains whose questions are never suspicious
+          items: { type: string }
     SafeSearch:
       type: object
       x-cli-name: safe-search
