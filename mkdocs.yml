@@ -60,7 +60,7 @@ nav:
       - Traffic and route tags: tags.md
       - Policies by app: apps.md
       - Intrusion prevention: intrusion-prevention.md
-      - Decryption: decryption.md
+      - SSL inspection: decryption.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md

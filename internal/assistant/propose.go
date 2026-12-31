@@ -147,10 +147,10 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if was != nil && was.Ips != nil && is != nil && (is.Ips == nil || *was.Ips == api.IpsModeBlock && *is.Ips != api.IpsModeBlock) {
 				add("Policy %s no longer stops attacks, or no longer looks for them.", name)
 			}
-			if is != nil && model.Bool(is.Decrypt) && (was == nil || !model.Bool(was.Decrypt)) {
+			if is != nil && opens(*is) && (was == nil || !opens(*was)) {
 				add("Policy %s opens encrypted connections. Check whose, and that they may be read.", name)
 			}
-			if was != nil && model.Bool(was.Decrypt) && is != nil && !model.Bool(is.Decrypt) {
+			if was != nil && opens(*was) && is != nil && !opens(*is) {
 				add("Policy %s no longer looks inside encrypted connections.", name)
 			}
 			if was != nil && was.Action != api.PolicyActionAllow && (is == nil || is.Action == api.PolicyActionAllow) {
@@ -237,4 +237,10 @@ func same(a, b []api.Change) bool {
 	return slices.EqualFunc(a, b, func(x, y api.Change) bool {
 		return x.Kind == y.Kind && slices.Equal(x.Path, y.Path) && model.Str(x.Before) == model.Str(y.Before) && model.Str(x.After) == model.Str(y.After)
 	})
+}
+
+// opens says whether p reads what is in encrypted connections.
+func opens(p api.Policy) bool {
+	t := model.Tls(p)
+	return t == api.PolicyTlsOpen || t == api.PolicyTlsOwnServers
 }

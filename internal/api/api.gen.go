@@ -1323,6 +1323,7 @@ func (e DecryptionOnFailure) Valid() bool {
 
 // Defines values for DecryptionResult.
 const (
+	DecryptionResultChecked   DecryptionResult = "checked"
 	DecryptionResultDecrypted DecryptionResult = "decrypted"
 	DecryptionResultPassed    DecryptionResult = "passed"
 	DecryptionResultStopped   DecryptionResult = "stopped"
@@ -1331,6 +1332,8 @@ const (
 // Valid indicates whether the value is a known member of the DecryptionResult enum.
 func (e DecryptionResult) Valid() bool {
 	switch e {
+	case DecryptionResultChecked:
+		return true
 	case DecryptionResultDecrypted:
 		return true
 	case DecryptionResultPassed:
@@ -2494,6 +2497,27 @@ func (e PolicyTestProtocol) Valid() bool {
 	case PolicyTestProtocolTcp:
 		return true
 	case PolicyTestProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyTls.
+const (
+	PolicyTlsCheck      PolicyTls = "check"
+	PolicyTlsOpen       PolicyTls = "open"
+	PolicyTlsOwnServers PolicyTls = "own-servers"
+)
+
+// Valid indicates whether the value is a known member of the PolicyTls enum.
+func (e PolicyTls) Valid() bool {
+	switch e {
+	case PolicyTlsCheck:
+		return true
+	case PolicyTlsOpen:
+		return true
+	case PolicyTlsOwnServers:
 		return true
 	default:
 		return false
@@ -4352,7 +4376,7 @@ type Config struct {
 	// looks for something to attack, which raises an alert. Also called a honeypot
 	Decoy *Decoy `json:"decoy,omitempty"`
 
-	// Decryption Opens encrypted connections for inspection. Policies choose which traffic
+	// Decryption Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
 	Decryption *Decryption `json:"decryption,omitempty"`
 
 	// DestinationNat Port forwarding. A policy must also allow the traffic to the inside address
@@ -4722,18 +4746,18 @@ type Decoy struct {
 	Enabled *bool `json:"enabled,omitempty"`
 }
 
-// Decryption Opens encrypted connections for inspection. Policies choose which traffic
+// Decryption Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
 type Decryption struct {
 	// DecryptAll Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have
 	DecryptAll *bool `json:"decryptAll,omitempty"`
 
-	// Enabled Decrypt the traffic of policies that ask for it. When off, it is inspected as it is
+	// Enabled Do what the tls setting of the policies says. When off, encrypted connections stay closed
 	Enabled *bool `json:"enabled,omitempty"`
 
-	// ExceptAddresses Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall
+	// ExceptAddresses Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall
 	ExceptAddresses *[]string `json:"exceptAddresses,omitempty"`
 
-	// ExceptHosts Sites that are never decrypted. example.com includes every name below it
+	// ExceptHosts Sites that are never decrypted or checked. example.com includes every name below it
 	ExceptHosts *[]string `json:"exceptHosts,omitempty"`
 
 	// OnFailure What happens to connections that cannot be decrypted, such as those of apps that only accept their own certificate. Empty means allow
@@ -4769,12 +4793,15 @@ type DecryptionRefusal struct {
 	Until  time.Time `json:"until"`
 }
 
-// DecryptionResult What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+// DecryptionResult What happened to an encrypted connection. Checked had its certificate looked at and stayed closed. Passed went on without either
 type DecryptionResult string
 
 // DecryptionStatus defines model for DecryptionStatus.
 type DecryptionStatus struct {
 	Authority *DecryptionAuthority `json:"authority,omitempty"`
+
+	// Checked Connections whose certificate was in order and that stayed closed
+	Checked int64 `json:"checked"`
 
 	// Connections Open connections
 	Connections int `json:"connections"`
@@ -4785,13 +4812,13 @@ type DecryptionStatus struct {
 	// Learned What refused to be decrypted, and is left alone for a day
 	Learned []DecryptionRefusal `json:"learned"`
 
-	// Passed Connections passed on without being decrypted
+	// Passed Connections passed on without being decrypted or checked
 	Passed int64 `json:"passed"`
 
-	// Running False while no policy in the running configuration decrypts
+	// Running False while no policy in the running configuration needs it
 	Running bool `json:"running"`
 
-	// Stopped Connections stopped because they could not be decrypted
+	// Stopped Connections stopped because of their certificate or because they could not be decrypted
 	Stopped int64 `json:"stopped"`
 }
 
@@ -5370,7 +5397,7 @@ type Event struct {
 	Application *string `json:"application,omitempty"`
 	Category    *string `json:"category,omitempty"`
 
-	// Decryption What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+	// Decryption What happened to an encrypted connection. Checked had its certificate looked at and stayed closed. Passed went on without either
 	Decryption *DecryptionResult `json:"decryption,omitempty"`
 
 	// DecryptionReason Why the connection was not decrypted
@@ -6619,7 +6646,7 @@ type Policy struct {
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
 
-	// Decrypt Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall
+	// Decrypt Earlier way to write tls open. Use tls instead
 	Decrypt *bool `json:"decrypt,omitempty"`
 
 	// Description Free text
@@ -6654,6 +6681,13 @@ type Policy struct {
 
 	// Tags Tags of the traffic, one of them. Empty means any
 	Tags *[]string `json:"tags,omitempty"`
+
+	// Tls What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
+	// only looks at the certificate of the server and stops the connection when it is not in order,
+	// without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+	// of this firewall. own-servers does that for connections to your own servers with the
+	// certificates on this firewall, so visitors need nothing. Empty leaves them closed
+	Tls *PolicyTls `json:"tls,omitempty"`
 
 	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
 	To string `json:"to"`
@@ -6777,6 +6811,13 @@ type PolicyTestResult struct {
 	// To Zone of the destination
 	To *string `json:"to,omitempty"`
 }
+
+// PolicyTls What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
+// only looks at the certificate of the server and stops the connection when it is not in order,
+// without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+// of this firewall. own-servers does that for connections to your own servers with the
+// certificates on this firewall, so visitors need nothing. Empty leaves them closed
+type PolicyTls string
 
 // PowerRequest defines model for PowerRequest.
 type PowerRequest struct {
@@ -9670,6 +9711,14 @@ type ClientInterface interface {
 	// Corresponds with GET /decryption/authority (the `GetDecryptionAuthority` operationId).
 	GetDecryptionAuthority(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MakeDecryptionAuthority Make the certificate that devices have to trust
+	//
+	// Makes it before a policy needs it, so devices can trust it first. When there is one already,
+	// it stays and is returned.
+	//
+	// Corresponds with POST /decryption/authority (the `MakeDecryptionAuthority` operationId).
+	MakeDecryptionAuthority(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	//
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
@@ -11519,6 +11568,24 @@ func (c *Client) InstallContainerApp(ctx context.Context, app string, body Insta
 // Corresponds with GET /decryption/authority (the `GetDecryptionAuthority` operationId).
 func (c *Client) GetDecryptionAuthority(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDecryptionAuthorityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MakeDecryptionAuthority Make the certificate that devices have to trust
+//
+// Makes it before a policy needs it, so devices can trust it first. When there is one already,
+// it stays and is returned.
+//
+// Corresponds with POST /decryption/authority (the `MakeDecryptionAuthority` operationId).
+func (c *Client) MakeDecryptionAuthority(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMakeDecryptionAuthorityRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -15070,6 +15137,33 @@ func NewGetDecryptionAuthorityRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMakeDecryptionAuthorityRequest constructs an http.Request for the MakeDecryptionAuthority method
+func NewMakeDecryptionAuthorityRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/decryption/authority"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -19281,6 +19375,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /decryption/authority (the `GetDecryptionAuthority` operationId).
 	GetDecryptionAuthorityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDecryptionAuthorityResponse, error)
 
+	// MakeDecryptionAuthorityWithResponse Make the certificate that devices have to trust
+	//
+	// Makes it before a policy needs it, so devices can trust it first. When there is one already,
+	// it stays and is returned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /decryption/authority (the `MakeDecryptionAuthority` operationId).
+	MakeDecryptionAuthorityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MakeDecryptionAuthorityResponse, error)
+
 	// DownloadDecryptionAuthorityWithResponse The certificate as a file for a device
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -22105,6 +22209,54 @@ func (r GetDecryptionAuthorityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDecryptionAuthorityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MakeDecryptionAuthorityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DecryptionAuthority
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MakeDecryptionAuthorityResponse) GetJSON200() *DecryptionAuthority {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MakeDecryptionAuthorityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MakeDecryptionAuthorityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MakeDecryptionAuthorityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MakeDecryptionAuthorityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MakeDecryptionAuthorityResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27663,6 +27815,22 @@ func (c *ClientWithResponses) GetDecryptionAuthorityWithResponse(ctx context.Con
 	return ParseGetDecryptionAuthorityResponse(rsp)
 }
 
+// MakeDecryptionAuthorityWithResponse Make the certificate that devices have to trust
+//
+// Makes it before a policy needs it, so devices can trust it first. When there is one already,
+// it stays and is returned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /decryption/authority (the `MakeDecryptionAuthority` operationId).
+func (c *ClientWithResponses) MakeDecryptionAuthorityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MakeDecryptionAuthorityResponse, error) {
+	rsp, err := c.MakeDecryptionAuthority(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMakeDecryptionAuthorityResponse(rsp)
+}
+
 // DownloadDecryptionAuthorityWithResponse The certificate as a file for a device
 //
 // Returns a wrapper object for the known response body format(s).
@@ -30657,6 +30825,39 @@ func ParseGetDecryptionAuthorityResponse(rsp *http.Response) (*GetDecryptionAuth
 	}
 
 	response := &GetDecryptionAuthorityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DecryptionAuthority
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMakeDecryptionAuthorityResponse parses an HTTP response from a MakeDecryptionAuthorityWithResponse call
+func ParseMakeDecryptionAuthorityResponse(rsp *http.Response) (*MakeDecryptionAuthorityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MakeDecryptionAuthorityResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -34072,6 +34273,9 @@ type ServerInterface interface {
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(w http.ResponseWriter, r *http.Request)
+	// MakeDecryptionAuthority Make the certificate that devices have to trust
+	// (POST /decryption/authority)
+	MakeDecryptionAuthority(w http.ResponseWriter, r *http.Request)
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat)
@@ -35148,6 +35352,20 @@ func (siw *ServerInterfaceWrapper) GetDecryptionAuthority(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDecryptionAuthority(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeDecryptionAuthority operation middleware
+func (siw *ServerInterfaceWrapper) MakeDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeDecryptionAuthority(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37533,6 +37751,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/decryption/authority", wrapper.MakeDecryptionAuthority)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority/{format}", wrapper.DownloadDecryptionAuthority)
 
 	return m
@@ -38993,6 +39212,44 @@ type GetDecryptionAuthoritydefaultJSONResponse struct {
 }
 
 func (response GetDecryptionAuthoritydefaultJSONResponse) VisitGetDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeDecryptionAuthorityRequestObject struct {
+}
+
+type MakeDecryptionAuthorityResponseObject interface {
+	VisitMakeDecryptionAuthorityResponse(w http.ResponseWriter) error
+}
+
+type MakeDecryptionAuthority200JSONResponse DecryptionAuthority
+
+func (response MakeDecryptionAuthority200JSONResponse) VisitMakeDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MakeDecryptionAuthoritydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response MakeDecryptionAuthoritydefaultJSONResponse) VisitMakeDecryptionAuthorityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -43043,6 +43300,9 @@ type StrictServerInterface interface {
 	// GetDecryptionAuthority The certificate that devices have to trust
 	// (GET /decryption/authority)
 	GetDecryptionAuthority(ctx context.Context, request GetDecryptionAuthorityRequestObject) (GetDecryptionAuthorityResponseObject, error)
+	// MakeDecryptionAuthority Make the certificate that devices have to trust
+	// (POST /decryption/authority)
+	MakeDecryptionAuthority(ctx context.Context, request MakeDecryptionAuthorityRequestObject) (MakeDecryptionAuthorityResponseObject, error)
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(ctx context.Context, request DownloadDecryptionAuthorityRequestObject) (DownloadDecryptionAuthorityResponseObject, error)
@@ -44469,6 +44729,30 @@ func (sh *strictHandler) GetDecryptionAuthority(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDecryptionAuthorityResponseObject); ok {
 		if err := validResponse.VisitGetDecryptionAuthorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MakeDecryptionAuthority operation middleware
+func (sh *strictHandler) MakeDecryptionAuthority(w http.ResponseWriter, r *http.Request) {
+	var request MakeDecryptionAuthorityRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MakeDecryptionAuthority(ctx, request.(MakeDecryptionAuthorityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MakeDecryptionAuthority")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MakeDecryptionAuthorityResponseObject); ok {
+		if err := validResponse.VisitMakeDecryptionAuthorityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

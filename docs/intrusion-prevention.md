@@ -45,7 +45,7 @@ them for the processor. It keeps the result on the disk, at most 1 GB for each o
 
 The engine is Suricata 8. It is a [module](modules.md) and takes 450 to 700 MB of memory, next to what
 modules need together. Most traffic is encrypted, so inspection sees more with
-[decryption](decryption.md).
+[SSL inspection](decryption.md).
 
 When a signature stops something harmless, add an exception for it: the page Intrusion prevention
 has a list of them, and so has `set ips exception`.

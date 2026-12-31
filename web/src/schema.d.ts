@@ -2340,7 +2340,12 @@ export interface paths {
          */
         get: operations["getDecryptionAuthority"];
         put?: never;
-        post?: never;
+        /**
+         * Make the certificate that devices have to trust
+         * @description Makes it before a policy needs it, so devices can trust it first. When there is one already,
+         *     it stays and is returned.
+         */
+        post: operations["makeDecryptionAuthority"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3165,12 +3170,21 @@ export interface components {
             blocked: number;
         };
         /**
-         * @description What happened to a connection of a policy that decrypts. Passed went on without being decrypted
+         * @description What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
+         *     only looks at the certificate of the server and stops the connection when it is not in order,
+         *     without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+         *     of this firewall. own-servers does that for connections to your own servers with the
+         *     certificates on this firewall, so visitors need nothing. Empty leaves them closed
          * @enum {string}
          */
-        DecryptionResult: "decrypted" | "passed" | "stopped";
+        PolicyTls: "check" | "open" | "own-servers";
+        /**
+         * @description What happened to an encrypted connection. Checked had its certificate looked at and stayed closed. Passed went on without either
+         * @enum {string}
+         */
+        DecryptionResult: "decrypted" | "checked" | "passed" | "stopped";
         DecryptionStatus: {
-            /** @description False while no policy in the running configuration decrypts */
+            /** @description False while no policy in the running configuration needs it */
             running: boolean;
             /** @description Open connections */
             connections: number;
@@ -3181,12 +3195,17 @@ export interface components {
             decrypted: number;
             /**
              * Format: int64
-             * @description Connections passed on without being decrypted
+             * @description Connections whose certificate was in order and that stayed closed
+             */
+            checked: number;
+            /**
+             * Format: int64
+             * @description Connections passed on without being decrypted or checked
              */
             passed: number;
             /**
              * Format: int64
-             * @description Connections stopped because they could not be decrypted
+             * @description Connections stopped because of their certificate or because they could not be decrypted
              */
             stopped: number;
             /** @description What refused to be decrypted, and is left alone for a day */
@@ -4755,7 +4774,8 @@ export interface components {
             /** @description Write a log entry for each new connection */
             log?: boolean;
             ips?: components["schemas"]["IpsMode"];
-            /** @description Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall */
+            tls?: components["schemas"]["PolicyTls"];
+            /** @description Earlier way to write tls open. Use tls instead */
             decrypt?: boolean;
         };
         SourceNat: {
@@ -5978,13 +5998,13 @@ export interface components {
             /** @description Signatures to treat differently */
             exceptions?: components["schemas"]["IpsException"][];
         };
-        /** @description Opens encrypted connections for inspection. Policies choose which traffic */
+        /** @description Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which */
         Decryption: {
-            /** @description Decrypt the traffic of policies that ask for it. When off, it is inspected as it is */
+            /** @description Do what the tls setting of the policies says. When off, encrypted connections stay closed */
             enabled?: boolean;
-            /** @description Sites that are never decrypted. example.com includes every name below it */
+            /** @description Sites that are never decrypted or checked. example.com includes every name below it */
             exceptHosts?: string[];
-            /** @description Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall */
+            /** @description Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall */
             exceptAddresses?: string[];
             /** @description Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have */
             decryptAll?: boolean;
@@ -9821,6 +9841,27 @@ export interface operations {
         };
     };
     getDecryptionAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecryptionAuthority"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    makeDecryptionAuthority: {
         parameters: {
             query?: never;
             header?: never;

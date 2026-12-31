@@ -43,6 +43,7 @@ func (c Conn) back() Conn { return Conn{c.Protocol, c.Dest, c.Source, c.DstPort,
 type owner struct {
 	policy, in, out, app string
 	decrypted            *decrypt.Report
+	port                 int // of the server, when intrusion prevention sees another
 }
 
 // Log keeps the latest events in memory and on disk.

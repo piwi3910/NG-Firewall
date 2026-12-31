@@ -244,7 +244,7 @@ def modules(con, token):
     print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*ngfw-platform.service/memory.stat')")[1], flush=True)
 
     def decrypt(c):
-        c["policies"][0]["decrypt"] = True
+        c["policies"][0]["tls"] = "open"
         c["decryption"] = {"enabled": True}
     change(token, decrypt)
     try:
@@ -269,7 +269,7 @@ def modules(con, token):
 
     def off(c):
         c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = None
-        c["policies"][0].update(ips=None, decrypt=None)
+        c["policies"][0].update(ips=None, tls=None)
         c["system"]["identifyApps"] = None
     # One process of a container does not stop when asked.
     code, out = con.run("systemd-run --collect --slice=kubepods.slice sh -c 'trap \"\" TERM; while :; do sleep 1; done # stubborn'")

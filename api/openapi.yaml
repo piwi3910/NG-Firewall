@@ -2112,6 +2112,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DecryptionAuthority' }
         default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: makeDecryptionAuthority
+      tags: [status]
+      summary: Make the certificate that devices have to trust
+      description: |
+        Makes it before a policy needs it, so devices can trust it first. When there is one already,
+        it stays and is returned.
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecryptionAuthority' }
+        default: { $ref: '#/components/responses/Error' }
   /decryption/authority/{format}:
     get:
       operationId: downloadDecryptionAuthority
@@ -2978,19 +2992,29 @@ components:
         inspected: { type: integer, format: int64, description: Requests since the inspection started }
         suspicious: { type: integer, format: int64, description: Requests that looked like an attack }
         blocked: { type: integer, format: int64, description: Requests that were stopped }
+    PolicyTls:
+      type: string
+      enum: [check, open, own-servers]
+      description: |
+        What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
+        only looks at the certificate of the server and stops the connection when it is not in order,
+        without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+        of this firewall. own-servers does that for connections to your own servers with the
+        certificates on this firewall, so visitors need nothing. Empty leaves them closed
     DecryptionResult:
       type: string
-      enum: [decrypted, passed, stopped]
-      description: 'What happened to a connection of a policy that decrypts. Passed went on without being decrypted'
+      enum: [decrypted, checked, passed, stopped]
+      description: 'What happened to an encrypted connection. Checked had its certificate looked at and stayed closed. Passed went on without either'
     DecryptionStatus:
       type: object
-      required: [running, connections, decrypted, passed, stopped, learned]
+      required: [running, connections, decrypted, checked, passed, stopped, learned]
       properties:
-        running: { type: boolean, description: False while no policy in the running configuration decrypts }
+        running: { type: boolean, description: False while no policy in the running configuration needs it }
         connections: { type: integer, description: Open connections }
         decrypted: { type: integer, format: int64, description: Connections decrypted since the start }
-        passed: { type: integer, format: int64, description: Connections passed on without being decrypted }
-        stopped: { type: integer, format: int64, description: Connections stopped because they could not be decrypted }
+        checked: { type: integer, format: int64, description: Connections whose certificate was in order and that stayed closed }
+        passed: { type: integer, format: int64, description: Connections passed on without being decrypted or checked }
+        stopped: { type: integer, format: int64, description: Connections stopped because of their certificate or because they could not be decrypted }
         learned:
           type: array
           description: What refused to be decrypted, and is left alone for a day
@@ -4763,7 +4787,8 @@ components:
           description: How long the source is remembered after its last matching connection. Empty means 60
         log: { type: boolean, description: Write a log entry for each new connection }
         ips: { $ref: '#/components/schemas/IpsMode' }
-        decrypt: { type: boolean, description: 'Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall' }
+        tls: { $ref: '#/components/schemas/PolicyTls' }
+        decrypt: { type: boolean, description: 'Earlier way to write tls open. Use tls instead' }
     SourceNat:
       type: object
       required: [name, to]
@@ -6054,19 +6079,19 @@ components:
           items: { $ref: '#/components/schemas/IpsException' }
     Decryption:
       type: object
-      description: Opens encrypted connections for inspection. Policies choose which traffic
+      description: Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
       properties:
-        enabled: { type: boolean, description: 'Decrypt the traffic of policies that ask for it. When off, it is inspected as it is' }
+        enabled: { type: boolean, description: 'Do what the tls setting of the policies says. When off, encrypted connections stay closed' }
         exceptHosts:
           type: array
           x-cli-name: except-host
-          description: 'Sites that are never decrypted. example.com includes every name below it'
+          description: 'Sites that are never decrypted or checked. example.com includes every name below it'
           items: { type: string }
         exceptAddresses:
           type: array
           x-cli-name: except-address
           x-ref: [addresses]
-          description: Address objects whose traffic is never decrypted, as sender or receiver. For devices that cannot trust the certificate of this firewall
+          description: Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall
           items: { type: string }
         decryptAll: { type: boolean, x-cli-name: decrypt-all, description: 'Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have' }
         onFailure:

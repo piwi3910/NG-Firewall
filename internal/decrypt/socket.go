@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"math/rand/v2"
 	"net"
 	"net/netip"
 	"syscall"
@@ -128,4 +129,61 @@ func dialClear(ctx context.Context, from, to netip.AddrPort, mark uint32) (*net.
 		}
 	}
 	return nil, err
+}
+
+// visited lets a listener take connections to the addresses of others.
+func visited(network, _ string, c syscall.RawConn) error {
+	return control(c, func(fd int) error {
+		if network == "tcp4" {
+			return unix.SetsockoptInt(fd, unix.SOL_IP, unix.IP_TRANSPARENT, 1)
+		}
+		return unix.SetsockoptInt(fd, unix.SOL_IPV6, unix.IPV6_TRANSPARENT, 1)
+	})
+}
+
+// Ports for connections to our own servers in the name of visitors. Few
+// clients use them, so two connections hardly ever look the same.
+const (
+	firstVisitorPort = 1024
+	visitorPorts     = 18_000
+)
+
+// dialAs connects to a server in the name of a visitor, so the server knows who
+// asks. The answers come back here, because the rules find the socket.
+func dialAs(ctx context.Context, from netip.Addr, to netip.AddrPort, mark uint32) (*net.TCPConn, error) {
+	var err error
+	for range 8 {
+		d := net.Dialer{Timeout: connectWithin, LocalAddr: net.TCPAddrFromAddrPort(netip.AddrPortFrom(from, uint16(firstVisitorPort+rand.IntN(visitorPorts))))}
+		d.Control = func(network, address string, c syscall.RawConn) error {
+			return errors.Join(visited(network, address, c), control(c, func(fd int) error {
+				e := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEADDR, 1)
+				if mark != 0 {
+					e = errors.Join(e, unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_MARK, int(mark)))
+				}
+				return e
+			}))
+		}
+		d.SetMultipathTCP(false)
+		var c net.Conn
+		if c, err = d.DialContext(ctx, family(to.Addr()), to.String()); err == nil {
+			return c.(*net.TCPConn), nil
+		}
+		if !errors.Is(err, unix.EADDRINUSE) && !errors.Is(err, unix.EADDRNOTAVAIL) {
+			break
+		}
+	}
+	return nil, err
+}
+
+// towards returns our address on the way to a server.
+func towards(to netip.AddrPort) string {
+	c, err := net.Dial("udp", to.String()) // sends nothing
+	if err != nil {
+		return ""
+	}
+	defer c.Close()
+	if a, ok := c.LocalAddr().(*net.UDPAddr); ok {
+		return a.AddrPort().Addr().Unmap().String()
+	}
+	return ""
 }

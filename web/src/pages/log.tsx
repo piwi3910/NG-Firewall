@@ -28,7 +28,7 @@ const times = [
 ];
 
 const tones = { allow: "good", deny: "bad", reject: "bad", alert: "warn", block: "bad" } as const;
-const results = { decrypted: "decrypted", passed: "not decrypted", stopped: "stopped" };
+const results = { decrypted: "decrypted", checked: "certificate checked", passed: "not decrypted", stopped: "stopped" };
 const end = (address?: string, port?: number) => (address ? (port ? (address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`) : address) : "—");
 
 export const Result = ({ e }: { e: Event }) => (e.action ? <Tag tone={tones[e.action]}>{e.action}</Tag> : <Tag>system</Tag>);

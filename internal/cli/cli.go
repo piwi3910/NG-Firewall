@@ -201,6 +201,17 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.capture(ctx, ws[1:])
 	case "update":
 		return c.update(ctx, ws[1:])
+	case "make":
+		if len(ws) != 2 || !strings.HasPrefix("decryption-certificate", ws[1]) {
+			return errors.New("use: make decryption-certificate")
+		}
+		var a api.DecryptionAuthority
+		r, err := c.Client.MakeDecryptionAuthority(ctx)
+		if err := read(r, err, &a); err != nil {
+			return err
+		}
+		c.trust(a)
+		return nil
 	case "drive":
 		return c.drive(ctx, ws[1:])
 	case "renew":

@@ -259,6 +259,7 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 		m.gauge("ngfw_decryption_running", "1 when decryption works", truth(x.Running))
 		m.gauge("ngfw_decryption_connections", "Connections that go through decryption now", float64(x.Connections))
 		m.counter("ngfw_decryption_decrypted_total", "Connections that were decrypted", float64(x.Decrypted))
+		m.counter("ngfw_decryption_checked_total", "Connections whose certificate was in order", float64(x.Checked))
 		m.counter("ngfw_decryption_passed_total", "Connections that passed without decryption", float64(x.Passed))
 		m.counter("ngfw_decryption_stopped_total", "Connections that decryption stopped", float64(x.Stopped))
 	}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 const ownerDelay = 500 * time.Millisecond
@@ -134,6 +135,13 @@ func (l *Log) explain(e *api.Event, c Conn) bool {
 		e.Policy, e.In, e.Out = optional(o.policy), optional(o.in), optional(o.out)
 		decrypted(e, o.decrypted)
 		e.App = optional(o.app)
+		if o.port != 0 {
+			if model.Str(e.Source) == o.decrypted.Source {
+				e.DestinationPort = &o.port
+			} else {
+				e.SourcePort = &o.port
+			}
+		}
 	}
 	return ok
 }
