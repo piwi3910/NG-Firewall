@@ -417,8 +417,10 @@ func (e CentralStatusRole) Valid() bool {
 
 // Defines values for CertificateChallenge.
 const (
-	CertificateChallengeDns  CertificateChallenge = "dns"
-	CertificateChallengeHttp CertificateChallenge = "http"
+	CertificateChallengeDns     CertificateChallenge = "dns"
+	CertificateChallengeHttp    CertificateChallenge = "http"
+	CertificateChallengeTlsAlpn CertificateChallenge = "tls-alpn"
+	CertificateChallengeUpload  CertificateChallenge = "upload"
 )
 
 // Valid indicates whether the value is a known member of the CertificateChallenge enum.
@@ -428,6 +430,10 @@ func (e CertificateChallenge) Valid() bool {
 		return true
 	case CertificateChallengeHttp:
 		return true
+	case CertificateChallengeTlsAlpn:
+		return true
+	case CertificateChallengeUpload:
+		return true
 	default:
 		return false
 	}
@@ -435,6 +441,7 @@ func (e CertificateChallenge) Valid() bool {
 
 // Defines values for CertificateStatusState.
 const (
+	CertificateStatusStateExpired    CertificateStatusState = "expired"
 	CertificateStatusStateFailed     CertificateStatusState = "failed"
 	CertificateStatusStateRequesting CertificateStatusState = "requesting"
 	CertificateStatusStateValid      CertificateStatusState = "valid"
@@ -444,6 +451,8 @@ const (
 // Valid indicates whether the value is a known member of the CertificateStatusState enum.
 func (e CertificateStatusState) Valid() bool {
 	switch e {
+	case CertificateStatusStateExpired:
+		return true
 	case CertificateStatusStateFailed:
 		return true
 	case CertificateStatusStateRequesting:
@@ -1390,36 +1399,6 @@ func (e DnsAccountKeyAlgorithm) Valid() bool {
 	}
 }
 
-// Defines values for DnsAccountProvider.
-const (
-	DnsAccountProviderCloudflare   DnsAccountProvider = "cloudflare"
-	DnsAccountProviderDigitalocean DnsAccountProvider = "digitalocean"
-	DnsAccountProviderDuckdns      DnsAccountProvider = "duckdns"
-	DnsAccountProviderGandi        DnsAccountProvider = "gandi"
-	DnsAccountProviderHetzner      DnsAccountProvider = "hetzner"
-	DnsAccountProviderRfc2136      DnsAccountProvider = "rfc2136"
-)
-
-// Valid indicates whether the value is a known member of the DnsAccountProvider enum.
-func (e DnsAccountProvider) Valid() bool {
-	switch e {
-	case DnsAccountProviderCloudflare:
-		return true
-	case DnsAccountProviderDigitalocean:
-		return true
-	case DnsAccountProviderDuckdns:
-		return true
-	case DnsAccountProviderGandi:
-		return true
-	case DnsAccountProviderHetzner:
-		return true
-	case DnsAccountProviderRfc2136:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DnsCategoryFor.
 const (
 	DnsCategoryForEveryone DnsCategoryFor = "everyone"
@@ -1492,6 +1471,93 @@ func (e DnsRewriteType) Valid() bool {
 	case DnsRewriteTypeAAAA:
 		return true
 	case DnsRewriteTypeCNAME:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveState.
+const (
+	DriveStateFailed     DriveState = "failed"
+	DriveStateFree       DriveState = "free"
+	DriveStateGood       DriveState = "good"
+	DriveStateMissing    DriveState = "missing"
+	DriveStateRebuilding DriveState = "rebuilding"
+	DriveStateSystem     DriveState = "system"
+	DriveStateUnusable   DriveState = "unusable"
+)
+
+// Valid indicates whether the value is a known member of the DriveState enum.
+func (e DriveState) Valid() bool {
+	switch e {
+	case DriveStateFailed:
+		return true
+	case DriveStateFree:
+		return true
+	case DriveStateGood:
+		return true
+	case DriveStateMissing:
+		return true
+	case DriveStateRebuilding:
+		return true
+	case DriveStateSystem:
+		return true
+	case DriveStateUnusable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveStatusJobStep.
+const (
+	DriveStatusJobStepAdding     DriveStatusJobStep = "adding"
+	DriveStatusJobStepCopying    DriveStatusJobStep = "copying"
+	DriveStatusJobStepMovingData DriveStatusJobStep = "moving-data"
+	DriveStatusJobStepRemoving   DriveStatusJobStep = "removing"
+	DriveStatusJobStepRestarting DriveStatusJobStep = "restarting"
+)
+
+// Valid indicates whether the value is a known member of the DriveStatusJobStep enum.
+func (e DriveStatusJobStep) Valid() bool {
+	switch e {
+	case DriveStatusJobStepAdding:
+		return true
+	case DriveStatusJobStepCopying:
+		return true
+	case DriveStatusJobStepMovingData:
+		return true
+	case DriveStatusJobStepRemoving:
+		return true
+	case DriveStatusJobStepRestarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveStatusState.
+const (
+	DriveStatusStateDegraded   DriveStatusState = "degraded"
+	DriveStatusStateMirrored   DriveStatusState = "mirrored"
+	DriveStatusStatePreparing  DriveStatusState = "preparing"
+	DriveStatusStateRebuilding DriveStatusState = "rebuilding"
+	DriveStatusStateSingle     DriveStatusState = "single"
+)
+
+// Valid indicates whether the value is a known member of the DriveStatusState enum.
+func (e DriveStatusState) Valid() bool {
+	switch e {
+	case DriveStatusStateDegraded:
+		return true
+	case DriveStatusStateMirrored:
+		return true
+	case DriveStatusStatePreparing:
+		return true
+	case DriveStatusStateRebuilding:
+		return true
+	case DriveStatusStateSingle:
 		return true
 	default:
 		return false
@@ -1735,6 +1801,30 @@ func (e GuestDeviceMethod) Valid() bool {
 	case GuestDeviceMethodUser:
 		return true
 	case GuestDeviceMethodVoucher:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HistoryRange.
+const (
+	HistoryRangeDay   HistoryRange = "day"
+	HistoryRangeHour  HistoryRange = "hour"
+	HistoryRangeMonth HistoryRange = "month"
+	HistoryRangeWeek  HistoryRange = "week"
+)
+
+// Valid indicates whether the value is a known member of the HistoryRange enum.
+func (e HistoryRange) Valid() bool {
+	switch e {
+	case HistoryRangeDay:
+		return true
+	case HistoryRangeHour:
+		return true
+	case HistoryRangeMonth:
+		return true
+	case HistoryRangeWeek:
 		return true
 	default:
 		return false
@@ -3309,6 +3399,12 @@ type Acme struct {
 
 	// Email Address for messages about your certificates
 	Email *string `json:"email,omitempty"`
+
+	// ExternalKey The HMAC key that goes with the key ID. Reads return ********
+	ExternalKey *string `json:"externalKey,omitempty"`
+
+	// ExternalKeyId Key ID that ZeroSSL, Google and some others give you for external account binding
+	ExternalKeyId *string `json:"externalKeyId,omitempty"`
 }
 
 // Action defines model for Action.
@@ -3935,8 +4031,12 @@ type CentralStatusRole string
 
 // Certificate defines model for Certificate.
 type Certificate struct {
+	// Chain Upload - the certificate and those of its issuers, as PEM text
+	Chain *string `json:"chain,omitempty"`
+
 	// Challenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-	// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+	// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+	// needs this. upload means that you bring a certificate yourself, and renew it yourself
 	Challenge CertificateChallenge `json:"challenge"`
 
 	// Description Free text
@@ -3945,18 +4045,22 @@ type Certificate struct {
 	// DnsAccount Dns - account to add the record with
 	DnsAccount *string `json:"dnsAccount,omitempty"`
 
-	// Domains Names in the certificate, such as www.example.com or *.example.com
+	// Domains Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
 	Domains []string `json:"domains"`
+
+	// Key Upload - the private key, as PEM text without a password. Reads return ********
+	Key *string `json:"key,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Zone Http - zone where the authority comes in, usually the internet
+	// Zone Http and tls-alpn - zone where the authority comes in, usually the internet
 	Zone *string `json:"zone,omitempty"`
 }
 
 // CertificateChallenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-// firewall. For dns, the firewall adds a DNS record; a name with * needs this
+// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+// needs this. upload means that you bring a certificate yourself, and renew it yourself
 type CertificateChallenge string
 
 // CertificateStatus defines model for CertificateStatus.
@@ -3980,6 +4084,9 @@ type CertificateStatus struct {
 	// State waiting means that no request was made yet, failed that the last one did not work.
 	// Until the first certificate arrives, one made by the firewall itself is in use
 	State CertificateStatusState `json:"state"`
+
+	// Uploaded You brought it yourself, so the firewall cannot renew it
+	Uploaded *bool `json:"uploaded,omitempty"`
 }
 
 // CertificateStatusState waiting means that no request was made yet, failed that the last one did not work.
@@ -4833,21 +4940,35 @@ type DnsAccount struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Provider DNS provider, or rfc2136 for a DNS server of your own that takes updates
-	Provider DnsAccountProvider `json:"provider"`
+	// Provider DNS provider, such as cloudflare or route53, or rfc2136 for a DNS server of your own that
+	// takes updates. GET /dns-providers lists them all with what each one needs
+	Provider string `json:"provider"`
 
 	// Server Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53
 	Server *string `json:"server,omitempty"`
 
-	// Token API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
+	// Settings What else the provider needs, such as aws-access-key-id for route53
+	Settings *[]DnsAccountSetting `json:"settings,omitempty"`
+
+	// Token API token that may change DNS records, for providers that need only one, or the TSIG
+	// secret for rfc2136. Reads return ********
 	Token *string `json:"token,omitempty"`
 }
 
 // DnsAccountKeyAlgorithm Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
 type DnsAccountKeyAlgorithm string
 
-// DnsAccountProvider DNS provider, or rfc2136 for a DNS server of your own that takes updates
-type DnsAccountProvider string
+// DnsAccountSetting defines model for DnsAccountSetting.
+type DnsAccountSetting struct {
+	// Name Name of the setting
+	Name string `json:"name"`
+
+	// Secret Its value, if it is secret. Reads return ********
+	Secret *string `json:"secret,omitempty"`
+
+	// Value Its value, if it is not secret
+	Value *string `json:"value,omitempty"`
+}
 
 // DnsCategory defines model for DnsCategory.
 type DnsCategory struct {
@@ -4975,6 +5096,31 @@ type DnsList struct {
 // DnsListKind What to do with the names in it
 type DnsListKind string
 
+// DnsProvider A DNS provider that can prove domains, and what it needs
+type DnsProvider struct {
+	// Code For the provider of a DNS account
+	Code     string               `json:"code"`
+	Name     string               `json:"name"`
+	Popular  *bool                `json:"popular,omitempty"`
+	Settings []DnsProviderSetting `json:"settings"`
+	Token    *DnsProviderSetting  `json:"token,omitempty"`
+	Url      *string              `json:"url,omitempty"`
+}
+
+// DnsProviderSetting defines model for DnsProviderSetting.
+type DnsProviderSetting struct {
+	// File The contents of a file
+	File  *bool   `json:"file,omitempty"`
+	Help  *string `json:"help,omitempty"`
+	Label string  `json:"label"`
+
+	// More Rarely needed
+	More     *bool  `json:"more,omitempty"`
+	Name     string `json:"name"`
+	Required *bool  `json:"required,omitempty"`
+	Secret   *bool  `json:"secret,omitempty"`
+}
+
 // DnsRewrite defines model for DnsRewrite.
 type DnsRewrite struct {
 	// Domain Name to answer, such as nas.example.com
@@ -5015,6 +5161,62 @@ type DraftUpdate struct {
 	Config   Config `json:"config"`
 	Revision int    `json:"revision"`
 }
+
+// Drive defines model for Drive.
+type Drive struct {
+	Model *string `json:"model,omitempty"`
+
+	// Name Such as sda, or missing
+	Name string `json:"name"`
+
+	// Percent How much of a rebuilding drive is up to date
+	Percent *int `json:"percent,omitempty"`
+
+	// Reason Why it cannot be used
+	Reason *string `json:"reason,omitempty"`
+	Serial *string `json:"serial,omitempty"`
+
+	// Size Bytes
+	Size *int64 `json:"size,omitempty"`
+
+	// State system is the only drive in use, good has everything, and free can be used for a mirror
+	State DriveState `json:"state"`
+
+	// Used There is something on this free drive
+	Used *bool `json:"used,omitempty"`
+}
+
+// DriveState system is the only drive in use, good has everything, and free can be used for a mirror
+type DriveState string
+
+// DriveStatus defines model for DriveStatus.
+type DriveStatus struct {
+	Drives []Drive `json:"drives"`
+	Job    *struct {
+		// Error The work ended with this error
+		Error   *string            `json:"error,omitempty"`
+		Percent int                `json:"percent"`
+		Step    DriveStatusJobStep `json:"step"`
+	} `json:"job,omitempty"`
+
+	// Reason Why it cannot
+	Reason *string `json:"reason,omitempty"`
+
+	// State In the state degraded, a drive failed or is missing
+	State DriveStatusState `json:"state"`
+
+	// Supported This firewall can mirror its drives
+	Supported bool `json:"supported"`
+
+	// Undone Why the firewall returned to its first drive
+	Undone *string `json:"undone,omitempty"`
+}
+
+// DriveStatusJobStep defines model for DriveStatus.Job.Step.
+type DriveStatusJobStep string
+
+// DriveStatusState In the state degraded, a drive failed or is missing
+type DriveStatusState string
 
 // Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
 type Dscp string
@@ -5163,8 +5365,52 @@ type EventAction string
 // EventListed Which of the two addresses is on the list
 type EventListed string
 
+// EventBar defines model for EventBar.
+type EventBar struct {
+	Allowed int `json:"allowed"`
+
+	// Blocked Dropped, refused or stopped
+	Blocked int `json:"blocked"`
+
+	// Other Alerts and events of the firewall itself
+	Other int `json:"other"`
+}
+
+// EventCount defines model for EventCount.
+type EventCount struct {
+	Count int `json:"count"`
+
+	// Label What the value means
+	Label *string `json:"label,omitempty"`
+	Value string  `json:"value"`
+}
+
 // EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 type EventKind string
+
+// EventSummary defines model for EventSummary.
+type EventSummary struct {
+	Bars []EventBar `json:"bars"`
+
+	// From Beginning of the first bar. Older events are no longer in memory
+	From time.Time `json:"from"`
+
+	// StepSeconds Time of one bar
+	StepSeconds int        `json:"stepSeconds"`
+	Top         []EventTop `json:"top"`
+
+	// Total Events that match
+	Total int `json:"total"`
+}
+
+// EventTop defines model for EventTop.
+type EventTop struct {
+	// Field Field of the search, such as source
+	Field string `json:"field"`
+
+	// Values The most frequent first
+	Values []EventCount `json:"values"`
+}
 
 // EvpnDevice defines model for EvpnDevice.
 type EvpnDevice struct {
@@ -5359,6 +5605,9 @@ type GuestStatus struct {
 	Error *string `json:"error,omitempty"`
 }
 
+// HistoryRange defines model for HistoryRange.
+type HistoryRange string
+
 // IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
 type IgmpProxy struct {
 	// Downstream Interfaces with television receivers
@@ -5507,6 +5756,17 @@ type InterfaceMode string
 
 // InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 type InterfaceType string
+
+// InterfaceMeasurements Bits per second
+type InterfaceMeasurements struct {
+	Name string `json:"name"`
+
+	// Receive One for each step. It is -1 where nothing was measured
+	Receive Values `json:"receive"`
+
+	// Send One for each step. It is -1 where nothing was measured
+	Send Values `json:"send"`
+}
 
 // InterfaceStatus defines model for InterfaceStatus.
 type InterfaceStatus struct {
@@ -5780,6 +6040,18 @@ type LoadRequest struct {
 // LogKind defines model for LogKind.
 type LogKind string
 
+// LogMeasurements Events in the log per minute
+type LogMeasurements struct {
+	// Alerts Attack alerts, also of attacks that were stopped
+	Alerts Values `json:"alerts"`
+
+	// Allowed One for each step. It is -1 where nothing was measured
+	Allowed Values `json:"allowed"`
+
+	// Blocked Dropped, refused or stopped
+	Blocked Values `json:"blocked"`
+}
+
 // LogServer defines model for LogServer.
 type LogServer struct {
 	// Certificate Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities
@@ -5809,6 +6081,21 @@ type LogServer struct {
 
 // LogServerProtocol Only tls hides the log from others on the way
 type LogServerProtocol string
+
+// MachineMeasurements What is empty cannot be measured on this machine
+type MachineMeasurements struct {
+	// Connections Tracked connections
+	Connections Values `json:"connections"`
+
+	// Memory Percent in use
+	Memory Values `json:"memory"`
+
+	// Processor Percent of all cores
+	Processor Values `json:"processor"`
+
+	// Temperature Degrees Celsius of the processor
+	Temperature Values `json:"temperature"`
+}
 
 // ManagedFirewall defines model for ManagedFirewall.
 type ManagedFirewall struct {
@@ -5857,6 +6144,22 @@ type ManagedFirewallStatus struct {
 type Mdns struct {
 	// Interfaces Interfaces whose devices find each other. A policy must still allow the connections
 	Interfaces *[]string `json:"interfaces,omitempty"`
+}
+
+// Measurements defines model for Measurements.
+type Measurements struct {
+	// From Time of the first value
+	From       time.Time               `json:"from"`
+	Interfaces []InterfaceMeasurements `json:"interfaces"`
+
+	// Log Events in the log per minute
+	Log LogMeasurements `json:"log"`
+
+	// Machine What is empty cannot be measured on this machine
+	Machine MachineMeasurements `json:"machine"`
+
+	// StepSeconds Time from one value to the next
+	StepSeconds int `json:"stepSeconds"`
 }
 
 // MobileSettings Settings of a mobile connection (4G or 5G)
@@ -6827,6 +7130,12 @@ type Reservation struct {
 
 	// Name Host name of the device
 	Name string `json:"name"`
+}
+
+// RestorePreview What going back to this version would change now. Absent for the running version
+type RestorePreview struct {
+	Changes  []Change  `json:"changes"`
+	Problems []Problem `json:"problems"`
 }
 
 // Rip RIP version 2, on as soon as it has an interface
@@ -8053,6 +8362,28 @@ type UpsStatus struct {
 	ShuttingDown *bool `json:"shuttingDown,omitempty"`
 }
 
+// Usage defines model for Usage.
+type Usage struct {
+	Apps         []UsageEntry `json:"apps"`
+	Destinations []UsageEntry `json:"destinations"`
+	Devices      []UsageEntry `json:"devices"`
+}
+
+// UsageEntry defines model for UsageEntry.
+type UsageEntry struct {
+	// Key Address, or name of the app. An app that is not known has its protocol and port, such as tcp 443
+	Key string `json:"key"`
+
+	// Name Name of the device
+	Name *string `json:"name,omitempty"`
+
+	// ReceivedBytes Received by the inside
+	ReceivedBytes int64 `json:"receivedBytes"`
+
+	// SentBytes Sent by the inside
+	SentBytes int64 `json:"sentBytes"`
+}
+
 // User defines model for User.
 type User struct {
 	// Description Free text
@@ -8116,6 +8447,9 @@ type UserStatus struct {
 	TwoFactor bool `json:"twoFactor"`
 }
 
+// Values One for each step. It is -1 where nothing was measured
+type Values = []float64
+
 // Version defines model for Version.
 type Version struct {
 	Comment *string `json:"comment,omitempty"`
@@ -8133,6 +8467,9 @@ type VersionDetail struct {
 	Changes []Change `json:"changes"`
 	Config  Config   `json:"config"`
 	Info    Version  `json:"info"`
+
+	// Restore What going back to this version would change now. Absent for the running version
+	Restore *RestorePreview `json:"restore,omitempty"`
 }
 
 // Voucher defines model for Voucher.
@@ -8425,6 +8762,15 @@ type Zone struct {
 // ZoneAccess defines model for Zone.Access.
 type ZoneAccess string
 
+// EventSearch defines model for EventSearch.
+type EventSearch = string
+
+// EventsSince defines model for EventsSince.
+type EventsSince = time.Time
+
+// EventsUntil defines model for EventsUntil.
+type EventsUntil = time.Time
+
 // GetAuditParams defines parameters for GetAudit.
 type GetAuditParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8449,19 +8795,63 @@ type GetReferencesParams struct {
 // DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
 type DownloadDecryptionAuthorityParamsFormat string
 
+// MirrorDriveJSONBody defines body for MirrorDrive for application/json ContentType.
+type MirrorDriveJSONBody struct {
+	// Drive Name of the drive, such as sdb. Everything on it is erased
+	Drive string `json:"drive"`
+}
+
+// RemoveDriveJSONBody defines body for RemoveDrive for application/json ContentType.
+type RemoveDriveJSONBody struct {
+	// Drive Name of the drive, or missing for those that are gone
+	Drive string `json:"drive"`
+}
+
 // GetEventsParams defines parameters for GetEvents.
 type GetEventsParams struct {
 	// Kind Only events of this kind
 	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Search Only events with this text in an address, policy or signature
-	Search *string `form:"search,omitempty" json:"search,omitempty"`
+	// Search Only events that have all these words, in any place. `field:value` asks for one field, such as
+	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+	// severity, category, server, service, list, name and decryption.
+	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Since Only events from this time on
+	Since *EventsSince `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Only events before this time
+	Until *EventsUntil `form:"until,omitempty" json:"until,omitempty"`
+
+	// Before Only events with a lower id. Send the lowest id you have to get older ones
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
 
 	// After Only events with a higher id. Send the highest id you have to follow the log
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 
 	// Limit At most this many
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetEventSummaryParams defines parameters for GetEventSummary.
+type GetEventSummaryParams struct {
+	// Kind Only events of this kind
+	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Search Only events that have all these words, in any place. `field:value` asks for one field, such as
+	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+	// severity, category, server, service, list, name and decryption.
+	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Since Only events from this time on
+	Since *EventsSince `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Only events before this time
+	Until *EventsUntil `form:"until,omitempty" json:"until,omitempty"`
 }
 
 // UnblockSenderParams defines parameters for UnblockSender.
@@ -8486,6 +8876,12 @@ type GetConnectionsParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetMeasurementsParams defines parameters for GetMeasurements.
+type GetMeasurementsParams struct {
+	// Range How far back, an hour unless you say otherwise
+	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
 // GetRoutesParams defines parameters for GetRoutes.
 type GetRoutesParams struct {
 	// Table Only this routing table. Main, the name of a VRF, or the way out of a policy route
@@ -8493,6 +8889,12 @@ type GetRoutesParams struct {
 
 	// Protocol Only routes from this source, such as bgp
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
+}
+
+// GetUsageParams defines parameters for GetUsage.
+type GetUsageParams struct {
+	// Range How far back, an hour unless you say otherwise
+	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
 }
 
 // TestAlertJSONBody defines body for TestAlert for application/json ContentType.
@@ -8587,8 +8989,17 @@ type LoadVersionJSONRequestBody = LoadRequest
 // RenameEntryJSONRequestBody defines body for RenameEntry for application/json ContentType.
 type RenameEntryJSONRequestBody = RenameRequest
 
+// RestoreVersionJSONRequestBody defines body for RestoreVersion for application/json ContentType.
+type RestoreVersionJSONRequestBody = CommitRequest
+
 // InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
 type InstallContainerAppJSONRequestBody = InstallRequest
+
+// MirrorDriveJSONRequestBody defines body for MirrorDrive for application/json ContentType.
+type MirrorDriveJSONRequestBody MirrorDriveJSONBody
+
+// RemoveDriveJSONRequestBody defines body for RemoveDrive for application/json ContentType.
+type RemoveDriveJSONRequestBody RemoveDriveJSONBody
 
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
@@ -9112,6 +9523,26 @@ type ClientInterface interface {
 	// Corresponds with GET /config/history/{version} (the `GetVersion` operationId).
 	GetVersion(ctx context.Context, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RestoreVersionWithBody Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithBody(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreVersion Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersion(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRunningConfig The configuration in force
 	//
 	// Corresponds with GET /config/running (the `GetRunningConfig` operationId).
@@ -9154,10 +9585,52 @@ type ClientInterface interface {
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	//
+	// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+	GetDnsProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MirrorDriveWithBody Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MirrorDrive Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDrive(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDriveWithBody Take a drive out of the mirror and erase it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDrive Take a drive out of the mirror and erase it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEvents(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEventSummary How many events there were over time, and what they have most in common
+	//
+	// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+	GetEventSummary(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveInstalledApp Take an app out of the draft
 	//
@@ -9468,6 +9941,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	//
+	// Corresponds with GET /status/drives (the `GetDrives` operationId).
+	GetDrives(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDynamicDns Last update of each dynamic DNS name
 	//
 	// Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
@@ -9521,6 +9999,14 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 	DeleteVoucher(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMeasurements Measurements over time, for graphs
+	//
+	// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+	// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+	//
+	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+	GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInterfaceStatus Network ports present on the machine
 	//
@@ -9644,6 +10130,14 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
 	GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUsage Devices, apps and destinations with the most traffic
+	//
+	// Connections are read twice a minute, so those that end between two readings are missing or
+	// count too little. Traffic between two inside networks counts for both devices.
+	//
+	// Corresponds with GET /status/usage (the `GetUsage` operationId).
+	GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVpnStatus VPN tunnels and who is connected
 	//
@@ -10818,6 +11312,46 @@ func (c *Client) GetVersion(ctx context.Context, version int, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
+// RestoreVersionWithBody Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *Client) RestoreVersionWithBody(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreVersionRequestWithBody(c.Server, version, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreVersion Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *Client) RestoreVersion(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreVersionRequest(c.Server, version, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRunningConfig The configuration in force
 //
 // Corresponds with GET /config/running (the `GetRunningConfig` operationId).
@@ -10920,11 +11454,113 @@ func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format Downloa
 	return c.Client.Do(req)
 }
 
+// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+//
+// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+func (c *Client) GetDnsProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsProvidersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MirrorDriveWithBody Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *Client) MirrorDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMirrorDriveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MirrorDrive Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *Client) MirrorDrive(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMirrorDriveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveDriveWithBody Take a drive out of the mirror and erase it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *Client) RemoveDriveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDriveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveDrive Take a drive out of the mirror and erase it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *Client) RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDriveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Corresponds with GET /events (the `GetEvents` operationId).
 func (c *Client) GetEvents(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetEventsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetEventSummary How many events there were over time, and what they have most in common
+//
+// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+func (c *Client) GetEventSummary(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEventSummaryRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -11724,6 +12360,21 @@ func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetDrives The drives of the firewall, and whether they are mirrored
+//
+// Corresponds with GET /status/drives (the `GetDrives` operationId).
+func (c *Client) GetDrives(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDrivesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDynamicDns Last update of each dynamic DNS name
 //
 // Corresponds with GET /status/dynamic-dns (the `GetDynamicDns` operationId).
@@ -11848,6 +12499,24 @@ func (c *Client) CreateVouchers(ctx context.Context, body CreateVouchersJSONRequ
 // Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 func (c *Client) DeleteVoucher(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteVoucherRequest(c.Server, code)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMeasurements Measurements over time, for graphs
+//
+// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+//
+// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+func (c *Client) GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMeasurementsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12191,6 +12860,24 @@ func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
 func (c *Client) GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetUpsStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUsage Devices, apps and destinations with the most traffic
+//
+// Connections are read twice a minute, so those that end between two readings are missing or
+// count too little. Traffic between two inside networks counts for both devices.
+//
+// Corresponds with GET /status/usage (the `GetUsage` operationId).
+func (c *Client) GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUsageRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -14125,6 +14812,53 @@ func NewGetVersionRequest(server string, version int) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRestoreVersionRequest calls the generic RestoreVersion builder with application/json body
+func NewRestoreVersionRequest(server string, version int, body RestoreVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestoreVersionRequestWithBody(server, version, "application/json", bodyReader)
+}
+
+// NewRestoreVersionRequestWithBody constructs an http.Request for the RestoreVersion method, with any body, and a specified content type
+func NewRestoreVersionRequestWithBody(server string, version int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/history/" + pathParam0 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRunningConfigRequest constructs an http.Request for the GetRunningConfig method
 func NewGetRunningConfigRequest(server string) (*http.Request, error) {
 	var err error
@@ -14287,6 +15021,113 @@ func NewDownloadDecryptionAuthorityRequest(server string, format DownloadDecrypt
 	return req, nil
 }
 
+// NewGetDnsProvidersRequest constructs an http.Request for the GetDnsProviders method
+func NewGetDnsProvidersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/dns-providers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMirrorDriveRequest calls the generic MirrorDrive builder with application/json body
+func NewMirrorDriveRequest(server string, body MirrorDriveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMirrorDriveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMirrorDriveRequestWithBody constructs an http.Request for the MirrorDrive method, with any body, and a specified content type
+func NewMirrorDriveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/drives/mirror"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveDriveRequest calls the generic RemoveDrive builder with application/json body
+func NewRemoveDriveRequest(server string, body RemoveDriveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRemoveDriveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRemoveDriveRequestWithBody constructs an http.Request for the RemoveDrive method, with any body, and a specified content type
+func NewRemoveDriveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/drives/remove"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetEventsRequest constructs an http.Request for the GetEvents method
 func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request, error) {
 	var err error
@@ -14339,6 +15180,42 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 
 		}
 
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.After != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
@@ -14354,6 +15231,96 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetEventSummaryRequest constructs an http.Request for the GetEventSummary method
+func NewGetEventSummaryRequest(server string, params *GetEventSummaryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/events/summary"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -15771,6 +16738,33 @@ func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetDrivesRequest constructs an http.Request for the GetDrives method
+func NewGetDrivesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/drives"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDynamicDnsRequest constructs an http.Request for the GetDynamicDns method
 func NewGetDynamicDnsRequest(server string) (*http.Request, error) {
 	var err error
@@ -15980,6 +16974,60 @@ func NewDeleteVoucherRequest(server string, code string) (*http.Request, error) 
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMeasurementsRequest constructs an http.Request for the GetMeasurements method
+func NewGetMeasurementsRequest(server string, params *GetMeasurementsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/history"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -16603,6 +17651,60 @@ func NewGetUpsStatusRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUsageRequest constructs an http.Request for the GetUsage method
+func NewGetUsageRequest(server string, params *GetUsageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -18026,6 +19128,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /config/history/{version} (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, version int, reqEditors ...RequestEditorFn) (*GetVersionResponse, error)
 
+	// RestoreVersionWithBodyWithResponse Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithBodyWithResponse(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error)
+
+	// RestoreVersionWithResponse Go back to an earlier version
+	//
+	// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+	// that were not committed are lost. Users keep the passwords and other credentials they have now.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+	RestoreVersionWithResponse(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error)
+
 	// GetRunningConfigWithResponse The configuration in force
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -18076,12 +19198,58 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthorityWithResponse(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadDecryptionAuthorityResponse, error)
 
+	// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+	GetDnsProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsProvidersResponse, error)
+
+	// MirrorDriveWithBodyWithResponse Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error)
+
+	// MirrorDriveWithResponse Erase a drive and keep everything on it too
+	//
+	// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+	MirrorDriveWithResponse(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error)
+
+	// RemoveDriveWithBodyWithResponse Take a drive out of the mirror and erase it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
+
+	// RemoveDriveWithResponse Take a drive out of the mirror and erase it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+	RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
+
 	// GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEventsWithResponse(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*GetEventsResponse, error)
+
+	// GetEventSummaryWithResponse How many events there were over time, and what they have most in common
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+	GetEventSummaryWithResponse(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*GetEventSummaryResponse, error)
 
 	// RemoveInstalledAppWithResponse Take an app out of the draft
 	//
@@ -18464,6 +19632,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
 
+	// GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/drives (the `GetDrives` operationId).
+	GetDrivesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDrivesResponse, error)
+
 	// GetDynamicDnsWithResponse Last update of each dynamic DNS name
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -18529,6 +19704,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 	DeleteVoucherWithResponse(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*DeleteVoucherResponse, error)
+
+	// GetMeasurementsWithResponse Measurements over time, for graphs
+	//
+	// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+	// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+	GetMeasurementsWithResponse(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*GetMeasurementsResponse, error)
 
 	// GetInterfaceStatusWithResponse Network ports present on the machine
 	//
@@ -18692,6 +19877,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
 	GetUpsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpsStatusResponse, error)
+
+	// GetUsageWithResponse Devices, apps and destinations with the most traffic
+	//
+	// Connections are read twice a minute, so those that end between two readings are missing or
+	// count too little. Traffic between two inside networks counts for both devices.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/usage (the `GetUsage` operationId).
+	GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error)
 
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
@@ -20586,6 +21781,54 @@ func (r GetVersionResponse) ContentType() string {
 	return ""
 }
 
+type RestoreVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Version
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreVersionResponse) GetJSON200() *Version {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRunningConfigResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20826,6 +22069,136 @@ func (r DownloadDecryptionAuthorityResponse) ContentType() string {
 	return ""
 }
 
+type GetDnsProvidersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DnsProvider
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsProvidersResponse) GetJSON200() *[]DnsProvider {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsProvidersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsProvidersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsProvidersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsProvidersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsProvidersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MirrorDriveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MirrorDriveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MirrorDriveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MirrorDriveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MirrorDriveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MirrorDriveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveDriveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveDriveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveDriveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveDriveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveDriveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveDriveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20868,6 +22241,54 @@ func (r GetEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetEventSummaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EventSummary
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEventSummaryResponse) GetJSON200() *EventSummary {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetEventSummaryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEventSummaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEventSummaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEventSummaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEventSummaryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22778,6 +24199,54 @@ func (r GetDnsFilterStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetDrivesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DriveStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDrivesResponse) GetJSON200() *DriveStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDrivesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDrivesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDrivesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDrivesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDrivesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDynamicDnsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23094,6 +24563,54 @@ func (r DeleteVoucherResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteVoucherResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMeasurementsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Measurements
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMeasurementsResponse) GetJSON200() *Measurements {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMeasurementsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMeasurementsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMeasurementsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMeasurementsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMeasurementsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24095,6 +25612,54 @@ func (r GetUpsStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetUpsStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Usage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUsageResponse) GetJSON200() *Usage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25903,6 +27468,38 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, versio
 	return ParseGetVersionResponse(rsp)
 }
 
+// RestoreVersionWithBodyWithResponse Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *ClientWithResponses) RestoreVersionWithBodyWithResponse(ctx context.Context, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error) {
+	rsp, err := c.RestoreVersionWithBody(ctx, version, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreVersionResponse(rsp)
+}
+
+// RestoreVersionWithResponse Go back to an earlier version
+//
+// Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+// that were not committed are lost. Users keep the passwords and other credentials they have now.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/history/{version}/restore (the `RestoreVersion` operationId).
+func (c *ClientWithResponses) RestoreVersionWithResponse(ctx context.Context, version int, body RestoreVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreVersionResponse, error) {
+	rsp, err := c.RestoreVersion(ctx, version, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreVersionResponse(rsp)
+}
+
 // GetRunningConfigWithResponse The configuration in force
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25989,6 +27586,75 @@ func (c *ClientWithResponses) DownloadDecryptionAuthorityWithResponse(ctx contex
 	return ParseDownloadDecryptionAuthorityResponse(rsp)
 }
 
+// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dns-providers (the `GetDnsProviders` operationId).
+func (c *ClientWithResponses) GetDnsProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsProvidersResponse, error) {
+	rsp, err := c.GetDnsProviders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsProvidersResponse(rsp)
+}
+
+// MirrorDriveWithBodyWithResponse Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *ClientWithResponses) MirrorDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error) {
+	rsp, err := c.MirrorDriveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMirrorDriveResponse(rsp)
+}
+
+// MirrorDriveWithResponse Erase a drive and keep everything on it too
+//
+// The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/mirror (the `MirrorDrive` operationId).
+func (c *ClientWithResponses) MirrorDriveWithResponse(ctx context.Context, body MirrorDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*MirrorDriveResponse, error) {
+	rsp, err := c.MirrorDrive(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMirrorDriveResponse(rsp)
+}
+
+// RemoveDriveWithBodyWithResponse Take a drive out of the mirror and erase it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *ClientWithResponses) RemoveDriveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error) {
+	rsp, err := c.RemoveDriveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDriveResponse(rsp)
+}
+
+// RemoveDriveWithResponse Take a drive out of the mirror and erase it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
+func (c *ClientWithResponses) RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error) {
+	rsp, err := c.RemoveDrive(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDriveResponse(rsp)
+}
+
 // GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -26000,6 +27666,19 @@ func (c *ClientWithResponses) GetEventsWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseGetEventsResponse(rsp)
+}
+
+// GetEventSummaryWithResponse How many events there were over time, and what they have most in common
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+func (c *ClientWithResponses) GetEventSummaryWithResponse(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*GetEventSummaryResponse, error) {
+	rsp, err := c.GetEventSummary(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEventSummaryResponse(rsp)
 }
 
 // RemoveInstalledAppWithResponse Take an app out of the draft
@@ -26671,6 +28350,19 @@ func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context
 	return ParseGetDnsFilterStatusResponse(rsp)
 }
 
+// GetDrivesWithResponse The drives of the firewall, and whether they are mirrored
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/drives (the `GetDrives` operationId).
+func (c *ClientWithResponses) GetDrivesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDrivesResponse, error) {
+	rsp, err := c.GetDrives(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDrivesResponse(rsp)
+}
+
 // GetDynamicDnsWithResponse Last update of each dynamic DNS name
 //
 // Returns a wrapper object for the known response body format(s).
@@ -26783,6 +28475,22 @@ func (c *ClientWithResponses) DeleteVoucherWithResponse(ctx context.Context, cod
 		return nil, err
 	}
 	return ParseDeleteVoucherResponse(rsp)
+}
+
+// GetMeasurementsWithResponse Measurements over time, for graphs
+//
+// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+func (c *ClientWithResponses) GetMeasurementsWithResponse(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*GetMeasurementsResponse, error) {
+	rsp, err := c.GetMeasurements(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMeasurementsResponse(rsp)
 }
 
 // GetInterfaceStatusWithResponse Network ports present on the machine
@@ -27078,6 +28786,22 @@ func (c *ClientWithResponses) GetUpsStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetUpsStatusResponse(rsp)
+}
+
+// GetUsageWithResponse Devices, apps and destinations with the most traffic
+//
+// Connections are read twice a minute, so those that end between two readings are missing or
+// count too little. Traffic between two inside networks counts for both devices.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/usage (the `GetUsage` operationId).
+func (c *ClientWithResponses) GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error) {
+	rsp, err := c.GetUsage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUsageResponse(rsp)
 }
 
 // GetVpnStatusWithResponse VPN tunnels and who is connected
@@ -28702,6 +30426,39 @@ func ParseGetVersionResponse(rsp *http.Response) (*GetVersionResponse, error) {
 	return response, nil
 }
 
+// ParseRestoreVersionResponse parses an HTTP response from a RestoreVersionWithResponse call
+func ParseRestoreVersionResponse(rsp *http.Response) (*RestoreVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Version
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetRunningConfigResponse parses an HTTP response from a GetRunningConfigWithResponse call
 func ParseGetRunningConfigResponse(rsp *http.Response) (*GetRunningConfigResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -28873,6 +30630,97 @@ func ParseDownloadDecryptionAuthorityResponse(rsp *http.Response) (*DownloadDecr
 	return response, nil
 }
 
+// ParseGetDnsProvidersResponse parses an HTTP response from a GetDnsProvidersWithResponse call
+func ParseGetDnsProvidersResponse(rsp *http.Response) (*GetDnsProvidersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsProvidersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DnsProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMirrorDriveResponse parses an HTTP response from a MirrorDriveWithResponse call
+func ParseMirrorDriveResponse(rsp *http.Response) (*MirrorDriveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MirrorDriveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveDriveResponse parses an HTTP response from a RemoveDriveWithResponse call
+func ParseRemoveDriveResponse(rsp *http.Response) (*RemoveDriveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveDriveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetEventsResponse parses an HTTP response from a GetEventsWithResponse call
 func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -28889,6 +30737,39 @@ func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Event
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetEventSummaryResponse parses an HTTP response from a GetEventSummaryWithResponse call
+func ParseGetEventSummaryResponse(rsp *http.Response) (*GetEventSummaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEventSummaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EventSummary
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -30225,6 +32106,39 @@ func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusRes
 	return response, nil
 }
 
+// ParseGetDrivesResponse parses an HTTP response from a GetDrivesWithResponse call
+func ParseGetDrivesResponse(rsp *http.Response) (*GetDrivesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDrivesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DriveStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDynamicDnsResponse parses an HTTP response from a GetDynamicDnsWithResponse call
 func ParseGetDynamicDnsResponse(rsp *http.Response) (*GetDynamicDnsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30435,6 +32349,39 @@ func ParseDeleteVoucherResponse(rsp *http.Response) (*DeleteVoucherResponse, err
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMeasurementsResponse parses an HTTP response from a GetMeasurementsWithResponse call
+func ParseGetMeasurementsResponse(rsp *http.Response) (*GetMeasurementsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMeasurementsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Measurements
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -31120,6 +33067,39 @@ func ParseGetUpsStatusResponse(rsp *http.Response) (*GetUpsStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest UpsStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUsageResponse parses an HTTP response from a GetUsageWithResponse call
+func ParseGetUsageResponse(rsp *http.Response) (*GetUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Usage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -31987,6 +33967,9 @@ type ServerInterface interface {
 	// GetVersion One committed version and what it changed
 	// (GET /config/history/{version})
 	GetVersion(w http.ResponseWriter, r *http.Request, version int)
+	// RestoreVersion Go back to an earlier version
+	// (POST /config/history/{version}/restore)
+	RestoreVersion(w http.ResponseWriter, r *http.Request, version int)
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(w http.ResponseWriter, r *http.Request)
@@ -32002,9 +33985,21 @@ type ServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat)
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	// (GET /dns-providers)
+	GetDnsProviders(w http.ResponseWriter, r *http.Request)
+	// MirrorDrive Erase a drive and keep everything on it too
+	// (POST /drives/mirror)
+	MirrorDrive(w http.ResponseWriter, r *http.Request)
+	// RemoveDrive Take a drive out of the mirror and erase it
+	// (POST /drives/remove)
+	RemoveDrive(w http.ResponseWriter, r *http.Request)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
+	// GetEventSummary How many events there were over time, and what they have most in common
+	// (GET /events/summary)
+	GetEventSummary(w http.ResponseWriter, r *http.Request, params GetEventSummaryParams)
 	// RemoveInstalledApp Take an app out of the draft
 	// (DELETE /installed-apps/{name})
 	RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string)
@@ -32131,6 +34126,9 @@ type ServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	// (GET /status/drives)
+	GetDrives(w http.ResponseWriter, r *http.Request)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(w http.ResponseWriter, r *http.Request)
@@ -32152,6 +34150,9 @@ type ServerInterface interface {
 	// DeleteVoucher Withdraw a voucher
 	// (DELETE /status/guests/vouchers/{code})
 	DeleteVoucher(w http.ResponseWriter, r *http.Request, code string)
+	// GetMeasurements Measurements over time, for graphs
+	// (GET /status/history)
+	GetMeasurements(w http.ResponseWriter, r *http.Request, params GetMeasurementsParams)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
@@ -32215,6 +34216,9 @@ type ServerInterface interface {
 	// GetUpsStatus State of the UPS
 	// (GET /status/ups)
 	GetUpsStatus(w http.ResponseWriter, r *http.Request)
+	// GetUsage Devices, apps and destinations with the most traffic
+	// (GET /status/usage)
+	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -32969,6 +34973,32 @@ func (siw *ServerInterfaceWrapper) GetVersion(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreVersion operation middleware
+func (siw *ServerInterfaceWrapper) RestoreVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreVersion(w, r, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRunningConfig operation middleware
 func (siw *ServerInterfaceWrapper) GetRunningConfig(w http.ResponseWriter, r *http.Request) {
 
@@ -33063,6 +35093,48 @@ func (siw *ServerInterfaceWrapper) DownloadDecryptionAuthority(w http.ResponseWr
 	handler.ServeHTTP(w, r)
 }
 
+// GetDnsProviders operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MirrorDrive operation middleware
+func (siw *ServerInterfaceWrapper) MirrorDrive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MirrorDrive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveDrive operation middleware
+func (siw *ServerInterfaceWrapper) RemoveDrive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveDrive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEvents operation middleware
 func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Request) {
 
@@ -33098,6 +35170,45 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "after" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
@@ -33126,6 +35237,78 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEventSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetEventSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEventSummaryParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEventSummary(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33957,6 +36140,20 @@ func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetDrives operation middleware
+func (siw *ServerInterfaceWrapper) GetDrives(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrives(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDynamicDns operation middleware
 func (siw *ServerInterfaceWrapper) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
 
@@ -34070,6 +36267,39 @@ func (siw *ServerInterfaceWrapper) DeleteVoucher(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteVoucher(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMeasurements operation middleware
+func (siw *ServerInterfaceWrapper) GetMeasurements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMeasurementsParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMeasurements(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34408,6 +36638,39 @@ func (siw *ServerInterfaceWrapper) GetUpsStatus(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUpsStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUsageParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUsage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35074,6 +37337,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/confirm", wrapper.ConfirmCommit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/history", wrapper.GetHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/history/{version}", wrapper.GetVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/history/{version}/restore", wrapper.RestoreVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/interfaces", wrapper.GetInterfaceStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
@@ -35089,6 +37353,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/mobile", wrapper.GetMobileStatus)
@@ -35120,6 +37385,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
@@ -35128,11 +37395,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/drives", wrapper.GetDrives)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/mirror", wrapper.MirrorDrive)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/remove", wrapper.RemoveDrive)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/updates/file", wrapper.UploadUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/start", wrapper.StartSystem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.GetEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events/summary", wrapper.GetEventSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/telemetry", wrapper.GetTelemetryStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
@@ -36449,6 +38720,46 @@ func (response GetVersiondefaultJSONResponse) VisitGetVersionResponse(w http.Res
 	return err
 }
 
+type RestoreVersionRequestObject struct {
+	Version int `json:"version"`
+	Body    *RestoreVersionJSONRequestBody
+}
+
+type RestoreVersionResponseObject interface {
+	VisitRestoreVersionResponse(w http.ResponseWriter) error
+}
+
+type RestoreVersion200JSONResponse Version
+
+func (response RestoreVersion200JSONResponse) VisitRestoreVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreVersiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RestoreVersiondefaultJSONResponse) VisitRestoreVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRunningConfigRequestObject struct {
 }
 
@@ -36722,6 +39033,110 @@ func (response DownloadDecryptionAuthoritydefaultJSONResponse) VisitDownloadDecr
 	return err
 }
 
+type GetDnsProvidersRequestObject struct {
+}
+
+type GetDnsProvidersResponseObject interface {
+	VisitGetDnsProvidersResponse(w http.ResponseWriter) error
+}
+
+type GetDnsProviders200JSONResponse []DnsProvider
+
+func (response GetDnsProviders200JSONResponse) VisitGetDnsProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsProvidersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsProvidersdefaultJSONResponse) VisitGetDnsProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MirrorDriveRequestObject struct {
+	Body *MirrorDriveJSONRequestBody
+}
+
+type MirrorDriveResponseObject interface {
+	VisitMirrorDriveResponse(w http.ResponseWriter) error
+}
+
+type MirrorDrive202Response struct {
+}
+
+func (response MirrorDrive202Response) VisitMirrorDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type MirrorDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response MirrorDrivedefaultJSONResponse) VisitMirrorDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveDriveRequestObject struct {
+	Body *RemoveDriveJSONRequestBody
+}
+
+type RemoveDriveResponseObject interface {
+	VisitRemoveDriveResponse(w http.ResponseWriter) error
+}
+
+type RemoveDrive202Response struct {
+}
+
+func (response RemoveDrive202Response) VisitRemoveDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type RemoveDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveDrivedefaultJSONResponse) VisitRemoveDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEventsRequestObject struct {
 	Params GetEventsParams
 }
@@ -36750,6 +39165,45 @@ type GetEventsdefaultJSONResponse struct {
 }
 
 func (response GetEventsdefaultJSONResponse) VisitGetEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEventSummaryRequestObject struct {
+	Params GetEventSummaryParams
+}
+
+type GetEventSummaryResponseObject interface {
+	VisitGetEventSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetEventSummary200JSONResponse EventSummary
+
+func (response GetEventSummary200JSONResponse) VisitGetEventSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEventSummarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetEventSummarydefaultJSONResponse) VisitGetEventSummaryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -38305,6 +40759,44 @@ func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusRes
 	return err
 }
 
+type GetDrivesRequestObject struct {
+}
+
+type GetDrivesResponseObject interface {
+	VisitGetDrivesResponse(w http.ResponseWriter) error
+}
+
+type GetDrives200JSONResponse DriveStatus
+
+func (response GetDrives200JSONResponse) VisitGetDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDrivesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDrivesdefaultJSONResponse) VisitGetDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDynamicDnsRequestObject struct {
 }
 
@@ -38551,6 +41043,45 @@ type DeleteVoucherdefaultJSONResponse struct {
 }
 
 func (response DeleteVoucherdefaultJSONResponse) VisitDeleteVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeasurementsRequestObject struct {
+	Params GetMeasurementsParams
+}
+
+type GetMeasurementsResponseObject interface {
+	VisitGetMeasurementsResponse(w http.ResponseWriter) error
+}
+
+type GetMeasurements200JSONResponse Measurements
+
+func (response GetMeasurements200JSONResponse) VisitGetMeasurementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeasurementsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMeasurementsdefaultJSONResponse) VisitGetMeasurementsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39346,6 +41877,45 @@ type GetUpsStatusdefaultJSONResponse struct {
 }
 
 func (response GetUpsStatusdefaultJSONResponse) VisitGetUpsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUsageRequestObject struct {
+	Params GetUsageParams
+}
+
+type GetUsageResponseObject interface {
+	VisitGetUsageResponse(w http.ResponseWriter) error
+}
+
+type GetUsage200JSONResponse Usage
+
+func (response GetUsage200JSONResponse) VisitGetUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUsagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetUsagedefaultJSONResponse) VisitGetUsageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -40368,6 +42938,9 @@ type StrictServerInterface interface {
 	// GetVersion One committed version and what it changed
 	// (GET /config/history/{version})
 	GetVersion(ctx context.Context, request GetVersionRequestObject) (GetVersionResponseObject, error)
+	// RestoreVersion Go back to an earlier version
+	// (POST /config/history/{version}/restore)
+	RestoreVersion(ctx context.Context, request RestoreVersionRequestObject) (RestoreVersionResponseObject, error)
 	// GetRunningConfig The configuration in force
 	// (GET /config/running)
 	GetRunningConfig(ctx context.Context, request GetRunningConfigRequestObject) (GetRunningConfigResponseObject, error)
@@ -40383,9 +42956,21 @@ type StrictServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(ctx context.Context, request DownloadDecryptionAuthorityRequestObject) (DownloadDecryptionAuthorityResponseObject, error)
+	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
+	// (GET /dns-providers)
+	GetDnsProviders(ctx context.Context, request GetDnsProvidersRequestObject) (GetDnsProvidersResponseObject, error)
+	// MirrorDrive Erase a drive and keep everything on it too
+	// (POST /drives/mirror)
+	MirrorDrive(ctx context.Context, request MirrorDriveRequestObject) (MirrorDriveResponseObject, error)
+	// RemoveDrive Take a drive out of the mirror and erase it
+	// (POST /drives/remove)
+	RemoveDrive(ctx context.Context, request RemoveDriveRequestObject) (RemoveDriveResponseObject, error)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
+	// GetEventSummary How many events there were over time, and what they have most in common
+	// (GET /events/summary)
+	GetEventSummary(ctx context.Context, request GetEventSummaryRequestObject) (GetEventSummaryResponseObject, error)
 	// RemoveInstalledApp Take an app out of the draft
 	// (DELETE /installed-apps/{name})
 	RemoveInstalledApp(ctx context.Context, request RemoveInstalledAppRequestObject) (RemoveInstalledAppResponseObject, error)
@@ -40512,6 +43097,9 @@ type StrictServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
+	// GetDrives The drives of the firewall, and whether they are mirrored
+	// (GET /status/drives)
+	GetDrives(ctx context.Context, request GetDrivesRequestObject) (GetDrivesResponseObject, error)
 	// GetDynamicDns Last update of each dynamic DNS name
 	// (GET /status/dynamic-dns)
 	GetDynamicDns(ctx context.Context, request GetDynamicDnsRequestObject) (GetDynamicDnsResponseObject, error)
@@ -40533,6 +43121,9 @@ type StrictServerInterface interface {
 	// DeleteVoucher Withdraw a voucher
 	// (DELETE /status/guests/vouchers/{code})
 	DeleteVoucher(ctx context.Context, request DeleteVoucherRequestObject) (DeleteVoucherResponseObject, error)
+	// GetMeasurements Measurements over time, for graphs
+	// (GET /status/history)
+	GetMeasurements(ctx context.Context, request GetMeasurementsRequestObject) (GetMeasurementsResponseObject, error)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
@@ -40596,6 +43187,9 @@ type StrictServerInterface interface {
 	// GetUpsStatus State of the UPS
 	// (GET /status/ups)
 	GetUpsStatus(ctx context.Context, request GetUpsStatusRequestObject) (GetUpsStatusResponseObject, error)
+	// GetUsage Devices, apps and destinations with the most traffic
+	// (GET /status/usage)
+	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -41654,6 +44248,39 @@ func (sh *strictHandler) GetVersion(w http.ResponseWriter, r *http.Request, vers
 	}
 }
 
+// RestoreVersion operation middleware
+func (sh *strictHandler) RestoreVersion(w http.ResponseWriter, r *http.Request, version int) {
+	var request RestoreVersionRequestObject
+
+	request.Version = version
+
+	var body RestoreVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreVersion(ctx, request.(RestoreVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreVersionResponseObject); ok {
+		if err := validResponse.VisitRestoreVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRunningConfig operation middleware
 func (sh *strictHandler) GetRunningConfig(w http.ResponseWriter, r *http.Request) {
 	var request GetRunningConfigRequestObject
@@ -41785,6 +44412,92 @@ func (sh *strictHandler) DownloadDecryptionAuthority(w http.ResponseWriter, r *h
 	}
 }
 
+// GetDnsProviders operation middleware
+func (sh *strictHandler) GetDnsProviders(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsProvidersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsProviders(ctx, request.(GetDnsProvidersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsProviders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsProvidersResponseObject); ok {
+		if err := validResponse.VisitGetDnsProvidersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MirrorDrive operation middleware
+func (sh *strictHandler) MirrorDrive(w http.ResponseWriter, r *http.Request) {
+	var request MirrorDriveRequestObject
+
+	var body MirrorDriveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MirrorDrive(ctx, request.(MirrorDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MirrorDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MirrorDriveResponseObject); ok {
+		if err := validResponse.VisitMirrorDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveDrive operation middleware
+func (sh *strictHandler) RemoveDrive(w http.ResponseWriter, r *http.Request) {
+	var request RemoveDriveRequestObject
+
+	var body RemoveDriveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveDrive(ctx, request.(RemoveDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveDriveResponseObject); ok {
+		if err := validResponse.VisitRemoveDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEvents operation middleware
 func (sh *strictHandler) GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams) {
 	var request GetEventsRequestObject
@@ -41804,6 +44517,32 @@ func (sh *strictHandler) GetEvents(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEventsResponseObject); ok {
 		if err := validResponse.VisitGetEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEventSummary operation middleware
+func (sh *strictHandler) GetEventSummary(w http.ResponseWriter, r *http.Request, params GetEventSummaryParams) {
+	var request GetEventSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEventSummary(ctx, request.(GetEventSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEventSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEventSummaryResponseObject); ok {
+		if err := validResponse.VisitGetEventSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -42889,6 +45628,30 @@ func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetDrives operation middleware
+func (sh *strictHandler) GetDrives(w http.ResponseWriter, r *http.Request) {
+	var request GetDrivesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDrives(ctx, request.(GetDrivesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDrives")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDrivesResponseObject); ok {
+		if err := validResponse.VisitGetDrivesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDynamicDns operation middleware
 func (sh *strictHandler) GetDynamicDns(w http.ResponseWriter, r *http.Request) {
 	var request GetDynamicDnsRequestObject
@@ -43061,6 +45824,32 @@ func (sh *strictHandler) DeleteVoucher(w http.ResponseWriter, r *http.Request, c
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteVoucherResponseObject); ok {
 		if err := validResponse.VisitDeleteVoucherResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMeasurements operation middleware
+func (sh *strictHandler) GetMeasurements(w http.ResponseWriter, r *http.Request, params GetMeasurementsParams) {
+	var request GetMeasurementsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMeasurements(ctx, request.(GetMeasurementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMeasurements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMeasurementsResponseObject); ok {
+		if err := validResponse.VisitGetMeasurementsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -43576,6 +46365,32 @@ func (sh *strictHandler) GetUpsStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUpsStatusResponseObject); ok {
 		if err := validResponse.VisitGetUpsStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUsage operation middleware
+func (sh *strictHandler) GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams) {
+	var request GetUsageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUsage(ctx, request.(GetUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUsageResponseObject); ok {
+		if err := validResponse.VisitGetUsageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

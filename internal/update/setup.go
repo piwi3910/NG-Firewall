@@ -229,7 +229,7 @@ printf 'grub-pc grub-pc/install_devices multiselect\ngrub-pc grub-pc/install_dev
 		return nil
 	}
 	if _, err := os.Stat("/sys/firmware/efi"); err == nil {
-		return installEFI(filepath.Dir(grubDir))
+		return installEFI("/boot/efi", true)
 	}
 	disk, err := run("lsblk", "-nro", "PKNAME", device)
 	if err != nil {
@@ -239,13 +239,16 @@ printf 'grub-pc grub-pc/install_devices multiselect\ngrub-pc grub-pc/install_dev
 	return err
 }
 
-// installEFI puts the boot loader on the partition of the firmware: the one that
-// Microsoft and Debian signed, if the packages have it, so that Secure Boot
-// accepts it. The second file name starts without an entry in the firmware.
-func installEFI(bootDir string) error {
-	args := []string{"--boot-directory=" + bootDir, "--efi-directory=/boot/efi", "--bootloader-id=debian", "--force-extra-removable"}
+// installEFI puts the boot loader on the partition of the firmware mounted at esp:
+// the one that Microsoft and Debian signed, if the packages have it, so that Secure
+// Boot accepts it. The second file name starts without an entry in the firmware.
+func installEFI(esp string, entry bool) error {
+	args := []string{"--boot-directory=" + filepath.Dir(grubDir), "--efi-directory=" + esp, "--bootloader-id=debian", "--force-extra-removable"}
+	if !entry {
+		args = append(args, "--no-nvram")
+	}
 	_, err := run("grub-install", args...)
-	if err != nil {
+	if err != nil && entry {
 		// Some firmware refuses new entries, and then has the second name.
 		slog.Warn("no entry for the boot loader in the firmware", "error", err)
 		_, err = run("grub-install", append(args, "--no-nvram")...)
@@ -265,14 +268,32 @@ func signedLoader() error {
 	} else if err != nil {
 		return err
 	}
-	now, err := os.ReadFile("/boot/efi/EFI/BOOT/BOOTX64.EFI")
-	if errors.Is(err, os.ErrNotExist) {
-		return nil // starts with BIOS
-	} else if err != nil || bytes.Equal(now, want) {
+	refresh := func(esp string, entry bool) error {
+		now, err := os.ReadFile(filepath.Join(esp, "EFI/BOOT/BOOTX64.EFI"))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil // starts with BIOS
+		} else if err != nil || bytes.Equal(now, want) {
+			return err
+		}
+		slog.Info("making the boot loader fit for Secure Boot", "partition", esp)
+		return installEFI(esp, entry)
+	}
+	l, err := readLayout()
+	if err != nil {
 		return err
 	}
-	slog.Info("making the boot loader fit for Secure Boot")
-	return installEFI(filepath.Dir(grubDir))
+	if l.Mirror == nil {
+		return refresh("/boot/efi", true)
+	}
+	// Each drive of a mirror has its own, and starts by the second file name.
+	var errs []error
+	for _, d := range l.Mirror.Drives {
+		if _, err := (partition{Part: d.Part}).device(); err != nil {
+			continue // it failed or is missing
+		}
+		errs = append(errs, d.onESP(func(esp string) error { return refresh(esp, false) }))
+	}
+	return errors.Join(errs...)
 }
 
 var grubLineRE = regexp.MustCompile(`(?m)^(GRUB_CMDLINE_LINUX|GRUB_CMDLINE_LINUX_DEFAULT)=["']?([^"'\n]*)`)

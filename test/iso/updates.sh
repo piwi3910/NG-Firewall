@@ -2,6 +2,8 @@
 # Makes updates for the installation test: a good one, one whose control service
 # does not start, and one that hangs early. Runs after iso/build-update.sh:
 #   test/iso/updates.sh VERSION
+# They are signed with a key made here, never with that of real updates. The test
+# makes its firewall trust build/test.pub.
 set -euo pipefail
 version=$1
 arch=$(dpkg --print-architecture)
@@ -13,10 +15,13 @@ make() { # name; changes the package in $root first
 	rm -f "$packages"/ngfw_*.deb
 	dpkg-deb --root-owner-group -Zgzip -z1 --build "$root" "$packages/ngfw_$version+${name}_$arch.deb" >/dev/null
 	(cd "$packages" && apt-ftparchive packages . >Packages)
-	build/ngfw-update pack -key build/update.key -version "$version+$name" -arch "$arch" -install "$install" "$packages" "build/test-$name.update"
+	build/ngfw-update pack -key "$key" -version "$version+$name" -arch "$arch" -install "$install" "$packages" "build/test-$name.update"
 }
 root=$(mktemp -d) few=$(mktemp -d)
-trap 'rm -rf "$root" "$few"' EXIT
+key=$(mktemp -u)
+trap 'rm -rf "$root" "$few" "$key"' EXIT
+build/ngfw-update key "$key"
+build/ngfw-update public "$key" >build/test.pub
 dpkg-deb -R "$all/ngfw_${version}_$arch.deb" "$root"
 
 mv "$root/usr/sbin/ngfwd" "$root/usr/sbin/ngfwd.real"

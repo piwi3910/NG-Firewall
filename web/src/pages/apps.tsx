@@ -96,7 +96,7 @@ export function Apps() {
       </div>
       {words || category ? (
         <Panel title={`Known apps: ${count(found.length)}`}>
-          <Table head={["App", "Name in policies", "Category"]} empty="Nothing matches.">
+          <Table filtered head={["App", "Name in policies", "Category"]} empty="Nothing matches.">
             {found.map((a) => (
               <tr key={a.name}>
                 <Cell className="font-medium">{a.title}</Cell>
@@ -111,7 +111,7 @@ export function Apps() {
         </Panel>
       ) : (
         <Panel title={catalog.data ? `Known apps: ${count(known.length)} in ${categories.length} categories` : "Known apps"}>
-          <Table head={["Category", "Name in policies", "Apps", ""]} empty={catalog.isPending ? "Loading…" : (catalog.error?.message ?? "None.")}>
+          <Table filtered head={["Category", "Name in policies", "Apps", ""]} empty={catalog.isPending ? "Loading…" : (catalog.error?.message ?? "None.")}>
             {categories.map((c) => (
               <tr key={c.name}>
                 <Cell className="font-medium">{c.title}</Cell>

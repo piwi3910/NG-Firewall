@@ -193,7 +193,7 @@ func Validate(c Config) []api.Problem {
 	keys(v, "routes", c.Routes, func(r api.Route) string { return r.Destination }, nil, "")
 	keys(v, "dhcp", c.Dhcp, func(d api.DhcpServer) string { return d.Interface }, nil, "")
 
-	if where := controlChar(toMap(c)); where != "" {
+	if where := controlChar(withoutFiles(c)); where != "" {
 		v.add(at(where), "Line breaks and other control characters are not allowed")
 	}
 	v.interfaces(ifaces)
@@ -210,6 +210,20 @@ func Validate(c Config) []api.Problem {
 	}
 	v.unsuited(raw)
 	return v.problems
+}
+
+// withoutFiles is c as a map, without the values that are whole files with line
+// breaks: certificates, and the keys that some DNS providers give out.
+func withoutFiles(c Config) map[string]any {
+	c.Certificates = Ptr(slices.Clone(List(c.Certificates)))
+	for i := range *c.Certificates {
+		(*c.Certificates)[i].Chain, (*c.Certificates)[i].Key = nil, nil
+	}
+	c.DnsAccounts = Ptr(slices.Clone(List(c.DnsAccounts)))
+	for i := range *c.DnsAccounts {
+		(*c.DnsAccounts)[i].Settings = nil // reach the provider's program as they are, checked in dnsAccount
+	}
+	return toMap(c)
 }
 
 // controlChar finds the top-level part of v with a control character in it.
