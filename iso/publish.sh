@@ -31,7 +31,8 @@ if [ "$tag" = nightly ]; then
 	iso/versions.sh "$work/versions.json" "$base/channels" "$commit" "${files[@]}"
 else
 	# The commit is that of the last nightly build.
-	last=$([ -f "$work/versions.json" ] && jq -r '.commit // ""' "$work/versions.json" || true)
+	last=
+	if [ -f "$work/versions.json" ]; then last=$(jq -r '.commit // ""' "$work/versions.json"); fi
 	iso/versions.sh "$work/versions.json" "$base/$tag" "$last" "${files[@]}"
 fi
 gh release upload channels --repo "$GITHUB_REPOSITORY" --clobber "$work/versions.json"
