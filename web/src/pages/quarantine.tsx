@@ -24,6 +24,7 @@ const settings: Field[] = [
       { value: "country", label: "country: it is in a country where it never was (unusual behaviour)" },
       { value: "volume", label: "volume: it sends far more than usual (unusual behaviour)" },
       { value: "scan", label: "scan: it contacts many devices or ports in a short time" },
+      { value: "dns", label: "dns: it hides data in DNS or tries random names" },
     ],
     help: "Empty means attack. One address on a list can also be a false alarm",
   },

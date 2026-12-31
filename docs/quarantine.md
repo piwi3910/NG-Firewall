@@ -49,6 +49,8 @@ nobody looks. Quarantine is off until you turn it on:
 - With `reason decoy`, a connection to a [decoy](decoy.md).
 - With `reason country`, `volume` or `scan`, [unusual behaviour](unusual-behaviour.md) of
   that kind. Watch its alerts for some weeks first.
+- With `reason dns`, a tunnel or many random names that the
+  [DNS filter](dns-filtering.md#suspicious-questions) finds.
 - You, with **Add device** on the page:
 
     ```
@@ -78,7 +80,7 @@ quarantine is off:
 
 - `attack`: intrusion prevention found a major or critical attack in what a device
   inside sends, or one from outside that it did not stop, or somebody connected to
-  a [decoy](decoy.md). At most one an hour for
+  a [decoy](decoy.md), or a device [asked for names](dns-filtering.md#suspicious-questions) as malware does. At most one an hour for
   each sender, and 20 for all of them. The log has every attack.
 - `quarantine`: a device was cut off, or is back.
 

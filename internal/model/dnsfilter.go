@@ -100,6 +100,16 @@ func (v *checker) dnsFilter() {
 		}
 	}
 
+	if s := f.Suspicious; s != nil {
+		if s.Action != nil && !s.Action.Valid() && *s.Action != "" {
+			v.add(p("suspicious", "action"), "Choose alert, block or off")
+		}
+		if s.Hours != nil && (*s.Hours < 1 || *s.Hours > 720) {
+			v.add(p("suspicious", "hours"), "Stop a domain for 1 to 720 hours")
+		}
+		domains(s.Ignore, p("suspicious", "ignore"))
+	}
+
 	groups, networks := map[string]bool{}, map[netip.Prefix]string{}
 	for _, x := range Items(f.Groups) {
 		unique("groups", x.Name, groups)
