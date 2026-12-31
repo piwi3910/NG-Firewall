@@ -189,6 +189,31 @@ var operational = []command{
 	leaf("exit", "Leave"),
 }
 
+var commitWords = []command{
+	leaf("check", "Look for problems without changing anything"),
+	{word: "confirmed", help: "Choose how long it waits for confirm", args: func(*CLI, []string) []Option {
+		return []Option{{"<minutes>", "1 to 60"}, {"comment", "Describe the change"}}
+	}},
+	{word: "permanent", help: "Keep it without asking, such as in a script"},
+	{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
+}
+
+func rollbackArgs(_ *CLI, ws []string) []Option {
+	switch len(ws) {
+	case 0:
+		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
+	case 1:
+		return []Option{{"commit", "Use it at once, and return after 5 minutes unless confirmed"}}
+	case 2:
+		var out []Option
+		for _, w := range commitWords {
+			out = append(out, Option{w.word, w.help})
+		}
+		return out
+	}
+	return nil
+}
+
 var configuration = []command{
 	{word: "set", help: "Add or change a setting", args: (*CLI).setOptions},
 	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
@@ -196,20 +221,11 @@ var configuration = []command{
 	{word: "rename", help: "Give an entry another name, also everywhere it is used", args: (*CLI).renameOptions},
 	{word: "references", help: "Show where an entry is used", args: (*CLI).renameOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
-	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: []command{
-		leaf("check", "Look for problems without changing anything"),
-		{word: "confirmed", help: "Choose how long it waits for confirm", args: func(*CLI, []string) []Option {
-			return []Option{{"<minutes>", "1 to 60"}, {"comment", "Describe the change"}}
-		}},
-		{word: "permanent", help: "Keep it without asking, such as in a script"},
-		{word: "comment", help: "Describe the change", args: func(*CLI, []string) []Option { return []Option{{"<text>", "In quotes"}} }},
-	}},
+	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: commitWords},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},
-	{word: "rollback", help: "Load an earlier version into the draft", args: func(*CLI, []string) []Option {
-		return []Option{{"<number>", "0 is the running version, 1 the one before"}}
-	}},
+	{word: "rollback", help: "Go back to an earlier version, through the draft or at once", args: rollbackArgs},
 	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {
 		return []Option{{"<file>", "Such as a copy of /etc/ngfw/ngfw.conf"}}
 	}},

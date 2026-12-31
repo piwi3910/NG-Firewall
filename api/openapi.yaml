@@ -546,6 +546,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VersionDetail' }
         default: { $ref: '#/components/responses/Error' }
+  /config/history/{version}/restore:
+    post:
+      operationId: restoreVersion
+      tags: [configuration]
+      summary: Go back to an earlier version
+      description: |
+        Commits the earlier version again, as a new version. It replaces the draft, so changes in it
+        that were not committed are lost. Users keep the passwords and other credentials they have now.
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommitRequest' }
+      responses:
+        '200':
+          description: Committed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Version' }
+        default: { $ref: '#/components/responses/Error' }
   /status:
     get:
       operationId: getStatus
@@ -2304,6 +2329,18 @@ components:
         changes:
           type: array
           items: { $ref: '#/components/schemas/Change' }
+        restore: { $ref: '#/components/schemas/RestorePreview' }
+    RestorePreview:
+      type: object
+      description: What going back to this version would change now. Absent for the running version
+      required: [changes, problems]
+      properties:
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/Change' }
+        problems:
+          type: array
+          items: { $ref: '#/components/schemas/Problem' }
     Status:
       type: object
       required: [hostname, softwareVersion, architecture, uptimeSeconds, cpuCount, load, memoryTotal, memoryUsed, connections, connectionsMax, version]
