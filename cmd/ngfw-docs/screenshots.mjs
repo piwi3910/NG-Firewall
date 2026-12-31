@@ -191,6 +191,20 @@ const special = {
     await page.getByRole("button", { name: "Block", exact: true }).click();
     await shoot(dialog(), file);
   },
+  /** The map while it follows a device. */
+  async _follow(file) {
+    await open("map");
+    await page.getByRole("button", { name: /^television/ }).first().click();
+    await page.getByRole("heading", { name: "Where its traffic goes now" }).waitFor();
+    await page.waitForTimeout(300);
+    await whole(file);
+  },
+  /** The dialog that puts a device into an address object. */
+  async "_add-to-object"(file) {
+    await open("devices");
+    await page.getByRole("button", { name: "Add Kitchen speaker to an object" }).click();
+    await shoot(dialog(), file);
+  },
   /** The dialog that shows what an earlier version changes. */
   async "_go-back"(file) {
     await open("history");

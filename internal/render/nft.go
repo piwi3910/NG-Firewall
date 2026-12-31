@@ -259,6 +259,15 @@ func UpdateSets(c model.Config, contents objects.Contents) string {
 			}
 		}
 	}
+	for _, a := range c.Addresses {
+		if !used[a.Name] || !objects.HardwareChanges(c, a.Name) {
+			continue
+		}
+		fmt.Fprintf(&b, "flush set %s %s\n", Table, macSet(a.Name))
+		if macs := contents.MACs(c, a.Name); len(macs) > 0 {
+			fmt.Fprintf(&b, "add element %s %s { %s }\n", Table, macSet(a.Name), strings.Join(macs, ", "))
+		}
+	}
 	updateUserSets(&b, c, contents)
 	return b.String()
 }

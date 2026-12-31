@@ -10,6 +10,7 @@
 | `show interfaces` | Overview | Links, addresses and traffic |
 | `show report apps week` | Reports | [Websites, apps, devices and more](reports.md) on record |
 | `show usage day` | Overview | Devices, apps and destinations with the most traffic |
+| `show devices` | Network map | [Devices](devices.md) on your networks and where their traffic goes |
 | `show traffic` | Live traffic | Who uses the line now |
 | `show connections` | Live traffic | What is open, the largest first |
 | `show log follow` | Log | Decisions of policies, attacks, threats |

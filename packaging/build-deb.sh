@@ -89,7 +89,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, freeradius, modemmanager, polkitd, usb-modeswitch, console-setup, kbd,$signed ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, freeradius, modemmanager, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line

@@ -835,7 +835,8 @@ paths:
     get:
       operationId: getDevices
       tags: [status]
-      summary: Devices seen on the connected networks and whose they are
+      summary: Devices found on the inside networks, what they are and whose
+      description: Those that are away now are in the list too, until the firewall forgets them
       responses:
         '200':
           description: Devices
@@ -844,6 +845,47 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/devices/search:
+    post:
+      operationId: searchDevices
+      tags: [status]
+      summary: Look for devices in the inside networks now
+      description: The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+      responses:
+        '202': { description: The search started }
+        default: { $ref: '#/components/responses/Error' }
+  /status/devices/traffic:
+    get:
+      operationId: getDeviceFlows
+      tags: [status]
+      summary: Where the traffic of one device goes now
+      parameters:
+        - name: device
+          in: query
+          required: true
+          description: Hardware address or IP address of the device
+          schema: { type: string }
+      responses:
+        '200':
+          description: What it talks to, the most traffic first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DeviceFlow' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/network-map:
+    get:
+      operationId: getNetworkMap
+      tags: [status]
+      summary: The internet lines and the networks with devices around this firewall
+      responses:
+        '200':
+          description: The map
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NetworkMap' }
         default: { $ref: '#/components/responses/Error' }
   /status/mobile:
     get:
@@ -2501,6 +2543,75 @@ components:
         device: { type: string, description: Name in the configuration }
         user: { type: string, description: Whose traffic this is in policies }
         source: { type: string, description: 'How the user is known, such as device, sign-in or vpn' }
+        connected: { type: boolean, description: Answered within the last minutes }
+        zone: { type: string }
+        name: { type: string, description: 'The best name there is: from the configuration, from DHCP, or what the device calls itself' }
+        kind: { $ref: '#/components/schemas/DeviceKind' }
+        system: { $ref: '#/components/schemas/DeviceSystem' }
+        detectedKind: { $ref: '#/components/schemas/DeviceKind', description: 'What the firewall found out by itself, where the configuration says another kind' }
+        detectedSystem: { $ref: '#/components/schemas/DeviceSystem', description: 'What the firewall found out by itself, where the configuration says another system' }
+        maker: { type: string, description: Who made it or its network card }
+        model: { type: string, description: What the device says it is }
+        privateAddress: { type: boolean, description: 'The hardware address is made up, as phones do for each network. It can change' }
+        firstSeen: { type: string, format: date-time }
+        lastSeen: { type: string, format: date-time }
+        objects:
+          type: array
+          description: 'Address objects that hold this device by its name, or by its kind and system'
+          items: { type: string }
+    DeviceKind:
+      type: string
+      enum: [phone, tablet, computer, server, printer, tv, speaker, camera, console, smart-home, network]
+      description: What sort of device it is
+    DeviceSystem:
+      type: string
+      enum: [android, ios, macos, windows, linux, chromeos]
+      description: 'Operating system of a device. ios is an iPhone or iPad'
+    DeviceFlow:
+      type: object
+      required: [peer, protocol, connections, receiveBitsPerSecond, sendBitsPerSecond]
+      properties:
+        peer: { type: string, description: Address on the other side }
+        peerName: { type: string, description: 'Name of the other side, if it is a known device' }
+        peerMac: { type: string, description: 'Hardware address of the other side, if it is a device on an inside network' }
+        protocol: { type: string }
+        port: { type: integer }
+        app: { type: string }
+        policy: { type: string, description: 'Policy that allowed it, if it is known' }
+        interface: { type: string, description: 'Interface on the other side, if it is known' }
+        connections: { type: integer }
+        receiveBitsPerSecond: { type: integer, format: int64, description: Towards the device }
+        sendBitsPerSecond: { type: integer, format: int64, description: From the device }
+    NetworkMap:
+      type: object
+      required: [lines, networks]
+      properties:
+        lines:
+          type: array
+          description: Ways to the internet
+          items: { $ref: '#/components/schemas/MapInterface' }
+        networks:
+          type: array
+          description: Networks with devices
+          items: { $ref: '#/components/schemas/MapInterface' }
+    MapInterface:
+      type: object
+      required: [interface, up, networks]
+      properties:
+        interface: { type: string }
+        type: { type: string, description: 'Such as vlan or pppoe' }
+        description: { type: string }
+        zone: { type: string }
+        vlanId: { type: integer }
+        up: { type: boolean }
+        networks:
+          type: array
+          description: Addresses of the firewall there
+          items: { type: string }
+        equipment:
+          type: array
+          description: Switches and access points at the port, if it speaks LLDP
+          items: { type: string }
     Draft:
       type: object
       required: [revision, config, changes, problems]
@@ -2658,10 +2769,16 @@ components:
           description: Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
     ObjectStatus:
       type: object
-      required: [name, type, count, entries]
+      required: [name, type, live, origin, count, entries]
       properties:
         name: { type: string }
         type: { type: string }
+        live: { type: boolean, description: 'The contents come from somewhere else and change while the firewall runs. Nobody edits them by hand' }
+        origin: { type: string, description: 'Where the contents come from, in words' }
+        hardware:
+          type: array
+          description: Hardware addresses that belong to the object
+          items: { type: string }
         count: { type: integer, description: Number of address ranges }
         entries:
           type: array
@@ -4038,6 +4155,7 @@ components:
           x-cli-key: name
           description: Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked
           items: { $ref: '#/components/schemas/Device' }
+        deviceDetection: { $ref: '#/components/schemas/DeviceDetection' }
         signIn: { $ref: '#/components/schemas/SignIn' }
         assistant: { $ref: '#/components/schemas/Assistant' }
         telemetry: { $ref: '#/components/schemas/Telemetry' }
@@ -4489,8 +4607,19 @@ components:
           x-object: address
           description: IP addresses, for devices behind another router
           items: { type: string }
+        kind: { $ref: '#/components/schemas/DeviceKind', description: 'What sort of device it is. Empty means what the firewall finds out, and a value here wins over that' }
+        system: { $ref: '#/components/schemas/DeviceSystem', description: 'Its operating system. Empty means what the firewall finds out, and a value here wins over that' }
         admit: { type: boolean, description: Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked }
         vlan: { type: integer, minimum: 1, maximum: 4094, description: VLAN for this device when it joins that way. Empty means what the access point or switch uses }
+    DeviceDetection:
+      type: object
+      x-cli-name: device-detection
+      description: How the firewall finds the devices on its inside networks. It does so without any setting
+      properties:
+        disabled: { type: boolean, description: Do not look for devices and forget those that were found }
+        listenOnly: { type: boolean, x-cli-name: listen-only, description: 'Only notice devices that use the firewall. Send nothing to look for others, and do not ask them for their name' }
+        report: { type: boolean, description: 'Report every device that was never seen before, in the log and to alerts about the event device' }
+        forgetDays: { type: integer, minimum: 1, maximum: 365, x-cli-name: forget-days, description: Forget devices that were away this long. Empty means 30 }
     SignIn:
       type: object
       x-cli-name: sign-in
@@ -4948,6 +5077,16 @@ components:
           x-ref: [devices]
           description: Devices for a device object
           items: { type: string }
+        kinds:
+          type: array
+          x-cli-name: kind
+          description: 'For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both'
+          items: { $ref: '#/components/schemas/DeviceKind' }
+        systems:
+          type: array
+          x-cli-name: system
+          description: 'For a device object: also every device with one of these operating systems, such as android'
+          items: { $ref: '#/components/schemas/DeviceSystem' }
         users:
           type: array
           x-cli-name: user
@@ -6266,7 +6405,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup]
+      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, time, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -6283,7 +6422,8 @@ components:
         the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
         central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
         a server behind the SSH bastion with another key, backup is a copy of the configuration that
-        could not be stored elsewhere
+        could not be stored elsewhere, device is one that was never seen before, if device
+        detection reports them
     AlertTarget:
       type: object
       required: [name, type]

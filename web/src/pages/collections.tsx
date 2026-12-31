@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { Config } from "../api";
 import { client, take, useDraft, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
-import { Cell, Panel, Table, Tag, when } from "../ui";
+import type { components } from "../schema";
+import { Cell, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
 import { appChoices, useApps } from "./apps";
+import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./found";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { devices, dynamicObjects, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
@@ -424,7 +427,7 @@ const countries = countryCodes.map((value) => ({ value, label: `${countryNames.o
 const definedBy: Record<string, string> = { group: "members", zone: "zones", device: "devices", user: "users", tag: "tags", country: "countries" };
 
 const kind = (type: string, title: string, about: string) => ({ [type]: { title, about, fresh: { type } } });
-const kinds = {
+const objectKinds = {
   ...kind("static", "Hosts and networks", "Addresses, networks and ranges that you type"),
   ...kind("group", "Groups", "Other objects together under one name"),
   ...kind("dns", "DNS names", "The addresses of host names, looked up again and again"),
@@ -432,32 +435,79 @@ const kinds = {
   ...kind("dynamic", "Dynamic", "Filled by programs, policies and monitors, without a commit"),
   ...kind("interface", "Interfaces", "The networks of an interface, also when the provider changes them"),
   ...kind("zone", "Zones", "The networks behind the interfaces of a zone"),
-  ...kind("device", "Devices", "Known devices, wherever they are now"),
+  ...kind("device", "Devices", "By name, or all of a kind, such as Android phones"),
   ...kind("user", "Users", "The devices, sign-ins and VPN connections of people"),
   ...kind("country", "Countries", "Networks used in some countries"),
   ...kind("tag", "Route tags", "The networks of all routes with a tag"),
 };
 
+/** Whether something else than a person fills an object, or a member of a group. */
+const changesItself = (c: Config, i: Item, seen: string[] = []): boolean =>
+  i.type === "group" ? ((i.members as string[] | undefined) ?? []).some((m) => !seen.includes(m) && c.addresses.some((a) => a.name === m && changesItself(c, a, [...seen, m]))) : (i.type ?? "static") !== "static";
+
+const deviceWords = (i: Item) => {
+  const what = [((i.kinds as DeviceKind[] | undefined) ?? []).map((k) => kinds[k]?.label ?? k).join(" or "), ((i.systems as (keyof typeof systems)[] | undefined) ?? []).map((s) => systems[s] ?? s).join(" or ")].filter(Boolean);
+  return [...((i.devices as string[] | undefined) ?? []), ...(what.length ? [`all: ${what.join(", ")}`] : [])];
+};
+
+/** What an object holds now, only to look at. */
+function Contents({ of: s, onClose }: { of: components["schemas"]["ObjectStatus"]; onClose: () => void }) {
+  return (
+    <Dialog title={`Contents of ${s.name}`} onClose={onClose}>
+      <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-soft">From</dt>
+        <dd className="break-words">{s.origin}</dd>
+        {s.live && s.updated && (
+          <>
+            <dt className="text-soft">Updated</dt>
+            <dd>{when(s.updated)}</dd>
+          </>
+        )}
+      </dl>
+      {s.live && <Notice tone="info">This object is dynamic. Its contents change by themselves, so they cannot be edited here.</Notice>}
+      {s.error && <Notice tone="bad">{s.error}</Notice>}
+      <ul aria-label="Addresses" className="mt-3 max-h-80 overflow-y-auto font-mono text-xs leading-6">
+        {s.entries.map((e) => (
+          <li key={e}>{e}</li>
+        ))}
+        {s.count > s.entries.length && <li className="font-sans text-soft">and {(s.count - s.entries.length).toLocaleString()} more</li>}
+        {s.count === 0 && <li className="font-sans text-soft">Nothing now, so it matches no traffic by address.</li>}
+      </ul>
+      {s.hardware && (
+        <p className="mt-3 text-xs text-soft">
+          Hardware addresses: <span className="font-mono">{s.hardware.join(", ")}</span>
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
 export function Addresses() {
   const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
   const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000, enabled: onFirewall });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
+  const [looking, setLooking] = useState("");
+  const shown = live.data?.find((x) => x.name === looking);
   return (
     <CollectionPage
       name="addresses"
       noun="address object"
       title="Address objects"
-      about="Named addresses for policies, NAT and routes. All but static ones change while the firewall runs."
+      about="Named addresses for policies, NAT and routes. You type the contents of static objects. The firewall fills dynamic ones, and you only say what they follow."
       empty="No address objects yet."
       fresh={() => ({ name: "", type: "static" })}
       group={(i) => String(i.type ?? "static")}
-      groups={kinds}
+      groups={objectKinds}
       columns={[
         nameColumn,
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
+            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">{live.data?.find((x) => x.name === i.name)?.origin ?? "filled through the API"}</span> : i.type === "device" ? <Words of={deviceWords(i)} /> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
+        },
+        {
+          head: "Contents",
+          cell: (i, c) => (changesItself(c, i) ? <Tag tone="good">dynamic</Tag> : <Tag>static</Tag>),
         },
         {
           head: "Now", live: true,
@@ -465,8 +515,10 @@ export function Addresses() {
             const s = live.data?.find((x) => x.name === i.name);
             if (!s) return <span className="text-soft">not committed</span>;
             return (
-              <span title={s.entries.slice(0, 30).join("\n")}>
-                {s.count.toLocaleString()} {s.count === 1 ? "entry" : "entries"}
+              <span>
+                <button type="button" className="text-link hover:underline" aria-label={`Show the contents of ${s.name}`} onClick={() => setLooking(s.name)}>
+                  {s.count.toLocaleString()} {s.count === 1 ? "entry" : "entries"}
+                </button>
                 {s.error && <p className="max-w-xs text-xs text-bad">{s.error}</p>}
               </span>
             );
@@ -487,7 +539,7 @@ export function Addresses() {
             { value: "feed", label: "Feed: a list from the web" },
             { value: "interface", label: "Interface: its networks, also when the provider changes them" },
             { value: "zone", label: "Zone: the networks behind its interfaces" },
-            { value: "device", label: "Device: wherever it is now" },
+            { value: "device", label: "Device: by name or by kind" },
             { value: "user", label: "User: the devices, sign-ins and VPN connections of people" },
             { value: "tag", label: "Tag: the networks of routes with it" },
             { value: "country", label: "Country: networks used there" },
@@ -499,7 +551,9 @@ export function Addresses() {
         { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
         { key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), show: is("interface") },
         { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), show: is("zone"), help: "A zone with the way to the internet stands for its own networks, not for the internet" },
-        { key: "devices", label: "Devices", type: "list", only: true, options: devices, show: is("device") },
+        { key: "devices", label: "Devices", type: "list", only: true, options: devices, show: is("device"), any: "None by name" },
+        { key: "kinds", label: "And all devices of these kinds", type: "list", only: true, options: kindOptions, show: is("device"), any: "Any kind", help: "As the firewall recognises them, also those that join later" },
+        { key: "systems", label: "With one of these operating systems", type: "list", only: true, options: systemOptions, show: is("device"), any: "Any system", help: "Phones and Android together mean all Android phones. A device can fake what it is, so block with this, and allow by name" },
         { key: "users", label: "Users and groups", type: "list", only: true, options: people, show: is("user") },
         { key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, show: is("tag"), help: "Static routes and routes from other routers" },
         { key: "countries", label: "Countries", type: "list", only: true, options: () => countries, show: is("country"), help: "Where an address is used, which a VPN or a mobile network can hide. Updated every month" },
@@ -519,6 +573,7 @@ export function Addresses() {
       <p className="mt-4 text-xs text-soft">
         Countries: <a className="text-link" href="https://db-ip.com" target="_blank" rel="noreferrer">IP Geolocation by DB-IP</a>
       </p>
+      {shown && <Contents of={shown} onClose={() => setLooking("")} />}
     </CollectionPage>
   );
 }

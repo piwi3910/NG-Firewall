@@ -83,6 +83,8 @@ export const status = {
     { address: "192.168.1.20", name: "laptop", mac: "02:00:00:00:00:20", interface: "eth1", connections: 96, receiveBitsPerSecond: 48.2e6, sendBitsPerSecond: 2.1e6 },
     { address: "192.168.1.31", name: "television", mac: "02:00:00:00:00:31", interface: "eth1", connections: 12, receiveBitsPerSecond: 17.5e6, sendBitsPerSecond: 0.3e6 },
     { address: "192.168.1.10", name: "nas", mac: "02:00:00:00:00:10", interface: "eth1", connections: 24, receiveBitsPerSecond: 0.4e6, sendBitsPerSecond: 6.8e6 },
+    { address: "192.168.1.44", name: "Ann's phone", mac: "02:00:00:00:00:44", interface: "eth1", connections: 9, receiveBitsPerSecond: 0.7e6, sendBitsPerSecond: 0.1e6 },
+    { address: "192.168.20.14", name: "Kitchen speaker", mac: "02:00:00:00:00:52", interface: "eth2", connections: 3, receiveBitsPerSecond: 0.3e6, sendBitsPerSecond: 0.02e6 },
   ],
   "/status/connections": {
     total: 3,
@@ -103,7 +105,7 @@ export const status = {
   ],
   "/status/quarantine": () => ({
     enabled: true,
-    devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.131"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
+    devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
   }),
   "/status/blocked": () => ({
     enabled: true,
@@ -112,10 +114,35 @@ export const status = {
       { address: "2001:db8:66:1::/64", reason: "manual", text: "Keeps trying", by: "admin", since: ago(190), until: ago(-1250) },
     ],
   }),
-  "/status/devices": [
-    { mac: "02:00:00:00:00:20", addresses: ["192.168.1.120"], interface: "eth1", hostname: "laptop" },
-    { mac: "02:00:00:00:00:31", addresses: ["192.168.1.131"], interface: "eth1", hostname: "television" },
+  "/status/devices": () => {
+    const d = (last, address, name, kind, maker, more = {}) => {
+      const other = address.startsWith("192.168.20.");
+      return { mac: `02:00:00:00:00:${last}`, addresses: [address], name, kind, maker, interface: other ? "eth2" : "eth1", zone: other ? "things" : "inside", connected: true, firstSeen: ago(40 * day), lastSeen: ago(0), ...more };
+    };
+    return [
+      d("10", "192.168.1.10", "nas", "server", "Synology"),
+      d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
+      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K" }),
+      d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
+      d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
+      d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),
+      d("52", "192.168.20.14", "Kitchen speaker", "speaker", "Sonos", { model: "One" }),
+      d("53", "192.168.20.15", "Front door", "camera", "Reolink"),
+      d("54", "192.168.20.16", "Thermostat", "smart-home", "Espressif"),
+    ];
+  },
+  "/status/devices/traffic": [
+    { peer: "203.0.113.17", protocol: "udp", port: 443, app: "youtube", policy: "inside-to-internet", interface: "eth0", connections: 3, receiveBitsPerSecond: 12.1e6, sendBitsPerSecond: 0.2e6 },
+    { peer: "192.168.1.10", peerName: "nas", peerMac: "02:00:00:00:00:10", protocol: "tcp", port: 445, interface: "eth1", connections: 1, receiveBitsPerSecond: 5.1e6, sendBitsPerSecond: 0.1e6 },
+    { peer: "203.0.113.80", protocol: "tcp", port: 443, policy: "inside-to-internet", interface: "eth0", connections: 6, receiveBitsPerSecond: 0.3e6, sendBitsPerSecond: 0.01e6 },
   ],
+  "/status/network-map": {
+    lines: [{ interface: "eth0", type: "ethernet", zone: "outside", up: true, networks: ["198.51.100.10/24"] }],
+    networks: [
+      { interface: "eth1", type: "ethernet", zone: "inside", up: true, networks: ["192.168.1.1/24", "2001:db8:10::1/64"] },
+      { interface: "eth2", type: "ethernet", zone: "things", up: true, networks: ["192.168.20.1/24"], equipment: ["switch-1"] },
+    ],
+  },
   "/config/history": () => [
     { version: 12, time: ago(2 * day), user: "admin", comment: "Guest network", current: true },
     { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
@@ -133,12 +160,13 @@ export const status = {
     },
   }),
   "/objects": () => [
-    { name: "admins", type: "static", count: 1, entries: ["192.168.1.20"] },
-    { name: "servers", type: "static", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
-    { name: "updates", type: "dns", count: 2, entries: ["203.0.113.40", "2001:db8:40::1"], updated: ago(3) },
-    { name: "quarantine", type: "dynamic", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
-    { name: "nas", type: "static", count: 1, entries: ["192.168.1.10"] },
-    { name: "core-router", type: "static", count: 1, entries: ["192.168.1.2"] },
+    { name: "admins", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.20"] },
+    { name: "servers", type: "static", live: false, origin: "Typed in the configuration", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
+    { name: "updates", type: "dns", live: true, origin: "DNS, by looking up updates.example.com", count: 2, entries: ["203.0.113.40", "2001:db8:40::1"], updated: ago(3) },
+    { name: "quarantine", type: "dynamic", live: true, origin: "Filled by the policy block-scanners", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
+    { name: "nas", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.10"] },
+    { name: "core-router", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.2"] },
+    { name: "android-phones", type: "device", live: true, origin: "Device detection, which recognises them on the network", count: 1, entries: ["192.168.1.44"], hardware: ["02:00:00:00:00:44"], updated: ago(1) },
   ],
   "/status/updates": () => ({
     supported: true,

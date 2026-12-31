@@ -355,6 +355,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go s.Measure(ctx)
 	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)
+	discovered := make(chan struct{})
+	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()
+	defer func() { stop(); <-discovered }() // it saves what it found
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go decryption.ServeTrust(ctx)

@@ -29,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
+	"github.com/piwi3910/NG-Firewall/internal/discover"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
@@ -89,6 +90,8 @@ type Server struct {
 	// going on. Without a kernel to ask they do nothing.
 	Cut    func(ctx context.Context, match func(diag.Tracked) bool) ([]diag.Tracked, error)
 	Refuse func(ctx context.Context, l []diag.Tracked) error
+	// Discovery finds the devices on the inside networks.
+	Discovery *discover.Manager
 	// Past remembers measurements for graphs.
 	Past *Past
 	// Offsite stores copies of the configuration elsewhere.
@@ -137,6 +140,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
 		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {},
 	}
+	s.UseDiscovery(discover.New(filepath.Join(filepath.Dir(usersPath), "devices.json")))
 	e.OnReturn = func(v int) {
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
 		s.auth.Sweep()
@@ -411,6 +415,7 @@ func (s *Server) GetObjects(context.Context, api.GetObjectsRequestObject) (api.G
 func (s *Server) UpdateObject(ctx context.Context, r api.UpdateObjectRequestObject) (api.UpdateObjectResponseObject, error) {
 	from(ctx).detail = strings.TrimSpace(r.Name + " added " + strings.Join(model.List(r.Body.Add), " ") + " removed " + strings.Join(model.List(r.Body.Remove), " "))
 	err := s.engine.Objects().Update(r.Name, model.List(r.Body.Add), model.List(r.Body.Remove), minutes(r.Body.TtlMinutes))
+	s.credit(ctx, r.Name, err)
 	st, err := s.object(r.Name, err)
 	return api.UpdateObject200JSONResponse(st), err
 }
@@ -418,8 +423,16 @@ func (s *Server) UpdateObject(ctx context.Context, r api.UpdateObjectRequestObje
 func (s *Server) ReplaceObject(ctx context.Context, r api.ReplaceObjectRequestObject) (api.ReplaceObjectResponseObject, error) {
 	from(ctx).detail = fmt.Sprintf("%s, %d entries", r.Name, len(r.Body.Entries))
 	err := s.engine.Objects().Replace(r.Name, r.Body.Entries, minutes(r.Body.TtlMinutes))
+	s.credit(ctx, r.Name, err)
 	st, err := s.object(r.Name, err)
 	return api.ReplaceObject200JSONResponse(st), err
+}
+
+// credit remembers who fills an object, for the pages that show it.
+func (s *Server) credit(ctx context.Context, name string, err error) {
+	if c := from(ctx); err == nil && c.Name != "" {
+		s.engine.Objects().Credit(name, c.Name)
+	}
 }
 
 func minutes(n *int) time.Duration { return time.Duration(max(model.Int(n), 0)) * time.Minute }

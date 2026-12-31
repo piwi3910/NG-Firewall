@@ -58,7 +58,7 @@ type directory struct {
 }
 
 func (s *Server) look(ctx context.Context, c model.Config) *directory {
-	d := &directory{noSites: model.Bool(c.Reporting.NoSites), inside: inside(c), name: deviceNames(ctx, c), users: map[string]string{}, zones: map[string]string{}}
+	d := &directory{noSites: model.Bool(c.Reporting.NoSites), inside: inside(c), name: s.deviceNames(ctx, c), users: map[string]string{}, zones: map[string]string{}}
 	for _, z := range c.Zones {
 		for _, i := range z.Interfaces {
 			d.zones[i] = z.Name

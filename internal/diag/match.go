@@ -129,7 +129,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	// sends reports whether an object has the sender, also by its network card.
 	sends := func(names *[]string) bool {
 		return within(names, q.Source) || q.Hardware != "" && slices.ContainsFunc(model.List(names), func(n string) bool {
-			return slices.Contains(objects.MACs(c, n), q.Hardware)
+			return slices.Contains(contents.MACs(c, n), q.Hardware)
 		})
 	}
 	tag := ""

@@ -835,8 +835,65 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Devices seen on the connected networks and whose they are */
+        /**
+         * Devices found on the inside networks, what they are and whose
+         * @description Those that are away now are in the list too, until the firewall forgets them
+         */
         get: operations["getDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/devices/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for devices in the inside networks now
+         * @description The firewall also does this by itself. The answer comes at once, and what is found appears in the list within a minute
+         */
+        post: operations["searchDevices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/devices/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the traffic of one device goes now */
+        get: operations["getDeviceFlows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/network-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The internet lines and the networks with devices around this firewall */
+        get: operations["getNetworkMap"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2693,6 +2750,84 @@ export interface components {
             user?: string;
             /** @description How the user is known, such as device, sign-in or vpn */
             source?: string;
+            /** @description Answered within the last minutes */
+            connected?: boolean;
+            zone?: string;
+            /** @description The best name there is: from the configuration, from DHCP, or what the device calls itself */
+            name?: string;
+            kind?: components["schemas"]["DeviceKind"];
+            system?: components["schemas"]["DeviceSystem"];
+            /** @description What the firewall found out by itself, where the configuration says another kind */
+            detectedKind?: components["schemas"]["DeviceKind"];
+            /** @description What the firewall found out by itself, where the configuration says another system */
+            detectedSystem?: components["schemas"]["DeviceSystem"];
+            /** @description Who made it or its network card */
+            maker?: string;
+            /** @description What the device says it is */
+            model?: string;
+            /** @description The hardware address is made up, as phones do for each network. It can change */
+            privateAddress?: boolean;
+            /** Format: date-time */
+            firstSeen?: string;
+            /** Format: date-time */
+            lastSeen?: string;
+            /** @description Address objects that hold this device by its name, or by its kind and system */
+            objects?: string[];
+        };
+        /**
+         * @description What sort of device it is
+         * @enum {string}
+         */
+        DeviceKind: "phone" | "tablet" | "computer" | "server" | "printer" | "tv" | "speaker" | "camera" | "console" | "smart-home" | "network";
+        /**
+         * @description Operating system of a device. ios is an iPhone or iPad
+         * @enum {string}
+         */
+        DeviceSystem: "android" | "ios" | "macos" | "windows" | "linux" | "chromeos";
+        DeviceFlow: {
+            /** @description Address on the other side */
+            peer: string;
+            /** @description Name of the other side, if it is a known device */
+            peerName?: string;
+            /** @description Hardware address of the other side, if it is a device on an inside network */
+            peerMac?: string;
+            protocol: string;
+            port?: number;
+            app?: string;
+            /** @description Policy that allowed it, if it is known */
+            policy?: string;
+            /** @description Interface on the other side, if it is known */
+            interface?: string;
+            connections: number;
+            /**
+             * Format: int64
+             * @description Towards the device
+             */
+            receiveBitsPerSecond: number;
+            /**
+             * Format: int64
+             * @description From the device
+             */
+            sendBitsPerSecond: number;
+        };
+        NetworkMap: {
+            /** @description Ways to the internet */
+            lines: components["schemas"]["MapInterface"][];
+            /** @description Networks with devices */
+            networks: components["schemas"]["MapInterface"][];
+        };
+        MapInterface: {
+            interface: string;
+            /** @description Such as vlan or pppoe */
+            type?: string;
+            description?: string;
+            zone?: string;
+            vlanId?: number;
+            up: boolean;
+            /** @description Addresses of the firewall there */
+            networks: string[];
+            /** @description Switches and access points at the port, if it speaks LLDP */
+            equipment?: string[];
         };
         Draft: {
             revision: number;
@@ -2821,6 +2956,12 @@ export interface components {
         ObjectStatus: {
             name: string;
             type: string;
+            /** @description The contents come from somewhere else and change while the firewall runs. Nobody edits them by hand */
+            live: boolean;
+            /** @description Where the contents come from, in words */
+            origin: string;
+            /** @description Hardware addresses that belong to the object */
+            hardware?: string[];
             /** @description Number of address ranges */
             count: number;
             /** @description The first 1000 ranges */
@@ -4202,6 +4343,7 @@ export interface components {
             groups: components["schemas"]["Group"][];
             /** @description Devices and the users they belong to. This recognises a device and does not prove who uses it, because addresses can be faked */
             devices: components["schemas"]["Device"][];
+            deviceDetection?: components["schemas"]["DeviceDetection"];
             signIn: components["schemas"]["SignIn"];
             assistant?: components["schemas"]["Assistant"];
             telemetry?: components["schemas"]["Telemetry"];
@@ -4609,10 +4751,25 @@ export interface components {
             macs?: string[];
             /** @description IP addresses, for devices behind another router */
             addresses?: string[];
+            /** @description What sort of device it is. Empty means what the firewall finds out, and a value here wins over that */
+            kind?: components["schemas"]["DeviceKind"];
+            /** @description Its operating system. Empty means what the firewall finds out, and a value here wins over that */
+            system?: components["schemas"]["DeviceSystem"];
             /** @description Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked */
             admit?: boolean;
             /** @description VLAN for this device when it joins that way. Empty means what the access point or switch uses */
             vlan?: number;
+        };
+        /** @description How the firewall finds the devices on its inside networks. It does so without any setting */
+        DeviceDetection: {
+            /** @description Do not look for devices and forget those that were found */
+            disabled?: boolean;
+            /** @description Only notice devices that use the firewall. Send nothing to look for others, and do not ask them for their name */
+            listenOnly?: boolean;
+            /** @description Report every device that was never seen before, in the log and to alerts about the event device */
+            report?: boolean;
+            /** @description Forget devices that were away this long. Empty means 30 */
+            forgetDays?: number;
         };
         /** @description How users sign in */
         SignIn: {
@@ -5054,6 +5211,10 @@ export interface components {
             zones?: string[];
             /** @description Devices for a device object */
             devices?: string[];
+            /** @description For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both */
+            kinds?: components["schemas"]["DeviceKind"][];
+            /** @description For a device object: also every device with one of these operating systems, such as android */
+            systems?: components["schemas"]["DeviceSystem"][];
             /** @description Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections */
             users?: string[];
             /** @description Tags for a tag object. It holds the networks of all routes with one of them */
@@ -6395,10 +6556,11 @@ export interface components {
          *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
          *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
          *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
-         *     could not be stored elsewhere
+         *     could not be stored elsewhere, device is one that was never seen before, if device
+         *     detection reports them
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
@@ -8591,6 +8753,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    searchDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The search started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDeviceFlows: {
+        parameters: {
+            query: {
+                /** @description Hardware address or IP address of the device */
+                device: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it talks to, the most traffic first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceFlow"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getNetworkMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The map */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkMap"];
                 };
             };
             default: components["responses"]["Error"];

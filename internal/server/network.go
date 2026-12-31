@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -91,7 +92,7 @@ func (s *Server) FindTelegramChats(ctx context.Context, r api.FindTelegramChatsR
 
 // DeviceName gives the name of the device with an address, or nothing.
 func (s *Server) DeviceName(ctx context.Context, address string) string {
-	name, _ := deviceNames(ctx, s.engine.Effective())(address)
+	name, _ := s.deviceNames(ctx, s.engine.Effective())(address)
 	return name
 }
 
@@ -138,7 +139,7 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 // GetTraffic measures the devices in the inside networks.
 func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
 	c := s.engine.Effective()
-	name := deviceNames(ctx, c)
+	name := s.deviceNames(ctx, c)
 	out := s.network.devices.Read(inside(c))
 	for n := range out {
 		d := &out[n]
@@ -155,8 +156,16 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 
 // deviceNames returns a function that finds the name and the hardware address
 // of the device with an address. What is not known is empty.
-func deviceNames(ctx context.Context, c model.Config) func(address string) (name, mac string) {
+func (s *Server) deviceNames(ctx context.Context, c model.Config) func(address string) (name, mac string) {
 	names := map[string]string{} // by hardware address and by address
+	for _, d := range s.Discovery.List() {
+		if n := cmp.Or(d.Hostname, d.Name); n != "" && d.Connected {
+			names[d.MAC] = n
+			for _, a := range d.Addresses {
+				names[a] = n
+			}
+		}
+	}
 	for _, d := range c.Dhcp {
 		for _, r := range model.List(d.Reservations) {
 			names[r.Address], names[strings.ToLower(r.Mac)] = r.Name, r.Name
@@ -200,6 +209,11 @@ func inside(c model.Config) []diag.Inside {
 	for _, r := range c.Routes {
 		if gw, err := netip.ParseAddr(r.Gateway); err == nil && strings.HasSuffix(r.Destination, "/0") {
 			outward[model.GatewayInterface(c, gw)] = true
+		}
+	}
+	if c.Sdwan != nil {
+		for _, l := range model.List(c.Sdwan.Lines) {
+			outward[l.Interface] = true
 		}
 	}
 	var out []diag.Inside

@@ -79,6 +79,7 @@ nav:
       - Web application firewall: web-firewall.md
   - Access:
       - Users and sign-in: users.md
+      - Devices and the network map: devices.md
       - Guest Wi-Fi: guest-wifi.md
       - Wi-Fi accounts: wifi-accounts.md
       - SSH bastion: ssh-bastion.md
