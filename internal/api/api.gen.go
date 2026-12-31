@@ -72,6 +72,7 @@ func (e AddressCatalog) Valid() bool {
 
 // Defines values for AddressType.
 const (
+	AddressTypeCountry   AddressType = "country"
 	AddressTypeDevice    AddressType = "device"
 	AddressTypeDns       AddressType = "dns"
 	AddressTypeDynamic   AddressType = "dynamic"
@@ -87,6 +88,8 @@ const (
 // Valid indicates whether the value is a known member of the AddressType enum.
 func (e AddressType) Valid() bool {
 	switch e {
+	case AddressTypeCountry:
+		return true
 	case AddressTypeDevice:
 		return true
 	case AddressTypeDns:
@@ -397,6 +400,768 @@ func (e ConversationEntrySeverity) Valid() bool {
 	case ConversationEntrySeverityLow:
 		return true
 	case ConversationEntrySeverityMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Country.
+const (
+	CountryAD Country = "AD"
+	CountryAE Country = "AE"
+	CountryAF Country = "AF"
+	CountryAG Country = "AG"
+	CountryAI Country = "AI"
+	CountryAL Country = "AL"
+	CountryAM Country = "AM"
+	CountryAO Country = "AO"
+	CountryAQ Country = "AQ"
+	CountryAR Country = "AR"
+	CountryAS Country = "AS"
+	CountryAT Country = "AT"
+	CountryAU Country = "AU"
+	CountryAW Country = "AW"
+	CountryAX Country = "AX"
+	CountryAZ Country = "AZ"
+	CountryBA Country = "BA"
+	CountryBB Country = "BB"
+	CountryBD Country = "BD"
+	CountryBE Country = "BE"
+	CountryBF Country = "BF"
+	CountryBG Country = "BG"
+	CountryBH Country = "BH"
+	CountryBI Country = "BI"
+	CountryBJ Country = "BJ"
+	CountryBL Country = "BL"
+	CountryBM Country = "BM"
+	CountryBN Country = "BN"
+	CountryBO Country = "BO"
+	CountryBQ Country = "BQ"
+	CountryBR Country = "BR"
+	CountryBS Country = "BS"
+	CountryBT Country = "BT"
+	CountryBV Country = "BV"
+	CountryBW Country = "BW"
+	CountryBY Country = "BY"
+	CountryBZ Country = "BZ"
+	CountryCA Country = "CA"
+	CountryCC Country = "CC"
+	CountryCD Country = "CD"
+	CountryCF Country = "CF"
+	CountryCG Country = "CG"
+	CountryCH Country = "CH"
+	CountryCI Country = "CI"
+	CountryCK Country = "CK"
+	CountryCL Country = "CL"
+	CountryCM Country = "CM"
+	CountryCN Country = "CN"
+	CountryCO Country = "CO"
+	CountryCR Country = "CR"
+	CountryCU Country = "CU"
+	CountryCV Country = "CV"
+	CountryCW Country = "CW"
+	CountryCX Country = "CX"
+	CountryCY Country = "CY"
+	CountryCZ Country = "CZ"
+	CountryDE Country = "DE"
+	CountryDJ Country = "DJ"
+	CountryDK Country = "DK"
+	CountryDM Country = "DM"
+	CountryDO Country = "DO"
+	CountryDZ Country = "DZ"
+	CountryEC Country = "EC"
+	CountryEE Country = "EE"
+	CountryEG Country = "EG"
+	CountryEH Country = "EH"
+	CountryER Country = "ER"
+	CountryES Country = "ES"
+	CountryET Country = "ET"
+	CountryFI Country = "FI"
+	CountryFJ Country = "FJ"
+	CountryFK Country = "FK"
+	CountryFM Country = "FM"
+	CountryFO Country = "FO"
+	CountryFR Country = "FR"
+	CountryGA Country = "GA"
+	CountryGB Country = "GB"
+	CountryGD Country = "GD"
+	CountryGE Country = "GE"
+	CountryGF Country = "GF"
+	CountryGG Country = "GG"
+	CountryGH Country = "GH"
+	CountryGI Country = "GI"
+	CountryGL Country = "GL"
+	CountryGM Country = "GM"
+	CountryGN Country = "GN"
+	CountryGP Country = "GP"
+	CountryGQ Country = "GQ"
+	CountryGR Country = "GR"
+	CountryGS Country = "GS"
+	CountryGT Country = "GT"
+	CountryGU Country = "GU"
+	CountryGW Country = "GW"
+	CountryGY Country = "GY"
+	CountryHK Country = "HK"
+	CountryHM Country = "HM"
+	CountryHN Country = "HN"
+	CountryHR Country = "HR"
+	CountryHT Country = "HT"
+	CountryHU Country = "HU"
+	CountryID Country = "ID"
+	CountryIE Country = "IE"
+	CountryIL Country = "IL"
+	CountryIM Country = "IM"
+	CountryIN Country = "IN"
+	CountryIO Country = "IO"
+	CountryIQ Country = "IQ"
+	CountryIR Country = "IR"
+	CountryIS Country = "IS"
+	CountryIT Country = "IT"
+	CountryJE Country = "JE"
+	CountryJM Country = "JM"
+	CountryJO Country = "JO"
+	CountryJP Country = "JP"
+	CountryKE Country = "KE"
+	CountryKG Country = "KG"
+	CountryKH Country = "KH"
+	CountryKI Country = "KI"
+	CountryKM Country = "KM"
+	CountryKN Country = "KN"
+	CountryKP Country = "KP"
+	CountryKR Country = "KR"
+	CountryKW Country = "KW"
+	CountryKY Country = "KY"
+	CountryKZ Country = "KZ"
+	CountryLA Country = "LA"
+	CountryLB Country = "LB"
+	CountryLC Country = "LC"
+	CountryLI Country = "LI"
+	CountryLK Country = "LK"
+	CountryLR Country = "LR"
+	CountryLS Country = "LS"
+	CountryLT Country = "LT"
+	CountryLU Country = "LU"
+	CountryLV Country = "LV"
+	CountryLY Country = "LY"
+	CountryMA Country = "MA"
+	CountryMC Country = "MC"
+	CountryMD Country = "MD"
+	CountryME Country = "ME"
+	CountryMF Country = "MF"
+	CountryMG Country = "MG"
+	CountryMH Country = "MH"
+	CountryMK Country = "MK"
+	CountryML Country = "ML"
+	CountryMM Country = "MM"
+	CountryMN Country = "MN"
+	CountryMO Country = "MO"
+	CountryMP Country = "MP"
+	CountryMQ Country = "MQ"
+	CountryMR Country = "MR"
+	CountryMS Country = "MS"
+	CountryMT Country = "MT"
+	CountryMU Country = "MU"
+	CountryMV Country = "MV"
+	CountryMW Country = "MW"
+	CountryMX Country = "MX"
+	CountryMY Country = "MY"
+	CountryMZ Country = "MZ"
+	CountryNA Country = "NA"
+	CountryNC Country = "NC"
+	CountryNE Country = "NE"
+	CountryNF Country = "NF"
+	CountryNG Country = "NG"
+	CountryNI Country = "NI"
+	CountryNL Country = "NL"
+	CountryNO Country = "NO"
+	CountryNP Country = "NP"
+	CountryNR Country = "NR"
+	CountryNU Country = "NU"
+	CountryNZ Country = "NZ"
+	CountryOM Country = "OM"
+	CountryPA Country = "PA"
+	CountryPE Country = "PE"
+	CountryPF Country = "PF"
+	CountryPG Country = "PG"
+	CountryPH Country = "PH"
+	CountryPK Country = "PK"
+	CountryPL Country = "PL"
+	CountryPM Country = "PM"
+	CountryPN Country = "PN"
+	CountryPR Country = "PR"
+	CountryPS Country = "PS"
+	CountryPT Country = "PT"
+	CountryPW Country = "PW"
+	CountryPY Country = "PY"
+	CountryQA Country = "QA"
+	CountryRE Country = "RE"
+	CountryRO Country = "RO"
+	CountryRS Country = "RS"
+	CountryRU Country = "RU"
+	CountryRW Country = "RW"
+	CountrySA Country = "SA"
+	CountrySB Country = "SB"
+	CountrySC Country = "SC"
+	CountrySD Country = "SD"
+	CountrySE Country = "SE"
+	CountrySG Country = "SG"
+	CountrySH Country = "SH"
+	CountrySI Country = "SI"
+	CountrySJ Country = "SJ"
+	CountrySK Country = "SK"
+	CountrySL Country = "SL"
+	CountrySM Country = "SM"
+	CountrySN Country = "SN"
+	CountrySO Country = "SO"
+	CountrySR Country = "SR"
+	CountrySS Country = "SS"
+	CountryST Country = "ST"
+	CountrySV Country = "SV"
+	CountrySX Country = "SX"
+	CountrySY Country = "SY"
+	CountrySZ Country = "SZ"
+	CountryTC Country = "TC"
+	CountryTD Country = "TD"
+	CountryTF Country = "TF"
+	CountryTG Country = "TG"
+	CountryTH Country = "TH"
+	CountryTJ Country = "TJ"
+	CountryTK Country = "TK"
+	CountryTL Country = "TL"
+	CountryTM Country = "TM"
+	CountryTN Country = "TN"
+	CountryTO Country = "TO"
+	CountryTR Country = "TR"
+	CountryTT Country = "TT"
+	CountryTV Country = "TV"
+	CountryTW Country = "TW"
+	CountryTZ Country = "TZ"
+	CountryUA Country = "UA"
+	CountryUG Country = "UG"
+	CountryUM Country = "UM"
+	CountryUS Country = "US"
+	CountryUY Country = "UY"
+	CountryUZ Country = "UZ"
+	CountryVA Country = "VA"
+	CountryVC Country = "VC"
+	CountryVE Country = "VE"
+	CountryVG Country = "VG"
+	CountryVI Country = "VI"
+	CountryVN Country = "VN"
+	CountryVU Country = "VU"
+	CountryWF Country = "WF"
+	CountryWS Country = "WS"
+	CountryXK Country = "XK"
+	CountryYE Country = "YE"
+	CountryYT Country = "YT"
+	CountryZA Country = "ZA"
+	CountryZM Country = "ZM"
+	CountryZW Country = "ZW"
+)
+
+// Valid indicates whether the value is a known member of the Country enum.
+func (e Country) Valid() bool {
+	switch e {
+	case CountryAD:
+		return true
+	case CountryAE:
+		return true
+	case CountryAF:
+		return true
+	case CountryAG:
+		return true
+	case CountryAI:
+		return true
+	case CountryAL:
+		return true
+	case CountryAM:
+		return true
+	case CountryAO:
+		return true
+	case CountryAQ:
+		return true
+	case CountryAR:
+		return true
+	case CountryAS:
+		return true
+	case CountryAT:
+		return true
+	case CountryAU:
+		return true
+	case CountryAW:
+		return true
+	case CountryAX:
+		return true
+	case CountryAZ:
+		return true
+	case CountryBA:
+		return true
+	case CountryBB:
+		return true
+	case CountryBD:
+		return true
+	case CountryBE:
+		return true
+	case CountryBF:
+		return true
+	case CountryBG:
+		return true
+	case CountryBH:
+		return true
+	case CountryBI:
+		return true
+	case CountryBJ:
+		return true
+	case CountryBL:
+		return true
+	case CountryBM:
+		return true
+	case CountryBN:
+		return true
+	case CountryBO:
+		return true
+	case CountryBQ:
+		return true
+	case CountryBR:
+		return true
+	case CountryBS:
+		return true
+	case CountryBT:
+		return true
+	case CountryBV:
+		return true
+	case CountryBW:
+		return true
+	case CountryBY:
+		return true
+	case CountryBZ:
+		return true
+	case CountryCA:
+		return true
+	case CountryCC:
+		return true
+	case CountryCD:
+		return true
+	case CountryCF:
+		return true
+	case CountryCG:
+		return true
+	case CountryCH:
+		return true
+	case CountryCI:
+		return true
+	case CountryCK:
+		return true
+	case CountryCL:
+		return true
+	case CountryCM:
+		return true
+	case CountryCN:
+		return true
+	case CountryCO:
+		return true
+	case CountryCR:
+		return true
+	case CountryCU:
+		return true
+	case CountryCV:
+		return true
+	case CountryCW:
+		return true
+	case CountryCX:
+		return true
+	case CountryCY:
+		return true
+	case CountryCZ:
+		return true
+	case CountryDE:
+		return true
+	case CountryDJ:
+		return true
+	case CountryDK:
+		return true
+	case CountryDM:
+		return true
+	case CountryDO:
+		return true
+	case CountryDZ:
+		return true
+	case CountryEC:
+		return true
+	case CountryEE:
+		return true
+	case CountryEG:
+		return true
+	case CountryEH:
+		return true
+	case CountryER:
+		return true
+	case CountryES:
+		return true
+	case CountryET:
+		return true
+	case CountryFI:
+		return true
+	case CountryFJ:
+		return true
+	case CountryFK:
+		return true
+	case CountryFM:
+		return true
+	case CountryFO:
+		return true
+	case CountryFR:
+		return true
+	case CountryGA:
+		return true
+	case CountryGB:
+		return true
+	case CountryGD:
+		return true
+	case CountryGE:
+		return true
+	case CountryGF:
+		return true
+	case CountryGG:
+		return true
+	case CountryGH:
+		return true
+	case CountryGI:
+		return true
+	case CountryGL:
+		return true
+	case CountryGM:
+		return true
+	case CountryGN:
+		return true
+	case CountryGP:
+		return true
+	case CountryGQ:
+		return true
+	case CountryGR:
+		return true
+	case CountryGS:
+		return true
+	case CountryGT:
+		return true
+	case CountryGU:
+		return true
+	case CountryGW:
+		return true
+	case CountryGY:
+		return true
+	case CountryHK:
+		return true
+	case CountryHM:
+		return true
+	case CountryHN:
+		return true
+	case CountryHR:
+		return true
+	case CountryHT:
+		return true
+	case CountryHU:
+		return true
+	case CountryID:
+		return true
+	case CountryIE:
+		return true
+	case CountryIL:
+		return true
+	case CountryIM:
+		return true
+	case CountryIN:
+		return true
+	case CountryIO:
+		return true
+	case CountryIQ:
+		return true
+	case CountryIR:
+		return true
+	case CountryIS:
+		return true
+	case CountryIT:
+		return true
+	case CountryJE:
+		return true
+	case CountryJM:
+		return true
+	case CountryJO:
+		return true
+	case CountryJP:
+		return true
+	case CountryKE:
+		return true
+	case CountryKG:
+		return true
+	case CountryKH:
+		return true
+	case CountryKI:
+		return true
+	case CountryKM:
+		return true
+	case CountryKN:
+		return true
+	case CountryKP:
+		return true
+	case CountryKR:
+		return true
+	case CountryKW:
+		return true
+	case CountryKY:
+		return true
+	case CountryKZ:
+		return true
+	case CountryLA:
+		return true
+	case CountryLB:
+		return true
+	case CountryLC:
+		return true
+	case CountryLI:
+		return true
+	case CountryLK:
+		return true
+	case CountryLR:
+		return true
+	case CountryLS:
+		return true
+	case CountryLT:
+		return true
+	case CountryLU:
+		return true
+	case CountryLV:
+		return true
+	case CountryLY:
+		return true
+	case CountryMA:
+		return true
+	case CountryMC:
+		return true
+	case CountryMD:
+		return true
+	case CountryME:
+		return true
+	case CountryMF:
+		return true
+	case CountryMG:
+		return true
+	case CountryMH:
+		return true
+	case CountryMK:
+		return true
+	case CountryML:
+		return true
+	case CountryMM:
+		return true
+	case CountryMN:
+		return true
+	case CountryMO:
+		return true
+	case CountryMP:
+		return true
+	case CountryMQ:
+		return true
+	case CountryMR:
+		return true
+	case CountryMS:
+		return true
+	case CountryMT:
+		return true
+	case CountryMU:
+		return true
+	case CountryMV:
+		return true
+	case CountryMW:
+		return true
+	case CountryMX:
+		return true
+	case CountryMY:
+		return true
+	case CountryMZ:
+		return true
+	case CountryNA:
+		return true
+	case CountryNC:
+		return true
+	case CountryNE:
+		return true
+	case CountryNF:
+		return true
+	case CountryNG:
+		return true
+	case CountryNI:
+		return true
+	case CountryNL:
+		return true
+	case CountryNO:
+		return true
+	case CountryNP:
+		return true
+	case CountryNR:
+		return true
+	case CountryNU:
+		return true
+	case CountryNZ:
+		return true
+	case CountryOM:
+		return true
+	case CountryPA:
+		return true
+	case CountryPE:
+		return true
+	case CountryPF:
+		return true
+	case CountryPG:
+		return true
+	case CountryPH:
+		return true
+	case CountryPK:
+		return true
+	case CountryPL:
+		return true
+	case CountryPM:
+		return true
+	case CountryPN:
+		return true
+	case CountryPR:
+		return true
+	case CountryPS:
+		return true
+	case CountryPT:
+		return true
+	case CountryPW:
+		return true
+	case CountryPY:
+		return true
+	case CountryQA:
+		return true
+	case CountryRE:
+		return true
+	case CountryRO:
+		return true
+	case CountryRS:
+		return true
+	case CountryRU:
+		return true
+	case CountryRW:
+		return true
+	case CountrySA:
+		return true
+	case CountrySB:
+		return true
+	case CountrySC:
+		return true
+	case CountrySD:
+		return true
+	case CountrySE:
+		return true
+	case CountrySG:
+		return true
+	case CountrySH:
+		return true
+	case CountrySI:
+		return true
+	case CountrySJ:
+		return true
+	case CountrySK:
+		return true
+	case CountrySL:
+		return true
+	case CountrySM:
+		return true
+	case CountrySN:
+		return true
+	case CountrySO:
+		return true
+	case CountrySR:
+		return true
+	case CountrySS:
+		return true
+	case CountryST:
+		return true
+	case CountrySV:
+		return true
+	case CountrySX:
+		return true
+	case CountrySY:
+		return true
+	case CountrySZ:
+		return true
+	case CountryTC:
+		return true
+	case CountryTD:
+		return true
+	case CountryTF:
+		return true
+	case CountryTG:
+		return true
+	case CountryTH:
+		return true
+	case CountryTJ:
+		return true
+	case CountryTK:
+		return true
+	case CountryTL:
+		return true
+	case CountryTM:
+		return true
+	case CountryTN:
+		return true
+	case CountryTO:
+		return true
+	case CountryTR:
+		return true
+	case CountryTT:
+		return true
+	case CountryTV:
+		return true
+	case CountryTW:
+		return true
+	case CountryTZ:
+		return true
+	case CountryUA:
+		return true
+	case CountryUG:
+		return true
+	case CountryUM:
+		return true
+	case CountryUS:
+		return true
+	case CountryUY:
+		return true
+	case CountryUZ:
+		return true
+	case CountryVA:
+		return true
+	case CountryVC:
+		return true
+	case CountryVE:
+		return true
+	case CountryVG:
+		return true
+	case CountryVI:
+		return true
+	case CountryVN:
+		return true
+	case CountryVU:
+		return true
+	case CountryWF:
+		return true
+	case CountryWS:
+		return true
+	case CountryXK:
+		return true
+	case CountryYE:
+		return true
+	case CountryYT:
+		return true
+	case CountryZA:
+		return true
+	case CountryZM:
+		return true
+	case CountryZW:
 		return true
 	default:
 		return false
@@ -2199,6 +2964,9 @@ type Address struct {
 	// Catalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
 	Catalog *AddressCatalog `json:"catalog,omitempty"`
 
+	// Countries Countries for a country object, by their two letters, such as BE. IP Geolocation by DB-IP (https://db-ip.com), updated every month
+	Countries *[]Country `json:"countries,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -2227,7 +2995,7 @@ type Address struct {
 	// a list, dynamic is filled through the API while the firewall runs, interface follows the
 	// networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
 	// networks behind a zone, device and user follow the addresses that devices, users and groups
-	// have now, tag follows the routes with a tag
+	// have now, tag follows the routes with a tag, country has the networks used in some countries
 	Type AddressType `json:"type"`
 
 	// Url Address of a feed. One host, network or range per line
@@ -2250,7 +3018,7 @@ type AddressCatalog string
 // a list, dynamic is filled through the API while the firewall runs, interface follows the
 // networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
 // networks behind a zone, device and user follow the addresses that devices, users and groups
-// have now, tag follows the routes with a tag
+// have now, tag follows the routes with a tag, country has the networks used in some countries
 type AddressType string
 
 // AlertEvent defines model for AlertEvent.
@@ -3227,6 +3995,9 @@ type ConversationInfo struct {
 	Title     string    `json:"title"`
 	User      string    `json:"user"`
 }
+
+// Country Two letters of a country (ISO 3166)
+type Country string
 
 // Credentials defines model for Credentials.
 type Credentials struct {

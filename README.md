@@ -83,7 +83,11 @@ addresses, DNS names, lists from the web and interfaces, an object can follow
   default route,
 - a `device` or a `user`: the addresses they have now, and the hardware address
   where the sender is asked for,
-- a `tag`: the networks of all routes with that tag.
+- a `tag`: the networks of all routes with that tag,
+- a `country`: the networks used there, such as `set address benelux type country
+  country BE country NL country LU`. The firewall downloads them every month from
+  DB-IP, see [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0). A VPN or a mobile
+  network can hide where somebody is.
 
 An object without contents matches nobody.
 

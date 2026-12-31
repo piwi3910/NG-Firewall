@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: make web test
+      # Only tells when the file changed. The build does not depend on the site.
+      - name: The real list of countries is readable
+        continue-on-error: true
+        run: COUNTRIES=yes go test -count=1 -v -run RealCountries ./internal/feeds
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
       - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh

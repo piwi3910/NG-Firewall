@@ -459,7 +459,7 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 				v.add(p("url"), "Enter an http or https address")
 			}
-		case api.AddressTypeDynamic, api.AddressTypeInterface, api.AddressTypeZone, api.AddressTypeDevice, api.AddressTypeUser, api.AddressTypeTag: // see tags.go
+		case api.AddressTypeDynamic, api.AddressTypeInterface, api.AddressTypeZone, api.AddressTypeDevice, api.AddressTypeUser, api.AddressTypeTag, api.AddressTypeCountry: // see tags.go
 		default:
 			v.add(p("type"), "%q is not an object type", a.Type)
 		}

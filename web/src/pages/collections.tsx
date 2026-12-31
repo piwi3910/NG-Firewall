@@ -364,8 +364,13 @@ export function Policies() {
   );
 }
 
+const countryCodes =
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const countries = countryCodes.map((value) => ({ value, label: `${countryNames.of(value) ?? value} (${value})` })).sort((a, b) => a.label.localeCompare(b.label));
+
 /** Where an address object keeps what defines it, besides values. */
-const definedBy: Record<string, string> = { group: "members", zone: "zones", device: "devices", user: "users", tag: "tags" };
+const definedBy: Record<string, string> = { group: "members", zone: "zones", device: "devices", user: "users", tag: "tags", country: "countries" };
 
 export function Addresses() {
   const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
@@ -418,6 +423,7 @@ export function Addresses() {
             { value: "device", label: "Device: wherever it is now" },
             { value: "user", label: "User: the devices, sign-ins and VPN connections of people" },
             { value: "tag", label: "Tag: the networks of routes with it" },
+            { value: "country", label: "Country: networks used there" },
             { value: "dynamic", label: "Dynamic: filled through the API" },
           ],
         },
@@ -429,6 +435,7 @@ export function Addresses() {
         { key: "devices", label: "Devices", type: "list", only: true, options: (c) => (c.devices ?? []).map((d) => ({ value: d.name })), show: is("device") },
         { key: "users", label: "Users and groups", type: "list", only: true, options: (c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })), show: is("user") },
         { key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, show: is("tag"), help: "Static routes and routes from other routers" },
+        { key: "countries", label: "Countries", type: "list", only: true, options: () => countries, show: is("country"), help: "Where an address is used, which a VPN or a mobile network can hide. Updated every month" },
         { key: "hostPart", label: "Only the device with an IPv6 address that ends with", placeholder: "::10", show: is("interface"), help: "Empty means the whole IPv4 and IPv6 networks" },
         {
           key: "catalog",
@@ -441,7 +448,11 @@ export function Addresses() {
         { key: "url", label: "Address of the list", placeholder: "https://", help: "One host, network or range per line", show: (i) => i.type === "feed" && !i.catalog },
         { key: "refreshMinutes", label: "Update every (minutes)", type: "number", placeholder: "5 for DNS, 60 for a feed", show: is("dns", "feed") },
       ]}
-    />
+    >
+      <p className="mt-4 text-xs text-soft">
+        Countries: <a className="text-link" href="https://db-ip.com" target="_blank" rel="noreferrer">IP Geolocation by DB-IP</a>
+      </p>
+    </CollectionPage>
   );
 }
 
