@@ -105,6 +105,16 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           {config.decryption?.enabled ? `ssl: ${{ check: "certificates", open: "opened", "own-servers": "own servers" }[p.tls]}` : "ssl inspection turned off"}
         </Chip>
       )}
+      {p.ai && (
+        <Chip to="/ai" state={state} tone={config.aiGateway?.enabled && config.decryption?.enabled ? "good" : "warn"}>
+          {!config.aiGateway?.enabled ? "ai gateway turned off" : p.ai === "gateway-only" ? "ai: only the gateway" : "ai: gateway"}
+        </Chip>
+      )}
+      {p.companyAccounts && (
+        <Chip to="/company-accounts" state={state} tone={config.decryption?.enabled ? "good" : "warn"}>
+          only company accounts
+        </Chip>
+      )}
       {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag>{wayWords(p.wayOut)}</Tag>)}
       {p.sender && <Tag>{senderWords(p.sender)}</Tag>}
       {(p.during ?? []).map((t) => (
@@ -157,7 +167,7 @@ const kinds = {
   servers: (p: Policy) => !!p.sendTo,
   addresses: (p: Policy) => !!p.sender || !!p.sendTo,
   way: (p: Policy) => !!p.wayOut,
-  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.signIn?.enabled || p.tls),
+  checks: (p: Policy) => !!(p.ips || p.webFirewall || p.signIn?.enabled || p.tls || p.ai || p.companyAccounts),
 };
 
 export const standardFields: Field[] = [

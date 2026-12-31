@@ -199,7 +199,7 @@ func (v *checker) sendTo(c Config, p api.Policy, pools map[string]api.ServerPool
 			v.add(where("action"), "The firewall answers for the pool itself, so choose allow")
 		}
 		for f, set := range map[string]bool{"tags": len(List(p.Tags)) > 0, "during": len(List(p.During)) > 0, "setTag": Str(p.SetTag) != "",
-			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "tls": Tls(p) != ""} {
+			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "tls": Tls(p) != "", "ai": p.Ai != nil && *p.Ai != "", "companyAccounts": Bool(p.CompanyAccounts)} {
 			if set {
 				v.add(where(f), "This does not work with a pool, because the firewall answers for the servers itself. Use the web firewall, or send to one address")
 			}
