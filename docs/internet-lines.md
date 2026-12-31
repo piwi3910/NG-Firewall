@@ -32,7 +32,7 @@ complain.
   result can't be better than the connection of that server. Cloudflare refuses tests that come too often.
 - The firewall measures the connection itself, without the Wi-Fi and the devices behind it. So when the firewall
   gets the full speed and your laptop does not, look at the Wi-Fi.
-- With [traffic shaping](home-network.md#traffic-shaping) on, the result can't be higher than its limits, and the
+- With [traffic shaping](home-network.md#calls-and-games-on-a-busy-line) on, the result can't be higher than its limits, and the
   test says so.
 - **Line was in use** means that others used more than a tenth of it just before the test. The line can be faster
   than the result, so such a test never leads to a message about a slow line.
