@@ -620,8 +620,11 @@ def main():
         commit(lambda c: c["interfaces"].pop())
 
         # Joined ports are made anew when their settings change. What is on top has to follow.
+        code, out = con.run("ip link add spare type dummy")
+        assert code == 0, out
         def join(c):
-            c["interfaces"] += [{"name": "joined", "type": "bond", "mode": "static", "addresses": ["10.61.0.1/24"], "bondMode": "active-backup"},
+            c["interfaces"] += [{"name": "spare", "type": "ethernet", "mode": "none"},
+                                {"name": "joined", "type": "bond", "mode": "static", "members": ["spare"], "addresses": ["10.61.0.1/24"], "bondMode": "active-backup"},
                                 {"name": "ontop", "type": "vlan", "parent": "joined", "vlanId": 60, "mode": "static", "addresses": ["10.60.0.1/24"]}]
         has = lambda name, a: any(i["name"] == name and a in i["addresses"] for i in api("GET", "/status/interfaces", token=token))
         commit(join)
@@ -633,7 +636,8 @@ def main():
         except RuntimeError:
             print(con.run("ip -br addr; journalctl -u systemd-networkd -n 40 --no-pager -o cat")[1], flush=True)
             raise
-        commit(lambda c: c.update(interfaces=c["interfaces"][:-2]))
+        commit(lambda c: c.update(interfaces=c["interfaces"][:-3]))
+        con.run("ip link del spare")
 
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)
