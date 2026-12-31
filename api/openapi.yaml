@@ -3825,6 +3825,7 @@ components:
           items: { type: string }
         serverName: { type: string, x-cli-name: server-name, description: Internet name of this firewall that users connect to }
         addressPool: { type: string, x-cli-name: address-pool, description: 'Network that users get an address from, such as 10.9.0.0/24' }
+        addressPoolIpv6: { type: string, x-cli-name: address-pool-ipv6, description: 'IPv6 network that users get a second address from, a /64 such as fd00:9::/64' }
         clientDns:
           type: array
           x-cli-name: client-dns

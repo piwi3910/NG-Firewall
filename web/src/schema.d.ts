@@ -3934,6 +3934,8 @@ export interface components {
             serverName?: string;
             /** @description Network that users get an address from, such as 10.9.0.0/24 */
             addressPool?: string;
+            /** @description IPv6 network that users get a second address from, a /64 such as fd00:9::/64 */
+            addressPoolIpv6?: string;
             /** @description DNS servers for users. Empty means they keep their own */
             clientDns?: string[];
             /** @description Who can connect. The name is the user name in the VPN client */

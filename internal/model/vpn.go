@@ -462,9 +462,19 @@ func (v *checker) ipsecSite(i api.Interface, route func(netip.Prefix, api.Interf
 		route(n, i, at("remoteNetworks"))
 	}
 	v.unwanted(i, "site", map[string]bool{
-		"serverName": Str(s.ServerName) != "", "addressPool": Str(s.AddressPool) != "",
+		"serverName": Str(s.ServerName) != "", "addressPool": Str(s.AddressPool) != "", "addressPoolIpv6": Str(s.AddressPoolIpv6) != "",
 		"clients": len(Clients(i)) > 0, "clientDns": len(List(s.ClientDns)) > 0,
 	})
+}
+
+// PoolRange6 is the part of pool that IPsec users get addresses from. The rest
+// is for the firewall itself.
+func PoolRange6(pool netip.Prefix) (from, to netip.Addr) {
+	b := pool.Masked().Addr().As16()
+	b[13] = 1
+	from = netip.AddrFrom16(b)
+	b[14], b[15] = 0xff, 0xff
+	return from, netip.AddrFrom16(b)
 }
 
 func (v *checker) ipsecUsers(i api.Interface, route func(netip.Prefix, api.Interface, []string)) {
@@ -473,17 +483,34 @@ func (v *checker) ipsecUsers(i api.Interface, route func(netip.Prefix, api.Inter
 	if !HostOrAddress(Str(s.ServerName)) {
 		v.add(at("serverName"), "Enter the name or address that users connect to")
 	}
-	if pool, err := netip.ParsePrefix(Str(s.AddressPool)); err != nil || !pool.Addr().Is4() || pool != pool.Masked() || pool.Bits() < 8 || pool.Bits() > 29 {
-		v.add(at("addressPool"), "Enter an IPv4 network from /8 to /29, such as 10.9.0.0/24")
-	} else {
-		route(pool, i, at("addressPool"))
+	free := func(pool netip.Prefix, f string) {
+		route(pool, i, at(f))
 		for _, o := range v.c.Interfaces {
 			for _, a := range List(o.Addresses) {
 				if p, err := netip.ParsePrefix(a); err == nil && p.Overlaps(pool) && o.Name != i.Name {
-					v.add(at("addressPool"), "%s overlaps with %s on %s", pool, p, o.Name)
+					v.add(at(f), "%s overlaps with %s on %s", pool, p, o.Name)
 				}
 			}
 		}
+	}
+	if x := Str(s.AddressPoolIpv6); x != "" {
+		pool, err := netip.ParsePrefix(x)
+		if err != nil || !pool.Addr().Is6() || pool.Addr().Is4In6() || pool.Bits() != 64 || pool != pool.Masked() {
+			v.add(at("addressPoolIpv6"), "Enter an IPv6 network with /64, such as fd00:9::/64")
+		} else {
+			free(pool, "addressPoolIpv6")
+			from, to := PoolRange6(pool)
+			for _, a := range List(i.Addresses) {
+				if p, err := netip.ParsePrefix(a); err == nil && !p.Addr().Less(from) && !to.Less(p.Addr()) {
+					v.add(at("addressPoolIpv6"), "Users get the addresses from %s to %s. Give the firewall another one, such as %s", from, to, pool.Addr().Next())
+				}
+			}
+		}
+	}
+	if pool, err := netip.ParsePrefix(Str(s.AddressPool)); err != nil || !pool.Addr().Is4() || pool != pool.Masked() || pool.Bits() < 8 || pool.Bits() > 29 {
+		v.add(at("addressPool"), "Enter an IPv4 network from /8 to /29, such as 10.9.0.0/24")
+	} else {
+		free(pool, "addressPool")
 	}
 	v.networks(List(s.LocalNetworks), at("localNetworks"))
 	v.servers(List(s.ClientDns), at("clientDns"))

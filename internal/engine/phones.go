@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -257,7 +258,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 		return plan, vpnError("There is no free network for the tunnel")
 	}
 	c.Interfaces = append(c.Interfaces, api.Interface{
-		Name: name, Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{own.String()},
+		Name: name, Type: api.InterfaceTypeWireguard, Mode: api.InterfaceModeStatic, Addresses: &[]string{own.String(), privateNetwork().String()},
 		Description: model.Ptr(map[string]string{PhoneTunnel: "Phones and laptops on the road", GuestTunnel: "Guests who only use the internet connection"}[name]),
 		Wireguard:   &api.WireguardSettings{PrivateKey: model.Ptr(model.NewWireguardKey()), ListenPort: model.Ptr(freePort(*c)), PublicAddress: &host},
 	})
@@ -309,9 +310,10 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 	}
 	for _, z := range net {
 		if !slices.ContainsFunc(c.SourceNat, func(n api.SourceNat) bool {
-			return !model.Bool(n.Disabled) && n.To == z && (model.Str(n.From) == "" || *n.From == name) && len(model.List(n.Sources)) == 0
+			return !model.Bool(n.Disabled) && n.To == z && (model.Str(n.From) == "" || *n.From == name) && len(model.List(n.Sources)) == 0 && model.Bool(n.Ipv6)
 		}) {
-			n := api.SourceNat{From: &name, To: z}
+			// The private IPv6 network of the tunnel needs it too.
+			n := api.SourceNat{From: &name, To: z, Ipv6: model.Ptr(true)}
 			n.Name = free(name+"-"+z, func(s string) bool {
 				return slices.ContainsFunc(c.SourceNat, func(o api.SourceNat) bool { return o.Name == s })
 			})
@@ -320,6 +322,15 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 		}
 	}
 	return plan, nil
+}
+
+// privateNetwork makes an IPv6 network that nobody else has (RFC 4193), with the
+// address of the firewall in it. Phones keep it when the provider changes the
+// prefix.
+func privateNetwork() netip.Prefix {
+	b := [16]byte{0: 0xfd, 15: 1}
+	_, _ = rand.Read(b[1:6]) // never fails
+	return netip.PrefixFrom(netip.AddrFrom16(b), 64)
 }
 
 // freeNetwork picks a network for a tunnel that nothing known here uses.
@@ -347,7 +358,7 @@ func freeNetwork(c model.Config, live func(string) ([]netip.Addr, error)) (netip
 			note(model.List(p.Networks)...)
 		}
 		s := model.Ipsec(i)
-		note(model.Str(s.AddressPool))
+		note(model.Str(s.AddressPool), model.Str(s.AddressPoolIpv6))
 		note(model.List(s.RemoteNetworks)...)
 		addrs, _ := live(i.Name)
 		for _, a := range addrs {
