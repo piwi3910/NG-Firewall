@@ -7,6 +7,7 @@ import { Editor, ended, expiresField, type Field, Input, type Item } from "../fo
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { deviceFields } from "./access";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
+import { live as onFirewall } from "../scope";
 
 const settings: Field[] = [
   { key: "enabled", label: "Run the RADIUS server", type: "check" },
@@ -73,7 +74,7 @@ function Settings() {
 }
 
 function Live() {
-  const s = useQuery({ queryKey: ["radius"], queryFn: () => take(client.GET("/status/radius")), refetchInterval: 5000 });
+  const s = useQuery({ queryKey: ["radius"], queryFn: () => take(client.GET("/status/radius")), refetchInterval: 5000, enabled: onFirewall });
   const draft = useDraft().data;
   const edit = useEdit();
   const { operate } = useRights();
@@ -189,9 +190,11 @@ export function RadiusPage() {
           fields={clientFields}
         />
       </div>
-      <div className="mt-10">
-        <Live />
-      </div>
+      {onFirewall && (
+        <div className="mt-10">
+          <Live />
+        </div>
+      )}
     </>
   );
 }

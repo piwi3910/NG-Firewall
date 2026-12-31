@@ -8,6 +8,7 @@ import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag
 import { mono } from "./live";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
 import { descriptionField, disabledField, nameColumn, nameField, names, routeTunnels, text } from "./collections";
+import { live as onFirewall } from "../scope";
 
 const prefer = {
   order: "the first line in the list",
@@ -317,7 +318,7 @@ export function Protocols() {
       ));
   const save = (item: Item) => {
     const { part, list, old } = open as Open;
-    if (!part) return change((r) => void Object.assign(r, { routerId: item.routerId, bfd: item.bfd }));
+    if (!part) return change((r) => void Object.assign(r, onFirewall ? { routerId: item.routerId, bfd: item.bfd } : { bfd: item.bfd }));
     if (!list) {
       // The lists of the protocol are not part of its settings.
       return change((r) => void (r[part] = item));
@@ -332,7 +333,7 @@ export function Protocols() {
   return (
     <>
       <PageHead title="Routing protocols" about="Exchange routes with other routers. Each routing table has its own settings.">
-        <Button onClick={() => setOpen({ title: "General settings", fields: general, item: routing })}>
+        <Button onClick={() => setOpen({ title: "General settings", fields: general.filter((f) => onFirewall || f.key !== "routerId"), item: routing })}>
           <Pencil size={16} /> General settings
         </Button>
       </PageHead>
@@ -349,8 +350,8 @@ export function Protocols() {
       )}
       <div className="space-y-6">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        <Neighbors />
-        <Evpn />
+        {onFirewall && <Neighbors />}
+        {onFirewall && <Evpn />}
         {parts.map((part) => {
           const now = (routing[part.key] as Item | undefined) ?? {};
           return (
@@ -443,7 +444,7 @@ function Summary({ fields, item }: { fields: Field[]; item: Item }) {
 }
 
 function Neighbors() {
-  const live = useQuery({ queryKey: ["neighbors"], queryFn: () => take(client.GET("/status/routing")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["neighbors"], queryFn: () => take(client.GET("/status/routing")), refetchInterval: 5000, enabled: onFirewall });
   if (!live.error && !live.data?.length) return null;
   const protocol = { bgp: "BGP", ospf: "OSPF", ospfv3: "OSPFv3", isis: "IS-IS", rip: "RIP", ripng: "RIPng", bfd: "BFD" };
   return (
@@ -473,7 +474,7 @@ function Neighbors() {
 }
 
 function Evpn() {
-  const live = useQuery({ queryKey: ["evpn"], queryFn: () => take(client.GET("/status/evpn")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["evpn"], queryFn: () => take(client.GET("/status/evpn")), refetchInterval: 5000, enabled: onFirewall });
   if (!live.error && !live.data?.networks.length) return null;
   const devices = live.data?.devices ?? [];
   const hidden = (live.data?.totalDevices ?? 0) - devices.length;

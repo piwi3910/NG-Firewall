@@ -7,6 +7,7 @@ import { type Field, Input, type Item } from "../form";
 import type { components } from "../schema";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
+import { live as onFirewall } from "../scope";
 
 type Voucher = components["schemas"]["Voucher"];
 
@@ -86,7 +87,7 @@ function Settings() {
 }
 
 function Live() {
-  const s = useQuery({ queryKey: ["guests"], queryFn: () => take(client.GET("/status/guests")), refetchInterval: 5000 });
+  const s = useQuery({ queryKey: ["guests"], queryFn: () => take(client.GET("/status/guests")), refetchInterval: 5000, enabled: onFirewall });
   const end = useAction((mac: string) => take(client.DELETE("/status/guests/devices/{mac}", { params: { path: { mac } } })));
   const { operate } = useRights();
   const error = s.error ?? end.error;
@@ -215,7 +216,7 @@ const tones = { unused: "good", used: "plain", over: "warn" } as const;
 
 function Vouchers() {
   const { data } = useDraft();
-  const list = useQuery({ queryKey: ["vouchers"], queryFn: () => take(client.GET("/status/guests/vouchers")), refetchInterval: 10000 });
+  const list = useQuery({ queryKey: ["vouchers"], queryFn: () => take(client.GET("/status/guests/vouchers")), refetchInterval: 10000, enabled: onFirewall });
   const drop = useAction((code: string) => take(client.DELETE("/status/guests/vouchers/{code}", { params: { path: { code } } })));
   const [making, setMaking] = useState(false);
   const [cards, setCards] = useState<Voucher[] | null>(null);
@@ -272,8 +273,8 @@ export function Guests() {
     <>
       <PageHead title="Guest Wi-Fi" about="Guests see a page of this firewall first. They accept your terms, enter a voucher or sign in, and only then get further." />
       <div className="space-y-5">
-        <Live />
-        {operate && <Vouchers />}
+        {onFirewall && <Live />}
+        {onFirewall && operate && <Vouchers />}
         <Settings />
       </div>
     </>
