@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { createContext, useContext, useId, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
 import { scope } from "./scope";
@@ -263,7 +263,7 @@ function unflatten(item: Item, fields: Field[]): Item {
 }
 
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
-export function Editor({ title, fields, initial, config, problems = [], path = [], keyField, taken, onSave, onClose }: {
+export function Editor({ title, fields, initial, config, problems = [], path = [], keyField, taken, onSave, onClose, children }: {
   title: string;
   fields: Field[];
   initial: Item;
@@ -274,6 +274,7 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   taken?: string[];
   onSave: (item: Item) => Promise<unknown>;
   onClose: () => void;
+  children?: ReactNode;
 }) {
   const [item, setItem] = useState(() => flatten(initial, fields));
   // What the inputs hold now, also before the next render.
@@ -326,6 +327,7 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
             />
           ))}
         </InEntry>
+        {children}
         <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
           {/* Keeps the focus where it is, or the button could move away under the pointer before the click. */}

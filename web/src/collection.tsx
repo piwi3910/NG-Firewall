@@ -1,9 +1,9 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { type Config, samePath, useDraft, useEdit, useRights } from "./api";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type Config, samePath, useDraft, useEdit, useReferences, useRename, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
-import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
+import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 
 type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config];
 
@@ -33,12 +33,15 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const edit = useEdit();
   const { operate } = useRights();
   const global = useGlobal();
+  const rename = useRename();
   const [open, setOpen] = useState<{ item: Item; at: number } | null>(null);
+  const [leaving, setLeaving] = useState("");
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
   const items = (config[name] ?? []) as unknown as Item[];
   const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
   const move = (from: number, to: number) => change((l) => void l.splice(to, 0, ...l.splice(from, 1)));
+  const remove = (key: string) => change((l) => void l.splice(l.findIndex((x) => x[keyField] === key), 1));
   const add = operate && (
     <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
       <Plus size={16} /> Add {noun}
@@ -114,7 +117,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                     <IconButton label={`Edit ${key}`} onClick={() => setOpen({ item, at: i })}>
                       <Pencil size={16} />
                     </IconButton>
-                    <IconButton label={`Delete ${key}`} disabled={edit.isPending} onClick={() => change((l) => void l.splice(l.findIndex((x) => x[keyField] === key), 1))}>
+                    <IconButton label={`Delete ${key}`} disabled={edit.isPending} onClick={() => setLeaving(key)}>
                       <Trash2 size={16} />
                     </IconButton>
                   </div>
@@ -125,10 +128,11 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         </Table>
       </Panel>
       {children}
+      {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && (
         <Editor
           title={open.at < 0 ? `Add ${noun}` : `Edit ${noun} ${String(open.item[keyField])}`}
-          fields={open.at < 0 ? fields : fields.map((f) => (f.key === keyField ? { ...f, help: "References to the old name are not changed" } : f))}
+          fields={open.at < 0 ? fields : fields.map((f) => (f.key === keyField ? { ...f, help: "A new name also goes into everything that uses it" } : f))}
           initial={open.item}
           config={config}
           problems={problems}
@@ -136,16 +140,70 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
           keyField={keyField}
           taken={items.filter((x) => x !== open.item).map((x) => String(x[keyField]))}
           onClose={() => setOpen(null)}
-          onSave={(item) =>
-            change((l) => {
-              const i = open.at < 0 ? -1 : l.findIndex((x) => x[keyField] === open.item[keyField]);
+          onSave={async (item) => {
+            const old = open.item[keyField];
+            await change((l) => {
+              const i = open.at < 0 ? -1 : l.findIndex((x) => x[keyField] === old);
               if (i < 0) l.push(item);
-              else l[i] = item;
-            })
-          }
-        />
+              else l[i] = { ...item, [keyField]: old };
+            });
+            if (open.at >= 0 && item[keyField] !== old) await rename.mutateAsync({ collection: name, from: String(old), to: String(item[keyField]) });
+          }}
+        >
+          {open.at >= 0 && <Uses collection={name} name={String(open.item[keyField])} />}
+        </Editor>
       )}
     </>
+  );
+}
+
+/** Lists the settings that name an entry. */
+export function Uses({ collection, name }: { collection: string; name: string }) {
+  const uses = useReferences(collection, name);
+  if (!uses.data?.length) return null;
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-soft">Used in {uses.data.length === 1 ? "one place" : `${uses.data.length} places`}</summary>
+      <UseList paths={uses.data.map((r) => r.path)} />
+    </details>
+  );
+}
+
+const UseList = ({ paths }: { paths: string[][] }) => (
+  <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto font-mono text-sm break-words">
+    {paths.map((p, i) => (
+      <li key={i}>{p.join(" › ")}</li>
+    ))}
+  </ul>
+);
+
+/** Deletes an entry at once when nothing uses it, and asks otherwise. */
+export function Removal({ collection, name, noun, onRemove, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
+  const uses = useReferences(collection, name);
+  const started = useRef(false);
+  const remove = () => {
+    if (started.current) return;
+    started.current = true;
+    // The page shows what went wrong.
+    void onRemove().catch(() => {});
+    onClose();
+  };
+  const free = uses.isError || uses.data?.length === 0;
+  useEffect(() => {
+    if (free) remove();
+  });
+  if (!uses.data?.length) return null;
+  return (
+    <Dialog title={`Delete ${noun} ${name}?`} onClose={onClose}>
+      <p className="text-sm">These settings still use it. You cannot commit until they name something else:</p>
+      <UseList paths={uses.data.map((r) => r.path)} />
+      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button look="main" onClick={remove}>
+          Delete anyway
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

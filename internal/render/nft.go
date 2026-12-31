@@ -97,6 +97,10 @@ func usedObjects(c model.Config) map[string]bool {
 	}
 	for _, s := range c.SourceNat {
 		mark(s.Sources)
+		mark(s.Destinations)
+	}
+	for _, d := range c.DestinationNat {
+		mark(d.Sources)
 	}
 	for _, f := range objectUsers {
 		l := f(c)
@@ -703,6 +707,14 @@ func (n *nft) nat(zones map[string]api.Zone) {
 		if model.Bool(r.Disabled) || !ok {
 			continue
 		}
+		l, err := model.ForwardPorts(n.c, r)
+		if err != nil {
+			continue
+		}
+		ports := l[0]
+		if len(l) > 1 {
+			ports = "{ " + strings.Join(l, ", ") + " }"
+		}
 		target, ip, family := r.Target, "ip", "ipv4"
 		if !isV4(r.Target) {
 			ip, family = "ip6", "ipv6"
@@ -720,7 +732,12 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			if a := model.Str(r.Address); a != "" {
 				dst = ip + " daddr " + a
 			}
-			n.line("    iifname %s meta nfproto %s %s %s%s dport %s dnat %s to %s", quoted(ifs), family, dst, n.tagged(r.Tags), r.Protocol, r.Port, ip, target)
+			for _, m := range n.match(r.Sources, nil, nil, "") {
+				if strings.HasPrefix(m, "ip ") && ip == "ip6" || strings.HasPrefix(m, "ip6 ") && ip == "ip" {
+					continue
+				}
+				n.line("    iifname %s meta nfproto %s %s %s%s%s dport %s dnat %s to %s", quoted(ifs), family, dst, m, n.tagged(r.Tags), r.Protocol, ports, ip, target)
+			}
 		}
 	}
 	n.guestRedirect()
@@ -764,6 +781,8 @@ func (n *nft) nat(zones map[string]api.Zone) {
 					continue
 				}
 				action = "snat " + ip + " to " + a
+			} else if model.Bool(r.Keep) {
+				action = "return"
 			} else if !v4 && !model.Bool(r.Ipv6) {
 				continue
 			}
@@ -774,12 +793,24 @@ func (n *nft) nat(zones map[string]api.Zone) {
 					sources = append(sources, ip+" saddr @"+setName(v4, o)+" ")
 				}
 			}
+			if l := model.List(r.Destinations); len(l) > 0 {
+				var both []string
+				for _, s := range sources {
+					for _, o := range l {
+						both = append(both, s+ip+" daddr @"+setName(v4, o)+" ")
+					}
+				}
+				sources = both
+			}
+			services := n.services(model.List(r.Services))
 			for _, f := range from {
 				if !v4 && strings.Contains(f, "ip saddr") {
 					continue
 				}
 				for _, s := range sources {
-					n.line("    %soifname %s meta nfproto %s %s%s%s", f, quoted(z.Interfaces), family, s, n.tagged(r.Tags), action)
+					for _, svc := range services {
+						n.line("    %soifname %s meta nfproto %s %s%s%s%s", f, quoted(z.Interfaces), family, s, svc, n.tagged(r.Tags), action)
+					}
 				}
 			}
 		}

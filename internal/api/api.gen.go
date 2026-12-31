@@ -72,6 +72,7 @@ func (e AddressCatalog) Valid() bool {
 
 // Defines values for AddressType.
 const (
+	AddressTypeCountry   AddressType = "country"
 	AddressTypeDevice    AddressType = "device"
 	AddressTypeDns       AddressType = "dns"
 	AddressTypeDynamic   AddressType = "dynamic"
@@ -87,6 +88,8 @@ const (
 // Valid indicates whether the value is a known member of the AddressType enum.
 func (e AddressType) Valid() bool {
 	switch e {
+	case AddressTypeCountry:
+		return true
 	case AddressTypeDevice:
 		return true
 	case AddressTypeDns:
@@ -469,6 +472,768 @@ func (e ConversationEntrySeverity) Valid() bool {
 	case ConversationEntrySeverityLow:
 		return true
 	case ConversationEntrySeverityMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Country.
+const (
+	CountryAD Country = "AD"
+	CountryAE Country = "AE"
+	CountryAF Country = "AF"
+	CountryAG Country = "AG"
+	CountryAI Country = "AI"
+	CountryAL Country = "AL"
+	CountryAM Country = "AM"
+	CountryAO Country = "AO"
+	CountryAQ Country = "AQ"
+	CountryAR Country = "AR"
+	CountryAS Country = "AS"
+	CountryAT Country = "AT"
+	CountryAU Country = "AU"
+	CountryAW Country = "AW"
+	CountryAX Country = "AX"
+	CountryAZ Country = "AZ"
+	CountryBA Country = "BA"
+	CountryBB Country = "BB"
+	CountryBD Country = "BD"
+	CountryBE Country = "BE"
+	CountryBF Country = "BF"
+	CountryBG Country = "BG"
+	CountryBH Country = "BH"
+	CountryBI Country = "BI"
+	CountryBJ Country = "BJ"
+	CountryBL Country = "BL"
+	CountryBM Country = "BM"
+	CountryBN Country = "BN"
+	CountryBO Country = "BO"
+	CountryBQ Country = "BQ"
+	CountryBR Country = "BR"
+	CountryBS Country = "BS"
+	CountryBT Country = "BT"
+	CountryBV Country = "BV"
+	CountryBW Country = "BW"
+	CountryBY Country = "BY"
+	CountryBZ Country = "BZ"
+	CountryCA Country = "CA"
+	CountryCC Country = "CC"
+	CountryCD Country = "CD"
+	CountryCF Country = "CF"
+	CountryCG Country = "CG"
+	CountryCH Country = "CH"
+	CountryCI Country = "CI"
+	CountryCK Country = "CK"
+	CountryCL Country = "CL"
+	CountryCM Country = "CM"
+	CountryCN Country = "CN"
+	CountryCO Country = "CO"
+	CountryCR Country = "CR"
+	CountryCU Country = "CU"
+	CountryCV Country = "CV"
+	CountryCW Country = "CW"
+	CountryCX Country = "CX"
+	CountryCY Country = "CY"
+	CountryCZ Country = "CZ"
+	CountryDE Country = "DE"
+	CountryDJ Country = "DJ"
+	CountryDK Country = "DK"
+	CountryDM Country = "DM"
+	CountryDO Country = "DO"
+	CountryDZ Country = "DZ"
+	CountryEC Country = "EC"
+	CountryEE Country = "EE"
+	CountryEG Country = "EG"
+	CountryEH Country = "EH"
+	CountryER Country = "ER"
+	CountryES Country = "ES"
+	CountryET Country = "ET"
+	CountryFI Country = "FI"
+	CountryFJ Country = "FJ"
+	CountryFK Country = "FK"
+	CountryFM Country = "FM"
+	CountryFO Country = "FO"
+	CountryFR Country = "FR"
+	CountryGA Country = "GA"
+	CountryGB Country = "GB"
+	CountryGD Country = "GD"
+	CountryGE Country = "GE"
+	CountryGF Country = "GF"
+	CountryGG Country = "GG"
+	CountryGH Country = "GH"
+	CountryGI Country = "GI"
+	CountryGL Country = "GL"
+	CountryGM Country = "GM"
+	CountryGN Country = "GN"
+	CountryGP Country = "GP"
+	CountryGQ Country = "GQ"
+	CountryGR Country = "GR"
+	CountryGS Country = "GS"
+	CountryGT Country = "GT"
+	CountryGU Country = "GU"
+	CountryGW Country = "GW"
+	CountryGY Country = "GY"
+	CountryHK Country = "HK"
+	CountryHM Country = "HM"
+	CountryHN Country = "HN"
+	CountryHR Country = "HR"
+	CountryHT Country = "HT"
+	CountryHU Country = "HU"
+	CountryID Country = "ID"
+	CountryIE Country = "IE"
+	CountryIL Country = "IL"
+	CountryIM Country = "IM"
+	CountryIN Country = "IN"
+	CountryIO Country = "IO"
+	CountryIQ Country = "IQ"
+	CountryIR Country = "IR"
+	CountryIS Country = "IS"
+	CountryIT Country = "IT"
+	CountryJE Country = "JE"
+	CountryJM Country = "JM"
+	CountryJO Country = "JO"
+	CountryJP Country = "JP"
+	CountryKE Country = "KE"
+	CountryKG Country = "KG"
+	CountryKH Country = "KH"
+	CountryKI Country = "KI"
+	CountryKM Country = "KM"
+	CountryKN Country = "KN"
+	CountryKP Country = "KP"
+	CountryKR Country = "KR"
+	CountryKW Country = "KW"
+	CountryKY Country = "KY"
+	CountryKZ Country = "KZ"
+	CountryLA Country = "LA"
+	CountryLB Country = "LB"
+	CountryLC Country = "LC"
+	CountryLI Country = "LI"
+	CountryLK Country = "LK"
+	CountryLR Country = "LR"
+	CountryLS Country = "LS"
+	CountryLT Country = "LT"
+	CountryLU Country = "LU"
+	CountryLV Country = "LV"
+	CountryLY Country = "LY"
+	CountryMA Country = "MA"
+	CountryMC Country = "MC"
+	CountryMD Country = "MD"
+	CountryME Country = "ME"
+	CountryMF Country = "MF"
+	CountryMG Country = "MG"
+	CountryMH Country = "MH"
+	CountryMK Country = "MK"
+	CountryML Country = "ML"
+	CountryMM Country = "MM"
+	CountryMN Country = "MN"
+	CountryMO Country = "MO"
+	CountryMP Country = "MP"
+	CountryMQ Country = "MQ"
+	CountryMR Country = "MR"
+	CountryMS Country = "MS"
+	CountryMT Country = "MT"
+	CountryMU Country = "MU"
+	CountryMV Country = "MV"
+	CountryMW Country = "MW"
+	CountryMX Country = "MX"
+	CountryMY Country = "MY"
+	CountryMZ Country = "MZ"
+	CountryNA Country = "NA"
+	CountryNC Country = "NC"
+	CountryNE Country = "NE"
+	CountryNF Country = "NF"
+	CountryNG Country = "NG"
+	CountryNI Country = "NI"
+	CountryNL Country = "NL"
+	CountryNO Country = "NO"
+	CountryNP Country = "NP"
+	CountryNR Country = "NR"
+	CountryNU Country = "NU"
+	CountryNZ Country = "NZ"
+	CountryOM Country = "OM"
+	CountryPA Country = "PA"
+	CountryPE Country = "PE"
+	CountryPF Country = "PF"
+	CountryPG Country = "PG"
+	CountryPH Country = "PH"
+	CountryPK Country = "PK"
+	CountryPL Country = "PL"
+	CountryPM Country = "PM"
+	CountryPN Country = "PN"
+	CountryPR Country = "PR"
+	CountryPS Country = "PS"
+	CountryPT Country = "PT"
+	CountryPW Country = "PW"
+	CountryPY Country = "PY"
+	CountryQA Country = "QA"
+	CountryRE Country = "RE"
+	CountryRO Country = "RO"
+	CountryRS Country = "RS"
+	CountryRU Country = "RU"
+	CountryRW Country = "RW"
+	CountrySA Country = "SA"
+	CountrySB Country = "SB"
+	CountrySC Country = "SC"
+	CountrySD Country = "SD"
+	CountrySE Country = "SE"
+	CountrySG Country = "SG"
+	CountrySH Country = "SH"
+	CountrySI Country = "SI"
+	CountrySJ Country = "SJ"
+	CountrySK Country = "SK"
+	CountrySL Country = "SL"
+	CountrySM Country = "SM"
+	CountrySN Country = "SN"
+	CountrySO Country = "SO"
+	CountrySR Country = "SR"
+	CountrySS Country = "SS"
+	CountryST Country = "ST"
+	CountrySV Country = "SV"
+	CountrySX Country = "SX"
+	CountrySY Country = "SY"
+	CountrySZ Country = "SZ"
+	CountryTC Country = "TC"
+	CountryTD Country = "TD"
+	CountryTF Country = "TF"
+	CountryTG Country = "TG"
+	CountryTH Country = "TH"
+	CountryTJ Country = "TJ"
+	CountryTK Country = "TK"
+	CountryTL Country = "TL"
+	CountryTM Country = "TM"
+	CountryTN Country = "TN"
+	CountryTO Country = "TO"
+	CountryTR Country = "TR"
+	CountryTT Country = "TT"
+	CountryTV Country = "TV"
+	CountryTW Country = "TW"
+	CountryTZ Country = "TZ"
+	CountryUA Country = "UA"
+	CountryUG Country = "UG"
+	CountryUM Country = "UM"
+	CountryUS Country = "US"
+	CountryUY Country = "UY"
+	CountryUZ Country = "UZ"
+	CountryVA Country = "VA"
+	CountryVC Country = "VC"
+	CountryVE Country = "VE"
+	CountryVG Country = "VG"
+	CountryVI Country = "VI"
+	CountryVN Country = "VN"
+	CountryVU Country = "VU"
+	CountryWF Country = "WF"
+	CountryWS Country = "WS"
+	CountryXK Country = "XK"
+	CountryYE Country = "YE"
+	CountryYT Country = "YT"
+	CountryZA Country = "ZA"
+	CountryZM Country = "ZM"
+	CountryZW Country = "ZW"
+)
+
+// Valid indicates whether the value is a known member of the Country enum.
+func (e Country) Valid() bool {
+	switch e {
+	case CountryAD:
+		return true
+	case CountryAE:
+		return true
+	case CountryAF:
+		return true
+	case CountryAG:
+		return true
+	case CountryAI:
+		return true
+	case CountryAL:
+		return true
+	case CountryAM:
+		return true
+	case CountryAO:
+		return true
+	case CountryAQ:
+		return true
+	case CountryAR:
+		return true
+	case CountryAS:
+		return true
+	case CountryAT:
+		return true
+	case CountryAU:
+		return true
+	case CountryAW:
+		return true
+	case CountryAX:
+		return true
+	case CountryAZ:
+		return true
+	case CountryBA:
+		return true
+	case CountryBB:
+		return true
+	case CountryBD:
+		return true
+	case CountryBE:
+		return true
+	case CountryBF:
+		return true
+	case CountryBG:
+		return true
+	case CountryBH:
+		return true
+	case CountryBI:
+		return true
+	case CountryBJ:
+		return true
+	case CountryBL:
+		return true
+	case CountryBM:
+		return true
+	case CountryBN:
+		return true
+	case CountryBO:
+		return true
+	case CountryBQ:
+		return true
+	case CountryBR:
+		return true
+	case CountryBS:
+		return true
+	case CountryBT:
+		return true
+	case CountryBV:
+		return true
+	case CountryBW:
+		return true
+	case CountryBY:
+		return true
+	case CountryBZ:
+		return true
+	case CountryCA:
+		return true
+	case CountryCC:
+		return true
+	case CountryCD:
+		return true
+	case CountryCF:
+		return true
+	case CountryCG:
+		return true
+	case CountryCH:
+		return true
+	case CountryCI:
+		return true
+	case CountryCK:
+		return true
+	case CountryCL:
+		return true
+	case CountryCM:
+		return true
+	case CountryCN:
+		return true
+	case CountryCO:
+		return true
+	case CountryCR:
+		return true
+	case CountryCU:
+		return true
+	case CountryCV:
+		return true
+	case CountryCW:
+		return true
+	case CountryCX:
+		return true
+	case CountryCY:
+		return true
+	case CountryCZ:
+		return true
+	case CountryDE:
+		return true
+	case CountryDJ:
+		return true
+	case CountryDK:
+		return true
+	case CountryDM:
+		return true
+	case CountryDO:
+		return true
+	case CountryDZ:
+		return true
+	case CountryEC:
+		return true
+	case CountryEE:
+		return true
+	case CountryEG:
+		return true
+	case CountryEH:
+		return true
+	case CountryER:
+		return true
+	case CountryES:
+		return true
+	case CountryET:
+		return true
+	case CountryFI:
+		return true
+	case CountryFJ:
+		return true
+	case CountryFK:
+		return true
+	case CountryFM:
+		return true
+	case CountryFO:
+		return true
+	case CountryFR:
+		return true
+	case CountryGA:
+		return true
+	case CountryGB:
+		return true
+	case CountryGD:
+		return true
+	case CountryGE:
+		return true
+	case CountryGF:
+		return true
+	case CountryGG:
+		return true
+	case CountryGH:
+		return true
+	case CountryGI:
+		return true
+	case CountryGL:
+		return true
+	case CountryGM:
+		return true
+	case CountryGN:
+		return true
+	case CountryGP:
+		return true
+	case CountryGQ:
+		return true
+	case CountryGR:
+		return true
+	case CountryGS:
+		return true
+	case CountryGT:
+		return true
+	case CountryGU:
+		return true
+	case CountryGW:
+		return true
+	case CountryGY:
+		return true
+	case CountryHK:
+		return true
+	case CountryHM:
+		return true
+	case CountryHN:
+		return true
+	case CountryHR:
+		return true
+	case CountryHT:
+		return true
+	case CountryHU:
+		return true
+	case CountryID:
+		return true
+	case CountryIE:
+		return true
+	case CountryIL:
+		return true
+	case CountryIM:
+		return true
+	case CountryIN:
+		return true
+	case CountryIO:
+		return true
+	case CountryIQ:
+		return true
+	case CountryIR:
+		return true
+	case CountryIS:
+		return true
+	case CountryIT:
+		return true
+	case CountryJE:
+		return true
+	case CountryJM:
+		return true
+	case CountryJO:
+		return true
+	case CountryJP:
+		return true
+	case CountryKE:
+		return true
+	case CountryKG:
+		return true
+	case CountryKH:
+		return true
+	case CountryKI:
+		return true
+	case CountryKM:
+		return true
+	case CountryKN:
+		return true
+	case CountryKP:
+		return true
+	case CountryKR:
+		return true
+	case CountryKW:
+		return true
+	case CountryKY:
+		return true
+	case CountryKZ:
+		return true
+	case CountryLA:
+		return true
+	case CountryLB:
+		return true
+	case CountryLC:
+		return true
+	case CountryLI:
+		return true
+	case CountryLK:
+		return true
+	case CountryLR:
+		return true
+	case CountryLS:
+		return true
+	case CountryLT:
+		return true
+	case CountryLU:
+		return true
+	case CountryLV:
+		return true
+	case CountryLY:
+		return true
+	case CountryMA:
+		return true
+	case CountryMC:
+		return true
+	case CountryMD:
+		return true
+	case CountryME:
+		return true
+	case CountryMF:
+		return true
+	case CountryMG:
+		return true
+	case CountryMH:
+		return true
+	case CountryMK:
+		return true
+	case CountryML:
+		return true
+	case CountryMM:
+		return true
+	case CountryMN:
+		return true
+	case CountryMO:
+		return true
+	case CountryMP:
+		return true
+	case CountryMQ:
+		return true
+	case CountryMR:
+		return true
+	case CountryMS:
+		return true
+	case CountryMT:
+		return true
+	case CountryMU:
+		return true
+	case CountryMV:
+		return true
+	case CountryMW:
+		return true
+	case CountryMX:
+		return true
+	case CountryMY:
+		return true
+	case CountryMZ:
+		return true
+	case CountryNA:
+		return true
+	case CountryNC:
+		return true
+	case CountryNE:
+		return true
+	case CountryNF:
+		return true
+	case CountryNG:
+		return true
+	case CountryNI:
+		return true
+	case CountryNL:
+		return true
+	case CountryNO:
+		return true
+	case CountryNP:
+		return true
+	case CountryNR:
+		return true
+	case CountryNU:
+		return true
+	case CountryNZ:
+		return true
+	case CountryOM:
+		return true
+	case CountryPA:
+		return true
+	case CountryPE:
+		return true
+	case CountryPF:
+		return true
+	case CountryPG:
+		return true
+	case CountryPH:
+		return true
+	case CountryPK:
+		return true
+	case CountryPL:
+		return true
+	case CountryPM:
+		return true
+	case CountryPN:
+		return true
+	case CountryPR:
+		return true
+	case CountryPS:
+		return true
+	case CountryPT:
+		return true
+	case CountryPW:
+		return true
+	case CountryPY:
+		return true
+	case CountryQA:
+		return true
+	case CountryRE:
+		return true
+	case CountryRO:
+		return true
+	case CountryRS:
+		return true
+	case CountryRU:
+		return true
+	case CountryRW:
+		return true
+	case CountrySA:
+		return true
+	case CountrySB:
+		return true
+	case CountrySC:
+		return true
+	case CountrySD:
+		return true
+	case CountrySE:
+		return true
+	case CountrySG:
+		return true
+	case CountrySH:
+		return true
+	case CountrySI:
+		return true
+	case CountrySJ:
+		return true
+	case CountrySK:
+		return true
+	case CountrySL:
+		return true
+	case CountrySM:
+		return true
+	case CountrySN:
+		return true
+	case CountrySO:
+		return true
+	case CountrySR:
+		return true
+	case CountrySS:
+		return true
+	case CountryST:
+		return true
+	case CountrySV:
+		return true
+	case CountrySX:
+		return true
+	case CountrySY:
+		return true
+	case CountrySZ:
+		return true
+	case CountryTC:
+		return true
+	case CountryTD:
+		return true
+	case CountryTF:
+		return true
+	case CountryTG:
+		return true
+	case CountryTH:
+		return true
+	case CountryTJ:
+		return true
+	case CountryTK:
+		return true
+	case CountryTL:
+		return true
+	case CountryTM:
+		return true
+	case CountryTN:
+		return true
+	case CountryTO:
+		return true
+	case CountryTR:
+		return true
+	case CountryTT:
+		return true
+	case CountryTV:
+		return true
+	case CountryTW:
+		return true
+	case CountryTZ:
+		return true
+	case CountryUA:
+		return true
+	case CountryUG:
+		return true
+	case CountryUM:
+		return true
+	case CountryUS:
+		return true
+	case CountryUY:
+		return true
+	case CountryUZ:
+		return true
+	case CountryVA:
+		return true
+	case CountryVC:
+		return true
+	case CountryVE:
+		return true
+	case CountryVG:
+		return true
+	case CountryVI:
+		return true
+	case CountryVN:
+		return true
+	case CountryVU:
+		return true
+	case CountryWF:
+		return true
+	case CountryWS:
+		return true
+	case CountryXK:
+		return true
+	case CountryYE:
+		return true
+	case CountryYT:
+		return true
+	case CountryZA:
+		return true
+	case CountryZM:
+		return true
+	case CountryZW:
 		return true
 	default:
 		return false
@@ -2271,6 +3036,9 @@ type Address struct {
 	// Catalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
 	Catalog *AddressCatalog `json:"catalog,omitempty"`
 
+	// Countries Countries for a country object, by their two letters, such as BE. IP Geolocation by DB-IP (https://db-ip.com), updated every month
+	Countries *[]Country `json:"countries,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -2299,7 +3067,7 @@ type Address struct {
 	// a list, dynamic is filled through the API while the firewall runs, interface follows the
 	// networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
 	// networks behind a zone, device and user follow the addresses that devices, users and groups
-	// have now, tag follows the routes with a tag
+	// have now, tag follows the routes with a tag, country has the networks used in some countries
 	Type AddressType `json:"type"`
 
 	// Url Address of a feed. One host, network or range per line
@@ -2322,7 +3090,7 @@ type AddressCatalog string
 // a list, dynamic is filled through the API while the firewall runs, interface follows the
 // networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
 // networks behind a zone, device and user follow the addresses that devices, users and groups
-// have now, tag follows the routes with a tag
+// have now, tag follows the routes with a tag, country has the networks used in some countries
 type AddressType string
 
 // AddressPlan defines model for AddressPlan.
@@ -3360,6 +4128,9 @@ type ConversationInfo struct {
 	User      string    `json:"user"`
 }
 
+// Country Two letters of a country (ISO 3166)
+type Country string
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	// Code Code of the second factor, or a recovery code
@@ -3458,11 +4229,14 @@ type DestinationNat struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Port Port or range the traffic is sent to
+	// Port Port or range the traffic is sent to, or the name of a service object with ports
 	Port string `json:"port"`
 
 	// Protocol Protocol
 	Protocol DestinationNatProtocol `json:"protocol"`
+
+	// Sources Address objects of the senders. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
 
 	// Tags Tags of the traffic, one of them. Empty means any
 	Tags *[]string `json:"tags,omitempty"`
@@ -5515,6 +6289,24 @@ type RecoveryCodes struct {
 	Codes []string `json:"codes"`
 }
 
+// Reference defines model for Reference.
+type Reference struct {
+	// Path Property names and entry names, such as policies, guests, sources
+	Path []string `json:"path"`
+}
+
+// RenameRequest defines model for RenameRequest.
+type RenameRequest struct {
+	// Collection Such as addresses or sdwan.sites
+	Collection string `json:"collection"`
+	From       string `json:"from"`
+	Revision   int    `json:"revision"`
+
+	// Shared Do it in this configuration for several firewalls
+	Shared *string `json:"shared,omitempty"`
+	To     string  `json:"to"`
+}
+
 // Reservation defines model for Reservation.
 type Reservation struct {
 	// Address IPv4 address to give it
@@ -6072,6 +6864,9 @@ type SourceNat struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Destinations Address objects the traffic goes to, after a port forward. Empty means any
+	Destinations *[]string `json:"destinations,omitempty"`
+
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
@@ -6084,11 +6879,17 @@ type SourceNat struct {
 	// Ipv6 Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line
 	Ipv6 *bool `json:"ipv6,omitempty"`
 
+	// Keep Leave the sender as it is, as an exception to the rules below
+	Keep *bool `json:"keep,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
 	// OutsidePrefix Network of the same size that others see instead of the inside prefix
 	OutsidePrefix *string `json:"outsidePrefix,omitempty"`
+
+	// Services Service objects. Empty means any
+	Services *[]string `json:"services,omitempty"`
 
 	// Sources Address objects to translate. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
@@ -7085,6 +7886,16 @@ type GetAuditParams struct {
 	User *string `form:"user,omitempty" json:"user,omitempty"`
 }
 
+// GetReferencesParams defines parameters for GetReferences.
+type GetReferencesParams struct {
+	// Collection Such as addresses or sdwan.sites
+	Collection string `form:"collection" json:"collection"`
+	Name       string `form:"name" json:"name"`
+
+	// Shared Look in this configuration for several firewalls instead
+	Shared *string `form:"shared,omitempty" json:"shared,omitempty"`
+}
+
 // DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
 type DownloadDecryptionAuthorityParamsFormat string
 
@@ -7210,6 +8021,9 @@ type PutDraftJSONRequestBody = DraftUpdate
 
 // LoadVersionJSONRequestBody defines body for LoadVersion for application/json ContentType.
 type LoadVersionJSONRequestBody = LoadRequest
+
+// RenameEntryJSONRequestBody defines body for RenameEntry for application/json ContentType.
+type RenameEntryJSONRequestBody = RenameRequest
 
 // InstallContainerAppJSONRequestBody defines body for InstallContainerApp for application/json ContentType.
 type InstallContainerAppJSONRequestBody = InstallRequest
@@ -7653,6 +8467,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /config/draft/load (the `LoadVersion` operationId).
 	LoadVersion(ctx context.Context, body LoadVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReferences Where the draft uses an entry
+	//
+	// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+	GetReferences(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameEntry Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHistory Committed versions, newest first
 	//
@@ -9114,6 +9953,61 @@ func (c *Client) LoadVersionWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /config/draft/load (the `LoadVersion` operationId).
 func (c *Client) LoadVersion(ctx context.Context, body LoadVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLoadVersionRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReferences Where the draft uses an entry
+//
+// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+func (c *Client) GetReferences(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReferencesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *Client) RenameEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameEntryRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameEntry Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *Client) RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameEntryRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11998,6 +12892,116 @@ func NewLoadVersionRequestWithBody(server string, contentType string, body io.Re
 	}
 
 	operationPath := "/config/draft/load"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetReferencesRequest constructs an http.Request for the GetReferences method
+func NewGetReferencesRequest(server string, params *GetReferencesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/references"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "collection", params.Collection, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Shared != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "shared", *params.Shared, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRenameEntryRequest calls the generic RenameEntry builder with application/json body
+func NewRenameEntryRequest(server string, body RenameEntryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameEntryRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRenameEntryRequestWithBody constructs an http.Request for the RenameEntry method, with any body, and a specified content type
+func NewRenameEntryRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/rename"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -15615,6 +16619,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /config/draft/load (the `LoadVersion` operationId).
 	LoadVersionWithResponse(ctx context.Context, body LoadVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*LoadVersionResponse, error)
 
+	// GetReferencesWithResponse Where the draft uses an entry
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+	GetReferencesWithResponse(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*GetReferencesResponse, error)
+
+	// RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error)
+
+	// RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
+	//
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+	// dynamic object holds while the firewall runs does not move to the new name.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+	RenameEntryWithResponse(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error)
+
 	// GetHistoryWithResponse Committed versions, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -17802,6 +18833,102 @@ func (r LoadVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r LoadVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetReferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Reference
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReferencesResponse) GetJSON200() *[]Reference {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetReferencesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RenameEntryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RenameEntryResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RenameEntryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RenameEntryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameEntryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameEntryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenameEntryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22725,6 +23852,51 @@ func (c *ClientWithResponses) LoadVersionWithResponse(ctx context.Context, body 
 	return ParseLoadVersionResponse(rsp)
 }
 
+// GetReferencesWithResponse Where the draft uses an entry
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /config/draft/references (the `GetReferences` operationId).
+func (c *ClientWithResponses) GetReferencesWithResponse(ctx context.Context, params *GetReferencesParams, reqEditors ...RequestEditorFn) (*GetReferencesResponse, error) {
+	rsp, err := c.GetReferences(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReferencesResponse(rsp)
+}
+
+// RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *ClientWithResponses) RenameEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error) {
+	rsp, err := c.RenameEntryWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameEntryResponse(rsp)
+}
+
+// RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
+//
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+// dynamic object holds while the firewall runs does not move to the new name.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
+func (c *ClientWithResponses) RenameEntryWithResponse(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error) {
+	rsp, err := c.RenameEntry(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameEntryResponse(rsp)
+}
+
 // GetHistoryWithResponse Committed versions, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25169,6 +26341,72 @@ func ParseLoadVersionResponse(rsp *http.Response) (*LoadVersionResponse, error) 
 	}
 
 	response := &LoadVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetReferencesResponse parses an HTTP response from a GetReferencesWithResponse call
+func ParseGetReferencesResponse(rsp *http.Response) (*GetReferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Reference
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRenameEntryResponse parses an HTTP response from a RenameEntryWithResponse call
+func ParseRenameEntryResponse(rsp *http.Response) (*RenameEntryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameEntryResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -28274,6 +29512,12 @@ type ServerInterface interface {
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(w http.ResponseWriter, r *http.Request)
+	// GetReferences Where the draft uses an entry
+	// (GET /config/draft/references)
+	GetReferences(w http.ResponseWriter, r *http.Request, params GetReferencesParams)
+	// RenameEntry Give an entry of the draft another name, also everywhere it is used
+	// (POST /config/draft/rename)
+	RenameEntry(w http.ResponseWriter, r *http.Request)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(w http.ResponseWriter, r *http.Request)
@@ -29088,6 +30332,79 @@ func (siw *ServerInterfaceWrapper) LoadVersion(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LoadVersion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReferences operation middleware
+func (siw *ServerInterfaceWrapper) GetReferences(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReferencesParams
+
+	// ------------- Required query parameter "collection" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "collection", r.URL.Query(), &params.Collection, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "collection"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "collection", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "shared" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "shared", r.URL.Query(), &params.Shared, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "shared"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shared", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReferences(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameEntry operation middleware
+func (siw *ServerInterfaceWrapper) RenameEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameEntry(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31088,6 +32405,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/draft", wrapper.DiscardDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft", wrapper.GetDraft)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft", wrapper.PutDraft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/rename", wrapper.RenameEntry)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft/references", wrapper.GetReferences)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/load", wrapper.LoadVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/commit", wrapper.CommitDraft)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/confirm", wrapper.CancelCommit)
@@ -32218,6 +33537,84 @@ type LoadVersiondefaultJSONResponse struct {
 }
 
 func (response LoadVersiondefaultJSONResponse) VisitLoadVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReferencesRequestObject struct {
+	Params GetReferencesParams
+}
+
+type GetReferencesResponseObject interface {
+	VisitGetReferencesResponse(w http.ResponseWriter) error
+}
+
+type GetReferences200JSONResponse []Reference
+
+func (response GetReferences200JSONResponse) VisitGetReferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReferencesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetReferencesdefaultJSONResponse) VisitGetReferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameEntryRequestObject struct {
+	Body *RenameEntryJSONRequestBody
+}
+
+type RenameEntryResponseObject interface {
+	VisitRenameEntryResponse(w http.ResponseWriter) error
+}
+
+type RenameEntry200JSONResponse Draft
+
+func (response RenameEntry200JSONResponse) VisitRenameEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameEntrydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RenameEntrydefaultJSONResponse) VisitRenameEntryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -35916,6 +37313,12 @@ type StrictServerInterface interface {
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(ctx context.Context, request LoadVersionRequestObject) (LoadVersionResponseObject, error)
+	// GetReferences Where the draft uses an entry
+	// (GET /config/draft/references)
+	GetReferences(ctx context.Context, request GetReferencesRequestObject) (GetReferencesResponseObject, error)
+	// RenameEntry Give an entry of the draft another name, also everywhere it is used
+	// (POST /config/draft/rename)
+	RenameEntry(ctx context.Context, request RenameEntryRequestObject) (RenameEntryResponseObject, error)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(ctx context.Context, request GetHistoryRequestObject) (GetHistoryResponseObject, error)
@@ -37008,6 +38411,63 @@ func (sh *strictHandler) LoadVersion(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LoadVersionResponseObject); ok {
 		if err := validResponse.VisitLoadVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReferences operation middleware
+func (sh *strictHandler) GetReferences(w http.ResponseWriter, r *http.Request, params GetReferencesParams) {
+	var request GetReferencesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReferences(ctx, request.(GetReferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReferencesResponseObject); ok {
+		if err := validResponse.VisitGetReferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameEntry operation middleware
+func (sh *strictHandler) RenameEntry(w http.ResponseWriter, r *http.Request) {
+	var request RenameEntryRequestObject
+
+	var body RenameEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RenameEntry(ctx, request.(RenameEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenameEntryResponseObject); ok {
+		if err := validResponse.VisitRenameEntryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

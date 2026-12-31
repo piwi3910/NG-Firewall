@@ -398,6 +398,44 @@ def t_port_forward():
     assert reaches("wan", "203.0.113.2", 9000)
 
 
+def t_nat_conditions():
+    "NAT asks for the source, the destination and the service, with objects"
+    before = json.loads(json.dumps(api("GET", "/config/running")))
+    def f(c):
+        c["addresses"] += [{"name": "seven", "type": "static", "values": ["198.51.100.7"]}, {"name": "wan-host", "type": "dynamic"}]
+        c["services"].append({"name": "two", "protocol": "tcp", "ports": ["8443", "9100-9101"]})
+        c["sourceNat"].insert(0, {"name": "seven", "to": "outside", "destinations": ["seven"], "keep": True})
+        c["destinationNat"].insert(0, {"name": "limited", "from": "outside", "sources": ["wan-host"], "protocol": "tcp", "port": "two", "target": "192.168.1.10"})
+        c["policies"].append({"name": "to-lan", "from": "outside", "to": "inside", "action": "allow"})
+        c["destinationNat"] = c["destinationNat"][:1]
+    commit(f)
+    assert seen_as("lan", "198.51.100.7", 80) == "192.168.1.10", "the exception"
+    assert seen_as("lan", "198.51.100.8", 80) == "203.0.113.2", "the rule below"
+    assert not reaches("wan", "203.0.113.2", 8443), "an object without contents let somebody in"
+    api("PUT", "/objects/wan-host/entries", {"entries": ["203.0.113.1"]})
+    assert reaches("wan", "203.0.113.2", 8443), "the sender in the object"
+    def back(c): c.clear(); c.update(before)
+    commit(back)
+
+
+def t_object_names():
+    "an object stands for the address of a gateway and of a server, and a change of it reaches both"
+    before = json.loads(json.dumps(api("GET", "/config/running")))
+    def f(c):
+        c["addresses"] += [{"name": "server", "type": "static", "values": ["192.168.1.10"]}, {"name": "next", "type": "static", "values": ["203.0.113.1"]}]
+        c["routes"].append({"destination": "10.77.0.0/16", "gateway": "next"})
+        c["destinationNat"] = [{"name": "named", "from": "outside", "protocol": "tcp", "port": "8443", "target": "server"}]
+        c["policies"].append({"name": "to-server", "from": "outside", "to": "inside", "destinations": ["server"], "action": "allow"})
+    commit(f)
+    assert reaches("wan", "203.0.113.2", 8443), "the port forward to the object"
+    assert api("GET", "/config/running")["destinationNat"][0]["target"] == "server", "the configuration lost the name"
+    def g(c): next(a for a in c["addresses"] if a["name"] == "server")["values"] = ["192.168.1.99"]
+    commit(g)
+    assert not reaches("wan", "203.0.113.2", 8443), "the port forward still goes to the old address"
+    def back(c): c.clear(); c.update(before)
+    commit(back)
+
+
 def t_objects():
     "groups, ranges and exclusion order decide by address"
     def f(c):

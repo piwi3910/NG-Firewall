@@ -14,6 +14,10 @@ info:
     collections whose keys are offered as completions. `x-cli-omit` leaves out properties where
     a schema is used again, such as `zones` or `routing.routerId`.
 
+    Where a property has `x-object`, the name of an address object can stand for its `address`,
+    `network` or `host`. Only static objects, groups of them and names from the address plan
+    work there. A property that is not a list takes an object with one address or network.
+
     A central management server passes on requests to the firewalls it manages: the API of
     firewall `branch` is below `/central/firewalls/branch/api`.
 servers:
@@ -361,6 +365,44 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/rename:
+    post:
+      operationId: renameEntry
+      tags: [configuration]
+      summary: Give an entry of the draft another name, also everywhere it is used
+      description: |
+        Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
+        dynamic object holds while the firewall runs does not move to the new name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameRequest' }
+      responses:
+        '200':
+          description: Stored draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/references:
+    get:
+      operationId: getReferences
+      tags: [configuration]
+      summary: Where the draft uses an entry
+      parameters:
+        - { name: collection, in: query, required: true, description: 'Such as addresses or sdwan.sites', schema: { type: string } }
+        - { name: name, in: query, required: true, schema: { type: string } }
+        - { name: shared, in: query, description: Look in this configuration for several firewalls instead, schema: { type: string } }
+      responses:
+        '200':
+          description: Settings that name it
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Reference' }
         default: { $ref: '#/components/responses/Error' }
   /config/draft/load:
     post:
@@ -1998,6 +2040,20 @@ components:
       properties:
         revision: { type: integer }
         config: { $ref: '#/components/schemas/Config' }
+    RenameRequest:
+      type: object
+      required: [revision, collection, from, to]
+      properties:
+        revision: { type: integer }
+        collection: { type: string, description: 'Such as addresses or sdwan.sites' }
+        from: { type: string }
+        to: { type: string }
+        shared: { type: string, description: Do it in this configuration for several firewalls }
+    Reference:
+      type: object
+      required: [path]
+      properties:
+        path: { type: array, items: { type: string }, description: 'Property names and entry names, such as policies, guests, sources' }
     Change:
       type: object
       required: [kind, path]
@@ -3486,7 +3542,7 @@ components:
       properties:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
-        address: { type: string, default: '', description: 'IP address of the access point or switch, or a network with several, such as 192.168.1.0/28' }
+        address: { type: string, x-ref: [addresses], x-object: network, default: '', description: 'IP address of the access point or switch, or a network with several, such as 192.168.1.0/28' }
         secret: { type: string, format: password, description: Shared secret of 16 to 64 characters. Enter the same one there }
     NetworkAccount:
       type: object
@@ -3506,7 +3562,7 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text. Users see it when they choose a server }
         disabled: { type: boolean, description: Refuse connections to this server }
-        address: { type: string, default: '', description: Host name or IP address }
+        address: { type: string, x-ref: [addresses], x-object: host, default: '', description: Host name or IP address }
         port: { type: integer, minimum: 1, maximum: 65535, description: SSH port of the server. Empty means 22 }
         users:
           type: array
@@ -3559,6 +3615,8 @@ components:
         addresses:
           type: array
           x-cli-name: address
+          x-ref: [addresses]
+          x-object: address
           description: IP addresses, for devices behind another router
           items: { type: string }
         admit: { type: boolean, description: Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked }
@@ -3790,7 +3848,7 @@ components:
       type: object
       description: Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
       properties:
-        remote: { type: string, description: 'Address of the far end. For dslite, map-e and 6rd the name or address of the provider''s gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule). A vxlan interface with evpn has none' }
+        remote: { type: string, x-ref: [addresses], x-object: host, description: 'Address of the far end. For dslite, map-e and 6rd the name or address of the provider''s gateway (AFTR or border relay). For map-t its network that stands for IPv4 (default mapping rule). A vxlan interface with evpn has none' }
         evpn: { type: boolean, description: 'For vxlan. BGP finds the far ends and tells them which devices are where, so one interface connects any number of sites. In a bridge it stretches that network. In a VRF, without a bridge, it routes between the sites of that VRF. Needs a BGP neighbor with evpn' }
         farEnds:
           type: array
@@ -3799,7 +3857,7 @@ components:
           description: Address objects with the far ends. With evpn, only these can send into the tunnel. Empty means the BGP neighbors with evpn
           items: { type: string }
         routeTarget: { type: string, x-cli-name: route-target, description: 'Label that says which routes belong to this network with evpn, such as 65001:100. Empty makes one from the network number, which fits other sites that do the same' }
-        local: { type: string, description: Address of this firewall to use. Empty follows the route to the far end }
+        local: { type: string, x-ref: [addresses], x-object: address, description: Address of this firewall to use. Empty follows the route to the far end }
         id: { type: integer, minimum: 0, maximum: 4294967295, description: 'Number both ends agree on. The key of gre (optional), the network of vxlan and geneve, the tunnel of l2tp' }
         peerId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: peer-id, description: L2TP tunnel number at the far end. Empty means the same as id }
         sessionId: { type: integer, minimum: 1, maximum: 4294967295, x-cli-name: session-id, description: L2TP session number. Empty means the same as id }
@@ -3830,6 +3888,8 @@ components:
         networks:
           type: array
           x-cli-name: network
+          x-ref: [addresses]
+          x-object: network
           description: Networks behind this firewall that the Tailscale network can reach. Approve them there too
           items: { type: string }
         exitNode: { type: boolean, x-cli-name: exit-node, description: Offer other devices to use the internet through this firewall }
@@ -3848,11 +3908,15 @@ components:
         clientNetworks:
           type: array
           x-cli-name: client-network
+          x-ref: [addresses]
+          x-object: network
           description: Networks that new clients reach through the tunnel. Empty means all their traffic
           items: { type: string }
         clientDns:
           type: array
           x-cli-name: client-dns
+          x-ref: [addresses]
+          x-object: address
           description: DNS servers for new clients. Empty means this firewall, if the zone may use its DNS
           items: { type: string }
         peers:
@@ -3875,6 +3939,8 @@ components:
         networks:
           type: array
           x-cli-name: network
+          x-ref: [addresses]
+          x-object: network
           description: Networks behind the peer, or the address of a device, such as 10.8.0.2/32. The firewall makes routes to them, except to 0.0.0.0/0 and ::/0
           items: { type: string }
         endpoint: { type: string, description: 'Where to connect to, such as vpn.example.com:51820. Empty means the peer connects to this firewall' }
@@ -3885,18 +3951,22 @@ components:
       properties:
         role: { type: string, enum: [site, users], description: 'Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system' }
         encryption: { type: string, enum: [modern, compatible], description: 'Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users' }
-        remoteAddress: { type: string, x-cli-name: remote-address, description: Name or address of the other firewall. Empty means it connects to this one }
+        remoteAddress: { type: string, x-ref: [addresses], x-object: host, x-cli-name: remote-address, description: Name or address of the other firewall. Empty means it connects to this one }
         localId: { type: string, x-cli-name: local-id, description: Name this firewall gives itself. Empty means its address }
         remoteId: { type: string, x-cli-name: remote-id, description: Name the other firewall gives itself. Empty means its address }
         presharedKey: { type: string, format: password, x-cli-name: preshared-key, description: Secret that both firewalls share }
         localNetworks:
           type: array
           x-cli-name: local-network
+          x-ref: [addresses]
+          x-object: network
           description: Networks on this side. Empty means all, for a tunnel that follows routes
           items: { type: string }
         remoteNetworks:
           type: array
           x-cli-name: remote-network
+          x-ref: [addresses]
+          x-object: network
           description: Networks on the other side. The firewall makes routes to them. Empty means all, add static routes then
           items: { type: string }
         serverName: { type: string, x-cli-name: server-name, description: Internet name of this firewall that users connect to }
@@ -3905,6 +3975,8 @@ components:
         clientDns:
           type: array
           x-cli-name: client-dns
+          x-ref: [addresses]
+          x-object: address
           description: DNS servers for users. Empty means they keep their own
           items: { type: string }
         clients:
@@ -3951,14 +4023,14 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [static, group, dns, feed, dynamic, interface, zone, device, user, tag]
+          enum: [static, group, dns, feed, dynamic, interface, zone, device, user, tag, country]
           default: static
           description: |
             static lists addresses, group joins other objects, dns follows host names, feed downloads
             a list, dynamic is filled through the API while the firewall runs, interface follows the
             networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
             networks behind a zone, device and user follow the addresses that devices, users and groups
-            have now, tag follows the routes with a tag
+            have now, tag follows the routes with a tag, country has the networks used in some countries
         values:
           type: array
           x-cli-name: value
@@ -4000,6 +4072,11 @@ components:
           x-ref: [tags]
           description: Tags for a tag object. It holds the networks of all routes with one of them
           items: { type: string }
+        countries:
+          type: array
+          x-cli-name: country
+          description: 'Countries for a country object, by their two letters, such as BE. IP Geolocation by DB-IP (https://db-ip.com), updated every month'
+          items: { $ref: '#/components/schemas/Country' }
         hostPart: { type: string, x-cli-name: host-part, description: 'For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes' }
         url: { type: string, description: 'Address of a feed. One host, network or range per line' }
         catalog:
@@ -4029,6 +4106,10 @@ components:
           x-ref: [services]
           description: Services joined by a group
           items: { type: string }
+    Country:
+      type: string
+      enum: ['AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AX', 'AZ', 'BA', 'BB', 'BD', 'BE', 'BF', 'BG', 'BH', 'BI', 'BJ', 'BL', 'BM', 'BN', 'BO', 'BQ', 'BR', 'BS', 'BT', 'BV', 'BW', 'BY', 'BZ', 'CA', 'CC', 'CD', 'CF', 'CG', 'CH', 'CI', 'CK', 'CL', 'CM', 'CN', 'CO', 'CR', 'CU', 'CV', 'CW', 'CX', 'CY', 'CZ', 'DE', 'DJ', 'DK', 'DM', 'DO', 'DZ', 'EC', 'EE', 'EG', 'EH', 'ER', 'ES', 'ET', 'FI', 'FJ', 'FK', 'FM', 'FO', 'FR', 'GA', 'GB', 'GD', 'GE', 'GF', 'GG', 'GH', 'GI', 'GL', 'GM', 'GN', 'GP', 'GQ', 'GR', 'GS', 'GT', 'GU', 'GW', 'GY', 'HK', 'HM', 'HN', 'HR', 'HT', 'HU', 'ID', 'IE', 'IL', 'IM', 'IN', 'IO', 'IQ', 'IR', 'IS', 'IT', 'JE', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KI', 'KM', 'KN', 'KP', 'KR', 'KW', 'KY', 'KZ', 'LA', 'LB', 'LC', 'LI', 'LK', 'LR', 'LS', 'LT', 'LU', 'LV', 'LY', 'MA', 'MC', 'MD', 'ME', 'MF', 'MG', 'MH', 'MK', 'ML', 'MM', 'MN', 'MO', 'MP', 'MQ', 'MR', 'MS', 'MT', 'MU', 'MV', 'MW', 'MX', 'MY', 'MZ', 'NA', 'NC', 'NE', 'NF', 'NG', 'NI', 'NL', 'NO', 'NP', 'NR', 'NU', 'NZ', 'OM', 'PA', 'PE', 'PF', 'PG', 'PH', 'PK', 'PL', 'PM', 'PN', 'PR', 'PS', 'PT', 'PW', 'PY', 'QA', 'RE', 'RO', 'RS', 'RU', 'RW', 'SA', 'SB', 'SC', 'SD', 'SE', 'SG', 'SH', 'SI', 'SJ', 'SK', 'SL', 'SM', 'SN', 'SO', 'SR', 'SS', 'ST', 'SV', 'SX', 'SY', 'SZ', 'TC', 'TD', 'TF', 'TG', 'TH', 'TJ', 'TK', 'TL', 'TM', 'TN', 'TO', 'TR', 'TT', 'TV', 'TW', 'TZ', 'UA', 'UG', 'UM', 'US', 'UY', 'UZ', 'VA', 'VC', 'VE', 'VG', 'VI', 'VN', 'VU', 'WF', 'WS', 'XK', 'YE', 'YT', 'ZA', 'ZM', 'ZW']
+      description: Two letters of a country (ISO 3166)
     Dscp:
       type: string
       enum: [cs0, cs1, cs2, cs3, cs4, cs5, cs6, cs7, af11, af12, af13, af21, af22, af23, af31, af32, af33, af41, af42, af43, ef]
@@ -4154,16 +4235,29 @@ components:
           x-ref: [addresses]
           description: Address objects to translate. Empty means any
           items: { type: string }
+        destinations:
+          type: array
+          x-cli-name: destination
+          x-ref: [addresses]
+          description: 'Address objects the traffic goes to, after a port forward. Empty means any'
+          items: { type: string }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Service objects. Empty means any
+          items: { type: string }
         tags:
           type: array
           x-cli-name: tag
           x-ref: [tags]
           description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
-        address: { type: string, description: IPv4 or IPv6 address to use. Empty means the address of the outgoing port }
+        keep: { type: boolean, description: 'Leave the sender as it is, as an exception to the rules below' }
+        address: { type: string, x-ref: [addresses], x-object: address, description: IPv4 or IPv6 address to use. Empty means the address of the outgoing port }
         ipv6: { type: boolean, description: 'Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line' }
-        insidePrefix: { type: string, x-cli-name: inside-prefix, description: 'Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it' }
-        outsidePrefix: { type: string, x-cli-name: outside-prefix, description: Network of the same size that others see instead of the inside prefix }
+        insidePrefix: { type: string, x-ref: [addresses], x-object: network, x-cli-name: inside-prefix, description: 'Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it' }
+        outsidePrefix: { type: string, x-ref: [addresses], x-object: network, x-cli-name: outside-prefix, description: Network of the same size that others see instead of the inside prefix }
     DestinationNat:
       type: object
       required: [name, from, protocol, port, target]
@@ -4172,16 +4266,22 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects of the senders. Empty means any
+          items: { type: string }
         tags:
           type: array
           x-cli-name: tag
           x-ref: [tags]
           description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
-        address: { type: string, description: 'Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall' }
+        address: { type: string, x-ref: [addresses], x-object: address, description: 'Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall' }
         protocol: { type: string, enum: [tcp, udp], default: tcp, description: Protocol }
-        port: { type: string, default: '', description: Port or range the traffic is sent to }
-        target: { type: string, default: '', description: Inside IPv4 or IPv6 address to forward to }
+        port: { type: string, x-ref: [services], default: '', description: 'Port or range the traffic is sent to, or the name of a service object with ports' }
+        target: { type: string, x-ref: [addresses], x-object: address, default: '', description: Inside IPv4 or IPv6 address to forward to }
         targetPort: { type: string, x-cli-name: target-port, description: Inside port. Empty keeps the original }
     Route:
       type: object
@@ -4189,11 +4289,11 @@ components:
       properties:
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
         interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels' }
-        gateway: { type: string, default: '', description: Next router }
+        gateway: { type: string, x-ref: [addresses], x-object: address, default: '', description: Next router }
         metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
         tag: { type: string, x-ref: [tags], description: 'Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag' }
         monitor: { type: string, x-ref: [monitors], description: Monitor that tells whether this gateway works }
-        backupGateway: { type: string, x-cli-name: backup-gateway, description: Next router while the monitor is down }
+        backupGateway: { type: string, x-ref: [addresses], x-object: address, x-cli-name: backup-gateway, description: Next router while the monitor is down }
     PolicyRoute:
       type: object
       required: [name, from]
@@ -4226,7 +4326,7 @@ components:
           x-ref: [tags]
           description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
-        gateway: { type: string, description: Next router. Leave it empty for an interface that knows its own }
+        gateway: { type: string, x-ref: [addresses], x-object: address, description: Next router. Leave it empty for an interface that knows its own }
         interface: { type: string, x-ref: [interfaces], description: 'Interface to leave through, for tunnels, PPPoE and DHCP' }
         lines:
           type: array
@@ -4282,10 +4382,12 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         interface: { type: string, default: '', x-ref: [interfaces], description: Interface of the line }
-        gateway: { type: string, description: Next router. Leave it empty for PPPoE and DHCP }
+        gateway: { type: string, x-ref: [addresses], x-object: address, description: Next router. Leave it empty for PPPoE and DHCP }
         targets:
           type: array
           x-cli-name: target
+          x-ref: [addresses]
+          x-object: address
           description: 'Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured'
           items: { type: string }
         number: { type: integer, minimum: 1, maximum: 4, description: 'Number of this line in the entry of this site in the list of sites. Needed for tunnels to other sites. Traffic between sites prefers the lowest' }
@@ -4309,6 +4411,8 @@ components:
         networks:
           type: array
           x-cli-name: network
+          x-ref: [addresses]
+          x-object: network
           description: 'Networks at the site that the others can reach, such as 10.1.0.0/16'
           items: { type: string }
         hub: { type: integer, minimum: 1, maximum: 4, description: 'Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own' }
@@ -4324,7 +4428,7 @@ components:
       required: [number]
       properties:
         number: { type: string, description: 'Number of the line, from 1 to 4' }
-        address: { type: string, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
+        address: { type: string, x-ref: [addresses], x-object: host, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
     Acceleration:
       type: object
       description: |
@@ -4471,6 +4575,8 @@ components:
         networks:
           type: array
           x-cli-name: network
+          x-ref: [addresses]
+          x-object: network
           description: Networks to announce when the routing table has them
           items: { type: string }
         redistribute:
@@ -4651,7 +4757,7 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not test. A disabled monitor counts as up }
         type: { type: string, enum: [ping, tcp, http, dns, ups], default: ping, description: Kind of test. Ups is down while the UPS runs on its battery }
-        target: { type: string, default: '', description: 'Host to reach, URL for http, or name to look up for dns. Not for ups' }
+        target: { type: string, x-ref: [addresses], x-object: host, default: '', description: 'Host to reach, URL for http, or name to look up for dns. Not for ups' }
         port: { type: integer, minimum: 1, maximum: 65535, description: Port for tcp }
         interface: { type: string, x-ref: [interfaces], description: Send the test out of this interface. Empty follows the routes }
         intervalSeconds: { type: integer, x-cli-name: interval, minimum: 2, maximum: 86400, description: Time between tests in seconds. Empty means 10 }
@@ -4840,6 +4946,8 @@ components:
         dnsServers:
           type: array
           x-cli-name: dns-server
+          x-ref: [addresses]
+          x-object: address
           description: IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall
           items: { type: string }
         reservations:
@@ -4869,6 +4977,8 @@ components:
         servers:
           type: array
           x-cli-name: server
+          x-ref: [addresses]
+          x-object: address
           description: Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server
           items: { type: string }
     Reservation:
@@ -4877,7 +4987,7 @@ components:
       properties:
         name: { type: string, description: Host name of the device }
         mac: { type: string, default: '', description: Hardware address of the device }
-        address: { type: string, default: '', description: IPv4 address to give it }
+        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 address to give it }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both' }
     Dns:
       type: object
@@ -4887,6 +4997,8 @@ components:
         forwarders:
           type: array
           x-cli-name: forwarder
+          x-ref: [addresses]
+          x-object: address
           description: Servers that answer names this firewall does not know
           items: { type: string }
         domain: { type: string, description: Local domain name }
@@ -4918,6 +5030,8 @@ components:
         addresses:
           type: array
           x-cli-name: address
+          x-ref: [addresses]
+          x-object: address
           description: IP addresses of the server
           items: { type: string }
     ForwardDomain:
@@ -4928,6 +5042,8 @@ components:
         servers:
           type: array
           x-cli-name: server
+          x-ref: [addresses]
+          x-object: address
           description: IP addresses of the DNS servers that know it
           items: { type: string }
     DnsHost:
@@ -4935,7 +5051,7 @@ components:
       required: [name, address]
       properties:
         name: { type: string, description: Host name }
-        address: { type: string, default: '', description: IPv4 or IPv6 address }
+        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 or IPv6 address }
     Ntp:
       type: object
       description: Time service. Zones with ntp access can use this firewall as their time server
@@ -4944,6 +5060,8 @@ components:
         servers:
           type: array
           x-cli-name: server
+          x-ref: [addresses]
+          x-object: host
           description: Time servers this firewall follows
           items: { type: string }
     Shaping:
@@ -5006,7 +5124,7 @@ components:
           enum: [usbhid-ups, nutdrv_qx]
           default: usbhid-ups
           description: Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
-        server: { type: string, description: 'Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out' }
+        server: { type: string, x-ref: [addresses], x-object: host, description: 'Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out' }
         name: { type: string, description: Name of the UPS at that machine. Empty means ups }
         username: { type: string, description: User name at that machine. Often not needed }
         password:
@@ -5491,6 +5609,8 @@ components:
         networks:
           type: array
           x-cli-name: network
+          x-ref: [addresses]
+          x-object: network
           description: Addresses and networks of its devices
           items: { type: string }
         categories:
@@ -5501,6 +5621,7 @@ components:
         lists:
           type: array
           x-cli-name: list
+          x-ref: [dnsFilter.lists]
           description: Your own lists that count for it. Only these count for its devices
           items: { type: string }
         allow:
@@ -5521,7 +5642,7 @@ components:
           description: Kind of answer
         value: { type: string, default: '', description: Address or other name to answer with }
         ttl: { type: integer, minimum: 0, maximum: 86400, description: Seconds that devices may remember it. Empty means 300 }
-        group: { type: string, description: Only for this group }
+        group: { type: string, x-ref: [dnsFilter.groups], description: Only for this group }
     Container:
       type: object
       required: [name, image, interface, address]
@@ -5533,7 +5654,7 @@ components:
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
-        address: { type: string, default: '', description: Free IPv4 address in the network of the bridge }
+        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: Free IPv4 address in the network of the bridge }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice' }
         environment:
           type: array
@@ -5580,7 +5701,7 @@ components:
           type: string
           format: password
           description: API token that may change DNS records, or the TSIG secret for rfc2136. Reads return ********
-        server: { type: string, description: 'Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53' }
+        server: { type: string, x-ref: [addresses], x-object: host, description: 'Rfc2136 - address of the DNS server, such as 192.168.1.5 or 192.168.1.5:53' }
         keyName: { type: string, x-cli-name: key-name, description: Rfc2136 - name of the TSIG key }
         keyAlgorithm:
           type: string
@@ -5625,7 +5746,7 @@ components:
           x-ref: [addresses]
           description: Address objects that may use it. Empty means any
           items: { type: string }
-        address: { type: string, description: Address of the firewall it is offered on. Empty means any }
+        address: { type: string, x-ref: [addresses], x-object: address, description: Address of the firewall it is offered on. Empty means any }
         port: { type: integer, minimum: 1, maximum: 65535, default: 443, description: Port it is offered on }
         mode:
           type: string
@@ -5750,7 +5871,7 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Send nothing }
-        host: { type: string, default: '', description: Host name or address of the server }
+        host: { type: string, x-ref: [addresses], x-object: host, default: '', description: Host name or address of the server }
         protocol: { type: string, enum: [tls, tcp, udp], default: tls, description: Only tls hides the log from others on the way }
         port: { type: integer, minimum: 1, maximum: 65535, description: 'Empty means 6514 for tls, 601 for tcp and 514 for udp' }
         certificate: { type: string, description: 'Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities' }
@@ -5766,7 +5887,7 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Send nothing }
-        host: { type: string, default: '', description: Host name or address of the collector }
+        host: { type: string, x-ref: [addresses], x-object: host, default: '', description: Host name or address of the collector }
         port: { type: integer, minimum: 1, maximum: 65535, description: UDP port. Empty means 4739 }
     OpenTelemetry:
       type: object

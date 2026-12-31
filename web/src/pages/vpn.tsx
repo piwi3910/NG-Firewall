@@ -7,6 +7,7 @@ import { Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
 import { PhonePanel } from "./phones";
+import { fixedObjects } from "../objects";
 
 type Schemas = components["schemas"];
 type Interface = Schemas["Interface"];
@@ -41,18 +42,18 @@ const tunnelFields: Field[] = [
   { key: "token", label: "Token", type: "password", help: "The Cloudflare dashboard shows it for the tunnel. The zone needs access to DNS and a policy to the internet, plus policies to what you publish", show: is("cloudflared") },
   { key: "listenPort", label: "Port", type: "number", placeholder: "51820", help: "Others connect to this UDP port. Empty means this firewall only connects to others", show: is("wireguard") },
   { key: "publicAddress", label: "Internet name or address of this firewall", placeholder: "vpn.example.com", help: "Goes into the settings of new devices", show: is("wireguard") },
-  { key: "clientNetworks", label: "Networks that devices reach through the tunnel", type: "list", placeholder: "192.168.1.0/24", help: "Used for new devices. Empty sends all their traffic through the tunnel", show: is("wireguard") },
+  { key: "clientNetworks", label: "Networks that devices reach through the tunnel", type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Used for new devices. Empty sends all their traffic through the tunnel", show: is("wireguard") },
   { key: "serverName", label: "Internet name or address of this firewall", placeholder: "vpn.example.com", help: "People enter this as the server", show: is("users") },
   { key: "addressPool", label: "Network for users", placeholder: "10.9.0.0/24", help: "Each connection gets an address from it", show: is("users") },
   { key: "addressPoolIpv6", label: "IPv6 network for users", placeholder: "fd00:9::/64", help: "Each connection gets an address from it too. Empty means only IPv4", show: is("users") },
-  { key: "remoteAddress", label: "Internet name or address of the other firewall", placeholder: "branch.example.com", help: "Empty means the other firewall connects to this one", show: is("site") },
+  { key: "remoteAddress", label: "Internet name or address of the other firewall", options: fixedObjects, placeholder: "branch.example.com", help: "Empty means the other firewall connects to this one", show: is("site") },
   { key: "remoteId", label: "Name the other firewall gives itself", help: "Optional when its address is an IP address", show: is("site") },
   { key: "localId", label: "Name this firewall gives itself", placeholder: "Its address", show: is("site") },
   { key: "presharedKey", label: "Shared secret", type: "password", help: "The same on both firewalls", show: is("site") },
-  { key: "remoteNetworks", label: "Networks on the other side", type: "list", placeholder: "10.20.0.0/16", help: "Empty means all. Then add static routes into the tunnel", show: is("site") },
-  { key: "localNetworks", label: "Networks on this side", type: "list", placeholder: "192.168.1.0/24", help: "Empty means all", show: is("site") },
-  { key: "localNetworks", label: "Networks that people reach through the tunnel", type: "list", placeholder: "192.168.1.0/24", help: "Empty sends all their traffic through the tunnel", show: is("users") },
-  { key: "clientDns", label: "DNS servers for devices", type: "list", show: is("wireguard", "users") },
+  { key: "remoteNetworks", label: "Networks on the other side", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: "Empty means all. Then add static routes into the tunnel", show: is("site") },
+  { key: "localNetworks", label: "Networks on this side", type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Empty means all", show: is("site") },
+  { key: "localNetworks", label: "Networks that people reach through the tunnel", type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Empty sends all their traffic through the tunnel", show: is("users") },
+  { key: "clientDns", label: "DNS servers for devices", type: "list", options: fixedObjects, show: is("wireguard", "users") },
   {
     key: "encryption",
     label: "Encryption",
@@ -64,7 +65,7 @@ const tunnelFields: Field[] = [
     ],
     show: is("site", "users"),
   },
-  { key: "networks", label: "Networks that the Tailscale network can reach", type: "list", placeholder: "192.168.1.0/24", help: "Approve them on its admin page too", show: is("tailscale") },
+  { key: "networks", label: "Networks that the Tailscale network can reach", type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Approve them on its admin page too", show: is("tailscale") },
   { key: "acceptRoutes", label: "Use the networks that other devices offer", type: "check", show: is("tailscale") },
   { key: "exitNode", label: "Offer to be an exit node", type: "check", help: "Other devices can then use the internet through this firewall, if a policy allows it", show: is("tailscale") },
   { key: "authKey", label: "Auth key", type: "password", help: "Optional. Without one, this page shows where to sign in after the commit", show: is("tailscale") },
@@ -80,7 +81,7 @@ const peerFields: Field[] = [
   { key: "name", label: "Name" },
   { key: "description", label: "Description" },
   { key: "publicKey", label: "Public key of the other side" },
-  { key: "networks", label: "Networks behind it", type: "list", placeholder: "10.20.0.0/16", help: "For a single device, its address in the tunnel, such as 10.8.0.2/32" },
+  { key: "networks", label: "Networks behind it", type: "list", options: fixedObjects, placeholder: "10.20.0.0/16", help: "For a single device, its address in the tunnel, such as 10.8.0.2/32" },
   { key: "endpoint", label: "Connect to", placeholder: "branch.example.com:51820", help: "Empty means the other side connects to this firewall" },
   { key: "presharedKey", label: "Shared key", type: "password", help: "Optional. The same on both sides" },
   { key: "keepaliveSeconds", label: "Keep the path open every (seconds)", type: "number", placeholder: "Off", help: "25 helps when a side is behind another router" },

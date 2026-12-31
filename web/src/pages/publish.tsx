@@ -7,6 +7,7 @@ import { bytes, IconButton, Notice, Tag, when } from "../ui";
 import { objects } from "./collections";
 import { Section } from "./system";
 import { applications, exceptionFields } from "./webfirewall";
+import { fixedObjects } from "../objects";
 
 const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
 const descriptionField: Field = { key: "description", label: "Description" };
@@ -143,7 +144,7 @@ export function PublishedServices() {
         { key: "healthPath", label: "Health check", placeholder: "/health", help: "A path that must answer without an error. Empty only checks if the server accepts connections", show: web },
         { key: "healthSeconds", label: "Check every (seconds)", type: "number", placeholder: "5" },
         { key: "path", label: "Only below this path", placeholder: "/shop", help: "Lets several services share a host name", show: web },
-        { key: "address", label: "Address of the firewall", placeholder: "Any", help: "Needed when you have several public addresses" },
+        { key: "address", label: "Address of the firewall", options: fixedObjects, placeholder: "Any", help: "Needed when you have several public addresses" },
         { key: "log", label: "Log requests", type: "check" },
         {
           key: "protection.mode",
@@ -218,7 +219,7 @@ function Dns() {
             { value: "rfc2136", label: "Your own DNS server (RFC 2136)" },
           ],
         },
-        { key: "server", label: "DNS server", placeholder: "192.168.1.5", show: own },
+        { key: "server", label: "DNS server", options: fixedObjects, placeholder: "192.168.1.5", show: own },
         { key: "keyName", label: "Name of the key", show: own },
         { key: "keyAlgorithm", label: "Algorithm of the key", type: "choice", none: "hmac-sha256", options: () => [{ value: "hmac-sha512" }], show: own },
         { key: "token", label: "API token or secret", type: "password", help: "Give the token no more rights than changing DNS records" },

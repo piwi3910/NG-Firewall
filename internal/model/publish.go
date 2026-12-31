@@ -301,9 +301,8 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 // forwarded finds a port forward that takes tcp traffic for the firewall.
 func (v *checker) forwarded(zone string, addr netip.Addr, port int) string {
 	for _, d := range v.c.DestinationNat {
-		from, to, err := PortRange(d.Port)
 		a, _ := netip.ParseAddr(Str(d.Address))
-		if !Bool(d.Disabled) && err == nil && d.From == zone && d.Protocol == "tcp" && from <= port && port <= to &&
+		if !Bool(d.Disabled) && d.From == zone && d.Protocol == "tcp" && Forwards(v.c, d, port) &&
 			(!a.IsValid() || !addr.IsValid() || a == addr) {
 			return d.Name
 		}

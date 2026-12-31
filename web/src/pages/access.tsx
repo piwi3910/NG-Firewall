@@ -5,6 +5,7 @@ import { type Config, client, samePath, take, useAction, useDraft, useEdit, useR
 import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { fixedObjects } from "../objects";
 
 export const roles = [
   { value: "admin", label: "Administrator: everything" },
@@ -142,7 +143,7 @@ export const deviceFields: Field[] = [
   descriptionField,
   { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
   { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
-  { key: "addresses", label: "IP addresses", type: "list", help: "Only for a device behind another router" },
+  { key: "addresses", label: "IP addresses", type: "list", options: fixedObjects, help: "Only for a device behind another router" },
   ...joinFields,
 ];
 
