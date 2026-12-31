@@ -5,6 +5,7 @@ package update
 
 import (
 	"archive/tar"
+	"cmp"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -64,6 +65,15 @@ func (m Manifest) Security() bool {
 	return securityRE.MatchString(m.Notes)
 }
 
+// Restart is why the makers want a restart into this update, or empty. Its notes
+// have a line for that, such as "Restart: a hole in the kernel is closed".
+func (m Manifest) Restart() string {
+	if x := restartRE.FindStringSubmatch(m.Notes); x != nil {
+		return cmp.Or(x[1], "its makers ask for it")
+	}
+	return ""
+}
+
 // Size is the size of all packages.
 func (m Manifest) Size() int64 {
 	var n int64
@@ -77,6 +87,7 @@ var (
 	versionRE  = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~-]{0,100}$`)
 	fileRE     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+~%:_-]{0,250}$`)
 	securityRE = regexp.MustCompile(`(?im)^\s*security:`)
+	restartRE  = regexp.MustCompile(`(?im)^\s*restart:\s*(.*?)\s*$`)
 	nameRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]{0,100}$`)
 )
 

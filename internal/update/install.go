@@ -2,6 +2,7 @@ package update
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -21,50 +22,61 @@ import (
 // room is what must stay free on the data partition besides the packages.
 const room = 512 << 20
 
-// Install copies the running system to the other partition and brings the copy to
-// the version of the update in Dir. The running system stays as it is.
-func Install() (name string, err error) {
-	report := func(percent int) { _ = Job{Step: StepInstall, Percent: percent}.save() }
-	report(0)
+func installing(percent int) { _ = Job{Step: StepInstall, Percent: percent}.save() }
+
+// InstallAndStart installs the update in Dir. One that changes nothing the machine
+// needs to start goes into the running system, and traffic goes on. Otherwise,
+// and if all of it is asked for, it goes into the other system, and start
+// restarts into that.
+func InstallAndStart(ctx context.Context, start, all bool) error {
+	installing(0)
 	r, s, err := ready()
 	if err != nil {
-		return "", err
+		return err
 	}
 	if r.Mirror != nil && r.Mirror.First != nil {
-		return "", errors.New("the drives are still being mirrored. Try again later")
+		return errors.New("the drives are still being mirrored. Try again later")
 	}
-	m, err := unpack(func(done, all int64) { report(int(done * 20 / max(all, 1))) })
+	m, err := unpack(func(done, size int64) { installing(int(done * 20 / max(size, 1))) })
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer os.RemoveAll(packagesDir())
-	if now, err := versionOf("/"); err != nil {
-		return "", err
-	} else if !newer(m.Version, now) {
-		return "", fmt.Errorf("version %s is not newer than the running version %s", m.Version, now)
-	}
-	name = other(r.system)
-	if _, ok := r.Systems[name]; !ok {
-		return "", errors.New("the disk is too small for a second system. Updates need a disk of 16 GB")
-	}
-	disk, unmount, err := r.mountData()
+	now, err := versionOf("/")
 	if err != nil {
+		return err
+	}
+	if !newer(m.Version, now) && (!all || m.Version != now) {
+		return fmt.Errorf("version %s is not newer than the running version %s", m.Version, now)
+	}
+	why := ""
+	if !all {
+		p, err := planLive(m)
+		if err != nil {
+			return err
+		}
+		if p.restart == "" {
+			return r.live(ctx, s, m, p)
+		}
+		why = p.restart
+		fmt.Println("this update needs a restart:", why)
+	}
+	name, err := r.installBeside(s, m, why)
+	if err != nil || !start {
+		return err
+	}
+	return Start(name)
+}
+
+// installBeside copies the running system to the other partition and brings the
+// copy to the version of the update. The running system stays as it is.
+func (r root) installBeside(s State, m Manifest, why string) (name string, err error) {
+	name = other(r.system)
+	if err := r.copySystem(&s, name); err != nil {
 		return "", err
 	}
-	defer func() { err = errors.Join(err, unmount()) }()
-	// Only the running system is worth keeping: it becomes the one to go
-	// back to.
-	if err := forget(r, &s); err != nil {
-		return "", err
-	}
-	if err := r.makeCopy(name); err != nil {
-		return "", err
-	}
-	if err := r.copyOwn(disk, name); err != nil {
-		return "", err
-	}
-	report(30)
-	version, err := r.installIn(name, m, func(p int) { report(30 + p*65/100) })
+	installing(30)
+	version, err := r.installIn(name, m, func(p int) { installing(30 + p*65/100) })
 	if err != nil {
 		return "", err
 	}
@@ -72,17 +84,31 @@ func Install() (name string, err error) {
 		return "", fmt.Errorf("the update has version %s inside instead of %s", version, m.Version)
 	}
 	unix.Sync()
-	s.Systems = append(s.Systems, System{Name: name, Version: version, Installed: time.Now()})
+	s.Systems = append(s.Systems, System{Name: name, Version: version, Installed: time.Now(), Reason: why})
+	s.Patches = 0
 	return name, errors.Join(s.save(), writeMenu(r, s.Systems))
 }
 
-// InstallAndStart installs the update, and restarts into it if start is set.
-func InstallAndStart(start bool) error {
-	name, err := Install()
-	if err != nil || !start {
+// copySystem fills the other partition with a copy of the running system, which
+// cannot start before adapt.
+func (r root) copySystem(s *State, name string) (err error) {
+	if _, ok := r.Systems[name]; !ok {
+		return errors.New("the disk is too small for a second system. Updates need a disk of 16 GB")
+	}
+	disk, unmount, err := r.mountData()
+	if err != nil {
 		return err
 	}
-	return Start(name)
+	defer func() { err = errors.Join(err, unmount()) }()
+	// Only the running system is worth keeping: it becomes the one to go
+	// back to.
+	if err := forget(r, s); err != nil {
+		return err
+	}
+	if err := r.makeCopy(name); err != nil {
+		return err
+	}
+	return r.copyOwn(disk, name)
 }
 
 func unpack(progress func(done, all int64)) (Manifest, error) {
@@ -132,19 +158,17 @@ func forget(r root, s *State) error {
 	return errors.Join(writeMenu(r, s.Systems), s.save(), os.RemoveAll(savedDir(other(r.system))))
 }
 
-const sources = "deb [trusted=yes] file:/run/update ./\n"
-
-// installIn runs the package manager in the new system. It sees only the
-// packages of the update, no disks, and neither the network nor the services
-// of the running system. It returns the version that is installed then.
-func (r root) installIn(system string, m Manifest, progress func(int)) (version string, err error) {
+// within mounts a copy of the running system and makes it one of its own, whose
+// programs can run there while f works on it. They see no disks, and neither the network nor the
+// services of the running system.
+func (r root) within(system string, f func(at string) error) (err error) {
 	device, err := r.Systems[system].device()
 	if err != nil {
-		return "", err
+		return err
 	}
 	at, err := os.MkdirTemp("/run", "ngfw-new.")
 	if err != nil {
-		return "", err
+		return err
 	}
 	var mounted []string
 	defer func() {
@@ -167,14 +191,14 @@ func (r root) installIn(system string, m Manifest, progress func(int)) (version 
 		return nil
 	}
 	if err := mount(device, "", "ext4", 0, ""); err != nil {
-		return "", err
+		return err
 	}
 	b, err := os.ReadFile(filepath.Join(at, "etc/fstab"))
 	if err != nil {
-		return "", err
+		return err
 	}
 	if err := store.Write(filepath.Join(at, "etc/fstab"), []byte(moveRoot(string(b), r.system, system, r.layout)), 0o644); err != nil {
-		return "", err
+		return err
 	}
 	const quiet = unix.MS_NOSUID | unix.MS_NOEXEC | unix.MS_NODEV
 	err = errors.Join(
@@ -196,31 +220,57 @@ func (r root) installIn(system string, m Manifest, progress func(int)) (version 
 		err = errors.Join(err, mount(s.dir, s.dir, "", unix.MS_BIND, ""))
 	}
 	if err != nil {
-		return "", err
+		return err
 	}
 	for name, dev := range map[string][2]uint32{"null": {1, 3}, "zero": {1, 5}, "full": {1, 7}, "random": {1, 8}, "urandom": {1, 9}, "tty": {5, 0}} {
 		p := filepath.Join(at, "dev", name)
 		if err := errors.Join(unix.Mknod(p, unix.S_IFCHR|0o666, int(unix.Mkdev(dev[0], dev[1]))), os.Chmod(p, 0o666)); err != nil {
-			return "", err
+			return err
 		}
 	}
 	for to, l := range map[string]string{"ptmx": "pts/ptmx", "fd": "/proc/self/fd", "stdin": "fd/0", "stdout": "fd/1", "stderr": "fd/2"} {
 		if err := os.Symlink(l, filepath.Join(at, "dev", to)); err != nil {
-			return "", err
+			return err
 		}
 	}
+	return f(at)
+}
+
+// aptOptions makes the package manager see only the packages of the update. dir
+// has the list update.list and the directory lists.
+func aptOptions(dir string) []string {
+	return []string{
+		"-o", "Dir::Etc::sourcelist=" + dir + "/update.list", "-o", "Dir::Etc::sourceparts=-", "-o", "Dir::State::lists=" + dir + "/lists",
+		"-o", "APT::Sandbox::User=root", "-o", "APT::Install-Recommends=false", "-o", "APT::Status-Fd=3",
+		"-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+	}
+}
+
+func prepareApt(dir, packages string) error {
+	return errors.Join(os.MkdirAll(filepath.Join(dir, "lists/partial"), 0o755),
+		os.WriteFile(filepath.Join(dir, "update.list"), []byte("deb [trusted=yes] file:"+packages+" ./\n"), 0o644))
+}
+
+// installIn runs the package manager in the new system. It returns the version
+// that is installed then.
+func (r root) installIn(system string, m Manifest, progress func(int)) (version string, err error) {
+	err = r.within(system, func(at string) error {
+		version, err = installAt(at, m, progress)
+		return err
+	})
+	return version, err
+}
+
+func installAt(at string, m Manifest, progress func(int)) (string, error) {
 	// Tells maintainer scripts not to start anything.
 	policy := filepath.Join(at, "usr/sbin/policy-rc.d")
-	if err := errors.Join(os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755), os.WriteFile(filepath.Join(at, "run/update.list"), []byte(sources), 0o644), os.MkdirAll(filepath.Join(at, "run/lists/partial"), 0o755)); err != nil {
+	if err := errors.Join(os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755), prepareApt(filepath.Join(at, "run"), "/run/update")); err != nil {
 		return "", err
 	}
 	defer os.Remove(policy)
-	in := inside{at, progress}
+	in := inside{[]string{"chroot", at}, []string{"SYSTEMD_OFFLINE=1"}, progress}
 	apt := func(args ...string) error {
-		return in.run(append([]string{"apt-get", "-q", "-y",
-			"-o", "Dir::Etc::sourcelist=/run/update.list", "-o", "Dir::Etc::sourceparts=-", "-o", "Dir::State::lists=/run/lists",
-			"-o", "APT::Sandbox::User=root", "-o", "APT::Install-Recommends=false", "-o", "APT::Status-Fd=3",
-			"-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "-o", "Dpkg::Options::=--force-unsafe-io"}, args...)...)
+		return in.run(append(append([]string{"apt-get", "-q", "-y"}, aptOptions("/run")...), append([]string{"-o", "Dpkg::Options::=--force-unsafe-io"}, args...)...)...)
 	}
 	if err := apt("update"); err != nil {
 		return "", err
@@ -244,12 +294,14 @@ func (r root) installIn(system string, m Manifest, progress func(int)) (version 
 	return versionOf(at)
 }
 
+// inside is where a program of the update runs.
 type inside struct {
-	dir      string
+	prefix   []string // the program that brings it there, with its arguments
+	env      []string
 	progress func(int)
 }
 
-// run runs a program in the new system. What it writes goes to the log.
+// run runs a program there. What it writes goes to the log.
 func (n inside) run(args ...string) error {
 	fmt.Println("+", strings.Join(args, " "))
 	status, w, err := os.Pipe()
@@ -257,9 +309,9 @@ func (n inside) run(args ...string) error {
 		return err
 	}
 	defer status.Close()
-	c := exec.Command("chroot", append([]string{n.dir}, args...)...)
+	c := exec.Command(n.prefix[0], append(slices.Clone(n.prefix[1:]), args...)...)
 	c.Dir = "/"
-	c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C.UTF-8", "HOME=/root", "DEBIAN_FRONTEND=noninteractive", "SYSTEMD_OFFLINE=1"}
+	c.Env = append([]string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C.UTF-8", "HOME=/root", "DEBIAN_FRONTEND=noninteractive"}, n.env...)
 	var end tail
 	c.Stdout, c.Stderr = io.MultiWriter(os.Stdout, &end), io.MultiWriter(os.Stdout, &end)
 	c.ExtraFiles = []*os.File{w}

@@ -9,9 +9,11 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
+	"github.com/piwi3910/NG-Firewall/internal/discover"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 )
@@ -49,17 +51,50 @@ func (s *Server) UseQuarantine(m *quarantine.Manager) {
 		})
 	}
 	m.Find = func(ctx context.Context, a netip.Addr) (quarantine.Place, error) {
-		ns, err := m.Neighbours(ctx)
-		if err != nil {
-			return quarantine.Place{}, err
+		known := func() (quarantine.Place, bool, error) {
+			ns, err := m.Neighbours(ctx)
+			i := slices.IndexFunc(ns, func(n quarantine.Neighbour) bool { return n.Addr == a })
+			if err != nil || i < 0 {
+				return quarantine.Place{}, false, err
+			}
+			return quarantine.Place{Interface: ns[i].Interface, MAC: ns[i].MAC, Gateway: gateways(ctx)[a]}, true, nil
 		}
-		i := slices.IndexFunc(ns, func(n quarantine.Neighbour) bool { return n.Addr == a })
-		if i >= 0 {
-			return quarantine.Place{Interface: ns[i].Interface, MAC: ns[i].MAC, Gateway: gateways(ctx)[a]}, nil
+		if p, ok, err := known(); ok || err != nil {
+			return p, err
 		}
 		hop, err := diag.Route(ctx, a, "")
-		return quarantine.Place{Interface: hop.Interface, Outside: hop.Default, Own: hop.Local}, err
+		if err != nil || hop.Local || !connected(hop.Interface, a) {
+			return quarantine.Place{Interface: hop.Interface, Outside: hop.Default, Own: hop.Local}, err
+		}
+		// The kernel forgets devices that are quiet. Without its hardware
+		// address, a device would be free again with another IP address.
+		discover.Touch(hop.Interface, a)
+		for range 10 {
+			select {
+			case <-ctx.Done():
+				return quarantine.Place{}, ctx.Err()
+			case <-time.After(100 * time.Millisecond):
+			}
+			if p, ok, err := known(); ok || err != nil {
+				return p, err
+			}
+		}
+		return quarantine.Place{Interface: hop.Interface, Outside: hop.Default}, nil
 	}
+}
+
+// connected reports whether a is on the network of an interface itself, not
+// behind a router.
+func connected(iface string, a netip.Addr) bool {
+	i, err := net.InterfaceByName(iface)
+	if err != nil {
+		return false
+	}
+	as, _ := i.Addrs()
+	return slices.ContainsFunc(as, func(x net.Addr) bool {
+		n, ok := x.(*net.IPNet)
+		return ok && n.Contains(a.AsSlice())
+	})
 }
 
 // gateways lists the routers that routes lead through.

@@ -8,7 +8,8 @@ the latest version. It looks once a day, and installs nothing by itself unless y
 === "Web interface"
 
     1. **Firewall itself › Updates**: look for a new version, or choose a file from your computer.
-    2. **Install**, and then **Restart** into it.
+    2. **Install**. Most versions then run without a restart. If this one needs a restart, choose **Switch
+       to B**, or A, when it suits you.
 
     ![The page Updates](images/gui/updates/updates.png)
 
@@ -18,8 +19,11 @@ the latest version. It looks once a day, and installs nothing by itself unless y
     fw> update check
     fw> update install                    # what was found online
     fw> show updates
-    fw> update start 0.2.0                # restart into it, or name its partition: update start b
+    fw> update start 0.2.0                # if it needs a restart. Or name its partition: update start b
     ```
+
+An update that changes only our own programs, which is what most do, needs [no
+restart](#updates-without-a-restart). Traffic goes on, also while it is installed.
 
 `update install <file>` takes a file, which needs no internet. It works in the shell of root, after
 typing `ngfw`, because other users have no files on the firewall. The page Updates takes a file from
@@ -75,27 +79,78 @@ installs and restarts in the night to Sunday:
     fw# set updates install-day sunday
     ```
 
-- `automatic install` prepares the new version next to the running one, and you restart when it suits
-  you. `automatic restart` also restarts into it, which stops all traffic for one or two minutes.
+- `automatic install` installs the new version. If it needs a restart, you do that when it suits you.
+  `automatic restart` does that too, which stops all traffic for one or two minutes. It also restarts
+  when [parts of Debian](#parts-of-debian-that-wait) have waited for 30 days.
 - Times are in the time zone of the firewall, `set system time-zone`. Work begins within three hours
   after the set time, or waits for the next one. So a slow download does not end in a restart during
   the day.
 - The firewall looks once more right before it installs, so it takes the latest version.
 - A version that does not work is undone as always, and not tried again. An alert tells you how each
   update ended.
-- A restart waits while a commit is not confirmed.
+- Nothing is installed while a commit is not confirmed.
 - In a [cluster](cluster.md), the two members never restart together. The one that does not lead goes
   first. The other one follows when that version has proven itself, and stays as it is if it did not,
   or if its partner is away.
 
 `show updates` and the page Updates tell the next times.
 
-## How an update works
+## Updates without a restart
 
-The disk has two partitions for the system, A and B. When A runs, an update goes to B, and the next one to A
-again. The page Updates and `show updates` tell which one runs and which version is on each. One runs, and the new version
-is installed in a copy on the other, so the running one is not touched and traffic
-goes on. After the restart, the new version is on trial. It
+An update goes into the running system when it changes nothing but our own programs. The kernel goes on
+with the rules, the connections, the routes and the tunnels, so traffic through the firewall does not
+stop. The control service starts again, and with it the web interface, which is away for some seconds.
+Everybody stays signed in.
+Other services start again only if their own program changed:
+
+| Service | What people notice when it changed |
+|---|---|
+| Recognition of apps, web application firewall | Nothing, or a request that takes a moment longer |
+| SSL inspection, acceleration between sites | Connections that pass through it at that moment end, and are made again |
+| SSH bastion, Tailscale, Cloudflare Tunnel | Sessions through it end. Tailscale and the tunnel connect again by themselves |
+| Intrusion prevention, DNS filter | A short pause, only when the program itself is new |
+| Clusters | The other member takes over for a moment |
+
+Then the firewall checks that everything that worked before works again, as after a restart. If it does
+not, the version before is installed again, also without a restart, and an alert tells you why. The same
+happens at the next start if the power goes in the middle.
+
+The other partition is the backup. It has an earlier version that worked, for the case that the running
+system is damaged. When it is five updates or a week behind, the next update first copies the running
+version there.
+
+### Updates that need a restart
+
+Some updates still need one, and the page Updates and `show updates` say why:
+
+- They change how the firewall starts, or need a newer part of Debian.
+- Their makers ask for it, for example because a hole in the kernel is closed.
+
+They are installed on the other partition, and nothing changes until you restart into it.
+
+### Parts of Debian that wait
+
+An update without a restart leaves Debian and the kernel as they are. If the update has newer parts, the
+page Updates lists them below **Waiting for a restart**. Bring them in when a restart suits you, also for the
+version that runs already:
+
+=== "Web interface"
+
+    1. **Firewall itself › Updates**, below **Waiting for a restart**: **Install them**. Traffic goes on.
+    2. **Switch to B**, or A, when a restart suits you.
+
+=== "Command line"
+
+    ```
+    fw> update install complete
+    fw> update start b
+    ```
+
+## How an update with a restart works
+
+The disk has two partitions for the system, A and B. The page Updates and `show updates` tell which one runs and
+which version is on each. The new version is installed in a copy on the partition that does not run, so the
+running one is not touched and traffic goes on. After the restart, the new version is on trial. It
 stays once everything that worked before works again: the control service, the web
 interface, the configuration, interfaces with their addresses, services and
 modules. Otherwise the firewall restarts again after at most 10 minutes, and the
@@ -127,7 +182,8 @@ A release that changes the installer has ISOs and images too.
 
 Make the tag with a message, `git tag -a 2.1.4`, which says what is new and is shown on the firewall. A
 line that starts with `Security:`, such as `Security: a guest could sign in`, makes it a release with
-security fixes. For firewalls that stay on an earlier version, such as 2.1 when 2.2 is out, tag a fix
+security fixes. A line such as `Restart: a hole in the kernel is closed` makes firewalls install all of the
+release, with Debian, and restart. Use it when that cannot wait. For firewalls that stay on an earlier version, such as 2.1 when 2.2 is out, tag a fix
 made on top of the last 2.1 release.
 
 Each night, what changed on `main` is tested and published as a nightly build. The release
