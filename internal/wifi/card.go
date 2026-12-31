@@ -291,6 +291,8 @@ func (x Card) Refuses(c Channel) string {
 	switch {
 	case !x.AP:
 		return "the card can only be a client"
+	case (c.Off || c.ListenOnly) && !x.Own && x.Country == "00":
+		return "not allowed without the rules of a country"
 	case c.Off:
 		return "not allowed in this country"
 	case c.ListenOnly && x.Own:
