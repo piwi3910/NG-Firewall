@@ -3260,7 +3260,8 @@ def t_ipv6_modes():
     "IPv4 and IPv6 each get their address in their own way, in any combination"
     # A network that offers everything, behind a port of its own.
     sh("ip link add six0 netns fw type veth peer name six1 netns wan")
-    sh("sysctl -qw net.ipv6.conf.six1.accept_dad=0", "wan")
+    # A neighbour that doesn't say it is a router loses its place as one (systemd 256 and later).
+    sh("sysctl -qw net.ipv6.conf.six1.accept_dad=0 net.ipv6.conf.six1.forwarding=1", "wan")
     for x in ("ip link set six1 up", "ip addr add 192.0.2.1/24 dev six1", "ip addr add 2001:db8:66::1/64 dev six1"):
         sh(x, "wan")
     offer = dnsmasq("wan", "port=0\nbind-interfaces\ninterface=six1\nenable-ra\nra-param=six1,5,600\ndhcp-range=192.0.2.100,192.0.2.150,1h\ndhcp-range=2001:db8:66::1000,2001:db8:66::1fff,slaac,64,1h\n", "six-offer")
