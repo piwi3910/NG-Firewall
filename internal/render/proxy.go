@@ -35,7 +35,6 @@ const (
 func init() {
 	features = append(features, proxy)
 	inputRules = append(inputRules, proxyInput)
-	dstnatRules = append(dstnatRules, proxyRedirects)
 	objectUsers = append(objectUsers, proxySources)
 }
 
@@ -63,7 +62,8 @@ func proxyInput(c model.Config) []string {
 }
 
 // proxyRedirects sends traffic for published services to the proxy.
-func proxyRedirects(c model.Config) []string {
+func (n *nft) proxyRedirects() []string {
+	c := n.c
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -89,7 +89,8 @@ func proxyRedirects(c model.Config) []string {
 		default:
 			m += "fib daddr type local "
 		}
-		to := fmt.Sprintf("tcp dport %d redirect to :%d", l.Port, l.Local)
+		out = append(out, n.refusedBefore(l, m)...)
+		to := fmt.Sprintf("tcp dport %d %sredirect to :%d", l.Port, counted(l), l.Local)
 		sources := l.Sources()
 		if len(sources) == 0 {
 			out = append(out, m+to)
@@ -103,12 +104,63 @@ func proxyRedirects(c model.Config) []string {
 			}
 		}
 	}
-	for _, n := range model.ChallengeZones(c) {
-		if z, ok := zones[n]; ok {
+	for _, name := range model.ChallengeZones(c) {
+		if z, ok := zones[name]; ok {
 			out = append(out, fmt.Sprintf("iifname %s fib daddr type local tcp dport 80 redirect to :%d", quoted(z.Interfaces), model.ChallengePort))
 		}
 	}
 	return out
+}
+
+// offeredBy names the policy behind a listener, if it is only one.
+func offeredBy(l model.Listener) string {
+	name := ""
+	for _, s := range l.All() {
+		p := model.PolicyOf(s.Name)
+		if name != "" && p != name {
+			return ""
+		}
+		name = p
+	}
+	return name
+}
+
+// counted counts and logs what goes to the only policy behind a listener.
+func counted(l model.Listener) string {
+	name := offeredBy(l)
+	if name == "" {
+		return ""
+	}
+	out := "counter name policy_" + name + " "
+	if len(l.Services) > 0 && model.Bool(l.Services[0].Log) {
+		out += logTo(true, name, api.EventActionAllow) + " "
+	}
+	return out
+}
+
+// refusedBefore writes the policies that refuse traffic to the servers of a
+// listener, and come before the one that publishes them. The proxy would
+// otherwise answer before any policy between those zones is asked.
+func (n *nft) refusedBefore(l model.Listener, start string) []string {
+	var out []string
+	for _, p := range model.Before(n.c, l) {
+		verdict := during(p.During) + n.tagged(p.Tags) + "counter name policy_" + p.Name + " "
+		if model.Bool(p.Log) {
+			verdict += logTo(true, p.Name, api.EventAction(p.Action)) + " "
+		}
+		for _, m := range each(fromUsers(p.Name, p.Users, true), n.match(p.Sources, p.Destinations, p.Services, "")) {
+			if l.Address.IsValid() && otherFamily(m, l.Address.Is4()) || otherFamily(m, true) && otherFamily(m, false) || !tcpOnly(m) {
+				continue
+			}
+			out = append(out, fmt.Sprintf("%stcp dport %d %s%sdrop", start, l.Port, m, verdict))
+		}
+	}
+	return out
+}
+
+// tcpOnly reports whether a match can be true for tcp.
+func tcpOnly(m string) bool {
+	return !strings.Contains(m, "l4proto") && !strings.Contains(m, "udp ") || strings.Contains(m, "l4proto tcp")
 }
 
 // The list of modern programs that Mozilla calls intermediate.

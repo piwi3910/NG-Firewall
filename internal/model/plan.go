@@ -101,11 +101,12 @@ func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.Allo
 // filled in. Subnets and allocations become address objects, interfaces get the
 // addresses that they name, and DHCP and DNS learn about the planned devices.
 // The services that every firewall knows join those of c.
+// Policies that do more than allow and deny are taken apart, see withPolicies.
 // Names of address objects give way to their addresses where a feature needs those.
 // It leaves c alone, and the result can go through it again unchanged. The
 // configuration that is stored and shown never went through it.
 func Effective(c Config) Config {
-	c = withServices(withAddresses(c))
+	c = withPolicies(withSets(withServices(withAddresses(c))))
 	if len(List(c.Subnets)) == 0 && len(List(c.Allocations)) == 0 {
 		return c
 	}

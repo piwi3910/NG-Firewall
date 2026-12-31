@@ -139,6 +139,16 @@ func (m *Manager) Running(c model.Config) {
 		}
 		m.all = nil
 	}
+	select {
+	case m.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Entered implements engine.Entered.
+func (m *Manager) Entered(c model.Config) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for _, x := range m.all {
 		for _, p := range x.proposals {
 			// The version with this change was not confirmed or was undone, so
@@ -147,10 +157,6 @@ func (m *Manager) Running(c model.Config) {
 				p.Applied = nil
 			}
 		}
-	}
-	select {
-	case m.wake <- struct{}{}:
-	default:
 	}
 }
 

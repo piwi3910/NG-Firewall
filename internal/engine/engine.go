@@ -178,7 +178,7 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 		e.takeDraft() // stopped between saving the state and the draft
 	}
 	e.state.Draft = nil
-	model.Normalize(&e.draft.Config)
+	model.Modernize(&e.draft.Config)
 	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
 	e.objects.Users = e.identities.Addresses
 	if err := e.followFile(); err != nil {
@@ -201,9 +201,21 @@ func (e *Engine) readVersion(n int) (version, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return v, ErrNoVersion
 	}
-	model.Normalize(&v.Config)
+	model.Modernize(&v.Config)
 	return v, err
 }
+
+// Stored returns version n as it was written, which can be the form of an
+// earlier software.
+func (e *Engine) Stored(n int) (model.Config, error) {
+	var v version
+	err := store.ReadJSON(e.versionPath(n), &v)
+	model.Normalize(&v.Config)
+	return v.Config, err
+}
+
+// RefreshSets works out again what the sets in the rules contain.
+func (e *Engine) RefreshSets() { e.objectsChanged() }
 
 func (e *Engine) saveState() error { return store.WriteJSON(e.path("state.json"), e.state) }
 
@@ -287,6 +299,13 @@ func (e *Engine) Units() []string {
 // work moves between the members of a cluster.
 type Local interface{ Local() }
 
+// Entered is a Follower that also wants the configuration as people see it.
+type Entered interface {
+	// Entered gets the running configuration the way people see it, right after
+	// Running got the effective one.
+	Entered(c model.Config)
+}
+
 // Placer is a Follower that knows what this firewall does in a cluster.
 type Placer interface {
 	// Place returns c for this firewall. It must not change what c refers to.
@@ -362,6 +381,9 @@ func (e *Engine) tell() {
 			c = e.place(c)
 		}
 		f.Running(c)
+		if x, ok := f.(Entered); ok {
+			x.Entered(e.running.Config)
+		}
 	}
 }
 
@@ -652,7 +674,7 @@ func (e *Engine) Change(ctx context.Context, user, comment string, confirm time.
 	if err := change(&next); err != nil {
 		return none, err
 	}
-	model.Normalize(&next)
+	model.Modernize(&next)
 	if p := model.Validate(next); len(p) > 0 {
 		return none, Problems(p)
 	}
@@ -665,6 +687,7 @@ func (e *Engine) Change(ctx context.Context, user, comment string, confirm time.
 			slog.Error("the draft did not get a change of the running configuration", "comment", comment, "error", err)
 			return nil
 		}
+		model.Modernize(&d)
 		return &draft{Revision: e.draft.Revision + 1, Config: d}
 	}
 	if confirm > 0 {

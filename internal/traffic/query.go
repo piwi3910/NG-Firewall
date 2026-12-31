@@ -54,6 +54,7 @@ var fields = map[string]func(e api.Event) []string{
 	"service":    func(e api.Event) []string { return []string{model.Str(e.Service)} },
 	"list":       func(e api.Event) []string { return []string{model.Str(e.List)} },
 	"name":       func(e api.Event) []string { return []string{model.Str(e.Name)} },
+	"keyword":    func(e api.Event) []string { return []string{model.Str(e.Keyword)} },
 	"decryption": func(e api.Event) []string { return []string{result(e)} },
 }
 

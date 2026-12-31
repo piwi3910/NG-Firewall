@@ -374,50 +374,13 @@ func (v *checker) published() {
 		if x := Str(s.Path); x != "" && !pathRE.MatchString(x) {
 			v.add(p("path"), "%q is not a path, such as /shop", x)
 		}
-		if x := Str(s.HealthPath); x != "" && !healthRE.MatchString(x) {
-			v.add(p("healthPath"), "%q is not a path, such as /health", x)
-		}
 		if s.Mode != "https" && Bool(s.RedirectHttp) {
 			v.add(p("redirectHttp"), "Only https services can send visitors on")
 		}
-		if t := s.ServerTls; t != nil && *t != "" && *t != "none" {
-			if *t != "verify" && *t != "no-verify" {
-				v.add(p("serverTls"), "%q is not a choice", *t)
-			} else if !web && !decrypts {
-				v.add(p("serverTls"), "A %s service leaves encryption to the servers", s.Mode)
-			}
+		if t := s.ServerTls; t != nil && *t != "" && *t != "none" && !web && !decrypts {
+			v.add(p("serverTls"), "A %s service leaves encryption to the servers", s.Mode)
 		}
-		if b := s.Balance; b != nil && *b != "" && !slices.Contains([]api.PublishedServiceBalance{"round-robin", "least-connections", "source"}, *b) {
-			v.add(p("balance"), "%q is not a way to choose", *b)
-		}
-		if n := s.HealthSeconds; n != nil && (*n < 1 || *n > 3600) {
-			v.add(p("healthSeconds"), "Check between every 1 and 3600 seconds")
-		}
-		if len(s.Servers) == 0 {
-			v.add(p("servers"), "Add a server")
-		}
-		seen := map[string]bool{}
-		for _, x := range s.Servers {
-			sp := func(f string) []string { return p("servers", x.Name, f) }
-			if !nameRE.MatchString(x.Name) {
-				v.add(sp("name"), "%q is not a valid name. %s", x.Name, nameRule)
-			}
-			if seen[x.Name] {
-				v.add(sp("name"), "%q is used twice", x.Name)
-			}
-			seen[x.Name] = true
-			_, object := addrs[x.Address]
-			ip, err := netip.ParseAddr(x.Address)
-			if err == nil && (ip.Zone() != "" || ip.IsUnspecified() || ip.IsMulticast()) || err != nil && !object && !HostName(x.Address) {
-				v.add(sp("address"), "%q is not an address, host name or address object", x.Address)
-			}
-			if x.Port < 1 || x.Port > 65535 {
-				v.add(sp("port"), "The port must be between 1 and 65535")
-			}
-			if x.Weight != nil && (*x.Weight < 1 || *x.Weight > 256) {
-				v.add(sp("weight"), "The weight must be between 1 and 256")
-			}
-		}
+		v.poolOf(poolOf(s), p)
 	}
 	said := map[string]bool{}
 	for _, l := range Listeners(v.c) {
@@ -457,6 +420,12 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 		add(all[0], "port", "Port %d from zone %s is already forwarded by %s", l.Port, l.Zone, n)
 	}
 	first := all[0]
+	for _, s := range all[1:] {
+		// One port has one answer to a new connection, before the name is known.
+		if !slices.Equal(refusers(v.c, l.Zone, s), refusers(v.c, l.Zone, first)) {
+			add(s, "from", "A policy that refuses traffic stands between %s and %s, which share port %d. Put both above it or both below it", first.Name, s.Name, l.Port)
+		}
+	}
 	seen := map[string]string{}
 	for i, s := range all {
 		mode := s.Mode
@@ -487,6 +456,62 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 				add(s, "hostNames", "%s already answers to the same name and path on port %d", o, l.Port)
 			}
 			seen[k] = s.Name
+		}
+	}
+}
+
+// poolOf returns the servers of a published service.
+func poolOf(s api.PublishedService) api.ServerPool {
+	pool := api.ServerPool{Name: s.Name, Servers: s.Servers, Sticky: s.Sticky, HealthPath: s.HealthPath, HealthSeconds: s.HealthSeconds}
+	if s.ServerTls != nil {
+		pool.ServerTls = ptr(api.ServerPoolServerTls(*s.ServerTls))
+	}
+	if s.Balance != nil {
+		pool.Balance = ptr(api.ServerPoolBalance(*s.Balance))
+	}
+	return pool
+}
+
+// poolOf checks how a pool shares the work, and its servers.
+func (v *checker) poolOf(s api.ServerPool, p func(...string) []string) {
+	addrs := byName(v.c.Addresses, func(a api.Address) string { return a.Name })
+	if x := Str(s.HealthPath); x != "" && !healthRE.MatchString(x) {
+		v.add(p("healthPath"), "%q is not a path, such as /health", x)
+	}
+	if t := s.ServerTls; t != nil && *t != "" && *t != "none" {
+		if *t != "verify" && *t != "no-verify" {
+			v.add(p("serverTls"), "%q is not a choice", *t)
+		}
+	}
+	if b := s.Balance; b != nil && *b != "" && !slices.Contains([]api.ServerPoolBalance{"round-robin", "least-connections", "source"}, *b) {
+		v.add(p("balance"), "%q is not a way to choose", *b)
+	}
+	if n := s.HealthSeconds; n != nil && (*n < 1 || *n > 3600) {
+		v.add(p("healthSeconds"), "Check between every 1 and 3600 seconds")
+	}
+	if len(s.Servers) == 0 {
+		v.add(p("servers"), "Add a server")
+	}
+	seen := map[string]bool{}
+	for _, x := range s.Servers {
+		sp := func(f string) []string { return p("servers", x.Name, f) }
+		if !nameRE.MatchString(x.Name) {
+			v.add(sp("name"), "%q is not a valid name. %s", x.Name, nameRule)
+		}
+		if seen[x.Name] {
+			v.add(sp("name"), "%q is used twice", x.Name)
+		}
+		seen[x.Name] = true
+		_, object := addrs[x.Address]
+		ip, err := netip.ParseAddr(x.Address)
+		if err == nil && (ip.Zone() != "" || ip.IsUnspecified() || ip.IsMulticast()) || err != nil && !object && !HostName(x.Address) {
+			v.add(sp("address"), "%q is not an address, host name or address object", x.Address)
+		}
+		if x.Port < 1 || x.Port > 65535 {
+			v.add(sp("port"), "The port must be between 1 and 65535")
+		}
+		if x.Weight != nil && (*x.Weight < 1 || *x.Weight > 256) {
+			v.add(sp("weight"), "The weight must be between 1 and 256")
 		}
 	}
 }

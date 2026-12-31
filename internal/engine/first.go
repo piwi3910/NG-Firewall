@@ -69,8 +69,8 @@ func FirstConfig(ports []string) model.Config {
 	}
 	c.Zones = []api.Zone{outside, inside}
 	c.Policies = []api.Policy{{Name: "inside-to-internet", From: "inside", To: "outside", Action: api.PolicyActionAllow}}
-	c.SourceNat = []api.SourceNat{{Name: "internet", To: "outside"}}
+	c.Standards = &[]api.Standard{{Name: "internet", To: "outside", Sender: &api.PolicySender{Use: model.Ptr(api.PolicySenderUseOutgoing)}}}
 	c.Users = []api.User{{Name: model.AdminUser, Role: model.Ptr(api.RoleAdmin)}}
-	model.Normalize(&c)
+	model.Modernize(&c)
 	return c
 }

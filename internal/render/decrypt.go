@@ -158,7 +158,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 		}
 		n.line("  chain decrypt_%s_to_%s {", k.from, k.to)
 		for _, p := range ps {
-			n.line("    jump d_policy_%s", p.Name)
+			n.line("    %sjump d_policy_%s", during(p.During), p.Name)
 		}
 		for _, r := range byAppBefore {
 			n.line("    %s", r)

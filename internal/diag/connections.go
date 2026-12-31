@@ -30,6 +30,7 @@ type flow struct {
 	dport    int
 	rsrc     netip.Addr // who answers
 	rdst     netip.Addr // who the answer is for
+	rport    int        // port of who answers
 	sent     int64
 	received int64
 	mark     uint32
@@ -92,6 +93,8 @@ func parseFlow(line string) (flow, bool) {
 				f.sport = n
 			} else if !second {
 				f.dport = n
+			} else if k == "sport" {
+				f.rport = n
 			}
 		case "mark":
 			n, _ := strconv.ParseUint(v, 10, 32)
@@ -208,11 +211,28 @@ func list(fs []flow, q Filter) api.ConnectionList {
 	return out
 }
 
+// Ends tells who talks to whom in a connection. Server and Port are where it
+// ends up, behind a port forward too.
+type Ends struct {
+	Protocol       string
+	Sender, Server netip.Addr
+	Port           int
+}
+
 // Cut ends the connections that go to or come from an address that matches.
 func Cut(ctx context.Context, match func(netip.Addr) bool) error {
+	return cut(ctx, func(f flow) bool { return match(f.src) || match(f.dst) || match(f.rsrc) })
+}
+
+// CutBetween ends the connections that match.
+func CutBetween(ctx context.Context, match func(Ends) bool) error {
+	return cut(ctx, func(f flow) bool { return match(Ends{f.proto, f.src, f.rsrc, f.rport}) })
+}
+
+func cut(ctx context.Context, match func(flow) bool) error {
 	var found []flow
 	err := flows(ctx, func(f flow) {
-		if match(f.src) || match(f.dst) || match(f.rsrc) {
+		if match(f) {
 			found = append(found, f)
 		}
 	})

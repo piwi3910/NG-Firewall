@@ -229,6 +229,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		s.Past.Seen(e)
 	}
 	decisions.App = names.Name
+	words := server.NewKeywords()
+	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
 	s.Mobile.Active = clu.Active
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial

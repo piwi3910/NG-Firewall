@@ -28,7 +28,7 @@ const instructions = `You help the administrator of NG Firewall, a firewall on D
 How it works
 - Interfaces belong to zones. Traffic between zones passes only if a policy allows it. The first policy that matches decides, and without a match traffic is denied. Traffic to the firewall itself is allowed by the access list of the zone, or by a policy to "firewall".
 - Optional features such as intrusion prevention, containers, the SSH bastion and central management are off unless the configuration turns them on.
-- Policies refer to address and service objects by name. A port forward (destination-nat) also needs a policy.
+- Policies refer to address and service objects by name. A policy can also send traffic to a server or a pool of servers (send-to), choose the sender address (sender) or the way out (way-out), and hold only during a time range. The action continue logs or sets such a part and leaves the decision to the policies below. The action apply runs a rule set in place. A standard says what holds for two zones where no policy says it, such as the sender address of traffic to the internet.
 - Log lines of the source "traffic" name the policy that decided. "default" means that no policy matched. Only policies with log write them. Alerts of intrusion prevention are there too.
 
 How you work

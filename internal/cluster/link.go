@@ -633,7 +633,7 @@ func (m *Manager) Join(ctx context.Context, user, text string) error {
 	} else if err != nil {
 		return err
 	}
-	model.Normalize(&in.Config)
+	model.Modernize(&in.Config)
 	m.applying.Lock()
 	defer m.applying.Unlock()
 	_, err = m.engine.Change(ctx, user, "Joined the cluster", 0, func(c *model.Config) error {

@@ -100,6 +100,8 @@ type Server struct {
 	Threats *threats.Manager
 	// WebFirewall knows what happens to requests for published services.
 	WebFirewall *webfirewall.Manager
+	// Keywords knows the words that policies put in the log.
+	Keywords *Keywords
 	// Guests lets guest devices through that signed in.
 	Guests *guests.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.

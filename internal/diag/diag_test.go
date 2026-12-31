@@ -163,10 +163,10 @@ func TestPolicyWithPublishedServices(t *testing.T) {
 		action   string
 		says     string
 	}{
-		{"203.0.113.9", "203.0.113.2", 443, "allow", "service shop"},
-		{"192.168.1.5", "203.0.113.2", 443, "allow", "service shop"},
+		{"203.0.113.9", "203.0.113.2", 443, "allow", "olicy shop"},
+		{"192.168.1.5", "203.0.113.2", 443, "allow", "olicy shop"},
 		{"192.168.1.5", "192.168.1.1", 443, "allow", "may use https"},
-		{"198.51.100.4", "203.0.113.2", 25, "allow", "service office"},
+		{"198.51.100.4", "203.0.113.2", 25, "allow", "olicy office"},
 		{"203.0.113.9", "203.0.113.2", 25, "deny", ""},
 		{"192.168.1.5", "203.0.113.2", 25, "deny", ""},
 	} {
@@ -203,7 +203,7 @@ func TestPolicyWithIPv6(t *testing.T) {
 		return Hop{Interface: "wan0"}, nil
 	}
 	for _, x := range []struct{ from, to, action, policy, step string }{
-		{"2001:db8:2::5", "2001:db8:9::1", "allow", "all", "Source NAT backup"},
+		{"2001:db8:2::5", "2001:db8:9::1", "allow", "all", "Policy backup"},
 		{"2001:db8:2::5", "64:ff9b::203.0.113.1", "allow", "all", "translated"},
 		{"2001:db8:2::5", "64:ff9b::198.51.100.7", "reject", "block", "translated"},
 		{"2001:db8:9::1", "2001:db8:1::2", "allow", "publish", "fwd"},
@@ -341,8 +341,8 @@ func TestPolicyWithTagsAndPolicyRoutes(t *testing.T) {
 		up                  bool
 		action, to, tag, in string
 	}{
-		{"", "", true, "allow", "outside", "bulk", "Source NAT b "},
-		{"", "ef", true, "allow", "second", "voice", "Policy route calls sends it out on wan1 to 198.18.0.1"},
+		{"", "", true, "allow", "outside", "bulk", "Policy b "},
+		{"", "ef", true, "allow", "second", "voice", "Policy calls sends it out on wan1 to 198.18.0.1"},
 		{"02:00:00:00:00:01", "", true, "allow", "second", "voice", "Tagging rule phones"},
 		{"", "ef", false, "deny", "", "voice", "allows no other way"},
 	} {

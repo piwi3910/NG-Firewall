@@ -452,6 +452,7 @@ func (m *Manager) adopt(ctx context.Context, in configuration) error {
 	if digest(in.Config) != in.Stamp.Digest {
 		return errors.New("the other member has other software, and this one does not know all of its settings. Update both to the same version")
 	}
+	model.Modernize(&in.Config) // from a member before its update
 	id, err := m.id()
 	if err != nil {
 		return err

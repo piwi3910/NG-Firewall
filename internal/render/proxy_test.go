@@ -118,9 +118,9 @@ func TestRedirectRules(t *testing.T) {
 		api.PublishedService{Name: "one", From: []string{"outside"}, Address: model.Ptr("203.0.113.9"), Mode: "tcp", Port: 25, Sources: &[]string{"office"}, Servers: server("10.0.0.1")},
 	)
 	got := regexp.MustCompile(`redirect to :2\d{4}`).ReplaceAllString(strings.Join(proxyRedirects(c), "\n"), "redirect")
-	want := `iifname { "wan0" } ip daddr 203.0.113.9 ip saddr @a4_office tcp dport 25 redirect
-iifname { "lan0" } fib daddr type local fib daddr . iif type != local tcp dport 443 redirect
-iifname { "wan0" } fib daddr type local tcp dport 443 redirect
+	want := `iifname { "wan0" } ip daddr 203.0.113.9 ip saddr @a4_office tcp dport 25 counter name policy_one redirect
+iifname { "lan0" } fib daddr type local fib daddr . iif type != local tcp dport 443 counter name policy_web redirect
+iifname { "wan0" } fib daddr type local tcp dport 443 counter name policy_web redirect
 iifname { "wan0" } fib daddr type local tcp dport 80 redirect`
 	if got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
@@ -247,4 +247,8 @@ func TestProtectedServicesAreInspected(t *testing.T) {
 	if _, ok := r.Files[WebFirewallFile]; ok || len(r.Units) != 1 || strings.Contains(r.Files[ProxyFile].Content, "inspect") {
 		t.Error("the inspection runs for nothing")
 	}
+}
+
+func proxyRedirects(c model.Config) []string {
+	return (&nft{c: c, vrfOf: model.VrfOf(c), macs: map[string]bool{}}).proxyRedirects()
 }

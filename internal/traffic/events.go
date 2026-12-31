@@ -68,6 +68,9 @@ type Log struct {
 	OnAdd func(api.Event)
 	// App gives the name for the number of an app on a packet.
 	App func(number uint32) string
+	// Keyword gives the word that a policy puts in its log entries, or what is
+	// blocked between two interfaces when no policy decided.
+	Keyword func(policy, in, out string) string
 	// Threat hears about traffic that threat blocking stopped.
 	Threat func(api.Event)
 }
@@ -133,6 +136,9 @@ func (l *Log) keep(e api.Event) {
 
 // Add writes an event. Its number is set here.
 func (l *Log) Add(e api.Event) {
+	if e.Kind == api.EventKindPolicy && l.Keyword != nil {
+		e.Keyword = optional(l.Keyword(model.Str(e.Policy), model.Str(e.In), model.Str(e.Out)))
+	}
 	if l.OnAdd != nil {
 		l.OnAdd(e)
 	}
@@ -200,7 +206,7 @@ func (l *Log) owner(c Conn) (owner, bool) {
 func has(e api.Event, s string) bool {
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
 		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
-		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), number(e.DestinationPort), number(e.SourcePort)} {
+		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), model.Str(e.Keyword), number(e.DestinationPort), number(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}

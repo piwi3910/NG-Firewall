@@ -430,7 +430,7 @@ func (c *CLI) pathOptions(ws []string) []Option {
 func (c *CLI) moveOptions(ws []string) []Option {
 	if len(ws) == 0 {
 		var out []Option
-		for _, x := range schema.Root.Children {
+		for _, x := range schema.Root.Shown() {
 			if x.Ordered {
 				out = append(out, Option{x.Name, x.Description})
 			}

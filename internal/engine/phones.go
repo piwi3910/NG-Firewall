@@ -23,9 +23,9 @@ const (
 
 // tunnelPlan is what a tunnel for phones consists of.
 type tunnelPlan struct {
-	name     string
-	policies []api.Policy
-	nat      []api.SourceNat
+	name      string
+	policies  []api.Policy
+	standards []api.Standard
 }
 
 func find[T any](list []T, match func(T) bool) *T {
@@ -43,7 +43,7 @@ func interfaceNamed(c *model.Config, name string) *api.Interface {
 // NAT, or else those of a connection to a provider.
 func internetZones(c model.Config) []string {
 	var out []string
-	for _, n := range c.SourceNat {
+	for _, n := range model.Effective(c).SourceNat {
 		if !model.Bool(n.Disabled) && !model.Bool(n.Keep) && !slices.Contains(out, n.To) {
 			out = append(out, n.To)
 		}
@@ -229,10 +229,8 @@ func followPhone(c *model.Config, made model.Config, plan tunnelPlan, phone stri
 			c.Policies = append(c.Policies, p)
 		}
 	}
-	for _, n := range plan.nat {
-		if !slices.ContainsFunc(c.SourceNat, func(o api.SourceNat) bool { return o.Name == n.Name }) {
-			c.SourceNat = append(c.SourceNat, n)
-		}
+	for _, n := range plan.standards {
+		addStandard(c, n)
 	}
 	return nil
 }
@@ -294,6 +292,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 	for _, p := range slices.Clone(c.Policies) {
 		// A policy about certain devices at home says nothing about phones.
 		if p.From != home || model.Bool(p.Disabled) || len(model.List(p.Sources)) > 0 || p.To == home ||
+			p.SendTo != nil || p.Action == api.PolicyActionContinue ||
 			guest && (!slices.Contains(net, p.To) || len(model.List(p.Users)) > 0) {
 			continue
 		}
@@ -309,19 +308,26 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 		}
 	}
 	for _, z := range net {
-		if !slices.ContainsFunc(c.SourceNat, func(n api.SourceNat) bool {
+		if !slices.ContainsFunc(model.Effective(*c).SourceNat, func(n api.SourceNat) bool {
 			return !model.Bool(n.Disabled) && n.To == z && (model.Str(n.From) == "" || *n.From == name) && !model.Bool(n.Keep) && len(model.List(n.Sources))+len(model.List(n.Destinations))+len(model.List(n.Services))+len(model.List(n.Tags)) == 0 && model.Bool(n.Ipv6)
 		}) {
 			// The private IPv6 network of the tunnel needs it too.
-			n := api.SourceNat{From: &name, To: z, Ipv6: model.Ptr(true)}
+			n := api.Standard{From: &name, To: z, Sender: &api.PolicySender{Use: model.Ptr(api.PolicySenderUseOutgoing), Ipv6: model.Ptr(true)}}
 			n.Name = free(name+"-"+z, func(s string) bool {
-				return slices.ContainsFunc(c.SourceNat, func(o api.SourceNat) bool { return o.Name == s })
+				return slices.ContainsFunc(model.List(c.Standards), func(o api.Standard) bool { return o.Name == s })
 			})
-			plan.nat = append(plan.nat, n)
-			c.SourceNat = append(c.SourceNat, n)
+			plan.standards = append(plan.standards, n)
+			addStandard(c, n)
 		}
 	}
 	return plan, nil
+}
+
+// addStandard adds s unless there is one with its name.
+func addStandard(c *model.Config, s api.Standard) {
+	if !slices.ContainsFunc(model.List(c.Standards), func(o api.Standard) bool { return o.Name == s.Name }) {
+		c.Standards = model.Ptr(append(slices.Clone(model.List(c.Standards)), s))
+	}
 }
 
 // privateNetwork makes an IPv6 network that nobody else has (RFC 4193), with the
@@ -391,6 +397,7 @@ func freeNetwork(c model.Config, live func(string) ([]netip.Addr, error)) (netip
 
 // freePort picks a UDP port that no tunnel and no port forward uses.
 func freePort(c model.Config) int {
+	c = model.Effective(c)
 	for port := phonePort; port < 1<<16; port++ {
 		tunnel := slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return model.Int(model.Wireguard(i).ListenPort) == port })
 		forward := slices.ContainsFunc(c.DestinationNat, func(n api.DestinationNat) bool {

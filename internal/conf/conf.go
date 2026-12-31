@@ -67,18 +67,37 @@ func names(ns []*schema.Node) []string {
 
 // Settable leaves out the property that names an entry.
 func Settable(n *schema.Node) []*schema.Node {
-	return slices.DeleteFunc(slices.Clone(n.Children), func(c *schema.Node) bool {
+	return slices.DeleteFunc(n.Shown(), func(c *schema.Node) bool {
 		return n.Kind == schema.Collection && c.JSON == n.Key
 	})
 }
 
+// instead says what took the place of parts that earlier versions had.
+var instead = map[string]string{
+	"source-nat":        "Use: set policy NAME sender, or set standard NAME to ZONE sender use outgoing",
+	"destination-nat":   "Use: set policy NAME send-to address ADDRESS",
+	"route-policy":      "Use: set policy NAME way-out",
+	"published-service": "Use: set server-pool NAME server, and set policy NAME send-to pool NAME",
+}
+
 // Child finds the setting of n that word names.
 func Child(n *schema.Node, word string) (*schema.Node, error) {
+	if c := n.Child(word); c != nil && c.Legacy {
+		return nil, fmt.Errorf("%s is part of the policies now. %s", word, instead[word])
+	}
 	name, err := Pick(word, names(Settable(n)))
 	if err != nil {
 		return nil, err
 	}
 	return n.Child(name), nil
+}
+
+// older is Child for a word that may come from an earlier version.
+func older(n *schema.Node, word string) (*schema.Node, error) {
+	if c := n.Child(word); c != nil && c.Legacy {
+		return c, nil
+	}
+	return Child(n, word)
 }
 
 // Entry finds an entry of a collection by its key.
@@ -118,10 +137,15 @@ func value(n *schema.Node, word string) (any, error) {
 }
 
 // Set changes t as told by words, such as "policy web from inside to outside".
-func Set(t Tree, words []string) error {
+func Set(t Tree, words []string) error { return set(t, words, Child) }
+
+// SetOlder is Set for words that may come from an earlier version.
+func SetOlder(t Tree, words []string) error { return set(t, words, older) }
+
+func set(t Tree, words []string, child func(*schema.Node, string) (*schema.Node, error)) error {
 	n, at, rest := schema.Root, t, words
 	for len(rest) > 0 {
-		c, err := Child(n, rest[0])
+		c, err := child(n, rest[0])
 		if err != nil {
 			return err
 		}
