@@ -19,7 +19,7 @@ microsoft | Other Microsoft services | general | microsoft |
 aws | Amazon Web Services | general | aws |
 cloudflare | Cloudflare | general | cloudflare |
 azure | Microsoft Azure | general, microsoft | azure |
-google-cloud | Google Cloud | general, google |  | cloud.google.com, run.app, appspot.com, cloudfunctions.net, cloudapp.goog, storage.googleapis.com, compute.googleapis.com
+google-cloud | Google Cloud | general, google |  | cloud.google.com, run.app, appspot.com, cloudfunctions.net, storage.googleapis.com, compute.googleapis.com
 oracle-cloud | Oracle Cloud | general |  | oraclecloud.com, oraclevcn.com, oci.oraclecloud.com
 ibm-cloud | IBM Cloud | general |  | cloud.ibm.com, appdomain.cloud, softlayer.com
 alibaba-cloud | Alibaba Cloud | general | alibabacloud, aliyun |
@@ -63,7 +63,7 @@ netease | NetEase | general | netease |
 mail-ru | Mail.ru | general | mailru-group |
 meta | Other Meta services | general | meta |
 seznam | Seznam | general |  | seznam.cz, szn.cz
-etisalat | e& (Etisalat) | general |  | etisalat.ae, eand.com, eandcontent.com
+etisalat | e& (Etisalat) | general |  | etisalat.ae, eand.com
 du | du | general |  | du.ae
 
 # Work
@@ -392,7 +392,7 @@ pop3 | Reading mail (POP3) | mail |  |
 gmail | Gmail | mail |  | mail.google.com, gmail.com, googlemail.com
 outlook | Outlook and Exchange Online | mail |  | outlook.com, outlook.office.com, outlook.office365.com, outlook.live.com, hotmail.com
 proton | Proton Mail | mail | protonmail |
-yahoo-mail | Yahoo Mail | mail |  | mail.yahoo.com, mail.yahoo.net, mail.yahooapis.com
+yahoo-mail | Yahoo Mail | mail |  | mail.yahoo.com, mail.yahoo.net
 fastmail | Fastmail | mail |  | fastmail.com, fastmailusercontent.com, messagingengine.com
 tuta | Tuta | mail | tutanota |
 gmx | GMX | mail |  | gmx.net, gmx.com, gmx.de, gmx.at, gmx.ch
@@ -520,9 +520,9 @@ paramount-plus | Paramount+ | video |  | paramountplus.com, pplusstatic.com, cbs
 peacock | Peacock | video |  | peacocktv.com
 discovery-plus | discovery+ | video | discoveryplus |
 starz | STARZ and LIONSGATE+ | video |  | starz.com, starzplay.com
-starzplay-arabia | STARZPLAY Arabia | video |  | starzplayarabia.com, starzplay-static.com
+starzplay-arabia | STARZPLAY Arabia | video |  | starzplayarabia.com
 shahid | Shahid | video |  | shahid.net, shahid.mbc.net
-osn | OSN+ | video |  | osnplus.com, osn.com, osnstreaming.com
+osn | OSN+ | video |  | osnplus.com, osn.com
 viu | Viu | video | viu |
 hotstar | JioHotstar | video | hotstar | jiohotstar.com, jiocinema.com
 zee5 | ZEE5 | video | zeetv | zee5.com
@@ -541,7 +541,7 @@ mubi | MUBI | video | mubi |
 curiositystream | CuriosityStream | video |  | curiositystream.com
 nebula-tv | Nebula | video |  | nebula.tv, nebula.app
 britbox | BritBox | video |  | britbox.com, britbox.co.uk
-bbc-iplayer | BBC iPlayer | video |  | iplayer.bbc.co.uk, bbci-uk-live.akamaized.net, vod-dash-uk-live.akamaized.net, open.live.bbc.co.uk
+bbc-iplayer | BBC iPlayer | video |  | iplayer.bbc.co.uk, vod-dash-uk-live.akamaized.net, open.live.bbc.co.uk
 itvx | ITVX | video |  | itv.com, itvstatic.com
 channel-4 | Channel 4 | video |  | channel4.com, c4assets.com
 sky | Sky | video | sky | sky.de, sky.it, nowtv.com, nowtv.it
@@ -553,7 +553,7 @@ france-tv | france.tv | video |  | france.tv, francetelevisions.fr, francetvinfo
 m6 | M6+ | video |  | 6play.fr, m6.fr, m6web.fr
 arte | ARTE | video |  | arte.tv
 ard | ARD Mediathek | video |  | ardmediathek.de, ard.de, daserste.de, tagesschau.de
-zdf | ZDF | video |  | zdf.de, zdf-cdn.live.cellular.de
+zdf | ZDF | video |  | zdf.de
 rtl-plus | RTL+ | video |  | rtl.de, plus.rtl.de, tvnow.de
 joyn | Joyn | video |  | joyn.de
 magenta-tv | MagentaTV | video |  | magentatv.de, magenta.tv
@@ -564,7 +564,7 @@ mediaset | Mediaset Infinity | video |  | mediaset.it, mediasetplay.mediaset.it,
 rtve | RTVE Play | video |  | rtve.es
 movistar-plus | Movistar Plus+ | video |  | movistarplus.es
 atresplayer | atresplayer | video |  | atresplayer.com
-npo | NPO Start | video |  | npo.nl, npostart.nl, npoplayer.omroep.nl
+npo | NPO Start | video |  | npo.nl, npostart.nl
 videoland | Videoland | video |  | videoland.com
 nlziet | NLZIET | video |  | nlziet.nl
 ziggo-go | Ziggo GO | video |  | ziggogo.tv, ziggo.nl
@@ -676,7 +676,6 @@ melon | Melon | music |  | melon.com
 qq-music | QQ Music, KuGou and Kuwo | music | kugou, kuwo | y.qq.com
 netease-music | NetEase Cloud Music | music |  | music.163.com, music.126.net
 yandex-music | Yandex Music | music |  | music.yandex.ru, music.yandex.com, music.yandex.net
-bbc-sounds | BBC Sounds | music |  | sounds.bbc.co.uk
 audible | Audible | music |  | audible.com, audible.co.uk, audible.de, audible.fr, audible.ca, audible.com.au, audible.it, audible.es, audible.in
 storytel | Storytel | music |  | storytel.com
 pocket-casts | Pocket Casts | music | pocketcasts |
@@ -702,7 +701,7 @@ ea | EA Games | games | ea |
 ubisoft | Ubisoft | games | ubisoft |
 blizzard | Battle.net | games | blizzard |
 activision | Activision and Call of Duty | games | activision |
-geforce-now | GeForce NOW | games |  | nvidiagrid.net, geforcenow.com, gfn.nvidia.com
+geforce-now | GeForce NOW | games |  | cloudmatchbeta.nvidiagrid.net, geforcenow.com, gfn.nvidia.com
 xbox-cloud | Xbox Cloud Gaming | games, xbox |  | gssv-play-prod.xboxlive.com, xgpuweb.gssv-play-prod.xboxlive.com, xgpuwebf2p.gssv-play-prod.xboxlive.com, core.gssv-play-prod.xboxlive.com
 amazon-luna | Amazon Luna | games, amazon |  | luna.amazon.com, luna.amazon.de, luna.amazon.co.uk
 boosteroid | Boosteroid | games |  | boosteroid.com
@@ -862,7 +861,7 @@ linkedin-learning | LinkedIn Learning | education |  | linkedin-learning.com, ly
 oreilly | O'Reilly | education | oreilly |
 codecademy | Codecademy and freeCodeCamp | education | codecademy, freecodecamp |
 google-classroom | Google Classroom | education, google |  | classroom.google.com
-canvas-lms | Canvas | education |  | instructure.com, canvaslms.com, instructuremedia.com, instructure-uploads.com
+canvas-lms | Canvas | education |  | instructure.com, canvaslms.com, instructuremedia.com
 blackboard | Blackboard | education |  | blackboard.com, blackboardcdn.com
 moodle | Moodle | education |  | moodle.com, moodle.org, moodlecloud.com
 brightspace | Brightspace | education |  | brightspace.com, d2l.com
@@ -1156,7 +1155,7 @@ midea | Midea, Haier and TCL | smart-home | midea, haier, tcl, hisense | msmartl
 logitech | Logitech and Harmony | smart-home | logitech | myharmony.com, logi.com
 nuki | Nuki, August and Yale | smart-home |  | nuki.io, august.com, yalehome.com
 chamberlain | myQ | smart-home |  | myqdevice.com, myq-cloud.com, chamberlain.com, liftmaster.com
-bose | Bose and Denon HEOS | smart-home |  | bose.com, bose.io, skyegloup.com, heosapp.com, denon.com
+bose | Bose and Denon HEOS | smart-home |  | bose.com, bose.io, skyegloup.com, denon.com
 enphase | Enphase | smart-home |  | enphaseenergy.com, enphase.com
 solaredge | SolarEdge | smart-home |  | solaredge.com
 sma | SMA Solar | smart-home |  | sma.de, sunnyportal.com, sunny-portal.de, sunnyplaces.com
@@ -1237,7 +1236,7 @@ usenet | Usenet providers | file-sharing |  | newshosting.com, eweka.nl, usenets
 soulseek | Soulseek | file-sharing |  | slsknet.org
 ipfs | IPFS | file-sharing | category-ipfs | ipfs.io, ipfs.tech, dweb.link
 shadow-libraries | Shadow libraries | file-sharing | annas-archive, libgen, z-library, sci-hub, flibusta |
-torrent-sites | Torrent sites | file-sharing | nyaa, rutracker, demonoid, btdig, category-pt | yts.mx, eztvx.to, limetorrents.lol, torrentgalaxy.to, fitgirl-repacks.site
+torrent-sites | Torrent sites | file-sharing | nyaa, rutracker, demonoid, btdig, category-pt | eztvx.to, limetorrents.lol, fitgirl-repacks.site
 pirate-streams | Pirate streams | file-sharing | hdrezka, steamunlocked, lavteam | fmovies.to, 123movies.com, soap2day.to, putlocker.com
 
 # Databases and queues
@@ -1280,7 +1279,7 @@ moonlight | Moonlight | remote-access |  | moonlight-stream.org
 windows-365 | Windows 365 and Azure Virtual Desktop | remote-access, microsoft, microsoft-365 |  | wvd.microsoft.com, windows365.microsoft.com, windows.cloud.microsoft, infra.windows365.microsoft.com
 citrix | Citrix | remote-access |  | citrix.com, cloud.com, citrixworkspacesapi.net, netscalergateway.net, citrixworkspace.com
 omnissa | Omnissa Horizon and Workspace ONE | remote-access |  | omnissa.com, workspaceoneaccess.com, awmdm.com, vmwareidentity.com
-amazon-workspaces | Amazon WorkSpaces | remote-access, aws |  | workspaces.aws, amazonworkspaces.com, awsapps.com
+amazon-workspaces | Amazon WorkSpaces | remote-access, aws |  | amazonworkspaces.com, awsapps.com
 teleport | Teleport | remote-access |  | goteleport.com, teleport.sh
 ninjaone | NinjaOne | remote-access |  | ninjarmm.com, ninjaone.com, ninjarmm.net
 atera | Atera | remote-access |  | atera.com
@@ -1308,9 +1307,9 @@ surfshark | Surfshark | vpn, vpn-services |  | surfshark.com
 cyberghost | CyberGhost | vpn, vpn-services |  | cyberghostvpn.com
 private-internet-access | Private Internet Access | vpn, vpn-services |  | privateinternetaccess.com, piaservers.net
 windscribe | Windscribe | vpn, vpn-services |  | windscribe.com
-hola | Hola VPN | vpn |  | hola.org, holavpn.com, hola-shopping.com
+hola | Hola VPN | vpn |  | hola.org, holavpn.com
 urban-vpn | Urban VPN | vpn |  | urban-vpn.com, urbanvpn.com
-hotspot-shield | Hotspot Shield | vpn |  | hotspotshield.com, aura.com, afdvpn.com
+hotspot-shield | Hotspot Shield | vpn |  | hotspotshield.com, aura.com
 turbo-vpn | Turbo VPN | vpn |  | turbovpn.com
 psiphon | Psiphon | vpn |  | psiphon.ca, psiphon3.com
 lantern | Lantern | vpn | lantern |
@@ -1457,9 +1456,9 @@ avm-fritz | FRITZ!Box | network |  | avm.de, fritz.com, myfritz.net
 eero | eero | network |  | eero.com
 linksys | Linksys | network |  | linksys.com, linksyssmartwifi.com
 starlink | Starlink | network |  | starlink.com
-apple-push | Push messages of Apple | network, apple | | push.apple.com
+apple-push | Push messages of Apple | network, apple |  | push.apple.com
 google-push | Push messages of Android and Chrome | network, google | googlefcm | mtalk.google.com
-windows-push | Push messages of Windows | network, microsoft | | notify.windows.com, wns.windows.com
+windows-push | Push messages of Windows | network, microsoft |  | notify.windows.com, wns.windows.com
 ntfy | ntfy and Pushover | network |  | ntfy.sh, pushover.net, pushbullet.com
 nextdns | NextDNS | network, dns-encrypted |  | nextdns.io
 snmp | SNMP | network |  |
