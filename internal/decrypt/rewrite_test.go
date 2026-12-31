@@ -70,7 +70,7 @@ func ask(t *testing.T, c *http.Client, method, address, body string, headers ...
 	if err != nil {
 		return 0, err.Error()
 	}
-	defer a.Body.Close()
+	defer func() { _ = a.Body.Close() }()
 	b, err := io.ReadAll(a.Body)
 	if err != nil {
 		return 0, err.Error()
@@ -124,7 +124,7 @@ func TestWebSocketsStillWork(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer c.Close()
+		defer func() { _ = c.Close() }()
 		_, _ = io.WriteString(c, "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"+r.Header.Get("ChatGPT-Allowed-Workspace-Id"))
 		x := make([]byte, 4)
 		_, _ = io.ReadFull(b, x)
@@ -134,7 +134,7 @@ func TestWebSocketsStillWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
 	_, _ = io.WriteString(c, "GET /ws HTTP/1.1\r\nHost: chatgpt.com\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
 	head := make([]byte, 0)
