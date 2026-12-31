@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, BrainCircuit, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes as Pages } from "react-router";
@@ -27,6 +27,7 @@ import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
 import { Catalog } from "./pages/catalog";
 import { Containers, Modules } from "./pages/modules";
+import { Ai } from "./pages/ai";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
@@ -90,6 +91,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
   { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", words: "docker containers install unifi home assistant" },
   { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], words: "docker kubernetes pods images" },
+  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, words: "k3s memory optional features" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"], words: "accounts roles administrators passwords groups" },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices"], words: "clients mac addresses owners" },
@@ -113,7 +115,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", certificates: "/certificates", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", certificates: "/certificates", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
 };
 
 /** Pages next to the sections in the menu, and not in one. */

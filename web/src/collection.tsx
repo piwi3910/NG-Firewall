@@ -256,7 +256,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
  * Drags the row it is in to another place, also with a finger. With the keyboard,
  * the arrow keys move the row. of are the places it can go to, at is its own among them.
  */
-function Handle({ name, at, of, busy, onMove }: { name: string; at: number; of: number[]; busy: boolean; onMove: (to: number) => void }) {
+export function Handle({ name, at, of, busy, onMove }: { name: string; at: number; of: number[]; busy: boolean; onMove: (to: number) => void }) {
   const drag = useRef<{ row: HTMLElement; rows: HTMLElement[]; to: number } | null>(null);
   const over = (e: PointerEvent) => {
     const d = drag.current;

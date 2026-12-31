@@ -153,6 +153,7 @@ export const status = {
     { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
+    { name: "ai-gateway", description: "One address for AI services, with limits for each person and device", state: "running", version: "0.1.0" },
   ],
   "/status/telemetry": () => [
     { name: "siem", type: "log-server", state: "working", sent: 48211, lost: 0, lastSent: ago(0) },

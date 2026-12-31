@@ -91,6 +91,12 @@ func references(root *schema.Node, t map[string]any, collection, name string, f 
 						if e == name && means(x) {
 							v[i] = f(here, others(x))
 						}
+						// A target starts with the name of its provider.
+						if collection == "aiGateway.providers" && here[0] == "aiGateway" && x.JSON == "targets" {
+							if p, model, ok := AiTarget(e); ok && p == name {
+								v[i] = f(here, nil) + "/" + model
+							}
+						}
 					case map[string]any:
 						// A shared configuration has names of its own.
 						if n == schema.Root.At("central") && x.JSON == "shared" {

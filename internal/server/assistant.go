@@ -48,6 +48,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"acceleration": {About: "Accelerated connections to other sites, and which sites take part", Read: source(s.GetAccelerationStatus, api.GetAccelerationStatusRequestObject{})},
 		"decryption":   {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
 		"threats":      {About: "Threat blocking: lists, what they stopped, and devices inside that tried to reach a listed address", Log: true, Read: source(s.GetThreatStatus, api.GetThreatStatusRequestObject{})},
+		"ai-gateway":   {About: "AI gateway: whether it works and has its settings", Read: source(s.GetAiGatewayStatus, api.GetAiGatewayStatusRequestObject{})},
 		"dns-filter":   {About: "DNS filter: whether it works and has its settings", Read: source(s.GetDnsFilterStatus, api.GetDnsFilterStatusRequestObject{})},
 		"cluster":      {About: "Cluster: which member does what, and what failed", Read: source(s.GetClusterStatus, api.GetClusterStatusRequestObject{})},
 		"mobile":       {About: "4G and 5G connections: state, signal and provider", Read: source(s.GetMobileStatus, api.GetMobileStatusRequestObject{})},

@@ -184,6 +184,30 @@ func (c *CLI) showDnsFilter(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showAiGateway(ctx context.Context) error {
+	var s api.AiGatewayStatus
+	r, err := c.Client.GetAiGatewayStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	switch {
+	case !s.Enabled:
+		fmt.Fprintln(c.Out, "Off. Turn it on with: set ai-gateway enabled")
+		return nil
+	case s.Working:
+		fmt.Fprintln(c.Out, "Programs can use the gateway")
+	default:
+		fmt.Fprintln(c.Out, "The gateway does not answer yet")
+	}
+	if s.Settled != nil && !*s.Settled {
+		fmt.Fprintln(c.Out, "The latest settings are still on their way to it")
+	}
+	if s.Error != nil {
+		fmt.Fprintln(c.Out, "Problem: "+*s.Error)
+	}
+	return nil
+}
+
 func (c *CLI) showDecryption(ctx context.Context) error {
 	var s api.DecryptionStatus
 	r, err := c.Client.GetDecryptionStatus(ctx)

@@ -1,0 +1,267 @@
+// Package front is the part of the AI gateway that devices reach. It finds out
+// who asks, says so to Fast LLM Proxy behind it, and lets nothing else through
+// that says who somebody is.
+package front
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/netip"
+	"net/url"
+	"os"
+	"path"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/ipset"
+)
+
+// CallerHeader tells Fast LLM Proxy who asks. AdminHeader signs in to its
+// screens.
+const (
+	CallerHeader = "X-Fastllm-Caller"
+	AdminHeader  = "X-Fastllm-Admin"
+)
+
+// State is what ngfwd tells the front. Without it, nobody gets an answer.
+type State struct {
+	Secret   string    `json:"secret"`
+	Profiles []Profile `json:"profiles"`
+	// Names has the person or device behind an address, for the usage screens.
+	Names map[string]string `json:"names,omitempty"`
+}
+
+// Profile says from where it counts. The first one that fits decides.
+type Profile struct {
+	Name   string   `json:"name"`
+	Any    bool     `json:"any,omitempty"`
+	Ranges []string `json:"ranges,omitempty"`
+}
+
+// Hash changes with the state.
+func (s State) Hash() string {
+	b, _ := json.Marshal(s)
+	return fmt.Sprintf("%x", sha256.Sum256(b))
+}
+
+// Sign makes the value of one of the headers above from claims.
+func Sign(secret string, claims any) string {
+	b, _ := json.Marshal(claims)
+	text := "v1." + hex.EncodeToString(b)
+	h := hmac.New(sha256.New, []byte(secret))
+	h.Write([]byte(text))
+	return text + "." + hex.EncodeToString(h.Sum(nil))
+}
+
+type profile struct {
+	Profile
+	ranges []ipset.Range
+}
+
+type state struct {
+	State
+	hash     string
+	profiles []profile
+}
+
+// Front answers devices.
+type Front struct {
+	state atomic.Pointer[state]
+	proxy *httputil.ReverseProxy
+}
+
+type whoKey struct{}
+
+type who struct{ secret, profile, name string }
+
+// New returns a front for Fast LLM Proxy at upstream.
+func New(upstream *url.URL) *Front {
+	f := &Front{}
+	f.proxy = &httputil.ReverseProxy{
+		FlushInterval: -1, // words must arrive while the model writes them
+		Transport: &http.Transport{
+			DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+			MaxIdleConnsPerHost: 64, IdleConnTimeout: time.Minute, DisableCompression: true,
+		},
+		ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug),
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(upstream)
+			r.Out.Host = ""
+			clean(r.Out.Header)
+			w := r.In.Context().Value(whoKey{}).(who)
+			r.Out.Header.Set(CallerHeader, Sign(w.secret, map[string]any{
+				"exp": time.Now().Add(time.Minute).Unix(), "principal": w.profile, "subject": w.name,
+			}))
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if r.Context().Err() == nil {
+				slog.Warn("the gateway does not answer", "error", err)
+				refuse(w, http.StatusBadGateway, "api_error", "The AI gateway of the firewall is starting. Try again in a moment")
+			}
+		},
+	}
+	return f
+}
+
+// clean removes everything with which a client could say who it is. Programs
+// insist on sending some key, and the firewall has the real one.
+func clean(h http.Header) {
+	for k := range h {
+		l := strings.ToLower(k)
+		if strings.HasPrefix(l, "x-fastllm-") || strings.HasPrefix(l, "x-forwarded-") {
+			h.Del(k)
+		}
+	}
+	for _, k := range []string{"Authorization", "X-Api-Key", "Api-Key", "X-Goog-Api-Key", "Cookie", "Forwarded", "X-Real-Ip"} {
+		h.Del(k)
+	}
+}
+
+// refuse answers in a way that programs for both kinds of services show.
+func refuse(w http.ResponseWriter, code int, kind, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": map[string]any{"type": kind, "message": message}})
+}
+
+// fromPage reports whether a web page in a browser sent the request. Any page
+// that somebody opens could otherwise use the gateway on their account.
+func fromPage(r *http.Request) bool {
+	o := strings.ToLower(r.Header.Get("Origin"))
+	site := r.Header.Get("Sec-Fetch-Site")
+	return o == "null" || strings.HasPrefix(o, "http:") || strings.HasPrefix(o, "https:") || site != "" && site != "none"
+}
+
+func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s := f.state.Load()
+	if s == nil {
+		w.Header().Set("Retry-After", "2")
+		refuse(w, http.StatusServiceUnavailable, "api_error", "The AI gateway of the firewall is starting. Try again in a moment")
+		return
+	}
+	if fromPage(r) {
+		refuse(w, http.StatusForbidden, "permission_error", "Web pages may not use the AI gateway of the firewall")
+		return
+	}
+	a, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		refuse(w, http.StatusForbidden, "permission_error", "The sender is not known")
+		return
+	}
+	addr := a.Addr().Unmap().WithZone("")
+	name, ok := s.find(addr)
+	if !ok {
+		refuse(w, http.StatusForbidden, "permission_error", "No profile of the AI gateway of the firewall is for you or this device, "+addr.String())
+		return
+	}
+	// Only plain paths, so that both sides mean the same by them.
+	if r.URL.RawPath != "" || path.Clean(r.URL.Path) != r.URL.Path || !strings.HasPrefix(r.URL.Path, "/v1/") {
+		refuse(w, http.StatusNotFound, "not_found_error", "This is the AI gateway of the firewall. Programs use addresses below /v1/ here")
+		return
+	}
+	if r.Header.Get("Upgrade") != "" {
+		refuse(w, http.StatusNotImplemented, "invalid_request_error", "The AI gateway of the firewall does not support WebSockets")
+		return
+	}
+	who := who{secret: s.Secret, profile: name, name: s.Names[addr.String()]}
+	if who.name == "" {
+		who.name = addr.String()
+	}
+	f.proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
+}
+
+func (s *state) find(a netip.Addr) (string, bool) {
+	for _, p := range s.profiles {
+		if p.Any || ipset.Contains(p.ranges, a) {
+			return p.Name, true
+		}
+	}
+	return "", false
+}
+
+// Set takes over a state.
+func (f *Front) Set(s State) error {
+	if s.Secret == "" {
+		return errors.New("there is no secret")
+	}
+	next := &state{State: s, hash: s.Hash()}
+	for _, p := range s.Profiles {
+		x := profile{Profile: p}
+		for _, t := range p.Ranges {
+			r, err := ipset.Parse(t)
+			if err != nil {
+				return err
+			}
+			x.ranges = append(x.ranges, r)
+		}
+		x.ranges = ipset.Merge(x.ranges)
+		next.profiles = append(next.profiles, x)
+	}
+	f.state.Store(next)
+	return nil
+}
+
+// Control answers ngfwd: GET tells the hash of the state, PUT replaces it.
+func (f *Front) Control() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /state", func(w http.ResponseWriter, _ *http.Request) {
+		if s := f.state.Load(); s != nil {
+			_, _ = io.WriteString(w, s.hash)
+		}
+	})
+	mux.HandleFunc("PUT /state", func(w http.ResponseWriter, r *http.Request) {
+		var s State
+		if err := json.NewDecoder(r.Body).Decode(&s); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := f.Set(s); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	})
+	return mux
+}
+
+// Run listens for devices and for ngfwd until ctx ends.
+func (f *Front) Run(ctx context.Context, listen, socket string, ready func()) error {
+	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	control, err := net.Listen("unix", socket)
+	if err != nil {
+		return err
+	}
+	devices, err := net.Listen("tcp", listen)
+	if err != nil {
+		return err
+	}
+	servers := []*http.Server{
+		{Handler: f.Control(), ReadHeaderTimeout: 5 * time.Second},
+		// An answer can take many minutes, so only the start has a limit.
+		{Handler: f, ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10},
+	}
+	stopped := make(chan error, 2)
+	go func() { stopped <- servers[0].Serve(control) }()
+	go func() { stopped <- servers[1].Serve(devices) }()
+	ready()
+	select {
+	case err = <-stopped:
+	case <-ctx.Done():
+		end, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = servers[1].Shutdown(end)
+		err = nil
+	}
+	return err
+}

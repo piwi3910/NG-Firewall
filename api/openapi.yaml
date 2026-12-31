@@ -1803,6 +1803,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway:
+    get:
+      operationId: getAiGatewayStatus
+      tags: [status]
+      summary: What the AI gateway does now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiGatewayStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/guests:
     get:
       operationId: getGuests
@@ -3134,6 +3146,15 @@ components:
         screens: { type: boolean, description: Whether the screens of the filter answer }
         settled: { type: boolean, description: Whether the filter uses the settings of the running configuration }
         error: { type: string, description: What is wrong }
+    AiGatewayStatus:
+      type: object
+      required: [enabled, working, screens]
+      properties:
+        enabled: { type: boolean, description: Whether the running configuration has the gateway }
+        working: { type: boolean, description: Whether programs get answers through it now }
+        screens: { type: boolean, description: Whether the usage screens answer }
+        settled: { type: boolean, description: Whether the gateway uses the settings of the running configuration }
+        error: { type: string, description: What is wrong }
     CertificateStatus:
       type: object
       required: [name, domains, state]
@@ -3533,6 +3554,7 @@ components:
           items: { $ref: '#/components/schemas/AlertTarget' }
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
+        aiGateway: { $ref: '#/components/schemas/AiGateway' }
         decryption: { $ref: '#/components/schemas/Decryption' }
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
@@ -3941,6 +3963,102 @@ components:
         port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the bastion. Empty means 2222 }
         idleMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: idle-minutes, description: End a session without traffic after this time. Empty means never }
         recordingDays: { type: integer, minimum: 1, maximum: 3650, x-cli-name: recording-days, description: How long recordings are kept. Empty means 90 }
+    AiGateway:
+      type: object
+      x-cli-name: ai-gateway
+      description: |
+        One address on this firewall for programs that use AI services, such as Claude Code or your
+        own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+      properties:
+        enabled: { type: boolean, description: Run the gateway }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones that may use the gateway. No policy is needed
+          items: { type: string }
+        port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the gateway. Empty means 4000 }
+        providers:
+          type: array
+          x-cli-name: provider
+          x-cli-key: name
+          description: Services that answer, with your key for each
+          items: { $ref: '#/components/schemas/AiProvider' }
+        models:
+          type: array
+          x-cli-name: model
+          x-cli-key: name
+          description: Models that programs can ask for
+          items: { $ref: '#/components/schemas/AiModel' }
+        profiles:
+          type: array
+          x-cli-name: profile
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Who may use which models, and how much. The first match decides; no match is refused
+          items: { $ref: '#/components/schemas/AiProfile' }
+    AiProvider:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [anthropic, openai, gemini, openrouter, mistral, groq, deepseek, xai, other]
+          default: anthropic
+          description: The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+        address: { type: string, description: 'Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other' }
+        key: { type: string, format: password, description: API key of your account there. It never leaves the firewall except to this service }
+    AiModel:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: 'Name that programs ask for, such as claude-sonnet-5-6 or fast' }
+        description: { type: string, description: Free text }
+        targets:
+          type: array
+          x-cli-name: target
+          description: 'Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails'
+          items: { type: string }
+    AiProfile:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this profile }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups. Empty means anybody
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects. Empty means any device
+          items: { type: string }
+        models:
+          type: array
+          x-cli-name: model
+          x-ref: [aiGateway.models]
+          description: Models they may use. Empty means all
+          items: { type: string }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, x-cli-name: requests-per-minute, description: 'Most requests in a minute, for all of them together' }
+        tokensPerMinute: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: tokens-per-minute, description: 'Most tokens in a minute, for all of them together' }
+        budget: { $ref: '#/components/schemas/AiBudget' }
+    AiBudget:
+      type: object
+      description: Most that everybody in this profile may use together. Requests are refused after that until the next period
+      properties:
+        period:
+          type: string
+          enum: [day, week, month]
+          default: month
+          description: How often it starts again. Empty means each month
+        tokens: { type: integer, format: int64, minimum: 1, description: 'Most tokens, of questions and answers together' }
+        dollars: { type: integer, minimum: 1, maximum: 1000000, description: 'Most US dollars. Only models with a known price count' }
     Radius:
       type: object
       description: |

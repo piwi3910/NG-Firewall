@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/aigateway"
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
@@ -87,6 +88,8 @@ type Server struct {
 	Updates *update.Manager
 	// Ips feeds the intrusion prevention engines.
 	Ips *ips.Manager
+	// AiGateway gives the AI gateway its settings and shows its screens.
+	AiGateway *aigateway.Manager
 	// DnsFilter gives the DNS filter its settings and shows its screens.
 	DnsFilter *dnsfilter.Manager
 	// Mobile runs the 4G and 5G connections.
@@ -227,6 +230,7 @@ func (s *Server) Handler(local bool) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
+	mux.Handle(aigateway.ScreensPath, s.identify(local, http.HandlerFunc(s.aiScreens)))
 	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
 		mux.Handle("/", s.static())

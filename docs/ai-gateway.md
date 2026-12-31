@@ -1,0 +1,109 @@
+# AI gateway
+
+One address on your network for AI services such as Claude, OpenAI and Gemini, or for a server of your own.
+Your programs ask the firewall, and the firewall asks the service. So you decide who may use which models and
+how much, and your API keys stay on the firewall. It is off until you turn it on, and uses nothing until then.
+
+It is for programs that use an API: Claude Code, editors, scripts and home automation. Chat websites and apps
+with a sign-in of their own, such as claude.ai and ChatGPT, can't go through it. Policies can only
+[allow or block](apps.md) those.
+
+## Turn it on
+
+You need an account with an API key at a service, or a server of your own.
+
+=== "Web interface"
+
+    1. **Services › AI gateway**: choose **On**, and under **Where it is** the zones that may use it.
+    2. Under **Providers**, press **Add provider** and enter the API key of your account.
+    3. Under **Models**, press **Add model**. Enter the name that programs ask for, and who answers.
+    4. Under **Who may use it**, press **Add profile**. Without further choices it lets everybody in those zones
+       use all models.
+    5. Commit. The page then shows the addresses to enter in your programs, usually after one to two minutes.
+
+    ![The page AI gateway](images/gui/ai-gateway/ai.png)
+    ![Adding a provider](images/gui/ai-gateway/ai+anthropic.png)
+
+=== "Command line"
+
+    ```
+    fw# set ai-gateway from inside
+    fw# set ai-gateway provider anthropic type anthropic key YOUR-KEY
+    fw# set ai-gateway model claude-sonnet-5-6 target anthropic/claude-sonnet-5-6
+    fw# set ai-gateway profile everybody
+    fw# set ai-gateway enabled
+    fw# commit
+    fw# exit
+    fw> show ai-gateway
+    ```
+
+## Set up your programs
+
+Use the address of the firewall in the network of the program, here 192.168.1.1:
+
+| Program | Setting |
+| --- | --- |
+| Claude Code, and others that speak to Anthropic | `ANTHROPIC_BASE_URL=http://192.168.1.1:4000` |
+| Programs that speak to OpenAI | `OPENAI_BASE_URL=http://192.168.1.1:4000/v1` |
+
+If a program insists on a key, enter any text. The gateway ignores it, because it knows who asks: the
+[device](users.md) and the person it belongs to, or who signed in there. Each program can use each model,
+also when the service behind it speaks the other format.
+
+## Limits for each person
+
+The first profile that fits decides, from top to bottom. If none fits, the gateway refuses.
+
+=== "Web interface"
+
+    1. **Services › AI gateway**: under **Who may use it**, press **Add profile**.
+    2. Choose users, groups or devices, the models and the budget. Drag the profile above those it should come before.
+
+    ![A profile with a budget](images/gui/ai-gateway/ai+children.png)
+
+=== "Command line"
+
+    ```
+    fw# set group children
+    fw# set ai-gateway provider anthropic type anthropic key YOUR-KEY
+    fw# set ai-gateway model fast target anthropic/claude-haiku-5-5
+    fw# set ai-gateway profile children user children model fast budget period week dollars 5
+    ```
+
+- Everybody in a profile shares its limits and budget. For a budget for each child, make a profile for each.
+- A budget in dollars only counts models with a known price. The firewall downloads the prices each day from
+  openrouter.ai and from the list of LiteLLM on GitHub.
+- After the budget is used up, the gateway refuses until the next day, week or month.
+- In a [cluster](cluster.md), each firewall counts for itself.
+
+## A server of your own, and a second choice
+
+A model can have several targets. The next one is used when the one before it fails.
+
+=== "Web interface"
+
+    1. **Services › AI gateway**: under **Providers**, add one of the type **Another one, or a server of your own**
+       with its address.
+    2. Under **Models**, add both to **Answered by**, in the order you want.
+
+    ![A model with a second choice](images/gui/ai-gateway/ai+chat.png)
+
+=== "Command line"
+
+    ```
+    fw# set ai-gateway provider ollama type other address http://192.168.1.20:11434/v1
+    fw# set ai-gateway provider anthropic type anthropic key YOUR-KEY
+    fw# set ai-gateway model chat target ollama/llama3.3
+    fw# set ai-gateway model chat target anthropic/claude-haiku-5-5
+    ```
+
+## Good to know
+
+- It is [Fast LLM Proxy](https://github.com/azrtydxb/Fastllm-proxy) in a container, a
+  [module](modules.md). The page shows its screens with the usage of each person and device.
+- Questions and answers are never stored, only how much was used, when, by whom and with which model.
+- Programs speak to the gateway without encryption, so choose only zones you trust. The firewall speaks
+  to the services with encryption.
+- While the gateway does not run, programs that use its address get no answers.
+- It has no WebSockets, which a few programs need for live speech, and Codex with a ChatGPT sign-in.
+- Programs that you don't set up still reach the services directly, if your policies allow it.

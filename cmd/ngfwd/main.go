@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/aigateway"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
@@ -165,16 +166,20 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
 	mods.Ready["dns-filter"] = filter.Ready
+	ai := aigateway.New(sys.Root+render.AiGatewayDir, sys.Root+render.AiGatewaySocket)
+	ai.Placed = mods.Again
+	mods.Ready["ai-gateway"] = ai.Ready
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast, shell)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, cen, clu, tele, helper, updates, guest, fast, shell)
 	if err != nil {
 		return err
 	}
+	ai.People = aigateway.Look(e.Identities().All, e.Objects().Resolve)
 	cen.Attach(e)
 	clu.Attach(e)
 	clu.Central, clu.Certificates, clu.Monitors, clu.Guests = cen, certificates, mon, guest
@@ -236,6 +241,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
+	s.AiGateway = ai
 	s.UseGuests(guest)
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
@@ -321,6 +327,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	go filter.Run(ctx)
+	go ai.Run(ctx)
 	go guest.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {

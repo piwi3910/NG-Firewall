@@ -41,6 +41,7 @@ var shared = []volume{
 var own = []volume{
 	{"@platform-", "/var/lib/ngfw-platform", 0o700, "nodev"},
 	{"@dns-", "/var/lib/ngfw-dns", 0o755, "nosuid,nodev,noexec"},
+	{"@ai-", "/var/lib/ngfw-ai", 0o755, "nosuid,nodev,noexec"},
 }
 
 // The names of the systems, which are also those of their partitions.

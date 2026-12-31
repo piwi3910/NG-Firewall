@@ -88,6 +88,7 @@ nav:
       - Assistant: assistant.md
   - Modules:
       - Modules: modules.md
+      - AI gateway: ai-gateway.md
       - Containers and apps: containers.md
       - Kubernetes objects: kubernetes.md
   - Reference:

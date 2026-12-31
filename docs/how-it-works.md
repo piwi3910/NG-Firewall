@@ -14,6 +14,7 @@
 | Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, screens and health | `internal/dnsfilter` |
+| AI gateway: its settings, screens, and who asks | `internal/aigateway`, `cmd/ngfw-ai-gateway` |
 | Decryption for inspection | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
@@ -36,7 +37,7 @@ versions all follow the API specification, so they cannot drift apart.
 
 - **On Debian itself:** the kernel with nftables and its flow table, systemd-networkd, FRRouting,
   strongSwan, WireGuard, dnsmasq, HAProxy and our own programs.
-- **In containers**, only when used: intrusion prevention, DNS filtering and your own programs. See
+- **In containers**, only when used: intrusion prevention, DNS filtering, the AI gateway and your own programs. See
   [Modules](modules.md).
 
 Packets go through one nftables table, `inet ngfw`. Policies decide there about the first packets of a

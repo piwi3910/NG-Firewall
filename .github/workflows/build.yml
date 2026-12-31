@@ -89,7 +89,7 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: |
-          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall
+          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway
           gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
           CGO_ENABLED=0 go build -C dnsproof -o ../build/ngfw-dnsproof .
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
@@ -160,9 +160,11 @@ jobs:
           CGO_ENABLED=0 go build -o build/ngfw-update ./cmd/ngfw-update
           if [ -n "$KEY" ]; then (umask 077; echo "$KEY" > build/update.key); else build/ngfw-update key build/update.key >/dev/null; build/ngfw-update public build/update.key >build/update.pub; fi
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
-      # Compiling the DNS filter takes long, and changes rarely.
+      # Compiling the DNS filter and the AI gateway takes long, and changes rarely.
       - uses: actions/cache@v5
         with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
+      - uses: actions/cache@v5
+        with: { path: "build/fastllm-${{ matrix.arch }}", key: "fastllm-${{ matrix.arch }}-${{ hashFiles('packaging/modules/aigateway/Dockerfile') }}" }
       - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
       - name: Build the ISO
         if: needs.plan.outputs.install == 'true'
