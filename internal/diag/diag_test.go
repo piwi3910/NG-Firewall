@@ -395,3 +395,23 @@ func TestPolicyWithNatConditions(t *testing.T) {
 		}
 	}
 }
+
+func TestPolicyWithBandwidth(t *testing.T) {
+	c := model.Config{
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Bandwidths: &[]api.Bandwidth{{Name: "news", DownloadMbit: model.Ptr(10)}, {Name: "rest", DownloadMbit: model.Ptr(20)}},
+		Policies: []api.Policy{
+			{Name: "marked", From: "inside", To: "outside", Action: "continue", Dscp: &[]api.Dscp{"cs1"}, Bandwidth: model.Ptr("news")},
+			{Name: "all", From: "inside", To: "outside", Action: "allow", Bandwidth: model.Ptr("rest")},
+		},
+	}
+	route := func(a netip.Addr, _ string) (Hop, error) {
+		return Hop{Interface: map[bool]string{true: "lan0", false: "wan0"}[strings.HasPrefix(a.String(), "192.168.1.")]}, nil
+	}
+	for mark, want := range map[string]string{"cs1": "news", "ef": "rest", "": "rest"} {
+		got, err := Policy(c, nil, System{Route: route}, Question{Source: netip.MustParseAddr("192.168.1.5"), Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 80, Dscp: mark})
+		if err != nil || got.Action != "allow" || model.Str(got.Bandwidth) != want {
+			t.Errorf("%q: %+v %v", mark, got, err)
+		}
+	}
+}

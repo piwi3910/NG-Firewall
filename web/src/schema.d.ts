@@ -579,6 +579,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bandwidths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What went through each bandwidth since the last commit */
+        get: operations["getBandwidthStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/policies": {
         parameters: {
             query?: never;
@@ -3750,6 +3767,8 @@ export interface components {
             sentBytes: number;
             /** Format: int64 */
             receivedBytes: number;
+            /** @description The bandwidth that a policy gave this connection */
+            bandwidth?: string;
             /** @description Tag of the connection */
             tag?: string;
             /** @description Handled by the kernel flow table */
@@ -3833,6 +3852,8 @@ export interface components {
             from?: string;
             /** @description Zone of the destination */
             to?: string;
+            /** @description The bandwidth that a policy gives it */
+            bandwidth?: string;
             /** @description Tag that the connection ends up with */
             tag?: string;
             /** @description What happens to the traffic, in order */
@@ -5321,6 +5342,8 @@ export interface components {
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
             /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
             shaping?: components["schemas"]["Shaping"][];
+            /** @description How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these */
+            bandwidths?: components["schemas"]["Bandwidth"][];
             /** @description Most speed that each device may use. The first match decides */
             deviceLimits?: components["schemas"]["DeviceLimit"][];
             ups?: components["schemas"]["Ups"];
@@ -6484,6 +6507,8 @@ export interface components {
             apps?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
             tags?: string[];
+            /** @description Priority marks (DSCP) that the first packet carries, one of them. Programs and phones set these themselves. Empty means any */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always */
             during?: string[];
             /** @description Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that */
@@ -6510,6 +6535,8 @@ export interface components {
             /** @description Word of your own that comes with the log entries, to find them by */
             logKeyword?: string;
             ips?: components["schemas"]["IpsMode"];
+            /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
+            bandwidth?: string;
             tls?: components["schemas"]["PolicyTls"];
             /**
              * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
@@ -6632,6 +6659,8 @@ export interface components {
             sender?: components["schemas"]["PolicySender"];
             wayOut?: components["schemas"]["PolicyWayOut"];
             ips?: components["schemas"]["IpsMode"];
+            /** @description Speed limit and priority for policies that allow traffic between these zones and have none themselves */
+            bandwidth?: string;
             /** @description Do not log what is blocked between these zones because no policy allows it */
             quiet?: boolean;
             /** @description Word of your own that comes with the log entries, to find them by */
@@ -6701,6 +6730,8 @@ export interface components {
             during?: string[];
             /** @description Set by policies */
             users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
             /** @description Address objects the traffic goes to, after a port forward. Empty means any */
@@ -6735,6 +6766,8 @@ export interface components {
             during?: string[];
             /** @description Set by policies */
             users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects of the senders. Empty means any */
             sources?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
@@ -6796,6 +6829,8 @@ export interface components {
             during?: string[];
             /** @description Set by policies */
             users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects the traffic comes from. Empty means any */
             sources?: string[];
             /** @description Address objects the traffic goes to. Empty means everything that only the default route reaches, so other inside networks stay reachable */
@@ -7682,6 +7717,43 @@ export interface components {
             overhead?: number;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        Bandwidth: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited */
+            downloadMbit?: number;
+            /** @description Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited */
+            uploadMbit?: number;
+            /**
+             * @description Together: all connections of all policies with this bandwidth share the speed. Each: every address that opens connections has the speed for itself. Empty means together
+             * @enum {string}
+             */
+            share?: "together" | "each";
+            /**
+             * @description What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets
+             * @enum {string}
+             */
+            priority?: "low" | "normal" | "high" | "highest";
+        };
+        BandwidthStatus: {
+            name: string;
+            /**
+             * Format: int64
+             * @description From the side that opened the connections
+             */
+            uploadBytes: number;
+            /**
+             * Format: int64
+             * @description To the side that opened the connections
+             */
+            downloadBytes: number;
+            /**
+             * Format: int64
+             * @description Dropped to hold the speed. Some are normal
+             */
+            droppedPackets: number;
         };
         DeviceLimit: {
             name: components["schemas"]["Name"];
@@ -9974,6 +10046,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterfaceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBandwidthStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bandwidths that policies use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandwidthStatus"][];
                 };
             };
             default: components["responses"]["Error"];

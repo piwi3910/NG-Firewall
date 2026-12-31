@@ -47,22 +47,35 @@ func run(ctx context.Context, line string) error {
 	return nil
 }
 
-func commands(s api.Shaping) []string {
+// commands writes the shaper for one connection. What a policy decided about the
+// priority of a connection comes before the mark (DSCP) in its packets.
+func commands(s api.Shaping, first []render.BandwidthPriority) []string {
 	overhead := defaultOverhead
 	if s.Overhead != nil {
 		overhead = *s.Overhead
 	}
 	h := helper(s.Interface)
 	cake := func(dev string, mbit int, more string) string {
-		return fmt.Sprintf("tc qdisc replace dev %s root cake bandwidth %dmbit diffserv4 nat overhead %d %s", dev, mbit, overhead, more)
+		return fmt.Sprintf("tc qdisc replace dev %s root handle 1: cake bandwidth %dmbit diffserv4 nat overhead %d %s", dev, mbit, overhead, more)
 	}
-	return []string{
+	up := "tc filter replace dev " + s.Interface + " parent ffff: protocol all prio "
+	redirect := "action mirred egress redirect dev " + h
+	out := []string{
 		cake(s.Interface, s.UploadMbit, "dual-srchost"),
 		"ip link set " + h + " up",
 		cake(h, s.DownloadMbit, "dual-dsthost ingress"),
 		"tc qdisc replace dev " + s.Interface + " handle ffff: ingress",
-		"tc filter replace dev " + s.Interface + " parent ffff: protocol all prio 1 handle 1 matchall action mirred egress redirect dev " + h,
 	}
+	if len(first) == 0 {
+		return append(out, up+"1 handle 1 matchall "+redirect)
+	}
+	// Received packets are shaped before the rules see them, so the mark of
+	// their connection is looked up here.
+	out = append(out, up+fmt.Sprintf("1 handle 1 matchall action ctinfo cpmark %#x continue", model.BandwidthMask))
+	for _, p := range first {
+		out = append(out, up+fmt.Sprintf("2 handle %#x/%#x fw action skbedit priority %s mark 0 pipe %s", p.Mark, model.BandwidthMask, p.Class, redirect))
+	}
+	return append(out, up+"3 handle 1 matchall action skbedit mark 0 pipe "+redirect)
 }
 
 func remove(ctx context.Context, name string) {
@@ -86,14 +99,14 @@ func (s *Shaper) Follow(ctx context.Context, c model.Config) {
 			}
 		}
 	}
-	wanted := map[string]bool{}
+	wanted, first := map[string]bool{}, render.PrioritizedBandwidths(c)
 	for _, w := range render.ActiveShaping(c) {
 		wanted[w.Interface] = true
 		dev, err := net.InterfaceByName(w.Interface)
 		if err != nil {
 			continue // not connected
 		}
-		cmds := commands(w)
+		cmds := commands(w, first)
 		state := fmt.Sprint(dev.Index, cmds)
 		if s.done[w.Interface] == state {
 			continue
@@ -103,6 +116,7 @@ func (s *Shaper) Follow(ctx context.Context, c model.Config) {
 		if _, err := net.InterfaceByName(h); err != nil {
 			errs = append(errs, run(ctx, "ip link add "+h+" type ifb"), run(ctx, "ip link set "+h+" alias "+w.Interface))
 		}
+		_ = run(ctx, "tc qdisc del dev "+w.Interface+" ingress") // filters of before, if there are any
 		for _, cmd := range cmds {
 			errs = append(errs, run(ctx, cmd))
 		}

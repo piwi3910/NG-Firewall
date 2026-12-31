@@ -103,7 +103,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns filtering pi-hole ads adblock blocklist parental safe search nexora resolver servers names encrypted dot doh" },
   { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "timeKeys"], words: "ntp time server clock gps gnss pps ptp nts chrony stratum" },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
-  { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "deviceLimits"], words: "qos bandwidth limit speed bufferbloat priority" },
+  { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "bandwidths", "deviceLimits"], words: "qos quality of service bandwidth limit speed bufferbloat priority dscp" },
   { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns hostname" },
   { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/map", label: "Network map", icon: MapIcon, page: <NetworkMap />, group: "Diagnosis", words: "topology devices clients graphical traffic follow flow" },
@@ -142,7 +142,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", ruleSets: "/rule-sets", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
 };
 
 /** Pages next to the sections in the menu, and not in one. */

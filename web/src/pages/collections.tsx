@@ -33,7 +33,9 @@ const isIpv6 = (v: string, c: Config) => {
 const plannedOf = (six: boolean) => Object.assign((c: Config) => planned(c).filter((o) => isIpv6(o.value, c) === six), { makes: planned.makes });
 
 export const tagOptions = making((c) => (c.tags ?? []).map((t) => ({ value: t.name })), "tags");
-export const priorities = choices("ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0");
+const markUses: Record<string, string> = { ef: "calls", af41: "video calls", cs1: "downloads in the background", cs0: "no priority" };
+export const priorities = () =>
+  ["ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0"].map((value) => ({ value, label: markUses[value] ? `${value} (${markUses[value]})` : value }));
 /** For entries that look only at traffic with a tag. */
 export const tagsField: Field = { key: "tags", label: "Only with these tags", type: "list", only: true, options: tagOptions, help: "One of them is enough. Tagging rules and policies set tags. Empty means any traffic" };
 /** Shows the tags that an entry asks for, if any. */

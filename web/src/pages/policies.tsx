@@ -6,7 +6,7 @@ import { type Config, client, samePath, take, useDraft, useEdit, useRename, useR
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
-import { ipsField, keywordField, openAt, PolicyDialog, prefer, senderFields, wayOutFields } from "../policy";
+import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, senderFields, wayOutFields } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { making } from "../making";
 import { logPage, word } from "../search";
@@ -115,6 +115,7 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           only company accounts
         </Chip>
       )}
+      {p.bandwidth && <Chip to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>bandwidth {p.bandwidth}</Chip>}
       {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag>{wayWords(p.wayOut)}</Tag>)}
       {p.sender && <Tag>{senderWords(p.sender)}</Tag>}
       {(p.during ?? []).map((t) => (
@@ -132,7 +133,7 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
 const acts = { allow: { tone: "good", label: "allow" }, deny: { tone: "bad", label: "deny" }, reject: { tone: "bad", label: "reject" }, continue: { tone: "plain", label: "log only" }, apply: { tone: "plain", label: "rule set" } } as const;
 const Act = ({ p }: { p: Policy }) => {
   const { tone, label } = acts[p.action];
-  return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut) ? "goes on" : label}</Tag>;
+  return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut || p.bandwidth) ? "goes on" : label}</Tag>;
 };
 
 /** The columns that rows of policies share, after the name. */
@@ -144,6 +145,7 @@ export function PolicyCells({ p, config, servers }: { p: Policy; config: Config;
         <Objects of={p.sources} config={config} policy={i} />
         {!!p.users?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">by <Words of={p.users} /></span>}
         {!!p.tags?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">tag <Words of={p.tags} /></span>}
+        {!!p.dscp?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">priority mark <Words of={p.dscp} /></span>}
       </Cell>
       <Cell>
         {p.sendTo?.hostNames?.length ? <Words of={p.sendTo.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">this firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
@@ -177,6 +179,7 @@ export const standardFields: Field[] = [
   { key: "to", label: "To zone", type: "choice", options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }], "zones") },
   ...senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: "The sender itself, unchanged" } : f)).map((f) => ({ ...f, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
   { ...ipsField, label: "Attacks in this traffic", none: "Do not look for them", show: (i) => i.to !== "firewall" },
+  { key: "bandwidth", label: "Bandwidth", type: "choice", none: "Not limited", options: bandwidths, help: "For policies without a bandwidth of their own", show: (i) => i.to !== "firewall" },
   ...wayOutFields.map((f) => ({ ...f, more: true, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
   { key: "quiet", label: "Do not log what is blocked by default", type: "check", more: true },
   { ...keywordField, help: "For what is blocked by default", more: true },
@@ -255,6 +258,8 @@ export function Policies() {
       if (i >= 0) c.policies[i] = p;
       // One for any zone stands above the groups on this page, so it also has to come first.
       else if (!p.from || (!p.to && !p.sendTo)) c.policies.splice(c.policies.findIndex((x) => x.from && (x.to || x.sendTo)) >>> 0, 0, p);
+      // One that decides nothing would never be asked below one that allows everything.
+      else if (p.action === "continue") c.policies.splice(c.policies.findIndex((x) => x.action !== "continue" && x.from === p.from && x.to === p.to) >>> 0, 0, p);
       else c.policies.push(p);
     });
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: "policies", from: old, to: String(item.name) });
@@ -551,6 +556,7 @@ export function Policies() {
           { head: "Sender", cell: (i) => (i.sender ? senderWords(i.sender as NonNullable<Policy["sender"]>) : <span className="text-soft">unchanged</span>) },
           { head: "Way out", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">routing table</span>) },
           { head: "Intrusions", cell: (i) => (i.ips ? String(i.ips) : <span className="text-soft">not inspected</span>) },
+          { head: "Bandwidth", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">not limited</span>) },
           { head: "Default block", cell: (i) => (i.quiet ? "not logged" : i.logKeyword ? `logged: ${String(i.logKeyword)}` : <span className="text-soft">logged</span>) },
         ]}
         fields={standardFields}

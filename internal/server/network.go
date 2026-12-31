@@ -132,7 +132,8 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	}
 	c := s.engine.View()
 	l, err := diag.Connections(ctx, diag.Filter{Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit, Tag: model.Str(r.Params.Tag),
-		TagOf: func(mark uint32) string { return model.TagOfMark(c, mark) }})
+		TagOf:       func(mark uint32) string { return model.TagOfMark(c, mark) },
+		BandwidthOf: func(mark uint32) string { return model.BandwidthOfMark(c, mark) }})
 	return api.GetConnections200JSONResponse(l), err
 }
 

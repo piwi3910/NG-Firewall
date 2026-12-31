@@ -53,6 +53,7 @@ var operational = []command{
 			return []Option{{"<number>", "1 is the newest"}}
 		}},
 		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
+		leaf("bandwidths", "What went through each bandwidth that policies use, since the last commit"),
 		leaf("traffic", "Traffic of each inside device now"),
 		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
 			leaf("hour", "The last hour"),

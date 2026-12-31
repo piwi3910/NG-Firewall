@@ -535,6 +535,48 @@ func (e BackupPlaceType) Valid() bool {
 	}
 }
 
+// Defines values for BandwidthPriority.
+const (
+	BandwidthPriorityHigh    BandwidthPriority = "high"
+	BandwidthPriorityHighest BandwidthPriority = "highest"
+	BandwidthPriorityLow     BandwidthPriority = "low"
+	BandwidthPriorityNormal  BandwidthPriority = "normal"
+)
+
+// Valid indicates whether the value is a known member of the BandwidthPriority enum.
+func (e BandwidthPriority) Valid() bool {
+	switch e {
+	case BandwidthPriorityHigh:
+		return true
+	case BandwidthPriorityHighest:
+		return true
+	case BandwidthPriorityLow:
+		return true
+	case BandwidthPriorityNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BandwidthShare.
+const (
+	BandwidthShareEach     BandwidthShare = "each"
+	BandwidthShareTogether BandwidthShare = "together"
+)
+
+// Valid indicates whether the value is a known member of the BandwidthShare enum.
+func (e BandwidthShare) Valid() bool {
+	switch e {
+	case BandwidthShareEach:
+		return true
+	case BandwidthShareTogether:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BehaviourChecks.
 const (
 	BehaviourChecksCountry BehaviourChecks = "country"
@@ -5550,6 +5592,46 @@ type BackupsStatus struct {
 	PublicKey string `json:"publicKey"`
 }
 
+// Bandwidth defines model for Bandwidth.
+type Bandwidth struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// DownloadMbit Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited
+	DownloadMbit *int `json:"downloadMbit,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Priority What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets
+	Priority *BandwidthPriority `json:"priority,omitempty"`
+
+	// Share Together: all connections of all policies with this bandwidth share the speed. Each: every address that opens connections has the speed for itself. Empty means together
+	Share *BandwidthShare `json:"share,omitempty"`
+
+	// UploadMbit Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited
+	UploadMbit *int `json:"uploadMbit,omitempty"`
+}
+
+// BandwidthPriority What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets
+type BandwidthPriority string
+
+// BandwidthShare Together: all connections of all policies with this bandwidth share the speed. Each: every address that opens connections has the speed for itself. Empty means together
+type BandwidthShare string
+
+// BandwidthStatus defines model for BandwidthStatus.
+type BandwidthStatus struct {
+	// DownloadBytes To the side that opened the connections
+	DownloadBytes int64 `json:"downloadBytes"`
+
+	// DroppedPackets Dropped to hold the speed. Some are normal
+	DroppedPackets int64  `json:"droppedPackets"`
+	Name           string `json:"name"`
+
+	// UploadBytes From the side that opened the connections
+	UploadBytes int64 `json:"uploadBytes"`
+}
+
 // Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 // password, second factor or key, and never see the password or key of a server
 type Bastion struct {
@@ -6189,6 +6271,9 @@ type Config struct {
 	// Backups Places outside the firewall that get a copy of the configuration after each change
 	Backups *[]BackupPlace `json:"backups,omitempty"`
 
+	// Bandwidths How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these
+	Bandwidths *[]Bandwidth `json:"bandwidths,omitempty"`
+
 	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 	// password, second factor or key, and never see the password or key of a server
 	Bastion *Bastion `json:"bastion,omitempty"`
@@ -6415,6 +6500,9 @@ type ConfigFile struct {
 
 // Connection defines model for Connection.
 type Connection struct {
+	// Bandwidth The bandwidth that a policy gave this connection
+	Bandwidth *string `json:"bandwidth,omitempty"`
+
 	// Destination Address the sender asked for
 	Destination     string `json:"destination"`
 	DestinationPort *int   `json:"destinationPort,omitempty"`
@@ -6889,6 +6977,9 @@ type DestinationNat struct {
 
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// Dscp Set by policies
+	Dscp *[]Dscp `json:"dscp,omitempty"`
 
 	// During Set by policies
 	During *[]string `json:"during,omitempty"`
@@ -9448,6 +9539,9 @@ type Policy struct {
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
 
+	// Bandwidth Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them
+	Bandwidth *string `json:"bandwidth,omitempty"`
+
 	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
 	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
@@ -9462,6 +9556,9 @@ type Policy struct {
 
 	// Disabled Skip this policy
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// Dscp Priority marks (DSCP) that the first packet carries, one of them. Programs and phones set these themselves. Empty means any
+	Dscp *[]Dscp `json:"dscp,omitempty"`
 
 	// During Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always
 	During *[]string `json:"during,omitempty"`
@@ -9541,6 +9638,9 @@ type PolicyRoute struct {
 
 	// Disabled Skip this policy route
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// Dscp Set by policies
+	Dscp *[]Dscp `json:"dscp,omitempty"`
 
 	// During Set by policies
 	During *[]string `json:"during,omitempty"`
@@ -9648,6 +9748,9 @@ type PolicyTestProtocol string
 type PolicyTestResult struct {
 	// Action What happens - allow, deny or reject
 	Action string `json:"action"`
+
+	// Bandwidth The bandwidth that a policy gives it
+	Bandwidth *string `json:"bandwidth,omitempty"`
 
 	// From Zone of the sender
 	From *string `json:"from,omitempty"`
@@ -10943,6 +11046,9 @@ type SourceNat struct {
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// Dscp Set by policies
+	Dscp *[]Dscp `json:"dscp,omitempty"`
+
 	// During Set by policies
 	During *[]string `json:"during,omitempty"`
 
@@ -11119,6 +11225,9 @@ type SshSessionKind string
 
 // Standard defines model for Standard.
 type Standard struct {
+	// Bandwidth Speed limit and priority for policies that allow traffic between these zones and have none themselves
+	Bandwidth *string `json:"bandwidth,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -13847,6 +13956,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/backups (the `GetBackups` operationId).
 	GetBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBandwidthStatus What went through each bandwidth since the last commit
+	//
+	// Corresponds with GET /status/bandwidths (the `GetBandwidthStatus` operationId).
+	GetBandwidthStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	//
 	// Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
@@ -16495,6 +16609,21 @@ func (c *Client) GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (
 // Corresponds with GET /status/backups (the `GetBackups` operationId).
 func (c *Client) GetBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBackupsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBandwidthStatus What went through each bandwidth since the last commit
+//
+// Corresponds with GET /status/bandwidths (the `GetBandwidthStatus` operationId).
+func (c *Client) GetBandwidthStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBandwidthStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -21467,6 +21596,33 @@ func NewGetBackupsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetBandwidthStatusRequest constructs an http.Request for the GetBandwidthStatus method
+func NewGetBandwidthStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/bandwidths"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetBastionStatusRequest constructs an http.Request for the GetBastionStatus method
 func NewGetBastionStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -25725,6 +25881,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/backups (the `GetBackups` operationId).
 	GetBackupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBackupsResponse, error)
+
+	// GetBandwidthStatusWithResponse What went through each bandwidth since the last commit
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/bandwidths (the `GetBandwidthStatus` operationId).
+	GetBandwidthStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBandwidthStatusResponse, error)
 
 	// GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
 	//
@@ -30312,6 +30475,54 @@ func (r GetBackupsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBackupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBandwidthStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]BandwidthStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBandwidthStatusResponse) GetJSON200() *[]BandwidthStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBandwidthStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBandwidthStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBandwidthStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBandwidthStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBandwidthStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36269,6 +36480,19 @@ func (c *ClientWithResponses) GetBackupsWithResponse(ctx context.Context, reqEdi
 	return ParseGetBackupsResponse(rsp)
 }
 
+// GetBandwidthStatusWithResponse What went through each bandwidth since the last commit
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/bandwidths (the `GetBandwidthStatus` operationId).
+func (c *ClientWithResponses) GetBandwidthStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBandwidthStatusResponse, error) {
+	rsp, err := c.GetBandwidthStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBandwidthStatusResponse(rsp)
+}
+
 // GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
 //
 // Returns a wrapper object for the known response body format(s).
@@ -40428,6 +40652,39 @@ func ParseGetBackupsResponse(rsp *http.Response) (*GetBackupsResponse, error) {
 	return response, nil
 }
 
+// ParseGetBandwidthStatusResponse parses an HTTP response from a GetBandwidthStatusWithResponse call
+func ParseGetBandwidthStatusResponse(rsp *http.Response) (*GetBandwidthStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBandwidthStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []BandwidthStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetBastionStatusResponse parses an HTTP response from a GetBastionStatusWithResponse call
 func ParseGetBastionStatusResponse(rsp *http.Response) (*GetBastionStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43714,6 +43971,9 @@ type ServerInterface interface {
 	// GetBackups Copies of the configuration outside the firewall
 	// (GET /status/backups)
 	GetBackups(w http.ResponseWriter, r *http.Request)
+	// GetBandwidthStatus What went through each bandwidth since the last commit
+	// (GET /status/bandwidths)
+	GetBandwidthStatus(w http.ResponseWriter, r *http.Request)
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	// (GET /status/bastion)
 	GetBastionStatus(w http.ResponseWriter, r *http.Request)
@@ -45742,6 +46002,20 @@ func (siw *ServerInterfaceWrapper) GetBackups(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBandwidthStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetBandwidthStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBandwidthStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47781,6 +48055,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/history/{version}/restore", wrapper.RestoreVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/interfaces", wrapper.GetInterfaceStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bandwidths", wrapper.GetBandwidthStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
@@ -50940,6 +51215,44 @@ type GetBackupsdefaultJSONResponse struct {
 }
 
 func (response GetBackupsdefaultJSONResponse) VisitGetBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBandwidthStatusRequestObject struct {
+}
+
+type GetBandwidthStatusResponseObject interface {
+	VisitGetBandwidthStatusResponse(w http.ResponseWriter) error
+}
+
+type GetBandwidthStatus200JSONResponse []BandwidthStatus
+
+func (response GetBandwidthStatus200JSONResponse) VisitGetBandwidthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBandwidthStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBandwidthStatusdefaultJSONResponse) VisitGetBandwidthStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -54762,6 +55075,9 @@ type StrictServerInterface interface {
 	// GetBackups Copies of the configuration outside the firewall
 	// (GET /status/backups)
 	GetBackups(ctx context.Context, request GetBackupsRequestObject) (GetBackupsResponseObject, error)
+	// GetBandwidthStatus What went through each bandwidth since the last commit
+	// (GET /status/bandwidths)
+	GetBandwidthStatus(ctx context.Context, request GetBandwidthStatusRequestObject) (GetBandwidthStatusResponseObject, error)
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	// (GET /status/bastion)
 	GetBastionStatus(ctx context.Context, request GetBastionStatusRequestObject) (GetBastionStatusResponseObject, error)
@@ -57240,6 +57556,30 @@ func (sh *strictHandler) GetBackups(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetBackupsResponseObject); ok {
 		if err := validResponse.VisitGetBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBandwidthStatus operation middleware
+func (sh *strictHandler) GetBandwidthStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetBandwidthStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBandwidthStatus(ctx, request.(GetBandwidthStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBandwidthStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBandwidthStatusResponseObject); ok {
+		if err := validResponse.VisitGetBandwidthStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

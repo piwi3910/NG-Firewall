@@ -599,6 +599,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/InterfaceStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/bandwidths:
+    get:
+      operationId: getBandwidthStatus
+      tags: [status]
+      summary: What went through each bandwidth since the last commit
+      responses:
+        '200':
+          description: The bandwidths that policies use
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BandwidthStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/policies:
     get:
       operationId: getPolicyStatus
@@ -3490,6 +3504,7 @@ components:
         translatedDestination: { type: string, description: Set when port forwarding replaced the destination }
         sentBytes: { type: integer, format: int64 }
         receivedBytes: { type: integer, format: int64 }
+        bandwidth: { type: string, description: The bandwidth that a policy gave this connection }
         tag: { type: string, description: Tag of the connection }
         fastPath: { type: boolean, description: Handled by the kernel flow table }
         expiresSeconds: { type: integer }
@@ -3555,6 +3570,7 @@ components:
         policy: { type: string, description: The policy that decides. Empty when none matches }
         from: { type: string, description: Zone of the sender }
         to: { type: string, description: Zone of the destination }
+        bandwidth: { type: string, description: The bandwidth that a policy gives it }
         tag: { type: string, description: Tag that the connection ends up with }
         steps:
           type: array
@@ -4855,6 +4871,12 @@ components:
           x-ref: [interfaces]
           description: Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
           items: { $ref: '#/components/schemas/Shaping' }
+        bandwidths:
+          type: array
+          x-cli-name: bandwidth
+          x-cli-key: name
+          description: How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these
+          items: { $ref: '#/components/schemas/Bandwidth' }
         deviceLimits:
           type: array
           x-cli-name: device-limit
@@ -6210,6 +6232,10 @@ components:
           x-ref: [tags]
           description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
+        dscp:
+          type: array
+          description: 'Priority marks (DSCP) that the first packet carries, one of them. Programs and phones set these themselves. Empty means any'
+          items: { $ref: '#/components/schemas/Dscp' }
         during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always', items: { type: string } }
         setTag: { type: string, x-cli-name: set-tag, x-ref: [tags], description: 'Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that' }
         action:
@@ -6237,6 +6263,7 @@ components:
         log: { type: boolean, description: Write a log entry for each new connection }
         logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
         ips: { $ref: '#/components/schemas/IpsMode' }
+        bandwidth: { type: string, x-ref: [bandwidths], description: 'Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them' }
         tls: { $ref: '#/components/schemas/PolicyTls' }
         ai:
           type: string
@@ -6363,6 +6390,7 @@ components:
         sender: { $ref: '#/components/schemas/PolicySender' }
         wayOut: { $ref: '#/components/schemas/PolicyWayOut' }
         ips: { $ref: '#/components/schemas/IpsMode' }
+        bandwidth: { type: string, x-ref: [bandwidths], description: Speed limit and priority for policies that allow traffic between these zones and have none themselves }
         quiet: { type: boolean, description: Do not log what is blocked between these zones because no policy allows it }
         logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
     ServerPool:
@@ -6411,6 +6439,7 @@ components:
         to: { type: string, x-ref: [zones], default: '', description: Zone where the traffic leaves }
         during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
+        dscp: { type: array, description: Set by policies, items: { $ref: '#/components/schemas/Dscp' } }
         sources:
           type: array
           x-cli-name: source
@@ -6450,6 +6479,7 @@ components:
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
         during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
+        dscp: { type: array, description: Set by policies, items: { $ref: '#/components/schemas/Dscp' } }
         sources:
           type: array
           x-cli-name: source
@@ -6489,6 +6519,7 @@ components:
         to: { type: string, x-ref: [zones], description: 'Set by policies: zone where the routing table sends it' }
         during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
+        dscp: { type: array, description: Set by policies, items: { $ref: '#/components/schemas/Dscp' } }
         sources:
           type: array
           x-cli-name: source
@@ -7360,6 +7391,30 @@ components:
         uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
         overhead: { type: integer, minimum: -64, maximum: 256, description: Bytes the line adds to each packet. The default of 44 is safe for all common lines }
         disabled: { type: boolean, description: Turn off without deleting }
+    Bandwidth:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        downloadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: download-mbit, description: 'Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited' }
+        uploadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: upload-mbit, description: 'Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited' }
+        share:
+          type: string
+          enum: [together, each]
+          description: 'Together: all connections of all policies with this bandwidth share the speed. Each: every address that opens connections has the speed for itself. Empty means together'
+        priority:
+          type: string
+          enum: [low, normal, high, highest]
+          description: 'What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets'
+    BandwidthStatus:
+      type: object
+      required: [name, uploadBytes, downloadBytes, droppedPackets]
+      properties:
+        name: { type: string }
+        uploadBytes: { type: integer, format: int64, description: From the side that opened the connections }
+        downloadBytes: { type: integer, format: int64, description: To the side that opened the connections }
+        droppedPackets: { type: integer, format: int64, description: Dropped to hold the speed. Some are normal }
     DeviceLimit:
       type: object
       required: [name]

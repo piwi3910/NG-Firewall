@@ -626,6 +626,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showAssistant(ctx, arg(ws, 1))
 	case "connections":
 		return c.showConnections(ctx, ws[1:])
+	case "bandwidths":
+		return c.showBandwidths(ctx)
 	case "traffic":
 		return c.showTraffic(ctx)
 	case "usage":

@@ -168,7 +168,7 @@ func (n *nft) refusedBefore(l model.Listener, start string) []string {
 		if model.Bool(p.Log) {
 			verdict += logTo(true, p.Name, api.EventAction(p.Action)) + " "
 		}
-		for _, m := range each(fromUsers(p.Name, p.Users, true), n.match(p.Sources, p.Destinations, p.Services, "")) {
+		for _, m := range marked(p.Dscp, each(fromUsers(p.Name, p.Users, true), n.match(p.Sources, p.Destinations, p.Services, ""))) {
 			if l.Address.IsValid() && otherFamily(m, l.Address.Is4()) || otherFamily(m, true) && otherFamily(m, false) || !tcpOnly(m) {
 				continue
 			}

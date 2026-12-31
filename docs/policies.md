@@ -207,6 +207,7 @@ What else a policy can do:
 | `user` | Only for some users | [Users and sign-in](users.md) |
 | `app` | Only for some apps, on any port | [Apps](apps.md) |
 | `tag`, `set-tag` | Reads or sets a mark | [Traffic and route tags](tags.md) |
+| `dscp`, `bandwidth` | Reads the priority mark of packets, limits the speed or gives priority | [Bandwidth and priority](bandwidth.md) |
 
 To see what would happen to a connection, ask. Nothing is sent:
 
@@ -230,7 +231,7 @@ entries:
 
 === "Web interface"
 
-    **Firewall › Policies**: **Add policy** with **Log only**, and a word of your own as **Keyword in the log**.
+    **Firewall › Policies**: **Add policy** with **Log or adjust only**, and a word of your own as **Keyword in the log**.
     Then a click on the word in the list opens the log with these entries.
 
     ![A policy that only logs](images/gui/policies/policies+find-printer.png)

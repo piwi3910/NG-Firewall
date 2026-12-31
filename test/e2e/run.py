@@ -2829,6 +2829,113 @@ def t_limits():
     assert speed_mbit("lan") > 50, "still slow"
 
 
+def streams(*what, seconds=5):
+    """Runs iperf3 on several ports at the same time. Each is a port with more options. Returns Mbit/s."""
+    got = {}
+    def run(port, more):
+        r = json.loads(sh(f"iperf3 -c 203.0.113.1 -p {port} -t {seconds} -O 1 -J {more}", "lan", timeout=60).stdout)
+        got[port] = r["end"]["sum_received"]["bits_per_second"] / 1e6
+    ts = []
+    for port, more in what:
+        spawn(["iperf3", "-s", "-1", "-p", str(port)], "wan", f"iperf-{port}")
+        wait(lambda: f":{port}" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+        ts.append(threading.Thread(target=run, args=(port, more)))
+    for t in ts: t.start()
+    for t in ts: t.join()
+    assert len(got) == len(what), got
+    return [got[port] for port, _ in what]
+
+
+def t_bandwidth():
+    "policies give traffic a speed limit by its priority mark, per device and by app, also to open connections"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    sh("ip addr add 192.168.1.11/24 dev trunk", "lan")
+    base = {"from": "inside", "to": "outside", "action": "continue"}
+    def use(bandwidth, *policies, **more):
+        def f(c):
+            c["bandwidths"] = [{"name": "spare", "uploadMbit": 1}, {"name": "news"} | bandwidth]
+            c["policies"] = [base | {"bandwidth": "news"} | p for p in policies] + keep["policies"]
+            c.update(more)
+        commit(f)
+    try:
+        # What a download program marks with cs1 is limited, the rest is not.
+        use({"downloadMbit": 30, "uploadMbit": 10}, {"name": "marked", "dscp": ["cs1"]})
+        up, down, free = speed_mbit("lan", "-S 0x20"), speed_mbit("lan", "-R -S 0x20"), speed_mbit("lan", "-R")
+        assert 7 < up < 11 and 21 < down < 32 and free > 50, f"up {up:.1f}, down {down:.1f}, without the mark {free:.1f} Mbit/s"
+        s = next(b for b in api("GET", "/status/bandwidths") if b["name"] == "news")
+        assert s["downloadBytes"] > 5e6 and s["uploadBytes"] > 2e6 and s["droppedPackets"] > 0, s
+        t = lambda **q: api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80} | q).get("bandwidth")
+        assert t(dscp="cs1") == "news" and t() is None
+
+        # Two connections share the speed, or two devices have it each.
+        two = ((5202, "-R -B 192.168.1.10"), (5203, "-R -B 192.168.1.11"))
+        use({"downloadMbit": 30}, {"name": "all"})
+        got = streams(*two)
+        assert 20 < sum(got) < 34, f"together {got}"
+        use({"downloadMbit": 30, "share": "each"}, {"name": "all"})
+        got = streams(*two)
+        assert all(20 < x < 33 for x in got), f"each {got}"
+
+        # A limit that comes, and one that goes, reach a connection that is open.
+        use({"downloadMbit": 30}, {"name": "all", "disabled": True})
+        spawn(["iperf3", "-s", "-1", "-p", "5204"], "wan", "iperf-5204")
+        wait(lambda: ":5204" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-p", "5204", "-R", "-t", "120"], stdout=subprocess.DEVNULL)
+        procs.append(p)
+        def rate():
+            """What arrives now, in Mbit/s."""
+            seen = lambda: (time.time(), json.loads(sh("ip -s -j link show trunk", "lan").stdout)[0]["stats64"]["rx"]["bytes"])
+            (t, n), _, (u, m) = seen(), time.sleep(2), seen()
+            return (m - n) * 8e-6 / (u - t)
+        wait(lambda: rate() > 50, "a fast connection", 20)
+        use({"downloadMbit": 30}, {"name": "all"})
+        wait(lambda: 15 < rate() < 34, "the limit on the open connection", 30)
+        assert [c.get("bandwidth") for c in api("GET", "/status/connections?port=5204")["connections"] if c["receivedBytes"] > 1e6] == ["news"]
+        use({"downloadMbit": 30}, {"name": "all", "disabled": True})
+        wait(lambda: rate() > 50, "the end of the limit", 30)
+        assert p.poll() is None, "the connection ended"
+        p.kill(); p.wait()
+
+        # An app, by a policy that leaves the decision to others.
+        spawn([sys.executable, "-uc", "import socketserver\nclass T(socketserver.BaseRequestHandler):\n def handle(self):\n  while self.request.recv(65536): self.request.sendall(b'ok')\nsocketserver.ThreadingTCPServer.allow_reuse_address = True\nsocketserver.ThreadingTCPServer(('0.0.0.0', 7072), T).serve_forever()"], "wan", "echo2")
+        use({"downloadMbit": 30}, {"name": "rest", "bandwidth": "spare", "sources": ["nobody"]}, {"name": "video", "apps": ["netflix"]}, addresses=keep["addresses"] + [{"name": "nobody", "type": "static", "values": ["192.0.2.99"]}])
+        a = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 2, "the classifier")
+        for name, want in (("www.netflix.com", "news"), ("www.example.org", None)):
+            code = f"import socket,time\ns=socket.create_connection(('203.0.113.1',7072),3); s.settimeout(3); s.sendall({client_hello(name)!r}); print(s.recv(9).decode(), flush=True); time.sleep(30)"
+            p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc", code], stdout=subprocess.PIPE, text=True)
+            procs.append(p)
+            assert p.stdout.readline().strip() == "ok", name
+            got = [c.get("bandwidth") for c in api("GET", "/status/connections?port=7072")["connections"] if c.get("state") in (None, "ESTABLISHED")]
+            assert got == [want], f"{name}: {got}"
+            p.kill(); p.wait()
+            sh("conntrack -D -p tcp --dport 7072", "fw", check=False)
+        a.terminate(); a.wait()
+    finally:
+        commit(lambda c: c.update(bandwidths=[], policies=keep["policies"], addresses=keep["addresses"]))
+        sh("ip addr del 192.168.1.11/24 dev trunk", "lan")
+    if fast:
+        offloaded("lan", "203.0.113.1")
+
+
+def t_bandwidth_priority():
+    "on a full line, traffic with a high priority goes before the rest, in both directions"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    def f(c):
+        c["shaping"] = [{"interface": "wan0", "downloadMbit": 20, "uploadMbit": 20}]
+        c["bandwidths"] = [{"name": "bulk", "priority": "low"}, {"name": "calls", "priority": "highest"}]
+        c["services"] = keep["services"] + [{"name": "port-low", "protocol": "tcp", "ports": ["5205"]}]
+        c["policies"] = [{"name": "low", "from": "inside", "to": "outside", "action": "continue", "services": ["port-low"], "bandwidth": "bulk"}] + keep["policies"]
+    commit(f)
+    try:
+        wait(lambda: "cake" in sh("tc qdisc show dev wan0", "fw").stdout, "the shaper")
+        for more in ("", "-R"):
+            low, rest = streams((5205, more), (5206, more))
+            assert rest > 3 * low and 14 < low + rest < 21, f"{more or 'up'}: low {low:.1f}, the rest {rest:.1f} Mbit/s"
+    finally:
+        commit(lambda c: c.update(shaping=[], bandwidths=[], services=keep["services"], policies=keep["policies"]))
+
+
 def nut(ns, state):
     """Runs the UPS server from the generated files, with a UPS that is a file."""
     d = f"{tmp}/nut"
@@ -4888,7 +4995,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
+        "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.
