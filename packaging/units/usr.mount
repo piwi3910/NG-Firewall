@@ -1,0 +1,13 @@
+[Unit]
+Description=Programs, which only an update changes
+# An update works on the other system, where this is not in force.
+After=systemd-remount-fs.service
+
+[Mount]
+What=/usr
+Where=/usr
+Type=none
+Options=bind,ro
+
+[Install]
+WantedBy=local-fs.target

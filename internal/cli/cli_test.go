@@ -182,6 +182,24 @@ func TestCompletion(t *testing.T) {
 	}
 }
 
+func TestNoFilesOnTheFirewall(t *testing.T) {
+	c := &CLI{OnFirewall: true, Out: io.Discard}
+	for _, line := range []string{"update install /etc/passwd", "save-recording x /tmp/x", "capture lan file /tmp/x"} {
+		if _, err := c.Run(t.Context(), line); err == nil || !strings.Contains(err.Error(), "files are not available") {
+			t.Errorf("%s: %v", line, err)
+		}
+	}
+	c.configuring = true
+	if _, err := c.Run(t.Context(), "load /etc/passwd"); err == nil || !strings.Contains(err.Error(), "files are not available") {
+		t.Errorf("load: %v", err)
+	}
+	for _, line := range []string{"bash", "!sh", "/bin/sh", "/usr/lib/openssh/sftp-server"} {
+		if _, err := c.Run(t.Context(), line); err == nil {
+			t.Errorf("%s did something", line)
+		}
+	}
+}
+
 func TestCommitGoesBack(t *testing.T) {
 	for line, want := range map[string]int{
 		"commit":                             5,

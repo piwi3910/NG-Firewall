@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,8 +19,8 @@ import (
 )
 
 // GRUB decides which system starts, and notes that it tried a new one before
-// it hands over. It can write to a file on ext4, but not on Btrfs, so its files
-// are on the partition of the configuration. Variables in its environment:
+// it hands over. Its files are on the partition of the configuration, which both
+// systems use. Variables in its environment:
 //
 //	good   the system to start
 //	trial  the system to start once instead
@@ -112,17 +113,19 @@ func settle(path string) error {
 }
 
 const menuHead = `# Written by ngfw-update. Each system has its kernel in /boot/ngfw.cfg.
+# Nobody may change an entry or use the command line here. To rescue a system,
+# start the installation medium.
+set superusers=""
+export superusers
 insmod part_gpt
 insmod part_msdos
 insmod ext2
-insmod btrfs
 insmod loadenv
 insmod search_fs_uuid
 insmod linux
 insmod gzio
 if [ "$grub_platform" = efi ]; then insmod all_video; fi
 %s
-search --no-floppy --fs-uuid --set=disk %s
 good=%s
 load_env good trial tried
 timeout=3
@@ -138,19 +141,19 @@ if [ -n "$trial" -a "$tried" != 1 ]; then
 	fi
 fi
 function start_system {
-	system="$1"
 	extra=
-	if [ "$system" = "$on_trial" ]; then
+	if [ "$1" = "$on_trial" ]; then
 		extra="ngfw.trial=%d panic=30 oops=panic softlockup_panic=1"
 	fi
-	source ($disk)/$system/boot/ngfw.cfg
+	search --no-floppy --fs-uuid --set=disk "$2"
+	source ($disk)/boot/ngfw.cfg
 }
 `
 
 // menu returns the boot menu. The first entry is the running system.
-func menu(diskID, running, serial string, systems []System) string {
+func menu(l layout, running, serial string, systems []System) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, menuHead, serial, diskID, running, secondsForTrial())
+	fmt.Fprintf(&b, menuHead, serial, running, secondsForTrial())
 	sorted := slices.Clone(systems)
 	slices.SortStableFunc(sorted, func(a, b System) int {
 		if a.Name == running {
@@ -165,7 +168,7 @@ func menu(diskID, running, serial string, systems []System) string {
 		if s.Failed {
 			note = " (did not work)"
 		}
-		fmt.Fprintf(&b, "menuentry 'NG Firewall %s%s' --id '%s' {\n\tstart_system '%s'\n}\n", s.Version, note, s.Name, s.Name)
+		fmt.Fprintf(&b, "menuentry 'NG Firewall %s%s' --unrestricted --id '%s' {\n\tstart_system '%s' '%s'\n}\n", s.Version, note, s.Name, s.Name, l.Systems[s.Name].FS)
 	}
 	return b.String()
 }
@@ -184,7 +187,7 @@ func serialMenu(cmdline string) string {
 
 func writeMenu(r root, systems []System) error {
 	cmdline, _ := os.ReadFile(cmdlineFile)
-	if err := store.Write(filepath.Join(grubDir, "grub.cfg"), []byte(menu(r.id, r.system, serialMenu(string(cmdline)), systems)), 0o600); err != nil {
+	if err := store.Write(filepath.Join(grubDir, "grub.cfg"), []byte(menu(r.layout, r.system, serialMenu(string(cmdline)), systems)), 0o600); err != nil {
 		return err
 	}
 	return settle(grubDir)
@@ -217,17 +220,27 @@ func Entry() error {
 	if err := store.Write("/boot/ngfw.cfg", []byte(entry(id, kernel, string(cmdline), dtb == nil)), 0o644); err != nil {
 		return err
 	}
-	unix.Sync()
-	return nil
+	// Also for the files of a new kernel, which the boot loader has to find.
+	return settle("/boot")
+}
+
+// hardening is for every start. Nothing may change the running kernel: only
+// modules signed by Debian load, not even root can write to its memory.
+func hardening() string {
+	s := "lockdown=integrity debugfs=off"
+	if runtime.GOARCH == "amd64" {
+		s += " vsyscall=none"
+	}
+	return s
 }
 
 func entry(id, kernel, cmdline string, deviceTree bool) string {
 	var b strings.Builder
 	b.WriteString("# Written by ngfw-update, for the boot loader. Kernel arguments: " + cmdlineFile + "\n")
-	fmt.Fprintf(&b, "linux ($disk)/$system/boot/vmlinuz-%s root=UUID=%s rootflags=subvol=$system ro %s $extra\n", kernel, id, strings.Join(strings.Fields(cmdline), " "))
-	fmt.Fprintf(&b, "initrd ($disk)/$system/boot/initrd.img-%s\n", kernel)
+	fmt.Fprintf(&b, "linux ($disk)/boot/vmlinuz-%s root=UUID=%s ro %s %s $extra\n", kernel, id, hardening(), strings.Join(strings.Fields(cmdline), " "))
+	fmt.Fprintf(&b, "initrd ($disk)/boot/initrd.img-%s\n", kernel)
 	if deviceTree {
-		b.WriteString("devicetree ($disk)/$system/boot/ngfw.dtb\n")
+		b.WriteString("devicetree ($disk)/boot/ngfw.dtb\n")
 	}
 	return b.String()
 }
@@ -270,21 +283,21 @@ func rootID(fstab string) string {
 	return ""
 }
 
-var subvolRE = regexp.MustCompile(`subvol=[^,\s]+`)
-
-// moveRoot makes fstab mount another system as the root.
-func moveRoot(fstab, system string) string {
+// moveRoot makes fstab of a copied system mount what belongs to that system.
+func moveRoot(fstab, from, to string, l layout) string {
 	var b strings.Builder
-	for l := range strings.Lines(fstab) {
-		if f := strings.Fields(l); len(f) > 3 && f[1] == "/" && !strings.HasPrefix(f[0], "#") {
-			if subvolRE.MatchString(l) {
-				l = subvolRE.ReplaceAllString(l, "subvol="+system)
-			} else {
-				f[3] += ",subvol=" + system
-				l = strings.Join(f, " ") + "\n"
+	for line := range strings.Lines(fstab) {
+		if f := strings.Fields(line); len(f) > 3 && !strings.HasPrefix(f[0], "#") {
+			if f[1] == "/" {
+				line = strings.Replace(line, l.Systems[from].FS, l.Systems[to].FS, 1)
+			}
+			for _, v := range own {
+				if f[1] == v.dir {
+					line = strings.Replace(line, "subvol="+v.subvolume+from, "subvol="+v.subvolume+to, 1)
+				}
 			}
 		}
-		b.WriteString(l)
+		b.WriteString(line)
 	}
 	return b.String()
 }

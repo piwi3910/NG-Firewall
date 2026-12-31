@@ -294,6 +294,9 @@ func (c *CLI) capture(ctx context.Context, ws []string) error {
 	}
 	name := m["file"]
 	if name != "" {
+		if err := c.files(); err != nil {
+			return err
+		}
 		p.Format = model.Ptr(api.CapturePacketsParamsFormat("pcap"))
 	}
 	if p.Seconds == nil {

@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -85,7 +86,27 @@ func Start(name string) (err error) {
 	if err := errors.Join(writeMenu(r, s.Systems), grubEnv{envGood: r.system, envTrial: name}.save()); err != nil {
 		return err
 	}
-	_, err = run("systemctl", "reboot")
+	return restart()
+}
+
+// restart restarts the machine. The shutdown can end systemctl, which runs in
+// the same unit as this program, before it has said that all went well. That is
+// no fault: whoever takes the trial back then restarts into the old system.
+func restart() error {
+	_, err := run("systemctl", "reboot")
+	if err == nil {
+		return nil
+	}
+	var x *exec.ExitError
+	if errors.As(err, &x) {
+		if w, ok := x.Sys().(syscall.WaitStatus); ok && w.Signaled() {
+			return nil
+		}
+	}
+	// It ends with an error for every answer but "running".
+	if out, _ := exec.Command("systemctl", "is-system-running").Output(); strings.TrimSpace(string(out)) == "stopping" {
+		return nil
+	}
 	return err
 }
 
@@ -410,8 +431,7 @@ func giveUp(problem string) error {
 		_ = s.save()
 	}
 	unix.Sync()
-	_, err := run("systemctl", "reboot")
-	return errors.Join(errors.New(problem), err)
+	return errors.Join(errors.New(problem), restart())
 }
 
 // disarm stops the watchdog that the initramfs started for the trial.

@@ -34,7 +34,7 @@ const (
 	UpdateFile = "update.file"
 )
 
-// System is a complete installation, in a Btrfs subvolume with its name.
+// System is a complete installation, on the partition with its name.
 type System struct {
 	Name      string    `json:"name"`
 	Version   string    `json:"version"`

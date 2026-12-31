@@ -29,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
+	"github.com/piwi3910/NG-Firewall/internal/console"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
@@ -145,7 +146,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast)
+	shell := console.New(sys.Root, o.run, sys.Services)
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast, shell)
 	if err != nil {
 		return err
 	}
@@ -258,6 +260,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	events.Subscribe(decisions.System)
+	if err := shell.Serve(ctx, s.Auth(), s.Handler(false)); err != nil {
+		slog.Error("users cannot sign in on the console and with SSH", "error", err)
+	}
 	go decisions.Policies(ctx, render.LogGroup)
 	for _, mode := range model.AllIpsModes {
 		if err := decisions.Alerts(ctx, filepath.Join(sys.Root+render.IpsRunDir, string(mode)+".events")); err != nil {
@@ -293,9 +298,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
 	go updates.Run(ctx)
-	issue := func() { console(ctx, e, s.SetupCode()) }
+	issue := func() { loginScreen(ctx, e, s.SetupCode()) }
 	if sys.Services {
-		s.OnSetup = issue
+		s.OnSetup = func() {
+			shell.Running(e.View()) // the first administrator is a new user
+			issue()
+		}
 		issue()
 		go watchPorts(ctx, e, issue)
 	} else if c := s.SetupCode(); c != "" {
@@ -352,8 +360,8 @@ func watchPorts(ctx context.Context, e *engine.Engine, issue func()) {
 	}
 }
 
-// console shows on the login screen how to reach the web interface.
-func console(ctx context.Context, e *engine.Engine, code string) {
+// loginScreen shows on the login screen how to reach the web interface.
+func loginScreen(ctx context.Context, e *engine.Engine, code string) {
 	c, _ := e.Running()
 	var b strings.Builder
 	b.WriteString("\nNG Firewall\n\nWeb interface:\n")
@@ -363,7 +371,11 @@ func console(ctx context.Context, e *engine.Engine, code string) {
 	if code != "" {
 		fmt.Fprintf(&b, "\nSetup code for the first sign-in: %s\n", code)
 	}
-	b.WriteString("\nSign in here as root and type ngfw for the command line.\n\n")
+	if code != "" {
+		b.WriteString("\nSign in here as root and type ngfw for the command line.\n\n")
+	} else {
+		b.WriteString("\nSign in here as a user of the firewall, such as admin, for the command line.\n\n")
+	}
 	const dir = "/run/issue.d"
 	if err := errors.Join(os.MkdirAll(dir, 0o755), store.Write(dir+"/ngfw.issue", []byte(b.String()), 0o600)); err != nil {
 		slog.Warn("cannot update the login screen", "error", err)

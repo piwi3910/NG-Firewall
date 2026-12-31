@@ -110,6 +110,9 @@ func (c *CLI) installUpdate(ctx context.Context, ws []string) error {
 			return errors.New("there is no newer version. Look for one with update check, or name a file")
 		}
 	case 1:
+		if err := c.files(); err != nil {
+			return err
+		}
 		f, err := os.Open(ws[0])
 		if err != nil {
 			return err
