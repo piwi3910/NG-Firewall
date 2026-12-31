@@ -103,6 +103,9 @@ var operational = []command{
 	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
 	}},
+	{word: "backup", help: "Save the running configuration as a file", args: func(_ *CLI, ws []string) []Option {
+		return [][]Option{{{"<file>", "New file"}}, nil}[min(len(ws), 1)]
+	}},
 	{word: "test", help: "Try something out", next: []command{
 		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
 		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
@@ -169,6 +172,8 @@ var operational = []command{
 		{word: "remove", help: "Take a member out of the cluster", args: (*CLI).memberNames},
 		leaf("leave", "On the last member or a removed one: end the cluster"),
 	}},
+	{word: "restart", help: "Restart the firewall. Traffic stops for some minutes", next: []command{leaf("now", "Do it")}},
+	{word: "shut-down", help: "Turn the firewall off", next: []command{leaf("now", "Do it")}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
 }

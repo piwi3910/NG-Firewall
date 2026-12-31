@@ -67,6 +67,7 @@ type Rendered struct {
 	Units    []Unit
 	VPN      VPN
 	Hostname string
+	Timezone string // never empty
 	// Steering is part of the rules. The caller fills it in.
 	Steering *Steering
 	// Guests are the guest devices that signed in, which the caller fills in too.
@@ -84,6 +85,7 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 		Ports:    FastPathPorts(c),
 		Files:    map[string]File{},
 		Hostname: c.System.Hostname,
+		Timezone: model.Location(c).String(),
 
 		PPPoEPorts: map[string]bool{},
 	}

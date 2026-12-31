@@ -4,6 +4,7 @@ import { CollectionPage } from "../collection";
 import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
 import { fixedObjects } from "../objects";
+import { live as onFirewall } from "../scope";
 
 const tones = { off: "plain", starting: "warn", running: "good", fault: "bad" } as const;
 
@@ -21,7 +22,7 @@ const memory = (n?: number) => (n === undefined ? "—" : bytes(n));
 const cpu = (n?: number) => (n === undefined ? "—" : `${n.toFixed(1)} %`);
 
 export function Modules() {
-  const live = useQuery({ queryKey: ["modules"], queryFn: () => take(client.GET("/status/modules")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["modules"], queryFn: () => take(client.GET("/status/modules")), refetchInterval: 5000, enabled: onFirewall });
   return (
     <>
       <PageHead title="Modules" about="Optional features. A module starts when the configuration needs it, and uses no memory or processor time while it is off." />
@@ -49,7 +50,7 @@ export function Modules() {
 }
 
 export function Containers() {
-  const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000 });
+  const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000, enabled: onFirewall });
   const find = (name: unknown) => live.data?.find((x) => x.name === name);
   return (
     <CollectionPage
@@ -62,7 +63,7 @@ export function Containers() {
       columns={[
         nameColumn,
         {
-          head: "State",
+          head: "State", live: true,
           cell: (i) => {
             const s = find(i.name);
             return s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>;
@@ -71,8 +72,8 @@ export function Containers() {
         { head: "Image", cell: (i) => <span className="inline-block min-w-44 font-mono text-xs break-all">{String(i.image).split("@")[0]}</span> },
         { head: "Address", cell: (i) => (i.address ? <Tag mono>{String(i.address)}</Tag> : null) },
         { head: "On", cell: text("interface") },
-        { head: "Memory", cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
-        { head: "Processor", cell: (i) => <span className="tabular-nums">{cpu(find(i.name)?.cpuPercent)}</span> },
+        { head: "Memory", live: true, cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
+        { head: "Processor", live: true, cell: (i) => <span className="tabular-nums">{cpu(find(i.name)?.cpuPercent)}</span> },
       ]}
       fields={[
         { ...nameField, help: "Small letters, digits and dashes" },

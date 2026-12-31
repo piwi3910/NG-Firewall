@@ -333,6 +333,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The running configuration as a text file
+         * @description The secrets in the file are encrypted. Without a password only this firewall can read
+         *     them. With one, any firewall can, given the same password.
+         */
+        post: operations["backupConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the draft with a configuration file
+         * @description The running configuration does not change until the draft is committed.
+         */
+        put: operations["loadFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the firewall or shut it down
+         * @description Traffic stops meanwhile. An update that is being installed has to finish first.
+         */
+        post: operations["controlPower"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config/draft/rename": {
         parameters: {
             query?: never;
@@ -2236,6 +2297,24 @@ export interface components {
             before?: string;
             after?: string;
         };
+        BackupRequest: {
+            /** @description Protects the secrets in the file. Needed to use it on another firewall */
+            password?: string;
+        };
+        ConfigFile: {
+            /** @description Suggested file name */
+            name: string;
+            text: string;
+        };
+        LoadFileRequest: {
+            text: string;
+            /** @description The one the file was made with */
+            password?: string;
+        };
+        PowerRequest: {
+            /** @enum {string} */
+            action: "restart" | "shut-down";
+        };
         LoadRequest: {
             version: number;
         };
@@ -2294,14 +2373,14 @@ export interface components {
             mac: string;
             /** @description Link is connected */
             up: boolean;
-            /** @description Why a connection over the other internet protocol, such as DS-Lite, does not work */
-            problem?: string;
             speedMbps?: number;
             addresses: string[];
             /** Format: int64 */
             rxBytes: number;
             /** Format: int64 */
             txBytes: number;
+            /** @description Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer */
+            problem?: string;
         };
         ObjectStatus: {
             name: string;
@@ -3846,6 +3925,8 @@ export interface components {
         System: {
             /** @description Name of this firewall */
             hostname: string;
+            /** @description Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC */
+            timezone?: string;
             /** @description Certificate of the web interface. Empty uses one the firewall made itself */
             certificate?: string;
             /** @description Find out the app of every allowed connection and show it in the log. Policies that name apps work without this */
@@ -5253,9 +5334,15 @@ export interface components {
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
              *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
              *     threat is a device inside that tries to reach a dangerous address,
-             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
+             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+             *     module is an optional feature that stops working, container is one of your containers that does,
+             *     certificate is one that was received or could not be, signatures is a failed download for
+             *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+             *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+             *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+             *     a server behind the SSH bastion with another key
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -6458,6 +6545,79 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Draft"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    backupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRequest"];
+            };
+        };
+        responses: {
+            /** @description Configuration file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigFile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    loadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoadFileRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    controlPower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PowerRequest"];
+            };
+        };
+        responses: {
+            /** @description It starts within a second */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

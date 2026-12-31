@@ -49,7 +49,8 @@ const (
 	failures = 3  // of the probe, before devices get answers without the filter
 	whole    = 60 // every so many probes ask for a name. That ends up in the log of the filter
 	joinTime = time.Hour
-	service  = "ngfw" // the name of the firewall itself in the filter
+	patience = 5 * time.Minute // with a manager that does not answer
+	service  = "ngfw"          // the name of the firewall itself in the filter
 )
 
 // Manager looks after the filter. It does nothing while the filter is off.
@@ -81,6 +82,7 @@ type Manager struct {
 	settled   bool
 	err       string
 	worked    bool
+	silent    time.Time // since when the manager of the filter does not answer
 }
 
 // applied is what the filter was last told, to notice changes that were made
@@ -122,7 +124,7 @@ func (m *Manager) Running(c model.Config) {
 		f := *model.Clone(c).DnsFilter
 		m.config = &f
 	} else {
-		m.filtering, m.screens, m.worked, m.err = false, false, false, ""
+		m.filtering, m.screens, m.worked, m.err, m.silent = false, false, false, "", time.Time{}
 	}
 	if m.filtering {
 		m.direct(true)
@@ -157,8 +159,18 @@ func (m *Manager) Status() api.DnsFilterStatus {
 	s := api.DnsFilterStatus{Enabled: m.config != nil, Filtering: m.filtering, Screens: m.screens, Settled: &m.settled}
 	if m.err != "" {
 		s.Error = model.Ptr(m.err)
+	} else if m.stuck() {
+		s.Error = model.Ptr(errStuck.Error())
 	}
 	return s
+}
+
+var errStuck = errors.New("the manager of the filter does not answer. The filter goes on with its earlier settings, but changes do not reach it")
+
+// stuck reports whether the filter works without its manager for too long. The
+// caller holds mu.
+func (m *Manager) stuck() bool {
+	return m.filtering && !m.silent.IsZero() && time.Since(m.silent) > patience
 }
 
 // Ready says for the list of modules whether the filter does its work.
@@ -170,6 +182,8 @@ func (m *Manager) Ready(context.Context) (bool, error) {
 		return false, errors.New(m.err)
 	case !m.filtering && m.worked:
 		return false, errors.New("the filter does not answer. Devices get answers without it")
+	case m.stuck():
+		return false, errStuck
 	}
 	return m.filtering, nil
 }
@@ -324,9 +338,7 @@ func (m *Manager) step(ctx context.Context) bool {
 	m.work.Lock()
 	defer m.work.Unlock()
 	now, err := m.read(ctx)
-	m.mu.Lock()
-	m.screens = err == nil
-	m.mu.Unlock()
+	m.heard(err)
 	if err != nil {
 		// The engine works without its manager, which may still be starting.
 		slog.Debug("the manager of the DNS filter does not answer", "error", err)
@@ -342,6 +354,18 @@ func (m *Manager) step(ctx context.Context) bool {
 	}
 	m.fault(err)
 	return err == nil
+}
+
+// heard remembers whether the manager of the filter answered.
+func (m *Manager) heard(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.screens = err == nil
+	if err == nil {
+		m.silent = time.Time{}
+	} else if m.silent.IsZero() {
+		m.silent = time.Now()
+	}
 }
 
 // files makes the directories that the containers use, and gives the filter

@@ -6,6 +6,7 @@ import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects } from "../objects";
+import { live as onFirewall } from "../scope";
 
 export const roles = [
   { value: "admin", label: "Administrator: everything" },
@@ -30,7 +31,7 @@ const nameColumn: Column = {
 const roleColumn: Column = { head: "Role", cell: (i) => (i.role ? <Tag>{String(i.role)}</Tag> : <span className="text-soft">none</span>) };
 const users = (c: Config) => c.users.map((u) => ({ value: u.name }));
 
-const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => take(client.GET("/users")), refetchInterval: 15000 });
+const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => take(client.GET("/users")), refetchInterval: 15000, enabled: onFirewall });
 
 export function Users() {
   const live = useUsers();
@@ -38,7 +39,7 @@ export function Users() {
   const outside = live.data?.filter((u) => u.source) ?? [];
   return (
     <div className="space-y-10">
-      <div>
+      {onFirewall && <div>
         <CollectionPage
           name="users"
           noun="user"
@@ -110,10 +111,10 @@ export function Users() {
             </Panel>
           )}
         </CollectionPage>
-      </div>
+      </div>}
       <CollectionPage
         name="groups"
-        minor
+        minor={onFirewall}
         noun="group"
         title="Groups"
         about="Users with the same role or the same policies."
@@ -148,7 +149,7 @@ export const deviceFields: Field[] = [
 ];
 
 export function Devices() {
-  const seen = useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 10000 });
+  const seen = useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 10000, enabled: onFirewall });
   const edit = useEdit();
   const { operate } = useRights();
   const [adding, setAdding] = useState<Item | null>(null);
@@ -167,7 +168,7 @@ export function Devices() {
         columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
         fields={deviceFields}
       >
-        <Panel title="On your network now" className="mt-6">
+        {onFirewall && <Panel title="On your network now" className="mt-6">
           {seen.error && <Notice tone="bad">{seen.error.message}</Notice>}
           <Table head={["Name", "User", "Interface", "Addresses", "Hardware address", ""]} empty="No device seen yet.">
             {(seen.data ?? []).map((d, i) => (
@@ -191,7 +192,7 @@ export function Devices() {
               </tr>
             ))}
           </Table>
-        </Panel>
+        </Panel>}
       </CollectionPage>
       {adding && draft.data && (
         <Editor title="Add device" fields={deviceFields} initial={adding} config={draft.data.config} keyField="name" taken={have} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />

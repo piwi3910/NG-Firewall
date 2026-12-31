@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, take } from "../api";
 import { Cell, Notice, Panel, Table, Tag } from "../ui";
+import { live as onFirewall } from "../scope";
 
 export const mono = (v: unknown) => (v === undefined || v === "" ? "—" : <span className="font-mono">{String(v)}</span>);
 
 /** The routes the firewall uses now, from all sources. */
 export function LiveRoutes() {
-  const live = useQuery({ queryKey: ["routes"], queryFn: () => take(client.GET("/status/routes")), refetchInterval: 10000 });
+  const live = useQuery({ queryKey: ["routes"], queryFn: () => take(client.GET("/status/routes")), refetchInterval: 10000, enabled: onFirewall });
+  if (!onFirewall) return null;
   const routes = live.data?.routes ?? [];
   return (
     <div className="mt-6">

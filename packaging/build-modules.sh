@@ -118,9 +118,12 @@ filter() { # stage more...
 	docker build --platform "linux/$arch" -f packaging/modules/dnsfilter/Dockerfile --target "$1" "${@:2}" packaging/modules
 }
 nexora=build/nexora-$arch
-if [ ! -x "$nexora/nexora-mgmt" ]; then
+# Another commit in the Dockerfile needs other programs.
+from=$(sha256sum <packaging/modules/dnsfilter/Dockerfile)
+if [ "$(cat "$nexora/built-from" 2>/dev/null)" != "$from" ]; then
 	filter nexora -o "type=local,dest=$nexora"
 	chmod 755 "$nexora"/nexora-*
+	echo "$from" >"$nexora/built-from"
 fi
 filter filter -q --build-context "nexora=$nexora" -t ngfw-dns-filter >/dev/null
 # Running them also shows that no library is missing.

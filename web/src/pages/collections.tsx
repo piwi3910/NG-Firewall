@@ -9,6 +9,7 @@ import { appChoices, useApps } from "./apps";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { fixedObjects } from "../objects";
+import { live as onFirewall } from "../scope";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services" | "subnets") => (c: Config, item: Item) =>
   (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
@@ -81,7 +82,12 @@ export function Interfaces() {
               );
             }
             const s = live.data?.find((x) => x.name === i.name);
-            return s ? <Tag tone={s.up ? "good" : "plain"}>{s.up ? "up" : "down"}</Tag> : <Tag>not present</Tag>;
+            return (
+              <>
+                {s ? <Tag tone={s.up ? "good" : "plain"}>{s.up ? "up" : "down"}</Tag> : <Tag>not present</Tag>}
+                {s?.problem && <p className="mt-1 max-w-sm text-xs text-bad">{s.problem}</p>}
+              </>
+            );
           },
         },
         {
@@ -180,7 +186,8 @@ export function Interfaces() {
             { value: "dhcp", label: "Automatic (DHCP)" },
             { value: "none", label: "None" },
           ],
-          help: "PPPoE, mobile connections, connections over the other protocol and bridge members need None",
+          show: (i) => !dialsUp(i),
+          help: "Members of a bridge or of joined ports need None",
         },
         { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", options: planned, show: (i) => i.mode === "static", help: "Or the name of a subnet or address of the address plan" },
         { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp" || (i.mode === "static" && !i.prefixFrom), help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
@@ -254,7 +261,7 @@ export const Zones = () => (
 
 export function Policies() {
   const apps = useApps();
-  const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000 });
+  const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000, enabled: onFirewall });
   const tone = { allow: "good", deny: "bad", reject: "bad" } as const;
   return (
     <CollectionPage
@@ -292,7 +299,7 @@ export function Policies() {
             </span>
           ),
         },
-        { head: "Matches", cell: (i) => <span className="tabular-nums">{hits.data?.find((h) => h.name === i.name)?.matches.toLocaleString() ?? ""}</span> },
+        { head: "Matches", live: true, cell: (i) => <span className="tabular-nums">{hits.data?.find((h) => h.name === i.name)?.matches.toLocaleString() ?? ""}</span> },
       ]}
       fields={[
         nameField,
@@ -381,7 +388,7 @@ const definedBy: Record<string, string> = { group: "members", zone: "zones", dev
 
 export function Addresses() {
   const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
-  const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000 });
+  const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000, enabled: onFirewall });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   return (
     <CollectionPage
@@ -400,7 +407,7 @@ export function Addresses() {
             i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
         },
         {
-          head: "Now",
+          head: "Now", live: true,
           cell: (i) => {
             const s = live.data?.find((x) => x.name === i.name);
             if (!s) return <span className="text-soft">not committed</span>;
@@ -508,7 +515,7 @@ const nat64: Part = {
 
 function Nat64() {
   const { data } = useDraft();
-  return data ? <Section part={nat64} config={data.config} look="plain" /> : null;
+  return data && onFirewall ? <Section part={nat64} config={data.config} look="plain" /> : null;
 }
 
 export const Nat = () => (
@@ -615,7 +622,7 @@ export const Routes = () => (
 );
 
 export function Dhcp() {
-  const leases = useQuery({ queryKey: ["leases"], queryFn: () => take(client.GET("/status/leases")), refetchInterval: 10000 });
+  const leases = useQuery({ queryKey: ["leases"], queryFn: () => take(client.GET("/status/leases")), refetchInterval: 10000, enabled: onFirewall });
   return (
     <CollectionPage
       name="dhcp"
@@ -673,7 +680,7 @@ export function Dhcp() {
         },
       ]}
     >
-      <Panel title="Leases" className="mt-6">
+      {onFirewall && <Panel title="Leases" className="mt-6">
         <Table head={["Address", "Name", "Hardware address", "Expires"]} empty="No device has an address from this firewall yet.">
           {(leases.data ?? []).map((l) => (
             <tr key={l.address}>
@@ -684,7 +691,7 @@ export function Dhcp() {
             </tr>
           ))}
         </Table>
-      </Panel>
+      </Panel>}
       <CollectionPage
         part
         name="dhcpRelay"

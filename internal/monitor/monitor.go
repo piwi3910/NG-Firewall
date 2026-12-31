@@ -159,7 +159,7 @@ func (m *Manager) Run(ctx context.Context, objs *objects.Manager, routes func())
 		c := m.c
 		m.mu.Unlock()
 		for _, s := range model.List(c.Schedules) {
-			if due(s, next.Local()) && m.Active("") {
+			if due(s, next.In(model.Location(c))) && m.Active("") {
 				m.act(s.Actions, "schedule", s.Name, "Schedule "+s.Name+" ran")
 			}
 		}

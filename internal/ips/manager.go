@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,6 +30,8 @@ const (
 	// tick is how often to look whether an engine still has to load new
 	// signatures, or a source is due.
 	tick = 10 * time.Second
+	// maxCache limits what each engine keeps ready to use on the disk.
+	maxCache = 1 << 30
 )
 
 // download is what is known about the file of a source.
@@ -45,7 +48,9 @@ type download struct {
 type Manager struct {
 	dir, run string
 	client   *http.Client
-	wake     chan struct{}
+	// Cache is where the engine for a mode keeps its prepared signatures.
+	Cache func(mode string) string
+	wake  chan struct{}
 
 	mu       sync.Mutex
 	settings api.Ips
@@ -55,6 +60,7 @@ type Manager struct {
 	stale    map[api.IpsMode]bool // engines that have not loaded the latest file
 	dirty    bool                 // the files have to be built again
 	fault    string
+	again    time.Time // when to try after a fault
 }
 
 // New creates a manager that keeps files in dir and finds the control sockets
@@ -146,7 +152,7 @@ func (m *Manager) step(ctx context.Context) {
 		m.refresh(ctx, src, time.Duration(*s.UpdateHours)*time.Hour)
 	}
 	m.mu.Lock()
-	dirty := m.dirty
+	dirty := m.dirty || m.fault != "" && time.Now().After(m.again)
 	m.dirty = false
 	m.mu.Unlock()
 	if dirty {
@@ -155,12 +161,15 @@ func (m *Manager) step(ctx context.Context) {
 		m.mu.Lock()
 		m.fault = ""
 		if err != nil {
-			m.fault = err.Error()
+			m.fault, m.again = err.Error(), time.Now().Add(retry)
 			slog.Error("signatures cannot be used", "error", err)
 		}
 		m.mu.Unlock()
 	}
 	for _, mode := range modes {
+		if m.Cache != nil {
+			trim(m.Cache(string(mode)), maxCache)
+		}
 		m.mu.Lock()
 		stale := m.stale[mode]
 		m.mu.Unlock()
@@ -178,6 +187,35 @@ func (m *Manager) step(ctx context.Context) {
 	}
 }
 
+// trim removes the oldest files in dir until the rest is at most limit bytes.
+// The engine removes old files itself, but only by their age.
+func trim(dir string, limit int64) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var files []fs.FileInfo
+	var total int64
+	for _, e := range entries {
+		if i, err := e.Info(); err == nil && i.Mode().IsRegular() {
+			files = append(files, i)
+			total += i.Size()
+		}
+	}
+	if total <= limit {
+		return
+	}
+	slices.SortFunc(files, func(a, b fs.FileInfo) int { return a.ModTime().Compare(b.ModTime()) })
+	for _, f := range files {
+		if total <= limit {
+			break
+		}
+		if os.Remove(filepath.Join(dir, f.Name())) == nil {
+			total -= f.Size()
+		}
+	}
+}
+
 // refresh downloads a source when it is due.
 func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Duration) {
 	m.mu.Lock()
@@ -186,7 +224,8 @@ func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Dur
 		d = &download{URL: src.Url}
 		m.sources[src.Name] = d
 	}
-	due := !time.Now().Before(d.next)
+	// The time between downloads can have become shorter.
+	due := !time.Now().Before(d.next) || d.err == "" && d.Updated != nil && time.Since(*d.Updated) >= every
 	m.mu.Unlock()
 	if !due {
 		return
@@ -227,6 +266,9 @@ func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Dur
 		}
 		d.err, d.next = err.Error(), time.Now().Add(retry)
 		return
+	}
+	if d.err != "" {
+		events.Publish("signatures-over", src.Name, "New signatures of "+src.Name+" can be downloaded again")
 	}
 	now := time.Now()
 	d.err, d.Updated, d.next = "", &now, now.Add(every)

@@ -33,6 +33,8 @@ const (
 	repeat = 10 * time.Minute
 	// slow is how long a start may take before it counts as a fault.
 	slow = 5 * time.Minute
+	// steady is how long a container has to run before a fault is over.
+	steady = time.Minute
 	// watched is how long usage is measured after somebody looked at it.
 	watched = time.Minute
 )
@@ -74,13 +76,17 @@ type Manager struct {
 	used    map[string]usage
 	cpuTime float64
 	cpuAt   time.Time
+	waiting map[string]time.Time // since when something is starting
+	told    map[string]bool      // the faults that were told about
+	publish func(kind, subject, text string)
 }
 
 // New creates a manager. When enabled is false, it only remembers what it was
 // told, for tests without systemd.
 func New(enabled bool) *Manager {
 	return &Manager{enabled: enabled, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
-		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{}}
+		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
+		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish}
 }
 
 func readModule(name string) (module, error) {
@@ -381,28 +387,48 @@ func condition(p pod) (state api.ModuleState, message string, restarts int) {
 			return api.ModuleStateFault, c.Message, 0
 		}
 	}
+	for _, c := range p.Status.First {
+		if message = trouble(c); message != "" {
+			return api.ModuleStateFault, message, c.Restarts
+		}
+	}
 	for _, c := range p.Status.Containers {
 		restarts += c.Restarts
-		switch {
-		case c.State.Running != nil:
+		if c.State.Running != nil {
 			state = api.ModuleStateRunning
-		case c.State.Waiting != nil:
-			switch c.State.Waiting.Reason {
-			case "ContainerCreating", "PodInitializing", "":
-			case "CrashLoopBackOff":
-				state, message = api.ModuleStateFault, "It stops right after it starts"
-				if t := c.Last.Terminated; t != nil {
-					message = fmt.Sprintf("It stops right after it starts, with code %d (%s)", t.ExitCode, t.Reason)
-				}
-			default:
-				state, message = api.ModuleStateFault, c.State.Waiting.Message
-				if message == "" {
-					message = c.State.Waiting.Reason
-				}
-			}
+		} else if s := trouble(c); s != "" {
+			state, message = api.ModuleStateFault, s
 		}
 	}
 	return state, message, restarts
+}
+
+// trouble says why a container does not run, or nothing while it just starts.
+func trouble(c containerState) string {
+	if c.State.Waiting == nil {
+		return ""
+	}
+	switch w := c.State.Waiting; {
+	case w.Reason == "ContainerCreating" || w.Reason == "PodInitializing" || w.Reason == "":
+		return ""
+	case w.Reason == "CrashLoopBackOff" && c.Last.Terminated != nil:
+		t := c.Last.Terminated
+		return fmt.Sprintf("It stops right after it starts, with code %d (%s)", t.ExitCode, t.Reason)
+	case w.Reason == "CrashLoopBackOff":
+		return "It stops right after it starts"
+	case w.Message != "":
+		return w.Message
+	default:
+		return w.Reason
+	}
+}
+
+// unsteady reports whether p runs only since a moment, after it stopped by
+// itself. It may stop again.
+func unsteady(p pod) bool {
+	return slices.ContainsFunc(p.Status.Containers, func(c containerState) bool {
+		return c.Restarts > 0 && (c.State.Running == nil || time.Since(c.State.Running.Since) < steady)
+	})
 }
 
 func find(pods []pod, app string) (pod, bool) {
@@ -431,17 +457,32 @@ func givesUp(shown string) bool {
 // judge works out the state of each module and container.
 func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]pod, err error) {
 	m.mu.Lock()
-	late := time.Since(m.since) > slow
+	since, before := m.since, m.containers
 	m.mu.Unlock()
+	// late reports whether something is starting for too long. A new
+	// configuration gives it more time.
+	late := func(name string, starting bool) bool {
+		if !starting {
+			delete(m.waiting, name)
+			return false
+		}
+		from, ok := m.waiting[name]
+		if !ok || from.Before(since) {
+			from = time.Now()
+			m.waiting[name] = from
+		}
+		return time.Since(from) > slow
+	}
 	modules, containers := map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{}
 
 	k := api.ModuleStatus{State: api.ModuleStateRunning}
+	slowly := late("platform", errors.Is(err, errStarting))
 	if err != nil {
 		k.State, k.Message = api.ModuleStateFault, model.Ptr(err.Error())
 		if errors.Is(err, errStarting) {
 			if stops(ctx) {
 				k.Message = model.Ptr("Kubernetes stops right after it starts. See journalctl -u ngfw-platform")
-			} else if !late {
+			} else if !slowly {
 				k.State = api.ModuleStateStarting
 			}
 		}
@@ -487,7 +528,7 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 				s.State, s.Message = api.ModuleStateStarting, model.Ptr(loading)
 			}
 		}
-		if s.State == api.ModuleStateStarting && late {
+		if late(name, s.State == api.ModuleStateStarting) {
 			s.State = api.ModuleStateFault
 			if s.Message == nil {
 				s.Message = model.Ptr("It does not start")
@@ -517,6 +558,14 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 			if message != "" {
 				s.Message = &message
 			}
+			if state == api.ModuleStateStarting && x.WaitFor != nil && slices.ContainsFunc(p.Status.First, func(c containerState) bool { return c.State.Running != nil }) {
+				s.Message = model.Ptr("Waiting for " + *x.WaitFor + " to answer")
+			}
+			// Otherwise a container that stops again and again would be well
+			// for a moment each time.
+			if old := before[x.Name]; old.State == api.ModuleStateFault && state != api.ModuleStateFault && unsteady(p) {
+				s.State, s.Message = old.State, old.Message
+			}
 			if u, ok := m.used[UserNamespace+"/"+p.Metadata.Name]; ok {
 				s.MemoryBytes, s.CpuPercent = &u.memory, &u.cpu
 			}
@@ -534,23 +583,28 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 // report keeps the states and tells about those that went wrong or recovered.
 func (m *Manager) report(modules map[string]api.ModuleStatus, containers map[string]api.ContainerStatus) {
 	m.mu.Lock()
-	oldModules, oldContainers := m.modules, m.containers
 	m.modules, m.containers = modules, containers
 	m.mu.Unlock()
-	tell := func(kind, name string, old, now api.ModuleState, message *string) {
+	still := map[string]bool{}
+	tell := func(kind, name string, now api.ModuleState, message *string) {
+		id := kind + " " + name
+		still[id] = m.told[id]
 		switch {
-		case now == api.ModuleStateFault && old != now:
-			events.Publish(kind+"-fault", name, fmt.Sprintf("%s does not work: %s", name, model.Str(message)))
-		case now == api.ModuleStateRunning && old == api.ModuleStateFault:
-			events.Publish(kind+"-running", name, name+" works again")
+		case now == api.ModuleStateFault && !m.told[id]:
+			still[id] = true
+			m.publish(kind+"-fault", name, fmt.Sprintf("%s does not work: %s", name, model.Str(message)))
+		case now == api.ModuleStateRunning && m.told[id]:
+			still[id] = false
+			m.publish(kind+"-running", name, name+" works again")
 		}
 	}
 	for n, s := range modules {
-		tell("module", n, oldModules[n].State, s.State, s.Message)
+		tell("module", n, s.State, s.Message)
 	}
 	for n, s := range containers {
-		tell("container", n, oldContainers[n].State, s.State, s.Message)
+		tell("container", n, s.State, s.Message)
 	}
+	m.told = still
 }
 
 // look says that somebody wants to know what everything uses.

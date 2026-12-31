@@ -134,6 +134,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
+	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
@@ -215,6 +216,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	if sys.Services {
+		s.Power = server.Systemctl
+	}
 	carriers := carrier.New(func() model.Config { c, _ := e.Running(); return model.Effective(c) }, sys.Services, filepath.Join(o.run, "map-t.conf"))
 	s.CarrierProblems = carriers.Problems
 	var own atomic.Pointer[tls.Certificate]

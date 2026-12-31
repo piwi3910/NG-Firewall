@@ -54,6 +54,9 @@ export function Overview() {
         {status.error && <Notice tone="bad">{status.error.message}</Notice>}
         {s.fault && <Notice tone="bad">The running configuration is not fully in force: {s.fault}</Notice>}
         {s.notice && <Notice tone="warn">{s.notice}</Notice>}
+        {interfaces.filter((i) => i.problem).map((i) => (
+          <Notice key={i.name} tone="warn">{i.name}: {i.problem}</Notice>
+        ))}
         <Panel className="grid divide-line max-lg:divide-y lg:grid-cols-4 lg:divide-x">
           <Meter label="Processor load" value={s.load} of={s.cpuCount} text={`${s.load.toFixed(2)} of ${s.cpuCount}`} />
           <Meter label="Memory" value={s.memoryUsed} of={s.memoryTotal} text={`${bytes(s.memoryUsed)} of ${bytes(s.memoryTotal)}`} />
@@ -76,7 +79,6 @@ export function Overview() {
               <tr key={i.name}>
                 <Cell>
                   <span className="font-mono font-medium">{i.name}</span>
-                  {i.problem && <p className="mt-1 max-w-sm text-xs text-bad">{i.problem}</p>}
                 </Cell>
                 <Cell>{zoneOf(i.name)}</Cell>
                 <Cell>

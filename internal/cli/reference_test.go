@@ -87,7 +87,7 @@ func valid(t *testing.T, page string, whole []string, x conf.Tree) {
 		t.Fatal(err)
 	}
 	model.MakeSecrets(&c)
-	for _, p := range model.Validate(c) {
+	for _, p := range model.Validate(model.Clone(c)) {
 		t.Errorf("a firewall refuses the examples together: %+v", p)
 	}
 }

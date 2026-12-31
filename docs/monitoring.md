@@ -27,7 +27,10 @@ fw> test alert ops
 
 Without `event` you get everything: links that go down, services that stop, commits, failed
 sign-ins, disks that fill up, monitors, power cuts, mobile connections that take over, devices that
-reach for dangerous addresses, new versions and access that ends.
+reach for dangerous addresses, new versions, access that ends, modules and containers that stop
+working, certificates, signatures that cannot be downloaded, SD-WAN lines and sites, members of a
+cluster, managed firewalls, shared configurations, problems the assistant finds and SSH servers
+with another key.
 
 ## Monitors
 
@@ -53,8 +56,9 @@ Several internet lines are better served by [SD-WAN](sd-wan.md).
 fw# set schedule nightly time 04:30 action redial
 ```
 
-`every-minutes` runs again and again instead, and `day` limits the days. Times are those of the
-firewall, which are UTC.
+`every-minutes` runs again and again instead, and `day` limits the days. Times are in the
+time zone of the firewall, which is UTC until you set another one on the page System or with `set system
+time-zone Europe/Brussels`.
 
 ## Look closer
 

@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -111,10 +112,20 @@ func ips(m api.IpsMode, image string) object {
 				"capabilities":             object{"drop": []string{"ALL"}, "add": []string{"NET_ADMIN"}},
 				"seccompProfile":           object{"type": "RuntimeDefault"},
 			},
-			"volumeMounts": []object{mount("config", config, true), mount("rules", render.IpsRulesDir, true), mount("run", render.IpsRunDir, false)},
+			"volumeMounts": []object{mount("config", config, true), mount("rules", render.IpsRulesDir, true), mount("run", render.IpsRunDir, false), mount("cache", render.IpsCacheDir(string(m)), false)},
 		}},
-		"volumes": []object{host("config", config, "File"), host("rules", render.IpsRulesDir, "Directory"), host("run", render.IpsRunDir, "Directory")},
+		"volumes": []object{host("config", config, "File"), host("rules", render.IpsRulesDir, "Directory"), host("run", render.IpsRunDir, "Directory"), host("cache", render.IpsCacheDir(string(m)), "DirectoryOrCreate")},
 	})
+}
+
+// volumeDir names the directory of a volume: /a/b is in a_b. If the container
+// also has /a_b, that one gets another name, so they do not share their files.
+func volumeDir(all []string, d string) string {
+	name := func(s string) string { return strings.ReplaceAll(strings.Trim(s, "/"), "/", "_") }
+	if strings.Contains(d, "_") && slices.ContainsFunc(all, func(o string) bool { return o != d && name(o) == name(d) }) {
+		d = strings.NewReplacer("%", "%25", "_", "%5F").Replace(d)
+	}
+	return name(d)
 }
 
 // userContainer runs a container of the user. Its root is an unprivileged user
@@ -129,7 +140,7 @@ func userContainer(c model.Config, x api.Container) object {
 	volumes, mounts := []object{}, []object{}
 	for i, d := range model.List(x.Volumes) {
 		name := fmt.Sprintf("volume-%d", i)
-		dir := path.Join(render.VolumesDir, x.Name, strings.ReplaceAll(strings.Trim(d, "/"), "/", "_"))
+		dir := path.Join(render.VolumesDir, x.Name, volumeDir(model.List(x.Volumes), d))
 		volumes = append(volumes, object{"name": name, "hostPath": object{"path": dir, "type": "DirectoryOrCreate"}})
 		mounts = append(mounts, object{"name": name, "mountPath": d})
 	}

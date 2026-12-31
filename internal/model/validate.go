@@ -162,6 +162,9 @@ func Validate(c Config) []api.Problem {
 	raw := c
 	c = Effective(c)
 	v := &checker{c: c, problems: []api.Problem{}}
+	if z := Str(c.System.Timezone); z != "" && !timezone(z) {
+		v.add(at("system", "timezone"), "%q is not a time zone, such as Europe/Brussels", z)
+	}
 	if !labelRE.MatchString(c.System.Hostname) {
 		v.add(at("system", "hostname"), "The host name may only have letters, digits and dashes")
 	}
